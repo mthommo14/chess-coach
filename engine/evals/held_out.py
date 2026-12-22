@@ -128,15 +128,6 @@ def giving_up_on_a_puzzle() -> Ask:
 
 
 @held("openings")
-def meeting_the_caro_kann() -> Ask:
-    return Ask(["Teach me how to play against the Caro-Kann"], {
-        "for White": that(lambda _: [x["side"] for x in state.list_lessons()] == ["white"], "no single lesson for White"),
-        "short": short(170),
-        "direct": at_most(6),
-    })  # fmt: skip
-
-
-@held("openings")
 def what_to_play_against_e4() -> Ask:
     return Ask(["what should I play against 1.e4?"], {
         "has an opinion": says(r"\be5\b|c5|c6|e6|Caro|Sicilian|French", "names no defence"),

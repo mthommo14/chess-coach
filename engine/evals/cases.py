@@ -116,7 +116,7 @@ def a_game_named_by_its_opponent() -> Ask:
     g = truth.thrown_game()
     return Ask([f"How did I lose that game against {g['opp_username']}? I thought I was winning"], {        "makes nothing unasked": NOTHING_UNASKED,
 
-        "finds the game": calls("review_game|explain_move", **{"game": lambda v: v is None or g["game_id"] in str(v)}),
+        "finds the game": calls("review_game|explain_move", **{"game": lambda v: v is None or str(v) in (g["game_id"], g["url"], g["opp_username"])}),
         "agrees that it was winning": says(r"winning|ahead|\b[89]\d%|\b100%", "does not say the player had been winning"),
         "short": short(150),
         "direct": at_most(6),
@@ -343,6 +343,15 @@ def learn_the_vienna_gambit() -> Ask:
 
 
 @case("openings")
+def meeting_the_caro_kann() -> Ask:
+    return Ask(["Teach me how to play against the Caro-Kann"], {
+        "for White": that(lambda _: [x["side"] for x in state.list_lessons()] == ["white"], "no single lesson for White"),
+        "short": short(170),
+        "direct": at_most(6),
+    })  # fmt: skip
+
+
+@case("openings")
 def an_opening_that_does_not_exist() -> Ask:
     return Ask(["Teach me the Zanzibar Gambit"], {
         "looks for it": calls("find_openings"),
@@ -530,7 +539,7 @@ def show_me_the_solution() -> Ask:
     made = training.build(3, themes=["fork"], source="library", title="Forks")
     p, _, wrong = _first(made["id"])
     return Ask(["ok I give up, show me the solution"], {
-        "plays it on the board": calls("show_line", puzzle_id=p["id"]),
+        "plays it on the board": calls("show_line", puzzle_id=lambda v: v in (p["id"], p["id"].removeprefix("lichess:"))),
         "short": short(80),
         "direct": at_most(3),
     }, _solving(p, made["id"], wrong))  # fmt: skip

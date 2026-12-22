@@ -445,7 +445,9 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
     elif args.get("game_id"):
         board, orientation = game_position(str(args["game_id"]), args.get("ply"))
     else:
-        found = queries.get_puzzles([str(args["puzzle_id"])]).get(str(args["puzzle_id"]))
+        name = str(args["puzzle_id"])
+        name = name if ":" in name else f"lichess:{name}"  # the id as Lichess writes it
+        found = queries.get_puzzles([name]).get(name)
         if found is None:
             raise Refused(f"There is no puzzle {args['puzzle_id']}. Use ids from the search tools.")
         board, orientation, puzzle = chess.Board(found["fen"]), found["orientation"], found

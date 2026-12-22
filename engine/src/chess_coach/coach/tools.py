@@ -98,6 +98,7 @@ def get_profile() -> dict:
     return {
         "player": profile["player"],
         "kpis": queries.kpi_summary(),
+        "by_time_spent": queries.by_time_spent(),
         "clusters": clusters,
         "most_played_openings": queries.top_openings(5),
         "summary": "Read your profile",

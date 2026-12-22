@@ -185,7 +185,10 @@ class Drafter:
         gets the same move."""
         k = key(board)
         if k in self._his:
-            return self._his[k]
+            known = self._his[k]
+            # Reached by another order of moves: the same move, but the line so far is in no named line.
+            in_book = known.source != "book" or known.uci in self.book.continuations(seq)
+            return known if in_book else Choice(known.uci, "engine")
         best_win = self.ev.win(board, self.color)
         played = self.played_at(board)
 

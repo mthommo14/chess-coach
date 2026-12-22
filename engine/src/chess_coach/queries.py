@@ -225,6 +225,27 @@ def kpi_summary() -> dict:
     }
 
 
+def by_time_spent() -> dict:
+    """How often a move goes wrong by the time the player spent on it, after the opening and while the game is open."""
+    with db.connect() as con:
+        rows = fetch_dicts(con.execute(
+            "SELECT CASE WHEN m.spent_s < 3 THEN 'under 3 s' WHEN m.spent_s < 10 THEN '3 to 10 s' "
+            "WHEN m.spent_s < 30 THEN '10 to 30 s' ELSE '30 s or more' END AS spent, min(m.spent_s) AS low, "
+            "count(*) AS moves, count(DISTINCT m.game_id) AS games, "
+            "round(100.0 * count(*) FILTER (m.loss >= 0.10) / count(*), 1) AS went_wrong_pct, "
+            "round(100.0 * count(*) FILTER (g.outcome = 'W') / sum(count(*) FILTER (g.outcome = 'W')) OVER (), 1) "
+            "AS share_of_moves_in_wins, "
+            "round(100.0 * count(*) FILTER (g.outcome = 'L') / sum(count(*) FILTER (g.outcome = 'L')) OVER (), 1) "
+            "AS share_of_moves_in_losses "
+            "FROM moves m JOIN games g USING (game_id) WHERE m.mine AND g.time_class = 'rapid' AND m.move_no > 8 "
+            "AND m.spent_s IS NOT NULL AND m.mover_win_before BETWEEN 15 AND 85 GROUP BY 1 ORDER BY low"
+        ))  # fmt: skip
+    return {
+        "what": "analysed rapid games, from move 9, while the win chance was 15 to 85",
+        "bands": [{k: v for k, v in r.items() if k != "low"} for r in rows],
+    }
+
+
 # ---------- puzzles ----------
 
 

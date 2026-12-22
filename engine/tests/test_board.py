@@ -6,7 +6,7 @@ The find-the-move answers and the line labels come from the real Stockfish, as t
 import chess
 import pytest
 
-from chess_coach import knowledge, state
+from chess_coach import knowledge, queries, state
 from chess_coach.coach import board, engine, tools
 from chess_coach.coach.sse import Translator
 from tests import world
@@ -211,6 +211,11 @@ def test_a_game_waiting_for_its_analysis_has_positions_too(built):
     """The coach talks about a new game from its first look, before the full analysis is stored."""
     seen = board.show_position({"game_id": "2", "ply": 2, "caption": "After 1.e4."}, "s1")["board"]
     assert seen["fen"] == world.AFTER_E4 and seen["orientation"] == "white"
+
+
+def test_a_library_puzzle_may_be_named_as_lichess_names_it(built):
+    seen = board.show_position({"puzzle_id": "tst01", "caption": "A mate."}, "s1")["board"]
+    assert seen["fen"] == queries.get_puzzles(["lichess:tst01"])["lichess:tst01"]["fen"]
 
 
 def test_a_position_from_a_note_can_go_on_the_board(built):

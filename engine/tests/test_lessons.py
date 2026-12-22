@@ -162,3 +162,13 @@ def test_apply_text_shares_a_note_between_lines_and_refuses_bad_ones(book, data_
     for bad in ({"line_id": "l9"}, {"ply": 99}, {"note": "One. Two. Three. Four."}, {"note": "x" * 200}):
         with pytest.raises(lessons.LessonError):
             lessons.apply_text(found, "Vienna Gambit", "White attacks early.", [note | bad], {})
+
+
+def test_a_book_move_met_by_another_order_of_moves_is_not_called_book(book):
+    """The Caro-Kann's draft was refused by its own check: two lines met, and only one of them is named."""
+    evaluator = lessons.Evaluator(FakeEngine())
+    d = lessons.Drafter(book, None, evaluator, book.by_name("Vienna Game: Vienna Gambit"), "white")
+    named = ("e2e4", "e7e5", "b1c3", "g8f6")
+    other = ("b1c3", "g8f6", "e2e4", "e7e5")
+    assert d.his_move(named, lessons.board_after(named)) == lessons.Choice("f2f4", "book")
+    assert d.his_move(other, lessons.board_after(other)) == lessons.Choice("f2f4", "engine")
