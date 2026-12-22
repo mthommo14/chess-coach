@@ -4,7 +4,7 @@ import { DEFAULT_APPEARANCE, setAppearance, useAppearance, useAppearanceUnsaved,
 import { DeskBoard } from './DeskBoard';
 import { contrast, HARBOUR, MIN_SQUARE_CONTRAST, parseHex, PRESETS, type Scheme } from './palette';
 import { useScheme } from './scheme';
-import { Btn, Choice, DockHead, Icon, IconBtn, Switch, Tag, useDesk, Workspace } from './ui';
+import { Btn, Choice, DockHead, IconBtn, Tag, useDesk, Workspace } from './ui';
 
 /** A middle game with captures, an attacked king's side and a move just played: every mark has something to show. */
 const PREVIEW = {
@@ -59,42 +59,33 @@ export function AppearanceScreen() {
     >
       <DockHead title="Appearance">
         <Btn look="link" onClick={() => setAppearance({ ...DEFAULT_APPEARANCE, theme: look.theme })}>
-          Restore the defaults
+          Restore defaults
         </Btn>
       </DockHead>
-      <div className="dock-body pad stack">
-        <div className="between">
-          <h3>Theme</h3>
+      <div className="dock-body stack">
+        <div className="field">
+          <span className="field-label">Theme</span>
           <Choice label="Theme" value={scheme} options={THEMES} onChange={(theme) => setAppearance({ theme })} />
         </div>
-        <div className="between">
-          <h3>Pieces</h3>
+        <div className="field">
+          <span className="field-label">Pieces</span>
           <Choice label="Pieces" value={look.pieces} options={PIECES} onChange={(pieces) => setAppearance({ pieces })} />
         </div>
-        <div>
-          <h3>Board colours</h3>
+        <div className="field">
+          <span className="field-label">Board colours</span>
           <div className="swatches" role="radiogroup" aria-label="Board colours">
-            {PRESETS.map((one) => {
-              const on = one.id === look.preset;
-              return (
-                <button
-                  key={one.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setAppearance({ preset: one.id, board: { light: one.light, dark: one.dark } })}
-                >
-                  <span className="swatch" style={{ ['--a' as string]: one.light, ['--b' as string]: one.dark }}>
-                    {on ? (
-                      <i>
-                        <Icon name="check" size={16} />
-                      </i>
-                    ) : null}
-                  </span>
-                  {one.name}
-                </button>
-              );
-            })}
+            {PRESETS.map((one) => (
+              <button
+                key={one.id}
+                type="button"
+                role="radio"
+                aria-checked={one.id === look.preset}
+                onClick={() => setAppearance({ preset: one.id, board: { light: one.light, dark: one.dark } })}
+              >
+                <i style={{ background: `linear-gradient(90deg, ${one.light} 50%, ${one.dark} 50%)` }} />
+                {one.name}
+              </button>
+            ))}
           </div>
           <div className="colours">
             <ColourField label="Light squares" value={look.board.light} onChange={(light) => setAppearance({ preset: 'custom', board: { ...look.board, light } })} />
@@ -103,36 +94,35 @@ export function AppearanceScreen() {
           {alike ? (
             <div className="notice" role="status">
               <span>These squares look alike.</span>
-              <Btn onClick={() => setAppearance({ preset: HARBOUR.id, board: { light: HARBOUR.light, dark: HARBOUR.dark } })}>
+              <Btn look="link" onClick={() => setAppearance({ preset: HARBOUR.id, board: { light: HARBOUR.light, dark: HARBOUR.dark } })}>
                 Use Harbour
               </Btn>
             </div>
           ) : null}
         </div>
-        <div className="stack settings-list">
-          <Switch label="Coordinates" on={look.coordinates} onChange={(coordinates) => setAppearance({ coordinates })} />
-          <Switch label="Highlight the last move" on={look.highlights} onChange={(highlights) => setAppearance({ highlights })} />
-          <Switch label="Dots on legal moves" on={look.dots} onChange={(dots) => setAppearance({ dots })} />
-          <div className="setting">
-            <div className="between">
-              <label htmlFor="board-size">Board size</label>
-              <b>{look.size}%</b>
-            </div>
-            <input
-              id="board-size"
-              type="range"
-              min={70}
-              max={100}
-              step={5}
-              value={look.size}
-              style={{ ['--fill' as string]: `${((look.size - 70) / 30) * 100}%` }}
-              onChange={(event) => setAppearance({ size: Number(event.target.value) })}
-            />
-          </div>
+        <div>
+          <Check label="Coordinates" on={look.coordinates} onChange={(coordinates) => setAppearance({ coordinates })} />
+          <Check label="Highlight the last move" on={look.highlights} onChange={(highlights) => setAppearance({ highlights })} />
+          <Check label="Dots on legal moves" on={look.dots} onChange={(dots) => setAppearance({ dots })} />
         </div>
-        {unsaved ? <p className="small">Changes apply until you close this tab.</p> : null}
+        <div>
+          <label className="row" htmlFor="board-size">
+            Board size <b>{look.size}%</b>
+          </label>
+          <input id="board-size" type="range" min={70} max={100} step={5} value={look.size} onChange={(event) => setAppearance({ size: Number(event.target.value) })} />
+        </div>
+        {unsaved ? <small>Changes apply until you close this tab.</small> : null}
       </div>
     </Workspace>
+  );
+}
+
+function Check(props: { readonly label: string; readonly on: boolean; readonly onChange: (on: boolean) => void }) {
+  return (
+    <label className="between check">
+      {props.label}
+      <input type="checkbox" checked={props.on} onChange={(event) => props.onChange(event.target.checked)} />
+    </label>
   );
 }
 
