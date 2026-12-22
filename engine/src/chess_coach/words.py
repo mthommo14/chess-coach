@@ -1,0 +1,68 @@
+"""Chess facts in the words a club coach uses: move lists with numbers, how a game stands, Chess.com's move labels
+and the ideas behind Lichess themes. Used by the puzzle explanations for both sources."""
+
+import chess
+
+from chess_coach.stockfish import MATE_CP
+
+
+def numbered(fen: str, ucis: list[str]) -> str:
+    """Moves in SAN with move numbers, as a club player writes them: '13.Nf6', '18...Qxc6 19.Ne7+ Kh7'."""
+    board = chess.Board(fen)
+    out = []
+    for i, u in enumerate(ucis):
+        move = chess.Move.from_uci(u)
+        if board.turn == chess.WHITE:
+            out.append(f"{board.fullmove_number}.{board.san(move)}")
+        else:
+            out.append(f"{board.fullmove_number}...{board.san(move)}" if i == 0 else board.san(move))
+        board.push(move)
+    return " ".join(out)
+
+
+def standing(cp: int) -> str:
+    """How the game stands for whoever `cp` is given for, in the words a club coach uses."""
+    if cp >= MATE_CP - 1000:
+        return "winning"
+    if cp <= -(MATE_CP - 1000):
+        return "lost"
+    if cp >= 200:
+        return "winning"
+    if cp >= 70:
+        return "better"
+    if cp > -70:
+        return "about level"
+    if cp > -200:
+        return "worse"
+    return "losing"
+
+
+def severity(loss: float) -> str:
+    """Chess.com's label for a move that lost `loss` expected points (only Mistake and Blunder reach puzzles)."""
+    return "blunder" if loss >= 0.20 else "mistake" if loss >= 0.10 else "inaccuracy"
+
+
+# Lichess theme names as a club coach would say them, in the order they are worth mentioning.
+IDEAS = {
+    "doubleCheck": "a double check", "smotheredMate": "a smothered mate", "backRankMate": "a back-rank mate",
+    "fork": "a fork", "pin": "a pin", "skewer": "a skewer", "discoveredAttack": "a discovered attack",
+    "trappedPiece": "a trapped piece", "hangingPiece": "a loose piece", "capturingDefender": "taking the defender",
+    "deflection": "a deflection", "attraction": "luring a piece onto a bad square", "intermezzo": "an in-between move",
+    "interference": "cutting a line", "clearance": "clearing a line", "xRayAttack": "an x-ray",
+    "sacrifice": "a sacrifice",
+    "zugzwang": "zugzwang", "exposedKing": "an exposed king", "promotion": "promoting a pawn",
+    "advancedPawn": "an advanced pawn", "quietMove": "a quiet move", "defensiveMove": "a defensive move",
+}  # fmt: skip
+
+
+# The tactical motifs among those: what a line does to the pieces, as opposed to its style (quiet, defensive, a
+# sacrifice) or the board (an exposed king). Tags found in the engine's line after a puzzle's solution only count when
+# they are motifs, because the opponent's best defence there can make a plain move look quiet or a sacrifice.
+MOTIFS = frozenset(IDEAS) - {"quietMove", "defensiveMove", "sacrifice", "exposedKing", "advancedPawn"}
+
+
+def ideas(themes: list[str], limit: int = 2, motifs_only: bool = False) -> str | None:
+    """'a fork and a pin' from Lichess themes, or None when none of them names an idea."""
+    names = [t for t in IDEAS if t in themes and (not motifs_only or t in MOTIFS)]
+    found = [IDEAS[t] for t in names][:limit]
+    return " and ".join(found) if found else None

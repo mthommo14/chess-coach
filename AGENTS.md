@@ -1,0 +1,78 @@
+# Agent instructions for Chess Coach
+
+Read [README.md](README.md) first for what Chess Coach is, the layout and how to run it.
+Then read the README of the part you are changing: [engine/README.md](engine/README.md) or [app/README.md](app/README.md).
+
+## House rules
+
+- Never use an em dash anywhere; use a plain dash.
+- In Markdown files, put each sentence on its own line.
+- Write everything a person reads in plain, specific words, with nothing that reads as AI-generated.
+  That covers docs, reports, commit messages and the text in the app.
+- The player is a setting (`config.username()` and `config.player_name()`).
+  Never write a real player's name or username into the code, the docs or the tests; use `example_player` and Alex.
+- Prefer quality, simplicity, robustness and long-term maintainability over development speed.
+- Be picky about the UI and hold a pixel-perfection standard.
+  If something looks off, fix it, even when it is not what you were working on.
+- Fix lint and test failures and flakiness on sight.
+- A bug fix starts with reproducing the bug the way the player would meet it.
+- Statistical honesty beats optimism: report noise, sample sizes and anything that did not work.
+- Never guess library or SDK usage.
+  Read the official documentation or the installed package source first.
+- Never push to `main`, and never add a co-author or an agent's name to a commit message.
+  The owner reviews before anything is pushed.
+- Temporary files go in a `.scratch_<name>/` folder at the top of the repository, which git ignores.
+- Leave no server running when you finish: run `scripts\stop.ps1`.
+
+## The contract
+
+[docs/api.md](docs/api.md) is the contract between `engine/` and `app/`.
+Where the code and the contract disagree, the code is wrong.
+A change to the API changes `docs/api.md` in the same commit, and the report says so, because the other side depends on it.
+Where the contract is silent and you have to choose, choose, make both sides match, and write the choice into `docs/api.md`.
+
+## Chess conventions
+
+These come from the original analysis the project grew out of and must stay the same.
+
+- The engine is Stockfish 19 lite, single-threaded (npm `stockfish@19.0.1`, the `stockfish-19-lite-single.js` build that Chess.com runs in the browser), run through Node, depth 18 for game analysis.
+- Engine analysis is slow, about a second per position per worker, so analyse only the games you need.
+- Win chance uses Lichess's logistic: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mates stored as +/-10000 centipawns.
+- Per-move accuracy uses Lichess's formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's side.
+  It will not match Chess.com's accuracy exactly.
+- Move labels use Chess.com's expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+- The benchmark is the 98 rapid games that ended in the 30 days before 2026-11-01 11:45 AWST, when coaching started.
+- The coaching focus is a per-move check (what did their move change, what checks and captures do I have, is my destination square safe), reaching move 20 with 6:00 or more on the clock, and simplifying when winning.
+- A single game is noise; about 20 games are needed before calling a change.
+- Timestamps are stored in UTC and shown to the player in Perth time (AWST, UTC+8).
+- Stockfish is the source of truth for every chess fact.
+  The coach chooses, groups and explains, and never invents a position, a move or an evaluation.
+
+## Engine conventions
+
+- All data lives under `CHESS_COACH_DATA_DIR`, `engine/data/` by default; no code may assume another place.
+- `coach.duckdb` is rebuilt whole by the pipeline and swapped in atomically; `state.sqlite` holds puzzle sets, attempts and chat sessions and is never touched by a rebuild.
+- The coach has only its own in-process tools and loads none of this machine's Claude settings, `CLAUDE.md` files, skills or MCP servers.
+  Keep it that way.
+
+## App conventions
+
+- The app must run in Expo Go from the App Store, on Expo SDK 58: no development build, no prebuild, no native module that Expo Go lacks.
+- Expo changes its APIs every SDK release.
+  Read the docs for the installed version (`https://docs.expo.dev/versions/v58.0.0/`) before using an Expo or React Native API.
+- Add an app package with `npx expo install <package>`, which picks the version that fits the SDK.
+- Every screen must also work on the web target, because that is how it is tested on this PC.
+  Drive it with `puppeteer-core` and the installed Chrome at 390 by 844 and 320 by 568, in light and dark.
+- React Compiler is on.
+  A hook that reads an outside store must return what `useSyncExternalStore` gives it, or the compiler memoises a stale value.
+- The look and behaviour of the chat follow T3 Code's mobile app; `app/docs/t3-port-notes.md` maps what was taken from where.
+
+## Out of scope for now
+
+- EAS builds, TestFlight, app store assets, and anything else that needs a native build or an Apple developer account.
+- Hosting anywhere but the owner's own machine, sign-in, and other users.
+  The setup is for a trusted home network, as the README's security section says.
+- New features or redesigns, and changes to the puzzle thresholds or the clustering, unless a brief asks for them.
+- A native Stockfish binary, an on-device engine, game replay, spaced repetition, and ratings for his own puzzles.
+- Changing Windows Firewall or any other machine setting, and installing global tools.
+  If something is missing, report it.

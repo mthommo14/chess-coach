@@ -1,0 +1,45 @@
+// A reply's tool calls, grouped the way T3's work log groups them: a run of calls shows as one
+// line, the running call while it works and a past-tense summary once the run is over.
+import { joinWords } from '@/features/puzzle/setProgress';
+
+import type { AssistantPart } from './chatReducer';
+
+export type ToolPart = Extract<AssistantPart, { kind: 'tool' }>;
+
+export type ReplyBlock =
+  | { readonly kind: 'tools'; readonly id: string; readonly parts: readonly ToolPart[] }
+  | Exclude<AssistantPart, { kind: 'tool' }>;
+
+/** Consecutive tool calls become one block; text, puzzle set cards and board snapshots stay as they are. */
+export function groupReplyParts(parts: readonly AssistantPart[]): ReplyBlock[] {
+  const blocks: ReplyBlock[] = [];
+  for (const part of parts) {
+    const last = blocks[blocks.length - 1];
+    if (part.kind !== 'tool') blocks.push(part);
+    else if (last?.kind === 'tools') blocks[blocks.length - 1] = { ...last, parts: [...last.parts, part] };
+    else blocks.push({ kind: 'tools', id: part.id, parts: [part] });
+  }
+  return blocks;
+}
+
+// What each of the coach's tools did, in the past tense, as he would say it.
+const DONE: Readonly<Record<string, string>> = {
+  get_profile: 'read your profile',
+  search_my_puzzles: 'searched your games',
+  search_library_puzzles: 'searched the library',
+  list_openings: 'looked up openings',
+  create_puzzle_set: 'made a puzzle set',
+  get_training_history: 'checked your puzzle history',
+  analyse_position: 'asked Stockfish',
+  query_data: 'checked your stats',
+  show_position: 'put a position on your board',
+  show_line: 'played a line on your board',
+  set_find_move: 'set you a position',
+};
+
+/** "Read your profile, searched your games and made a puzzle set": one line for a finished run. */
+export function toolGroupSummary(parts: readonly ToolPart[]): string {
+  const done = parts.map((part) => (Object.prototype.hasOwnProperty.call(DONE, part.name) ? DONE[part.name]! : part.label.toLowerCase()));
+  const text = joinWords([...new Set(done)]);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

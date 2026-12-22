@@ -1,0 +1,127 @@
+"""Polars schemas of the pipeline tables after `moves`: events, clusters and puzzles."""
+
+import polars as pl
+
+MOVE = pl.Struct({"uci": pl.String, "san": pl.String})
+SCORED_MOVE = pl.Struct({"uci": pl.String, "san": pl.String, "win": pl.Float64})
+
+EVENTS = {
+    "event_id": pl.String,  # "<game_id>:<ply>"
+    "game_id": pl.String,
+    "ply": pl.Int32,
+    "move_no": pl.Int32,
+    "end_time": pl.Datetime("us", "UTC"),
+    "my_color": pl.String,  # white | black
+    "kind": pl.String,  # missed_chance | error
+    "fen_before": pl.String,  # position before his move, him to move
+    "uci": pl.String,
+    "san": pl.String,
+    "best_uci": pl.String,
+    "best_san": pl.String,
+    "best_line": pl.String,  # engine line from fen_before, SAN
+    "punish_line": pl.String,  # engine line after his move (the opponent's best), SAN
+    "loss": pl.Float64,  # expected points lost by his move, 0-1
+    "cls": pl.String,
+    "win_before": pl.Float64,  # his win chance 0-100 before the move
+    "win_after": pl.Float64,
+    "cp_before": pl.Int32,  # engine score before the move from his point of view, centipawns (mate +/-10000)
+    "cp_after": pl.Int32,  # engine score after the move from his point of view
+    "prev_fen": pl.String,  # position before the opponent's previous move
+    "prev_uci": pl.String,  # the opponent's previous move
+    "prev_san": pl.String,
+    "prev_loss": pl.Float64,  # expected points the opponent's previous move lost
+    "clock_s": pl.Float64,
+    "spent_s": pl.Float64,
+    # features, readable columns
+    "phase": pl.String,  # opening | middlegame | endgame
+    "clock_band": pl.String,  # under_1m | 1_to_3m | over_3m | unknown
+    "spent_band": pl.String,  # instant | normal | long | unknown
+    "standing": pl.String,  # losing | equal | winning | clearly_won
+    "piece": pl.String,  # pawn | knight | bishop | rook | queen | king
+    "played_capture": pl.Boolean,
+    "played_check": pl.Boolean,
+    "played_quiet": pl.Boolean,
+    "hung_moved_piece": pl.Boolean,
+    "left_piece_hanging": pl.Boolean,
+    "walked_into_mate": pl.Boolean,
+    "best_is_capture": pl.Boolean,
+    "best_is_check": pl.Boolean,
+    "best_is_mate": pl.Boolean,
+    "best_is_quiet": pl.Boolean,
+    "missed_themes": pl.List(pl.String),
+    "allowed_themes": pl.List(pl.String),
+    "eco": pl.String,
+    "opening": pl.String,
+    "opening_family": pl.String,
+    "features": pl.List(pl.String),  # every yes/no feature that is true, as flat names used for clustering
+    "cluster_id": pl.Int32,  # filled by `cluster`; 0 is the unlisted "other" group
+}
+
+CLUSTERS = {
+    "cluster_id": pl.Int32,  # 1.. by share of loss; 0 is "other"
+    "title": pl.String,
+    "summary": pl.String,
+    "advice": pl.String,
+    "fallback_title": pl.String,
+    "labelled_by": pl.String,  # claude | fallback
+    "events": pl.Int32,
+    "games": pl.Int32,
+    "share_of_loss": pl.Float64,
+    "listed": pl.Boolean,  # false for "other"
+}
+
+CLUSTER_FEATURES = {
+    "cluster_id": pl.Int32,
+    "rank": pl.Int32,
+    "feature": pl.String,
+    "share": pl.Float64,
+    "lift": pl.Float64,
+}
+
+CLUSTER_SELECTION = {
+    "algorithm": pl.String,
+    "k": pl.Int64,
+    "silhouette": pl.Float64,
+    "boot_ari": pl.Float64,
+    "boot_ari_sd": pl.Float64,
+    "seed_ari": pl.Float64,
+    "listed": pl.Int64,
+    "other_share": pl.Float64,
+    "valid": pl.Boolean,
+    "chosen": pl.Boolean,
+}
+
+PUZZLES = {
+    "id": pl.String,
+    "source": pl.String,
+    "kind": pl.String,
+    "flavour": pl.String,
+    "fen": pl.String,
+    "orientation": pl.String,
+    "lead_in": MOVE,
+    "fen_before_lead_in": pl.String,
+    "solution": pl.List(MOVE),
+    "acceptable": pl.List(SCORED_MOVE),
+    "played_uci": pl.String,
+    "played_san": pl.String,
+    "played_loss": pl.Float64,
+    "refutation": pl.List(MOVE),
+    "themes": pl.List(pl.String),
+    "opening": pl.String,
+    "opening_family": pl.String,
+    "phase": pl.String,
+    "cluster_id": pl.Int32,
+    "event_id": pl.String,
+    "game_id": pl.String,
+    "game_url": pl.String,
+    "ended_at": pl.Datetime("us", "UTC"),
+    "opponent": pl.String,
+    "opponent_rating": pl.Int32,
+    "my_color": pl.String,
+    "move_no": pl.Int32,
+    "ply": pl.Int32,
+    "solver_cp": pl.Int32,  # engine score of the solver's best move, centipawns (mate as +/-10000)
+    "safe_moves": pl.Int32,  # safe_move puzzles: how many moves are acceptable (fewer is harder)
+    "legal_moves": pl.Int32,  # safe_move puzzles: how many legal moves the position has
+    "explanation": pl.String,
+}

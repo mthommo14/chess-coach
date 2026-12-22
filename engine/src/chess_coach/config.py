@@ -1,0 +1,96 @@
+"""Locations and shared constants.
+
+Every file the backend reads or writes lives under one data directory: `engine/data/` by default,
+overridable with the environment variable CHESS_COACH_DATA_DIR. Nothing else may assume a location.
+"""
+
+import json
+import os
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ENGINE_ROOT = Path(__file__).resolve().parents[2]  # the engine/ folder: code, package.json, node_modules
+PERTH = ZoneInfo("Australia/Perth")
+USER_AGENT = "chess-coach (personal use)"
+
+# Coaching benchmark: the rapid games that ended in the 30 days up to 2026-11-01 11:45 AWST.
+BENCH_END = datetime(2026, 11, 1, 3, 45, tzinfo=UTC)
+BENCH_START = BENCH_END - timedelta(days=30)
+COACHING_FOCUS = (
+    "A per-move check (what did their move change, what checks and captures do I have, is my destination square safe), "
+    "reaching move 20 with 6:00 or more on the clock, and simplifying when winning."
+)
+
+
+class PlayerNotSetError(RuntimeError):
+    """No Chess.com username is configured."""
+
+
+def player_file() -> Path:
+    """Local, git-ignored player settings: {"username": "...", "name": "..."}."""
+    return ENGINE_ROOT.parent / ".local" / "player.json"
+
+
+def _player_setting(variable: str, key: str) -> str:
+    value = os.environ.get(variable, "").strip()
+    if not value and player_file().exists():
+        value = str(json.loads(player_file().read_text(encoding="utf-8-sig")).get(key) or "").strip()
+    return value
+
+
+def username() -> str:
+    """The player's Chess.com username, in lower case as the public API writes it in URLs."""
+    value = _player_setting("CHESS_COACH_USERNAME", "username").lower()
+    if not value:
+        raise PlayerNotSetError(
+            "No Chess.com username is set. Set CHESS_COACH_USERNAME, or create .local/player.json at the top of the "
+            'repository with {"username": "your_chess_com_username", "name": "what the coach calls you"}.'
+        )
+    return value
+
+
+def player_name() -> str | None:
+    """What the coach calls the player, or None to use no name."""
+    return _player_setting("CHESS_COACH_PLAYER_NAME", "name") or None
+
+
+def data_dir() -> Path:
+    """The data directory, read from the environment on every call so tests can point it elsewhere."""
+    env = os.environ.get("CHESS_COACH_DATA_DIR")
+    return Path(env).expanduser().resolve() if env else ENGINE_ROOT / "data"
+
+
+def raw_dir() -> Path:
+    return data_dir() / "raw"
+
+
+def parquet_dir() -> Path:
+    return data_dir() / "parquet"
+
+
+def games_parquet() -> Path:
+    return parquet_dir() / "games.parquet"
+
+
+def moves_parquet() -> Path:
+    return parquet_dir() / "moves.parquet"
+
+
+def coach_db() -> Path:
+    """Analytics database, rebuilt by the pipeline from the parquet files."""
+    return data_dir() / "coach.duckdb"
+
+
+def state_db() -> Path:
+    """App state owned by the API (puzzle sets, attempts, chat sessions); never touched by a rebuild."""
+    return data_dir() / "state.sqlite"
+
+
+def lichess_dir() -> Path:
+    return data_dir() / "lichess"
+
+
+def library_db() -> Path:
+    """The imported Lichess puzzle library, kept apart so rebuilding coach.duckdb never repeats the import."""
+    return lichess_dir() / "library.duckdb"

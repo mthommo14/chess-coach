@@ -1,0 +1,259 @@
+"""The chat runner: one Claude Agent SDK client per turn, streamed to the app as server-sent events.
+
+- Auth is the Claude Code login on this machine (local testing only). For production set ANTHROPIC_API_KEY; the
+  bundled Claude Code CLI uses it in preference to the login.
+- The coach has only the in-process tools in `tools.py`: no built-in tools (`tools=[]`), no settings, CLAUDE.md
+  or plugins (`setting_sources=[]`, plus CLAUDE_CODE_DISABLE_CLAUDE_MDS), no skills (`skills=[]`), no other MCP
+  servers or claude.ai connectors (`strict_mcp_config`), no auto memory, and an empty working directory of its own.
+- A conversation's first turn creates an SDK session with the same id the app sees; later turns resume it. SDK
+  sessions are files under ~/.claude/projects/, so conversations survive an API restart.
+"""
+
+import asyncio
+import contextlib
+import logging
+import os
+import uuid
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ResultMessage
+
+from chess_coach import state
+from chess_coach.coach import board, tools
+from chess_coach.coach.sse import PING, Translator, sse
+from chess_coach.config import data_dir, player_name, username
+
+log = logging.getLogger("chess_coach.chat")
+
+DEFAULT_MODEL = "claude-opus-5-5"
+PROMPT_FILE = Path(__file__).with_name("system_prompt.md")
+PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
+MAX_TURNS = 30
+TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to wind down
+
+
+def model() -> str:
+    return os.environ.get("CHESS_COACH_MODEL") or DEFAULT_MODEL
+
+
+def workdir() -> Path:
+    """The coach's own empty working directory."""
+    path = data_dir() / "coach_workdir"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def system_prompt() -> str:
+    name = player_name()
+    if name:
+        rule = f"When you use his name it is {name}, but you do not need it in every reply."
+    else:
+        rule = "You have not been told his name, so do not address him by one."
+    text = PROMPT_FILE.read_text(encoding="utf-8")
+    return text.replace("{{USERNAME}}", username()).replace("{{NAME_RULE}}", rule)
+
+
+def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = True) -> ClaudeAgentOptions:
+    allowed = [f"mcp__{tools.SERVER}__{name}" for name in tools.tool_names()] if with_tools else []
+    return ClaudeAgentOptions(
+        model=model(),
+        system_prompt=system_prompt(),
+        tools=[],  # no built-in tools at all
+        allowed_tools=allowed,
+        mcp_servers={tools.SERVER: mcp_server} if mcp_server is not None else {},
+        strict_mcp_config=True,
+        setting_sources=[],
+        skills=[],  # no skills, bundled or installed
+        plugins=[],
+        permission_mode="dontAsk",  # anything not pre-approved is denied, never prompted
+        cwd=str(workdir()),
+        include_partial_messages=True,
+        max_turns=MAX_TURNS,
+        resume=session_id if resume else None,
+        session_id=None if resume else session_id,
+        env={
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+            "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+            "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1",  # no skill list or file mentions in the context
+            "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+            "CLAUDE_AGENT_SDK_CLIENT_APP": "chess-coach/0.1.0",
+        },
+    )
+
+
+def _prompt(message: str, parsed: board.BoardState | None, session_id: str) -> str:
+    """The message with the board he sent described before it. Runs Stockfish for an answer or a wrong try."""
+    if parsed is None:
+        return message
+    try:
+        block = board.describe(parsed, session_id)
+    except Exception as err:  # the message still goes through with the bare position
+        log.warning("could not describe the board: %s", err)
+        block = f"[The Practice board: {parsed.screen.fen()} on screen, mode {parsed.mode}.]"
+    return f"{block}\n\n{message}" if message else block
+
+
+class Turn:
+    def __init__(self, session_id: str):
+        self.session_id = session_id
+        self.client: ClaudeSDKClient | None = None
+        self.interrupt_requested = False
+        # Set when the app went away mid-turn (closed, reloaded, lost the network): the turn is being stopped.
+        self.abandoned = False
+        self.translator = Translator()
+
+
+class ChatManager:
+    def __init__(self) -> None:
+        self.turns: dict[str, Turn] = {}
+        self.status = "unavailable"
+        self._background: set[asyncio.Task] = set()  # wind-downs of turns whose app went away
+
+    # ----- sessions -----
+
+    def is_running(self, session_id: str) -> bool:
+        return session_id in self.turns
+
+    async def take_over(self, session_id: str, wait: float = TAKE_OVER_SECONDS) -> bool:
+        """Whether a new turn can start in the session now.
+
+        A turn whose app has gone away is still winding down for a few seconds (it is interrupted and its SDK
+        client disconnected). When the app comes back and sends again, typically with Retry after reopening, it
+        should not be told the coach is still answering a reply it will never see, so wait for that turn to end.
+        A turn whose app is still reading its stream keeps the session: that is a real conflict.
+        """
+        turn = self.turns.get(session_id)
+        if turn is None:
+            return True
+        if not turn.abandoned:
+            return False
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + wait
+        while session_id in self.turns and loop.time() < deadline:
+            await asyncio.sleep(0.1)
+        return session_id not in self.turns
+
+    def begin(self, session_id: str | None) -> tuple[str, bool]:
+        """Reserve a turn. Returns (session_id, resume). Raises KeyError for an unknown session."""
+        if session_id is None:
+            session_id = str(uuid.uuid4())
+            state.save_chat_session(session_id, None)
+            resume = False
+        else:
+            row = state.get_chat_session(session_id)
+            if row is None:
+                raise KeyError(session_id)
+            resume = row["sdk_session_id"] is not None
+        self.turns[session_id] = Turn(session_id)
+        return session_id, resume
+
+    async def interrupt(self, session_id: str) -> None:
+        turn = self.turns.get(session_id)
+        if turn is None:
+            return
+        turn.interrupt_requested = True
+        turn.translator.interrupted = True
+        if turn.client is not None:
+            with contextlib.suppress(Exception):
+                await turn.client.interrupt()
+
+    # ----- streaming -----
+
+    async def stream(
+        self, session_id: str, resume: bool, message: str, parsed: board.BoardState | None = None
+    ) -> AsyncIterator[str]:
+        turn = self.turns[session_id]
+        queue: asyncio.Queue[str | None] = asyncio.Queue()
+        producer = asyncio.create_task(self._produce(turn, resume, message, parsed, queue))
+        try:
+            yield sse("session", {"session_id": session_id})
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=PING_SECONDS)
+                except TimeoutError:
+                    yield PING
+                    continue
+                if item is None:
+                    break
+                yield item
+            yield sse("done", {})
+        finally:
+            if producer.done():
+                self.turns.pop(session_id, None)
+            else:
+                # The app went away. Starlette cancels this generator, and anyio cancels every await made while it
+                # cleans up, so stopping the turn runs in its own task, which also releases the session.
+                turn.abandoned = True
+                wind_down = asyncio.get_running_loop().create_task(self._wind_down(session_id, producer))
+                self._background.add(wind_down)
+                wind_down.add_done_callback(self._background.discard)
+
+    async def _wind_down(self, session_id: str, producer: asyncio.Task) -> None:
+        """Stop a turn whose app went away, then free its session for the next message."""
+        try:
+            await self.interrupt(session_id)
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(asyncio.shield(producer), timeout=10)
+        finally:
+            producer.cancel()
+            self.turns.pop(session_id, None)
+
+    async def _produce(
+        self, turn: Turn, resume: bool, message: str, parsed: board.BoardState | None, queue: asyncio.Queue
+    ) -> None:
+        tr = turn.translator
+
+        async def emit(events) -> None:
+            for name, data in events:
+                await queue.put(sse(name, data))
+
+        try:
+            prompt = await asyncio.to_thread(_prompt, message, parsed, turn.session_id)
+            server = tools.build_server(turn.session_id)
+            client = ClaudeSDKClient(options=options(turn.session_id, resume, server))
+            await client.connect()
+            turn.client = client
+            try:
+                if turn.interrupt_requested:
+                    return
+                await client.query(prompt)
+                async for msg in client.receive_response():
+                    await emit(tr.feed(msg))
+                    if isinstance(msg, ResultMessage):
+                        state.save_chat_session(turn.session_id, msg.session_id or turn.session_id)
+                        if not msg.is_error:
+                            self.status = "ready"
+            finally:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+        except Exception as err:
+            log.exception("chat turn failed", exc_info=err)
+            self.status = "unavailable"
+            if not turn.interrupt_requested:
+                await emit([("error", {"code": "unavailable", "message": "The coach is not available right now."})])
+        finally:
+            await emit(tr.finish())
+            await queue.put(None)
+
+    # ----- health -----
+
+    async def probe(self) -> str:
+        """One tiny request with the same isolation and no tools, to see whether Claude can be reached."""
+        try:
+            client = ClaudeSDKClient(options=options(str(uuid.uuid4()), False, None, with_tools=False))
+            await client.connect()
+            try:
+                await client.query("Reply with the single word: ready")
+                ok = False
+                async for msg in client.receive_response():
+                    if isinstance(msg, ResultMessage):
+                        ok = not msg.is_error
+            finally:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+            self.status = "ready" if ok else "unavailable"
+        except Exception as err:
+            log.warning("Claude probe failed: %s", err)
+            self.status = "unavailable"
+        return self.status

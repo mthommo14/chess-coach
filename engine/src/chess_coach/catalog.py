@@ -1,0 +1,131 @@
+"""Turning stored puzzles into the API's Puzzle shape (docs/api.md), for both sources."""
+
+from datetime import UTC, datetime
+
+import chess
+
+from chess_coach.events import phase as phase_of
+from chess_coach.words import ideas, numbered
+
+PHASES = ("opening", "middlegame", "endgame")
+
+
+def _iso(ts: datetime | None) -> str | None:
+    return ts.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else None
+
+
+def _move(m: dict | None) -> dict | None:
+    return {"uci": m["uci"], "san": m["san"]} if m else None
+
+
+def mine_to_api(row: dict, cluster_titles: dict[int, str]) -> dict:
+    """A row of the `puzzles` table as an API Puzzle."""
+    played = None
+    if row["flavour"] != "refute_mine" and row["played_uci"]:
+        played = {"uci": row["played_uci"], "san": row["played_san"], "loss": round(row["played_loss"], 4)}
+    cid = row["cluster_id"]
+    return {
+        "id": row["id"],
+        "source": "mine",
+        "kind": row["kind"],
+        "flavour": row["flavour"],
+        "fen": row["fen"],
+        "orientation": row["orientation"],
+        "lead_in": _move(row["lead_in"]),
+        "fen_before_lead_in": row["fen_before_lead_in"],
+        "solution": [_move(m) for m in row["solution"] or []],
+        "acceptable": [{"uci": m["uci"], "san": m["san"], "win": m["win"]} for m in row["acceptable"] or []],
+        "played": played,
+        "refutation": [_move(m) for m in row["refutation"] or []],
+        "themes": list(row["themes"] or []),
+        "rating": None,
+        "opening": row["opening"],
+        "phase": row["phase"],
+        "cluster": {"id": cid, "title": cluster_titles.get(cid, f"Cluster {cid}")} if cid else None,
+        "game": {
+            "id": row["game_id"],
+            "url": row["game_url"],
+            "ended_at": _iso(row["ended_at"]),
+            "opponent": row["opponent"],
+            "opponent_rating": row["opponent_rating"],
+            "my_color": row["my_color"],
+            "move_no": row["move_no"],
+        },
+        "explanation": row["explanation"],
+    }
+
+
+def readable_opening(tag: str | None) -> str | None:
+    """Lichess opening tag 'Sicilian_Defense_Dragon_Variation' -> 'Sicilian Defense Dragon Variation'."""
+    return tag.replace("_", " ") if tag else None
+
+
+def library_explanation(before: str, lead_uci: str, fen: str, solution: list[str], themes: list[str]) -> str:
+    """'After 17...Bxf1, 18.Ne6 wins. The idea is a fork.' The app shows the rating and the full solution next to
+    it, so neither is repeated here."""
+    first = numbered(fen, solution[:1])
+    mate_in = next((int(t.removeprefix("mateIn")) for t in themes if t.startswith("mateIn") and t[6:].isdigit()), None)
+    if mate_in is not None:
+        verb = "mates" if mate_in == 1 else f"mates in {mate_in}"
+    elif "mate" in themes:
+        verb = "mates"
+    elif "equality" in themes:
+        verb = "saves the game"
+    else:
+        verb = "wins"
+    text = f"After {numbered(before, [lead_uci])}, {first} {verb}."
+    idea = ideas(themes)
+    return text + (f" The idea is {idea}." if idea else "")
+
+
+def library_to_api(row: dict) -> dict:
+    """A row of the Lichess library as an API Puzzle.
+
+    Lichess convention: FEN is the position before the opponent's move, the first move in Moves is that opponent
+    move, and the solution starts at the second move. Served: the first move is the lead-in and `fen` is the position
+    after it.
+    """
+    board = chess.Board(row["fen"])
+    before = board.fen()
+    moves = list(row["moves"])
+    first = chess.Move.from_uci(moves[0])
+    lead = {"uci": moves[0], "san": board.san(first)}
+    board.push(first)
+    fen = board.fen()
+    solution = []
+    b = board.copy()
+    for u in moves[1:]:
+        m = chess.Move.from_uci(u)
+        solution.append({"uci": u, "san": b.san(m)})
+        b.push(m)
+    themes = list(row["themes"] or [])
+    phase = next((t for t in themes if t in PHASES), None)
+    if phase is None:
+        non_pawn = sum(
+            {chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}.get(p.piece_type, 0)
+            for p in board.piece_map().values()
+        )
+        phase = phase_of(board.fullmove_number, non_pawn)
+    tags = list(row["opening_tags"] or [])
+    explanation = library_explanation(before, moves[0], fen, moves[1:], themes)
+    return {
+        "id": f"lichess:{row['puzzle_id']}",
+        "source": "lichess",
+        "kind": "tactic",
+        "flavour": "library",
+        "fen": fen,
+        "orientation": "white" if board.turn == chess.WHITE else "black",
+        "lead_in": lead,
+        "fen_before_lead_in": before,
+        "solution": solution,
+        "acceptable": [],
+        "played": None,
+        "refutation": [],
+        "themes": themes,
+        "rating": row["rating"],
+        "opening": readable_opening(tags[0]) if tags else None,
+        "phase": phase,
+        "cluster": None,
+        "game": None,
+        "explanation": explanation,
+    }

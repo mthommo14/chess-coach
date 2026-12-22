@@ -1,0 +1,119 @@
+# Chess Coach app
+
+The phone app for Chess Coach: a chat with the coach and, beside it, a Practice board that he and the coach share.
+The coach puts positions, lines and moves to find on the board; he moves pieces, and the coach sees what he did with his next message.
+Puzzle sets play on the same board.
+It runs in Expo Go on iPhone with no custom native build, and on the web for testing.
+
+- Expo SDK 58 (React Native 0.88, React 19.3), Expo Router, TypeScript in strict mode.
+- Package manager: npm (Node 24, npm 11).
+- The API it talks to is `docs/api.md` at the repo root.
+
+## The two panes
+
+- On a screen 768 points or wider, such as the web build on a laptop, Chat is on the left and Practice on the right, with a divider that can be dragged.
+  The board pane keeps at least 360 points, the chat keeps at least 360, and the board pane takes at most 70% of the width, as in T3 Code's web app.
+  The width is remembered.
+- A phone shows one pane at a time, switched with the Chat and Practice control in the header.
+  A blue dot on the other pane's label says something happened there: the coach put something on the board, or replied while he was on the board.
+  When the coach shows something, the chat gets a small snapshot of it at that point; tapping it puts it back on the board and opens Practice.
+  On the board, the coach's reply to his answer to a find-the-move shows under the board, so the back and forth needs no switching.
+- The Practice pane holds one board and what it is doing: his own board, a position or a line from the coach, a move the coach asked him to find, or a puzzle set with its prompt, hint, solution, skip, result, progress and summary.
+  Back, forward, reset and flip are always under the board; on a computer the arrow keys step too.
+- Every message carries the board (`BoardState` in `docs/api.md`): what it is used for, the moves since the coach last saw it and who played each, and the position on screen.
+  An answer to a find-the-move goes to the coach by itself, as soon as the coach is free.
+- The conversation, the board, where he was in a set and the pane on screen are kept on the device, so a reload carries on where it was.
+  A puzzle that was half solved starts again; a finished one stays finished.
+
+## Setup
+
+```
+cd app
+npm ci
+```
+
+## Run it on the iPhone
+
+1. Start the backend from `engine/` (`uv run chess-coach serve`, on `127.0.0.1:8000`), or use the mock (below).
+2. From `app/`, run `npm start` (or `npm run start:mock` to use the mock instead of the backend).
+3. Scan the QR code with the iPhone camera; it opens in Expo Go.
+   The phone must be on the same Wi-Fi as the computer.
+   If it is not, use `npx expo start --tunnel` (or `npm run start:mock -- --tunnel`).
+   Expo's tunnel needs you to be logged in once with `npx expo login`.
+
+Never start the dev server with `CI=1`: it turns off reload in Expo Go.
+
+## Commands
+
+All commands run from `app/`.
+
+| Command | What it does |
+|---|---|
+| `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
+| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --web` or `-- --tunnel`. |
+| `npm run web` | Start the dev server and open the web target. |
+| `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
+| `npm run typecheck` | Type check with `tsc --noEmit`. |
+| `npm run lint` | Lint with ESLint (`expo lint`). |
+| `npm test` | Run the unit tests with Jest (`jest-expo` preset). |
+| `npm run check` | Type check, lint and tests in one go. |
+| `npm run doctor` | Run `expo-doctor`. |
+| `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
+| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` from the piece SVGs in `assets/pieces/cburnett`. |
+| `npx expo export --platform ios` | Prove the iOS bundle builds (output in `dist/`). |
+| `npx expo export --platform web` | Build the web target (output in `dist/`). |
+
+## How the app reaches the backend
+
+The app uses one origin for the bundle and the API.
+Every call goes to `/api/...` on the Expo dev server, and `metro.config.js` mounts a proxy (`dev/api-proxy.js`) that forwards it to the backend.
+Responses are piped through unbuffered, so the chat's server-sent events stream intact.
+
+- The proxy target is `CHESS_COACH_API_TARGET`, default `http://127.0.0.1:8000` (the real backend).
+  `npm run start:mock` points it at the mock on port 8010.
+- On the phone, the app reads the dev server's address from the URL its bundle was loaded from, so it works on the LAN and through `expo start --tunnel` with no IP address in the code.
+  On the web it uses relative URLs.
+- If the backend is down, the proxy answers `502` with the contract's `unavailable` error, and the app shows that the coach is unreachable.
+
+## Environment variables
+
+| Variable | Where | What it does |
+|---|---|---|
+| `CHESS_COACH_API_TARGET` | Dev server | Backend the `/api` proxy forwards to. Default `http://127.0.0.1:8000`. |
+| `EXPO_PUBLIC_CHESS_COACH_TOKEN` | App | When set, every API call sends `Authorization: Bearer <token>`. Must match the backend's `CHESS_COACH_TOKEN`. |
+| `CHESS_COACH_TOKEN` | Mock | When set, the mock requires that bearer token, like the real backend. |
+| `MOCK_API_PORT` | Mock | Port for the mock backend. Default 8010. |
+
+## The mock backend
+
+`dev/mock-api.mjs` implements every endpoint in the contract with in-memory state and the fixture puzzles in `dev/fixtures/puzzles.json` (real, legal chess, checked by `dev/fixtures.test.ts`).
+What the chat does depends on the message:
+
+- an answer to a find-the-move (`board.answer`) gets a reply saying whether it was right;
+- a message with "solve" or "find" sets a move to find from a fixture position (a `find_move` board event);
+- a message with "show" or "line" plays a fixture's solution as a line (a `line` board event);
+- "what about" or "instead" talks about his last move on the board;
+- "why" or "wrong" with a puzzle on the board explains that puzzle;
+- a message about puzzles streams a reply with tool calls and creates a puzzle set (one with "Caro" in it builds a Caro-Kann set);
+- a message with the word "fail" streams a little and then sends an `error` event;
+- anything else gets a short Markdown reply.
+
+Like the real backend, it refuses a board with an illegal position or move (checked with chess.js) and an empty message that is not an answer.
+
+Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (interrupt) and the `409` for a second message during a turn both work.
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| `src/app/` | Routes: the workspace with Chat and Practice (`index.tsx`) and the set list (`sets.tsx`). |
+| `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
+| `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
+| `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |
+| `src/features/workspace/` | How the panes share the screen: the rules (`paneRules.ts`), the provider (pane on screen, dots, divider width) and the divider. |
+| `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
+| `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
+| `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
+| `dev/` | The mock backend, the `/api` proxy, the fixture and piece generators. |
+| `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
+| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design and the Cburnett chess pieces. |

@@ -1,0 +1,325 @@
+"""The shared Practice board: the board the app sends, how the coach reads it, and the coach's board tools.
+
+The find-the-move answers and the line labels come from the real Stockfish, as they do in the app.
+"""
+
+import chess
+import pytest
+
+from chess_coach import state
+from chess_coach.coach import board, engine
+from chess_coach.coach.sse import Translator
+from tests import world
+from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+
+TWO_MATES = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1"  # Ra8# and Re8#
+FREE_QUEEN = "4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1"  # Qxd5 wins the queen
+
+
+@pytest.fixture(autouse=True)
+def fresh_memory():
+    board.forget_all()
+    yield
+    board.forget_all()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def stop_engine():
+    yield
+    engine.close()
+
+
+def board_json(**kw) -> dict:
+    base = {
+        "mode": "free",
+        "event_id": None,
+        "puzzle": None,
+        "orientation": "white",
+        "start_fen": world.START,
+        "moves": [],
+        "fen": world.START,
+        "answer": None,
+    }
+    return base | kw
+
+
+def moves(*pairs: tuple[str, str]) -> list[dict]:
+    return [{"uci": u, "san": "", "by": by} for u, by in pairs]
+
+
+AFTER_E4_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+
+
+# ---------- the board the app sends ----------
+
+
+def test_parse_state_reads_the_moves_and_who_played_them():
+    parsed = board.parse_state(board_json(moves=moves(("e2e4", "me"), ("e7e5", "coach")), fen=AFTER_E4_E5))
+    assert [(m.uci(), by) for m, by in parsed.moves] == [("e2e4", "me"), ("e7e5", "coach")]
+    assert parsed.path()[-1].fen() == AFTER_E4_E5 and parsed.screen.fen() == AFTER_E4_E5
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"start_fen": "not a fen at all"},
+        {"start_fen": "4k3/8/8/8/8/8/8/4K2K w - - 0 1"},  # two white kings
+        {"fen": "P3k3/8/8/8/8/8/8/4K3 w - - 0 1"},  # a pawn on the last rank
+        {"moves": moves(("e2e5", "me"))},  # not a legal move
+        {"moves": moves(("e2e4", "me"), ("e2e4", "me"))},  # legal once, not twice
+        {"moves": [{"uci": "zz99", "san": "", "by": "me"}]},
+        {
+            "mode": "puzzle",
+            "puzzle": {
+                "set_id": None,
+                "puzzle_id": "x",
+                "status": "solving",
+                "hints": 0,
+                "revealed": False,
+                "wrong_moves": [{"fen": world.START, "uci": "e1e2", "san": "Ke2"}],
+            },
+        },
+    ],
+)
+def test_parse_state_refuses_illegal_positions_and_moves(bad):
+    with pytest.raises(board.BoardError):
+        board.parse_state(board_json(**bad))
+
+
+def test_an_answer_needs_a_known_position_to_solve(data_dir):
+    answer = {"event_id": "board_nope", "uci": "e2e4", "san": "e4"}
+    with pytest.raises(board.BoardError, match="not known"):
+        board.parse_state(board_json(mode="find_move", answer=answer))
+
+
+def test_describe_a_free_board():
+    parsed = board.parse_state(board_json(moves=moves(("e2e4", "me"), ("e7e5", "coach")), fen=AFTER_E4_E5))
+    text = board.describe(parsed, "s1")
+    assert text.startswith("[The Practice board") and text.endswith("]")
+    assert "his own board, for free play" in text
+    assert f"from {world.START}: 1.e4 (him), 1...e5 (you)." in text
+    assert f"On screen: {AFTER_E4_E5}, White to move, white at the bottom." in text
+    assert "—" not in text
+
+
+def test_describe_says_when_he_stepped_back():
+    played = moves(("e2e4", "me"), ("e7e5", "me"))
+    text = board.describe(board.parse_state(board_json(moves=played, fen=world.AFTER_E4)), "s1")
+    assert "he stepped back to the position after 1.e4" in text
+    text = board.describe(board.parse_state(board_json(moves=played, fen=world.START)), "s1")
+    assert "before the moves above" in text
+
+
+def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    puzzle = {
+        "set_id": s["id"],
+        "puzzle_id": "mine:1:7:missed_chance",
+        "index": 0,
+        "status": "failed",
+        "wrong_moves": [{"fen": world.FEN, "uci": "h5f3", "san": "Qf3"}],
+        "hints": 1,
+        "revealed": True,
+    }
+    parsed = board.parse_state(
+        board_json(
+            mode="puzzle",
+            puzzle=puzzle,
+            start_fen=world.BEFORE,
+            moves=moves(("g8f6", "puzzle"), ("h5f7", "puzzle")),
+            fen=world.FEN,
+        )
+    )
+    text = board.describe(parsed, "s1")
+    assert 'puzzle 1 of 1 in the set "Mates"' in text and "he did not solve it and the solution was shown" in text
+    assert "(1 hint)" in text and "Puzzle (from the database)" in text and '"flavour": "missed_chance"' in text
+    assert "His wrong tries, which never stayed on the board: 4.Qf3." in text
+    assert "About 4.Qf3: After it Stockfish gives" in text
+    assert "3...Nf6 (puzzle), 4.Qxf7# (puzzle)" in text
+    assert "he stepped back to the position after 3...Nf6" in text
+
+
+def state_puzzles(*ids: str) -> list[dict]:
+    from chess_coach import queries
+
+    found = queries.get_puzzles(list(ids))
+    return [found[i] for i in ids]
+
+
+# ---------- the coach's board tools ----------
+
+
+def test_show_position_by_puzzle_and_by_game(built):
+    out = board.show_position({"puzzle_id": "mine:1:7:missed_chance", "caption": "Your move 4."}, "s1")
+    event = out["board"]
+    assert event["kind"] == "position" and event["fen"] == world.FEN and event["orientation"] == "white"
+    assert event["moves"] == [] and event["answers"] == [] and event["prompt"] is None
+    assert state.get_board_event(event["id"]) == event
+    assert "eval" in out["stockfish"] and out["summary"] == "Put the position on the board"
+
+    by_game = board.show_position({"game_id": "1", "ply": 2, "caption": "After 1.e4."}, "s1")["board"]
+    assert by_game["fen"] == world.AFTER_E4 and by_game["orientation"] == "white"
+    after_last = board.show_position({"game_id": "1", "ply": 3, "caption": "After 1...e5."}, "s1")["board"]
+    assert after_last["fen"] == AFTER_E4_E5
+    arrows = [{"from": "D1", "to": "h5", "tone": "bad"}, {"from": "g1", "to": "f3"}]
+    decorated = board.show_position(
+        {"game_id": "1", "ply": 1, "caption": "Start.", "arrows": arrows, "highlights": ["e4", "e4", "d4"]}, "s1"
+    )["board"]
+    assert decorated["arrows"] == [{"from": "d1", "to": "h5", "tone": "bad"}, {"from": "g1", "to": "f3",
+                                   "tone": "neutral"}]  # fmt: skip
+    assert decorated["highlights"] == ["e4", "d4"]
+
+
+def test_a_position_must_come_from_somewhere_he_or_a_tool_gave(built):
+    unknown = "4k3/8/8/8/8/8/3Q4/4K3 w - - 0 1"
+    with pytest.raises(board.Refused, match="did not come from"):
+        board.show_position({"fen": unknown, "caption": "x"}, "s1")
+    # The databases know his games' positions and the puzzles'.
+    assert board.show_position({"fen": world.FEN, "caption": "x"}, "s1")["board"]["fen"] == world.FEN
+    # The board he sent makes its positions known for the rest of the conversation, and only that one.
+    board.describe(board.parse_state(board_json(start_fen=unknown, fen=unknown)), "s1")
+    assert board.show_position({"fen": unknown, "caption": "x"}, "s1")["board"]["fen"] == unknown
+    with pytest.raises(board.Refused):
+        board.show_position({"fen": unknown, "caption": "x"}, "s2")
+
+
+@pytest.mark.parametrize(
+    ("args", "match"),
+    [
+        ({"caption": "x"}, "exactly one way"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "game_id": "1", "ply": 1, "caption": "x"}, "exactly one way"),
+        ({"puzzle_id": "lichess:nope", "caption": "x"}, "no puzzle"),
+        ({"game_id": "1", "caption": "x"}, "give ply"),
+        ({"game_id": "1", "ply": 9, "caption": "x"}, "no analysed move"),
+        ({"puzzle_id": "mine:1:7:missed_chance"}, "caption"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x" * 121}, "121 characters"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "moves": ["Ke3"]}, "not legal"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "arrows": [{"from": "z9", "to": "e4"}]}, "square"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "arrows": [{"from": "e4", "to": "e4"}]}, "itself"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "arrows": [{"from": "e2", "to": "e4",
+          "tone": "pink"}]}, "tone"),
+        ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "orientation": "red"}, "orientation"),
+    ],
+)  # fmt: skip
+def test_show_position_refuses_what_it_cannot_check(built, args, match):
+    with pytest.raises(board.Refused, match=match):
+        board.show_position(args, "s1")
+
+
+def test_show_line_checks_every_move_and_labels_it(built):
+    out = board.show_line(
+        {"game_id": "1", "ply": 1, "line": ["e4", "e5", "Qh5", "Ke7"], "notes": ["The centre.", None, "Early."],
+         "caption": "A bad idea for Black."},
+        "s1",
+    )  # fmt: skip
+    event = out["board"]
+    assert event["kind"] == "line" and event["fen"] == world.START
+    assert [(m["uci"], m["san"], m["note"]) for m in event["moves"]] == [
+        ("e2e4", "e4", "The centre."), ("e7e5", "e5", None), ("d1h5", "Qh5", "Early."), ("e8e7", "Ke7", None)
+    ]  # fmt: skip
+    labels = {m["move"]: m["label"] for m in out["moves"]}
+    assert labels["2...Ke7"] in ("Mistake", "Blunder") and "eval_after" in out["moves"][0]
+    # Every position along the line may be shown again later.
+    end = chess.Board(world.START)
+    for u in ("e2e4", "e7e5", "d1h5", "e8e7"):
+        end.push_uci(u)
+    assert board.is_known("s1", end)
+    with pytest.raises(board.Refused, match="not legal"):
+        board.show_line({"game_id": "1", "ply": 1, "line": ["e4", "e4"], "caption": "x"}, "s1")
+    with pytest.raises(board.Refused, match="1 to 16"):
+        board.show_line({"game_id": "1", "ply": 1, "line": [], "caption": "x"}, "s1")
+    with pytest.raises(board.Refused, match="one note per move"):
+        board.show_line({"game_id": "1", "ply": 1, "line": ["e4"], "notes": ["a", "b"], "caption": "x"}, "s1")
+
+
+def test_find_move_answers_follow_the_puzzle_rules(data_dir):
+    answers, kind = board.find_answers(chess.Board(TWO_MATES))
+    assert kind == "best" and sorted(a["san"] for a in answers) == ["Ra8#", "Re8#"]
+    answers, kind = board.find_answers(chess.Board(FREE_QUEEN))
+    assert kind == "best" and [a["san"] for a in answers] == ["Qxd5"] and answers[0]["win"] > 90
+    with pytest.raises(board.Refused, match="no move to find"):
+        board.find_answers(chess.Board(world.START))
+    # A puzzle keeps its own answers.
+    safe = {"kind": "safe_move", "acceptable": [{"uci": "e2e4", "san": "e4", "win": 55.0}]}
+    assert board.find_answers(chess.Board(world.START), safe) == ([{"uci": "e2e4", "san": "e4", "win": 55.0}], "safe")
+
+
+def test_set_find_move_stores_the_answers_with_the_event(built):
+    out = board.set_find_move(
+        {"puzzle_id": "mine:1:7:missed_chance", "prompt": "Finish it.", "caption": "Your game, move 4."}, "s1"
+    )
+    event = out["board"]
+    assert event["kind"] == "find_move" and event["prompt"] == "Finish it." and event["answer_kind"] == "best"
+    assert [a["uci"] for a in event["answers"]] == ["h5f7"] and out["answers"] == ["Qxf7#"]
+    assert state.get_board_event(event["id"])["answers"] == event["answers"]
+    with pytest.raises(board.Refused, match="prompt"):
+        board.set_find_move({"puzzle_id": "mine:1:7:missed_chance", "caption": "x"}, "s1")
+    with pytest.raises(board.Refused, match="game is over"):
+        board.set_find_move({"puzzle_id": "mine:1:7:missed_chance", "moves": ["Qxf7#"], "prompt": "p",
+                             "caption": "x"}, "s1")  # fmt: skip
+
+
+def test_the_stream_sends_a_board_event_after_the_tool():
+    event = {"id": "board_1", "kind": "position", "fen": world.FEN}
+    tr = Translator()
+    out = []
+    for m in tool_call("t1", "show_position", {"board": event, "summary": "Put the position on the board"}):
+        out += tr.feed(m)
+    assert out == [
+        ("tool_start", {"id": "t1", "name": "show_position", "label": "Setting up the board"}),
+        ("tool_end", {"id": "t1", "ok": True, "summary": "Put the position on the board"}),
+        ("board", event),
+    ]
+    failed = Translator()
+    out = []
+    for m in tool_call("t2", "show_line", {"error": "x", "summary": "x"}, is_error=True):
+        out += failed.feed(m)
+    assert [name for name, _ in out] == ["tool_start", "tool_end"]
+
+
+# ---------- the chat endpoint ----------
+
+
+def test_the_board_goes_to_the_coach_before_the_message(chat_client):
+    FakeClient.script = [result()]
+    body = {"message": "What if I take here?", "board": board_json(moves=moves(("e2e4", "me")), fen=world.AFTER_E4)}
+    assert chat_client.post("/api/chat", json=body).status_code == 200
+    prompt = FakeClient.instances[0].prompt
+    assert prompt.startswith("[The Practice board") and prompt.endswith("]\n\nWhat if I take here?")
+    assert "1.e4 (him)" in prompt
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"message": "hi", "board": board_json(moves=moves(("e2e5", "me")))},
+        {"message": "hi", "board": board_json(fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNK w - - 0 1")},
+        {"message": "", "board": board_json()},
+        {"message": "", "board": board_json(answer={"event_id": "board_nope", "uci": "e2e4", "san": "e4"})},
+        {"message": "hi", "board": board_json(mode="chess960")},
+    ],
+)
+def test_the_chat_refuses_a_board_that_is_not_legal(chat_client, body):
+    resp = chat_client.post("/api/chat", json=body)
+    assert resp.status_code == 400 and resp.json()["error"]["code"] == "bad_request"
+    assert not FakeClient.instances
+
+
+def test_his_answer_is_graded_by_the_backend(chat_client):
+    event = board.set_find_move(
+        {"puzzle_id": "mine:1:7:missed_chance", "prompt": "Finish it.", "caption": "Move 4."}, None
+    )["board"]
+    for uci, verdict in (("d2d3", "That is not one of the accepted moves."), ("h5f7", "That is the answer.")):
+        FakeClient.script = [*text_block_events("Right."), result()]
+        played = board_json(mode="find_move", event_id=event["id"], start_fen=world.FEN, moves=moves((uci, "me")))
+        after = chess.Board(world.FEN)
+        after.push_uci(uci)
+        played["fen"] = after.fen()
+        played["answer"] = {"event_id": event["id"], "uci": uci, "san": ""}
+        resp = chat_client.post("/api/chat", json={"message": "", "board": played})
+        assert [e[0] for e in parse_stream(resp.text)] == ["session", "text_delta", "done"]
+        prompt = FakeClient.instances[-1].prompt
+        assert "He answered your set_find_move" in prompt and verdict in prompt
+        assert (
+            "Mode: the move you asked him to find with set_find_move" in prompt and "Accepted (best): Qxf7#" in prompt
+        )

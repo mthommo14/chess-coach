@@ -1,0 +1,534 @@
+# Chess Coach API contract
+
+This is the interface between the backend (`engine/`) and the phone app (`app/`).
+Both sides are built against this file.
+If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
+
+## Transport
+
+- The backend listens on `127.0.0.1:8000` only.
+- The phone never talks to port 8000 directly.
+  The Expo dev server proxies every path under `/api` to the backend, so the phone uses one origin for the app bundle and the API.
+- All request and response bodies are JSON (`application/json`), UTF-8, except the chat stream.
+- Timestamps are ISO 8601 in UTC, for example `2026-12-20T03:15:00Z`.
+  The app converts to Perth time (AWST) for display.
+- Moves are always given as `{ "uci": "e2e4", "san": "e4" }`.
+  UCI promotion moves carry the piece letter, for example `e7e8q`.
+
+## Auth
+
+- If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
+  A missing or wrong token gets `401` with the error body below.
+- If the variable is unset, no auth is required.
+- The app reads the token from `EXPO_PUBLIC_CHESS_COACH_TOKEN`.
+
+## Errors
+
+Every non-2xx response has this body:
+
+```json
+{ "error": { "code": "not_found", "message": "Puzzle set 42 does not exist." } }
+```
+
+`code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `unavailable`, `internal`.
+`message` is a full sentence that is safe to show to the user.
+
+- Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) and a method that is not allowed get `400` with `bad_request`.
+- When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
+- When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
+
+## Types
+
+### Move
+
+```json
+{ "uci": "g1f3", "san": "Nf3" }
+```
+
+### Puzzle
+
+```json
+{
+  "id": "mine:143211223344:37:missed_chance",
+  "source": "mine",
+  "kind": "tactic",
+  "flavour": "missed_chance",
+  "fen": "r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 0 9",
+  "orientation": "white",
+  "lead_in": { "uci": "h6g7", "san": "Bg7" },
+  "fen_before_lead_in": "r1bq1rk1/pp2pp1p/2np1npb/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 8",
+  "solution": [
+    { "uci": "d4c6", "san": "Nxc6" },
+    { "uci": "b7c6", "san": "bxc6" },
+    { "uci": "e3h6", "san": "Bh6" }
+  ],
+  "acceptable": [],
+  "played": { "uci": "e1c1", "san": "O-O-O", "loss": 0.14 },
+  "refutation": [],
+  "themes": ["fork", "middlegame", "short"],
+  "rating": null,
+  "opening": "Sicilian Defense Dragon Variation",
+  "phase": "middlegame",
+  "cluster": { "id": 3, "title": "Missed captures when ahead" },
+  "game": {
+    "id": "143211223344",
+    "url": "https://www.chess.com/game/live/143211223344",
+    "ended_at": "2026-11-12T10:41:00Z",
+    "opponent": "someone",
+    "opponent_rating": 1150,
+    "my_color": "white",
+    "move_no": 9
+  },
+  "explanation": "After 8...Bg7, 9.Nxc6 wins (+2.1). The idea is a fork. The engine goes on 9...bxc6 10.Bh6. You played 9.O-O-O and the game was about level (+0.3)."
+}
+```
+
+Field rules:
+
+- `id` is globally unique and stable across pipeline re-runs.
+  `mine:<game_id>:<ply>:<flavour>` for puzzles from the player's games, `lichess:<PuzzleId>` for library puzzles.
+- `source` is `mine` or `lichess`.
+- `kind` decides how the app grades a move:
+  - `tactic`: the solver must play `solution[0]`, the app then plays `solution[1]` for the opponent, and so on.
+    `solution` always has odd length and starts and ends with a solver move.
+    A solver move that differs from the expected one is still correct if it delivers checkmate.
+  - `safe_move`: one move only.
+    The move is correct if its `uci` is in `acceptable`.
+    `solution` is empty for this kind.
+    The app asks for the best move, or for one of the best moves when `acceptable` has more than one, because only moves close to the best count.
+- `flavour` is `missed_chance` (the opponent erred and the player missed the punishment, solved as himself), `refute_mine` (the player erred, solved from the opponent's side to see the tactic he walked into), `safe_move` (the position before his error, find the best move or one close to it), or `library` (a Lichess puzzle).
+- `fen` is the position shown to the solver, with the solver to move.
+- `orientation` is the solver's colour, `white` or `black`, and matches the side to move in `fen`.
+- `lead_in` is the move that produced `fen`, and `fen_before_lead_in` is the position before it.
+  The app animates the lead-in so the solver sees what just happened.
+  Both are `null` when unknown.
+- `acceptable` lists every accepted first move for `safe_move` puzzles as `{ "uci", "san", "win" }`, where `win` is the mover's win chance from 0 to 100 after that move at depth 18.
+  A move is accepted when the engine puts it within 5 points of win chance of the best; `engine/README.md` gives the full rule.
+  It is sorted best first and is empty for `tactic`.
+- `played` is what the player played in the game at this position, with `loss` as expected points lost from 0 to 1.
+  It is `null` for `library` puzzles and for `refute_mine`, where the solver is the opponent.
+- `refutation` is the engine line that punishes `played`, starting with the opponent's reply.
+  It is filled for `safe_move` and empty otherwise.
+- `themes` uses Lichess theme names, for example `fork`, `pin`, `hangingPiece`, `mateIn2`, `endgame`.
+- `rating` is the Lichess puzzle rating for `library` puzzles and `null` for `mine`.
+- `opening` is a readable opening name or `null`.
+- `phase` is `opening`, `middlegame`, or `endgame`.
+- `cluster` is the error cluster this puzzle belongs to, or `null`.
+- `game` is filled for `mine` and `null` for `library`.
+- `explanation` is two to four short sentences built from engine output, never written by a language model at request time.
+  For a tactic it says what the first move achieves, the idea when the themes name one, the engine's line after the solution, and for his own games what he played and how the game stood after it.
+  For a `safe_move` puzzle it names the best move and how many moves count, the engine's line after the best move, and what his move did.
+  It does not repeat the solution, the accepted moves or the rating, which the app shows next to it.
+  The app shows it only after the puzzle is finished.
+
+### PuzzleSetSummary
+
+```json
+{
+  "id": "set_01JFZ3M0XK",
+  "title": "Knight forks you missed",
+  "rationale": "Your biggest cluster is missed forks in the middlegame, so this set mixes 4 from your own games with 6 library puzzles at your level.",
+  "created_at": "2026-12-20T03:15:00Z",
+  "count": 10,
+  "attempted": 3,
+  "solved_first_try": 2
+}
+```
+
+- `attempted` is how many of the set's puzzles have at least one recorded attempt in the set, so it never exceeds `count`.
+- `solved_first_try` is how many of the set's puzzles were solved first try on their first recorded attempt in the set.
+- Playing a set again records more attempts but changes neither number; the app tracks a replay on the device.
+
+### PuzzleSet
+
+A `PuzzleSetSummary` plus `"puzzles": [Puzzle, ...]` in the order they should be played.
+
+### Cluster
+
+```json
+{
+  "id": 3,
+  "title": "Missed captures when ahead",
+  "summary": "When you are already winning you often miss a free capture and play a quiet move.",
+  "advice": "Before each move, list every capture you have.",
+  "events": 61,
+  "games": 38,
+  "share_of_loss": 0.17,
+  "top_features": [
+    { "feature": "best_move_is_capture", "share": 0.82, "lift": 2.4 }
+  ],
+  "puzzle_count": 44
+}
+```
+
+- `events` is how many error events are in the cluster and `games` is how many distinct games they come from.
+- `share_of_loss` is the cluster's share of all expected points lost across error events, from 0 to 1.
+- `top_features` lists the features most over-represented in the cluster.
+  `share` is the fraction of the cluster's events with the feature and `lift` is that share divided by the share across all events.
+- `puzzle_count` is how many `mine` puzzles belong to the cluster.
+
+### BoardEvent
+
+Something the coach put on the Practice board, sent as the chat event `board`.
+
+```json
+{
+  "id": "board_01JFZ3M0XKQ7R2W9C4T6YB8N1D",
+  "kind": "find_move",
+  "fen": "r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 0 9",
+  "orientation": "white",
+  "caption": "From your game against someone, move 9.",
+  "arrows": [],
+  "highlights": [],
+  "moves": [],
+  "prompt": "Find the move that wins material.",
+  "answers": [{ "uci": "d4c6", "san": "Nxc6", "win": 81.2 }],
+  "answer_kind": "best"
+}
+```
+
+- `id` is unique; the app sends it back in `BoardState.event_id` while the board shows this event.
+- `kind` is `position` (a position to look at), `line` (a line played move by move from `fen`) or `find_move` (a move for the player to find in `fen`).
+- `fen` is the starting position and `orientation` the side it is viewed from, `white` or `black`.
+- `caption` is one line, at most 120 characters, written by the coach.
+- `arrows` is a list of `{ "from": "e2", "to": "e4", "tone": "good" }`, where `tone` is `good`, `bad` or `neutral`.
+  `highlights` is a list of squares to tint, such as `"d4"`.
+  Both belong to the starting position and are empty when not used.
+- `moves` is filled for `line` only: the line from `fen`, 1 to 16 moves, each `{ "uci", "san", "note" }` with `note` a short comment on that move or `null`.
+- `prompt`, `answers` and `answer_kind` are filled for `find_move` only, and are `null`, empty and `null` otherwise.
+  - `prompt` is one line from the coach saying what to look for; the app puts the side to move before it.
+  - `answers` lists every accepted move, best first, as `{ "uci", "san", "win" }` with `win` the mover's win chance from 0 to 100 after the move.
+    They come from Stockfish by the puzzle rules, never from the coach.
+  - `answer_kind` is `best` when one move is clearly best at depth 18: Stockfish puts it at +2.00 or a forced mate and at least 35 points of win chance above the second-best move.
+    When the best move mates in one, every mating move is an answer.
+    Otherwise it is `safe`: every move within 5 points of win chance of the best at depth 18, and the coach is refused if more than a quarter of the legal moves count.
+    So the coach is not kept waiting, each of these searches stops at depth 18 or after 8 seconds, whichever comes first.
+    A position taken from a puzzle uses that puzzle's own answers: the first solution move of a tactic, or its accepted moves.
+  - A move is a right answer exactly when its `uci` is in `answers`.
+- Before sending, the backend checks the coach's input with the chess rules and Stockfish.
+  The position must be legal, and must come from the player's games, a puzzle, the board he sent, or a Stockfish line or earlier board event in the same conversation; every move must be legal.
+  Anything else is refused, and the coach sees why.
+
+### BoardState
+
+The Practice board as the app sends it with a chat message.
+
+```json
+{
+  "mode": "puzzle",
+  "event_id": null,
+  "puzzle": {
+    "set_id": "set_01JFZ3M0XK",
+    "puzzle_id": "lichess:00sHx",
+    "index": 2,
+    "status": "failed",
+    "wrong_moves": [
+      { "fen": "r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 1 9", "uci": "e3h6", "san": "Bh6" }
+    ],
+    "hints": 0,
+    "revealed": true
+  },
+  "lesson": null,
+  "orientation": "white",
+  "start_fen": "r1bq1rk1/pp2pp1p/2np1npb/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 8",
+  "moves": [
+    { "uci": "h6g7", "san": "Bg7", "by": "puzzle" },
+    { "uci": "d4c6", "san": "Nxc6", "by": "puzzle" }
+  ],
+  "fen": "r1bq1rk1/pp2ppbp/2Np1np1/8/4P3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 9",
+  "answer": null
+}
+```
+
+- `mode` is what the board is being used for: `free` (his own board), `position` or `line` (something the coach showed), `find_move` (a move the coach asked him to find), `puzzle` (a puzzle set) or `lesson` (an opening lesson).
+- `event_id` is the id of the coach's `BoardEvent` for `position`, `line` and `find_move`, and `null` otherwise.
+- `puzzle` is filled for `puzzle` and `null` otherwise.
+  `index` is the puzzle's place in the set from 0, and `puzzle_id` is `null` once the set is finished and its summary shows.
+  `status` is `solving`, `solved`, `failed` (the solution was shown), `skipped` or `summary`.
+  `wrong_moves` are the moves he tried that were not the answer, in order, each with the position he tried it in; they never stay on the board.
+- `lesson` is filled for `lesson` and `null` otherwise: `{ "lesson_id", "line_id", "part", "finished", "wrong_moves" }`.
+  `part` is `learn` (he steps through the line) or `drill` (he plays his side of the line from memory).
+  `finished` is true once a drill has reached the end of the line, and false in `learn`.
+  `wrong_moves` are the moves he played in the drill that were not the lesson's, each with the position he played it in, as for a puzzle; it is empty in `learn`.
+  A `lesson_id` or `line_id` the backend does not know is not an error: the coach is told the lesson is gone.
+- `start_fen` and `moves` are what happened on the board since the coach last saw it.
+  `start_fen` is the position the coach last saw, or, if the board has started something new since, the position that started.
+  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
+  The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
+  It is empty when nothing was played.
+- `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
+- `orientation` is the side at the bottom of the board.
+- `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.
+  The backend grades it against the answers it stored with that event and tells the coach whether it was right.
+  An `answer` for an event the backend does not know gets `400`.
+- The backend checks the board: every FEN must be legal and every move legal in order from `start_fen`, or the request gets `400`.
+  It works out the SAN itself, so the `san` fields are for reading only.
+
+### LessonMove
+
+One move of an opening lesson's line.
+
+```json
+{
+  "uci": "f2f4",
+  "san": "f4",
+  "by": "you",
+  "note": "The gambit. The f-pawn hits e5 and opens the f-file for your rook.",
+  "win": 49.2,
+  "popularity": 0.75,
+  "games": 4,
+  "source": "book"
+}
+```
+
+- `by` is `you` for a move of the side the player plays in the lesson and `opponent` for the other side's.
+- `note` is one or two short sentences from the coach on the idea of the move, or `null`.
+- `win` is the player's win chance from 0 to 100 after the move, from Stockfish at depth 18.
+- `games` is how many of his games as the lesson's side reached the position before this move, in any move order.
+  `popularity` is the share of those games, from 0 to 1, that played this move there, or `null` when `games` is 0.
+  The Lichess opening explorer needs an account, so these counts come from his own games only, and a share of 3 games is a share of 3 games.
+- `source` says where the move came from:
+  - `book`: the named lines of the Lichess chess-openings dataset; the line up to and including this move is the start of a line in it.
+  - `games`: what was played most often in his games from this position.
+  - `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say nothing.
+
+### LessonLine
+
+```json
+{ "id": "l1", "name": "Main line", "moves": [LessonMove, ...], "drills": 2, "last_mistakes": 1 }
+```
+
+- `moves` is the whole line from the starting position, 8 to 16 moves (plies), ending with a move of his.
+  Every line of a lesson starts with the opening's own moves, and no two lines are the same.
+- `name` is short, for example "Main line", "If they take with 3...exf4" or "Steinitz Variation, 4.d3".
+- `drills` is how many drills of this line he has finished, and `last_mistakes` how many wrong moves the last one had, or `null` before the first.
+
+### LessonSummary
+
+```json
+{
+  "id": "lesson_01JFZ3M0XKQ7R2W9C4T6YB8N1D",
+  "title": "The Vienna Gambit",
+  "opening": { "name": "Vienna Game: Vienna Gambit", "eco": "C29" },
+  "side": "white",
+  "line_count": 5,
+  "drilled_lines": 2,
+  "puzzle_set_id": "set_01JFZ3M0XK",
+  "created_at": "2026-12-20T03:15:00Z"
+}
+```
+
+- `opening` is the name and ECO code as the chess-openings dataset has them.
+- `side` is the side the player plays, `white` or `black`.
+- `drilled_lines` is how many of the lines have at least one finished drill.
+- `puzzle_set_id` is the lesson's puzzle set, or `null` when no puzzle fitted.
+
+### Lesson
+
+A `LessonSummary` plus:
+
+```json
+{
+  "intro": "The Vienna Gambit hits e5 with f4 before Black is ready...",
+  "lines": [LessonLine, ...],
+  "your_record": {
+    "games": 6,
+    "wins": 2,
+    "draws": 0,
+    "losses": 4,
+    "last_played": "2026-12-03T10:41:00Z",
+    "leaves": [
+      {
+        "fen": "rnbqkb1r/pppp1ppp/5n2/4p3/4PP2/2N5/PPPP2PP/R1BQKBNR b KQkq - 0 3",
+        "move": { "uci": "e5f4", "san": "exf4" },
+        "by": "opponent",
+        "lesson_moves": [{ "uci": "d7d5", "san": "d5" }],
+        "games": 3
+      }
+    ]
+  },
+  "links": [{ "label": "The opening on Lichess", "url": "https://lichess.org/opening/Vienna_Game_Vienna_Gambit" }]
+}
+```
+
+- `intro` is a few sentences of Markdown from the coach on what the opening is for and the plan.
+- `lines` are in the order the coach should teach them, the main line first.
+- `your_record` is his games, in every time class, that reached the opening's position with him on the lesson's side, or `null` when there are none.
+  `leaves` lists where those games most often left the lesson's lines, most games first, at most three: the position, the move played there, who played it (`you` or `opponent`), the lesson's moves at that position, and in how many games.
+  It is worked out from his games each time the lesson is read, so it keeps up with new games.
+- `links` are pages about the opening, each `{ "label", "url" }`.
+
+## Endpoints
+
+### GET /api/health
+
+Returns `200`:
+
+```json
+{
+  "ok": true,
+  "version": "0.1.0",
+  "claude": "ready",
+  "counts": {
+    "games": 3590,
+    "analysed_games": 230,
+    "error_events": 900,
+    "clusters": 7,
+    "my_puzzles": 610,
+    "library_puzzles": 6217718
+  }
+}
+```
+
+`claude` is `ready` or `unavailable`.
+This endpoint needs no auth so the dev script can poll it.
+
+### GET /api/profile
+
+Returns `200`:
+
+```json
+{
+  "player": {
+    "username": "example_player",
+    "rapid_rating": 1134,
+    "analysed_games": 230,
+    "analysed_from": "2026-10-01T01:10:30Z",
+    "analysed_to": "2026-12-19T12:00:00Z"
+  },
+  "clusters": [],
+  "suggestions": [
+    "10 puzzles on my biggest weakness",
+    "10 puzzles from my Caro-Kann games",
+    "Why do I keep losing endgames?",
+    "How did my last 20 games go?"
+  ]
+}
+```
+
+- `clusters` is a list of `Cluster`, largest `share_of_loss` first.
+- `suggestions` is 3 or 4 starter prompts for the empty chat screen, worded the way the player would ask, built from his most played opening and his clusters.
+
+### POST /api/chat
+
+Request:
+
+```json
+{
+  "session_id": null,
+  "message": "What if I take the knight here?",
+  "board": BoardState
+}
+```
+
+- `session_id` is `null` to start a conversation, or the id from an earlier `session` event to continue it.
+  A `session_id` the backend does not know (for example after its state was reset) gets `404` with `not_found`.
+  The app then carries on in a new conversation: it sends the same message again with `session_id: null` and marks the break in the transcript.
+- `board` is optional and describes the Practice board as it is when the message is sent (see `BoardState` below).
+  The app sends it with every message, so "what if I take here?" and "why was that wrong?" need no explanation.
+  The backend gives it to the coach at the start of its turn in a compact form.
+  A board with an illegal position or move gets `400` with `bad_request`.
+- `message` is 1 to 4000 characters.
+  It is empty only on a turn the app starts by itself because he answered a move the coach asked him to find (`board.answer` is set); any other empty message gets `400`.
+- The app stores the board it sent with the message, so Retry sends the same board again.
+
+Response is `200` with `Content-Type: text/event-stream`.
+Each event is `event: <name>`, then `data: <one line of JSON>`, then a blank line.
+The backend sends a comment line `: ping` at least every 15 seconds while a turn is running (it sends one after 10 quiet seconds).
+
+| Event | Data | Meaning |
+|---|---|---|
+| `session` | `{ "session_id": "..." }` | Always first. |
+| `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. |
+| `tool_start` | `{ "id": "...", "name": "search_my_puzzles", "label": "Searching your games" }` | A tool call began. `label` is short, present tense, and readable. |
+| `tool_end` | `{ "id": "...", "ok": true, "summary": "Found 23 of your puzzles" }` | The matching tool call finished. `summary` is a short result line in plain words, such as "Checked your mistakes", never a row count. |
+| `puzzle_set` | `{ "set": PuzzleSetSummary }` | The coach created a puzzle set. The app shows a card that opens it. |
+| `board` | `BoardEvent` | The coach put something on the Practice board: a position, a line or a move to find. The app shows it on the board and a small snapshot of it at this point in the reply; tapping the snapshot puts it back on the board. |
+| `lesson` | `{ "lesson": LessonSummary }` | The coach created an opening lesson. The app shows a card that opens it in the Practice pane. |
+| `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. |
+| `done` | `{}` | Always last. |
+
+Text deltas that arrive after a `tool_end` belong to the same assistant message.
+The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
+The app renders tool calls, puzzle set cards and board snapshots inline in the order they arrive.
+A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line` or `set_find_move`), and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+
+Only one turn can run per session.
+A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
+The exception is a turn whose app has gone away (closed, reloaded or cut off mid-reply): the backend is already stopping it, so it waits up to 15 seconds for it to end and then starts the new turn.
+This is what lets Retry work right after the app is reopened.
+
+### POST /api/chat/{session_id}/interrupt
+
+Stops the running turn for that session.
+Returns `200 { "ok": true }` whether or not a turn was running.
+The open stream then ends with `done`, with no `error` event.
+A tool call that the interrupt cut off ends with `tool_end` `{ "ok": false, "summary": "Stopped" }`, and the app shows it as stopped rather than failed.
+
+### GET /api/puzzle-sets
+
+Returns `200 { "sets": [PuzzleSetSummary, ...] }`, newest first.
+
+### GET /api/puzzle-sets/{id}
+
+Returns `200` with a `PuzzleSet`, or `404`.
+
+### POST /api/attempts
+
+Records one finished attempt at one puzzle.
+
+```json
+{
+  "set_id": "set_01JFZ3M0XK",
+  "puzzle_id": "lichess:00sHx",
+  "result": "solved",
+  "first_try": true,
+  "mistakes": 0,
+  "hints": 0,
+  "ms": 18450
+}
+```
+
+- `result` is `solved`, `failed` (the solution was revealed), or `skipped`.
+- `first_try` is true only when the puzzle was solved with no wrong move, no hint, and no reveal.
+- `set_id` may be `null` for a puzzle played outside a set.
+
+Returns `200 { "ok": true }`.
+
+- An unknown `set_id` gets `404` with `not_found`.
+- A `puzzle_id` that is not in the set gets `400` with `bad_request`, and so does `first_try: true` with a `result` other than `solved`.
+- The app queues attempts it could not post and sends them later; it drops an attempt the backend refused with `404` or `400`, because sending it again cannot succeed.
+
+### GET /api/lessons
+
+Returns `200 { "lessons": [LessonSummary, ...] }`, newest first.
+
+### GET /api/lessons/{id}
+
+Returns `200` with a `Lesson`, or `404`.
+
+### POST /api/lesson-progress
+
+Records one finished drill of one line.
+
+```json
+{ "lesson_id": "lesson_01JFZ3M0XKQ7R2W9C4T6YB8N1D", "line_id": "l2", "mistakes": 1, "completed": true }
+```
+
+- `mistakes` is how many wrong moves he played in the drill.
+- `completed` is true when he played the line to its end; the app sends only those, and the backend counts only those in `drills` and `drilled_lines`.
+
+Returns `200 { "ok": true }`.
+
+- An unknown `lesson_id` gets `404` with `not_found`, and a `line_id` that is not in the lesson gets `400` with `bad_request`.
+- The app queues results it could not post and sends them later, dropping one the backend refused with `404` or `400`, as for attempts.
+
+## Running the backend
+
+From `engine/`:
+
+```
+uv run chess-coach serve
+```
+
+It listens on `127.0.0.1:8000` and reads `CHESS_COACH_TOKEN` and `CHESS_COACH_MODEL` from the environment.

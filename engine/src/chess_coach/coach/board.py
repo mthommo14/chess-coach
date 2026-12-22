@@ -1,0 +1,685 @@
+"""The shared Practice board (`BoardState` and `BoardEvent` in docs/api.md).
+
+From the app: `parse_state` checks the board the app sends with a message (every FEN legal, every move legal in
+order) and `describe` turns it into the short block the coach reads at the start of its turn.
+
+To the app: `show_position`, `show_line` and `set_find_move` are the coach's board tools. Each checks its input with
+the chess rules and Stockfish, stores the event in state.sqlite and returns it for the chat stream's `board` event.
+A find-the-move's answers come from Stockfish by the puzzle rules in `puzzles.py`, never from the coach.
+
+A position may go on the board only if it comes from his games, a puzzle, the board he sent, or a Stockfish line or
+board event of the same conversation. The databases answer for the first two; `remember` keeps the rest per session.
+"""
+
+import contextlib
+import json
+from collections import OrderedDict
+from dataclasses import dataclass, field
+
+import chess
+import chess.engine
+
+from chess_coach import db, queries, state
+from chess_coach.analyse import classify
+from chess_coach.coach import engine
+from chess_coach.puzzles import (
+    MAX_SAFE_SHARE,
+    REFINE_DEPTH,
+    REFINE_MAX_MOVES,
+    REFINE_SCAN_DEPTH,
+    REFINE_SCAN_WITHIN,
+    SAFE_WITHIN,
+    clearly_best,
+)
+from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.words import numbered
+
+MAX_CAPTION = 120
+MAX_PROMPT = 100
+MAX_NOTE = 80
+MAX_LINE = 16
+MAX_ARROWS = 6
+MAX_HIGHLIGHTS = 8
+SHOW_DEPTH = 16  # the evaluation the coach gets back for a position it shows
+LINE_DEPTH = 12  # per position of a line, to label each move the way Chess.com does
+ANSWER_DEPTH = 14  # what his answer to a find-the-move leads to
+FIND_SECONDS = 8.0  # a find-the-move search stops at depth 18 or after this long, so the coach is not kept waiting
+TONES = ("good", "bad", "neutral")
+
+
+class BoardError(ValueError):
+    """The app sent a board that is not legal chess (the API answers 400)."""
+
+
+class Refused(Exception):
+    """A board tool's input that the coach should read and fix."""
+
+
+# ---------- known positions ----------
+
+_MAX_SESSIONS = 200
+_MAX_KEYS = 20_000
+_known: OrderedDict[str, set[str]] = OrderedDict()
+
+
+def key(board: chess.Board) -> str:
+    """Piece placement and side to move: what makes a position the same one, whatever the move counters say."""
+    return f"{board.board_fen()} {'w' if board.turn else 'b'}"
+
+
+def remember(session_id: str | None, boards) -> None:
+    """Positions the coach has seen in this conversation: from the board he sent, Stockfish lines, board events."""
+    if not session_id:
+        return
+    known = _known.setdefault(session_id, set())
+    _known.move_to_end(session_id)
+    for b in boards:
+        if len(known) < _MAX_KEYS:
+            known.add(key(b))
+    while len(_known) > _MAX_SESSIONS:
+        _known.popitem(last=False)
+
+
+def forget_all() -> None:
+    _known.clear()
+
+
+def _in_databases(k: str) -> bool:
+    prefix = k + " "
+    sql = """
+        SELECT 1 FROM moves WHERE starts_with(fen_before, $p)
+        UNION ALL SELECT 1 FROM puzzles WHERE starts_with(fen, $p) OR starts_with(fen_before_lead_in, $p)
+        LIMIT 1
+    """
+    try:
+        with db.connect() as con:
+            return con.execute(sql, {"p": prefix}).fetchone() is not None
+    except db.DatabaseMissingError:
+        return False
+
+
+def is_known(session_id: str | None, board: chess.Board) -> bool:
+    k = key(board)
+    return (session_id is not None and k in _known.get(session_id, set())) or _in_databases(k)
+
+
+# ---------- reading moves ----------
+
+
+def _looks_uci(text: str) -> bool:
+    return len(text) in (4, 5) and text[0] in "abcdefgh" and text[1].isdigit() and text[2] in "abcdefgh"
+
+
+def parse_move(board: chess.Board, text: str) -> chess.Move:
+    """A move in SAN or UCI that is legal in `board`; raises ValueError otherwise."""
+    text = text.strip()
+    move = chess.Move.from_uci(text) if _looks_uci(text) else board.parse_san(text)
+    if move not in board.legal_moves:
+        raise ValueError(text)
+    return move
+
+
+def _legal_fen(fen: str) -> chess.Board:
+    try:
+        board = chess.Board(fen)
+    except ValueError as err:
+        raise BoardError(f"Not a valid FEN: {fen}.") from err
+    if not board.is_valid():
+        raise BoardError(f"The position {fen} is not legal.")
+    return board
+
+
+def side(board: chess.Board) -> str:
+    return "White" if board.turn else "Black"
+
+
+# ---------- the board the app sends ----------
+
+
+@dataclass
+class BoardState:
+    mode: str
+    event_id: str | None
+    puzzle: dict | None
+    orientation: str
+    start: chess.Board
+    moves: list[tuple[chess.Move, str]]  # (move, by)
+    screen: chess.Board
+    answer: chess.Move | None = None
+    answer_event: dict | None = None
+    wrong: list[tuple[chess.Board, chess.Move]] = field(default_factory=list)
+    lesson: dict | None = None
+
+    def path(self) -> list[chess.Board]:
+        """The start and the position after every move."""
+        board = self.start.copy(stack=False)
+        out = [board.copy(stack=False)]
+        for move, _ in self.moves:
+            board.push(move)
+            out.append(board.copy(stack=False))
+        return out
+
+
+def parse_state(data: dict) -> BoardState:
+    """Check a BoardState from the app (already shaped by the router) against the rules of chess."""
+    start = _legal_fen(data["start_fen"])
+    board = start.copy(stack=False)
+    moves = []
+    for m in data.get("moves") or []:
+        try:
+            move = chess.Move.from_uci(m["uci"])
+        except ValueError as err:
+            raise BoardError(f"Not a move: {m['uci']}.") from err
+        if move not in board.legal_moves:
+            raise BoardError(f"The move {m['uci']} is not legal in {board.fen()}.")
+        moves.append((move, m["by"]))
+        board.push(move)
+    screen = _legal_fen(data["fen"])
+    puzzle = data.get("puzzle")
+    lesson = data.get("lesson") if data["mode"] == "lesson" else None
+    wrong = []
+    for holder in (puzzle, lesson):
+        for w in (holder or {}).get("wrong_moves") or []:
+            at = _legal_fen(w["fen"])
+            try:
+                move = chess.Move.from_uci(w["uci"])
+            except ValueError as err:
+                raise BoardError(f"Not a move: {w['uci']}.") from err
+            if move not in at.legal_moves:
+                raise BoardError(f"The move {w['uci']} is not legal in {at.fen()}.")
+            wrong.append((at, move))
+    parsed = BoardState(
+        mode=data["mode"],
+        event_id=data.get("event_id"),
+        puzzle=puzzle,
+        orientation=data.get("orientation") or "white",
+        start=start,
+        moves=moves,
+        screen=screen,
+        wrong=wrong,
+        lesson=lesson,
+    )
+    answer = data.get("answer")
+    if answer:
+        event = state.get_board_event(answer["event_id"])
+        if event is None or event["kind"] != "find_move":
+            raise BoardError("That position to solve is not known.")
+        at = _legal_fen(event["fen"])
+        try:
+            move = chess.Move.from_uci(answer["uci"])
+        except ValueError as err:
+            raise BoardError(f"Not a move: {answer['uci']}.") from err
+        if move not in at.legal_moves:
+            raise BoardError(f"The move {answer['uci']} is not legal in the position to solve.")
+        parsed.answer, parsed.answer_event = move, event
+    return parsed
+
+
+BY = {"me": "him", "coach": "you", "puzzle": "puzzle", "lesson": "the lesson"}
+
+
+def _moves_text(start: chess.Board, moves: list[tuple[chess.Move, str]]) -> str:
+    board = start.copy(stack=False)
+    out = []
+    for move, by in moves:
+        number = f"{board.fullmove_number}." if board.turn else f"{board.fullmove_number}..."
+        out.append(f"{number}{board.san(move)} ({BY.get(by, by)})")
+        board.push(move)
+    return ", ".join(out)
+
+
+def _score_text(cp: int) -> str:
+    if abs(cp) >= MATE_CP - 1000:
+        n = MATE_CP - abs(cp)
+        return f"White mates in {n}" if cp > 0 else f"Black mates in {n}"
+    return f"{cp / 100:+.2f} (White's view)"
+
+
+def _after_move(board: chess.Board, move: chess.Move) -> str:
+    """What Stockfish says after `move`: the score and the line it expects."""
+    after = board.copy(stack=False)
+    after.push(move)
+    if after.is_game_over():
+        return f"It ends the game: {after.result()}."
+    info = engine.analyse(after, chess.engine.Limit(depth=ANSWER_DEPTH))
+    cp = info["score"].white().score(mate_score=MATE_CP)
+    pv = info.get("pv", [])[:4]
+    line = f" and expects {numbered(after.fen(), [m.uci() for m in pv])}" if pv else ""
+    return f"After it Stockfish gives {_score_text(cp)}{line}."
+
+
+def _puzzle_block(p: dict) -> list[str]:
+    lines = []
+    set_id, puzzle_id = p.get("set_id"), p.get("puzzle_id")
+    summary = state.get_set_summary(set_id) if set_id else None
+    title = f'"{summary["title"]}" ({set_id})' if summary else f"set {set_id}"
+    count = summary["count"] if summary else "?"
+    if puzzle_id is None:
+        lines.append(f"Mode: the summary of the puzzle set {title}; he has finished it.")
+        return lines
+    status = p.get("status", "solving")
+    said = {
+        "solving": "he is solving it",
+        "solved": "he solved it",
+        "failed": "he did not solve it and the solution was shown",
+        "skipped": "he skipped it",
+    }.get(status, status)
+    extra = []
+    if p.get("hints"):
+        extra.append(f"{p['hints']} hint{'s' if p['hints'] != 1 else ''}")
+    if p.get("revealed") and status != "failed":
+        extra.append("solution shown")
+    lines.append(
+        f"Mode: puzzle {int(p.get('index', 0)) + 1} of {count} in the set {title}, {said}"
+        + (f" ({', '.join(extra)})" if extra else "")
+        + "."
+    )
+    puzzle = next((x for x in (state.get_set_items(set_id) if set_id else []) if x["id"] == puzzle_id), None)
+    if puzzle is None:
+        with contextlib.suppress(Exception):
+            puzzle = queries.get_puzzles([puzzle_id]).get(puzzle_id)
+    if puzzle:
+        keep = ("id", "kind", "flavour", "fen", "orientation", "lead_in", "solution", "acceptable", "played",
+                "themes", "rating", "opening", "phase", "explanation")  # fmt: skip
+        lines.append("Puzzle (from the database): " + json.dumps({k: puzzle.get(k) for k in keep}))
+    return lines
+
+
+def _lesson_block(info: dict, screen: chess.Board, session_id: str | None) -> list[str]:
+    """Which lesson and line he is in, the line itself with its notes, and where he is on it."""
+    lesson = state.get_lesson(info.get("lesson_id") or "")
+    if lesson is None:
+        return [f"Mode: an opening lesson ({info.get('lesson_id')}) that no longer exists; tell him it is gone."]
+    line = next((ln for ln in lesson["lines"] if ln["id"] == info.get("line_id")), None)
+    you = "White" if lesson["side"] == "white" else "Black"
+    head = f'Mode: the opening lesson "{lesson["title"]}" ({lesson["id"]}, {lesson["opening"]["name"]}), he plays {you}'
+    if line is None:
+        return [f"{head}; the line {info.get('line_id')} is no longer in it."]
+    if info.get("part") == "drill":
+        doing = "he is drilling it, playing his moves from memory" + (" and has finished it" if info.get("finished")
+                                                                       else "")  # fmt: skip
+    else:
+        doing = "he is stepping through it"
+    start = chess.Board()
+    ucis = [m["uci"] for m in line["moves"]]
+    out = [f'{head}. Line {line["id"]}, "{line["name"]}": {doing}.', f"The line: {numbered(start.fen(), ucis)}."]
+    notes = [f"{openings_move(i, m['san'])} {m['note']}" for i, m in enumerate(line["moves"]) if m.get("note")]
+    if notes:
+        out.append("Its notes: " + " | ".join(notes))
+    board = chess.Board()
+    where = 0 if key(board) == key(screen) else None
+    seen = [board.copy(stack=False)]
+    for i, uci in enumerate(ucis, start=1):
+        board.push_uci(uci)
+        seen.append(board.copy(stack=False))
+        if where is None and key(board) == key(screen):
+            where = i
+    remember(session_id, seen)
+    if where == 0:
+        out.append("On the line: at the start, before the first move.")
+    elif where is not None:
+        m = line["moves"][where - 1]
+        out.append(f"On the line: after {openings_move(where - 1, m['san'])}, ply {where} of {len(ucis)}.")
+    else:
+        out.append("The position on screen is off this line.")
+    return out
+
+
+def openings_move(i: int, san: str) -> str:
+    return f"{i // 2 + 1}{'.' if i % 2 == 0 else '...'}{san}"
+
+
+def _event_line(parsed: BoardState) -> str:
+    event = state.get_board_event(parsed.event_id) if parsed.event_id else None
+    if event is None:
+        return {
+            "position": "Mode: a position you showed earlier.",
+            "line": "Mode: a line you played earlier.",
+            "find_move": "Mode: a move you asked him to find earlier.",
+        }.get(parsed.mode, f"Mode: {parsed.mode}.")
+    caption = f' Caption: "{event["caption"]}".' if event.get("caption") else ""
+    if event["kind"] == "line":
+        line = numbered(event["fen"], [m["uci"] for m in event["moves"]])
+        return f"Mode: the line you played with show_line ({event['id']}): {line}.{caption}"
+    if event["kind"] == "find_move":
+        answers = ", ".join(a["san"] for a in event["answers"])
+        return (
+            f'Mode: the move you asked him to find with set_find_move ({event["id"]}): "{event["prompt"]}". '
+            f"Accepted ({event['answer_kind']}): {answers}.{caption}"
+        )
+    return f"Mode: the position you showed with show_position ({event['id']}).{caption}"
+
+
+def describe(parsed: BoardState, session_id: str | None) -> str:
+    """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer or a wrong try."""
+    path = parsed.path()
+    remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
+    lines = ["[The Practice board, as the app sent it with this message."]
+    if parsed.mode == "free":
+        lines.append("Mode: his own board, for free play.")
+    elif parsed.mode == "puzzle" and parsed.puzzle:
+        lines += _puzzle_block(parsed.puzzle)
+    elif parsed.mode == "lesson" and parsed.lesson:
+        lines += _lesson_block(parsed.lesson, parsed.screen, session_id)
+    else:
+        lines.append(_event_line(parsed))
+    if parsed.wrong:
+        tries = ", ".join(numbered(b.fen(), [m.uci()]) for b, m in parsed.wrong)
+        if parsed.mode == "lesson":
+            lines.append(f"His wrong moves in the drill, each followed by the lesson's move: {tries}.")
+        else:
+            lines.append(f"His wrong tries, which never stayed on the board: {tries}.")
+        last_board, last_move = parsed.wrong[-1]
+        with contextlib.suppress(Exception):
+            lines.append(f"About {numbered(last_board.fen(), [last_move.uci()])}: {_after_move(last_board, last_move)}")
+    if parsed.moves:
+        lines.append(f"Played since you last saw the board, from {parsed.start.fen()}: "
+                     f"{_moves_text(parsed.start, parsed.moves)}.")  # fmt: skip
+    on_screen = f"On screen: {parsed.screen.fen()}, {side(parsed.screen)} to move, {parsed.orientation} at the bottom"
+    if parsed.moves and key(parsed.screen) != key(path[-1]):
+        back = next((i for i in range(len(path) - 2, -1, -1) if key(path[i]) == key(parsed.screen)), None)
+        if back == 0:
+            on_screen += f"; he stepped back to {parsed.start.fen()}, before the moves above"
+        elif back is not None:
+            move = numbered(path[back - 1].fen(), [parsed.moves[back - 1][0].uci()])
+            on_screen += f"; he stepped back to the position after {move}"
+    lines.append(on_screen + ".")
+    if parsed.answer is not None and parsed.answer_event is not None:
+        event = parsed.answer_event
+        at = chess.Board(event["fen"])
+        san = numbered(at.fen(), [parsed.answer.uci()])
+        ucis = [a["uci"] for a in event["answers"]]
+        if parsed.answer.uci() not in ucis:
+            verdict = "That is not one of the accepted moves."
+        elif len(ucis) == 1:
+            verdict = "That is the answer."
+        elif parsed.answer.uci() == ucis[0]:
+            verdict = "That is the best of the accepted moves."
+        else:
+            verdict = "That is one of the accepted moves, though not the best."
+        lines.append(f"He answered your set_find_move ({event['id']}) on the board, without typing: {san}. {verdict}")
+        with contextlib.suppress(Exception):
+            lines.append(_after_move(at, parsed.answer))
+    return "\n".join(lines) + "]"
+
+
+# ---------- the coach's board tools ----------
+
+
+def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict | None]:
+    """The position the coach names, by FEN, by game and ply, or by puzzle, after any `moves`.
+
+    Returns the board, the default orientation and the puzzle it came from (None when moves were played after it).
+    """
+    given = [k for k in ("fen", "game_id", "puzzle_id") if args.get(k)]
+    if len(given) != 1:
+        raise Refused("Name the position in exactly one way: fen, game_id with ply, or puzzle_id.")
+    puzzle = None
+    if args.get("fen"):
+        try:
+            board = _legal_fen(str(args["fen"]))
+        except BoardError as err:
+            raise Refused(str(err)) from err
+        if not is_known(session_id, board):
+            raise Refused(
+                "That position did not come from his games, a puzzle, the board he sent, or a Stockfish line in "
+                "this conversation. Use game_id with ply, puzzle_id, or a FEN a tool gave you."
+            )
+        orientation = "white" if board.turn else "black"
+    elif args.get("game_id"):
+        board, orientation = _game_position(str(args["game_id"]), args.get("ply"))
+    else:
+        found = queries.get_puzzles([str(args["puzzle_id"])]).get(str(args["puzzle_id"]))
+        if found is None:
+            raise Refused(f"There is no puzzle {args['puzzle_id']}. Use ids from the search tools.")
+        board, orientation, puzzle = chess.Board(found["fen"]), found["orientation"], found
+    for text in args.get("moves") or []:
+        try:
+            board.push(parse_move(board, str(text)))
+        except ValueError as err:
+            raise Refused(f"Move {text} is not legal in {board.fen()}.") from err
+        puzzle = None
+    return board, orientation, puzzle
+
+
+def _game_position(game_id: str, ply) -> tuple[chess.Board, str]:
+    if not isinstance(ply, int) or ply < 1:
+        raise Refused("With game_id, give ply: 1 is White's first move, and the position is the one before it.")
+    with db.connect() as con:
+        rows = con.execute(
+            "SELECT m.ply, m.fen_before, m.uci, g.my_color FROM moves m JOIN games g USING (game_id) "
+            "WHERE m.game_id = ? AND m.ply IN (?, ?) ORDER BY m.ply",
+            [game_id, ply - 1, ply],
+        ).fetchall()
+    by_ply = {r[0]: r for r in rows}
+    if ply in by_ply:
+        board = chess.Board(by_ply[ply][1])
+        color = by_ply[ply][3]
+    elif ply - 1 in by_ply:  # the position after the game's last move
+        board = chess.Board(by_ply[ply - 1][1])
+        board.push_uci(by_ply[ply - 1][2])
+        color = by_ply[ply - 1][3]
+    else:
+        raise Refused(f"Game {game_id} has no analysed move at ply {ply}.")
+    return board, "black" if color in ("b", "black") else "white"
+
+
+def _squares(values, what: str) -> list[str]:
+    out = []
+    for v in values or []:
+        try:
+            out.append(chess.square_name(chess.parse_square(str(v).strip().lower())))
+        except ValueError as err:
+            raise Refused(f"{v} is not a square ({what}).") from err
+    return out
+
+
+def _decorations(args: dict) -> tuple[str, list[dict], list[str]]:
+    caption = " ".join(str(args.get("caption") or "").split())
+    if not caption:
+        raise Refused("Give a caption: one line saying what he is looking at.")
+    if len(caption) > MAX_CAPTION:
+        raise Refused(f"The caption is {len(caption)} characters; keep it to {MAX_CAPTION}.")
+    arrows = []
+    for a in args.get("arrows") or []:
+        if not isinstance(a, dict):
+            raise Refused('Each arrow is {"from": "e2", "to": "e4", "tone": "good"}.')
+        frm, to = _squares([a.get("from"), a.get("to")], "arrow")
+        if frm == to:
+            raise Refused(f"An arrow from {frm} to itself shows nothing.")
+        tone = a.get("tone") or "neutral"
+        if tone not in TONES:
+            raise Refused("An arrow's tone is good, bad or neutral.")
+        arrows.append({"from": frm, "to": to, "tone": tone})
+    if len(arrows) > MAX_ARROWS:
+        raise Refused(f"At most {MAX_ARROWS} arrows.")
+    highlights = list(dict.fromkeys(_squares(args.get("highlights"), "highlight")))
+    if len(highlights) > MAX_HIGHLIGHTS:
+        raise Refused(f"At most {MAX_HIGHLIGHTS} highlighted squares.")
+    return caption, arrows, highlights
+
+
+def _orientation(args: dict, default: str) -> str:
+    value = args.get("orientation") or default
+    if value not in ("white", "black"):
+        raise Refused("orientation is white or black.")
+    return value
+
+
+def _event(kind: str, board: chess.Board, orientation: str, caption: str, arrows: list, highlights: list, **rest):
+    return {
+        "id": state.new_id("board"),
+        "kind": kind,
+        "fen": board.fen(),
+        "orientation": orientation,
+        "caption": caption,
+        "arrows": arrows,
+        "highlights": highlights,
+        "moves": rest.get("moves", []),
+        "prompt": rest.get("prompt"),
+        "answers": rest.get("answers", []),
+        "answer_kind": rest.get("answer_kind"),
+    }
+
+
+def _store(event: dict, session_id: str | None, boards) -> None:
+    state.save_board_event(event, session_id)
+    remember(session_id, boards)
+
+
+def _engine_view(board: chess.Board, depth: int) -> dict:
+    if board.is_game_over():
+        return {"result": board.result()}
+    info = engine.analyse(board, chess.engine.Limit(depth=depth))
+    cp = info["score"].white().score(mate_score=MATE_CP)
+    pv = [m.uci() for m in info.get("pv", [])[:6]]
+    return {"eval": _score_text(cp), "best_line": numbered(board.fen(), pv) if pv else None}
+
+
+def show_position(args: dict, session_id: str | None) -> dict:
+    board, default, _ = _source(args, session_id)
+    caption, arrows, highlights = _decorations(args)
+    event = _event("position", board, _orientation(args, default), caption, arrows, highlights)
+    _store(event, session_id, [board])
+    return {"board": event, "stockfish": _engine_view(board, SHOW_DEPTH), "summary": "Put the position on the board"}
+
+
+def show_line(args: dict, session_id: str | None) -> dict:
+    texts = [str(m) for m in args.get("line") or []]
+    if not 1 <= len(texts) <= MAX_LINE:
+        raise Refused(f"A line has 1 to {MAX_LINE} moves.")
+    notes = list(args.get("notes") or [])
+    if len(notes) > len(texts):
+        raise Refused("Give at most one note per move.")
+    notes += [None] * (len(texts) - len(notes))
+    clean_notes = []
+    for n in notes:
+        text = " ".join(str(n).split()) if n else ""
+        if len(text) > MAX_NOTE:
+            raise Refused(f"A note is at most {MAX_NOTE} characters.")
+        clean_notes.append(text or None)
+    start, default, _ = _source({k: v for k, v in args.items() if k != "line"}, session_id)
+    caption, arrows, highlights = _decorations(args)
+    board = start.copy(stack=False)
+    boards = [board.copy(stack=False)]
+    moves = []
+    for text, note in zip(texts, clean_notes, strict=True):
+        try:
+            move = parse_move(board, text)
+        except ValueError as err:
+            raise Refused(f"Move {text} is not legal in {board.fen()}.") from err
+        moves.append({"uci": move.uci(), "san": board.san(move), "note": note})
+        board.push(move)
+        boards.append(board.copy(stack=False))
+    event = _event("line", start, _orientation(args, default), caption, arrows, highlights, moves=moves)
+    _store(event, session_id, boards)
+    return {"board": event, "moves": _label_line(boards, moves), "summary": "Played a line on the board"}
+
+
+def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
+    """Each move of a line with Chess.com's label and the score after it, so the coach describes it truly."""
+    infos = [None if b.is_game_over() else engine.analyse(b, chess.engine.Limit(depth=LINE_DEPTH)) for b in boards]
+    out = []
+    for i, m in enumerate(moves):
+        before, after, mover = infos[i], infos[i + 1], boards[i].turn
+        text = numbered(boards[i].fen(), [m["uci"]])
+        if before is None:
+            out.append({"move": text})
+            continue
+        win_before = win_pct(before["score"].pov(mover).score(mate_score=MATE_CP))
+        if after is None:
+            result = boards[i + 1].result()
+            won = (result == "1-0") == (mover == chess.WHITE) and result != "1/2-1/2"
+            win_after = 100.0 if won else 50.0 if result == "1/2-1/2" else 0.0
+            cp_after = None
+        else:
+            cp_after = after["score"].white().score(mate_score=MATE_CP)
+            win_after = win_pct(after["score"].pov(mover).score(mate_score=MATE_CP))
+        best = before.get("pv", [None])[0]
+        loss = max(0.0, (win_before - win_after) / 100)
+        label = classify(loss, best is not None and best.uci() == m["uci"])
+        out.append({"move": text, "label": label} | ({"eval_after": _score_text(cp_after)} if cp_after is not None
+                                                     else {"result": boards[i + 1].result()}))  # fmt: skip
+    return out
+
+
+def set_find_move(args: dict, session_id: str | None) -> dict:
+    board, default, puzzle = _source(args, session_id)
+    caption, arrows, highlights = _decorations(args)
+    prompt = " ".join(str(args.get("prompt") or "").split())
+    if not prompt:
+        raise Refused("Give a prompt: one line saying what to look for, without the answer.")
+    if len(prompt) > MAX_PROMPT:
+        raise Refused(f"The prompt is {len(prompt)} characters; keep it to {MAX_PROMPT}.")
+    if board.is_game_over():
+        raise Refused("The game is over in that position, so there is no move to find.")
+    if board.legal_moves.count() < 2:
+        raise Refused("There is only one legal move in that position.")
+    answers, kind = find_answers(board, puzzle)
+    event = _event(
+        "find_move", board, _orientation(args, default), caption, arrows, highlights,
+        prompt=prompt, answers=answers, answer_kind=kind,
+    )  # fmt: skip
+    _store(event, session_id, [board])
+    return {
+        "board": event,
+        "answers": [a["san"] for a in answers],
+        "answer_kind": kind,
+        "summary": "Set you a move to find",
+    }
+
+
+def _mates_in_one(board: chess.Board) -> list[chess.Move]:
+    out = []
+    for move in board.legal_moves:
+        board.push(move)
+        if board.is_checkmate():
+            out.append(move)
+        board.pop()
+    return out
+
+
+def _find_limit() -> chess.engine.Limit:
+    return chess.engine.Limit(depth=REFINE_DEPTH, time=FIND_SECONDS)
+
+
+def _scored(board: chess.Board, moves: list[chess.Move], limit: chess.engine.Limit | None = None) -> list[dict]:
+    """Moves with the mover's win chance after each, at the answer depth unless `limit` says otherwise."""
+    infos = engine.analyse(board, limit or _find_limit(), multipv=len(moves), root_moves=moves)
+    win = {i["pv"][0]: win_pct(i["score"].pov(board.turn).score(mate_score=MATE_CP)) for i in infos if i.get("pv")}
+    return [{"uci": m.uci(), "san": board.san(m), "win": round(win.get(m, 0.0), 1)} for m in moves]
+
+
+def find_answers(board: chess.Board, puzzle: dict | None = None) -> tuple[list[dict], str]:
+    """The accepted answers to a find-the-move and their kind, `best` or `safe`, by the puzzle rules."""
+    mates = _mates_in_one(board)
+    if mates:
+        return [{"uci": m.uci(), "san": board.san(m), "win": 100.0} for m in mates], "best"
+    if puzzle is not None:
+        if puzzle["kind"] == "tactic":
+            # The pipeline already proved the move clearly best; the score is only for showing.
+            first = chess.Move.from_uci(puzzle["solution"][0]["uci"])
+            return _scored(board, [first], chess.engine.Limit(depth=LINE_DEPTH)), "best"
+        return [dict(a) for a in puzzle["acceptable"]], "safe"
+    mover = board.turn
+    infos = engine.analyse(board, _find_limit(), multipv=2)
+    ok, _ = clearly_best(infos, mover, board)
+    if ok:
+        best = infos[0]["pv"][0]
+        cp = infos[0]["score"].pov(mover).score(mate_score=MATE_CP)
+        return [{"uci": best.uci(), "san": board.san(best), "win": round(win_pct(cp), 1)}], "best"
+    n = board.legal_moves.count()
+    scan = engine.analyse(board, chess.engine.Limit(depth=REFINE_SCAN_DEPTH), multipv=n)
+    ranked = sorted(
+        ((win_pct(i["score"].pov(mover).score(mate_score=MATE_CP)), i["pv"][0]) for i in scan if i.get("pv")),
+        key=lambda t: (-t[0], t[1].uci()),
+    )
+    picks = [m for w, m in ranked if w >= ranked[0][0] - REFINE_SCAN_WITHIN][:REFINE_MAX_MOVES]
+    scored = sorted(_scored(board, picks), key=lambda a: (-a["win"], a["uci"]))
+    accepted = [a for a in scored if a["win"] >= scored[0]["win"] - SAFE_WITHIN]
+    if len(accepted) > MAX_SAFE_SHARE * n:
+        raise Refused(
+            f"{len(accepted)} of the {n} legal moves are about as good as the best, so there is no move to find "
+            "here. Pick a position where one move, or a few, stand out."
+        )
+    return accepted, "safe"

@@ -1,0 +1,68 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
+
+import { ChatProvider } from '@/features/chat/ChatProvider';
+import { PracticeProvider } from '@/features/practice/PracticeProvider';
+import { WorkspaceProvider } from '@/features/workspace/WorkspaceProvider';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { FONT_FAMILY } from '@/theme/typography';
+
+export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <KeyboardProvider>
+        <ThemeProvider>
+          <ChatProvider>
+            <PracticeProvider>
+              <WorkspaceProvider>
+                <ThemedStack />
+              </WorkspaceProvider>
+            </PracticeProvider>
+          </ChatProvider>
+        </ThemeProvider>
+      </KeyboardProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function ThemedStack() {
+  const { colors, scheme } = useTheme();
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.primary,
+      background: colors.screen,
+      card: colors.screen,
+      text: colors.foreground,
+      border: colors.border,
+    },
+  };
+  return (
+    <NavigationThemeProvider value={navigationTheme}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.screen },
+          headerShadowVisible: false,
+          headerTintColor: colors.foreground,
+          headerTitleStyle: { color: colors.foreground, fontFamily: FONT_FAMILY, fontWeight: '600' },
+          headerBackButtonDisplayMode: 'minimal',
+          headerTitleAlign: 'center',
+          contentStyle: { backgroundColor: colors.screen },
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'Chess Coach' }} />
+        <Stack.Screen name="sets" options={{ title: 'Puzzle sets' }} />
+      </Stack>
+    </NavigationThemeProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});

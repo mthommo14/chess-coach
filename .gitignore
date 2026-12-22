@@ -1,0 +1,31 @@
+# Scratch directories are disposable by definition.
+.scratch_*/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Data is regenerable or downloaded, never committed.
+engine/data/
+
+# Local secrets and machine-specific settings (.local holds the access token start.ps1 creates)
+.local/
+.env
+.env.local
+.env.*.local
+
+# Logs and OS noise
+*.log
+logs/
+.DS_Store
+Thumbs.db

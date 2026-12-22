@@ -1,0 +1,8 @@
+{
+  "name": "chess-engine",
+  "private": true,
+  "description": "Stockfish 19 lite, the build Chess.com uses in-browser",
+  "dependencies": {
+    "stockfish": "19.0.1"
+  }
+}

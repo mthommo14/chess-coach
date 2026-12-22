@@ -1,0 +1,371 @@
+"""App state owned by the API: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills,
+in SQLite at <data>/state.sqlite.
+
+It is kept apart from the analytics database so a pipeline rebuild never loses it.
+A set stores a JSON snapshot of each puzzle when it is created, so a set still opens even if a later pipeline run
+no longer produces one of its puzzles.
+"""
+
+import contextlib
+import json
+import secrets
+import sqlite3
+import time
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+
+from chess_coach.config import data_dir, state_db
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS puzzle_sets (
+    id          TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    rationale   TEXT NOT NULL,
+    created_at  TEXT NOT NULL,            -- ISO 8601 UTC
+    session_id  TEXT                      -- chat session that created it, if any
+);
+CREATE TABLE IF NOT EXISTS puzzle_set_items (
+    set_id      TEXT NOT NULL REFERENCES puzzle_sets(id),
+    position    INTEGER NOT NULL,         -- 0-based play order
+    puzzle_id   TEXT NOT NULL,
+    puzzle_json TEXT NOT NULL,            -- the Puzzle as served when the set was created
+    PRIMARY KEY (set_id, position)
+);
+CREATE TABLE IF NOT EXISTS attempts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    set_id      TEXT,
+    puzzle_id   TEXT NOT NULL,
+    result      TEXT NOT NULL CHECK (result IN ('solved', 'failed', 'skipped')),
+    first_try   INTEGER NOT NULL,         -- 1 when solved with no wrong move, hint or reveal
+    mistakes    INTEGER NOT NULL,
+    hints       INTEGER NOT NULL,
+    ms          INTEGER NOT NULL,
+    created_at  TEXT NOT NULL             -- ISO 8601 UTC
+);
+CREATE INDEX IF NOT EXISTS attempts_puzzle ON attempts(puzzle_id);
+CREATE INDEX IF NOT EXISTS attempts_set ON attempts(set_id);
+CREATE TABLE IF NOT EXISTS chat_sessions (
+    session_id      TEXT PRIMARY KEY,     -- the id the app sees
+    sdk_session_id  TEXT,                 -- the Claude Agent SDK session to resume
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS board_events (
+    id          TEXT PRIMARY KEY,         -- the BoardEvent id the app sends back while the board shows it
+    session_id  TEXT,                     -- chat session whose coach made it
+    kind        TEXT NOT NULL,            -- position | line | find_move
+    event_json  TEXT NOT NULL,            -- the BoardEvent as sent, including a find_move's answers
+    created_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lessons (
+    id            TEXT PRIMARY KEY,
+    title         TEXT NOT NULL,
+    opening_name  TEXT NOT NULL,          -- as the chess-openings dataset names it
+    eco           TEXT NOT NULL,
+    side          TEXT NOT NULL CHECK (side IN ('white', 'black')),
+    intro         TEXT NOT NULL,
+    lines_json    TEXT NOT NULL,          -- [LessonLine] without drills and last_mistakes (from lesson_drills)
+    links_json    TEXT NOT NULL,
+    puzzle_set_id TEXT,
+    session_id    TEXT,                   -- chat session whose coach made it
+    created_at    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lesson_drills (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    lesson_id   TEXT NOT NULL REFERENCES lessons(id),
+    line_id     TEXT NOT NULL,
+    mistakes    INTEGER NOT NULL,
+    completed   INTEGER NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lesson_drills_lesson ON lesson_drills(lesson_id);
+"""
+
+_CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def new_id(prefix: str) -> str:
+    """A ULID-style id: 10 characters of millisecond time then 16 random characters, sortable by creation."""
+    t = int(time.time() * 1000)
+    head = "".join(_CROCKFORD[(t >> (5 * i)) & 31] for i in reversed(range(10)))
+    tail = "".join(secrets.choice(_CROCKFORD) for _ in range(16))
+    return f"{prefix}_{head}{tail}"
+
+
+@contextlib.contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    path = state_db()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path, timeout=10)
+    try:
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA foreign_keys=ON")
+        con.executescript(SCHEMA)
+        with con:
+            yield con
+    finally:
+        con.close()
+
+
+def init() -> None:
+    with connect():
+        pass
+
+
+# ---------- puzzle sets ----------
+
+
+def create_set(title: str, rationale: str, puzzles: list[dict], session_id: str | None = None) -> dict:
+    set_id = new_id("set")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO puzzle_sets (id, title, rationale, created_at, session_id) VALUES (?, ?, ?, ?, ?)",
+            (set_id, title, rationale, now_iso(), session_id),
+        )
+        con.executemany(
+            "INSERT INTO puzzle_set_items (set_id, position, puzzle_id, puzzle_json) VALUES (?, ?, ?, ?)",
+            [(set_id, i, p["id"], json.dumps(p)) for i, p in enumerate(puzzles)],
+        )
+    summary = get_set_summary(set_id)
+    assert summary is not None
+    return summary
+
+
+_SUMMARY_SQL = """
+SELECT s.id, s.title, s.rationale, s.created_at,
+       (SELECT count(*) FROM puzzle_set_items i WHERE i.set_id = s.id) AS count,
+       (SELECT count(DISTINCT a.puzzle_id) FROM attempts a WHERE a.set_id = s.id) AS attempted,
+       (SELECT count(DISTINCT a.puzzle_id) FROM attempts a
+         WHERE a.set_id = s.id AND a.first_try = 1 AND a.result = 'solved'
+           AND a.id = (SELECT min(b.id) FROM attempts b WHERE b.set_id = s.id AND b.puzzle_id = a.puzzle_id)
+       ) AS solved_first_try
+FROM puzzle_sets s
+"""
+
+
+def _summary(row: sqlite3.Row) -> dict:
+    return {k: row[k] for k in ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")}
+
+
+def list_sets() -> list[dict]:
+    with connect() as con:
+        rows = con.execute(_SUMMARY_SQL + " ORDER BY s.created_at DESC, s.id DESC").fetchall()
+    return [_summary(r) for r in rows]
+
+
+def get_set_summary(set_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute(_SUMMARY_SQL + " WHERE s.id = ?", (set_id,)).fetchone()
+    return _summary(row) if row else None
+
+
+def get_set_items(set_id: str) -> list[dict]:
+    """The set's puzzle snapshots in play order."""
+    with connect() as con:
+        rows = con.execute(
+            "SELECT puzzle_json FROM puzzle_set_items WHERE set_id = ? ORDER BY position", (set_id,)
+        ).fetchall()
+    return [json.loads(r["puzzle_json"]) for r in rows]
+
+
+# ---------- attempts ----------
+
+
+def record_attempt(
+    puzzle_id: str, result: str, first_try: bool, mistakes: int, hints: int, ms: int, set_id: str | None
+) -> None:
+    with connect() as con:
+        con.execute(
+            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso()),
+        )
+
+
+def attempted_ids() -> set[str]:
+    with connect() as con:
+        return {r[0] for r in con.execute("SELECT DISTINCT puzzle_id FROM attempts")}
+
+
+def solved_ids() -> set[str]:
+    with connect() as con:
+        return {r[0] for r in con.execute("SELECT DISTINCT puzzle_id FROM attempts WHERE result = 'solved'")}
+
+
+def attempts() -> list[dict]:
+    with connect() as con:
+        return [dict(r) for r in con.execute("SELECT * FROM attempts ORDER BY id")]
+
+
+# ---------- chat sessions ----------
+
+
+def get_chat_session(session_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM chat_sessions WHERE session_id = ?", (session_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def save_chat_session(session_id: str, sdk_session_id: str | None) -> None:
+    ts = now_iso()
+    with connect() as con:
+        con.execute(
+            "INSERT INTO chat_sessions (session_id, sdk_session_id, created_at, updated_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(session_id) DO UPDATE SET "
+            "sdk_session_id = coalesce(excluded.sdk_session_id, chat_sessions.sdk_session_id), "
+            "updated_at = excluded.updated_at",
+            (session_id, sdk_session_id, ts, ts),
+        )
+
+
+# ---------- board events ----------
+
+
+def save_board_event(event: dict, session_id: str | None) -> None:
+    with connect() as con:
+        con.execute(
+            "INSERT INTO board_events (id, session_id, kind, event_json, created_at) VALUES (?, ?, ?, ?, ?)",
+            (event["id"], session_id, event["kind"], json.dumps(event), now_iso()),
+        )
+
+
+def get_board_event(event_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT event_json FROM board_events WHERE id = ?", (event_id,)).fetchone()
+    return json.loads(row["event_json"]) if row else None
+
+
+# ---------- opening lessons ----------
+
+
+def create_lesson(lesson_id: str, lesson: dict, puzzle_set_id: str | None, session_id: str | None) -> None:
+    lines = [{"id": ln["id"], "name": ln["name"], "moves": ln["moves"]} for ln in lesson["lines"]]
+    with connect() as con:
+        con.execute(
+            "INSERT INTO lessons (id, title, opening_name, eco, side, intro, lines_json, links_json, puzzle_set_id, "
+            "session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (lesson_id, lesson["title"], lesson["opening"]["name"], lesson["opening"]["eco"], lesson["side"],
+             lesson["intro"], json.dumps(lines), json.dumps(lesson["links"]), puzzle_set_id, session_id, now_iso()),
+        )  # fmt: skip
+
+
+def _drills(con: sqlite3.Connection, lesson_id: str) -> dict[str, dict]:
+    """Per line: how many drills he finished and the mistakes in the last one."""
+    out: dict[str, dict] = {}
+    for r in con.execute(
+        "SELECT line_id, mistakes, created_at FROM lesson_drills WHERE lesson_id = ? AND completed = 1 ORDER BY id",
+        (lesson_id,),
+    ):
+        d = out.setdefault(r["line_id"], {"drills": 0, "last_mistakes": None, "last_at": None})
+        d["drills"] += 1
+        d["last_mistakes"] = r["mistakes"]
+        d["last_at"] = r["created_at"]
+    return out
+
+
+def _lesson_summary(row: sqlite3.Row, drills: dict[str, dict]) -> dict:
+    line_ids = [ln["id"] for ln in json.loads(row["lines_json"])]
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "opening": {"name": row["opening_name"], "eco": row["eco"]},
+        "side": row["side"],
+        "line_count": len(line_ids),
+        "drilled_lines": sum(1 for i in line_ids if drills.get(i, {}).get("drills")),
+        "puzzle_set_id": row["puzzle_set_id"],
+        "created_at": row["created_at"],
+    }
+
+
+def list_lessons() -> list[dict]:
+    with connect() as con:
+        rows = con.execute("SELECT * FROM lessons ORDER BY created_at DESC, id DESC").fetchall()
+        return [_lesson_summary(r, _drills(con, r["id"])) for r in rows]
+
+
+def get_lesson_summary(lesson_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+        return _lesson_summary(row, _drills(con, lesson_id)) if row else None
+
+
+def get_lesson(lesson_id: str) -> dict | None:
+    """The stored lesson: its summary, intro, lines with their drill counts, and links (no record, which is live)."""
+    with connect() as con:
+        row = con.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+        if row is None:
+            return None
+        drills = _drills(con, lesson_id)
+    lines = [
+        ln | {"drills": drills.get(ln["id"], {}).get("drills", 0),
+              "last_mistakes": drills.get(ln["id"], {}).get("last_mistakes")}
+        for ln in json.loads(row["lines_json"])
+    ]  # fmt: skip
+    links = json.loads(row["links_json"])
+    return _lesson_summary(row, drills) | {"intro": row["intro"], "lines": lines, "links": links}
+
+
+def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool) -> None:
+    with connect() as con:
+        con.execute(
+            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at) VALUES (?, ?, ?, ?, ?)",
+            (lesson_id, line_id, mistakes, int(completed), now_iso()),
+        )
+
+
+def lesson_drills() -> list[dict]:
+    with connect() as con:
+        return [dict(r) for r in con.execute("SELECT * FROM lesson_drills ORDER BY id")]
+
+
+# ---------- reset ----------
+
+STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "board_events", "lessons",
+                "lesson_drills")  # fmt: skip
+
+
+def counts() -> dict[str, int]:
+    """Rows in each table of the app state."""
+    with connect() as con:
+        return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
+
+
+def backup(to_dir: Path | None = None) -> Path:
+    """A consistent copy of state.sqlite (SQLite's online backup, so it is safe while the API runs)."""
+    folder = to_dir or data_dir() / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"state-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.sqlite"
+    with connect() as con:
+        dest = sqlite3.connect(target)
+        try:
+            con.backup(dest)
+        finally:
+            dest.close()
+    return target
+
+
+def reset() -> dict[str, int]:
+    """Delete every puzzle set, set item, attempt, chat session, board event, lesson and lesson drill; returns how
+    many rows each had.
+
+    The analytics and the library are untouched. Claude Code keeps its own copy of each conversation under
+    ~/.claude/projects/, which nothing reaches once its chat session row is gone.
+    """
+    with connect() as con:
+        before = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
+        # Children before their parents.
+        order = ("puzzle_set_items", "attempts", "lesson_drills", "lessons", "puzzle_sets", "chat_sessions",
+                 "board_events")  # fmt: skip
+        for table in order:
+            con.execute(f"DELETE FROM {table}")
+        con.execute("DELETE FROM sqlite_sequence WHERE name IN ('attempts', 'lesson_drills')")
+    with connect() as con:
+        con.isolation_level = None
+        con.execute("VACUUM")
+    return before

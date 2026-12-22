@@ -1,0 +1,181 @@
+// What happened to each puzzle in a set, kept on the device so a set can be left and
+// resumed, and summarised at the end. The server only knows counts.
+import { useEffect, useSyncExternalStore } from 'react';
+
+import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary } from '@/api/types';
+import { readJson, writeJson } from '@/lib/storage';
+
+export interface LocalResult {
+  readonly result: AttemptResult;
+  readonly firstTry: boolean;
+  readonly mistakes: number;
+  readonly hints: number;
+}
+
+export interface SetProgress {
+  readonly version: 1;
+  readonly results: Readonly<Record<string, LocalResult>>;
+  /**
+   * Set when the player plays the set again. The server keeps counting the first round, so
+   * from then on only the results on this device say how far the set has got.
+   */
+  readonly restarted?: boolean;
+}
+
+const key = (setId: string) => `chess-coach.set.${setId}.v1`;
+
+export const EMPTY_PROGRESS: SetProgress = { version: 1, results: {} };
+export const RESTARTED_PROGRESS: SetProgress = { version: 1, results: {}, restarted: true };
+
+// Progress already read from storage, shared by every screen that shows a set.
+const cache = new Map<string, SetProgress>();
+const listeners = new Set<() => void>();
+
+function remember(setId: string, progress: SetProgress) {
+  cache.set(setId, progress);
+  for (const listener of listeners) listener();
+}
+
+export async function loadProgress(setId: string): Promise<SetProgress> {
+  const stored = await readJson<SetProgress>(key(setId));
+  const progress = stored?.version === 1 && stored.results ? stored : EMPTY_PROGRESS;
+  remember(setId, progress);
+  return progress;
+}
+
+export function saveProgress(setId: string, progress: SetProgress): Promise<void> {
+  remember(setId, progress);
+  return writeJson(key(setId), progress);
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** This device's progress on a set, or null until it has been read from storage. */
+export function useSetProgress(setId: string): SetProgress | null {
+  // The snapshot is the value itself, so React (and its compiler) sees every change.
+  const progress = useSyncExternalStore(subscribe, () => cache.get(setId) ?? null, () => null);
+  useEffect(() => {
+    if (!cache.has(setId)) void loadProgress(setId);
+  }, [setId]);
+  return progress;
+}
+
+/**
+ * Where to resume: the first puzzle with no result on this device. If this device has no
+ * record but the server counts attempts (played elsewhere), skip that many in order.
+ */
+export function resumeIndex(set: PuzzleSet, progress: SetProgress): number {
+  const known = Object.keys(progress.results).length;
+  if (known === 0 && !progress.restarted) return Math.min(set.attempted, set.puzzles.length);
+  const index = set.puzzles.findIndex((puzzle) => !progress.results[puzzle.id]);
+  return index === -1 ? set.puzzles.length : index;
+}
+
+export type SetStatus =
+  | { readonly kind: 'new'; readonly total: number }
+  | { readonly kind: 'in_progress'; readonly done: number; readonly total: number; readonly firstTry: number }
+  | { readonly kind: 'done'; readonly done: number; readonly total: number; readonly firstTry: number };
+
+/**
+ * How far a set has got, for the set list and the card in the chat. The server's counts
+ * include other devices; once the set is played again, this device's results take over.
+ */
+export function setStatus(summary: PuzzleSetSummary, progress: SetProgress | null): SetStatus {
+  const total = summary.count;
+  const results = progress ? Object.values(progress.results) : [];
+  const localFirstTry = results.filter((result) => result.result === 'solved' && result.firstTry).length;
+  const done = Math.min(total, progress?.restarted ? results.length : Math.max(results.length, summary.attempted));
+  const firstTry = progress?.restarted ? localFirstTry : Math.max(localFirstTry, summary.solved_first_try);
+  if (done === 0) return { kind: 'new', total };
+  return { kind: total > 0 && done >= total ? 'done' : 'in_progress', done, total, firstTry };
+}
+
+/** How far a set has got, in words: "Not started", "3 of 10 done, 2 first try", "Done, 6 of 10 first try". */
+export function setProgressText(status: SetStatus): string {
+  if (status.kind === 'new') return 'Not started';
+  if (status.kind === 'done') return `Done, ${status.firstTry} of ${status.total} first try`;
+  return `${status.done} of ${status.total} done, ${status.firstTry} first try`;
+}
+
+export interface SetSummaryCounts {
+  readonly total: number;
+  readonly firstTry: number;
+  readonly solvedWithHelp: number;
+  readonly failed: number;
+  readonly skipped: number;
+  /** Puzzles counted as attempted by the server but with no result on this device. */
+  readonly earlier: number;
+}
+
+export function summarise(puzzles: readonly Puzzle[], progress: SetProgress): SetSummaryCounts {
+  let firstTry = 0;
+  let solvedWithHelp = 0;
+  let failed = 0;
+  let skipped = 0;
+  let earlier = 0;
+  for (const puzzle of puzzles) {
+    const result = progress.results[puzzle.id];
+    if (!result) earlier += 1;
+    else if (result.result === 'solved' && result.firstTry) firstTry += 1;
+    else if (result.result === 'solved') solvedWithHelp += 1;
+    else if (result.result === 'failed') failed += 1;
+    else skipped += 1;
+  }
+  return { total: puzzles.length, firstTry, solvedWithHelp, failed, skipped, earlier };
+}
+
+/** The message "Tell the coach" sends, written the way the player would text it. The coach reads the
+ * attempts itself, so the message carries only the counts. */
+export function coachSummaryMessage(set: PuzzleSet, progress: SetProgress): string {
+  const counts = summarise(set.puzzles, progress);
+  const rest = [
+    counts.solvedWithHelp > 0 ? `${counts.solvedWithHelp} with help` : null,
+    counts.failed > 0 ? `${counts.failed} failed` : null,
+    counts.skipped > 0 ? `${counts.skipped} skipped` : null,
+  ].filter((part): part is string => part !== null);
+  // With no results on this device (played elsewhere), the backend's count is all there is.
+  if (counts.earlier === counts.total) {
+    return `Finished "${set.title}": ${set.solved_first_try} of ${set.count} first try. What should I work on next?`;
+  }
+  const score = `${counts.firstTry} of ${counts.total} first try${rest.length > 0 ? `, ${joinWords(rest)}` : ''}`;
+  return `Finished "${set.title}": ${score}. What should I work on next?`;
+}
+
+/** "a", "a and b", "a, b and c". */
+export function joinWords(words: readonly string[]): string {
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/**
+ * The prompt above the board. It never gives the answer away. A safe_move puzzle accepts every
+ * move the engine rates close to the best, so it asks for the best move, or for one of them
+ * when several count: "find a safe move" read as if any sound move would do, and it would not.
+ */
+export function puzzlePrompt(puzzle: Puzzle): string {
+  const side = puzzle.orientation === 'white' ? 'White' : 'Black';
+  switch (puzzle.flavour) {
+    case 'missed_chance':
+      return `${side} to move. Find the move you missed.`;
+    case 'refute_mine':
+      return `${side} to move. Punish the mistake.`;
+    case 'safe_move':
+      return puzzle.acceptable.length > 1
+        ? `${side} to move. Find one of the ${puzzle.acceptable.length} best moves.`
+        : `${side} to move. Find the best move.`;
+    case 'library':
+      return `${side} to move. Find the best move.`;
+  }
+}
+
+export function puzzleSourceLabel(puzzle: Puzzle): string {
+  if (puzzle.source === 'lichess') return puzzle.rating ? `Library puzzle · rated ${puzzle.rating}` : 'Library puzzle';
+  // Short enough for one line on a small phone: the side switch is what matters here.
+  if (puzzle.flavour === 'refute_mine') return `As ${puzzle.game?.opponent ?? 'your opponent'}, in your game`;
+  return `From your game vs ${puzzle.game?.opponent ?? 'an opponent'}`;
+}

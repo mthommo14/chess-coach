@@ -1,0 +1,244 @@
+import os
+import sqlite3
+from datetime import UTC, datetime
+
+import duckdb
+import polars as pl
+import pytest
+
+from chess_coach import analyse, config, db, state
+
+
+def _write_games(n: int) -> None:
+    config.parquet_dir().mkdir(parents=True, exist_ok=True)
+    rows = [
+        {
+            "game_id": str(i),
+            "url": f"https://www.chess.com/game/live/{i}",
+            "end_time": datetime(2026, 11, 1, tzinfo=UTC),
+        }
+        for i in range(n)
+    ]
+    pl.DataFrame(rows).cast({"end_time": pl.Datetime("us", "UTC")}).select(
+        [
+            pl.col(c) if c in ("game_id", "url", "end_time") else pl.lit(None, t).alias(c)
+            for c, t in analyse.GAMES_SCHEMA.items()
+        ]
+    ).write_parquet(config.games_parquet())
+
+
+def test_build_without_parquet_creates_empty_tables(data_dir):
+    counts = db.build()
+    assert set(counts) == {
+        "games",
+        "moves",
+        "events",
+        "clusters",
+        "cluster_features",
+        "cluster_selection",
+        "puzzles",
+        "opening_moves",
+    }
+    assert set(counts.values()) == {0}
+    with db.connect() as con:
+        cols = [r[0] for r in con.execute("DESCRIBE events").fetchall()]
+    assert "features" in cols and "cluster_id" in cols
+
+
+def test_rebuild_then_read(data_dir):
+    _write_games(3)
+    assert db.build()["games"] == 3
+    with db.connect() as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 3
+        built_at = con.execute("SELECT value FROM meta WHERE key = 'built_at'").fetchone()[0]
+    assert built_at.endswith("Z")
+
+    _write_games(5)
+    assert db.build()["games"] == 5
+    with db.connect() as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 5
+    leftovers = [p.name for p in data_dir.iterdir() if ".build-" in p.name]
+    assert leftovers == []
+
+
+def test_connections_are_read_only(data_dir):
+    db.build()
+    with db.connect() as con, pytest.raises(duckdb.Error):
+        con.execute("CREATE TABLE x (a INT)")
+
+
+def test_state_survives_rebuild(data_dir):
+    _write_games(2)
+    db.build()
+    summary = state.create_set("Forks", "Because forks.", [{"id": "mine:1:10:missed_chance", "fen": "x"}])
+    state.record_attempt("mine:1:10:missed_chance", "solved", True, 0, 0, 1000, summary["id"])
+
+    _write_games(4)
+    db.build()
+
+    sets = state.list_sets()
+    assert [s["id"] for s in sets] == [summary["id"]]
+    assert sets[0]["count"] == 1 and sets[0]["attempted"] == 1 and sets[0]["solved_first_try"] == 1
+    assert state.get_set_items(summary["id"])[0]["id"] == "mine:1:10:missed_chance"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace an open file")
+def test_rebuild_while_reader_holds_file_fails_clearly_and_keeps_old_db(data_dir):
+    _write_games(2)
+    db.build()
+    _write_games(7)
+    with db.connect() as con:
+        with pytest.raises(db.DatabaseBusyError, match="run the command again"):
+            db.build(retry_seconds=0.5)
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 2
+    with db.connect() as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 2
+    assert db.build()["games"] == 7
+
+
+def test_connect_before_build_is_a_clear_error(data_dir):
+    with pytest.raises(db.DatabaseMissingError, match="chess-coach refresh"), db.connect():
+        pass
+
+
+def test_first_try_counts_only_the_first_attempt(data_dir):
+    s = state.create_set("t", "r", [{"id": "a"}, {"id": "b"}])
+    state.record_attempt("a", "failed", False, 2, 0, 500, s["id"])
+    state.record_attempt("a", "solved", True, 0, 0, 500, s["id"])  # a retry does not count as first try
+    state.record_attempt("b", "solved", True, 0, 0, 500, s["id"])
+    got = state.get_set_summary(s["id"])
+    assert got["attempted"] == 2 and got["solved_first_try"] == 1
+
+
+def test_state_is_sqlite_with_expected_tables(data_dir):
+    state.init()
+    con = sqlite3.connect(config.state_db())
+    names = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    con.close()
+    assert {"puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions"} <= names
+
+
+class TestSandbox:
+    @pytest.fixture
+    def built(self, data_dir):
+        _write_games(3)
+        db.build()
+        state.create_set("t", "r", [{"id": "a"}])
+        (data_dir / "secret.txt").write_text("secret")
+        return data_dir
+
+    def test_select_works_across_databases(self, built):
+        res = db.run_readonly_query("SELECT count(*) AS n FROM games")
+        assert res == {"columns": ["n"], "rows": [[3]], "truncated": False}
+        if db.install_extensions():
+            res = db.run_readonly_query("SELECT title FROM state.puzzle_sets")
+            assert res["rows"] == [["t"]]
+
+    def test_row_limit(self, built):
+        res = db.run_readonly_query("SELECT * FROM range(10)", max_rows=4)
+        assert len(res["rows"]) == 4 and res["truncated"] is True
+
+    @pytest.mark.parametrize(
+        "sql",
+        [
+            "INSERT INTO games (game_id) VALUES ('x')",
+            "CREATE TABLE x AS SELECT 1",
+            "CREATE TEMP TABLE x AS SELECT 1",
+            "COPY (SELECT 1) TO 'out.csv'",
+            "ATTACH 'other.duckdb' AS other",
+            "SET enable_external_access = true",
+            "INSTALL httpfs",
+            "PRAGMA database_list",
+            "SELECT 1; SELECT 2",
+            "DETACH state",
+        ],
+    )
+    def test_non_select_rejected(self, built, sql):
+        with pytest.raises(db.QueryRejectedError):
+            db.run_readonly_query(sql)
+
+    @pytest.mark.parametrize("fn", ["read_text", "read_csv", "read_parquet", "read_json", "glob"])
+    def test_cannot_read_other_files(self, built, fn):
+        path = str(built / "secret.txt").replace("'", "''")
+        with pytest.raises(duckdb.Error, match=r"(?i)permission|disabled|access"):
+            db.run_readonly_query(f"SELECT * FROM {fn}('{path}')")
+
+    def test_cannot_read_own_parquet_files_directly(self, built):
+        path = str(config.games_parquet()).replace("'", "''")
+        with pytest.raises(duckdb.Error):
+            db.run_readonly_query(f"SELECT * FROM read_parquet('{path}')")
+
+    def test_timeout(self, built):
+        with pytest.raises(db.QueryRejectedError, match="longer than"):
+            db.run_readonly_query("SELECT count(*) FROM range(10000000000) a", timeout_s=0.5)
+
+
+def test_sandbox_alongside_open_connections(data_dir):
+    """The coach's SQL tool runs while other requests hold read-only connections (a bug seen in a live check)."""
+    _write_games(3)
+    db.build()
+    with db.connect() as con:
+        assert db.run_readonly_query("SELECT count(*) FROM games")["rows"] == [[3]]
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 3
+    # and in the other order, twice, so locked settings never leak between sandboxes
+    for _ in range(2):
+        assert db.run_readonly_query("SELECT count(*) FROM games")["rows"] == [[3]]
+        with db.connect() as con:
+            assert con.execute("SELECT count(*) FROM games").fetchone()[0] == 3
+    assert db.build()["games"] == 3  # nothing left holding the file
+
+
+def _fill_state() -> None:
+    puzzle = {"id": "mine:1:7:safe_move"}
+    s = state.create_set("Test set", "Because.", [puzzle, {"id": "lichess:00sHx"}], session_id="ses-1")
+    state.record_attempt("lichess:00sHx", "solved", True, 0, 0, 1000, s["id"])
+    state.record_attempt("mine:1:7:safe_move", "failed", False, 1, 1, 2000, s["id"])
+    state.save_chat_session("ses-1", "ses-1")
+    state.save_board_event({"id": "board_1", "kind": "position", "fen": "8/8/8/8/8/8/8/K6k w - - 0 1"}, "ses-1")
+
+
+def test_reset_state_empties_every_table_and_backs_up_first(data_dir, tmp_path):
+    _fill_state()
+    filled = {"puzzle_sets": 1, "puzzle_set_items": 2, "attempts": 2, "chat_sessions": 1, "board_events": 1}
+    filled |= {"lessons": 0, "lesson_drills": 0}
+    assert state.counts() == filled
+    copy = state.backup(tmp_path / "backups")
+    assert state.reset() == filled
+    assert state.counts() == dict.fromkeys(state.STATE_TABLES, 0)
+    assert state.list_sets() == [] and state.attempts() == [] and state.get_chat_session("ses-1") is None
+    assert state.get_board_event("board_1") is None
+    with sqlite3.connect(copy) as con:  # the backup still has everything
+        assert con.execute("SELECT count(*) FROM attempts").fetchone()[0] == 2
+    # Ids start again, and the app can use the store at once.
+    _fill_state()
+    assert [a["id"] for a in state.attempts()] == [1, 2]
+
+
+def test_reset_state_command_asks_first(data_dir, monkeypatch, capsys, tmp_path):
+    from chess_coach import cli
+
+    backups = tmp_path / "backups"
+    _fill_state()
+    monkeypatch.setattr("builtins.input", lambda prompt: "no")
+    cli.main(["reset-state", "--backup-dir", str(backups)])
+    assert "Nothing deleted." in capsys.readouterr().out
+    assert state.counts()["attempts"] == 2 and not backups.exists()
+
+    monkeypatch.setattr("builtins.input", lambda prompt: "yes")
+    cli.main(["reset-state", "--backup-dir", str(backups)])
+    out = capsys.readouterr().out
+    assert "Backed up to" in out and "Deleted." in out
+    assert state.counts() == dict.fromkeys(state.STATE_TABLES, 0)
+    assert len(list(backups.glob("state-*.sqlite"))) == 1
+
+    cli.main(["reset-state", "--yes"])
+    assert "already empty" in capsys.readouterr().out
+
+
+def test_reset_state_with_yes_does_not_ask(data_dir, monkeypatch, tmp_path):
+    from chess_coach import cli
+
+    _fill_state()
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("asked although --yes was given"))
+    cli.main(["reset-state", "--yes", "--backup-dir", str(tmp_path / "backups")])
+    assert state.counts() == dict.fromkeys(state.STATE_TABLES, 0)

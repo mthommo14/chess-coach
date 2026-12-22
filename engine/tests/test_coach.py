@@ -1,0 +1,367 @@
+import json
+
+import pytest
+from claude_agent_sdk import AssistantMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
+
+from chess_coach import state, validate
+from chess_coach.coach import chat, tools
+from chess_coach.coach.sse import PING, Translator, sse
+from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+
+SET = {"id": "set_1", "title": "Forks", "rationale": "r", "created_at": "2026-12-20T03:15:00Z", "count": 2,
+       "attempted": 0, "solved_first_try": 0}  # fmt: skip
+
+
+def feed_all(messages) -> list[tuple[str, dict]]:
+    tr = Translator()
+    out = []
+    for m in messages:
+        out += tr.feed(m)
+    return out + tr.finish()
+
+
+def test_text_deltas_are_streamed_once():
+    events = feed_all([*text_block_events("Hello ", "Alex."), result()])
+    assert events == [("text_delta", {"text": "Hello "}), ("text_delta", {"text": "Alex."})]
+
+
+def test_whole_text_when_no_partial_events():
+    events = feed_all([AssistantMessage(content=[TextBlock(text="Hi.")], model="m"), result()])
+    assert events == [("text_delta", {"text": "Hi."})]
+
+
+def test_tool_calls_and_puzzle_set():
+    msgs = [
+        *text_block_events("Let me look."),
+        *tool_call("t1", "search_my_puzzles", {"puzzles": [], "summary": "Found 23 of your puzzles"}),
+        *tool_call("t2", "create_puzzle_set", {"set": SET, "summary": 'Created "Forks" with 2 puzzles'}),
+        *text_block_events("Here you go."),
+        result(),
+    ]
+    events = feed_all(msgs)
+    assert events == [
+        ("text_delta", {"text": "Let me look."}),
+        ("tool_start", {"id": "t1", "name": "search_my_puzzles", "label": "Searching your games"}),
+        ("tool_end", {"id": "t1", "ok": True, "summary": "Found 23 of your puzzles"}),
+        ("tool_start", {"id": "t2", "name": "create_puzzle_set", "label": "Creating a puzzle set"}),
+        ("tool_end", {"id": "t2", "ok": True, "summary": 'Created "Forks" with 2 puzzles'}),
+        ("puzzle_set", {"set": SET}),
+        ("text_delta", {"text": "\n\nHere you go."}),  # a new paragraph after the tool calls
+    ]
+
+
+def test_failed_tool_and_no_puzzle_set_event():
+    events = feed_all([*tool_call("t1", "create_puzzle_set", {"error": "bad ids", "summary": "bad ids"}, True)])
+    assert events == [
+        ("tool_start", {"id": "t1", "name": "create_puzzle_set", "label": "Creating a puzzle set"}),
+        ("tool_end", {"id": "t1", "ok": False, "summary": "bad ids"}),
+    ]
+
+
+def test_unfinished_tool_is_closed():
+    events = feed_all([AssistantMessage(content=[ToolUseBlock(id="t9", name="mcp__coach__analyse_position",
+                                                               input={})], model="m")])  # fmt: skip
+    assert events[-1] == ("tool_end", {"id": "t9", "ok": False, "summary": "Stopped"})
+
+
+def test_tool_cut_off_by_an_interrupt_is_stopped():
+    # Claude Code's own rejection text for an interrupted tool call must not reach the app.
+    tr = Translator()
+    rejection = "The user doesn't want to proceed with this tool use. The tool use was rejected."
+    msgs = [
+        AssistantMessage(content=[ToolUseBlock(id="t1", name="mcp__coach__query_data", input={})], model="m"),
+        UserMessage(content=[ToolResultBlock(tool_use_id="t1", is_error=True, content=rejection)]),
+    ]
+    events = tr.feed(msgs[0])
+    tr.interrupted = True
+    events += tr.feed(msgs[1]) + tr.finish()
+    assert events[1:] == [("tool_end", {"id": "t1", "ok": False, "summary": "Stopped"})]
+
+
+@pytest.mark.parametrize(
+    ("msg", "code"),
+    [
+        (result(True, 401), "unavailable"),
+        (result(True, 529), "unavailable"),
+        (result(True, None, "error_max_turns"), "internal"),
+        (result(True, None, "error_during_execution"), "unavailable"),
+    ],
+)
+def test_result_errors(msg, code):
+    events = feed_all([msg])
+    assert events[0][0] == "error" and events[0][1]["code"] == code
+    assert events[0][1]["message"].endswith(".")
+
+
+def test_interrupted_result_is_not_an_error():
+    tr = Translator()
+    tr.interrupted = True
+    assert tr.feed(result(True, None, "error_during_execution")) == []
+
+
+def test_sse_format():
+    assert sse("done", {}) == "event: done\ndata: {}\n\n"
+    assert sse("text_delta", {"text": "a\nb"}) == 'event: text_delta\ndata: {"text":"a\\nb"}\n\n'
+    assert PING == ": ping\n\n"
+
+
+# ---------- options: isolation ----------
+
+
+def test_options_isolate_the_coach(data_dir, monkeypatch):
+    monkeypatch.delenv("CHESS_COACH_MODEL", raising=False)
+    o = chat.options("0b4d7a1e-5d55-4bb1-9c3f-5a9e7d3a1f00", resume=False, mcp_server={"type": "sdk"})
+    assert o.tools == [] and o.setting_sources == [] and o.skills == [] and o.strict_mcp_config is True
+    assert o.permission_mode == "dontAsk" and o.model == "claude-opus-5-5"
+    assert sorted(o.allowed_tools) == sorted(f"mcp__coach__{n}" for n in tools.LABELS)
+    assert {"mcp__coach__show_position", "mcp__coach__show_line", "mcp__coach__set_find_move"} <= set(o.allowed_tools)
+    assert o.cwd == str(data_dir / "coach_workdir") and not any((data_dir / "coach_workdir").iterdir())
+    assert o.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1" and o.env["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
+    assert o.session_id and o.resume is None
+    again = chat.options("0b4d7a1e-5d55-4bb1-9c3f-5a9e7d3a1f00", resume=True)
+    assert again.resume == "0b4d7a1e-5d55-4bb1-9c3f-5a9e7d3a1f00" and again.session_id is None
+    monkeypatch.setenv("CHESS_COACH_MODEL", "claude-sonnet-5-5")
+    assert chat.options("x", resume=True).model == "claude-sonnet-5-5"
+
+
+def test_system_prompt_rules():
+    text = chat.system_prompt()
+    for rule in (
+        "Never invent a position",
+        "Alex",
+        "em dash",
+        "Be honest about small samples",
+        "phone",
+        "under 90 words",
+        "No headings",
+        "No closing offer",
+        "do not repeat them",
+        "Prefer showing to describing",
+        "Never put a position or a move on the board that did not come from a tool, his games, a puzzle, or the board",
+    ):
+        assert rule in text
+    assert "\u2014" not in text
+
+
+# ---------- tools against the small world ----------
+
+
+def test_get_profile_tool(built):
+    out = tools.get_profile()
+    assert out["player"]["username"] == "example_player" and [c["id"] for c in out["clusters"]] == [1, 2]
+    assert out["most_played_openings"] == [{"opening_family": "Kings Pawn Opening", "games": 1}]
+    assert "coaching_focus" in out["kpis"] and out["summary"] == "Read your profile"
+    json.dumps(out)
+
+
+def test_search_tools(built):
+    mine = tools.search_my_puzzles({"themes": ["mateIn1"]})
+    assert [p["id"] for p in mine["puzzles"]] == ["mine:1:7:missed_chance"]
+    assert tools.search_my_puzzles({"flavour": "safe_move"})["puzzles"][0]["flavour"] == "safe_move"
+    assert tools.search_my_puzzles({"opening": "wayward queen"})["summary"] == "Found 3 of your puzzles"
+    lib = tools.search_library_puzzles({"themes": ["mateIn1"], "rating_max": 800})
+    assert lib["matches"] == 1 and lib["puzzles"][0]["id"] == "lichess:tst02"
+
+
+def test_safe_move_difficulty_in_search(built):
+    found = tools.search_my_puzzles({"order": "fewest_safe_moves"})["puzzles"]
+    assert found[0]["flavour"] == "safe_move" and (found[0]["safe_moves"], found[0]["legal_moves"]) == (2, 40)
+    assert all("safe_moves" not in p for p in found if p["flavour"] != "safe_move")
+    assert tools.search_my_puzzles({})["puzzles"]  # default order still works
+
+
+def test_exclusions(built):
+    state.record_attempt("mine:1:7:missed_chance", "solved", True, 0, 0, 100, None)
+    state.record_attempt("lichess:tst02", "failed", False, 1, 0, 100, None)
+    assert "mine:1:7:missed_chance" not in [p["id"] for p in tools.search_my_puzzles({})["puzzles"]]
+    assert tools.search_library_puzzles({"themes": ["mateIn1"]})["matches"] == 1
+    assert tools.search_library_puzzles({"themes": ["mateIn1"], "exclude_attempted": False})["matches"] == 2
+    hist = tools.get_training_history({})
+    assert hist["attempts"] == 2 and hist["first_try_rate"] == 0.5
+
+
+def test_list_openings(built):
+    found = tools.list_openings({"query": "kings pawn"})
+    assert found["my_games"][0]["games"] == 2
+    assert {r["tag"] for r in found["library"]} == {"Kings_Pawn_Game", "Kings_Pawn_Game_Wayward_Queen_Attack"}
+    with pytest.raises(tools.ToolError):
+        tools.list_openings({"query": "k"})
+
+
+def test_create_puzzle_set(built):
+    out = tools.create_puzzle_set(
+        {"title": "Mates", "rationale": "Because.", "puzzle_ids": ["mine:1:7:missed_chance", "lichess:tst01"]}, "sess"
+    )
+    assert out["set"]["count"] == 2 and "1 from your games" in out["summary"]
+    for p in state.get_set_items(out["set"]["id"]):
+        assert validate.problems(p) == []
+    for bad in (
+        {"title": "", "rationale": "r", "puzzle_ids": ["lichess:tst01"]},
+        {"title": "t", "rationale": "r", "puzzle_ids": []},
+        {"title": "t", "rationale": "r", "puzzle_ids": ["lichess:nope"]},
+        {"title": "t", "rationale": "r", "puzzle_ids": ["lichess:tst01", "lichess:tst01"]},
+    ):
+        with pytest.raises(tools.ToolError):
+            tools.create_puzzle_set(bad, None)
+
+
+def test_query_data_tool(built):
+    out = tools.query_data({"sql": "SELECT count(*) AS n FROM events"})
+    assert out["rows"] == [[1]] and out["summary"] == "Checked your mistakes"
+    assert tools.query_summary("SELECT * FROM state.attempts") == "Checked your puzzle history"
+    assert tools.query_summary("SELECT rating FROM library.puzzles LIMIT 1") == "Checked the puzzle library"
+    assert tools.query_summary("SELECT count(*) FROM puzzles") == "Checked your puzzles"
+    assert tools.query_summary("SELECT outcome FROM games") == "Checked your games"
+    with pytest.raises(tools.ToolError, match="Only SELECT"):
+        tools.query_data({"sql": "DELETE FROM events"})
+    with pytest.raises(tools.ToolError, match="failed"):
+        tools.query_data({"sql": "SELECT * FROM read_text('C:/private/secret.txt')"})
+
+
+# ---------- the chat endpoint with a fake SDK client ----------
+
+
+def test_chat_stream_end_to_end(chat_client):
+    FakeClient.script = [
+        *text_block_events("Sure."),
+        *tool_call("t1", "create_puzzle_set", {"set": SET, "summary": "Created"}),
+        result(),
+    ]
+    resp = chat_client.post("/api/chat", json={"session_id": None, "message": "10 puzzles please"})
+    assert resp.status_code == 200 and resp.headers["content-type"].startswith("text/event-stream")
+    events = parse_stream(resp.text)
+    names = [e[0] for e in events]
+    assert names[0] == "session" and names[-1] == "done"
+    assert names == ["session", "text_delta", "tool_start", "tool_end", "puzzle_set", "done"]
+    sid = events[0][1]["session_id"]
+    assert state.get_chat_session(sid)["sdk_session_id"] == "s"
+    first = FakeClient.instances[0].options
+    assert first.session_id == sid and first.resume is None
+
+    FakeClient.script = [*text_block_events("Again."), result()]
+    resp = chat_client.post("/api/chat", json={"session_id": sid, "message": "more"})
+    assert [e[0] for e in parse_stream(resp.text)] == ["session", "text_delta", "done"]
+    assert FakeClient.instances[1].options.resume == sid
+
+
+def test_chat_without_a_board_sends_the_message_as_it_is(chat_client):
+    FakeClient.script = [result()]
+    chat_client.post("/api/chat", json={"message": "why?"})
+    assert FakeClient.instances[0].prompt == "why?"
+
+
+def test_chat_error_event_then_done(chat_client):
+    FakeClient.script = [result(True, 401)]
+    events = parse_stream(chat_client.post("/api/chat", json={"message": "hi"}).text)
+    assert [e[0] for e in events] == ["session", "error", "done"]
+
+
+def test_chat_bad_input_and_unknown_session(chat_client):
+    assert chat_client.post("/api/chat", json={"message": ""}).status_code == 400
+    assert chat_client.post("/api/chat", json={"message": "   "}).status_code == 400
+    assert chat_client.post("/api/chat", json={}).status_code == 400
+    resp = chat_client.post("/api/chat", json={"session_id": "nope", "message": "hi"})
+    assert resp.status_code == 404 and resp.json()["error"]["code"] == "not_found"
+
+
+def test_chat_conflict_and_interrupt(chat_client):
+    import threading
+    import time
+
+    FakeClient.script = [result()]
+    sid = parse_stream(chat_client.post("/api/chat", json={"message": "hi"}).text)[0][1]["session_id"]
+
+    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, *text_block_events("never sent"), result()]
+    box = {}
+    worker = threading.Thread(
+        target=lambda: box.update(resp=chat_client.post("/api/chat", json={"session_id": sid, "message": "long"}))
+    )
+    worker.start()
+    manager = chat_client.app.state.chat
+    for _ in range(100):
+        if manager.is_running(sid):
+            break
+        time.sleep(0.05)
+    assert manager.is_running(sid)
+    clash = chat_client.post("/api/chat", json={"session_id": sid, "message": "again"})
+    assert clash.status_code == 409 and clash.json()["error"]["code"] == "conflict"
+    time.sleep(0.4)
+    assert chat_client.post(f"/api/chat/{sid}/interrupt").json() == {"ok": True}
+    worker.join(timeout=20)
+    events = parse_stream(box["resp"].text)
+    names = [e[0] for e in events]
+    assert names[0] == "session" and names[-1] == "done" and "error" not in names
+    assert ("text_delta", {"text": "never sent"}) not in events
+    assert not manager.is_running(sid)
+    assert chat_client.post("/api/chat/not-running/interrupt").json() == {"ok": True}
+
+
+def test_health_reports_claude_status(chat_client):
+    assert chat_client.get("/api/health").json()["claude"] in ("ready", "unavailable")
+
+
+def test_ping_while_waiting(chat_client, monkeypatch):
+    monkeypatch.setattr(chat, "PING_SECONDS", 0.1)
+    FakeClient.script = ["pause", *text_block_events("Done."), result()]
+    raw = chat_client.post("/api/chat", json={"message": "slow"}).text
+    assert ": ping\n\n" in raw
+    names = [e[0] for e in parse_stream(raw)]
+    assert names == ["session", "text_delta", "done"]
+
+
+def test_a_turn_whose_app_went_away_gives_way_to_a_new_one(built, monkeypatch):
+    """Reopening the app mid-reply and tapping Retry used to get 409 for the turn being wound down."""
+    import asyncio
+
+    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
+    FakeClient.instances = []
+    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, result()]
+
+    async def scenario():
+        manager = chat.ChatManager()
+        sid, resume = manager.begin(None)
+        stream = manager.stream(sid, resume, "long", None)
+        assert (await anext(stream)).startswith("event: session")
+        assert not await manager.take_over(sid, wait=0.2)  # the app is still reading: a real conflict
+        closing = asyncio.create_task(stream.aclose())  # the app goes away
+        await asyncio.sleep(0.05)
+        assert manager.turns[sid].abandoned or not manager.is_running(sid)
+        assert await manager.take_over(sid, wait=15)
+        await closing
+        assert not manager.is_running(sid) and FakeClient.instances[0].interrupted
+
+    asyncio.run(scenario())
+
+
+def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
+    """Starlette cancels a streaming response's task group when the app disconnects, and anyio keeps cancelling every
+    await in the generator's cleanup. The turn used to stay registered for good, so every later message in that
+    conversation got 409 until the backend restarted (found in QA round 1 by reloading mid-reply)."""
+    import anyio
+
+    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
+    FakeClient.instances = []
+    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, result()]
+
+    async def scenario():
+        manager = chat.ChatManager()
+        sid, resume = manager.begin(None)
+        stream = manager.stream(sid, resume, "long", None)
+
+        async def consume():
+            async for _ in stream:
+                pass
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(consume)
+            await anyio.sleep(0.2)
+            tg.cancel_scope.cancel()
+        for _ in range(150):
+            if not manager.is_running(sid):
+                break
+            await anyio.sleep(0.1)
+        assert not manager.is_running(sid)
+        assert await manager.take_over(sid, wait=0.1)
+        assert FakeClient.instances[0].interrupted
+
+    anyio.run(scenario)

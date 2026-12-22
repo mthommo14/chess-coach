@@ -1,0 +1,277 @@
+# Chess Coach backend
+
+The Python backend for Chess Coach.
+It downloads the player's Chess.com games, analyses them with Stockfish, turns his errors into error events, clusters and puzzles, imports the Lichess puzzle library, and serves all of it, plus a Claude coach, through the HTTP API in `docs/api.md`.
+
+Stockfish is the source of truth for every chess fact.
+Claude chooses, groups and explains, and never invents a position or a move.
+
+## Setup
+
+Needs Python 3.13, uv and Node.js (for the engine).
+
+```
+cd engine
+uv sync          # Python environment
+npm ci           # installs the Stockfish engine from package-lock.json
+```
+
+## Data directory
+
+Every file the backend reads or writes lives in one data directory: `engine/data/` by default (gitignored).
+Set `CHESS_COACH_DATA_DIR` to put it somewhere else, for example on a server.
+No code assumes any other location.
+
+```
+<data>/
+  raw/                 Chess.com JSON: games/YYYY-MM.json, profile.json, stats.json
+  parquet/             the pipeline's tables, one parquet file each (the source of truth for coach.duckdb)
+  coach.duckdb         analytics database, rebuilt by the pipeline from parquet/
+  state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
+  lichess/             the Lichess puzzle download and library.duckdb
+  duckdb_extensions/   DuckDB's sqlite extension, used to read state.sqlite from DuckDB
+```
+
+## Storage
+
+There are three databases, split by who writes them and how often.
+
+| File | Written by | Read by |
+|---|---|---|
+| `coach.duckdb` | every pipeline step, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
+| `state.sqlite` | the API only | the API; the coach's SQL tool reads it read-only |
+| `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
+
+Rebuilding `coach.duckdb` never touches `state.sqlite`, so puzzle sets, attempts, chat sessions and board events survive any pipeline run.
+A rebuild writes a complete new database next to the old one and renames it into place, so a reader sees the old or the new database, never a half-built one.
+On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
+The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running.
+
+The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` opened read-only, the library and state stores attached read-only, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+On top of that, only a single `SELECT` statement is accepted, results are capped by a row limit and a watchdog interrupts queries that run too long.
+
+### coach.duckdb tables
+
+- `games`: one row per Chess.com game (all time classes).
+  Key columns: `game_id`, `url`, `end_time` (UTC), `time_class`, `rules`, `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `outcome` (`W`/`D`/`L`), `eco`, `opening`, `pgn`.
+- `moves`: one row per engine-analysed move (both players).
+  Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
+- `events`, `clusters`, `cluster_features`, `puzzles`: described with the steps that build them below.
+- `meta`: `built_at`.
+
+### state.sqlite tables
+
+- `puzzle_sets` (`id`, `title`, `rationale`, `created_at`, `session_id`).
+- `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
+- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`).
+- `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
+- `board_events` (`id`, `session_id`, `kind`, `event_json`, `created_at`): every `BoardEvent` the coach put on the board, including a find-the-move's answers, so the backend grades his answer itself.
+
+## Commands
+
+All commands run from `engine/` as `uv run chess-coach <command>`.
+
+| Command | What it does |
+|---|---|
+| `collect [--all]` | Downloads Chess.com data into `<data>/raw/`. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
+| `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a Perth date. Progress is saved every 10 games. |
+| `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since (default: since the benchmark ended). |
+| `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
+| `cluster` | Groups the error events into clusters (model and number of clusters chosen by measurement), writes `cluster_id` onto every event, the `clusters`, `cluster_features` and `cluster_selection` tables, and rebuilds `coach.duckdb`. Prints the selection table and the clusters. |
+| `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
+| `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). |
+| `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
+| `refresh [--days N \| --since YYYY-MM-DD] [--workers N]` | Runs `collect`, `analyse`, `events`, `cluster`, `puzzles` and `label` in order. |
+| `serve` | Serves the API and the coach on `127.0.0.1:8000` (see below). |
+| `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
+| `reset-state [--yes] [--backup-dir DIR]` | Deletes every puzzle set, set item, attempt, chat session and board event from `state.sqlite`, after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+
+## Error events
+
+`chess-coach events` writes one row per instructive moment in the player's analysed games to the `events` table.
+
+- `missed_chance`: the opponent's previous move lost 0.10 or more expected points and his reply lost 0.05 or more.
+- `error`: any other move of his that lost 0.10 or more (the Mistake and Blunder bands).
+- Positions that were already decided are skipped: his win chance before the move under 15, or still over 85 after it.
+
+Features (all from the stored engine analysis and the position, no new engine work):
+
+| Column | Values and rule |
+|---|---|
+| `phase` | `opening` up to move 10, else `endgame` at 26 or fewer non-pawn points on the board (both sides, N/B 3, R 5, Q 9), else `middlegame` |
+| `clock_band` | `under_1m`, `1_to_3m` (60 to 180 seconds), `over_3m`, `unknown` |
+| `spent_band` | time spent on the move: `instant` (under 3 s), `normal`, `long` (over 20 s), `unknown` |
+| `standing` | his win chance before the move: `losing` (under 40), `equal` (40 to 60), `winning` (60 to 85), `clearly_won` (85 or more) |
+| `piece`, `played_capture`, `played_check`, `played_quiet` | what he played; quiet means no capture, check or promotion |
+| `hung_moved_piece` | the engine's best reply captures the piece he just moved, and he ends the exchange on that square down material compared with before his move: what his move captured (plus any promotion gain) minus what the opponent wins there, starting with the engine's capture and then trading optimally (a static exchange evaluation, P 1, N and B 3, R 5, Q 9). Even trades and winning captures are not hung. This is stricter than the `hung` KPI, which `kpis` keeps unchanged as the benchmark |
+| `left_piece_hanging` | the engine's best reply captures a different piece of his (not a pawn) that is undefended or attacked by a cheaper piece |
+| `walked_into_mate` | the engine sees a forced mate against him after his move |
+| `best_is_capture`, `best_is_check`, `best_is_mate`, `best_is_quiet` | what the engine's best move was |
+| `missed_themes` | Lichess tagger themes of the engine's best line, with the opponent's previous move as the lead-in |
+| `allowed_themes` | Lichess tagger themes of the engine's punishing line after his move, with his move as the lead-in |
+| `eco`, `opening`, `opening_family` | from Chess.com; the family is the name up to its first Opening, Defense, Game, Gambit, Countergambit, Attack or System |
+
+Lines given to the tagger are the whole engine line when it mates, otherwise its first three plies (move, reply, follow-up), because the stored lines carry no second-best move to say where the forcing part ends.
+The tagger's length tags (`oneMove`, `short`, `long`, `veryLong`) are dropped for events.
+The flat `features` column lists every true yes/no feature by name (for example `phase_endgame`, `best_is_capture`, `missed_fork`, `allowed_mateIn2`); it feeds the clustering, which leaves out the tagger's `equality`, `advantage` and `crushing` tags because they only restate the size of the swing.
+
+The tagger is vendored, unmodified, in `third_party/lichess-puzzler-tagger/` (AGPL-3.0) and called through `src/chess_coach/tagger.py`; see `third_party/README.md`.
+
+## Error clusters
+
+`chess-coach cluster` is a real unsupervised step over the events' yes/no `features`, not a hand-written taxonomy.
+
+- Input: the features present in at least 10 events and 2% of events (and absent from at least 2%), as a 0/1 matrix, rows sorted by `event_id`.
+- Candidates: k-means (10 restarts), Ward agglomerative, and average-linkage agglomerative on Jaccard distance, each for k = 4 to 10.
+- Quality: silhouette on Hamming distance.
+- Stability: the mean adjusted Rand index (ARI) between the full-data clustering and 20 clusterings fitted on bootstrap resamples (every event then assigned to the nearest resample centroid), and for k-means the mean ARI across 10 seeds.
+- Size rule: groups with fewer than 15 events or 8 distinct games fold into "other" (`cluster_id` 0, not listed by the API); a candidate is valid when 4 to 10 clusters remain.
+- Choice: the valid candidate with the highest bootstrap ARI, ties broken by silhouette.
+  Every candidate's numbers are kept in `cluster_selection`.
+- Seeded (`SEED = 20261220`) and run on sorted input, so the same data gives the same clusters.
+
+Tables:
+
+- `clusters`: `cluster_id` (1.. by share of loss), `title`, `summary`, `advice`, `fallback_title`, `labelled_by` (`claude` or `fallback`), `events`, `games`, `share_of_loss` (the cluster's share of all expected points lost across error events), `listed`.
+- `cluster_features`: up to 8 per cluster, the features most over-represented in it (`lift` = share in the cluster / share across all events), among features held by at least a quarter of the cluster.
+- `cluster_selection`: `algorithm`, `k`, `silhouette`, `boot_ari`, `boot_ari_sd`, `seed_ari`, `listed`, `other_share`, `valid`, `chosen`.
+
+Every cluster gets a deterministic fallback title from its top features (what went wrong first, then the piece, the situation and the clock), which `chess-coach label` later replaces with a Claude-written one when Claude is available.
+
+## Puzzles from his own games
+
+`chess-coach puzzles` turns error events into puzzles in the `Puzzle` shape of `docs/api.md`, in three flavours:
+
+- `missed_chance` (kind `tactic`), from `missed_chance` events: the position where the opponent had erred and the player missed the punishment, solved as himself, with the opponent's move as the lead-in.
+- `refute_mine` (kind `tactic`), from events that lost 0.10 or more: the position after his error, solved from the opponent's side, with his move as the lead-in.
+- `safe_move` (kind `safe_move`), from events that lost 0.10 or more: the position before his error; any safe move is correct.
+
+Verification uses the same Stockfish build:
+
+- Tactics: two lines at depth 20.
+  The best move must be at least +200 centipawns or a forced mate for the solver, and the solver's win chance after it must beat the second-best move by at least 35 points (the Lichess generator's 0.7 on its -1 to 1 scale).
+  A position with a single legal move is rejected, and a mate in one is accepted even when another mate in one exists, because the app accepts any mating move.
+  The solution is built the way the Lichess generator does: the best move, the engine's best reply (depth 20), and so on while the solver's next move is still clearly best by the same test; it ends on a solver move and is capped at 5 solver moves.
+  One-move solutions are allowed.
+- Tactic candidates whose stored depth-18 score for the solver is below +1.00 are rejected without a new search (reason `not_winning_at_depth_18`), since they cannot plausibly reach +2.00 at depth 20.
+- Safe moves: one search at depth 14 with as many lines as legal moves.
+  A move is acceptable if the mover's win chance after it is within 5 points of the best.
+  The puzzle is kept only if at least one move is acceptable and the move he played is at least 10 points worse than the best at this depth too.
+  It is rejected (reason `too_many_safe_moves`) when more than 25% of the legal moves are acceptable, because then it is not a puzzle.
+  Each safe-move puzzle stores `safe_moves` (acceptable moves) and `legal_moves`; fewer safe moves is harder, and `search_my_puzzles` can order by fewest safe moves first.
+  `refutation` is the stored depth-18 engine line after his move (up to 8 plies).
+- A second look at depth 18, the game-analysis depth, for every puzzle that passes, because depth 14 ranks moves a few points apart differently from run to run.
+  The QA round of 2026-12-20 found safe-move puzzles that rejected a move Stockfish rated as good as the answer at depth 20.
+  For a safe-move puzzle, a depth-12 scan picks the moves within 20 points of the best (at most 16), and those, the moves the first search accepted and the move he played are searched again at depth 18.
+  A move is accepted if it is within 5 points of the best at depth 18, or if the first search accepted it and depth 18 puts it fewer than 10 points behind.
+  The puzzle is dropped (reason `played_not_bad_at_depth_18`) if the move he played is not at least 10 points worse than the best at depth 18 too, and the 25% rule is applied again to the new list.
+  For a tactic, the second look records the engine's line after the solution.
+  Results are cached in `parquet/puzzle_refine.parquet` (`REFINE_VERSION`).
+
+Every puzzle gets Lichess themes from the tagger (for tactics, the lead-in plus solution, tagged again with up to four plies of the engine's line after it so a one-move solution still gets its idea, such as the fork that follows; for safe moves, the refutation), plus its phase as a theme the way Lichess does, its opening, cluster and game details.
+Its `explanation` is two to four short sentences built only from engine numbers and moves, in the words a club coach would use (`explain` in `puzzles.py`, with helpers in `words.py`): what the first move does, the idea, the engine's line after the solution or the best move, and what he played.
+It never repeats the solution or the accepted moves, which the app shows next to it.
+Library puzzles get the same kind of explanation when they are served (`catalog.library_explanation`).
+Ids are `mine:<game_id>:<ply>:<flavour>`, where `ply` is the ply of the player's move, so they are stable across re-runs.
+`src/chess_coach/validate.py` checks every served puzzle (legal FEN, side to move matches `orientation`, legal solution of odd length, the lead-in leads from `fen_before_lead_in` to `fen`, legal acceptable moves, and so on); the tests and the `puzzles` command run it.
+
+## Lichess library
+
+`chess-coach library` downloads `https://database.lichess.org/lichess_db_puzzle.csv.zst` (public domain) and imports it into its own DuckDB file, `<data>/lichess/library.duckdb`, so rebuilding `coach.duckdb` never repeats the import.
+
+- `puzzles`: `puzzle_id`, `fen`, `moves` (list), `rating`, `rating_deviation`, `popularity`, `nb_plays`, `themes` (list), `game_url`, `opening_tags` (list), `daily_date` (text, when it was a Lichess daily puzzle).
+- `themes` and `openings`: every theme and opening tag with its puzzle count.
+- `meta`: `source_url`, `source_bytes`, `imported_at`, `row_count`.
+
+Lichess convention: `FEN` is the position before the opponent's move, the first move in `Moves` is that opponent move, and the solution starts at the second move.
+When a library puzzle is served, the first move becomes `lead_in` and `fen` is the position after it.
+
+## API
+
+`uv run chess-coach serve` serves every endpoint in `docs/api.md` with FastAPI and uvicorn on `127.0.0.1:8000`.
+
+- `CHESS_COACH_TOKEN`: when set, every `/api` request except `/api/health` needs `Authorization: Bearer <token>`; otherwise `401` with the contract's error body.
+- `CHESS_COACH_MODEL`: the coach's model, `claude-opus-5-5` by default.
+- `CHESS_COACH_DATA_DIR`: the data directory, as for every command.
+- Every non-2xx response has the body `{"error": {"code", "message"}}`; invalid input is `400 bad_request`, a missing pipeline database is `503 unavailable`.
+- `/api/profile` `suggestions` are built from the real clusters and his most played opening family.
+- Puzzle sets keep a snapshot of their puzzles in `state.sqlite`; when served, each puzzle is refreshed from the databases (so new cluster titles show) and falls back to the snapshot if a pipeline run dropped it.
+- `/api/health` reports `claude` as `ready` or `unavailable`: one tiny request at startup checks that Claude can be reached, and every chat turn updates it.
+
+## The coach
+
+`POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
+
+- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), and the three board tools described under "The shared board".
+- The system prompt is `src/chess_coach/coach/system_prompt.md`, including the rules (never invent a position, move or evaluation; every puzzle from a tool; every chess claim from engine data; mix own and library puzzles; honest about small samples; short phone-friendly replies; no em dashes), how to use the shared board (prefer showing to describing, keep the text short when the board explains, never put a position or move on the board that did not come from a tool, his games, a puzzle or his board) and the schema for `query_data`.
+- Isolation: no built-in tools (`tools=[]`), no user, project or local settings, `CLAUDE.md` files or plugins (`setting_sources=[]` plus `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`), no skills (`skills=[]`), no other MCP servers or claude.ai connectors (`strict_mcp_config=True`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`), no auto memory (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`), `permission_mode="dontAsk"` so anything not pre-approved is denied, and a dedicated empty working directory, `<data>/coach_workdir/`.
+  Claude Code still lists its bundled skill names and built-in plugins in the session metadata, but without the Skill or Agent tools the coach cannot use them.
+- Sessions: a conversation's first turn creates an Agent SDK session whose id is the `session_id` the app sees; later turns resume it.
+  SDK sessions are stored by Claude Code under `~/.claude/projects/`, so a conversation continues after the API restarts.
+  A second turn while one is running gets `409`; `POST /api/chat/{session_id}/interrupt` stops the running turn and the stream ends with `done`.
+  The stream sends `: ping` every 10 seconds while a turn runs.
+- When the app sends the board with a message, a short description of it goes before the message (see below).
+
+### The shared board
+
+The app's Practice pane holds a board that he and the coach share (`BoardState` and `BoardEvent` in `docs/api.md`).
+The code is in `src/chess_coach/coach/board.py`; the tools share one Stockfish process (`coach/engine.py`).
+
+From the app to the coach:
+
+- Every message can carry the board: what it is used for, the moves played since the coach last saw it with who played each, the position on screen, and his answer to a find-the-move.
+- `parse_state` checks it with python-chess: every FEN legal and every move legal in order, or the request gets `400`.
+- `describe` turns it into a block of a few lines that goes before his message: the mode (for a puzzle, the set, its place, how it went and the puzzle as the database has it), his wrong tries, the moves since the coach last looked, the position on screen and whether he stepped back.
+  For his last wrong try in a puzzle and for an answer to a find-the-move, it adds what Stockfish says after the move (depth 14), so the coach can explain without another tool call.
+- An answer is graded by the backend against the answers stored with the event, never by the app's word.
+
+From the coach to the board, three tools, each checked before the app sees anything:
+
+| Tool | What it does | Checks |
+|---|---|---|
+| `show_position` | A position, with up to 6 arrows (`good`, `bad` or `neutral`), up to 8 highlighted squares and a caption of at most 120 characters. | Legal position; arrows and squares real. Returns Stockfish's score and line at depth 16 to the coach. |
+| `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
+| `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
+
+The coach names a position by `game_id` and `ply` (the position before that move, from the `moves` table), by `puzzle_id`, or by FEN, and can play `moves` from it first.
+A FEN is accepted only if the position is in his games or the puzzles, or the coach has seen it in this conversation: in a board he sent, a Stockfish line from `analyse_position`, or an earlier board event.
+Positions match on the piece placement and the side to move.
+The conversation's positions are kept in memory, so after a restart the coach can still use his games, the puzzles and the board he sends with each message.
+Each event is stored in `board_events` and sent to the app as the chat event `board` after the tool's `tool_end`.
+Each find-the-move search stops at depth 18 or after 8 seconds, whichever comes first: in sharp positions the lite engine needed up to 17 seconds for one depth-18 search, and the coach waits for the tool.
+A position from a puzzle needs no new search beyond a depth-12 score for each answer, because the pipeline already proved them.
+Every tool call logs how long it took to `logs/backend.log`.
+
+### Authentication
+
+For local testing the coach uses the Claude Code login already on this machine; no key is stored in the repo.
+This is for local testing only.
+For production, create a Console API key and start the server with it in the environment:
+
+```
+ANTHROPIC_API_KEY=sk-ant-... uv run chess-coach serve
+```
+
+Claude Code's authentication precedence ranks `ANTHROPIC_API_KEY` above the subscription login, and the Agent SDK runs Claude Code non-interactively, where a present key is always used, so nothing else changes.
+Anthropic does not allow a claude.ai login to power a product offered to others, which is why the login is for local testing only.
+
+## Conventions
+
+- Engine: Stockfish 19 lite, single-threaded (npm `stockfish@19.0.1`, the `stockfish-19-lite-single.js` build, the one Chess.com runs in the browser), run through Node, depth 18 for game analysis.
+- Engine analysis is slow: about 1 second per position per worker, so analyse only the games you need.
+- Win chance uses Lichess's published logistic: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mates stored as +/-10000 centipawns.
+- Per-move accuracy uses Lichess's published formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's point of view.
+  Accuracy will therefore not match Chess.com's exactly.
+- Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
+- Benchmark: the 98 rapid games that ended in the 30 days before 2026-11-01 11:45 AWST, when coaching started.
+- Coaching focus: a per-move check (what did their move change, what checks and captures do I have, is my destination square safe), reaching move 20 with 6:00 or more on the clock, and simplifying when winning.
+- A single game is noise; about 20 games are needed before calling a change.
+- Timestamps are stored in UTC and shown to the player in Perth time (AWST, UTC+8).
+
+## Development
+
+```
+uv run ruff check
+uv run ruff format --check
+uv run pytest
+```

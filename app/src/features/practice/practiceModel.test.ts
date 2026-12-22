@@ -1,0 +1,296 @@
+import type { BoardEvent, Puzzle, PuzzleSet } from '@/api/types';
+import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
+
+import fixtures from '../../../dev/fixtures/puzzles.json';
+
+import {
+  boardForCoach,
+  canMove,
+  canReset,
+  INITIAL_PRACTICE,
+  practiceReducer,
+  replayBoard,
+  shownFen,
+  shownNote,
+  showsEventMarks,
+  START_FEN,
+  type PracticeAction,
+  type PracticeState,
+} from './practiceModel';
+
+const PUZZLES = fixtures as unknown as Puzzle[];
+const byId = (id: string) => PUZZLES.find((puzzle) => puzzle.id === id)!;
+const FORK = byId('mine:143211223344:21:missed_chance'); // lead-in Qc8, then Ne7+ Kh8 Nxc8
+const SAFE = byId('mine:151177889900:6:safe_move');
+
+const SET: PuzzleSet = {
+  id: 'set_1',
+  title: 'Forks',
+  rationale: 'Because.',
+  created_at: '2026-12-20T03:15:00Z',
+  count: 2,
+  attempted: 0,
+  solved_first_try: 0,
+  puzzles: [FORK, SAFE],
+};
+
+const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+function event(overrides: Partial<BoardEvent>): BoardEvent {
+  return {
+    id: 'board_1',
+    kind: 'position',
+    fen: START_FEN,
+    orientation: 'white',
+    caption: 'The start.',
+    arrows: [{ from: 'e2', to: 'e4', tone: 'good' }],
+    highlights: ['e4'],
+    moves: [],
+    prompt: null,
+    answers: [],
+    answer_kind: null,
+    ...overrides,
+  };
+}
+
+const LINE = event({
+  id: 'board_line',
+  kind: 'line',
+  moves: [
+    { uci: 'e2e4', san: 'e4', note: 'The centre.' },
+    { uci: 'e7e5', san: 'e5', note: null },
+    { uci: 'g1f3', san: 'Nf3', note: 'Hits e5.' },
+  ],
+});
+const FIND = event({
+  id: 'board_find',
+  kind: 'find_move',
+  fen: '6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1',
+  prompt: 'Finish it.',
+  answers: [
+    { uci: 'a1a8', san: 'Ra8#', win: 100 },
+    { uci: 'e1e8', san: 'Re8#', win: 100 },
+  ],
+  answer_kind: 'best',
+});
+
+function run(state: PracticeState, actions: readonly PracticeAction[]): PracticeState {
+  return actions.reduce(practiceReducer, state);
+}
+
+const move = (uci: string): PracticeAction => ({ type: 'move', uci, now: 1000 });
+
+describe('the board the coach is told about', () => {
+  it('sends a free board with his moves and the position on screen', () => {
+    const state = run(INITIAL_PRACTICE, [move('e2e4'), move('e7e5')]);
+    expect(boardForCoach(state)).toEqual({
+      mode: 'free',
+      event_id: null,
+      puzzle: null,
+      orientation: 'white',
+      start_fen: START_FEN,
+      moves: [
+        { uci: 'e2e4', san: 'e4', by: 'me' },
+        { uci: 'e7e5', san: 'e5', by: 'me' },
+      ],
+      fen: shownFen(state),
+      answer: null,
+    });
+  });
+
+  it('sends only the moves played since the coach last saw the board', () => {
+    let state = run(INITIAL_PRACTICE, [move('e2e4'), { type: 'mark_seen' }, move('e7e5')]);
+    expect(boardForCoach(state)).toMatchObject({ start_fen: AFTER_E4, moves: [{ uci: 'e7e5', by: 'me' }] });
+    // Stepping back and playing something else replaces what the coach saw after the branch.
+    state = run(state, [{ type: 'mark_seen' }, { type: 'go', ply: 0 }, move('d2d4')]);
+    expect(boardForCoach(state)).toMatchObject({ start_fen: START_FEN, moves: [{ uci: 'd2d4', by: 'me' }] });
+  });
+
+  it('sends the position on screen when he has stepped back', () => {
+    const state = run(INITIAL_PRACTICE, [move('e2e4'), move('e7e5'), { type: 'step', delta: -1 }]);
+    const board = boardForCoach(state);
+    expect(board.fen).toBe(AFTER_E4);
+    expect(board.moves).toHaveLength(2);
+  });
+
+  it('counts the coach line as seen, so only his own moves go back', () => {
+    const state = run(INITIAL_PRACTICE, [{ type: 'board_event', event: LINE, id: 'a1' }]);
+    expect(boardForCoach(state)).toMatchObject({ mode: 'line', event_id: 'board_line', moves: [] });
+    const branched = run(state, [{ type: 'go', ply: 1 }, move('c7c5')]);
+    expect(boardForCoach(branched)).toMatchObject({ start_fen: AFTER_E4, moves: [{ uci: 'c7c5', san: 'c5', by: 'me' }] });
+  });
+
+  it('describes a puzzle by set, place and how it went', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    state = run(state, [
+      { type: 'puzzle', action: { type: 'lead_in_played', now: 10 } },
+      move('d5f6'),
+      { type: 'puzzle', action: { type: 'hint' } },
+    ]);
+    const board = boardForCoach(state);
+    expect(board.mode).toBe('puzzle');
+    expect(board.puzzle).toEqual({
+      set_id: 'set_1',
+      puzzle_id: FORK.id,
+      index: 0,
+      status: 'solving',
+      wrong_moves: [{ fen: FORK.fen, uci: 'd5f6', san: 'Nxf6+' }],
+      hints: 1,
+      revealed: false,
+    });
+    expect(board.start_fen).toBe(FORK.fen_before_lead_in);
+    expect(board.moves).toEqual([{ uci: FORK.lead_in!.uci, san: 'Qc8', by: 'puzzle' }]);
+  });
+});
+
+describe('what the coach puts on the board', () => {
+  it('shows a position with its arrows only at the start', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: event({}), id: 'a1' });
+    expect(state.activity.kind).toBe('position');
+    expect(showsEventMarks(state)).toBe(true);
+    state = practiceReducer(state, move('e2e4'));
+    expect(showsEventMarks(state)).toBe(false);
+    expect(state.moves[0]!.by).toBe('me');
+  });
+
+  it('plays a line out one move at a time, with its notes, and stops when he steps in', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: LINE, id: 'a1' });
+    expect(state).toMatchObject({ cursor: 0, autoplay: true });
+    expect(state.moves.map((played) => played.by)).toEqual(['coach', 'coach', 'coach']);
+    state = practiceReducer(state, { type: 'autoplay_step' });
+    expect(shownNote(state)).toBe('The centre.');
+    state = run(state, [{ type: 'autoplay_step' }, { type: 'autoplay_step' }]);
+    expect(state).toMatchObject({ cursor: 3, autoplay: false });
+    expect(shownNote(state)).toBe('Hits e5.');
+    const stepped = practiceReducer(practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: LINE, id: 'a2' }), {
+      type: 'step',
+      delta: 1,
+    });
+    expect(stepped.autoplay).toBe(false);
+  });
+
+  it('following the line with the same move keeps the line', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: LINE, id: 'a1' });
+    state = practiceReducer(state, move('e2e4'));
+    expect(state.moves).toHaveLength(3);
+    expect(state.cursor).toBe(1);
+  });
+
+  it('resets a line to the coach moves and a position to its start', () => {
+    let state = run(INITIAL_PRACTICE, [{ type: 'board_event', event: LINE, id: 'a1' }, { type: 'go', ply: 1 }, move('c7c5')]);
+    expect(canReset(state)).toBe(true);
+    state = practiceReducer(state, { type: 'reset' });
+    expect(state.moves.map((played) => played.san)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(state.cursor).toBe(0);
+    expect(canReset(state)).toBe(false);
+  });
+
+  it('grades his answer to a find-the-move and queues it for the coach', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: FIND, id: 'f1' });
+    state = practiceReducer(state, move('g1f1'));
+    expect(state.activity).toMatchObject({ tries: [{ uci: 'g1f1', san: 'Kf1', correct: false }] });
+    expect(state.pendingAnswer).toEqual({ event_id: 'board_find', uci: 'g1f1', san: 'Kf1' });
+    expect(boardForCoach(state, state.pendingAnswer)).toMatchObject({
+      mode: 'find_move',
+      event_id: 'board_find',
+      moves: [{ uci: 'g1f1', by: 'me' }],
+      answer: { event_id: 'board_find', uci: 'g1f1' },
+    });
+    state = run(state, [{ type: 'answer_sent' }, { type: 'reset' }, move('e1e8')]);
+    expect(state.activity).toMatchObject({ tries: [{ correct: false }, { uci: 'e1e8', correct: true }] });
+    expect(state.pendingAnswer).toMatchObject({ uci: 'e1e8' });
+    // Once solved, moves are play, not answers.
+    state = run(state, [{ type: 'answer_sent' }, { type: 'reset' }, move('a1a8')]);
+    expect(state.pendingAnswer).toBeNull();
+    expect(state.activity).toMatchObject({ tries: [{}, {}] });
+  });
+
+  it('remembers the set it interrupted so he can go back to it', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    state = practiceReducer(state, { type: 'board_event', event: event({}), id: 'a1' });
+    expect(state.suspended?.set.id).toBe('set_1');
+    state = practiceReducer(state, { type: 'resume_set', id: 'p2', now: 5 });
+    expect(state.activity.kind).toBe('puzzle');
+    expect(state.suspended).toBeNull();
+  });
+
+  it('flips the board and clears back to a free board', () => {
+    let state = run(INITIAL_PRACTICE, [{ type: 'board_event', event: FIND, id: 'f1' }, { type: 'flip' }]);
+    expect(state.orientation).toBe('black');
+    state = practiceReducer(state, { type: 'clear', id: 'c1' });
+    expect(state).toMatchObject({ activity: { kind: 'free', id: 'c1' }, start: START_FEN, moves: [] });
+  });
+});
+
+describe('a puzzle set on the board', () => {
+  const open = () =>
+    practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+
+  it('copies the puzzle moves into the history and records the finished attempt once', () => {
+    let state = run(open(), [
+      { type: 'puzzle', action: { type: 'lead_in_played', now: 10 } },
+      move('d5e7'),
+      { type: 'puzzle', action: { type: 'auto_move_played', now: 20 } },
+      move('e7c8'),
+    ]);
+    expect(state.moves.map((played) => played.by)).toEqual(['puzzle', 'me', 'puzzle', 'me']);
+    if (state.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    expect(state.activity.session.pendingAttempt).toMatchObject({ set_id: 'set_1', puzzle_id: FORK.id, result: 'solved', first_try: true });
+    expect(state.activity.session.progress.results[FORK.id]).toMatchObject({ result: 'solved', firstTry: true });
+    state = practiceReducer(state, { type: 'attempt_saved' });
+    if (state.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    expect(state.activity.session.pendingAttempt).toBeNull();
+    expect(boardForCoach(state).puzzle?.status).toBe('solved');
+  });
+
+  it('lets him look back but not move until he is at the live position', () => {
+    let state = run(open(), [{ type: 'puzzle', action: { type: 'lead_in_played', now: 10 } }, { type: 'step', delta: -1 }]);
+    expect(canMove(state)).toBe(false);
+    expect(practiceReducer(state, move('d5e7'))).toBe(state);
+    state = practiceReducer(state, { type: 'step', delta: 1 });
+    expect(canMove(state)).toBe(true);
+  });
+
+  it('moves on to the next puzzle and then to the summary', () => {
+    let state = run(open(), [{ type: 'puzzle', action: { type: 'skip', now: 5 } }, { type: 'next_puzzle', id: 'p2', now: 6 }]);
+    expect(state.activity).toMatchObject({ kind: 'puzzle', id: 'p2', session: { index: 1 } });
+    state = run(state, [{ type: 'puzzle', action: { type: 'skip', now: 7 } }, { type: 'next_puzzle', id: 'p3', now: 8 }]);
+    expect(state.activity).toMatchObject({ session: { index: 2, puzzle: null } });
+    expect(boardForCoach(state).puzzle).toMatchObject({ puzzle_id: null, status: 'summary' });
+    state = practiceReducer(state, { type: 'play_again', id: 'p4', now: 9 });
+    expect(state.activity).toMatchObject({ session: { index: 0, progress: { restarted: true } } });
+  });
+
+  it('plays out his game move and the punishing line on a safe-move puzzle', () => {
+    let state = practiceReducer(open(), { type: 'next_puzzle', id: 'p2', now: 1 });
+    state = run(state, [{ type: 'puzzle', action: { type: 'lead_in_played', now: 2 } }, { type: 'puzzle', action: { type: 'skip', now: 3 } }]);
+    state = run(state, [{ type: 'replay', on: true }, { type: 'replay_step' }]);
+    if (state.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    const shown = replayBoard(state.activity.session);
+    expect(shown?.lastMove).toEqual({ from: SAFE.played!.uci.slice(0, 2), to: SAFE.played!.uci.slice(2, 4) });
+    expect(canMove(state)).toBe(false);
+  });
+
+  it('starts a half-played puzzle again after a reload and keeps a finished one', () => {
+    const half = run(open(), [{ type: 'puzzle', action: { type: 'lead_in_played', now: 10 } }]);
+    const reloaded = practiceReducer(INITIAL_PRACTICE, { type: 'hydrate', state: half, now: 99 });
+    expect(reloaded.activity).toMatchObject({ kind: 'puzzle', session: { index: 0, puzzle: { phase: 'intro' } } });
+    const done = run(open(), [{ type: 'puzzle', action: { type: 'skip', now: 5 } }]);
+    const kept = practiceReducer(INITIAL_PRACTICE, { type: 'hydrate', state: done, now: 99 });
+    expect(kept.activity).toMatchObject({ session: { puzzle: { phase: 'skipped' } } });
+  });
+
+  it('resumes a set at the first puzzle without a result', () => {
+    const progress = { version: 1 as const, results: { [FORK.id]: { result: 'solved' as const, firstTry: true, mistakes: 0, hints: 0 } } };
+    const state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress, restart: false, id: 'p1', now: 0 });
+    expect(state.activity).toMatchObject({ session: { index: 1 } });
+  });
+
+  it('opens a finished set on its summary with the last puzzle on the board', () => {
+    const done = { ...SET, attempted: 2, solved_first_try: 1 };
+    const state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: done, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    expect(state.activity).toMatchObject({ session: { index: 2, puzzle: null } });
+    expect(shownFen(state)).toBe(SAFE.fen);
+    expect(state.orientation).toBe(SAFE.orientation);
+  });
+});

@@ -1,0 +1,434 @@
+[
+  {
+    "id": "mine:143211223344:21:missed_chance",
+    "source": "mine",
+    "kind": "tactic",
+    "flavour": "missed_chance",
+    "fen": "r1q2rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 w - - 4 11",
+    "orientation": "white",
+    "lead_in": {
+      "uci": "d8c8",
+      "san": "Qc8"
+    },
+    "fen_before_lead_in": "r2q1rk1/pp3ppp/3p1n2/3Np3/4P1b1/3P1N2/PPP2PPP/R2Q1RK1 b - - 3 10",
+    "solution": [
+      {
+        "uci": "d5e7",
+        "san": "Ne7+"
+      },
+      {
+        "uci": "g8h8",
+        "san": "Kh8"
+      },
+      {
+        "uci": "e7c8",
+        "san": "Nxc8"
+      }
+    ],
+    "acceptable": [],
+    "played": {
+      "uci": "c2c3",
+      "san": "c3",
+      "loss": 0.21
+    },
+    "refutation": [],
+    "themes": [
+      "fork",
+      "middlegame",
+      "short"
+    ],
+    "rating": null,
+    "opening": "Italian Game",
+    "phase": "middlegame",
+    "cluster": {
+      "id": 3,
+      "title": "Missed knight forks"
+    },
+    "game": {
+      "id": "143211223344",
+      "url": "https://www.chess.com/game/live/143211223344",
+      "ended_at": "2026-11-12T10:41:00Z",
+      "opponent": "pawnstorm_88",
+      "opponent_rating": 1150,
+      "my_color": "white",
+      "move_no": 11
+    },
+    "explanation": "Best was Ne7+, forking the king and the queen on c8 and winning the queen for a knight (+6.8). You played c3, which kept the game level (+0.4)."
+  },
+  {
+    "id": "mine:151177889900:7:refute_mine",
+    "source": "mine",
+    "kind": "tactic",
+    "flavour": "refute_mine",
+    "fen": "r1bqkbnr/pppp1ppp/8/4N3/2BnP3/8/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+    "orientation": "black",
+    "lead_in": {
+      "uci": "f3e5",
+      "san": "Nxe5"
+    },
+    "fen_before_lead_in": "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+    "solution": [
+      {
+        "uci": "d8g5",
+        "san": "Qg5"
+      }
+    ],
+    "acceptable": [],
+    "played": null,
+    "refutation": [],
+    "themes": [
+      "doubleAttack",
+      "opening",
+      "oneMove"
+    ],
+    "rating": null,
+    "opening": "Italian Game: Blackburne Shilling Gambit",
+    "phase": "opening",
+    "cluster": {
+      "id": 5,
+      "title": "Early queen and knight traps"
+    },
+    "game": {
+      "id": "151177889900",
+      "url": "https://www.chess.com/game/live/151177889900",
+      "ended_at": "2026-12-03T09:12:00Z",
+      "opponent": "knightowl",
+      "opponent_rating": 1098,
+      "my_color": "white",
+      "move_no": 4
+    },
+    "explanation": "Qg5 attacks the knight on e5 and the pawn on g2 at once, and White cannot cover both (-2.9 for White). Taking on e5 walked into this double attack."
+  },
+  {
+    "id": "mine:151177889900:6:safe_move",
+    "source": "mine",
+    "kind": "safe_move",
+    "flavour": "safe_move",
+    "fen": "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+    "orientation": "white",
+    "lead_in": {
+      "uci": "c6d4",
+      "san": "Nd4"
+    },
+    "fen_before_lead_in": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+    "solution": [],
+    "acceptable": [
+      {
+        "uci": "f3d4",
+        "san": "Nxd4",
+        "win": 58
+      },
+      {
+        "uci": "e1g1",
+        "san": "O-O",
+        "win": 56
+      },
+      {
+        "uci": "c2c3",
+        "san": "c3",
+        "win": 55
+      },
+      {
+        "uci": "b1c3",
+        "san": "Nc3",
+        "win": 55
+      },
+      {
+        "uci": "d2d3",
+        "san": "d3",
+        "win": 54
+      }
+    ],
+    "played": {
+      "uci": "f3e5",
+      "san": "Nxe5",
+      "loss": 0.31
+    },
+    "refutation": [
+      {
+        "uci": "d8g5",
+        "san": "Qg5"
+      },
+      {
+        "uci": "c4f7",
+        "san": "Bxf7+"
+      },
+      {
+        "uci": "e8e7",
+        "san": "Ke7"
+      },
+      {
+        "uci": "e1g1",
+        "san": "O-O"
+      },
+      {
+        "uci": "g5e5",
+        "san": "Qxe5"
+      }
+    ],
+    "themes": [
+      "opening",
+      "defensiveMove"
+    ],
+    "rating": null,
+    "opening": "Italian Game: Blackburne Shilling Gambit",
+    "phase": "opening",
+    "cluster": {
+      "id": 5,
+      "title": "Early queen and knight traps"
+    },
+    "game": {
+      "id": "151177889900",
+      "url": "https://www.chess.com/game/live/151177889900",
+      "ended_at": "2026-12-03T09:12:00Z",
+      "opponent": "knightowl",
+      "opponent_rating": 1098,
+      "my_color": "white",
+      "move_no": 4
+    },
+    "explanation": "Any calm developing move keeps a small edge, best was Nxd4 (58%). You played Nxe5, and Qg5 then hits e5 and g2 together (White 27%)."
+  },
+  {
+    "id": "mine:149900112233:10:refute_mine",
+    "source": "mine",
+    "kind": "tactic",
+    "flavour": "refute_mine",
+    "fen": "r1bqkb1r/pp1npppp/2p2n2/8/3PN3/8/PPP1QPPP/R1B1KBNR w KQkq - 3 6",
+    "orientation": "white",
+    "lead_in": {
+      "uci": "g8f6",
+      "san": "Ngf6"
+    },
+    "fen_before_lead_in": "r1bqkbnr/pp1npppp/2p5/8/3PN3/8/PPP1QPPP/R1B1KBNR b KQkq - 2 5",
+    "solution": [
+      {
+        "uci": "e4d6",
+        "san": "Nd6#"
+      }
+    ],
+    "acceptable": [],
+    "played": null,
+    "refutation": [],
+    "themes": [
+      "mate",
+      "mateIn1",
+      "smotheredMate",
+      "opening",
+      "oneMove"
+    ],
+    "rating": null,
+    "opening": "Caro-Kann Defense: Karpov Variation",
+    "phase": "opening",
+    "cluster": {
+      "id": 1,
+      "title": "Loose pieces in the opening"
+    },
+    "game": {
+      "id": "149900112233",
+      "url": "https://www.chess.com/game/live/149900112233",
+      "ended_at": "2026-11-28T11:05:00Z",
+      "opponent": "e4_enjoyer",
+      "opponent_rating": 1187,
+      "my_color": "black",
+      "move_no": 5
+    },
+    "explanation": "Nd6 is checkmate: the e-pawn is pinned by the queen, so nothing can take the knight, and the king is boxed in by its own pieces."
+  },
+  {
+    "id": "mine:149900112233:9:safe_move",
+    "source": "mine",
+    "kind": "safe_move",
+    "flavour": "safe_move",
+    "fen": "r1bqkbnr/pp1npppp/2p5/8/3PN3/8/PPP1QPPP/R1B1KBNR b KQkq - 2 5",
+    "orientation": "black",
+    "lead_in": {
+      "uci": "d1e2",
+      "san": "Qe2"
+    },
+    "fen_before_lead_in": "r1bqkbnr/pp1npppp/2p5/8/3PN3/8/PPP2PPP/R1BQKBNR w KQkq - 1 5",
+    "solution": [],
+    "acceptable": [
+      {
+        "uci": "d7f6",
+        "san": "Ndf6",
+        "win": 47
+      },
+      {
+        "uci": "e7e6",
+        "san": "e6",
+        "win": 45
+      },
+      {
+        "uci": "d8c7",
+        "san": "Qc7",
+        "win": 44
+      },
+      {
+        "uci": "d7b6",
+        "san": "Nb6",
+        "win": 42
+      }
+    ],
+    "played": {
+      "uci": "g8f6",
+      "san": "Ngf6",
+      "loss": 1
+    },
+    "refutation": [
+      {
+        "uci": "e4d6",
+        "san": "Nd6#"
+      }
+    ],
+    "themes": [
+      "opening",
+      "defensiveMove"
+    ],
+    "rating": null,
+    "opening": "Caro-Kann Defense: Karpov Variation",
+    "phase": "opening",
+    "cluster": {
+      "id": 1,
+      "title": "Loose pieces in the opening"
+    },
+    "game": {
+      "id": "149900112233",
+      "url": "https://www.chess.com/game/live/149900112233",
+      "ended_at": "2026-11-28T11:05:00Z",
+      "opponent": "e4_enjoyer",
+      "opponent_rating": 1187,
+      "my_color": "black",
+      "move_no": 5
+    },
+    "explanation": "White threatens Nd6 mate because the queen on e2 pins the e7 pawn. Ndf6 or Nb6 free d7 for the king, and e6 or Qc7 cover d6 (best was Ndf6, 47%). You played Ngf6, which did neither, and Nd6 was mate."
+  },
+  {
+    "id": "lichess:00sHx",
+    "source": "lichess",
+    "kind": "tactic",
+    "flavour": "library",
+    "fen": "4r2k/pp4pp/1q5N/3Q4/8/8/PP3PPP/6K1 w - - 1 28",
+    "orientation": "white",
+    "lead_in": {
+      "uci": "g8h8",
+      "san": "Kh8"
+    },
+    "fen_before_lead_in": "4r1k1/pp4pp/1q5N/3Q4/8/8/PP3PPP/6K1 b - - 0 27",
+    "solution": [
+      {
+        "uci": "d5g8",
+        "san": "Qg8+"
+      },
+      {
+        "uci": "e8g8",
+        "san": "Rxg8"
+      },
+      {
+        "uci": "h6f7",
+        "san": "Nf7#"
+      }
+    ],
+    "acceptable": [],
+    "played": null,
+    "refutation": [],
+    "themes": [
+      "mate",
+      "mateIn2",
+      "smotheredMate",
+      "sacrifice",
+      "middlegame",
+      "short"
+    ],
+    "rating": 1340,
+    "opening": null,
+    "phase": "middlegame",
+    "cluster": null,
+    "game": null,
+    "explanation": "Qg8+ forces the rook to take, and Nf7 is then smothered mate: the king is walled in by its own rook and pawns."
+  },
+  {
+    "id": "lichess:01K7p",
+    "source": "lichess",
+    "kind": "tactic",
+    "flavour": "library",
+    "fen": "1r5k/1P4pp/8/8/8/8/5PPP/2R3K1 w - - 1 39",
+    "orientation": "white",
+    "lead_in": {
+      "uci": "e8b8",
+      "san": "Rb8"
+    },
+    "fen_before_lead_in": "4r2k/1P4pp/8/8/8/8/5PPP/2R3K1 b - - 0 38",
+    "solution": [
+      {
+        "uci": "c1c8",
+        "san": "Rc8+"
+      },
+      {
+        "uci": "b8c8",
+        "san": "Rxc8"
+      },
+      {
+        "uci": "b7c8q",
+        "san": "bxc8=Q#"
+      }
+    ],
+    "acceptable": [],
+    "played": null,
+    "refutation": [],
+    "themes": [
+      "promotion",
+      "deflection",
+      "backRankMate",
+      "mateIn2",
+      "endgame",
+      "short"
+    ],
+    "rating": 1215,
+    "opening": null,
+    "phase": "endgame",
+    "cluster": null,
+    "game": null,
+    "explanation": "Rc8+ drags the rook off b8, and bxc8=Q is mate on the back rank because g7 and h7 box the king in."
+  },
+  {
+    "id": "lichess:02Fq9",
+    "source": "lichess",
+    "kind": "tactic",
+    "flavour": "library",
+    "fen": "r4rk1/pp3ppp/2p5/4p3/3nP3/3P4/PPP2PPP/R1Q2RK1 b - - 1 15",
+    "orientation": "black",
+    "lead_in": {
+      "uci": "d1c1",
+      "san": "Qc1"
+    },
+    "fen_before_lead_in": "r4rk1/pp3ppp/2p5/4p3/3nP3/3P4/PPP2PPP/R2Q1RK1 w - - 0 15",
+    "solution": [
+      {
+        "uci": "d4e2",
+        "san": "Ne2+"
+      },
+      {
+        "uci": "g1h1",
+        "san": "Kh1"
+      },
+      {
+        "uci": "e2c1",
+        "san": "Nxc1"
+      }
+    ],
+    "acceptable": [],
+    "played": null,
+    "refutation": [],
+    "themes": [
+      "fork",
+      "middlegame",
+      "short"
+    ],
+    "rating": 1102,
+    "opening": null,
+    "phase": "middlegame",
+    "cluster": null,
+    "game": null,
+    "explanation": "Ne2+ checks the king and attacks the queen on c1. After Kh1 the knight takes the queen."
+  }
+]

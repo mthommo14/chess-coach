@@ -1,0 +1,39 @@
+"""Download the player's Chess.com data into <data>/raw/.
+
+Writes raw/games/YYYY-MM.json (one file per monthly archive), plus raw/profile.json and raw/stats.json.
+Older months are cached; the newest two are always refetched, because Chess.com files games by US date,
+so games played early on the 1st (Perth time) land in the previous month's archive.
+"""
+
+import json
+import os
+from pathlib import Path
+
+from chess_coach import endpoints
+from chess_coach.config import raw_dir
+
+
+def save(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, path)
+
+
+def run(refetch_all: bool = False) -> None:
+    raw = raw_dir()
+    (raw / "games").mkdir(parents=True, exist_ok=True)
+    save(raw / "profile.json", endpoints.get(endpoints.profile()))
+    save(raw / "stats.json", endpoints.get(endpoints.stats()))
+
+    urls = endpoints.get(endpoints.archives())["archives"]
+    fetched = 0
+    for i, url in enumerate(urls):
+        year, mon = url.rstrip("/").split("/")[-2:]
+        path = raw / "games" / f"{year}-{mon}.json"
+        if path.exists() and not refetch_all and i < len(urls) - 2:
+            continue
+        save(path, endpoints.get(endpoints.month(int(year), int(mon))))
+        fetched += 1
+
+    total = sum(len(json.loads(p.read_text())["games"]) for p in (raw / "games").glob("*.json"))
+    print(f"{len(urls)} monthly archives ({fetched} fetched now), {total} games in raw/games/")

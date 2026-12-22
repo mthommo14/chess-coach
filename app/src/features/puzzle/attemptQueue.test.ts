@@ -1,0 +1,59 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { api, ApiError } from '@/api/client';
+import type { AttemptRequest } from '@/api/types';
+
+import { flushAttempts, submitAttempt } from './attemptQueue';
+
+jest.mock('@/api/client', () => {
+  const actual = jest.requireActual('@/api/client');
+  return { ...actual, api: { postAttempt: jest.fn() } };
+});
+
+const postAttempt = api.postAttempt as jest.Mock;
+const KEY = 'chess-coach.pending-attempts.v1';
+
+function attempt(puzzleId: string): AttemptRequest {
+  return { set_id: 'set_1', puzzle_id: puzzleId, result: 'solved', first_try: true, mistakes: 0, hints: 0, ms: 1000 };
+}
+
+async function queued(): Promise<string[]> {
+  const raw = await AsyncStorage.getItem(KEY);
+  return raw ? (JSON.parse(raw) as { attempt: AttemptRequest }[]).map((item) => item.attempt.puzzle_id) : [];
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  postAttempt.mockReset();
+});
+
+describe('attempt queue', () => {
+  it('sends an attempt and keeps nothing', async () => {
+    postAttempt.mockResolvedValue({ ok: true });
+    await submitAttempt(attempt('p1'));
+    expect(postAttempt).toHaveBeenCalledWith(attempt('p1'));
+    expect(await queued()).toEqual([]);
+  });
+
+  it('keeps attempts while the backend is unreachable and sends them later', async () => {
+    postAttempt.mockRejectedValue(new ApiError('unavailable', 'Down.', null));
+    await submitAttempt(attempt('p1'));
+    expect(await queued()).toEqual(['p1']);
+    postAttempt.mockResolvedValue({ ok: true });
+    await flushAttempts();
+    expect(await queued()).toEqual([]);
+  });
+
+  it('drops attempts the backend refuses for good, such as a set that no longer exists', async () => {
+    postAttempt
+      .mockRejectedValueOnce(new ApiError('not_found', 'Puzzle set set_1 does not exist.', 404))
+      .mockRejectedValueOnce(new ApiError('bad_request', 'Puzzle p2 is not in set set_1.', 400))
+      .mockRejectedValueOnce(new ApiError('internal', 'Something went wrong on the server.', 500));
+    await AsyncStorage.setItem(
+      KEY,
+      JSON.stringify(['p1', 'p2', 'p3'].map((id, index) => ({ id: `q${index}`, attempt: attempt(id) }))),
+    );
+    await flushAttempts();
+    expect(await queued()).toEqual(['p3']);
+  });
+});
