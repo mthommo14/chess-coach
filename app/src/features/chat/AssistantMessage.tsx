@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -24,6 +24,8 @@ export interface ReplyActions {
   readonly openBoardEvent: (event: BoardEvent) => void;
   readonly openSet: (set: PuzzleSetSummary, restart: boolean) => void;
   readonly openSetById: (setId: string) => void;
+  /** Draws what was put on the board in its own way; a small picture when left out. */
+  readonly renderBoard?: (event: BoardEvent) => ReactNode;
   /** Left out where there is no lesson screen. */
   readonly openLesson?: (lesson: LessonSummary) => void;
 }
@@ -52,7 +54,7 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
             ) : block.kind === 'tools' ? (
               <ToolGroup parts={block.parts} fresh={streaming} />
             ) : block.kind === 'board' ? (
-              <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />
+              (props.actions.renderBoard?.(block.event) ?? <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />)
             ) : block.kind === 'lesson' ? (
               <LessonCard lesson={block.lesson} fresh={streaming} onOpen={props.actions.openLesson} onPuzzles={props.actions.openSetById} />
             ) : (

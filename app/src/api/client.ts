@@ -6,6 +6,8 @@ import { fetch as streamingFetch } from 'expo/fetch';
 import { apiOrigin } from './origin';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
+  AiGame,
+  AiGameSummary,
   AttemptRequest,
   ChatEvent,
   ChatRequest,
@@ -46,7 +48,7 @@ export class ApiError extends Error {
 }
 
 export const UNREACHABLE_MESSAGE =
-  "Can't reach the coach. Check that your PC is on and Chess Coach is running, then try again.";
+  "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.";
 
 function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;
@@ -180,6 +182,8 @@ export const api = {
     requestJson<PracticeComparison>(`/practice-games/${encodeURIComponent(id)}/comparison`, { signal }),
   lessons: async (signal?: AbortSignal) => (await requestJson<{ lessons: LessonSummary[] }>('/lessons', { signal })).lessons,
   lesson: (id: string, signal?: AbortSignal) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`, { signal }),
+  aiGames: async (signal?: AbortSignal) => (await requestJson<{ games: AiGameSummary[] }>('/ai-games', { signal })).games,
+  aiGame: (id: string, signal?: AbortSignal) => requestJson<AiGame>(`/ai-games/${encodeURIComponent(id)}`, { signal }),
   postLessonProgress: (body: LessonProgressRequest) =>
     requestJson<OkResponse>('/lesson-progress', { method: 'POST', body }),
 };

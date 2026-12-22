@@ -163,6 +163,8 @@ export interface BoardEvent {
   readonly prompt: string | null;
   readonly answers: readonly AcceptableMove[];
   readonly answer_kind: 'best' | 'safe' | null;
+  /** How many moves of a line show what it is about; null plays them all. An older backend leaves it out. */
+  readonly point?: number | null;
 }
 
 export type BoardMode = 'free' | BoardEventKind | 'puzzle';
@@ -481,6 +483,47 @@ export interface ProgressReport {
   readonly clock: { readonly seconds: number; readonly move: number; readonly eligible: number; readonly met: number };
   readonly goals: readonly CoachNote[];
   readonly checks: readonly CoachNote[];
+}
+
+// ---------- games between two models ----------
+
+export interface AiPlayer {
+  readonly model: string;
+  readonly name: string;
+  readonly accuracy: number | null;
+  readonly labels: Readonly<Partial<Record<MoveLabel, number>>>;
+}
+
+/** What the model said and what Stockfish says. Stockfish's part is null until the game has been analysed. */
+export interface AiMove extends Move {
+  readonly ply: number;
+  /** The model's own reason, written before Stockfish saw the move. */
+  readonly said: string;
+  readonly seconds: number;
+  /** The illegal moves it tried first. */
+  readonly refused: readonly string[];
+  readonly label?: MoveLabel | null;
+  /** White's evaluation after the move. */
+  readonly eval_cp?: number | null;
+  readonly best?: string | null;
+  readonly comment?: string | null;
+}
+
+export interface AiGameSummary {
+  readonly id: string;
+  readonly white: AiPlayer;
+  readonly black: AiPlayer;
+  readonly effort: string;
+  readonly started_at: IsoTimestamp;
+  readonly result: string;
+  readonly ended_by: string;
+  /** The loser's costliest move; null in a draw. */
+  readonly turning_ply: number | null;
+  readonly plies?: number;
+}
+
+export interface AiGame extends AiGameSummary {
+  readonly moves: readonly AiMove[];
 }
 
 // ---------- opening lessons ----------

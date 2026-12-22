@@ -21,7 +21,7 @@ import { coachSummaryMessage, loadProgress, mergeProgress, saveProgress } from '
 import { localId } from '@/lib/ids';
 import { readJson, writeJson } from '@/lib/storage';
 
-import { boardForCoach, INITIAL_PRACTICE, practiceReducer, type PracticeAction, type PracticeState } from './practiceModel';
+import { aboutBoard, boardForCoach, INITIAL_PRACTICE, practiceReducer, type PracticeAction, type PracticeState } from './practiceModel';
 
 const STORAGE_KEY = 'chess-coach.practice.v1';
 const SAVE_DELAY_MS = 300;
@@ -47,14 +47,14 @@ interface PracticeContextValue {
   readonly openSet: (setId: string, options?: { readonly restart?: boolean }) => void;
   readonly openEvent: (event: BoardEvent) => void;
   /** Starts the free board from a position, keeping a puzzle set that was open to go back to. */
-  readonly openPosition: (fen: string, orientation: Color, id?: string) => void;
+  readonly openPosition: (fen: string, orientation: Color, options?: { readonly id?: string; readonly label?: string }) => void;
   readonly nextPuzzle: () => void;
   readonly openPuzzle: (index: number) => void;
   readonly playAgain: () => void;
   readonly resumeSet: () => void;
   readonly clear: () => void;
-  /** Sends a typed message to the coach with the board as it is now. */
-  readonly sendMessage: (text: string) => boolean;
+  /** Sends a message to the coach with the board as it is now, or without it when the message is not about the board. */
+  readonly sendMessage: (text: string, withBoard?: boolean) => boolean;
   /** Sends the finished set's result to the coach. */
   readonly tellCoach: () => boolean;
 }
@@ -140,7 +140,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
     const sent = sendAnswer(boardForCoach(current, pendingAnswer), {
       move: formatLine(event.fen, [pendingAnswer]),
       correct,
-    });
+    }, aboutBoard(current));
     if (sent) dispatch({ type: 'answer_sent' });
   }, [hydrated, pendingAnswer, turnIdle, sendAnswer]);
 
@@ -164,9 +164,10 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
 
   const { send } = chat;
   const sendMessage = useCallback(
-    (text: string) => {
-      const sent = send(text, boardForCoach(stateRef.current));
-      if (sent) dispatch({ type: 'mark_seen' });
+    (text: string, withBoard = true) => {
+      const current = stateRef.current;
+      const sent = withBoard ? send(text, boardForCoach(current), aboutBoard(current)) : send(text);
+      if (sent && withBoard) dispatch({ type: 'mark_seen' });
       return sent;
     },
     [send],
@@ -176,7 +177,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
     const current = stateRef.current;
     if (current.activity.kind !== 'puzzle') return false;
     const { set, progress } = current.activity.session;
-    const sent = send(coachSummaryMessage(set, progress), boardForCoach(current));
+    const sent = send(coachSummaryMessage(set, progress), boardForCoach(current), aboutBoard(current));
     if (sent) dispatch({ type: 'mark_seen' });
     return sent;
   }, [send]);
@@ -195,9 +196,9 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
         setSetLoad(null);
         dispatch({ type: 'board_event', event, id: localId('act') });
       },
-      openPosition: (fen, orientation, id = localId('act')) => {
+      openPosition: (fen, orientation, options = {}) => {
         setSetLoad(null);
-        dispatch({ type: 'free_position', fen, orientation, id });
+        dispatch({ type: 'free_position', fen, orientation, id: options.id ?? localId('act'), label: options.label });
       },
       nextPuzzle: () => dispatch({ type: 'next_puzzle', id: localId('act'), now: Date.now() }),
       openPuzzle: (index) => dispatch({ type: 'open_puzzle', index, id: localId('act'), now: Date.now() }),

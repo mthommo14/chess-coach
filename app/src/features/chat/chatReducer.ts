@@ -35,6 +35,8 @@ export interface UserItem {
   readonly createdAt: string;
   /** The board as it was sent with the message, so Retry sends the same one. */
   readonly board?: BoardState | null;
+  /** What was on that board, in a few words. */
+  readonly about?: string | null;
   readonly answer?: BoardAnswerNote | null;
 }
 

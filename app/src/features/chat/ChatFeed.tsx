@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, Fragment, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,7 +14,7 @@ import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
 
 import { AssistantMessage, type ReplyActions } from './AssistantMessage';
-import type { TranscriptItem } from './chatReducer';
+import type { TranscriptItem, UserItem } from './chatReducer';
 import { ChatEmptyState } from './ChatEmptyState';
 import { isAtEnd, JUMP_BUTTON_DISTANCE } from './endFollow';
 import { UserMessage } from './UserMessage';
@@ -41,6 +41,8 @@ export interface ChatFeedProps {
   readonly width: number;
   /** Shown before the first message; the welcome when left out. */
   readonly empty?: ReactNode;
+  /** Shown over one of the player's messages. */
+  readonly above?: (item: UserItem) => ReactNode;
 }
 
 /**
@@ -123,6 +125,8 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
 
   const onContentSizeChange = (_: number, height: number) => {
     metrics.current = { ...metrics.current, content: height };
+    // Content that shrinks to fit sends no scroll event, so a jump button left over from before goes here.
+    if (empty || following.current) setShowJump(false);
     // What stands in for a conversation is read from its top.
     if (empty) return;
     if (following.current) followEnd();
@@ -165,12 +169,10 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
         <View style={[styles.column, { width: contentWidth }]}>
           {props.items.map((item) =>
             item.kind === 'user' ? (
-              <UserMessage
-                key={item.id}
-                item={item}
-                maxWidth={contentWidth * 0.85}
-                fresh={!props.initialIds.has(item.id)}
-              />
+              <Fragment key={item.id}>
+                {props.above?.(item)}
+                <UserMessage item={item} maxWidth={contentWidth * 0.85} fresh={!props.initialIds.has(item.id)} />
+              </Fragment>
             ) : item.kind === 'assistant' ? (
               <AssistantMessage key={item.id} item={item} fresh={!props.initialIds.has(item.id)} actions={props.actions} />
             ) : (

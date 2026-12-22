@@ -10,7 +10,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ReplyActions } from './AssistantMessage';
 import { ChatFeed, type ChatFeedHandle } from './ChatFeed';
 import { useChat } from './ChatProvider';
-import { Composer } from './Composer';
+import type { UserItem } from './chatReducer';
+import { Composer, type ComposerProps } from './Composer';
 import { ComposerErrorNotice } from './ComposerErrorNotice';
 import { CONTROL_OVERLAY_OFFSET, WorkingControl } from './WorkingControl';
 import type { WorkingStatus } from './workingStatus';
@@ -24,6 +25,10 @@ export function ChatPane(props: {
   readonly empty?: ReactNode;
   /** What the text box says while it is empty. */
   readonly placeholder?: string;
+  /** Shown over one of the player's messages. */
+  readonly above?: (item: UserItem) => ReactNode;
+  /** Stands in for the phone's text box. */
+  readonly composer?: (props: ComposerProps) => ReactNode;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -59,6 +64,33 @@ export function ChatPane(props: {
     if (practice.sendMessage(chat.draft)) chat.setDraft('');
   };
 
+  const composer: ComposerProps = {
+    value: chat.draft,
+    onChangeText: chat.setDraft,
+    onSend: send,
+    onStop: () => {
+      haptics.light();
+      chat.stop();
+    },
+    running,
+    stopping,
+    bottomInset,
+    placeholder: props.placeholder,
+    onHeightChange: setComposerHeight,
+    accessory: (
+      <>
+        <WorkingControl
+          status={status}
+          showScrollToEnd={showJump && state.items.length > 0}
+          onScrollToEnd={() => feedRef.current?.scrollToEnd(true)}
+        />
+        {state.error ? (
+          <ComposerErrorNotice error={state.error} onRetry={state.error.retryOf ? chat.retry : null} onDismiss={chat.dismissError} />
+        ) : null}
+      </>
+    ),
+  };
+
   return (
     <View style={[styles.root, { backgroundColor: colors.screen }]} testID="chat-pane">
       {chat.hydrated ? (
@@ -72,45 +104,19 @@ export function ChatPane(props: {
           actions={props.actions}
           width={props.width}
           empty={props.empty}
+          above={props.above}
         />
       ) : (
         <View style={styles.root} />
       )}
       <KeyboardStickyView offset={{ closed: 0, opened: bottomInset }} enabled={props.visible} style={styles.sticky}>
-        <Composer
-          value={chat.draft}
-          onChangeText={chat.setDraft}
-          onSend={send}
-          onStop={() => {
-            haptics.light();
-            chat.stop();
-          }}
-          running={running}
-          stopping={stopping}
-          bottomInset={bottomInset}
-          placeholder={props.placeholder}
-          onHeightChange={setComposerHeight}
-          accessory={
-            <>
-              <WorkingControl
-                status={status}
-                showScrollToEnd={showJump && state.items.length > 0}
-                onScrollToEnd={() => feedRef.current?.scrollToEnd(true)}
-              />
-              {state.error ? (
-                <ComposerErrorNotice
-                  error={state.error}
-                  onRetry={state.error.retryOf ? chat.retry : null}
-                  onDismiss={chat.dismissError}
-                />
-              ) : null}
-            </>
-          }
-        />
+        {(props.composer ?? renderComposer)(composer)}
       </KeyboardStickyView>
     </View>
   );
 }
+
+const renderComposer = (props: ComposerProps) => <Composer {...props} />;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

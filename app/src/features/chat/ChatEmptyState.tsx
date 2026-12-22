@@ -32,7 +32,7 @@ export function ChatEmptyState() {
       <Animated.View entering={FadeIn.duration(200)} style={styles.center} testID="chat-unreachable">
         <EmptyState
           title="Can't reach the coach"
-          detail="Check that your PC is on, Chess Coach is running on it, and the phone is on the same Wi-Fi."
+          detail="Check that your PC is on, ChessBrain is running on it, and the phone is on the same Wi-Fi."
           action={<Button label="Try again" icon="retry" tone="primary" onPress={refreshConnection} />}
         />
       </Animated.View>

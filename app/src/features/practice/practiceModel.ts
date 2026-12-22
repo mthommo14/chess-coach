@@ -45,7 +45,8 @@ export interface PuzzleSession {
 }
 
 export type Activity =
-  | { readonly kind: 'free'; readonly id: string }
+  /** `label` says where a position came from, such as "23.Qxd5 against Alex". */
+  | { readonly kind: 'free'; readonly id: string; readonly label?: string }
   | { readonly kind: 'position' | 'line'; readonly id: string; readonly event: BoardEvent }
   | { readonly kind: 'find_move'; readonly id: string; readonly event: BoardEvent; readonly tries: readonly FindTry[] }
   | { readonly kind: 'puzzle'; readonly id: string; readonly session: PuzzleSession };
@@ -91,7 +92,7 @@ export type PracticeAction =
   | { readonly type: 'stop_autoplay' }
   | { readonly type: 'clear'; readonly id: string }
   /** Puts any position on the free board, for example one from a game review. */
-  | { readonly type: 'free_position'; readonly fen: string; readonly orientation: Color; readonly id: string }
+  | { readonly type: 'free_position'; readonly fen: string; readonly orientation: Color; readonly id: string; readonly label?: string }
   | { readonly type: 'board_event'; readonly event: BoardEvent; readonly id: string }
   | {
       readonly type: 'open_set';
@@ -157,8 +158,49 @@ export function canReset(state: PracticeState): boolean {
   return state.cursor !== resetTarget(state).cursor || state.moves.length !== resetTarget(state).moves.length;
 }
 
+/** How far a coach's line plays by itself: to the move that makes its point, or to its end when it does not say. */
+function playsUntil(state: PracticeState): number {
+  const point = state.activity.kind === 'line' ? state.activity.event.point : null;
+  return Math.min(state.moves.length, point ?? state.moves.length);
+}
+
+/** Whether the line has stopped where it makes its point, with moves still to come. */
+export function atPoint(state: PracticeState): boolean {
+  return state.activity.kind === 'line' && !state.autoplay && state.cursor > 0 && state.cursor === playsUntil(state) && state.cursor < state.moves.length;
+}
+
 export function findSolved(state: PracticeState): boolean {
   return state.activity.kind === 'find_move' && state.activity.tries.some((attempt) => attempt.correct);
+}
+
+// ---------- what the board is about ----------
+
+/** Piece placement and side to move: what makes two positions the same one. */
+const samePlace = (a: string, b: string) => a.split(' ', 2).join(' ') === b.split(' ', 2).join(' ');
+
+/** "Move 14, White to play"; null for the start of a game, which is about nothing. */
+export function placeName(fen: string): string | null {
+  if (samePlace(fen, START_FEN)) return null;
+  const [, turn, , , , number] = fen.split(' ');
+  return `Move ${number ?? 1}, ${turn === 'b' ? 'Black' : 'White'} to play`;
+}
+
+/** What is on the board, in a few words, for a message that is sent with it. */
+export function aboutBoard(state: PracticeState): string | null {
+  const { activity } = state;
+  if (activity.kind === 'puzzle') {
+    const { set, index, puzzle } = activity.session;
+    return puzzle ? `Puzzle ${index + 1} of ${set.puzzles.length}, ${set.title}` : set.title;
+  }
+  if (activity.kind !== 'free') return activity.event.caption;
+  return activity.label ?? placeName(shownFen(state));
+}
+
+/** Whether a position is still one of those on the board, or its puzzle is the one there. */
+export function isOnBoard(state: PracticeState, of: { readonly fen: string; readonly puzzleId: string | null }): boolean {
+  const { activity } = state;
+  if (of.puzzleId !== null && activity.kind === 'puzzle' && activity.session.puzzle?.puzzle.id === of.puzzleId) return true;
+  return [state.start, ...state.moves.map((move) => move.fen)].some((fen) => samePlace(fen, of.fen));
 }
 
 // ---------- the board the coach is told about ----------
@@ -223,9 +265,6 @@ function eventLine(event: BoardEvent): PlayedMove[] {
   }
   return line;
 }
-
-/** Piece placement and side to move: what makes two positions the same one. */
-const samePlace = (a: string, b: string) => a.split(' ', 2).join(' ') === b.split(' ', 2).join(' ');
 
 /** Notes on the device what already counts in the puzzle on the board, so leaving it does not wipe it. */
 function noteStarted(progress: SetProgress, puzzle: PuzzleState): SetProgress {
@@ -423,9 +462,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'autoplay_step':
       if (!state.autoplay) return state;
-      return state.cursor + 1 >= state.moves.length
-        ? { ...state, cursor: state.moves.length, autoplay: false }
-        : { ...state, cursor: state.cursor + 1 };
+      return { ...state, cursor: Math.min(state.moves.length, state.cursor + 1), autoplay: state.cursor + 1 < playsUntil(state) };
 
     case 'stop_autoplay':
       return state.autoplay ? { ...state, autoplay: false } : state;
@@ -435,7 +472,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'free_position': {
       const cleared = freeBoard(action.id, action.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);
-      return { ...cleared, start: action.fen };
+      return { ...cleared, activity: { kind: 'free', id: action.id, ...(action.label ? { label: action.label } : {}) }, start: action.fen };
     }
 
     case 'board_event':

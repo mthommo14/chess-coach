@@ -51,10 +51,10 @@ interface ChatContextValue {
   readonly profile: Profile | null;
   readonly draft: string;
   readonly setDraft: (text: string) => void;
-  /** Sends a message with the board as it is now. Returns false when a turn is already running. */
-  readonly send: (text: string, board?: BoardState | null) => boolean;
+  /** Sends a message with the board and what is on it. Returns false when a turn is already running. */
+  readonly send: (text: string, board?: BoardState | null, about?: string | null) => boolean;
   /** Sends his answer to a find-the-move, played on the board. Returns false when a turn is running. */
-  readonly sendAnswer: (board: BoardState, note: BoardAnswerNote) => boolean;
+  readonly sendAnswer: (board: BoardState, note: BoardAnswerNote, about: string | null) => boolean;
   /** Calls `listener` for every board event the coach sends. */
   readonly subscribeBoardEvents: (listener: (event: BoardEvent) => void) => () => void;
   readonly stop: () => void;
@@ -187,7 +187,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
   }, [loadProfile]);
 
   const send = useCallback(
-    (text: string, board?: BoardState | null) => {
+    (text: string, board?: BoardState | null, about?: string | null) => {
       const trimmed = text.trim();
       if (!trimmed || stateRef.current.turn.status !== 'idle') return false;
       const user: UserItem = {
@@ -196,6 +196,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
         text: trimmed,
         createdAt: new Date().toISOString(),
         board: board ?? null,
+        about: about ?? null,
       };
       void runTurn(user, false);
       return true;
@@ -204,7 +205,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
   );
 
   const sendAnswer = useCallback(
-    (board: BoardState, note: BoardAnswerNote) => {
+    (board: BoardState, note: BoardAnswerNote, about: string | null) => {
       if (stateRef.current.turn.status !== 'idle') return false;
       const user: UserItem = {
         kind: 'user',
@@ -212,6 +213,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
         text: '',
         createdAt: new Date().toISOString(),
         board,
+        about,
         answer: note,
       };
       void runTurn(user, false);
