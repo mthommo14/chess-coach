@@ -89,7 +89,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     after.push(move)
 
     before = _search(start, DEPTH)
-    best = before["pv"][0]
+    best = move if after.is_checkmate() else before["pv"][0]  # no move is better than mate
     cp_before = before["score"].pov(mover).score(mate_score=MATE_CP)
     if after.is_game_over():
         cp_after = MATE_CP if after.is_checkmate() else 0

@@ -71,6 +71,13 @@ def test_a_good_move_is_not_talked_down(built):
     assert out["board"]["arrows"][0]["tone"] == "good"
 
 
+def test_every_mate_is_the_best_move(built):
+    fen = known("6k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1")  # both rooks mate on the back rank
+    for move in ("Rd8", "Re8"):
+        out = explain.explain_move({"fen": fen, "move": move}, "s1")
+        assert out["label"] == "Best" and out["best"] is None
+
+
 def test_black_to_move_is_told_from_blacks_side(built):
     # 1.e4 e5 2.Qh5 Ke7: the king walks into Qxe5 mate.
     fen = known("rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2")

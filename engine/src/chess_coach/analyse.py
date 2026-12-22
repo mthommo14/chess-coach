@@ -164,9 +164,13 @@ def read_positions(game: dict) -> tuple[list[chess.pgn.ChildNode], list[chess.Bo
     return nodes, positions
 
 
-def analyse_game(engine, game: dict, depth: int) -> list[dict]:
+def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None) -> list[dict]:
     nodes, positions = read_positions(game)
-    evals = [evaluate(engine, b, depth, game["game_id"]) for b in positions]
+    evals = []
+    for i, b in enumerate(positions):
+        evals.append(evaluate(engine, b, depth, game["game_id"]))
+        if on_move and i:
+            on_move(i, len(nodes))
     return move_rows(game, nodes, positions, evals, [depth] * len(positions))
 
 
@@ -234,7 +238,8 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
     return rows
 
 
-def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None) -> None:
+def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None,
+            on_move: Progress | None = None) -> None:  # fmt: skip
     cmd = stockfish.command()
     path = moves_parquet()
     done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=MOVES_SCHEMA)
@@ -258,7 +263,7 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
     def task(game: dict) -> tuple[dict, list[dict]]:
         e = engines.get()
         try:
-            return game, analyse_game(e, game, depth)
+            return game, analyse_game(e, game, depth, on_move)
         finally:
             engines.put(e)
 
@@ -294,6 +299,7 @@ def run(
     workers: int | None = None,
     game_ids: list[str] | None = None,
     on_progress: Progress | None = None,
+    on_move: Progress | None = None,
 ) -> int:
     """Analyse the selected games that are not analysed yet. `game_ids` picks exact games and ignores the dates and
     the time class. Returns how many games were new."""
@@ -321,7 +327,7 @@ def run(
         print(f"engine analysis: {len(todo)} new {time_class} games since {since_text}")
     if todo:
         n_workers = workers if workers else max(1, (os.cpu_count() or 2) - 1)
-        analyse(todo, depth, min(n_workers, len(todo)), on_progress)
+        analyse(todo, depth, min(n_workers, len(todo)), on_progress, on_move)
     if path.exists():
         print(f"moves.parquet: {pl.read_parquet(path, columns=['game_id']).height} moves")
     return len(todo)

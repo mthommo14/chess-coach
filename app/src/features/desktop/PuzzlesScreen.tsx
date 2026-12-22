@@ -10,10 +10,11 @@ import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 import { Catalog, Diagram } from './Catalog';
 import { focusComposer } from './focus';
 import { plural, whenText } from './format';
-import { invalidate, reload, useResource } from './resource';
+import { reload, useResource } from './resource';
 import { navigate } from './route';
 import { THEMES } from './themes';
 import { showToast } from './toast';
+import { trainOn } from './training';
 import { Blank, Btn, Choice, Skeleton } from './ui';
 
 const SETS_SHOWN = 8;
@@ -156,12 +157,10 @@ function MakeSet() {
     setMaking(true);
     setError(null);
     const [kind, name] = [focus.slice(0, 1), focus.slice(2)];
-    api.makeTrainingSet({ count, source, harder, ...(kind === 'p' ? { pattern: name } : kind === 't' ? { theme: name } : {}) }).then(
-      (set) => {
-        invalidate('sets');
-        practice.openSet(set.id);
-        navigate({ view: 'solve', set: set.id });
-        if (set.count < count) showToast(`Only ${plural(set.count, 'puzzle')} fitted.`);
+    trainOn({ count, source, harder, ...(kind === 'p' ? { pattern: name } : kind === 't' ? { theme: name } : {}) }, practice.openSet).then(
+      ({ set, opened }) => {
+        setMaking(false);
+        if (opened && set.count < count) showToast(`Only ${plural(set.count, 'puzzle')} fitted.`);
       },
       (caught: unknown) => {
         setMaking(false);

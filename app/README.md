@@ -36,7 +36,7 @@ It runs in Expo Go on iPhone with no custom native build, and on the web for tes
 - Every message carries the board (`BoardState` in `docs/api.md`): what it is used for, the moves since the coach last saw it and who played each, and the position on screen.
   An answer to a find-the-move goes to the coach by itself, as soon as the coach is free.
 - The conversation, the board, where he was in a set and the pane on screen are kept on the device, so a reload carries on where it was.
-  A puzzle that was half solved starts again; a finished one stays finished.
+  A puzzle that was half solved starts again from its first position, with the mistakes and hints it already had; a finished one stays finished.
 
 ## Setup
 
@@ -63,7 +63,7 @@ All commands run from `app/`.
 | Command | What it does |
 |---|---|
 | `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
-| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --web` or `-- --tunnel`. |
+| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock serves the phone layout only; the desktop workspace needs the real backend. |
 | `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |

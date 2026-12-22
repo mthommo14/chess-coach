@@ -150,13 +150,14 @@ function Play(props: PlayProps) {
     setStopped(false);
     setPlayed(null);
     setPending(null);
+    const asked = window.location.href;
     send(() =>
       api
         .startPracticeGame(props.game ? { game_id: props.game.id, ply: props.game.ply, level } : { fen: props.start, color: props.color, level })
         .then((next) => {
           // The address is about to name this game, which is already here.
           resumed.current = true;
-          navigate({ ...route, sim: next.id }, { replace: true });
+          if (window.location.href === asked) navigate({ ...route, sim: next.id }, { replace: true });
           return next;
         }),
     );
@@ -189,16 +190,20 @@ function Play(props: PlayProps) {
     setPending(uci);
     send(() => api.practiceMove(played.id, uci));
   };
+  // An answer can be lost after the server has done its part, so the game is read again before anything is repeated.
+  const settle = (then: (now: PracticeGame, changed: boolean) => PracticeGame | Promise<PracticeGame>) => {
+    if (played) send(() => api.practiceGame(played.id).then((now) => then(now, now.moves.length !== played.moves.length)));
+  };
   const retry = () => {
-    if (played && pending) send(() => api.practiceMove(played.id, pending));
-    else begin();
+    if (!played) return begin();
+    const again = pending ? () => api.practiceMove(played.id, pending) : () => api.practiceTakeBack(played.id);
+    settle((now, changed) => (changed ? now : again()));
   };
   const takeBack = () => {
     if (!played) return;
+    if (failed && !pending) return retry(); // the last take back may have gone through
     if (pending) {
-      // The move never got an answer, so there is nothing on the server to undo.
-      setPending(null);
-      setFailed(null);
+      settle((now, changed) => (changed ? api.practiceTakeBack(now.id) : now));
       return;
     }
     setStopped(false);

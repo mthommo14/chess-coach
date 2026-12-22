@@ -40,9 +40,11 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
     after.push(move)
     sign = 1 if start.turn == chess.WHITE else -1
     if move.uci() == row["uci"]:
-        cp = row["eval_after_cp"]
-        line = by_ply[ply + 1]["best_line"] if ply + 1 in by_ply else None
-    elif after.is_game_over():
+        # The review has already said what it thinks of this one, with the whole game to go by.
+        said = next(m for m in review.review(game_id)["moves"] if m["ply"] == ply)
+        kept = ("san", "uci", "label", "mark", "eval_cp", "comment", "reply_line")
+        return {k: said[k] for k in kept} | {"fen": after.fen(), "played": True}
+    if after.is_game_over():
         cp, line = (sign * MATE_CP if after.is_checkmate() else 0), None
     elif move.uci() == row["best_uci"]:
         cp = row["eval_before_cp"]
@@ -59,12 +61,12 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
     best = move.uci() == row["best_uci"] or after.is_checkmate()
     tried = row | {
         "uci": move.uci(), "san": start.san(move), "eval_after_cp": cp, "mover_win_after": min(win, before),
-        "loss": loss, "cls": row["cls"] if move.uci() == row["uci"] else classify(loss, best),
+        "loss": loss, "cls": classify(loss, best),
     }  # fmt: skip
     reply = {"fen_before": after.fen(), "best_line": line, "san": ""}
     said = commentary.comment([r for r in (by_ply.get(ply - 1), tried, reply) if r], 1 if ply - 1 in by_ply else 0)
     return {
         "san": tried["san"], "uci": tried["uci"], "fen": after.fen(), "label": tried["cls"], "mark": said["mark"],
         "eval_cp": cp, "comment": said["comment"], "reply_line": said["reply_line"],
-        "played": move.uci() == row["uci"],
+        "played": False,
     }  # fmt: skip

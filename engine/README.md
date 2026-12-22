@@ -67,6 +67,10 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
 - `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`).
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
+- `lessons` and `lesson_drills`: the opening lessons and how each line was drilled.
+- `coach_memory`: goals, sessions and things to check next time.
+- `jobs`: background work and how far it has got.
+- `simulations`: practice games against Stockfish.
 - `board_events` (`id`, `session_id`, `kind`, `event_json`, `created_at`): every `BoardEvent` the coach put on the board, including a find-the-move's answers, so the backend grades his answer itself.
 
 ## Commands
@@ -91,7 +95,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `knowledge` | Checks the chess notes: their format, and with Stockfish every position in them. |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
-| `reset-state [--yes] [--backup-dir DIR]` | Deletes every puzzle set, set item, attempt, chat session and board event from `state.sqlite`, after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs and practice games), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
 ## Error events
 
@@ -240,6 +244,7 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 `POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
 
 - Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), and the three board tools described under "The shared board".
+  For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
 - The system prompt is `src/chess_coach/coach/system_prompt.md`, including the rules (never invent a position, move or evaluation; every puzzle from a tool; every chess claim from engine data; mix own and library puzzles; honest about small samples; short phone-friendly replies; no em dashes), how to use the shared board (prefer showing to describing, keep the text short when the board explains, never put a position or move on the board that did not come from a tool, his games, a puzzle or his board) and the schema for `query_data`.
 - Isolation: no built-in tools (`tools=[]`), no user, project or local settings, `CLAUDE.md` files or plugins (`setting_sources=[]` plus `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`), no skills (`skills=[]`), no other MCP servers or claude.ai connectors (`strict_mcp_config=True`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`), no auto memory (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`), `permission_mode="dontAsk"` so anything not pre-approved is denied, and a dedicated empty working directory, `<data>/coach_workdir/`.
   Claude Code still lists its bundled skill names and built-in plugins in the session metadata, but without the Skill or Agent tools the coach cannot use them.
@@ -325,7 +330,7 @@ Three need the app's board, so they are left out and others take their place:
 | `set_find_move`, and playing a set on the board | `next_puzzle` and `answer_puzzle`: one puzzle at a time, graded by the backend |
 | The system prompt | `start_session`: how to coach this player, what was agreed before, and how fresh the data is |
 
-It also offers a `coach` prompt and the chess notes as resources.
+It also offers three prompts (`coach`, `review-last-game` and `weekly-check`) and the chess notes as resources.
 `remember`, `get_memory` and `update_memory` keep goals, sessions and things to check next time in `state.sqlite`, so the app and every connected Claude share them.
 
 ## Chess notes

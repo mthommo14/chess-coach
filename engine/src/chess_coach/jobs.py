@@ -158,7 +158,10 @@ def _after_analysis(job_id: str) -> None:
     from chess_coach import classify, cluster, events, openings, puzzles
 
     state.update_job(job_id, step="Working out what went wrong", done=0, total=0)
-    openings.refresh_games()
+    try:
+        openings.refresh()
+    except OSError as err:  # the opening book could not be downloaded: everything else still works without it
+        print(f"The opening book is missing for now: {err}")
     events.run()
     classify.run()
     cluster.run()
@@ -213,6 +216,6 @@ def _game(job_id: str, args: dict) -> dict:
     finally:
         engine.quit()
     state.update_job(job_id, result={"game_id": game_id, "quick_review": first}, step="Analysing it in full")
-    new = analyse.run(game_ids=[game_id], workers=1)
+    new = analyse.run(game_ids=[game_id], workers=1, on_move=_progress(job_id, "Analysing it in full"))
     _after_analysis(job_id)
     return {"game_id": game_id, "new_games": new}

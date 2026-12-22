@@ -4,7 +4,7 @@ import re
 
 import polars as pl
 
-from chess_coach import classify, commentary, db, jobs, queries, state
+from chess_coach import classify, commentary, db, jobs, queries
 from chess_coach.config import raw_dir
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
@@ -184,5 +184,5 @@ def freshness() -> dict:
     return {
         "newest_game": queries.iso(newest), "newest_analysed_game": queries.iso(analysed),
         "rapid_games_waiting": waiting, "fetched_at": fetched,
-        "running_jobs": [{k: j[k] for k in ("id", "step", "done", "total")} for j in state.list_jobs(active_only=True)],
+        "running_jobs": [{k: j[k] for k in ("id", "step", "done", "total")} for j in jobs.active()],
     }  # fmt: skip

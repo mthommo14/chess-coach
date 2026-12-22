@@ -49,12 +49,12 @@ The environment variables `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME` d
 Then fetch and analyse your last week of games, and import the puzzle library:
 
 ```
-cd engine
+cd ../engine
 uv run chess-coach refresh --days 7
 uv run chess-coach library
 ```
 
-Allow three to six minutes a game on a small two-core computer.
+Allow about three minutes a game on a small two-core computer.
 The library is a 300 MB download and takes a few minutes more.
 Everything lands in `engine/data/`, which is not committed.
 

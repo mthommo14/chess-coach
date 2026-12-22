@@ -15,6 +15,7 @@ import { PIECE_SETS, PieceSprite } from './DeskBoard';
 import { GamesScreen } from './GamesScreen';
 import { deskLayout, DESKTOP_MIN_WIDTH } from './geometry';
 import { resumeJobs } from './jobs';
+import { invalidate } from './resource';
 import { LessonScreen } from './LessonScreen';
 import { OpeningsScreen } from './OpeningsScreen';
 import { cssVariables, desktopColors } from './palette';
@@ -63,6 +64,7 @@ export function DesktopApp() {
   const sizes = Object.fromEntries((['rail', 'bar', 'dock', 'pad', 'strip'] as const).map((name) => [`--${name}`, `${layout[name]}px`]));
 
   useEffect(resumeJobs, []);
+  useCoachsWork();
   useEffect(() => {
     document.title = `${TITLES[route.view]} | ${APP_NAME}`;
   }, [route.view]);
@@ -165,6 +167,20 @@ function Screen({ route }: { readonly route: Route }) {
     case 'coach':
       return null;
   }
+}
+
+/** The coach can make sets and lessons and start an analysis, so what is kept is out of date once it has answered. */
+function useCoachsWork() {
+  const { state } = useChat();
+  const busy = state.turn.status !== 'idle';
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !busy) {
+      for (const prefix of ['sets', 'lesson', 'progress']) invalidate(prefix);
+      resumeJobs();
+    }
+    was.current = busy;
+  }, [busy]);
 }
 
 /** True while the coach has put something on the board that the player has not gone to look at. */

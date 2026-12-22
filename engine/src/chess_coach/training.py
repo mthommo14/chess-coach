@@ -30,28 +30,28 @@ def rating_band(harder: int = 0) -> tuple[int, int]:
 
 def pick(count: int, pattern: str | None = None, themes: list[str] | None = None, opening: str | None = None,
          source: str = "mix", harder: int = 0) -> list[dict]:  # fmt: skip
-    """`count` puzzles. A mix takes up to half from the player's games and fills the rest from the library."""
+    """`count` puzzles. A mix takes up to half from the player's games and the rest from the library, more of one when
+    the other is short."""
     if pattern and pattern not in PATTERNS:
         raise TrainingError(f"There is no mistake pattern {pattern}. Use one of: {', '.join(PATTERNS)}.")
     if not 1 <= count <= MAX_SET:
         raise TrainingError(f"A set has 1 to {MAX_SET} puzzles.")
     own: list[dict] = []
+    want = count if source == "mine" else count // 2
     if source != "library":
-        want = count if source == "mine" else count // 2
         seen: set[str] = set()
         for found in queries.search_my_puzzles(themes=themes, opening=opening, pattern=pattern, limit=100):
             p = found["puzzle"]
             if p["game"]["id"] + str(p["game"]["move_no"]) not in seen and validate.is_valid(p):
                 seen.add(p["game"]["id"] + str(p["game"]["move_no"]))  # one puzzle per mistake
                 own.append(p)
-        own = own[:want]
     library: list[dict] = []
     if source != "mine":
         low, high = rating_band(harder)
         # A pattern trains with any of its themes, in turn; themes the player named must all be present.
         wanted = [themes] if themes else [[t] for t in PATTERNS[pattern][2]] if pattern else [None]
         wanted = wanted or [None]
-        need = count - len(own)
+        need = count - min(want, len(own))
         for i, group in enumerate(wanted):
             share = -(-(need - len(library)) // (len(wanted) - i))
             found, _ = queries.search_library(
@@ -65,6 +65,7 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
             have = {p["id"] for p in library}
             library += [p for p in found if p["id"] not in have and validate.is_valid(p)][:share]
         library.sort(key=lambda p: (p["rating"], p["id"]))
+    own = own[: max(want, count - len(library))]  # what the library cannot give comes from the player's games
     if not own and not library:
         if source == "mine":
             raise TrainingError("None of your own games has a puzzle like that yet. Choose Both or Library.")

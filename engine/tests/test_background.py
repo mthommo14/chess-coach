@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from chess_coach import jobs, lock, quick, state, triage
+from chess_coach import analyse, jobs, lock, quick, state, triage
 from tests import games
 
 
@@ -129,3 +129,34 @@ def test_waiting_for_a_job_ends_when_there_is_news(data_dir, monkeypatch):
     state.update_job(job["id"], status="running", error=None)
     assert "wait true" in tools.job_status({"job_id": job["id"], "wait": True})["jobs"][0]["next"]
     assert len(naps) == 3
+
+
+def test_the_coach_is_not_told_of_a_job_that_died(built):
+    from chess_coach import review
+
+    job, _ = state.add_job("refresh", {"days": 7})
+    state.update_job(job["id"], status="running", pid=2**22 + 1)
+    assert review.freshness()["running_jobs"] == []
+
+
+def test_a_job_fetches_the_opening_book_and_does_without_it_when_it_cannot(data_dir, monkeypatch):
+    from chess_coach import classify, cluster, events, openings, puzzles
+
+    ran = []
+
+    def no_network(force=False):
+        raise OSError("no network")
+
+    monkeypatch.setattr(openings, "download", no_network)
+    for step in (events, classify, cluster, puzzles):
+        monkeypatch.setattr(step, "run", lambda name=step.__name__: ran.append(name))
+    job, _ = state.add_job("refresh", {"days": 7})
+    jobs._after_analysis(job["id"])
+    assert len(ran) == 4
+
+
+def test_a_game_says_how_many_moves_are_done(monkeypatch):
+    g, told = games.game(), []
+    monkeypatch.setattr(analyse, "evaluate", lambda engine, board, depth, game_id: (games.EVALS[board.ply()], None, []))
+    analyse.analyse_game(None, g, 18, lambda done, total: told.append((done, total)))
+    assert told == [(n, 14) for n in range(1, 15)]

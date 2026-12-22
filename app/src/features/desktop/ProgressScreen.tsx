@@ -7,9 +7,10 @@ import { formatPerthDate } from '@/lib/time';
 
 import { Catalog } from './Catalog';
 import { clockText, plural } from './format';
-import { invalidate, reload, useResource } from './resource';
+import { reload, useResource } from './resource';
 import { navigate } from './route';
 import { showToast } from './toast';
+import { trainOn } from './training';
 import { Blank, Btn, Meter, Skeleton } from './ui';
 
 const SHOWN = 6;
@@ -70,12 +71,8 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
   const { mistakes, analysed_games: sample } = report;
   const practise = (pattern: string) => {
     setMaking(pattern);
-    api.makeTrainingSet({ count: 10, pattern, source: 'mix' }).then(
-      (set) => {
-        invalidate('sets');
-        practice.openSet(set.id);
-        navigate({ view: 'solve', set: set.id });
-      },
+    trainOn({ count: 10, pattern, source: 'mix' }, practice.openSet).then(
+      () => setMaking(null),
       (caught: unknown) => {
         setMaking(null);
         showToast(caught instanceof ApiError ? caught.message : 'The set could not be made.', 'error');

@@ -32,7 +32,8 @@ function put(job: Job) {
 function finished(job: Job) {
   set(jobs.filter((other) => other.id !== job.id));
   for (const prefix of ['games', 'progress', 'patterns']) invalidate(prefix);
-  if (job.game_id) invalidate(`game:${job.game_id}`);
+  // A refresh can analyse any game, so none that is kept can be trusted.
+  invalidate(job.game_id ? `game:${job.game_id}` : 'game:');
   if (job.kind === 'refresh') showToast('Your games are up to date');
   else showToast(names.has(job.id) ? `Analysis ready: ${names.get(job.id)}` : 'Analysis ready');
 }
@@ -43,8 +44,12 @@ async function poll() {
   if (active.length === 0) return;
   const results = await Promise.allSettled(active.map((job) => api.job(job.id)));
   let failed = false;
-  for (const result of results) {
-    if (result.status === 'rejected') failed = true;
+  for (const [index, result] of results.entries()) {
+    if (result.status === 'rejected') {
+      // The server has no such job any more, so there is nothing left to wait for.
+      if (result.reason instanceof ApiError && result.reason.code === 'not_found') set(jobs.filter((job) => job.id !== active[index]!.id));
+      else failed = true;
+    }
     else if (result.value.status === 'done') finished(result.value);
     else put(result.value);
   }

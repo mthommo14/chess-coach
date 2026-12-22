@@ -751,10 +751,11 @@ Request, every field optional:
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
-- `source` is `mix` (up to half from the player's games), `mine` or `library`.
+- `source` is `mix` (up to half from the player's games, or more when the library has too few), `mine` or `library`.
 - `harder` moves the library rating band by 200 points a step, from -2 to 2.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
 - `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
+  It gets `404` with `not_found` when there is no such game or no puzzle from it.
 
 ### GET /api/training-options
 
@@ -797,7 +798,8 @@ How the practice game went next to the real one.
 ```
 
 `game` is `null` when the practice game did not start from one of the player's games.
-Win chances are the player's, and those of the practice game come from a fresh search at `depth`.
+Win chances are the player's.
+`win_now` comes from a fresh search at `depth`, and so does `win_at_start` unless the analysed game already has it.
 
 ### GET /api/progress
 

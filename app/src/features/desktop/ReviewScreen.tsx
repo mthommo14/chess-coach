@@ -17,6 +17,7 @@ import { reload, useResource } from './resource';
 import { gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
 import { navigate } from './route';
 import { showToast } from './toast';
+import { trainOn } from './training';
 import { Blank, Btn, CoachNote, DockHead, IconBtn, Meter, Skeleton, Turn, useDesk, Workspace } from './ui';
 
 export function ReviewScreen({ game, ply }: { readonly game: string; readonly ply: number | undefined }) {
@@ -101,7 +102,7 @@ function NotAnalysed({ review }: { readonly review: GameReview }) {
           <Blank
             alert={job !== undefined}
             title={job ? 'The analysis did not finish' : 'Not analysed yet'}
-            detail={job ? job.error : 'Stockfish looks at every move first. A game takes a minute or two.'}
+            detail={job ? job.error : 'Stockfish looks at every move first. A game takes about three minutes.'}
             action={
               <Btn look="primary" onClick={() => void startJob({ kind: 'game', game: review.id }, review.opponent)}>
                 {job ? 'Try again' : 'Analyse this game'}
@@ -523,11 +524,8 @@ function Actions(props: {
   const finish = () => {
     if (!practise) return navigate({ view: 'games' });
     setMaking(true);
-    api.makeTrainingSet({ game_id: review.id }).then(
-      (set) => {
-        practice.openSet(set.id);
-        navigate({ view: 'solve', set: set.id, game: review.id, ply });
-      },
+    trainOn({ game_id: review.id }, practice.openSet, { game: review.id, ply }).then(
+      () => setMaking(false),
       (error: unknown) => {
         setMaking(false);
         showToast(error instanceof ApiError ? error.message : 'The puzzles could not be opened.', 'error');

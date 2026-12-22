@@ -83,3 +83,9 @@ def test_an_empty_search_says_what_is_missing(ready, monkeypatch, source, instal
     monkeypatch.setattr(training.queries, "library_ready", lambda: installed)
     with pytest.raises(training.TrainingError, match=words):
         training.build(themes=["zugzwang"], source=source)
+
+
+def test_a_mix_is_filled_from_own_games_when_the_library_is_missing(ready, monkeypatch):
+    mine = training.pick(3, source="mine")
+    monkeypatch.setattr(training.queries, "search_library", lambda **_: ([], 0))
+    assert [p["id"] for p in training.pick(3)] == [p["id"] for p in mine]

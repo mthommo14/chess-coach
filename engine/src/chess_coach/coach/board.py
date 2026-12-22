@@ -627,7 +627,7 @@ def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
             win_after = win_pct(after["score"].pov(mover).score(mate_score=MATE_CP))
         best = before.get("pv", [None])[0]
         loss = max(0.0, (win_before - win_after) / 100)
-        label = classify(loss, best is not None and best.uci() == m["uci"])
+        label = classify(loss, boards[i + 1].is_checkmate() or (best is not None and best.uci() == m["uci"]))
         out.append({"move": text, "label": label} | ({"eval_after": _score_text(cp_after)} if cp_after is not None
                                                      else {"result": boards[i + 1].result()}))  # fmt: skip
     return out
