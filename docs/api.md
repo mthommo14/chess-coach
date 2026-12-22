@@ -791,6 +791,8 @@ Request, every field optional:
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
+- `count` is 1 to 50.
+- A theme that names a trick, such as `fork` or `mateIn2`, never brings a position from the player's games where that trick is the thing to avoid.
 - `source` is `mix` (up to half from the player's games, or more when the library has too few), `mine` or `library`.
 - `harder` moves the library rating band by 200 points a step, from -2 to 2.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
