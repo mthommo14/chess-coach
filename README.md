@@ -155,6 +155,16 @@ In the browser, "Check for new games" on the Games screen does the same for the 
 Puzzle sets and attempts are kept in a separate store, so a refresh never loses them.
 [engine/README.md](engine/README.md) describes every step and its options.
 
+## Watch two models play
+
+`uv run chess-coach ai-game` in `engine/` lets two Claude models play each other and keeps the game in `ai-games/`, one JSON file per game.
+Opus 5.5 has White and Opus 5.6 has Black unless you say otherwise with `--white` and `--black`.
+The players get the position, the moves so far and the list of legal moves, and no engine.
+Stockfish labels the moves afterwards.
+Each move is saved as it is played, so the same command carries on a game that was cut off; add `--day` if it began on another day.
+It uses your Claude plan and stops if the machine is set up with an API key instead.
+One game says nothing about which model plays better.
+
 ## Start your history again
 
 Puzzle sets, attempts, chat sessions and board events live in `engine\data\state.sqlite`.
