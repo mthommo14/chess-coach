@@ -38,14 +38,16 @@ Use query parameters below as proposed UI locations, with no changes to the HTTP
 | Coach | `/` | Default, with shared Practice board and chat |
 | Games | `/?view=games` | Newest first, restore filter, scroll and originating row on return |
 | Game review | `/?view=review&game={id}&ply={n}` | Games or a linked position, with Games current in the rail |
-| Play from here | `/?view=play&game={id}&ply={n}` | Review only, keep Games current and return to the chosen ply |
-| Puzzles | `/sets` | Desktop branch of the existing route with list and request form |
+| Play from here | `/?view=play&game={id}&ply={n}` or `/?view=play&fen={fen}` | From a review, with Games current and a return to the chosen ply, or from the board in Coach |
+| Puzzles | `/?view=puzzles` | The list of sets with the form that makes one, and `/sets` opens it too |
 | Solve | `/?view=solve&set={id}` | Puzzles stays current, return to All sets or the initiating review |
+| Openings | `/?view=openings` | The lessons with the form that asks for one |
+| Lesson | `/?view=lesson&lesson={id}` | Openings stays current, return to All lessons |
 | Progress | `/?view=progress` | Mistakes, evidence, goals and next check |
 | Appearance | `/?view=appearance` | Live preview on an isolated board with a return through browser Back |
 
 Push a history entry on a screen change and replace it on a ply change.
-Use the four rail actions in order, “Coach”, “Games”, “Puzzles” and “Progress”.
+Use the five rail actions in order, “Coach”, “Games”, “Puzzles”, “Openings” and “Progress”.
 Anchor “Appearance”, “Light theme” or “Dark theme” and the profile at the foot.
 Show the name and “{rating} rapid” only when available from configured data.
 Use “You” when there is no display name and omit a missing rating.
@@ -94,8 +96,11 @@ Up to 810 high the dock heading, graph, note and buttons take their shorter size
 The note and the graph in Review have a fixed height at each size, so nothing under them moves from one move to the next.
 Keep actions in a fixed footer and let the middle scroll.
 Only the feed scrolls behind the composer.
-List pages scroll in the area right of the rail, up to 1420 wide with 40 at the sides, or 24 below 1360.
-Their heading is 112 high.
+Games is one full page in the panel colour, up to 1420 wide with 40 at the sides, or 24 below 1360.
+Puzzles, Openings and Progress are lists on the wall with a dock beside them, and each side scrolls by itself.
+Their heading is 112 high, or 84 in a low window.
+A list comes back to where it was left, and any other screen starts at its top.
+When the board is 560 wide or less, the row above it shows only the lead in captured pieces, so the names have room.
 
 ## Colour and type
 
@@ -183,7 +188,7 @@ There are two sets of pieces: Flat, drawn for this app and the default, and Clas
 Appearance has the choice, and it applies to every board, the taken pieces and the snapshots in the chat.
 `npm run pieces` turns the SVG files of both into modules.
 `GradeMark.tsx` draws the eight grades as a disc with a symbol, so none depends on colour alone.
-The icons in `ui.tsx` are only for the board's controls, closing and a chosen swatch, and are drawn in one weight.
+The icons in `ui.tsx` are only for the board's controls, and are drawn in one weight.
 Buttons with a label have no icon.
 
 ## Board drawing and motion
@@ -261,40 +266,40 @@ Format stored UTC times in Perth time and include the full date and AWST in acce
 | --- | --- | --- | --- |
 | Rail, navigation and back links | Muted label, light fill on hover, bold ink with two small squares or an underline on the current page | Focus ring, current page announced | Rail stays usable, profile reserves two lines, show “You” offline |
 | Button, icon and text link | `primary` 52 high and filled, `secondary` 46 with an edge, `plain` words only, `link` in the action colour, fill on hover | Shared ring, disabled at 60% opacity, no hover or event, visible reason alongside | Keep width and label, add a spinner, re-enable on failure and show Retry nearby |
-| Filter, segmented control and radio | 3 track padding, 32 option, card fill and bold selected option, hover border | Arrow keys select within group, expose selected value, skip unavailable options | Keep selection during refresh, retain options after failure |
+| Filter, segmented control and radio | Plain words 44 high, the chosen one filled, underlined and in the action colour, light fill on hover | Arrow keys select within group, expose selected value, skip unavailable options | Keep selection during refresh, retain options after failure |
 | List row, move, moment and snapshot | Subtle fill or a field edge on hover, one primary action per row, selected move has accent wash and current marker | Focus the action, allow keyboard activation and expose full truncated text | Keep height for loading rows, preserve useful stale rows on failure and show an inline notice |
 | Text, select and colour fields | 1-pixel field edge, stronger on hover, persistent label, 12 side inset | Ring on field, read-only text selectable, announce invalid reason | Preserve entered value on error, disable only actions depending on invalid input |
-| Switch, swatch and slider | 42 × 24 switch inside 44 target, moving thumb, 2-pixel selected swatch edge, labelled percentage | Space toggles, arrow keys move slider, group announces selection | Show defaults if no saved choice, keep current preview on a save failure |
+| Checkbox, swatch and slider | The browser's own checkbox and slider in the action colour, the chosen swatch filled and underlined, labelled percentage | Space toggles, arrow keys move slider, group announces selection | Show defaults if no saved choice, keep current preview on a save failure |
 | Board and toolbar | Use board rules above and existing tap or drag, inactive cursor on review | One tab stop, disable impossible stepping, moves and reset independently | Blank grid at final size until ready, “Position unavailable” with “Try again” on invalid input |
 | Graph, bar, clock and meter | Hover graph for the exact ply, dashed guide and score, click to select, other values read-only | Focus graph as slider, report value as text, skip unavailable points | Reserve dimensions, “No evaluation” or “Clock unavailable” for missing data, no fabricated zero |
 | Tool disclosure and working control | Summary expands on click, chevron turns, fixed-height label, show failed calls separately | Space or Enter toggles, expose expanded state, stopped tools stay readable | Shimmer only during work, omit absent tools, show failed summary and “Retry” on a failed turn |
-| Notice, empty state and dialog | Inline title, detail and one recovery action, no hover on message text | Announce once, focus dialog heading, restore initiating focus on dismiss | Keep the primary action in place during retry, replace error only after success |
+| Notice, empty state and dialog | The mark, a title, one line of detail and one action, no hover on message text | Announce once, focus dialog heading, restore initiating focus on dismiss | Keep the primary action in place during retry, replace error only after success |
 
 ### Coach
 
 Use “Coach” and “New chat” in the dock header.
-Above a free board show “Your board” and “White to move” or “Black to move”.
-When a game is linked show its opening, time control and “Review game”.
-Otherwise use the event caption and omit the game link.
+Above a free board show “Your board”, or “Position on your board” once it does not start from the first move.
+For a position from the coach show the event's caption, and for a line also where it starts from.
+In a find-move prompt show the side to move, the question and the caption.
+Beside them put “Play on”, which opens Play from the position shown, and “Clear board”.
+“Play on” is left out while the coach is waiting for an answer.
 Below the board keep turn, current SAN and “Reset the board”, “Back one move”, “Forward one move” and “Flip the board”.
-Keep puzzle prompts, line notes, answer feedback and “Back to {set}, {n} of {total}” reachable in the dock when relevant.
-In a find-move prompt reserve the top context row for the instruction.
+A band above the conversation holds what the board has to say: a line's note, the verdict on an answer, or “Back to {set}, {n} of {total}”.
+While a puzzle is on the shared board the row above it names the set and offers “Back to the puzzle”.
 Never evaluate a hidden puzzle answer in the UI.
 
 Reuse the actual chat feed, end-follow logic, Markdown, user fold, working control and composer.
-Start with “What should we work on?” and the profile suggestions.
-Show “Can’t reach the coach” with “Check that Chess Coach is running on this computer” and “Try again” on desktop.
+The desktop changes only their look: through the colours in `ThemeColors`, and through rules on their test ids in `desktop.css`.
+The coach's words sit in the same note as in Review, with the mark beside them, and the player's are plain text on the right.
+Start with “What should we practise?” and the profile suggestions.
+When another screen brought a question along, say “Ask about this position” and leave the draft to the player.
+Show “Can’t reach the coach” with “Check that Chess Coach is running, then try again.” and “Try again”.
 Disable New chat while empty or running.
-Keep 16 feed side padding, 12 top padding and 85% maximum question width.
 Fold long questions at 176 pixels when at least 352 high, using “Show full message” and “Show less”.
-Keep “A position”, “A line, {n} moves” and “Find the move” beside a 104-square snapshot, 88 on short screens.
-Reopen the exact stored BoardEvent on activation.
+Reopen the exact stored BoardEvent when a snapshot is chosen.
 Group adjacent calls in 28-high rows and preserve event order across text, tools and cards.
-Show the puzzle title, “{n} puzzles”, rationale and “Start”, “Continue · {next} of {total}” or “Play again”.
-At 780 high or below place the action beside short card text and wrap it below if necessary.
 
 Keep “Ask the coach” as the placeholder and “Message the coach” as the input name.
-Use 12 side gutters, 18 bottom, 44 to 113 editor height and a 30 circle in a 44 target.
 Disable “Send” on blank input and enforce the existing 4000 character limit.
 Swap it for “Stop the coach” during work with the existing 700 ms guard.
 Keep “Working for {elapsed}”, “Stopping…” and the jump button above the composer.
@@ -305,29 +310,28 @@ Keep the existing conflict, session loss, reconnect, interruption and automatic 
 
 ### Games
 
-Title “Games”, subtitle “Recent rapid games · Perth time”, filters “All”, “Wins”, “Losses”, “Draws”.
-Use a single table with 42 header height, minimum 90 rows, 20 side padding and 14 gaps.
-Allocate tracks `1.15fr 0.78fr 1.4fr 2fr 0.76fr 108px`.
-Use “Opponent” with date, “Result” with “Win”, “Loss” or “Draw” and player's colour, “Opening” with time control, “Verdict” with tags, “Accuracy” with one decimal and a final “Review” or “Analyse” action.
-Show the full verdict on one line when it fits and expose it on focus when clipped.
-Use “Unknown opening” and “Unavailable” when the record lacks a value.
+Title “Games”, with “Check for new games” as the main button, filters “All”, “Wins”, “Losses” and “Draws”, and the count, “Perth time” and the last check at the right.
+Each game is one row in the tracks `1.15fr 0.8fr 1.5fr 2.25fr 0.6fr`: opponent, result, opening, verdict and accuracy.
+The square beside the opponent is the colour they had.
+A row at rest is at least 78 high, and every other one has a light fill in place of lines.
+The whole row of an analysed game opens its review.
 
-Ask the backend for one deterministic verdict, evidence ply and tags.
-Proposed priority is missed forced mate, lost decisive advantage, clock loss, terminal result, then “{result} in {n} moves”.
-For “Missed mate on move {n}” require a forced mate before the player's move and none afterwards.
-For “Winning, then lost it on move {n}” require a loss and the first player move that drops from at least 80% to at most 50% player win chance.
-Use the stored engine win chance and result, with ties settled by earliest ply.
-Example tags are “Missed mate”, “Blunder”, “Time” and “Repetition”, only with evidence.
-Never ask chat to invent a verdict or calculate an average from missing moves.
+The verdict is the story that the backend works out, in the serif, with the deciding move under it.
+The bar between them shows that move: what was left of the mover's win chance, then what the move gave away.
+What it gave away is red when it was the player's move and green when it was the opponent's.
+The sentence under the bar has the same numbers, so the bar adds no fact of its own.
+The list has no position in its answer, so a row has no diagram.
 
-An untouched row reads “Awaiting analysis”, “Pending” and “Analyse”.
-On activation disable duplicate submission, then show “Queued”, “Analysing · {done} of {total}” and a thin progress bar in the verdict slot.
-Show “Analysing…” without a percentage if total is unknown.
-Keep the job alive across views, restore outstanding jobs on reload and announce “Analysis ready · {opponent}” without navigating.
-Replace the same row in place with “Review”.
-On failure show “Analysis failed” and “Try again”, retaining the game.
-For first load use six reserved rows, then “No games yet” with “Refresh games” or “No games match” with “Show all”.
-Use “Couldn’t load your games” with “Try again” for a failed read.
+A game that is not analysed reads “Not analysed yet” with “Analyse”.
+Then the row shows “Queued” or the step the engine is on, with a bar once the number of moves is known.
+On failure it gives the reason and “Try again”.
+A job goes on across screens, is found again after a reload and ends with “Analysis ready: {opponent}” at the foot of the window.
+A check for new games, or its failure, shows in one band above the filters.
+“Show more” adds 25 games.
+
+While loading, the headings stay and grey bars stand in the same columns and rows as the games.
+With no games at all show “No games yet” and only the one button.
+Use “No games match” with “Show all” for an empty filter, and “Couldn’t load your games” with “Try again” for a failed read.
 
 ### Game review
 
@@ -389,24 +393,23 @@ While loading show the reserved board and list, then “Review unavailable” wi
 
 ### Puzzles
 
-Use “Puzzles” with “Pick up a set or ask for one from your games.”
-Show “Puzzle sets” newest first and “Make a set” alongside.
-Reuse the current summary and progress rules, including local replay counts.
-Each row shows title, rationale, “Not started”, “{done} of {total} done, {first} first try” or “Done, {first} of {total} first try” and “Start”, “Continue” or “Play again”.
-Show three placeholder rows while loading.
-Use “No puzzle sets yet” with “Make a set” focusing the form.
-Keep “Couldn’t load your sets” and “Try again”, with the last list visible if present.
+Title “Puzzle sets”, with the newest set large and the eight before it under it, then “Show all {n}”.
+Each has a diagram of the position its first puzzle opens on, from `first_fen` and `orientation`, turned to the player's side.
+A set without them gets an empty board of the same size.
+The diagrams in the list are 22% of its width, from 132 to 200, so that fewer sets fit but each position can be read.
+Show the title, the reason for the set, the number of puzzles, when it was made and how far the player has got.
+The button says “Start”, “Resume” or “Play again”, and the whole row of an older set does the same.
+While loading, empty boards and grey bars hold the places of the sets.
+Use “No puzzle sets yet”, or “Couldn’t load your sets” with “Try again”.
 
-Label the form “Focus”, “Source” and “Puzzles”.
-Offer known themes such as “Mate in one”, “Hanging pieces” and “Knight forks”, plus available profile clusters.
-Offer “My games”, “Library” and “Both”, and 3, 5 or 10 puzzles.
-Default to the leading cluster or “Mate in one”, “My games” and 3.
-“Ask the coach” goes to the composer with “Make a set of {count} puzzles on {focus} from {source}.”
-Use “my games”, “the library” or “my games and the library” in that sentence.
-Add “Check the request in Coach before you send it.”
-Protect an existing draft as in Review and leave a running turn alone.
-Use the returned set title and actual count from the puzzle_set event.
-If no set arrives, retain the explanation and offer “Change request” back to the form.
+“Make a set” in the dock has “Work on”, “From”, “Puzzles” and “Difficulty”.
+“Work on” lists the player's own mistakes first, with how often each happened, then tactics and endings, then other mistakes.
+Until the player chooses, it is on the mistake that costs the most.
+“From” is “Both”, “My games” or “Library”, and there are 5, 10 or 15 puzzles.
+“Difficulty” is off when the puzzles come from the player's games.
+“Make the set” opens the new set, and says so when fewer puzzles fitted.
+“Ask the coach to choose” writes the request into the composer and sends nothing.
+Protect an existing draft as in Review.
 
 Solve uses the same sized board, with the puzzle's source and rating above it.
 The dock shows the set's title, “{current} of {total}”, “All sets” or “Back to the review”, and a numbered tile for each puzzle.
@@ -425,91 +428,79 @@ On completion use “Solved first try”, “Solved”, “Not solved” or “S
 Keep “See what {move} runs into”, “Back to the position” and “Ask the coach” when applicable.
 The summary splits first try, with help, failed, skipped and earlier attempts and offers “Tell the coach” and “Play it again”.
 Reuse the queue for failed attempt posts.
-Show “Loading set…”, “Couldn’t load this set” with “Try again”, or “This set is no longer available” with “All sets”.
+Hold the board while loading, then show “Couldn’t load this set” with “Try again”, or “This set is no longer available” with “All sets”.
 Keep result and progress on reload and restart a half-solved position as today.
+
+### Openings and lessons
+
+Title “Openings”, with one lesson large: the newest with a line still to drill, or else the newest.
+Its diagram is the last position that all its lines share, with the move that reached it, and beside it are the title, two sentences of the introduction and “Start lesson” or “Continue lesson”.
+The list of lessons has no position in its answer, so only this one is fetched whole and the others are rows without a diagram.
+Under them, “Choose an opening” has four diagrams that fill in the name.
+“Learn an opening” in the dock has “Opening”, “You play” and “Write the request”, which writes to the composer and sends nothing.
+
+A lesson has the usual board, with its title and the line above it.
+The dock shows the coach's note for the move on the board, the line's moves with a dotted line under the ones that have a note, “About this opening” folded, and the other lines with how each drill went.
+“Next note” steps to the next move with something to say, and “Play from memory” starts the drill.
+In a drill the dock counts the player's moves, says whose turn it is and names a move the lesson does not play.
+After a second wrong try an arrow shows the move.
+At the end it lists each slip with the move the line plays, and the main button goes to the next line.
 
 ### Play from here
 
-Keep the starting game, cursor and FEN immutable and store the branch separately.
-Title “Play from here”, link “Back to review”, source “{player} vs {opponent} · After {move}”, then “Play as {colour}”.
-Offer “Stockfish strength” with “Gentle”, “Balanced” and “Full”, default Balanced.
-Propose engine skill levels 3, 10 and 20 for these choices subject to backend support.
-These choices govern the opponent only.
-Keep review analysis at the project's full depth and show no estimated opponent rating.
-“Start playing” locks the choice, restores the exact rights and turn from the FEN and starts an untimed game.
-Keep historical clocks off the playing surface.
-Show “Your move” or “Stockfish is thinking…” with “Your line” and “No moves yet” until the first SAN.
-While thinking lock the pieces and allow “Take back”.
-It cancels a pending request, removes the player's move and any reply, then restores the preceding player decision.
-Disable it before the first move.
-Discard late replies by branch generation and validate every reply against the current position.
-On failure leave the player move visible and show “Stockfish didn’t reply” with “Try again” and “Take back”.
-Return to review without writing a result to the original game.
+Keep the starting position fixed and store the new game separately.
+Title “Play from here”, with “Back to review” or “Back to the coach”, then “Play as {colour}”.
+From a review, name the move that was played in the game.
+Offer “Stockfish strength” with “Beginner”, “Gentle”, “Balanced” and “Full”, start on “Gentle”, and say that these are steps and not ratings.
+“Start playing” locks the choice and starts a game without a clock.
+Show “Your move” or “Stockfish is thinking…”, the moves so far, “Take back” and “Finish here”.
+Take back removes the player's move and any reply, and is off before the first move.
+Discard late replies and check every reply against the current position.
+On failure leave the player's move on the board and show “Stockfish didn’t reply” with “Try again” and “Take back”.
+Left and right look back through the moves without changing the game.
+Nothing is written to the original game.
 
-Detect terminal states from chess rules including draws.
-Offer “Finish practice” for an unfinished line and describe it as “Stopped here”.
-Use “Checkmate · You won”, “Checkmate · Stockfish won”, “Stalemate” or “Draw · {reason}” for terminal outcomes.
-Show “Your line” and “In the game” with first different SAN, result and complete move sequences available to step through.
-Compare engine scores only at an equal number of plies from the branch and from the same perspective.
-When unavailable write “No comparable evaluation”.
-A different result against a weaker opponent is never evidence of improvement.
-Offer “Try again”, “Take back” and “Back to review”.
-The offline example allows the recorded line or the immediate mate and stops at the last recorded position if the player follows it.
-Production continues until a terminal position or an explicit finish.
+Detect the end from the chess rules, including draws.
+Use “Checkmate, you won”, “Checkmate, Stockfish won”, “Stalemate”, “Draw” or “Stopped here”.
+Then show “Your win chance” as bars where the player started, where they finished and, from a review, in the real game by the same move.
+When there is nothing to compare write “No comparable evaluation.”
+A different result against a weaker opponent is never evidence of improvement, and the note under the bars says so.
+The main button is “Ask the coach”, with “Take back” or “Keep playing” and “Play it again” beside it.
 
 ### Progress
 
-Use one page with two ruled columns and no score tiles.
-Title “Progress”, subtitle “{n} analysed rapid games · Through {date}”.
-Use a consistent time class, analysis coverage and date range throughout.
-“Recurring mistakes” shows cluster title, “{events} mistakes in {games} of {sample} games” and a bar of distinct affected games divided by the sample.
-Order by share of expected loss and allow overlap between clusters.
-For zero games show “No analysed games yet” and “Open Games”.
-For games without matching errors show “No recurring mistakes found in these games”.
-Reserve rows during fetch, retain the last dated sample on failure and show “Couldn’t update progress” with “Try again”.
+Title “Progress”, with the number of analysed games and the last date.
+“Recurring mistakes” gives each its share of the winning chances given away as a large figure, then its name, what it means, how often it happened in how many games, and “Practise”.
+“Practise” makes a set of ten on that mistake and opens it.
+Order by share, show six and offer the rest.
+Below the number of games needed, the line under the heading says that this is a first hint.
+For no games show “No analysed games yet”, and for none with a mistake “No recurring mistakes”.
+Hold the rows while loading, keep the last answer on failure and show “Couldn’t update your progress.” with “Try again”.
 
-Under “Trend · Games with {mistake}” show **“Not enough games yet”** and “{n} of 20 games analysed.” below 20 eligible games.
-Show no delta, direction, slope or change claim.
-At 20 through 39 show the current 20 and “Waiting for a second group of 20 games”.
-At 40 or more compare two disjoint consecutive groups of 20 using the same mistake definition.
-Show counts such as “7 of 20 games” and “Previous 20 games · 9 of 20” with “The difference could be chance.”
-If definitions changed, withhold the comparison.
-The 12 and 40 switches in the study demonstrate the two states and are sample controls only.
-
-“Goals” shows “Keep 6:00 at move 20” and “{met} of {eligible} eligible 10 + 0 games”.
-Count games with a recorded clock after the player's twentieth move and at least 360 seconds remaining as met.
-Exclude missing clocks and shorter games from the denominator and state exclusions in the detail.
-With no eligible games show “No move 20 clocks yet”.
-Use “Check before you move” with separate lines for “What changed?”, “What checks and captures do you have?” and “Is the destination safe?”.
-Use “Simplify when ahead” as an instruction with no guessed completion rate.
-Under “What the coach will check next time” use the leading cluster's advice and one measurable clock check.
-For example, “In your next review, look for captures you missed while ahead.”
-Add “Check how much time you had at move 20.”
-“Review a game” opens Games.
-Keep it a review prompt with no promise of a scheduled task.
+“Goals” in the dock has the clock goal as “{met} of {eligible}”, the goals set with the coach, the three questions before every move, what the coach will check next time and “Review a game”.
+Count only 10 + 0 games with a recorded clock after the player's twentieth move, and say that shorter games are left out.
+Under it, “How your games went” counts the stories of the games.
+“Is it changing?” shows how many of the 20 games needed are analysed, with no claim below that.
+From 20 on it shows the count in the last 20 and says it is waiting for a second group.
+With two groups it shows both counts and “The difference could be chance.”
 
 ### Appearance
 
-Use “Board preview” on the left with a fixed legal position independent of live Practice.
-Show the preset name or “Custom”, “Select a piece to preview legal moves.” and “Flip the board”.
-Change preview selection without committing a move.
-Use the eight by eight board for context even when only the theme changes.
-“Appearance” contains “App theme” with “Light” and “Dark”, “Board colours” with a three-column radio grid, “Light squares” and “Dark squares” with colour inputs, then “Coordinates”, “Move highlights”, “Legal-move dots”, “Board size” and “Pieces”.
-Use a 36-high, two-row checker sample per preset, a persistent name and a 2-pixel selected edge plus check.
+Use “Board preview” on the left with a fixed legal position that has nothing to do with the live board.
+Show the preset's name or “Custom”, “Select a piece to preview its moves.” and “Flip the board”.
+A tried move is never made, and the line under the board says so.
+The dock has “Theme”, “Pieces”, “Board colours” as a three-column group of two-square samples, a field for each square colour, three checkboxes and “Board size”.
 Keep custom colours as six-digit hex with visible values.
 Invalid text keeps the last valid preview and shows “Enter six hex digits” under the field.
-Show “Pieces” with “Flat” and “Classic”.
 
-Use system theme until the first explicit choice, Harbour, all three switches on and 100% size by default.
-Theme in the rail and in this panel writes the same choice.
+Use system theme until the first explicit choice, Harbour, all three marks on and 100% size by default.
+The theme in the rail and in this panel is the same choice.
 Scale from 70% to 100% in 5-point steps and show the percentage while moving.
 A smaller board stays centred and leaves the dock fixed.
-At the minimum stage height keep the toolbar in one row by collapsing current SAN to accessible text before hiding any action.
-“Reset” restores board defaults while preserving app theme.
-Apply changes immediately to all desktop boards and snapshots, excluding marks hidden by puzzle rules.
-Persist versioned local data under `chess-coach.desktop-appearance.v1` on release or after 250 ms idle using the existing storage helper.
-Validate every stored field, fall back by field and never overwrite before hydration.
-Use “Changes apply until you close this tab” if local saving fails.
+“Restore defaults” keeps the theme.
+Apply changes at once to all desktop boards and snapshots, except the marks that puzzle rules hide.
+Keep the settings on this computer under `chess-coach.desktop-appearance.v1`, and check every stored field.
+Use “Changes apply until you close this tab.” if saving fails.
 
 ## Keyboard and assistive technology
 
@@ -592,9 +583,6 @@ This design changes no endpoint.
 
 The working app follows this design, with these differences.
 
-- Openings is a sixth destination: lessons built from the opening book and the player's games, each with drills on the board.
-- Play has four Stockfish strengths: Beginner, Gentle (the default), Balanced and Full.
-- Puzzles can be made directly by theme, rating and number, without asking the coach.
 - Review was rebuilt around one move at a time, see below.
 - Play and Review show the captured pieces.
 - The desktop layout starts at 900 pixels instead of 1280, with the rail across the top below 1180.
@@ -620,4 +608,5 @@ The colours, the marks and the pieces are this project's own.
 - **Play on** starts a game against Stockfish from the board.
 - After the last move the main button opens the puzzles made from the game's mistakes, or goes back to the games when there are none.
 - A game that is not analysed yet shows its players and the start position, with one button that starts the analysis.
+  The same place then shows how far it has got, or why it did not finish.
 - A brilliant move leaves at least two pawns' worth to be taken, costs less than 0.02 expected points, and is neither a capture nor played in a game already won.
