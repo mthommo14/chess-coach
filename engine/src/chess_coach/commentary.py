@@ -145,7 +145,8 @@ def _text(m: _Move, book: str | None, brilliant: bool) -> tuple[str, bool]:
     had, has_mate = m.cp_before >= MATE_FROM, m.cp_after >= MATE_FROM
     if had and MATE_CP - m.cp_before == 1:
         return "Misses mate in 1.", True
-    if had and (not has_mate or MATE_CP - m.cp_after >= MATE_CP - m.cp_before) and MATE_CP - m.cp_before <= NEAR_MATE:
+    slower = not has_mate or m.cp_after <= m.cp_before
+    if had and row["uci"] != row["best_uci"] and slower and MATE_CP - m.cp_before <= NEAR_MATE:
         return "Still winning, but there was a faster mate.", False
     if has_mate:
         n = MATE_CP - m.cp_after

@@ -179,3 +179,9 @@ def test_a_mate_threat_is_only_named_when_the_move_makes_it():
     assert not exchange.threatens_mate(board, chess.Move.from_uci("h7h6"))
     quiet = chess.Board("6k1/5ppp/8/8/8/7R/5PPP/6K1 w - - 0 1")
     assert exchange.threatens_mate(quiet, chess.Move.from_uci("h3d3"))
+
+
+def test_the_best_move_is_not_told_of_a_faster_mate():
+    fen = "7k/8/5K2/8/8/8/8/6Q1 w - - 0 1"
+    r = row(fen, "f6f7", MATE_CP - 2, MATE_CP - 2, "Kf7 Kh7 Qg7#")
+    assert say(r)["comment"] == "You have mate in 2."

@@ -10,6 +10,7 @@ import contextlib
 import json
 import secrets
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -139,6 +140,9 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{head}{tail}"
 
 
+_opening = threading.Lock()
+
+
 @contextlib.contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     path = state_db()
@@ -146,9 +150,11 @@ def connect() -> Iterator[sqlite3.Connection]:
     con = sqlite3.connect(path, timeout=10)
     try:
         con.row_factory = sqlite3.Row
-        con.execute("PRAGMA journal_mode=WAL")
+        # SQLite does not wait its turn to switch a new file to WAL, so threads that open it together would fail.
+        with _opening:
+            con.execute("PRAGMA journal_mode=WAL")
+            con.executescript(SCHEMA)
         con.execute("PRAGMA foreign_keys=ON")
-        con.executescript(SCHEMA)
         with con:
             yield con
     finally:
@@ -186,13 +192,17 @@ SELECT s.id, s.title, s.rationale, s.created_at,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a
          WHERE a.set_id = s.id AND a.first_try = 1 AND a.result = 'solved'
            AND a.id = (SELECT min(b.id) FROM attempts b WHERE b.set_id = s.id AND b.puzzle_id = a.puzzle_id)
-       ) AS solved_first_try
+       ) AS solved_first_try,
+       (SELECT puzzle_json FROM puzzle_set_items i WHERE i.set_id = s.id ORDER BY position LIMIT 1) AS first_json
 FROM puzzle_sets s
 """
 
 
 def _summary(row: sqlite3.Row) -> dict:
-    return {k: row[k] for k in ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")}
+    """A set as the list shows it, with the position it opens on."""
+    first = json.loads(row["first_json"]) if row["first_json"] else {}
+    keys = ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")
+    return {k: row[k] for k in keys} | {"first_fen": first.get("fen"), "orientation": first.get("orientation")}
 
 
 def list_sets() -> list[dict]:

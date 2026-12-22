@@ -15,6 +15,8 @@ def test_a_set_mixes_own_and_library_puzzles_and_stores_it(ready):
     out = training.build(count=3, themes=["mateIn1"], harder=-1)
     stored = state.get_set_items(out["id"])
     assert {p["source"] for p in stored} == {"mine", "lichess"}
+    summary = state.list_sets()[0]
+    assert (summary["first_fen"], summary["orientation"]) == (stored[0]["fen"], stored[0]["orientation"])
 
 
 def test_nothing_that_fits_is_said_and_not_faked(ready):

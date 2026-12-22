@@ -104,7 +104,7 @@ def build(
         parts.append(f"{len(rated)} from Lichess, rated {min(rated)} to {max(rated)}")
     text = " and ".join(parts)
     summary = state.create_set(
-        (title or f"Training: {subject}")[:80], f"{text[0].upper()}{text[1:]}.", puzzles, session_id
+        (title or f"{subject[0].upper()}{subject[1:]}")[:80], f"{text[0].upper()}{text[1:]}.", puzzles, session_id
     )
     return summary | {"from_your_games": mine, "asked_for": count}
 

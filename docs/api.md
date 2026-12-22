@@ -132,11 +132,14 @@ Field rules:
   "created_at": "2026-12-20T03:15:00Z",
   "count": 10,
   "attempted": 3,
-  "solved_first_try": 2
+  "solved_first_try": 2,
+  "first_fen": "3r2k1/rb3p2/p3p1p1/1p2P2q/1P4N1/P2B1P1Q/7P/3R1K2 w - - 1 35",
+  "orientation": "white"
 }
 ```
 
 - `attempted` is how many of the set's puzzles have at least one recorded attempt in the set, so it never exceeds `count`.
+- `first_fen` and `orientation` are those of the set's first puzzle, for a small board beside it, and `null` for a set without puzzles.
 - `solved_first_try` is how many of the set's puzzles were solved first try on their first recorded attempt in the set.
 - Playing a set again records more attempts but changes neither number; the app tracks a replay on the device.
 
