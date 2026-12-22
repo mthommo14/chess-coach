@@ -65,6 +65,8 @@ def moves_come_from_tools(talk: Talk) -> str | None:
 
 def percentages_come_from_tools(talk: Talk) -> str | None:
     values = {abs(float(n)) for n in NUMBER.findall(_seen(talk))}
+    # A tool gives one side's win chance; the other side's is the rest of the hundred.
+    values |= {100 - v for v in values if 0 <= v <= 100}
     known = {round(v) for v in values} | {round(v * 100) for v in values if v <= 1}
     # "7 of 24 (29%)" is honest arithmetic when the reply shows both counts.
     said = [float(n) for t in talk.turns for n in NUMBER.findall(_plain(t.said))]

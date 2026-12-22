@@ -43,3 +43,33 @@ What is true comes from `truth.py`, which reads the data directly and not throug
 4. Change one thing, run that job with `--repeat 3`, then run everything once.
 
 A model does not answer the same way twice, so one pass or one failure proves little.
+
+## Results, December 2026
+
+Before is one 6,500-token prompt that held every rule; after is the playbook in `coach/playbook/`, with the tool changes the failures led to.
+A clean conversation is one in which every check held.
+All runs used Claude Opus 5.6 unless the row says otherwise.
+
+| Questions | Before | After | Tool text read per conversation, before and after |
+|---|---|---|---|
+| Over MCP | 17 of 28 clean (61%) | 56 of 58 (97%) | 5,663 and 2,830 tokens |
+| In the app | 22 of 33 (67%) | 61 of 66 (92%) | 813 and 1,186 tokens |
+| Held out, over MCP | 11 of 15 (73%) | 24 of 28 (86%) | 5,235 and 2,714 tokens |
+| Over MCP with Claude Sonnet 5.5 | not measured | 24 of 29 (83%) | 2,623 tokens |
+
+How far to trust this:
+
+- The first two rows are the questions the coach was tuned on, so they flatter it. The held-out row is the fair one, and its gain is small enough to be partly luck.
+- The two sides of a row do not hold exactly the same questions: three moved between groups or doors along the way, and five checks that were too strict were loosened after the first run. The before rows over MCP were run again with those checks; the last three checks changed after every run in the table.
+- Before was run once and after twice.
+- The checks catch invented moves and numbers, wrong counts, wrong tools and long answers. They do not say whether the advice is good; read the conversations for that.
+- Seconds are left out because other work shared the machine.
+
+What the failures led to, mostly in the tools and not in the words:
+
+- "Review my last game" took up to five minutes, because the coach waited for the full analysis. It now answers from the first look, in about 80 seconds.
+- A question about a famous position was answered from memory. The server's instructions now rule that out.
+- A lesson could fail its own check when two lines met by a different order of moves.
+- A set of mates in two could begin with a position where the player was the one about to be mated.
+- A game lost on the clock was called playable when it was won, and the review said nothing about where the time went.
+- The app's coach could not open a set the player already had.

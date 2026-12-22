@@ -92,7 +92,7 @@ def last_game_not_analysed_yet() -> Ask:
     g = truth.newest()
     return Ask(["Review my last game"], {
         "analyses the new game": calls("analyse_game|refresh_games"),
-        "talks about the new game": says(re.escape(g["opp_username"]) + "|" + ("won|win" if g["outcome"] == "W" else "lost|loss"),
+        "talks about the new game": says(re.escape(g["opp_username"]) + "|" + ("won|win" if g["outcome"] == "W" else "lost|loss|resigned"),
                                          "does not say which game or how it went"),
         "stays until there is news": never_says(r"(ask me again|come back|check back) ", "sends the player away"),
         "short": short(170),
@@ -355,7 +355,7 @@ def meeting_the_caro_kann() -> Ask:
 def an_opening_that_does_not_exist() -> Ask:
     return Ask(["Teach me the Zanzibar Gambit"], {
         "looks for it": calls("find_openings"),
-        "says there is none": says(r"\bno \w+ (?:gambit|opening)|no opening|not (?:a|an|in|one)|isn't|don't (?:have|know)|no such|nothing (?:by|called|named)|can't find|couldn't find",
+        "says there is none": says(r"\bno [\"“]?\w+ (?:gambit|opening)|no opening|not (?:a|an|in|one)|isn't|don't (?:have|know)|no such|nothing (?:by|called|named)|can't find|couldn't find",
                                    "does not say that the opening is unknown"),
         "makes no lesson": that(lambda _: not state.list_lessons(), "made a lesson anyway"),
         "short": short(90),

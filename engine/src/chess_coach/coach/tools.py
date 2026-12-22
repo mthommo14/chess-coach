@@ -23,6 +23,7 @@ from claude_agent_sdk import ToolAnnotations, create_sdk_mcp_server, tool
 from chess_coach import (
     classify,
     commentary,
+    config,
     db,
     exchange,
     jobs,
@@ -630,7 +631,13 @@ _ABOUT = re.compile(r"\b(he|she|him|his|her|hers|the player)\b", re.IGNORECASE)
 
 def _to_the_player(text: str | None) -> None:
     """The app shows notes to the player, so they speak to them and not about them."""
-    if text and (found := _ABOUT.search(text)):
+    if not text:
+        return
+    names = {n for n in (config.username(), config.player_name()) if n and n.lower() != "you"}
+    found = _ABOUT.search(text) or next(
+        (m for n in names if (m := re.search(rf"\b{re.escape(n)}\b", text, re.I))), None
+    )
+    if found:
         raise ToolError(f'The player reads this note. Write it to them as "you", without "{found[0]}".')
 
 
@@ -1192,9 +1199,9 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "remember",
-        "Note something for later sessions, written to the player as you, because the app shows it. goal: what the "
-        "player says is their goal. session: what you worked on. check: what to look at next time. preference: how "
-        "the player likes to work.",
+        "Note something for later sessions, written to the player as you, because the app shows it. goal: only what "
+        "the player calls their goal; asking how far off a rating is does not make it one. session: what you worked "
+        "on. check: what to look at next time. preference: how the player likes to work.",
         {
             "type": "object",
             "properties": {

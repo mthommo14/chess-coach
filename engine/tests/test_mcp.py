@@ -7,7 +7,7 @@ import sys
 import pytest
 from mcp import Client, StdioServerParameters, stdio_client
 
-from chess_coach import mcp_server, state
+from chess_coach import config, mcp_server, state
 from chess_coach.config import ENGINE_ROOT
 
 pytestmark = pytest.mark.anyio
@@ -100,3 +100,12 @@ async def test_what_was_agreed_comes_with_the_mistakes(ready):
     async with Client(mcp_server.build()) as c:
         found, _ = await call(c, "get_mistakes")
         assert found["open_checks"][0]["text"] == "See whether you look at every capture."
+
+
+async def test_a_note_never_talks_about_the_player_by_name(ready):
+    async with Client(mcp_server.build()) as c:
+        name = config.player_name() or config.username()
+        out, failed = await call(c, "remember", {"kind": "session", "text": f"{name} asked about the Caro-Kann."})
+        assert failed and name in out["error"]
+        _, failed = await call(c, "remember", {"kind": "session", "text": "You asked about the Caro-Kann."})
+        assert not failed
