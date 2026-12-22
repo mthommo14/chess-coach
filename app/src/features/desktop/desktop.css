@@ -1623,8 +1623,10 @@
 .cc .intro .say {
   margin: 0;
 }
-.cc .intro .row.acts {
+.cc .row.acts {
   flex-wrap: wrap;
+}
+.cc .intro .row.acts {
   margin-top: 16px;
 }
 .cc .start > .intro {

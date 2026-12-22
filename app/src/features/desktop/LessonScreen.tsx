@@ -241,13 +241,12 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
           </div>
           <Foot key="lesson">
             {note === null ? null : (
-              <Btn icon="chevron-right" onClick={() => step(note)}>
-                {ply === 0 ? 'Step through' : 'Next note'}
+              <Btn onClick={() => step(note)}>
+                Next note
               </Btn>
             )}
             {lesson.puzzle_set_id ? (
               <Btn
-                icon="puzzle"
                 onClick={() => {
                   practice.openSet(lesson.puzzle_set_id!);
                   navigate({ view: 'solve', set: lesson.puzzle_set_id! });
