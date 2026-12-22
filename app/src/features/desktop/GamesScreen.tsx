@@ -88,7 +88,7 @@ export function GamesScreen() {
           <Blank title="No games match" detail="Nothing with that result yet." action={<Btn onClick={() => setFilter('all')}>Show all</Btn>} />
         ) : data ? (
           <>
-            {latest ? <LatestGame key={latest.id} game={latest} filter={filter} /> : null}
+            {latest ? <LatestGame key={latest.id} game={latest} title={latest === data.games[0] ? LATEST[filter] : 'Latest analysed'} /> : null}
             {Array.from({ length: pages }, (_, page) => (
               <Days key={page} filter={filter} page={page} without={latest?.id ?? null} jobs={jobs} />
             ))}
@@ -144,7 +144,7 @@ function RefreshNote({ job }: { readonly job: Job }) {
 const LATEST: Record<Filter, string> = { all: 'Latest game', won: 'Latest win', lost: 'Latest loss', drew: 'Latest draw' };
 
 /** The newest analysed game, with the position it turned on. */
-function LatestGame({ game, filter }: { readonly game: GameSummary; readonly filter: Filter }) {
+function LatestGame({ game, title }: { readonly game: GameSummary; readonly title: string }) {
   const { data } = useGame(game.id);
   const turning = data?.report?.turning_ply ?? data?.moves.length ?? 0;
   const position = data ? positions(data.moves)[turning] : undefined;
@@ -154,7 +154,7 @@ function LatestGame({ game, filter }: { readonly game: GameSummary; readonly fil
       <Diagram fen={position?.fen} lastMove={position?.lastMove} orientation={game.color} />
       <div className="latest-text">
         <small>
-          {LATEST[filter]}, <time dateTime={game.ended_at}>{lower(whenText(game.ended_at))}</time>
+          {title}, <time dateTime={game.ended_at}>{lower(whenText(game.ended_at))}</time>
         </small>
         <h2>{head}</h2>
         <p>{`${OUTCOME[game.outcome]} against ${game.opponent}${game.opponent_rating ? ` (${game.opponent_rating})` : ''}${game.how ? `, ${howText(game.how)}` : ''}. ${rest}`}</p>
