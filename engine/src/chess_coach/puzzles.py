@@ -42,7 +42,7 @@ import chess.engine
 import polars as pl
 
 from chess_coach import commentary, db, exchange, stockfish, tagger
-from chess_coach.analyse import write_parquet
+from chess_coach.analyse import Progress, write_parquet
 from chess_coach.config import games_parquet, parquet_dir
 from chess_coach.events import EVAL_TAGS, line_ucis
 from chess_coach.schemas import PUZZLES
@@ -229,7 +229,9 @@ def refine_tactic(engine: chess.engine.SimpleEngine, fen: str, first: dict) -> d
     return {"ok": True, "reason": "", "continuation": [m.uci() for m in info.get("pv", [])[:LINE_PLIES]]}
 
 
-def run_refine(cands: list[Candidate], first: dict[str, dict], workers: int) -> dict[str, dict]:
+def run_refine(
+    cands: list[Candidate], first: dict[str, dict], workers: int, on_progress: Progress | None = None
+) -> dict[str, dict]:
     """The second look for every candidate that passed the first checks, cached in puzzle_refine.parquet."""
     path = parquet_dir() / "puzzle_refine.parquet"
     cache: dict[str, dict] = {}
@@ -279,6 +281,8 @@ def run_refine(cands: list[Candidate], first: dict[str, dict], workers: int) -> 
             with lock:
                 cache[f"{c.id}|{c.fen}"] = res
                 results[c.id] = res
+            if on_progress:
+                on_progress(n, len(todo))
             if n % 25 == 0 or n == len(todo):
                 eta = (time.time() - t0) / n * (len(todo) - n) / 60
                 print(f"[{n}/{len(todo)}] refined, ~{eta:.0f} min left", flush=True)
@@ -292,7 +296,7 @@ def run_refine(cands: list[Candidate], first: dict[str, dict], workers: int) -> 
     return results
 
 
-def run_checks(cands: list[Candidate], workers: int) -> dict[str, dict]:
+def run_checks(cands: list[Candidate], workers: int, on_progress: Progress | None = None) -> dict[str, dict]:
     """Engine checks for every candidate, reusing cached results; returns id -> result."""
     path = parquet_dir() / "puzzle_checks.parquet"
     cache: dict[str, dict] = {}
@@ -347,6 +351,8 @@ def run_checks(cands: list[Candidate], workers: int) -> dict[str, dict]:
             with lock:
                 cache[f"{c.id}|{c.fen}"] = res
                 new[c.id] = res
+            if on_progress:
+                on_progress(n, len(todo))
             if n % 25 == 0 or n == len(todo):
                 eta = (time.time() - t0) / n * (len(todo) - n) / 60
                 print(f"[{n}/{len(todo)}] checked, ~{eta:.0f} min left", flush=True)
@@ -610,11 +616,11 @@ def rejection(c: Candidate, res: dict) -> str | None:
     return None
 
 
-def compute(workers: int) -> tuple[pl.DataFrame, Counter, Counter]:
+def compute(workers: int, on_progress: Progress | None = None) -> tuple[pl.DataFrame, Counter, Counter]:
     events = pl.read_parquet(parquet_dir() / "events.parquet")
     games = {g["game_id"]: g for g in pl.read_parquet(games_parquet()).iter_rows(named=True)}
     cands = candidates(events)
-    results = run_checks(cands, workers)
+    results = run_checks(cands, workers, on_progress)
     rejected, kept = Counter(), Counter()
     passed = []
     for c in cands:
@@ -623,7 +629,7 @@ def compute(workers: int) -> tuple[pl.DataFrame, Counter, Counter]:
             rejected[(c.flavour, reason)] += 1
         else:
             passed.append(c)
-    refined = run_refine(passed, results, workers)
+    refined = run_refine(passed, results, workers, on_progress)
     rows = []
     for c in passed:
         res = results[c.id] | refined[c.id]
@@ -638,9 +644,9 @@ def compute(workers: int) -> tuple[pl.DataFrame, Counter, Counter]:
     return df, kept, rejected
 
 
-def run(workers: int | None = None) -> pl.DataFrame:
+def run(workers: int | None = None, on_progress: Progress | None = None) -> pl.DataFrame:
     n = workers or max(1, (os.cpu_count() or 2) - 1)
-    df, kept, rejected = compute(n)
+    df, kept, rejected = compute(n, on_progress)
     write_parquet(df, parquet_dir() / "puzzles.parquet")
     db.build()
     report(df, kept, rejected)

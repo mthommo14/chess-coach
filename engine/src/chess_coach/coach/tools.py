@@ -508,7 +508,7 @@ def get_mistakes(args: dict) -> dict:
 def _job_text(job: dict) -> dict:
     out = {k: job[k] for k in ("id", "kind", "status", "step", "error")}
     if job["total"]:
-        out["progress"] = f"{job['done']} of {job['total']} games"
+        out["progress"] = f"{job['done']} of {job['total']}"
     result = dict(job["result"] or {})
     if quick := result.pop("quick_review", None):
         result["first_look"] = _compact_review(quick) | {

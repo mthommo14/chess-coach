@@ -503,7 +503,7 @@ Long work in the background.
 
 - `kind` is `refresh` (fetch the newest games and analyse the new rapid ones) or `game` (analyse one game).
 - `status` is `queued`, `running`, `done` or `failed`.
-- `step` says what is happening in words for the player, and `done` of `total` counts games when there is something to count; `total` is 0 otherwise.
+- `step` says what is happening in words for the player, and `done` of `total` counts what the step works through (games, moves or puzzles) when there is something to count; `total` is 0 otherwise.
 - `error` is a sentence that is safe to show, only when `status` is `failed`.
 
 ### PracticeGame

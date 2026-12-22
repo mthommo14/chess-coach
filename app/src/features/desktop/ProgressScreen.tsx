@@ -83,7 +83,7 @@ function Coverage({ report, children }: { readonly report: ProgressReport; reado
         {more && !refresh ? (
           <div className="row">
             <small>{analysisTime(more.games).replace(/^a/, 'A')}</small>
-            <Btn look="outline" icon="crosshair" busy={starting} tip="You can carry on meanwhile" onClick={() => start(more.days)}>
+            <Btn look="outline" icon="crosshair" busy={starting} tip="Your mistakes update first. New puzzles follow, which takes about as long again." onClick={() => start(more.days)}>
               {`Analyse ${more.games} more`}
             </Btn>
           </div>

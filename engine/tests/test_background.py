@@ -171,3 +171,16 @@ def test_a_first_look_is_answered_at_once():
     text = tools._job_text(job)
     assert text["result"]["first_look"]["opponent"] == "opp1"
     assert "now" in text["next"] and "wait true" not in text["next"]
+
+
+def test_checking_puzzles_counts_as_it_goes(data_dir, monkeypatch):
+    """This step can take longer than the analysis, and it used to show nothing at all."""
+    from chess_coach import puzzles
+
+    for module in ("openings", "events", "classify", "cluster"):
+        monkeypatch.setattr(f"chess_coach.{module}.{'refresh' if module == 'openings' else 'run'}", lambda: None)
+    monkeypatch.setattr(puzzles, "run", lambda on_progress: on_progress(3, 9))
+    job, _ = state.add_job("refresh", {"days": 7})
+    jobs._after_analysis(job["id"])
+    now = state.get_job(job["id"])
+    assert (now["step"], now["done"], now["total"]) == ("Checking new puzzles from your games", 3, 9)

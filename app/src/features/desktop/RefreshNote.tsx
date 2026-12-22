@@ -16,7 +16,7 @@ export function RefreshNote({ job }: { readonly job: Job }) {
     <Notice>
       {job.step ?? 'Waiting to start'}
       {job.total > 0 ? `, ${job.done} of ${job.total}` : ''}
-      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} games`} /> : <Busy />}
+      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total}`} /> : <Busy />}
     </Notice>
   );
 }

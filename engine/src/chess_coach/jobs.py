@@ -165,8 +165,9 @@ def _after_analysis(job_id: str) -> None:
     events.run()
     classify.run()
     cluster.run()
-    state.update_job(job_id, step="Checking new puzzles from your games")
-    puzzles.run()
+    step = "Checking new puzzles from your games"
+    state.update_job(job_id, step=step)
+    puzzles.run(on_progress=_progress(job_id, step))
 
 
 def _progress(job_id: str, step: str):
