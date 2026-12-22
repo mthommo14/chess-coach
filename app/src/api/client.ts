@@ -66,6 +66,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
   'conflict',
   'moved_on',
   'unavailable',
+  'signed_out',
   'internal',
 ]);
 

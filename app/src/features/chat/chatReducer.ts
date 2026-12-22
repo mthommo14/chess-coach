@@ -3,6 +3,8 @@
 
 import type { BoardEvent, BoardState, ChatEvent, ErrorCode, LessonSummary, PuzzleSetSummary } from '@/api/types';
 
+import { failureKind } from './turnError';
+
 export type ToolStatus = 'running' | 'ok' | 'failed' | 'stopped';
 
 export type AssistantPart =
@@ -60,7 +62,7 @@ export interface NoticeItem {
 
 export type TranscriptItem = UserItem | AssistantItem | NoticeItem;
 
-export type TurnErrorKind = 'failed' | 'conflict' | 'unreachable' | 'dropped';
+export type TurnErrorKind = 'failed' | 'signed_out' | 'conflict' | 'unreachable' | 'dropped';
 
 export interface TurnError {
   readonly kind: TurnErrorKind;
@@ -211,7 +213,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const id = state.turn.assistantId;
       const items = state.items.filter((item) => item.id !== id);
       const kind: TurnErrorKind =
-        action.code === 'conflict' ? 'conflict' : action.code === 'unavailable' ? 'unreachable' : 'failed';
+        action.code === 'conflict' ? 'conflict' : action.code === 'unavailable' ? 'unreachable' : failureKind(action.code, action.message);
       const next = { ...state, items };
       return { ...next, turn: IDLE_TURN, error: { kind, message: action.message, retryOf: lastUserId(next) } };
     }
@@ -349,7 +351,7 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
       };
 
     case 'error':
-      return failTurn(state, 'failed', event.data.message);
+      return failTurn(state, failureKind(event.data.code, event.data.message), event.data.message);
 
     case 'done':
       return state.error ? { ...state, turn: IDLE_TURN } : finishTurn(state);

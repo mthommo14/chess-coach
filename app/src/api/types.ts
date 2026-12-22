@@ -9,6 +9,7 @@ export type ErrorCode =
   | 'conflict'
   | 'moved_on'
   | 'unavailable'
+  | 'signed_out'
   | 'internal';
 
 export interface ErrorBody {

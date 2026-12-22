@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
 
 import type { TurnError } from './chatReducer';
+import { errorText } from './turnError';
 
 /** T3's ComposerErrorNotice, floating above the composer, with Retry for a failed turn. */
 export function ComposerErrorNotice(props: {
@@ -15,7 +16,7 @@ export function ComposerErrorNotice(props: {
   return (
     <View style={styles.root}>
       <Notice
-        message={props.error.message}
+        message={errorText(props.error)}
         icon="exclamationCircle"
         iconTone="danger"
         floating
