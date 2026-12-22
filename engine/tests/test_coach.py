@@ -142,7 +142,7 @@ def test_system_prompt_rules():
         "No closing offer",
         "do not repeat them",
         "Prefer showing to describing",
-        "Never put a position or a move on the board that did not come from a tool, his games, a puzzle, or the board",
+        "Never put a position or a move on the board that did not come from a tool, the player's games",
     ):
         assert rule in text
     assert "\u2014" not in text

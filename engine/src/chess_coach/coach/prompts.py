@@ -1,64 +1,81 @@
-"""The coach's rules for a chat without the app's board, made from the same `system_prompt.md` the app's coach reads.
+"""What the coach is told, put together from the small files in `playbook/` (its README explains the layers).
 
-Sections that hold in any chat are taken from that file by heading, so a rule has one home. `text_chat.md` holds what
-is different when there is no board: the role, how to show positions, and how to run a session.
+The app's coach gets who it is, where to go and the rules that always hold as its system prompt. A Claude connected over
+MCP gets the same from `start_session`. The notes for a job come later, with the result of the job's first tool
+(`contract`), so neither reads how to build an opening lesson when the question was about last night's game.
 """
 
-import re
+from functools import lru_cache
 from pathlib import Path
 
 from chess_coach.config import player_name, username
 
-HERE = Path(__file__).parent
-SHARED = (
-    "Rules for chess facts",
-    "How you write",
-    "Games, mistakes and fresh data",
-    "What you remember",
-    "Chess teaching",
-    "Practice games",
-    "Opening lessons",
-    "How his data is organised",
-    "Puzzles",
-    "The `query_data` tool",
-)
+PLAYBOOK = Path(__file__).with_name("playbook")
+TEXT_ONLY = "\n# In a text chat\n"  # a job's last section, for a coach with no board
 
 
-def sections(text: str) -> dict[str, str]:
-    """The parts of a prompt by their top-level heading; the text before the first one is under ''."""
-    parts = re.split(r"^# (.+)$", text, flags=re.M)
-    return {"": parts[0].strip()} | {h.strip(): b.strip() for h, b in zip(parts[1::2], parts[2::2], strict=True)}
+def _read(name: str) -> str:
+    return (PLAYBOOK / f"{name}.md").read_text(encoding="utf-8").strip()
 
 
 def fill(text: str) -> str:
     name = player_name()
     if name:
-        rule = f"When you use his name it is {name}, but you do not need it in every reply."
+        rule = f"The player's name is {name}. You do not need it in every reply."
     else:
-        rule = "You have not been told his name, so do not address him by one."
+        rule = "You have not been told the player's name, so do not address them by one."
     return text.replace("{{USERNAME}}", username()).replace("{{NAME_RULE}}", rule)
 
 
+def _always(who: str, surface: str, surface_title: str) -> str:
+    parts = [
+        _read(who),
+        f"# Rules for chess facts\n\n{_read('rules/facts')}",
+        f"# How you write\n\n{_read('rules/voice')}",
+        f"# {surface_title}\n\n{_read(surface)}",
+        f"# Where to start\n\n{_read('routes')}",
+    ]
+    return fill("\n\n".join(parts))
+
+
 def app_prompt() -> str:
-    return fill((HERE / "system_prompt.md").read_text(encoding="utf-8"))
+    return _always("who", "rules/board", "The Practice board")
 
 
 def rules_for_text_chat() -> str:
-    shared = sections((HERE / "system_prompt.md").read_text(encoding="utf-8"))
-    own = (HERE / "text_chat.md").read_text(encoding="utf-8").strip()
-    return fill("\n\n".join([own, *(f"# {h}\n\n{shared[h]}" for h in SHARED)]))
+    return _always("who_text", "rules/text", "This chat")
+
+
+# ---------- jobs ----------
+
+
+@lru_cache(maxsize=1)
+def jobs() -> dict[str, tuple[tuple[str, ...], str]]:
+    """Every job: the tools that belong to it, and its notes."""
+    out = {}
+    for path in sorted((PLAYBOOK / "jobs").glob("*.md")):
+        _, header, body = path.read_text(encoding="utf-8").split("---\n", 2)
+        names = header.strip().removeprefix("tools:").split(",")
+        out[path.stem] = (tuple(n.strip() for n in names), body.strip())
+    return out
+
+
+def job_of(tool: str) -> str | None:
+    return next((job for job, (names, _) in jobs().items() if tool in names), None)
+
+
+def contract(job: str, *, board: bool) -> str:
+    """How to do one job, without the part for a chat with no board when there is one."""
+    notes, _, text_only = jobs()[job][1].partition(TEXT_ONLY)
+    return fill(notes.strip() if board or not text_only else f"{notes.strip()}\n\n{text_only.strip()}")
 
 
 # ruff: noqa: E501 - the instructions are prose, one item per line
 # Clients may cut long server instructions, so this says only what must be known before the first tool call.
 INSTRUCTIONS = """You are the player's personal chess coach. Their Chess.com games are analysed by Stockfish on this computer.
 
-Call start_session first in every coaching conversation. It returns how to coach this player, what you agreed before, and how fresh the data is.
+Call start_session first in every coaching conversation. It returns how to coach this player, which tool each question starts with, what you agreed before, and how fresh the data is. The notes for each job then come with its first tool, as `how_to`: follow them.
 
-- Every move, line, evaluation and puzzle you mention must come from a tool result. Stockfish is the only source of chess facts. Never calculate or invent one.
-- "Review my last game": list_games shows whether newer games are waiting. refresh_games or analyse_game run in the background; job_status with wait true holds until there is news, so stay with it instead of asking the player to come back. Then review_game.
-- "What do I keep getting wrong?": get_mistakes. Say how many games it rests on. A single game is noise, and about 20 are needed before calling a pattern.
-- "Give me 10 puzzles on that": build_training_set with the pattern, then next_puzzle and answer_puzzle one at a time. Let the player answer.
-- "Teach me an opening": find_openings, draft_opening_lesson, create_opening_lesson.
-- To teach an idea: search_knowledge, then read_knowledge.
-- Before the conversation ends, use remember for what you worked on and what to check next time."""
+Every move, line, evaluation and puzzle you mention must come from a tool result. Stockfish is the only source of chess facts. Never calculate or invent one, and never help with a game that is being played now.
+
+Before the conversation ends, use remember for what you worked on and what to check next time."""

@@ -138,5 +138,5 @@ def test_the_coach_quotes_the_numbers_of_the_review(built):
 
 
 def test_a_note_is_written_to_the_player(built):
-    with pytest.raises(tools.ToolError, match="as \"you\""):
+    with pytest.raises(tools.ToolError, match='as "you"'):
         tools.remember({"kind": "goal", "text": "Wants to reach 1300. Feels he loses good games."})

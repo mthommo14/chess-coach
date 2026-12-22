@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 from chess_coach import endpoints
-from chess_coach.config import raw_dir
+from chess_coach.config import offline, raw_dir
 
 
 def save(path: Path, data: dict) -> None:
@@ -20,6 +20,9 @@ def save(path: Path, data: dict) -> None:
 
 
 def run(refetch_all: bool = False) -> None:
+    if offline():
+        print("Offline: using the games already in raw/games/")
+        return
     raw = raw_dir()
     (raw / "games").mkdir(parents=True, exist_ok=True)
     save(raw / "profile.json", endpoints.get(endpoints.profile()))

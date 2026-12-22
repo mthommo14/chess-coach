@@ -1,0 +1,59 @@
+"""The playbook: small files, each rule in one place, and each job's notes delivered when the job starts."""
+
+import re
+
+from chess_coach.coach import prompts, tools
+
+
+def spec(name: str, where: str = "mcp") -> tools.Spec:
+    return next(s for s in tools.specs(where) if s.name == name)
+
+
+def test_every_job_names_real_tools_and_no_tool_has_two_jobs():
+    known = {s.name for s in tools.SPECS}
+    named = [t for names, _ in prompts.jobs().values() for t in names]
+    assert set(named) <= known and len(named) == len(set(named))
+
+
+def test_every_route_starts_with_a_tool_both_kinds_of_coach_have():
+    both = {s.name for s in tools.specs("app")} & {s.name for s in tools.specs("mcp")}
+    routes = (prompts.PLAYBOOK / "routes.md").read_text(encoding="utf-8")
+    rows = [line for line in routes.splitlines() if line.startswith("| ") and "`" in line]
+    assert rows and {t for line in rows for t in re.findall(r"`(\w+)`", line)} <= both
+
+
+def test_the_playbook_never_guesses_who_the_player_is():
+    for path in prompts.PLAYBOOK.rglob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        assert "\u2014" not in text, path
+        if path.name in ("voice.md", "memory.md"):
+            continue  # these say not to write "he"
+        assert not re.search(r"\b(he|him|his|she|her)\b", text), path
+
+
+def test_what_is_always_read_stays_small():
+    assert len(prompts.rules_for_text_chat()) < 7_000 and len(prompts.app_prompt()) < 11_000
+    assert len(prompts.INSTRUCTIONS) < 2_000  # clients cut longer instructions
+    for text in (prompts.rules_for_text_chat(), prompts.app_prompt()):
+        assert "{{" not in text and "Rules for chess facts" in text
+
+
+def test_a_job_is_explained_once_in_a_conversation(built):
+    first, ok = tools.call(spec("get_mistakes"), {}, "s1")
+    assert ok and "Lead with the costliest" in first["how_to"]
+    assert "how_to" not in tools.call(spec("get_profile"), {}, "s1")[0]  # the same job
+    assert "how_to" in tools.call(spec("get_mistakes"), {}, "s2")[0]
+    assert "how_to" not in tools.call(spec("get_mistakes"), {}, None)[0]
+
+
+def test_the_notes_fit_the_kind_of_chat():
+    assert "next_puzzle" in prompts.contract("training", board=False)
+    assert "next_puzzle" not in prompts.contract("training", board=True)
+    assert "In a text chat" not in prompts.contract("training", board=True)
+
+
+def test_the_tables_come_before_the_first_query(built):
+    out, ok = tools.call(spec("query_data"), {}, "s3")
+    assert ok and "`games`: one row per Chess.com game" in out["how_to"]
+    refused, ok = tools.call(spec("query_data"), {"sql": "DROP TABLE games"}, "s4")
+    assert not ok and "how_to" in refused

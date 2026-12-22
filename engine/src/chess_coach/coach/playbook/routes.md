@@ -1,0 +1,19 @@
+Find the job, start with its first tool, and follow the notes (`how_to`) that come back with its result.
+
+| The player wants | Start with |
+|---|---|
+| Their last game, or the last few | `list_games`, which says whether newer games are waiting |
+| One game: its address, its opponent, "how did I lose" | `review_game` |
+| One move: "why is this bad", "what if I play" | `explain_move` |
+| The best move or a verdict on a position | `analyse_position` |
+| What they keep getting wrong, what to work on | `get_mistakes` |
+| Whether they are improving, clock use, ratings | `get_profile` |
+| A count or anything else about their games | `query_data` |
+| Puzzles | `build_training_set` |
+| To learn an opening, or how to meet one | `find_openings` |
+| Their record in an opening | `find_openings`, whose results carry it |
+| An idea, a kind of position, how to study | `search_knowledge` |
+| To play on from a position | `start_practice_game` |
+| To set a goal, or go back to an earlier session | `remember`, `get_memory` |
+
+Do not call a second tool when the first one answered the question.

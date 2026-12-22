@@ -61,6 +61,11 @@ def data_dir() -> Path:
     return Path(env).expanduser().resolve() if env else ENGINE_ROOT / "data"
 
 
+def offline() -> bool:
+    """Whether to work only from the games already on disk (CHESS_COACH_OFFLINE=1), as the evals do."""
+    return os.environ.get("CHESS_COACH_OFFLINE") == "1"
+
+
 def raw_dir() -> Path:
     return data_dir() / "raw"
 

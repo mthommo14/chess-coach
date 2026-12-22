@@ -96,8 +96,8 @@ def test_describe_a_free_board():
     parsed = board.parse_state(board_json(moves=moves(("e2e4", "me"), ("e7e5", "coach")), fen=AFTER_E4_E5))
     text = board.describe(parsed, "s1")
     assert text.startswith("[The Practice board") and text.endswith("]")
-    assert "his own board, for free play" in text
-    assert f"from {world.START}: 1.e4 (him), 1...e5 (you)." in text
+    assert "the player's own board, for free play" in text
+    assert f"from {world.START}: 1.e4 (the player), 1...e5 (you)." in text
     assert f"On screen: {AFTER_E4_E5}, White to move, white at the bottom." in text
     assert "—" not in text
 
@@ -105,7 +105,7 @@ def test_describe_a_free_board():
 def test_describe_says_when_he_stepped_back():
     played = moves(("e2e4", "me"), ("e7e5", "me"))
     text = board.describe(board.parse_state(board_json(moves=played, fen=world.AFTER_E4)), "s1")
-    assert "he stepped back to the position after 1.e4" in text
+    assert "the player stepped back to the position after 1.e4" in text
     text = board.describe(board.parse_state(board_json(moves=played, fen=world.START)), "s1")
     assert "before the moves above" in text
 
@@ -131,12 +131,13 @@ def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
         )
     )
     text = board.describe(parsed, "s1")
-    assert 'puzzle 1 of 1 in the set "Mates"' in text and "he did not solve it and the solution was shown" in text
+    assert 'puzzle 1 of 1 in the set "Mates"' in text
+    assert "the player did not solve it and the solution was shown" in text
     assert "(1 hint)" in text and "Puzzle (from the database)" in text and '"flavour": "missed_chance"' in text
-    assert "His wrong tries, which never stayed on the board: 4.Qf3." in text
+    assert "The player's wrong tries, which never stayed on the board: 4.Qf3." in text
     assert "About 4.Qf3: After it Stockfish gives" in text
     assert "3...Nf6 (puzzle), 4.Qxf7# (puzzle)" in text
-    assert "he stepped back to the position after 3...Nf6" in text
+    assert "the player stepped back to the position after 3...Nf6" in text
 
 
 def state_puzzles(*ids: str) -> list[dict]:
@@ -286,7 +287,7 @@ def test_the_board_goes_to_the_coach_before_the_message(chat_client):
     assert chat_client.post("/api/chat", json=body).status_code == 200
     prompt = FakeClient.instances[0].prompt
     assert prompt.startswith("[The Practice board") and prompt.endswith("]\n\nWhat if I take here?")
-    assert "1.e4 (him)" in prompt
+    assert "1.e4 (the player)" in prompt
 
 
 @pytest.mark.parametrize(
@@ -319,10 +320,9 @@ def test_his_answer_is_graded_by_the_backend(chat_client):
         resp = chat_client.post("/api/chat", json={"message": "", "board": played})
         assert [e[0] for e in parse_stream(resp.text)] == ["session", "text_delta", "done"]
         prompt = FakeClient.instances[-1].prompt
-        assert "He answered your set_find_move" in prompt and verdict in prompt
-        assert (
-            "Mode: the move you asked him to find with set_find_move" in prompt and "Accepted (best): Qxf7#" in prompt
-        )
+        assert "The player answered your set_find_move" in prompt and verdict in prompt
+        assert "Mode: the move you asked the player to find with set_find_move" in prompt
+        assert "Accepted (best): Qxf7#" in prompt
 
 
 def test_words_on_the_board_must_match_the_pieces():

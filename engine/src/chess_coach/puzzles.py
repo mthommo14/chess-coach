@@ -41,7 +41,7 @@ import chess
 import chess.engine
 import polars as pl
 
-from chess_coach import db, stockfish, tagger
+from chess_coach import commentary, db, exchange, stockfish, tagger
 from chess_coach.analyse import write_parquet
 from chess_coach.config import games_parquet, parquet_dir
 from chess_coach.events import EVAL_TAGS, line_ucis
@@ -390,11 +390,53 @@ def _side(color: str) -> str:
     return color.capitalize()
 
 
+Lead = tuple[str, str] | None  # the position before a move, and that move
+
+
+def _takes(lead: Lead) -> bool:
+    return lead is not None and chess.Board(lead[0]).is_capture(chess.Move.from_uci(lead[1]))
+
+
+def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | None:
+    """What `color` wins over a line, as a player would say it ("a rook"), or None when nothing is counted.
+
+    When the move before it, `lead`, already took something, the count starts before that, so that half a trade is
+    never called a gain."""
+    if lead is not None and _takes(lead):
+        fen, line = lead[0], [lead[1], *line]
+    board = chess.Board(fen)
+    found = exchange.swing(board, line, color)
+    if not found.ply or found.last < 1:
+        return None
+    end = board.copy(stack=False)
+    for uci in line[: found.ply]:
+        end.push_uci(uci)
+    return exchange.haul(board, end, color)
+
+
+def _purpose(fen: str, line: list[str], lead: Lead) -> str | None:
+    """What the best move is for: what it wins, or what anyone can see it do."""
+    board, best = chess.Board(fen), chess.Move.from_uci(line[0])
+    if board.is_capture(best) and lead is not None and _takes(lead) and lead[1][2:4] == line[0][2:4]:
+        return f"takes back on {chess.square_name(best.to_square)}"
+    won = _gain(fen, line, board.turn, lead)
+    if won and won != "material":
+        return f"wins {won}"
+    if (does := commentary._does(board, best)) is not None:
+        return does
+    if board.is_capture(best):
+        taken = board.piece_type_at(best.to_square) or chess.PAWN  # None: taken in passing
+        return f"takes the {commentary.PIECES[taken]} on {chess.square_name(best.to_square)}"
+    return None
+
+
 def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | None, event: dict, res: dict,
             themes: list[str], follow_up: list[str] | None = None) -> str:  # fmt: skip
     """The puzzle's explanation: short sentences built only from engine numbers and moves, written the way a club
     coach would text them. Tactics quote the engine's line after the solution; safe moves the line after the best
     move. The app shows the solution or the accepted moves separately, so the explanation does not repeat them."""
+    lead: Lead = (lead_fen, lead_uci) if lead_fen and lead_uci else None
+    solver = chess.Board(fen).turn
     after = f"After {numbered(lead_fen, [lead_uci])}, " if lead_fen and lead_uci else ""
     # The solution's own themes come first; the motifs of the engine's follow-up only when those name nothing.
     idea = ideas(themes, motifs_only=True) or ideas(follow_up or [], motifs_only=True)
@@ -407,11 +449,15 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         more = numbered(board.fen(), res.get("continuation") or [])
         if flavour == "missed_chance":
             n = MATE_CP - cp
-            wins = ("mates" if n == 1 else f"mates in {n}") if cp >= MATE_CP - 1000 else f"wins ({fmt_score(cp)})"
+            won = _gain(fen, [*res["line"], *(res.get("continuation") or [])], solver, lead)
+            if cp >= MATE_CP - 1000:
+                wins = "mates" if n == 1 else f"mates in {n}"
+            else:
+                wins = f"wins {won}" if won else f"wins ({fmt_score(cp)})"
             out = [f"{after}{first} {wins}."]
             if idea:
                 out.append(f"The idea is {idea}.")
-            if more:
+            if more and not won:
                 out.append(f"The engine goes on {more}.")
             mine_after = event["cp_after"]
             mine = numbered(fen, [event["uci"]])
@@ -419,15 +465,18 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
             return " ".join(out)
         opp = "Black" if chess.Board(fen).turn == chess.BLACK else "White"  # the solver is his opponent
         mate = cp >= MATE_CP - 1000
+        won = _gain(fen, [*res["line"], *(res.get("continuation") or [])], solver, lead)
         out = [f"Your {numbered(lead_fen, [lead_uci])} was a {severity(event['loss'])}."]
         if mate:
             n = MATE_CP - cp
             out.append(f"{opp} mates with {first}." if n == 1 else f"{opp} mates in {n}, starting with {first}.")
+        elif won:
+            out.append(f"{opp} wins {won}, starting with {first}.")
         else:
             out.append(f"{opp} wins with {first} ({fmt_score(-cp)} for {_side(event['my_color'])}).")
         if idea:
             out.append(f"The idea is {idea}.")
-        if more:
+        if more and not won:
             out.append(f"The engine goes on {more}.")
         out.append(f"Better was {numbered(event['fen_before'], [event['best_uci']])}.")
         return " ".join(out)
@@ -443,14 +492,23 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         out = [f"{after}only {best} keeps {keeps}{score}." if after else f"Only {best} keeps {keeps}{score}."]
     else:
         out = [f"{after}{len(acceptable)} moves keep {keeps}, and {best} is the best{score}."]
-    line = res.get("best_line") or []
-    if len(line) > 1:
+    line = res.get("best_line") or [best_uci]
+    mate = best_cp is not None and best_cp >= MATE_CP - 1000  # the score says it already
+    if line[0] == best_uci and not mate and (purpose := _purpose(fen, line, lead)):
+        out.append(f"It {purpose}.")
+    elif len(line) > 1 and not mate:
         board = chess.Board(fen)
         board.push_uci(line[0])
         out.append(f"The engine goes on {numbered(board.fen(), line[1:])}.")
     played = numbered(fen, [event["uci"]])
     played_cp = res.get("played_cp")
-    if played_cp is None:
+    reply = res.get("played_pv") or []
+    lost = _gain(fen, [event["uci"], *reply], not solver, lead) if reply else None
+    if played_cp is not None and played_cp <= -(MATE_CP - 1000):
+        out.append(f"You played {played}, which let them mate in {MATE_CP + played_cp}.")
+    elif lost and lost != "material":
+        out.append(f"You played {played}, which let them win {lost}.")
+    elif played_cp is None:
         out.append(f"You played {played} instead.")
     elif best_cp is not None and standing(played_cp) == standing(best_cp) == "winning":
         out.append(f"You played {played}, still winning ({fmt_score(played_cp)}) but well short of {best}.")

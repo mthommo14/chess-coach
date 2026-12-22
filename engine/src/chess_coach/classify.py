@@ -55,6 +55,22 @@ PATTERNS: dict[str, tuple[str, str, list[str]]] = {
                       ["quietMove"]),
 }  # fmt: skip
 
+# What a puzzle set for each pattern is called: the habit to build, not the mistake.
+DRILLS: dict[str, str] = {
+    "missed_mate": "Finish the attack",
+    "walked_into_mate": "Spot their mate first",
+    "hung_moved_piece": "Is the square safe?",
+    "left_piece_hanging": "Leave nothing hanging",
+    "missed_free_material": "Take what is there",
+    "missed_tactic": "Find the tactic",
+    "allowed_tactic": "Stop their tactic",
+    "lost_material": "Hold on to your pieces",
+    "missed_check": "Look at every check",
+    "opening_slip": "Safer opening moves",
+    "endgame_slip": "Steadier endgames",
+    "quiet_mistake": "Better quiet moves",
+}
+
 STORIES: dict[str, str] = {
     "lost_on_time": "Lost on time in a playable position",
     "lost_from_winning": "Winning, then lost it",

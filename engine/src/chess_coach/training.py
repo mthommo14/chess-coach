@@ -10,7 +10,7 @@ from collections import Counter
 import chess
 
 from chess_coach import queries, state, validate
-from chess_coach.classify import PATTERNS
+from chess_coach.classify import DRILLS, PATTERNS
 from chess_coach.words import numbered
 
 MAX_SET = 30
@@ -120,7 +120,7 @@ def build(
     puzzles = pick(count, pattern, themes, opening, source, harder)
     mine = sum(p["source"] == "mine" for p in puzzles)
     named = ", ".join(theme_name(theme) for theme in themes or ())
-    subject = PATTERNS[pattern][0] if pattern else opening or named or "Mixed puzzles"
+    subject = DRILLS[pattern] if pattern else opening or named or "Mixed puzzles"
     rated = [p["rating"] for p in puzzles if p["rating"]]
     parts = [f"{mine} from your own games"] if mine else []
     if rated:

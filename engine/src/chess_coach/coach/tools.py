@@ -6,6 +6,7 @@ wraps them as in-process MCP tools for the Claude Agent SDK.
 
 import asyncio
 import contextlib
+import functools
 import json
 import logging
 import re
@@ -110,7 +111,7 @@ def _compact_mine(found: dict) -> dict:
         "opening": p["opening"],
         "cluster": p["cluster"]["id"] if p["cluster"] else None,
         "solution_moves": (len(p["solution"]) + 1) // 2 if p["solution"] else 0,
-        "his_loss": p["played"]["loss"] if p["played"] else None,
+        "points_lost": p["played"]["loss"] if p["played"] else None,
         "played_on": p["game"]["ended_at"][:10] if p["game"] else None,
     } | (
         {"safe_moves": found["safe_moves"], "legal_moves": found["legal_moves"]} if p["flavour"] == "safe_move" else {}
@@ -361,8 +362,8 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
 
 def query_data(args: dict) -> dict:
     sql = (args.get("sql") or "").strip()
-    if not sql:
-        raise ToolError("Send one SQL SELECT statement in `sql`.")
+    if not sql:  # the tables come with it, as this job's notes
+        return {"summary": "Looked up what is recorded"}
     try:
         res = db.run_readonly_query(sql, max_rows=max(1, min(int(args.get("max_rows", 50)), 200)), timeout_s=10)
     except db.QueryRejectedError as err:
@@ -693,14 +694,14 @@ FETCHES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHi
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
 
 POSITION_SOURCE = {
-    "fen": {"type": "string", "description": "a FEN a tool gave you, or the one on his board"},
-    "game_id": {"type": "string", "description": "one of his games; give ply with it"},
+    "fen": {"type": "string", "description": "a FEN a tool gave you, or the one on the player's board"},
+    "game_id": {"type": "string", "description": "one of the player's games; give ply with it"},
     "ply": {"type": "integer", "minimum": 1, "description": "as in the moves and events tables; the position "
             "is the one before that move (1 is White's first move)"},
     "puzzle_id": {"type": "string", "description": "a puzzle from the search tools or a set"},
     "moves": _STR_LIST | {"description": "moves (SAN or UCI) to play from that position first"},
     "orientation": {"type": "string", "enum": ["white", "black"],
-                    "description": "the side at the bottom; default his colour, or the side to move"},
+                    "description": "the side at the bottom; default the player's colour, or the side to move"},
     "caption": {"type": "string", "description": "one line, at most 120 characters"},
     "arrows": {
         "type": "array",
@@ -844,19 +845,19 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "query_data",
-        "Run one read-only SQL SELECT (DuckDB) over the analytics, library and state databases described in the "
-        "system prompt. Row limit 200, timeout 10 seconds.",
+        "Count or look up anything about the player's games, moves, mistakes, puzzles and training with one read-only "
+        "SQL SELECT (DuckDB). Call it without sql first: it returns the tables and their columns. Row limit 200, "
+        "timeout 10 seconds.",
         {
             "type": "object",
             "properties": {"sql": {"type": "string"}, "max_rows": {"type": "integer", "minimum": 1, "maximum": 200}},
-            "required": ["sql"],
         },
         annotations=READ_ONLY,
         run=lambda args, _: query_data(args),
     ),
     Spec(
         "show_position",
-        "Put a position on his Practice board, with optional arrows and highlighted squares and a one-line caption. "
+        "Put a position on the Practice board, with optional arrows and highlighted squares and a one-line caption. "
         "Name the position in exactly one way: fen, game_id with ply, or puzzle_id.",
         {"type": "object", "properties": POSITION_SOURCE, "required": ["caption"]},
         annotations=WRITES,
@@ -865,8 +866,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "show_line",
-        "Play a line on his Practice board move by move from a position, with an optional short note per move. "
-        "The line must come from Stockfish (analyse_position) or one of his games. Returns each move's label.",
+        "Play a line on the Practice board move by move from a position, with an optional short note per move. "
+        "The line must come from Stockfish (analyse_position) or one of the player's games. Returns each move's label.",
         {
             "type": "object",
             "properties": POSITION_SOURCE
@@ -886,9 +887,9 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "set_find_move",
-        "Set him a move to find on his Practice board. Stockfish picks the accepted answers by the puzzle rules "
+        "Set the player a move to find on the Practice board. Stockfish picks the accepted answers by the puzzle rules "
         "(one clearly best move, or the few moves close to the best); a position from a puzzle keeps its answers. "
-        "His answer comes back to you by itself.",
+        "The answer comes back to you by itself.",
         {
             "type": "object",
             "properties": POSITION_SOURCE
@@ -924,9 +925,9 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "draft_opening_lesson",
-        "Draft an opening lesson: 3 to 6 lines from the opening's own moves, each move from the book, his games or "
-        "Stockfish, with his win chance after it, how often his games played it, and his record and where his games "
-        "leave the lines. Can take a minute for an opening not drafted before.",
+        "Draft an opening lesson: 3 to 6 lines from the opening's own moves, each move from the book, the player's "
+        "games or Stockfish, with the win chance after it, how often their games played it, and their record and where "
+        "the games leave the lines. Can take a minute for an opening not drafted before.",
         {
             "type": "object",
             "properties": {
@@ -941,8 +942,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "create_opening_lesson",
-        "Store a lesson from a draft, with its puzzle set, and show it to him as a card. Every move named in the "
-        "intro or a note must be in the draft's lines.",
+        "Store a lesson from a draft, with its puzzle set, and show it to the player as a card. Every move named in "
+        "the intro or a note must be in the draft's lines.",
         {
             "type": "object",
             "properties": {
@@ -1239,8 +1240,32 @@ def specs(where: str) -> list[Spec]:
     return [s for s in SPECS if s.where in ("both", where)]
 
 
-def call(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
-    """Run a tool. Returns (payload, ok); a problem the model can fix comes back as a message, not an exception."""
+_told: dict[str, set[str]] = {}  # the jobs whose notes each conversation has had
+MAX_TOLD = 200
+
+
+def _how_to(tool_name: str, session_id: str | None, *, board: bool) -> dict:
+    """The notes for this tool's job, the first time one of its tools runs in a conversation."""
+    from chess_coach.coach import prompts
+
+    job = prompts.job_of(tool_name)
+    if session_id is None or job is None or job in _told.get(session_id, ()):
+        return {}
+    while len(_told) >= MAX_TOLD and session_id not in _told:
+        _told.pop(next(iter(_told)))
+    _told.setdefault(session_id, set()).add(job)
+    return {"how_to": prompts.contract(job, board=board)}
+
+
+def call(spec: Spec, args: dict, session_id: str | None, *, board: bool = False) -> tuple[dict, bool]:
+    """Run a tool. Returns (payload, ok); a problem the model can fix comes back as a message, not an exception.
+
+    `board` says whether the player has the app's board, which decides what the job's notes tell the coach."""
+    payload, ok = _run(spec, args, session_id)
+    return _how_to(spec.name, session_id, board=board) | payload, ok
+
+
+def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
     started = time.monotonic()
     try:
         # A misspelt argument must be an error the model can fix, not a tool that quietly does something else.
@@ -1271,7 +1296,7 @@ def build_server(session_id: str | None):
 
     def wrap(spec: Spec):
         async def run(args: dict) -> dict[str, Any]:
-            payload, ok = await asyncio.to_thread(call, spec, args, session_id)
+            payload, ok = await asyncio.to_thread(functools.partial(call, spec, args, session_id, board=True))
             return {"content": [{"type": "text", "text": as_text(payload)}]} | ({} if ok else {"is_error": True})
 
         return tool(spec.name, spec.description, spec.schema, annotations=spec.annotations)(run)

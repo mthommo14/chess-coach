@@ -279,8 +279,7 @@ def test_missed_chance_explanation_gives_the_point_not_the_move_twice():
     text = puzzles.explain("missed_chance", fen=QXC6_FEN, lead_fen=QXC6_BEFORE, lead_uci="b8c6", event=event,
                            res=res, themes=["fork", "middlegame"])  # fmt: skip
     assert text == (
-        "After 17...Nc6, 18.Qxc6 wins (+5.9). The idea is a fork. The engine goes on 18...Qxc6 19.Ne7+ Kh7 20.Nxc6. "
-        "You played 18.Nxc7 and the game was losing (-6.1)."
+        "After 17...Nc6, 18.Qxc6 wins a knight. The idea is a fork. You played 18.Nxc7 and the game was losing (-6.1)."
     )
     assert "with the line" not in text and "\u2014" not in text
 
@@ -405,3 +404,15 @@ def test_library_explanation_names_what_is_won():
     fen = "3r2k1/5p2/6pp/8/8/8/5PPP/3R2K1 b - - 0 1"
     after = "3r4/5pk1/6pp/8/8/8/5PPP/3R2K1 w - - 1 2"
     assert catalog.library_explanation(fen, "g8g7", after, ["d1d8"], []) == "After 1...Kg7, 2.Rxd8 wins a rook."
+
+
+def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_one_cost():
+    # Black has just taken a knight on c3. Taking back is right, and moving the b-pawn lets the piece go.
+    before = "rnbqk1nr/1p3ppp/p3p3/b1ppP3/3P4/P1N2N2/1PPB1PPP/R2QKB1R b KQkq - 0 7"
+    fen = "rnbqk1nr/1p3ppp/p3p3/2ppP3/3P4/P1b2N2/1PPB1PPP/R2QKB1R w KQkq - 0 8"
+    event = _event(fen_before=fen, uci="b2b4", san="b4", my_color="white")
+    res = {"acceptable": [["d2c3", 59.0]], "best_cp": 100, "best_line": ["d2c3", "g8e7"], "played_cp": -620,
+           "played_pv": ["c3a1", "d1a1"]}  # fmt: skip
+    text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="a5c3", event=event, res=res, themes=[])
+    assert "8.Bxc3 keeps the balance (+1.0). It takes back on c3. You played 8.b4, which let them win" in text
+    assert "The engine goes on" not in text

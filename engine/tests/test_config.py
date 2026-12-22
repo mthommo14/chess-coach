@@ -32,4 +32,4 @@ def test_prompt_uses_no_name_when_none_is_set(monkeypatch):
     monkeypatch.setenv("CHESS_COACH_PLAYER_NAME", "")
     monkeypatch.setattr(config, "player_file", lambda: config.data_dir() / "missing.json")
     text = chat.system_prompt()
-    assert "example_player" in text and "do not address him by one" in text and "{{" not in text
+    assert "example_player" in text and "do not address them by one" in text and "{{" not in text

@@ -216,7 +216,7 @@ def parse_state(data: dict) -> BoardState:
     return parsed
 
 
-BY = {"me": "him", "coach": "you", "puzzle": "puzzle", "lesson": "the lesson"}
+BY = {"me": "the player", "coach": "you", "puzzle": "puzzle", "lesson": "the lesson"}
 
 
 def _moves_text(start: chess.Board, moves: list[tuple[chess.Move, str]]) -> str:
@@ -256,14 +256,14 @@ def _puzzle_block(p: dict) -> list[str]:
     title = f'"{summary["title"]}" ({set_id})' if summary else f"set {set_id}"
     count = summary["count"] if summary else "?"
     if puzzle_id is None:
-        lines.append(f"Mode: the summary of the puzzle set {title}; he has finished it.")
+        lines.append(f"Mode: the summary of the puzzle set {title}; the player has finished it.")
         return lines
     status = p.get("status", "solving")
     said = {
-        "solving": "he is solving it",
-        "solved": "he solved it",
-        "failed": "he did not solve it and the solution was shown",
-        "skipped": "he skipped it",
+        "solving": "the player is solving it",
+        "solved": "the player solved it",
+        "failed": "the player did not solve it and the solution was shown",
+        "skipped": "the player skipped it",
     }.get(status, status)
     extra = []
     if p.get("hints"):
@@ -290,17 +290,20 @@ def _lesson_block(info: dict, screen: chess.Board, session_id: str | None) -> li
     """Which lesson and line he is in, the line itself with its notes, and where he is on it."""
     lesson = state.get_lesson(info.get("lesson_id") or "")
     if lesson is None:
-        return [f"Mode: an opening lesson ({info.get('lesson_id')}) that no longer exists; tell him it is gone."]
+        return [f"Mode: an opening lesson ({info.get('lesson_id')}) that no longer exists; tell the player it is gone."]
     line = next((ln for ln in lesson["lines"] if ln["id"] == info.get("line_id")), None)
     you = "White" if lesson["side"] == "white" else "Black"
-    head = f'Mode: the opening lesson "{lesson["title"]}" ({lesson["id"]}, {lesson["opening"]["name"]}), he plays {you}'
+    head = (
+        f'Mode: the opening lesson "{lesson["title"]}" ({lesson["id"]}, {lesson["opening"]["name"]}), '
+        f"the player has {you}"
+    )
     if line is None:
         return [f"{head}; the line {info.get('line_id')} is no longer in it."]
     if info.get("part") == "drill":
-        doing = "he is drilling it, playing his moves from memory" + (" and has finished it" if info.get("finished")
-                                                                       else "")  # fmt: skip
+        done = " and has finished it" if info.get("finished") else ""
+        doing = f"the player is drilling it, playing the moves from memory{done}"
     else:
-        doing = "he is stepping through it"
+        doing = "the player is stepping through it"
     start = chess.Board()
     ucis = [m["uci"] for m in line["moves"]]
     out = [f'{head}. Line {line["id"]}, "{line["name"]}": {doing}.', f"The line: {numbered(start.fen(), ucis)}."]
@@ -336,7 +339,7 @@ def _event_line(parsed: BoardState) -> str:
         return {
             "position": "Mode: a position you showed earlier.",
             "line": "Mode: a line you played earlier.",
-            "find_move": "Mode: a move you asked him to find earlier.",
+            "find_move": "Mode: a move you asked the player to find earlier.",
         }.get(parsed.mode, f"Mode: {parsed.mode}.")
     caption = f' Caption: "{event["caption"]}".' if event.get("caption") else ""
     if event["kind"] == "line":
@@ -345,7 +348,7 @@ def _event_line(parsed: BoardState) -> str:
     if event["kind"] == "find_move":
         answers = ", ".join(a["san"] for a in event["answers"])
         return (
-            f'Mode: the move you asked him to find with set_find_move ({event["id"]}): "{event["prompt"]}". '
+            f'Mode: the move you asked the player to find with set_find_move ({event["id"]}): "{event["prompt"]}". '
             f"Accepted ({event['answer_kind']}): {answers}.{caption}"
         )
     return f"Mode: the position you showed with show_position ({event['id']}).{caption}"
@@ -357,7 +360,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
     lines = ["[The Practice board, as the app sent it with this message."]
     if parsed.mode == "free":
-        lines.append("Mode: his own board, for free play.")
+        lines.append("Mode: the player's own board, for free play.")
     elif parsed.mode == "puzzle" and parsed.puzzle:
         lines += _puzzle_block(parsed.puzzle)
     elif parsed.mode == "lesson" and parsed.lesson:
@@ -367,9 +370,9 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     if parsed.wrong:
         tries = ", ".join(numbered(b.fen(), [m.uci()]) for b, m in parsed.wrong)
         if parsed.mode == "lesson":
-            lines.append(f"His wrong moves in the drill, each followed by the lesson's move: {tries}.")
+            lines.append(f"The player's wrong moves in the drill, each followed by the lesson's move: {tries}.")
         else:
-            lines.append(f"His wrong tries, which never stayed on the board: {tries}.")
+            lines.append(f"The player's wrong tries, which never stayed on the board: {tries}.")
         last_board, last_move = parsed.wrong[-1]
         with contextlib.suppress(Exception):
             lines.append(f"About {numbered(last_board.fen(), [last_move.uci()])}: {_after_move(last_board, last_move)}")
@@ -380,10 +383,10 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     if parsed.moves and key(parsed.screen) != key(path[-1]):
         back = next((i for i in range(len(path) - 2, -1, -1) if key(path[i]) == key(parsed.screen)), None)
         if back == 0:
-            on_screen += f"; he stepped back to {parsed.start.fen()}, before the moves above"
+            on_screen += f"; the player stepped back to {parsed.start.fen()}, before the moves above"
         elif back is not None:
             move = numbered(path[back - 1].fen(), [parsed.moves[back - 1][0].uci()])
-            on_screen += f"; he stepped back to the position after {move}"
+            on_screen += f"; the player stepped back to the position after {move}"
     lines.append(on_screen + ".")
     if parsed.answer is not None and parsed.answer_event is not None:
         event = parsed.answer_event
@@ -398,7 +401,9 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
             verdict = "That is the best of the accepted moves."
         else:
             verdict = "That is one of the accepted moves, though not the best."
-        lines.append(f"He answered your set_find_move ({event['id']}) on the board, without typing: {san}. {verdict}")
+        lines.append(
+            f"The player answered your set_find_move ({event['id']}) on the board, without typing: {san}. {verdict}"
+        )
         with contextlib.suppress(Exception):
             lines.append(_after_move(at, parsed.answer))
     return "\n".join(lines) + "]"
@@ -423,8 +428,8 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
             raise Refused(str(err)) from err
         if not is_known(session_id, board):
             raise Refused(
-                "That position did not come from his games, a puzzle, the board he sent, or a Stockfish line in "
-                "this conversation. Use game_id with ply, puzzle_id, or a FEN a tool gave you."
+                "That position did not come from the player's games, a puzzle, the board they sent, or a Stockfish "
+                "line in this conversation. Use game_id with ply, puzzle_id, or a FEN a tool gave you."
             )
         orientation = "white" if board.turn else "black"
     elif args.get("game_id"):
@@ -478,7 +483,7 @@ def _squares(values, what: str) -> list[str]:
 def _decorations(args: dict) -> tuple[str, list[dict], list[str]]:
     caption = " ".join(str(args.get("caption") or "").split())
     if not caption:
-        raise Refused("Give a caption: one line saying what he is looking at.")
+        raise Refused("Give a caption: one line saying what the player is looking at.")
     if len(caption) > MAX_CAPTION:
         raise Refused(f"The caption is {len(caption)} characters; keep it to {MAX_CAPTION}.")
     arrows = []
