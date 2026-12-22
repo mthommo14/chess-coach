@@ -14,7 +14,7 @@ import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icons';
 
 import { formatLine } from './moveText';
-import { isFinished, type PuzzleState } from './puzzleMachine';
+import { isFinished, isFirstTry, type PuzzleState } from './puzzleMachine';
 import { joinWords, puzzlePrompt, puzzleSourceLabel, summarise, type SetProgress } from './setProgress';
 
 // The pieces of a puzzle on the Practice board: the prompt above the board, the status and the
@@ -168,7 +168,7 @@ export function ResultPanel(props: {
   const { colors } = useTheme();
   const { state } = props;
   const { puzzle } = state;
-  const firstTry = state.phase === 'solved' && state.mistakes === 0 && state.hints === 0;
+  const firstTry = isFirstTry(state);
   const verdict =
     state.phase === 'solved'
       ? firstTry

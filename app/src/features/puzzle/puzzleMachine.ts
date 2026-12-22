@@ -236,6 +236,11 @@ export function attemptResult(state: PuzzleState): AttemptResult | null {
   return null;
 }
 
+/** Solved with no wrong move, no hint and no look at the solution. */
+export function isFirstTry(state: PuzzleState): boolean {
+  return state.phase === 'solved' && state.mistakes === 0 && state.hints === 0 && !state.revealed;
+}
+
 /** The body for POST /api/attempts once the puzzle is finished. */
 export function attemptPayload(state: PuzzleState, setId: string | null): AttemptRequest | null {
   const result = attemptResult(state);
@@ -245,7 +250,7 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
     set_id: setId,
     puzzle_id: state.puzzle.id,
     result,
-    first_try: result === 'solved' && state.mistakes === 0 && state.hints === 0 && !state.revealed,
+    first_try: isFirstTry(state),
     mistakes: state.mistakes,
     hints: state.hints,
     ms: Math.max(0, Math.round((state.finishedAt ?? started) - started)),
@@ -258,7 +263,7 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
  */
 export function restoreFinished(
   puzzle: Puzzle,
-  result: { readonly result: AttemptResult; readonly mistakes: number; readonly hints: number },
+  result: { readonly result: AttemptResult; readonly mistakes: number; readonly hints: number; readonly revealed?: boolean },
   now: number,
 ): PuzzleState {
   let state = createPuzzleState(puzzle, now);
@@ -284,7 +289,7 @@ export function restoreFinished(
     phase: result.result,
     mistakes: result.mistakes,
     hints: result.hints,
-    revealed: result.result === 'failed',
+    revealed: result.revealed ?? result.result === 'failed',
     finishedAt: now,
   };
 }

@@ -10,6 +10,8 @@ export interface LocalResult {
   readonly firstTry: boolean;
   readonly mistakes: number;
   readonly hints: number;
+  /** The solution was shown, by the button or by the coach. */
+  readonly revealed?: boolean;
 }
 
 /** What has already happened in a puzzle that was left before it was finished. */

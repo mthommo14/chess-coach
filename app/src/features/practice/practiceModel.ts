@@ -274,17 +274,29 @@ function noteStarted(progress: SetProgress, puzzle: PuzzleState): SetProgress {
   return { ...progress, started: { id: puzzle.puzzle.id, mistakes, hints, revealed, wrongMoves } };
 }
 
+/** Whether a line plays a move the player still has to find, from the position it is to be found in. */
+function givesAway({ puzzle, ply }: PuzzleState, start: string, line: readonly PlayedMove[]): boolean {
+  const toFind = puzzle.kind === 'tactic' ? [] : puzzle.acceptable.map((move) => ({ fen: puzzle.fen, uci: move.uci }));
+  let fen = puzzle.fen;
+  for (const [index, move] of (puzzle.kind === 'tactic' ? puzzle.solution : []).entries()) {
+    if (index % 2 === 0 && index >= ply) toFind.push({ fen, uci: move.uci });
+    fen = playUci(fen, move.uci)?.fen ?? fen;
+  }
+  return line.some((move, index) => {
+    const before = index === 0 ? start : line[index - 1]!.fen;
+    return toFind.some((one) => one.uci === move.uci && samePlace(one.fen, before));
+  });
+}
+
 /**
- * The puzzle he leaves when something else takes the board. Seeing one of its own positions
- * explained before it is solved is help, so it counts as a hint.
+ * The unfinished puzzle behind what the coach puts on the board. Asking about it is free, and so is
+ * seeing why a try fails; only a line that plays the answer counts, as the solution being shown.
  */
-function interrupt(session: PuzzleSession, shown: string | null): PuzzleSession {
+function overlook(session: PuzzleSession, event: BoardEvent, line: readonly PlayedMove[]): PuzzleSession {
   const { puzzle } = session;
-  if (!puzzle || isFinished(puzzle) || shown === null) return session;
-  const own = [puzzle.puzzle.fen, puzzle.startFen, ...puzzle.played.map((move) => move.fen)];
-  if (!own.some((fen) => samePlace(fen, shown))) return session;
-  const helped = { ...puzzle, hints: puzzle.hints + 1 };
-  return { ...session, puzzle: helped, progress: noteStarted(session.progress, helped) };
+  if (!puzzle || puzzle.revealed || isFinished(puzzle) || !givesAway(puzzle, event.fen, line)) return session;
+  const shown = { ...puzzle, revealed: true };
+  return { ...session, puzzle: shown, progress: noteStarted(session.progress, shown) };
 }
 
 /** The coach knows what it put on the board, so the event's own moves count as seen. */
@@ -292,7 +304,8 @@ function fromEvent(state: PracticeState, event: BoardEvent, id: string): Practic
   const line = eventLine(event);
   const activity: Activity =
     event.kind === 'find_move' ? { kind: 'find_move', id, event, tries: [] } : { kind: event.kind, id, event };
-  const interrupted = state.activity.kind === 'puzzle' ? interrupt(state.activity.session, event.fen) : state.suspended;
+  const left = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
+  const interrupted = left && overlook(left, event, line);
   return {
     ...state,
     activity,
@@ -388,6 +401,7 @@ function applyPuzzle(state: PracticeState, action: PuzzleAction): PracticeState 
             firstTry: attempt.first_try,
             mistakes: attempt.mistakes,
             hints: attempt.hints,
+            revealed: puzzle.revealed,
           },
         },
       };

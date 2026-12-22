@@ -220,7 +220,7 @@ describe('what the coach puts on the board', () => {
     expect(state.suspended).toBeNull();
   });
 
-  it('keeps a half-solved puzzle as it was while the coach uses the board, and counts the help', () => {
+  it('keeps a half-solved puzzle as it was while the coach uses the board', () => {
     let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
     const puzzleOf = (of: PracticeState) => (of.activity.kind === 'puzzle' ? of.activity.session.puzzle! : of.suspended!.puzzle!);
     if (puzzleOf(state).phase === 'intro') state = practiceReducer(state, { type: 'puzzle', action: { type: 'lead_in_played', now: 1 } });
@@ -233,12 +233,41 @@ describe('what the coach puts on the board', () => {
     const elsewhere = practiceReducer(state, { type: 'board_event', event: event({}), id: 'a1' });
     expect(puzzleOf(practiceReducer(elsewhere, { type: 'resume_set', id: 'p2', now: 5 }))).toEqual(before);
 
-    const shown = practiceReducer(state, { type: 'board_event', event: event({ fen: before.fen }), id: 'a1' });
-    const back = practiceReducer(shown, { type: 'resume_set', id: 'p2', now: 5 });
-    expect(puzzleOf(back)).toEqual({ ...before, hints: before.hints + 1 });
+    // "Why not that one?" is answered on the puzzle's own position. That is no hint.
+    const asked = practiceReducer(state, { type: 'board_event', event: event({ fen: before.fen }), id: 'a1' });
+    const back = practiceReducer(asked, { type: 'resume_set', id: 'p2', now: 5 });
+    expect(puzzleOf(back)).toEqual(before);
     expect(shownFen(back)).toBe(before.fen);
     expect(back.moves).toEqual(before.played);
     expect(canMove(back)).toBe(true);
+  });
+
+  it.each([FORK, SAFE])('counts help when the coach plays the solution, not when it shows why a try was wrong: $id', (puzzle) => {
+    const puzzleOf = (of: PracticeState) => (of.activity.kind === 'puzzle' ? of.activity.session.puzzle! : of.suspended!.puzzle!);
+    const line = (fen: string, uci: string, id: string): PracticeAction => ({
+      type: 'board_event',
+      event: event({ id, kind: 'line', fen, moves: [{ uci, san: uci, note: null }] }),
+      id,
+    });
+    const set = { ...SET, puzzles: [puzzle], count: 1 };
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    if (puzzleOf(state).phase === 'intro') state = practiceReducer(state, { type: 'puzzle', action: { type: 'lead_in_played', now: 1 } });
+    const { fen } = puzzleOf(state);
+    const right = expectedMove(puzzleOf(state))!.uci;
+    const answers = [right, ...puzzle.acceptable.map((move) => move.uci)];
+    const wrong = new Chess(fen).moves({ verbose: true }).find((one) => !answers.includes(one.lan) && !one.san.endsWith('#'))!.lan;
+    state = practiceReducer(state, move(wrong));
+
+    const why = practiceReducer(state, line(fen, wrong, 'why'));
+    expect(puzzleOf(why)).toMatchObject({ mistakes: 1, hints: 0, revealed: false });
+    // The answer can also be given away later, with the coach's first line still on the board.
+    for (const from of [state, why]) {
+      const told = practiceReducer(from, line(fen, right, 'told'));
+      expect(puzzleOf(told)).toMatchObject({ mistakes: 1, hints: 0, revealed: true });
+      expect(told.suspended!.progress.started).toMatchObject({ hints: 0, revealed: true });
+      const back = practiceReducer(told, { type: 'resume_set', id: 'p2', now: 5 });
+      expect(puzzleOf(back)).toMatchObject({ phase: 'solving', revealed: true });
+    }
   });
 
   it('flips the board and clears back to a free board', () => {
