@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import type { Lesson, LessonLine, LessonMove } from '@/api/types';
 import { usePractice } from '@/features/practice/PracticeProvider';
+import { flushAttempts, submitDrill } from '@/features/puzzle/attemptQueue';
 import { playUci } from '@/features/puzzle/puzzleMachine';
 
 import { DeskBoard } from './DeskBoard';
@@ -10,7 +11,7 @@ import { drillHint, drillMove, drillReply, drillTurn, startDrill, type Drill } f
 import { plural, plyName } from './format';
 import { MoveTable } from './MoveTable';
 import { invalidate, reload, useResource } from './resource';
-import { firstNote, startHere } from './lessonModel';
+import { firstNote, openingLine, startHere } from './lessonModel';
 import { START } from './reviewModel';
 import { navigate } from './route';
 import { Blank, Btn, DockHead, IconBtn, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
@@ -61,7 +62,7 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
   const at = useDesk();
   const practice = usePractice();
   const start = startHere(lesson);
-  const [lineId, setLineId] = useState((start?.line ?? lesson.lines[0]!).id);
+  const [lineId, setLineId] = useState(openingLine(lesson).id);
   const [ply, setPly] = useState(0);
   const [drill, setDrill] = useState<Drill | null>(null);
   const [turned, setTurned] = useState(false);
@@ -90,15 +91,15 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
     return () => clearTimeout(timer);
   }, [turn, drill?.at]);
 
+  // A result that could not be sent last time goes now.
+  useEffect(() => void flushAttempts(), []);
+
   // A finished line counts once.
   const posted = useRef<Drill['line'] | null>(null);
   useEffect(() => {
     if (!drill || turn !== 'done' || posted.current === drill.line) return;
     posted.current = drill.line;
-    api.postLessonProgress({ lesson_id: lesson.id, line_id: drill.line.id, mistakes: drill.mistakes, completed: true }).then(
-      () => invalidate('lesson'),
-      () => undefined,
-    );
+    void submitDrill({ lesson_id: lesson.id, line_id: drill.line.id, mistakes: drill.mistakes, completed: true }).then(() => invalidate('lesson'));
   }, [drill, turn, lesson.id]);
 
   const begin = () => {
@@ -267,7 +268,7 @@ function MoveNote({ move, ply }: { readonly move: LessonMove; readonly ply: numb
       {move.note ? <p>{move.note}</p> : null}
       <small>
         {SOURCE[move.source]} · Your win chance {Math.round(move.win)}%
-        {move.games > 0 ? ` · Seen here in ${plural(move.games, 'of your games', 'of your games')}` : ''}
+        {move.games > 0 ? ` · Played in ${Math.round((move.popularity ?? 0) * move.games)} of your ${plural(move.games, 'game')} from here` : ''}
       </small>
     </div>
   );
@@ -373,7 +374,7 @@ function DrillPanel(props: {
             ))}
           </ul>
         ) : null}
-        {!over && last?.note ? <p className="explain">{last.note}</p> : null}
+        {!over && !drill.wrong && last?.note ? <p className="explain">{last.note}</p> : null}
         {drill.at > 0 ? <MoveTable start={START} sans={line.moves.slice(0, drill.at).map((move) => move.san)} marked={marked} /> : null}
       </div>
       {over ? (

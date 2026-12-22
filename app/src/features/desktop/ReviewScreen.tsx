@@ -441,7 +441,7 @@ function Actions(props: {
       api.makeTrainingSet({ game_id: review.id, ply }).then(
         (set) => {
           practice.openSet(set.id, { restart: true });
-          navigate({ view: 'solve', set: set.id });
+          navigate({ view: 'solve', set: set.id, game: review.id, ply });
         },
         (error: unknown) => {
           setMaking(false);

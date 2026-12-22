@@ -4,6 +4,8 @@
 library puzzles on the themes that train it, near the player's level, easier first, exactly the number asked for.
 """
 
+import re
+
 import chess
 
 from chess_coach import queries, state, validate
@@ -64,11 +66,21 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
             library += [p for p in found if p["id"] not in have and validate.is_valid(p)][:share]
         library.sort(key=lambda p: (p["rating"], p["id"]))
     if not own and not library:
-        raise TrainingError("No puzzles match that. Try a wider theme, or import the Lichess library first.")
+        if source == "mine":
+            raise TrainingError("None of your own games has a puzzle like that yet. Choose Both or Library.")
+        if not queries.library_ready():
+            raise TrainingError("The Lichess puzzle library is not installed, and none of your own puzzles match.")
+        raise TrainingError("No puzzles match that. Try a wider theme.")
     out: list[dict] = []
     for i in range(max(len(own), len(library))):
         out += library[i : i + 1] + own[i : i + 1]
     return out
+
+
+def theme_name(theme: str) -> str:
+    """A Lichess theme as words: 'rookEndgame' is 'Rook endgame', 'mateIn2' is 'Mate in 2'."""
+    text = re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", theme).lower()
+    return text[:1].upper() + text[1:]
 
 
 def build(
@@ -84,7 +96,8 @@ def build(
     """Pick and store a set. Returns its summary with how many puzzles came from where."""
     puzzles = pick(count, pattern, themes, opening, source, harder)
     mine = sum(p["source"] == "mine" for p in puzzles)
-    subject = PATTERNS[pattern][0] if pattern else (opening or (", ".join(themes) if themes else "Mixed puzzles"))
+    named = ", ".join(theme_name(theme) for theme in themes or ())
+    subject = PATTERNS[pattern][0] if pattern else opening or named or "Mixed puzzles"
     rated = [p["rating"] for p in puzzles if p["rating"]]
     parts = [f"{mine} from your own games"] if mine else []
     if rated:

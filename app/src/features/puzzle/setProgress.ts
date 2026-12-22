@@ -2,7 +2,7 @@
 // resumed, and summarised at the end. The server only knows counts.
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary } from '@/api/types';
+import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary, WrongMove } from '@/api/types';
 import { readJson, writeJson } from '@/lib/storage';
 
 export interface LocalResult {
@@ -12,9 +12,20 @@ export interface LocalResult {
   readonly hints: number;
 }
 
+/** What has already happened in a puzzle that was left before it was finished. */
+export interface StartedPuzzle {
+  readonly id: string;
+  readonly mistakes: number;
+  readonly hints: number;
+  readonly revealed: boolean;
+  readonly wrongMoves: readonly WrongMove[];
+}
+
 export interface SetProgress {
   readonly version: 1;
   readonly results: Readonly<Record<string, LocalResult>>;
+  /** The puzzle left half done, so that coming back to it is not a first try. */
+  readonly started?: StartedPuzzle | null;
   /**
    * Set when the player plays the set again. The server keeps counting the first round, so
    * from then on only the results on this device say how far the set has got.

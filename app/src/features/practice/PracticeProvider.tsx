@@ -49,6 +49,7 @@ interface PracticeContextValue {
   /** Starts the free board from a position, keeping a puzzle set that was open to go back to. */
   readonly openPosition: (fen: string, orientation: Color) => void;
   readonly nextPuzzle: () => void;
+  readonly openPuzzle: (index: number) => void;
   readonly playAgain: () => void;
   readonly resumeSet: () => void;
   readonly clear: () => void;
@@ -98,7 +99,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
   );
 
   // A finished puzzle is kept on the device and posted to the backend once.
-  const session = state.activity.kind === 'puzzle' ? state.activity.session : null;
+  const session = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
   const pendingAttempt = session?.pendingAttempt ?? null;
   const sessionSetId = session?.set.id ?? null;
   const sessionProgress = session?.progress ?? null;
@@ -188,6 +189,7 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
         dispatch({ type: 'free_position', fen, orientation, id: localId('act') });
       },
       nextPuzzle: () => dispatch({ type: 'next_puzzle', id: localId('act'), now: Date.now() }),
+      openPuzzle: (index) => dispatch({ type: 'open_puzzle', index, id: localId('act'), now: Date.now() }),
       playAgain: () => dispatch({ type: 'play_again', id: localId('act'), now: Date.now() }),
       resumeSet: () => dispatch({ type: 'resume_set', id: localId('act'), now: Date.now() }),
       clear: () => {

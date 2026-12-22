@@ -67,3 +67,17 @@ def test_the_text_board_is_drawn_from_the_players_side():
     assert white[7] == "1  K . . . . . . k" and white[8] == "   a b c d e f g h"
     black = training.text_board("8/8/8/8/8/8/8/K6k w - - 0 1", "black").splitlines()
     assert black[0] == "1  k . . . . . . K" and black[8] == "   h g f e d c b a"
+
+
+def test_theme_names_read_as_words():
+    assert [training.theme_name(t) for t in ("rookEndgame", "mateIn2", "fork")] == ["Rook endgame", "Mate in 2", "Fork"]
+
+
+@pytest.mark.parametrize(
+    ("source", "installed", "words"),
+    [("mine", True, "own games"), ("library", False, "not installed"), ("library", True, "wider theme")],
+)
+def test_an_empty_search_says_what_is_missing(ready, monkeypatch, source, installed, words):
+    monkeypatch.setattr(training.queries, "library_ready", lambda: installed)
+    with pytest.raises(training.TrainingError, match=words):
+        training.build(themes=["zugzwang"], source=source)

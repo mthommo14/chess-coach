@@ -2,9 +2,9 @@
 import { useState } from 'react';
 
 import { usePractice } from '@/features/practice/PracticeProvider';
-import { canMove, canReset, findSolved, replayBoard, showsEventMarks, shownFen, shownLastMove } from '@/features/practice/practiceModel';
+import { canMove, canReset, findSolved, replayBoard, replayLine, showsEventMarks, shownFen, shownLastMove } from '@/features/practice/practiceModel';
 import { formatLine } from '@/features/puzzle/moveText';
-import { puzzleReducer } from '@/features/puzzle/puzzleMachine';
+import { playUci, puzzleReducer } from '@/features/puzzle/puzzleMachine';
 import type { Feedback } from '@/features/puzzle/PuzzleParts';
 
 import { DeskBoard } from './DeskBoard';
@@ -72,6 +72,13 @@ export function PracticeControls() {
 
 /** The move on screen, for the line under the board. */
 export function shownMoveName(state: ReturnType<typeof usePractice>['state']): string | null {
+  const session = state.activity.kind === 'puzzle' ? state.activity.session : null;
+  if (session?.puzzle && session.replay !== null) {
+    // The line that punishes the move from the game is playing over the puzzle's own moves.
+    const line = replayLine(session).slice(0, session.replay);
+    const before = line.slice(0, -1).reduce((fen, move) => playUci(fen, move.uci)?.fen ?? fen, session.puzzle.puzzle.fen);
+    return line.length > 0 ? formatLine(before, line.slice(-1)) : null;
+  }
   if (state.moves.length === 0) return null;
   if (state.cursor === 0) return 'Start';
   const move = state.moves[state.cursor - 1]!;

@@ -304,6 +304,33 @@ describe('a puzzle set on the board', () => {
     expect(kept.activity).toMatchObject({ session: { puzzle: { phase: 'skipped' } } });
   });
 
+  it('does not call it a first try when a puzzle he got wrong is left and opened again', () => {
+    const wrong = run(open(), [{ type: 'puzzle', action: { type: 'lead_in_played', now: 10 } }, move('d5c7')]);
+    if (wrong.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    expect(wrong.activity.session.puzzle!.mistakes).toBe(1);
+    const { progress } = wrong.activity.session;
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress, restart: false, id: 'p2', now: 50 });
+    state = run(state, [
+      { type: 'puzzle', action: { type: 'lead_in_played', now: 60 } },
+      move('d5e7'),
+      { type: 'puzzle', action: { type: 'auto_move_played', now: 70 } },
+      move('e7c8'),
+    ]);
+    if (state.activity.kind !== 'puzzle') throw new Error('not a puzzle');
+    expect(state.activity.session.pendingAttempt).toMatchObject({ result: 'solved', first_try: false, mistakes: 1 });
+    expect(state.activity.session.progress.started).toBeNull();
+  });
+
+  it('opens a finished puzzle or the next one to do, and none beyond it', () => {
+    const three = { ...SET, count: 3, puzzles: [...SET.puzzles, { ...FORK, id: 'last' }] };
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: three, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    state = run(state, [{ type: 'puzzle', action: { type: 'skip', now: 5 } }, { type: 'attempt_saved' }, { type: 'next_puzzle', id: 'p2', now: 6 }]);
+    expect(practiceReducer(state, { type: 'open_puzzle', index: 2, id: 'p3', now: 7 })).toBe(state);
+    const back = practiceReducer(state, { type: 'open_puzzle', index: 0, id: 'p3', now: 7 });
+    expect(back.activity).toMatchObject({ session: { index: 0, puzzle: { phase: 'skipped' }, pendingAttempt: null } });
+    expect(practiceReducer(back, { type: 'open_puzzle', index: 1, id: 'p4', now: 8 }).activity).toMatchObject({ session: { index: 1 } });
+  });
+
   it('resumes a set at the first puzzle without a result', () => {
     const progress = { version: 1 as const, results: { [FORK.id]: { result: 'solved' as const, firstTry: true, mistakes: 0, hints: 0 } } };
     const state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress, restart: false, id: 'p1', now: 0 });

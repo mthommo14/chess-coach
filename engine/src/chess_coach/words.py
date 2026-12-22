@@ -60,8 +60,16 @@ IDEAS = {
 # they are motifs, because the opponent's best defence there can make a plain move look quiet or a sacrifice.
 # Clearing and cutting lines and luring pieces are left out too: over the first analysed games those tags sat on lines
 # that won nothing.
-MOTIFS = frozenset(IDEAS) - {"quietMove", "defensiveMove", "sacrifice", "exposedKing", "advancedPawn",
-                               "clearance", "interference", "attraction"}
+MOTIFS = frozenset(IDEAS) - {
+    "quietMove",
+    "defensiveMove",
+    "sacrifice",
+    "exposedKing",
+    "advancedPawn",
+    "clearance",
+    "interference",
+    "attraction",
+}
 
 
 def ideas(themes: list[str], limit: int = 2, motifs_only: bool = False) -> str | None:

@@ -139,7 +139,7 @@ function Screen({ route }: { readonly route: Route }) {
     case 'puzzles':
       return <PuzzlesScreen />;
     case 'solve':
-      return <SolveScreen set={route.set!} />;
+      return <SolveScreen set={route.set!} from={route.game ? { game: route.game, ply: route.ply } : null} />;
     case 'openings':
       return <OpeningsScreen />;
     case 'lesson':

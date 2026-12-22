@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import type { Color, PracticeComparison, PracticeGame } from '@/api/types';
@@ -49,6 +49,7 @@ export function PlayScreen({ route }: { readonly route: Route }) {
       about={source && ply ? `${source.player} vs ${source.opponent} · ${before ? `After ${plyName(ply - 1, before.san)}` : 'From the start'}` : 'From your board'}
       inGame={source && ply && move ? { move: plyName(ply, move.san), opponent: source.opponent } : null}
       player={source?.player ?? null}
+      route={route}
     />
   );
 }
@@ -90,6 +91,7 @@ interface PlayProps {
   readonly about: string;
   readonly inGame: { readonly move: string; readonly opponent: string } | null;
   readonly player: string | null;
+  readonly route: Route;
 }
 
 function Play(props: PlayProps) {
@@ -141,16 +143,45 @@ function Play(props: PlayProps) {
       },
     );
   };
+  // The game's id is in the address, so a reload or Back returns to the game and not to its start.
+  const { route } = props;
   const begin = () => {
     setStopped(false);
     setPlayed(null);
     setPending(null);
     send(() =>
-      api.startPracticeGame(
-        props.game ? { game_id: props.game.id, ply: props.game.ply, level } : { fen: props.start, color: props.color, level },
-      ),
+      api
+        .startPracticeGame(props.game ? { game_id: props.game.id, ply: props.game.ply, level } : { fen: props.start, color: props.color, level })
+        .then((next) => {
+          navigate({ ...route, sim: next.id }, { replace: true });
+          return next;
+        }),
     );
   };
+  const again = () => {
+    run.current += 1;
+    setStopped(false);
+    setPlayed(null);
+    setPending(null);
+    setBack(0);
+    navigate({ ...route, sim: undefined }, { replace: true });
+  };
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !route.sim) return;
+    resumed.current = true;
+    const mine = ++run.current;
+    api.practiceGame(route.sim).then(
+      (found) => {
+        if (mine !== run.current || found.start_fen !== props.start) return;
+        lastLevel = found.level;
+        setLevelState(found.level);
+        setPlayed(found);
+      },
+      // The game is gone: the screen offers a new one.
+      () => undefined,
+    );
+  }, [route.sim, props.start]);
   const move = (uci: string) => {
     if (!played || busy) return;
     setPending(uci);
@@ -182,6 +213,8 @@ function Play(props: PlayProps) {
     ) : (
       <Player name={`Stockfish · ${strength}`} color={color} taken={taken[color]} />
     );
+
+  useBackKeys(shown > 0 ? () => setBack(back + 1) : null, back > 0 ? () => setBack(back - 1) : null);
 
   const askCoach = () => {
     practice.openPosition(fen, props.color);
@@ -286,7 +319,7 @@ function Play(props: PlayProps) {
               Try again
             </Btn>
           ) : over || stopped ? (
-            <Btn look="primary" icon="coach" onClick={askCoach}>
+            <Btn look="primary" className="full" icon="coach" onClick={askCoach}>
               Ask the coach
             </Btn>
           ) : (
@@ -299,9 +332,20 @@ function Play(props: PlayProps) {
               Take back
             </Btn>
           ) : over || stopped ? (
-            <Btn icon="reset" onClick={begin}>
-              Play it again
-            </Btn>
+            <>
+              {over ? (
+                <Btn icon="undo" disabled={busy || !hasOwnMove} onClick={takeBack}>
+                  Take back
+                </Btn>
+              ) : (
+                <Btn icon="play" onClick={() => setStopped(false)}>
+                  Keep playing
+                </Btn>
+              )}
+              <Btn icon="reset" onClick={again}>
+                Play it again
+              </Btn>
+            </>
           ) : (
             <Btn icon="check" disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
               Finish here
@@ -311,6 +355,26 @@ function Play(props: PlayProps) {
       ) : null}
     </Workspace>
   );
+}
+
+/** Left and right look back through the moves, wherever the focus is but on the board or in a field. */
+function useBackKeys(onLeft: (() => void) | null, onRight: (() => void) | null) {
+  const latest = useRef({ onLeft, onRight });
+  useLayoutEffect(() => {
+    latest.current = { onLeft, onRight };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select, [role=radiogroup]')) return;
+      const go = event.key === 'ArrowLeft' ? latest.current.onLeft : event.key === 'ArrowRight' ? latest.current.onRight : null;
+      if (!go) return;
+      event.preventDefault();
+      go();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 }
 
 function Ending({ result, color, fen }: { readonly result: string | null; readonly color: Color; readonly fen: string }) {

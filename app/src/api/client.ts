@@ -165,6 +165,8 @@ export const api = {
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
   startPracticeGame: (request: PracticeGameRequest) =>
     requestJson<PracticeGame>('/practice-games', { method: 'POST', body: request }),
+  practiceGame: (id: string, signal?: AbortSignal) =>
+    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}`, { signal }),
   practiceMove: (id: string, move: string) =>
     requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/moves`, { method: 'POST', body: { move } }),
   practiceTakeBack: (id: string) =>

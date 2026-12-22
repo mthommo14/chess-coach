@@ -1,7 +1,7 @@
-// Attempts are posted once per puzzle. If the backend cannot be reached, they wait here and
+// Attempts are posted once per puzzle, and drill results once per finished line. If the backend cannot be reached, they wait here and
 // are sent the next time a puzzle screen opens or another attempt goes out.
 import { api, ApiError } from '@/api/client';
-import type { AttemptRequest } from '@/api/types';
+import type { AttemptRequest, LessonProgressRequest } from '@/api/types';
 import { localId } from '@/lib/ids';
 import { readJson, writeJson } from '@/lib/storage';
 
@@ -9,7 +9,8 @@ const KEY = 'chess-coach.pending-attempts.v1';
 
 interface QueuedAttempt {
   readonly id: string;
-  readonly attempt: AttemptRequest;
+  readonly attempt?: AttemptRequest;
+  readonly drill?: LessonProgressRequest;
 }
 
 let flushing: Promise<void> | null = null;
@@ -22,8 +23,11 @@ async function pending(): Promise<QueuedAttempt[]> {
   return (await readJson<QueuedAttempt[]>(KEY)) ?? [];
 }
 
-export async function submitAttempt(attempt: AttemptRequest): Promise<void> {
-  await writeJson(KEY, [...(await pending()), { id: localId('att'), attempt }]);
+export const submitAttempt = (attempt: AttemptRequest): Promise<void> => submit({ attempt });
+export const submitDrill = (drill: LessonProgressRequest): Promise<void> => submit({ drill });
+
+async function submit(result: Omit<QueuedAttempt, 'id'>): Promise<void> {
+  await writeJson(KEY, [...(await pending()), { id: localId('att'), ...result }]);
   // A flush already running may have read the queue before this attempt joined it.
   if (flushing) await flushing;
   await flushAttempts();
@@ -35,7 +39,8 @@ export function flushAttempts(): Promise<void> {
       const sent = new Set<string>();
       for (const queued of await pending()) {
         try {
-          await api.postAttempt(queued.attempt);
+          if (queued.attempt) await api.postAttempt(queued.attempt);
+          if (queued.drill) await api.postLessonProgress(queued.drill);
           sent.add(queued.id);
         } catch (error) {
           // The backend refused it for good (its set is gone, or the puzzle is not in it): sending it

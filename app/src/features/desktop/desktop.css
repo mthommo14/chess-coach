@@ -1814,6 +1814,18 @@
   background: var(--line);
   transition: background-color 0.2s;
 }
+/* A bar that opens its puzzle: as thin as the others, with room around it to hit. */
+.cc button.pip {
+  position: relative;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.cc button.pip::after {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
 .cc .pip-first {
   background: var(--ok);
 }

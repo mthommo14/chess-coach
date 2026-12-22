@@ -8,6 +8,7 @@
 import type { AttemptRequest, BoardAnswer, BoardEvent, BoardState, Color, PuzzleSet } from '@/api/types';
 import {
   attemptPayload,
+  carryOn,
   createPuzzleState,
   isFinished,
   moveFromUci,
@@ -102,6 +103,8 @@ export type PracticeAction =
     }
   | { readonly type: 'puzzle'; readonly action: PuzzleAction }
   | { readonly type: 'next_puzzle'; readonly id: string; readonly now: number }
+  /** Back to a puzzle of the set that is already finished, or on to the one still to do. */
+  | { readonly type: 'open_puzzle'; readonly index: number; readonly id: string; readonly now: number }
   | { readonly type: 'play_again'; readonly id: string; readonly now: number }
   | { readonly type: 'attempt_saved' }
   | { readonly type: 'replay'; readonly on: boolean }
@@ -224,6 +227,14 @@ function eventLine(event: BoardEvent): PlayedMove[] {
 /** Piece placement and side to move: what makes two positions the same one. */
 const samePlace = (a: string, b: string) => a.split(' ', 2).join(' ') === b.split(' ', 2).join(' ');
 
+/** Notes on the device what already counts in the puzzle on the board, so leaving it does not wipe it. */
+function noteStarted(progress: SetProgress, puzzle: PuzzleState): SetProgress {
+  if (isFinished(puzzle)) return progress.started ? { ...progress, started: null } : progress;
+  const { mistakes, hints, revealed, wrongMoves } = puzzle;
+  if (mistakes === 0 && hints === 0 && !revealed) return progress;
+  return { ...progress, started: { id: puzzle.puzzle.id, mistakes, hints, revealed, wrongMoves } };
+}
+
 /**
  * The puzzle he leaves when something else takes the board. Seeing one of its own positions
  * explained before it is solved is help, so it counts as a hint.
@@ -232,7 +243,9 @@ function interrupt(session: PuzzleSession, shown: string | null): PuzzleSession 
   const { puzzle } = session;
   if (!puzzle || isFinished(puzzle) || shown === null) return session;
   const own = [puzzle.puzzle.fen, puzzle.startFen, ...puzzle.played.map((move) => move.fen)];
-  return own.some((fen) => samePlace(fen, shown)) ? { ...session, puzzle: { ...puzzle, hints: puzzle.hints + 1 } } : session;
+  if (!own.some((fen) => samePlace(fen, shown))) return session;
+  const helped = { ...puzzle, hints: puzzle.hints + 1 };
+  return { ...session, puzzle: helped, progress: noteStarted(session.progress, helped) };
 }
 
 /** The coach knows what it put on the board, so the event's own moves count as seen. */
@@ -263,7 +276,9 @@ function puzzleBoard(
 ): PracticeState {
   const puzzle = base.set.puzzles[base.index];
   const known = puzzle ? base.progress.results[puzzle.id] : undefined;
-  const puzzleState = puzzle ? (known ? restoreFinished(puzzle, known, now) : createPuzzleState(puzzle, now)) : null;
+  const left = puzzle && base.progress.started?.id === puzzle.id ? base.progress.started : null;
+  const fresh = puzzle && !known ? createPuzzleState(puzzle, now) : null;
+  const puzzleState = puzzle && known ? restoreFinished(puzzle, known, now) : fresh && left ? carryOn(fresh, left) : fresh;
   const session: PuzzleSession = { ...base, puzzle: puzzleState, replay: null, pendingAttempt: base.pendingAttempt ?? null };
   // On the summary the board keeps the position it had, or shows the set's last puzzle.
   const lastPuzzle = base.set.puzzles[base.set.puzzles.length - 1];
@@ -339,6 +354,7 @@ function applyPuzzle(state: PracticeState, action: PuzzleAction): PracticeState 
       };
     }
   }
+  progress = noteStarted(progress, puzzle);
   const atEnd = state.cursor >= state.moves.length;
   const moves = puzzle.played;
   return {
@@ -439,6 +455,14 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
       const { session } = state.activity;
       const index = Math.min(session.index + 1, session.set.puzzles.length);
       return puzzleBoard(state, { ...session, index }, action.id, action.now);
+    }
+
+    case 'open_puzzle': {
+      if (state.activity.kind !== 'puzzle') return state;
+      const { session } = state.activity;
+      const wanted = session.set.puzzles[action.index];
+      const open = wanted && (session.progress.results[wanted.id] || action.index === resumeIndex(session.set, session.progress));
+      return open ? puzzleBoard(state, { ...session, index: action.index }, action.id, action.now) : state;
     }
 
     case 'play_again': {

@@ -31,6 +31,11 @@ def iso_from_seconds(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def library_ready() -> bool:
+    """Whether the Lichess puzzle library has been imported."""
+    return library_db().exists()
+
+
 @contextlib.contextmanager
 def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
     """Read-only connection to the Lichess library, or None when it has not been imported."""

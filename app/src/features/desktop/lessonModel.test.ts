@@ -1,6 +1,6 @@
 import type { Lesson, LessonLeave, LessonMove } from '@/api/types';
 
-import { firstNote, startHere } from './lessonModel';
+import { firstNote, openingLine, startHere } from './lessonModel';
 
 const move = (uci: string, san: string, by: 'you' | 'opponent', note: string | null = null): LessonMove => ({
   uci, san, by, note, win: 50, popularity: null, games: 0, source: 'book',
@@ -24,6 +24,14 @@ test('a lesson starts with the move the player keeps leaving out', () => {
 test('one game, or the opponent leaving, says nothing about where to start', () => {
   expect(startHere(lesson(leave('you', 1), leave('opponent', 5)))).toBeNull();
   expect(startHere({ ...lesson(), your_record: null })).toBeNull();
+});
+
+test('a lesson opens on the line to learn first, then on the first one not drilled', () => {
+  expect(openingLine(lesson(leave('you', 2))).id).toBe('b');
+  expect(openingLine(lesson()).id).toBe('a');
+  const [a, b] = lesson().lines;
+  expect(openingLine({ ...lesson(), lines: [{ ...a!, drills: 1 }, b!] }).id).toBe('b');
+  expect(openingLine({ ...lesson(), lines: [{ ...a!, drills: 1 }, { ...b!, drills: 2 }] }).id).toBe('a');
 });
 
 test('the notes are visited in order', () => {

@@ -6,7 +6,9 @@ test.each<Route>([
   { view: 'review', game: '143211223344', ply: 13 },
   { view: 'play', game: '143211223344', ply: 13 },
   { view: 'play', fen: '8/8/8/8/8/4k3/4p3/4K3 w - - 0 1' },
+  { view: 'play', game: '143211223344', ply: 13, sim: 'sim_1' },
   { view: 'solve', set: 'set_1' },
+  { view: 'solve', set: 'set_1', game: '143211223344', ply: 13 },
   { view: 'lesson', lesson: 'lesson_1' },
 ])('an address leads back to the same screen: %j', (route) => {
   const url = new URL(routeUrl(route), 'http://localhost');

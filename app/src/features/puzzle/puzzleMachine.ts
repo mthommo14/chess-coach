@@ -109,6 +109,11 @@ export function createPuzzleState(puzzle: Puzzle, now: number): PuzzleState {
   };
 }
 
+/** A puzzle opened again keeps what already counted against it; the position starts afresh. */
+export function carryOn(state: PuzzleState, left: Pick<PuzzleState, 'mistakes' | 'hints' | 'revealed' | 'wrongMoves'>): PuzzleState {
+  return { ...state, mistakes: left.mistakes, hints: left.hints, revealed: left.revealed, wrongMoves: left.wrongMoves };
+}
+
 /** The move the solver is expected to play next, for hints and reveals. */
 export function expectedMove(state: PuzzleState): Move | null {
   if (state.puzzle.kind === 'tactic') return state.puzzle.solution[state.ply] ?? null;

@@ -284,6 +284,17 @@ export function DeskBoard(props: DeskBoardProps) {
     event.stopPropagation();
   };
 
+  // The choice of a piece can be left with Escape however it was opened.
+  const choosing = promoting !== null;
+  useEffect(() => {
+    if (!choosing) return undefined;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setPromotion(null);
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [choosing]);
+
   // ---------- a wrong answer ----------
 
   const shakes = useRef(props.shakeKey ?? 0);

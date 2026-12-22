@@ -3,14 +3,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiError } from '@/api/client';
 import type { AttemptRequest } from '@/api/types';
 
-import { flushAttempts, submitAttempt } from './attemptQueue';
+import { flushAttempts, submitAttempt, submitDrill } from './attemptQueue';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
-  return { ...actual, api: { postAttempt: jest.fn() } };
+  return { ...actual, api: { postAttempt: jest.fn(), postLessonProgress: jest.fn() } };
 });
 
 const postAttempt = api.postAttempt as jest.Mock;
+const postLessonProgress = api.postLessonProgress as jest.Mock;
 const KEY = 'chess-coach.pending-attempts.v1';
 
 function attempt(puzzleId: string): AttemptRequest {
@@ -42,6 +43,17 @@ describe('attempt queue', () => {
     postAttempt.mockResolvedValue({ ok: true });
     await flushAttempts();
     expect(await queued()).toEqual([]);
+  });
+
+  it('keeps a drill result the same way', async () => {
+    const drill = { lesson_id: 'lesson_1', line_id: 'main', mistakes: 1, completed: true as const };
+    postLessonProgress.mockRejectedValueOnce(new ApiError('unavailable', 'Down.', null)).mockResolvedValue({ ok: true });
+    await submitDrill(drill);
+    expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject([{ drill }]);
+    await flushAttempts();
+    expect(postLessonProgress).toHaveBeenLastCalledWith(drill);
+    expect(postAttempt).not.toHaveBeenCalled();
+    expect(JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]')).toEqual([]);
   });
 
   it('drops attempts the backend refuses for good, such as a set that no longer exists', async () => {

@@ -16,6 +16,7 @@ from chess_coach.words import numbered
 # level -> (Stockfish's Skill Level 0-20, search depth)
 LEVELS = {1: (0, 1), 2: (0, 3), 3: (2, 5), 4: (5, 6), 5: (8, 8), 6: (12, 10), 7: (16, 13), 8: (20, 16)}
 DEFAULT_LEVEL = 3
+REPLY_SECONDS = 5.0  # a slow computer answers a little weaker rather than late
 SCORE_DEPTH = 18  # as deep as the game review, so the two can be compared
 
 
@@ -48,7 +49,7 @@ def _result(b: chess.Board) -> str | None:
 
 def _reply(b: chess.Board, level: int) -> chess.Move:
     skill, depth = LEVELS[level]
-    return engine.play(b, chess.engine.Limit(depth=depth), {"Skill Level": skill})
+    return engine.play(b, chess.engine.Limit(depth=depth, time=REPLY_SECONDS), {"Skill Level": skill})
 
 
 def _view(sim: dict, b: chess.Board, reply: str | None = None) -> dict:

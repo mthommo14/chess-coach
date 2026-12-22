@@ -33,6 +33,13 @@ export function startHere(lesson: Lesson): LessonStart | null {
   return null;
 }
 
+/** The line to open on: the one to learn first, then the first not drilled yet, then the first. */
+export function openingLine(lesson: Lesson): LessonLine {
+  const start = startHere(lesson)?.line;
+  if (start && start.drills === 0) return start;
+  return lesson.lines.find((line) => line.drills === 0) ?? lesson.lines[0]!;
+}
+
 /** The next move after `ply` that has something written about it, or null when there is none. */
 export function firstNote(line: LessonLine, ply: number): number | null {
   const index = line.moves.findIndex((move, at) => at >= ply && move.note !== null);

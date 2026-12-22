@@ -10,6 +10,8 @@ export interface Route {
   readonly set?: string;
   readonly fen?: string;
   readonly lesson?: string;
+  /** A practice game against Stockfish that is under way. */
+  readonly sim?: string;
 }
 
 const VIEWS: ReadonlySet<string> = new Set<View>([
@@ -27,6 +29,7 @@ export function parseRoute(pathname: string, search: string): Route {
   const set = query.get('set') ?? undefined;
   const fen = query.get('fen') ?? undefined;
   const lesson = query.get('lesson') ?? undefined;
+  const sim = query.get('sim') ?? undefined;
   // A screen about one thing needs to know which one.
   if (view === 'review' && !game) return { view: 'games' };
   if (view === 'play' && !(game && ply) && !fen) return { view: 'games' };
@@ -39,6 +42,7 @@ export function parseRoute(pathname: string, search: string): Route {
     ...(set ? { set } : {}),
     ...(fen ? { fen } : {}),
     ...(lesson ? { lesson } : {}),
+    ...(sim ? { sim } : {}),
   };
 }
 
@@ -50,6 +54,7 @@ export function routeUrl(route: Route): string {
   if (route.set) query.set('set', route.set);
   if (route.fen) query.set('fen', route.fen);
   if (route.lesson) query.set('lesson', route.lesson);
+  if (route.sim) query.set('sim', route.sim);
   return `/?${query.toString()}`;
 }
 
