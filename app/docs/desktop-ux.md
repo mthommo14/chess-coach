@@ -1,18 +1,18 @@
-# Chess Coach on desktop
+# C2-D2 Chess Coach on desktop
 
 Keep the squares still while the question changes.
 The same knight on c3 should stay under the pointer as Alex moves from a review to a conversation or a rematch.
-The one strong visual cue is a copper pencil mark on a slate and parchment board.
-Carry that mark through the selected move, the graph cursor and the action that continues the lesson.
-Keep the rest quiet, with flat surfaces, plain lists and a small rook with a speech tail in the rail.
+The board is the largest and brightest thing on the screen, on a plain blue wall with one dock beside it.
+A move's colour and mark are the same on its square, in the coach's note, in the move list and on the graph.
+Keep the rest quiet: flat surfaces, plain lists, no borders where a gap does the job, and words rather than icons on buttons.
 
-Open [the offline study](desktop-mock.html) directly in a browser.
-Choose **Review game**, then **Play from here**, **Start playing**, c3 and d5 to see how one decision changes the result.
-Choose **Take back** and move the bishop from f7 to g8 to follow the recorded game.
-All names, results, clocks, samples, tool output and evaluations are illustrative.
-The mock uses embedded cburnett art and positions generated with chess.js, including legal destinations for each selectable piece.
-It demonstrates one full review, a scripted opponent, a three-puzzle set and a short simulated reply to a typed message.
-It does not run Stockfish, persist data, contact a service or implement the whole app.
+The app is called C2-D2 Chess Coach on the desktop and in the browser's title.
+Its mark is the two white pawns that start on c2 and d2, side by side, one solid and one cut out.
+`Brand.tsx` draws the mark and the name as paths, and `public/favicon.svg` is the same pair.
+
+[The offline study](desktop-mock.html) is an earlier drawing with an older look and other names for some things.
+It is kept for the flow from a review to a rematch: choose **Review game**, then **Play from here**, **Start playing**, c3 and d5.
+Its names, results, clocks and evaluations are illustrative, and it does not run Stockfish or save anything.
 The timing, focus, error and data rules below describe the build.
 
 ## What informed the design
@@ -64,88 +64,64 @@ On narrowing a desktop-only route show the existing workspace or set list, retai
 Desktop settings must never write the old divider.
 A browser window narrowed below 900 keeps the light or dark theme picked in Appearance.
 
-| Web width | Rail R | Padding P on each edge and between columns | Right dock D | Rail labels |
-| --- | ---: | ---: | ---: | --- |
-| 900 to 1099 | 68 | 14 | 336 | Icons with accessible names and tooltips; the games table drops Accuracy |
-| 1100 to 1199 | 76 | 16 | 384 | Icons with accessible names and tooltips |
-| 1200 to 1359 | 184 | 20 | 416 | Shown |
-| 1360 to 1679 | 200 | 24 | 448 | Shown |
-| 1680 and up | 224 | 32 | 552 | Shown |
+`geometry.ts` works out the sizes and hands them to `desktop.css` as `--rail`, `--bar`, `--dock`, `--pad` and `--strip`.
+The media queries in `desktop.css` change type and spacing at the same widths.
 
-Centre a workspace of width `W = min(1600, viewportWidth - R - 2P)` in the area right of the rail.
-Its height is `H = max(560, viewportHeight) - 2P`.
-Below 560 high allow vertical document scrolling.
-The stage has width `S = W - D - P`.
-Reserve 32 on its left for a 22-wide evaluation bar and 10 gap on every board screen, drawing it only in Review.
-The board has 56 above for context and 64 below for controls.
-For scale `s` from 0.70 through 1.00, use `cell = floor(min(S - 32, H - 120, 896) * s / 8)` and `B = 8 * cell`.
-Round the board origin to the nearest pixel after centring in the remaining stage.
-Board top is `P + (H - B - 120) / 2 + 56`.
+| Web width | Rail | Dock | Dock side inset | Row above and below the board | Least gap beside the board |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 900 to 1179 | Across the top, 56 high | 352 | 16 | 50 | 12 |
+| 1180 to 1359 | 144 wide | 396 | 18 | 54 | 16 |
+| 1360 to 1659 | 160 wide | 444 | 24 | 60 | 20 |
+| 1660 and up | 192 wide | 30% of the width, from 510 to 624 | 36 | 64 | 30 |
+
+The dock runs the full height at the right edge and the stage takes what is left, with no gap or border between them.
+Below 560 high the page scrolls.
+Keep 24 to the left of the board on every board screen for a 20-wide evaluation bar and a gap of 4, and draw the bar only in Review.
+For scale `s` from 0.70 through 1.00, use `cell = floor(min(stage - 2 * gap - 24, height - 2 * row) * s / 8)` and `B = 8 * cell`.
+Centre the board and its bar in the stage, on whole pixels.
 The board, clocks and bar never shrink to fit an answer or a long move list.
 
-| Viewport | Rail | Stage x and width | Board x, y and side | Cell | Review bar x | Dock x, y and size |
-| --- | ---: | --- | --- | ---: | ---: | --- |
-| 1280 × 720 | 184 | 204, 620 | 250, 76, 560 | 70 | 218 | 844, 20, 416 × 680 |
-| 1440 × 900 | 200 | 224, 720 | 256, 102, 688 | 86 | 224 | 968, 24, 448 × 852 |
-| 1920 × 1080 | 224 | 272, 1016 | 348, 88, 896 | 112 | 316 | 1320, 32, 552 × 1016 |
+| Viewport | Board x, y and side | Review bar x | Dock x and width | Dock heading | Graph y | Move list y |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| 960 × 700 | 44, 106, 544 | 20 | 608, 352 | 58 | 271 | 334 |
+| 1280 × 720 | 222, 56, 608 | 198 | 884, 396 | 58 | 215 | 278 |
+| 1440 × 900 | 206, 66, 768 | 182 | 996, 444 | 80 | 267 | 388 |
+| 1920 × 1080 | 304, 64, 952 | 280 | 1344, 576 | 80 | 275 | 428 |
 
-Use those bounds for Coach, Review, Solve, Play and Appearance at 100% board size.
-Rail rows are 44 high with 5 between, 12 side inset, a 90-high wordmark area and 20 icons.
-Keep the dock header 60 high, 18 side inset and a 1-pixel rule.
-At heights up to 780 use a 52 header, 16 side inset in Review, 8 section gaps and a 68 graph instead of 88.
-Keep actions in a fixed footer with a flexible scrolling middle.
-The move list takes the remaining space with at least 104 visible, then the middle scrolls if necessary.
+Use those bounds for Coach, Review, Solve, Lesson, Play and Appearance at 100% board size.
+Rail rows are 48 high, the page on screen has bold ink and two small squares at the edge, and across the top it is underlined instead.
+Up to 810 high the dock heading, graph, note and buttons take their shorter sizes.
+The note and the graph in Review have a fixed height at each size, so nothing under them moves from one move to the next.
+Keep actions in a fixed footer and let the middle scroll.
 Only the feed scrolls behind the composer.
-Allow ordinary vertical page scroll for lists, with rail and column names pinned.
-Centre list pages in `min(1280, viewportWidth - R - 2P)` with a 12 top inset, 64 title row and 24 gap before content.
-
-| Viewport | Games, Puzzles and Progress page x, y, width | List top | Puzzles columns with 24 gap | Progress columns with 42 or 72 gap |
-| --- | --- | ---: | --- | --- |
-| 1280 × 720 | 204, 32, 1056 | 120 | 619 / 413 | 608 / 406 |
-| 1440 × 900 | 224, 36, 1192 | 124 | 701 / 467 | 672 / 448 |
-| 1920 × 1080 | 432, 44, 1280 | 132 | 754 / 502 | 725 / 483 |
-
-Use a 3:2 split after subtracting the gap, rounding the left side first.
-Progress uses the wider gap from 1360.
-At widths just above the desktop breakpoint keep the same proportions and let long text wrap without horizontal page scroll.
+List pages scroll in the area right of the rail, up to 1420 wide with 40 at the sides, or 24 below 1360.
+Their heading is 112 high.
 
 ## Colour and type
 
-Add desktop palettes conforming to `ThemeColors` in `src/theme/tokens.ts`.
-Names sharing a row take the same value.
-Apply them through the desktop theme boundary only.
-The final two hex digits on eight-digit values are alpha.
+`palette.ts` holds the colours for both themes and gives each one to `desktop.css` as a CSS variable of the same name.
+It also fills the `ThemeColors` of `src/theme/tokens.ts` from them, so the chat and other shared parts follow the desktop's colours.
 
-| Keys | Light | Dark |
-| --- | --- | --- |
-| screen | #F2F3F5 | #14171C |
-| card, header, input, glassSurface, glassFallback, segmentSelected | #FFFFFF | #1D2128 |
-| cardAlt, groupedCard, subtle, secondary, userBubble, composerSurface, mdCodeBg, mdBlockquoteBg, segmentTrack | #EDF0F4 | #252A33 |
-| foreground, secondaryForeground, prominentAction, icon, headerForeground, mdBody, mdStrong, mdCodeText, userBubbleForeground | #1C2530 | #F2F4F7 |
-| foregroundSecondary, foregroundMuted, placeholder, iconMuted, iconSubtle, mdInlineCodeText, userBubbleForegroundMuted | #515E70 | #ABB5C3 |
-| border, borderSubtle, separator, headerBorder, mdHr | #D8DDE4 | #363D48 |
-| inputBorder, composerBorder, mdBlockquoteBorder | #768293 | #818D9E |
-| primary, primaryText, focus, mdLink, warningForeground, warningBorder | #914309 | #FFBF69 |
-| primaryForeground | #FFFFFF | #291B09 |
-| prominentActionForeground | #FFFFFF | #14171C |
-| subtleStrong, warning | #FCEBD8 | #403428 |
-| success | #D8F4EC | #163937 |
-| successForeground | #00665C | #81DFCB |
-| danger | #FFEAEC | #48272E |
-| dangerForeground, dangerBorder | #A22F38 | #FFA5A0 |
-| backdrop | #00000052 | #00000085 |
-| shadow | #182432 | #000000 |
-| composerShadowOpacity (number) | 0.09 | 0.33 |
-| boardLight, boardDark respectively | #F2E8D3, #6B879C | #F2E8D3, #6B879C |
-| boardCoordOnLight, boardCoordOnDark | #101820 | #101820 |
-| boardLastMove | #FFCC498F | #FFCC498F |
-| boardSelected | #FFCB67 | #FFCB67 |
-| boardMoveDot | #17232E | #17232E |
-| boardCheck | #B5283DBF | #B5283DBF |
-| boardHint, boardArrowNeutral | #9C3C09 | #9C3C09 |
-| boardArrowGood | #005A54 | #005A54 |
-| boardArrowBad | #99213D | #99213D |
-| boardHighlight | #F5A32480 | #F5A32480 |
+| Name | Used for | Light | Dark |
+| --- | --- | --- | --- |
+| wall | Around the board and under the rail | #CCDEEA | #173A55 |
+| panel | The dock and tables | #F8FBFD | #112B40 |
+| ink | Text | #102739 | #F3F7FA |
+| muted | Secondary text | #375368 | #B9CAD8 |
+| action | Links, focus and the selected choice | #185587 | #A7D5FF |
+| main, inverse | The main button and its label | #101D2A, #FFFCF1 | #FFFCF1, #101D2A |
+| note | Behind the coach's words | #C4DCEA | #244964 |
+| wash | A quiet control | #E1EDF6 | #203F58 |
+| current | The current move | #D6E2EB | #28445D |
+| field | The edge of a control | #607A8F | #819DB4 |
+| line | A divider or an empty track | #C2D6E3 | #38566D |
+| on | The symbol on a grade's disc | #FFFFFF | #102739 |
+| good-wash, bad-wash, warn-wash | Behind a message | #DDE9E7, #F0E5EB, #EBEBE4 | #254A52, #3C3F54, #3A4949 |
+
+What is drawn on the board has the same colours in both themes, because the squares do.
+The pieces are ivory #FFFCF1 and ebony #101D2A.
+The last move is tinted with #75C0FF when it has no grade and with its grade's colour when it has one.
+The selected square is #B7DAFA, and arrows are #104E79, #146543 for a good move and #A72246 for a bad one.
 
 ### Measured contrast
 
@@ -155,68 +131,79 @@ These are calculated opaque ratios rounded to two decimals.
 
 | Pair | Light | Dark |
 | --- | ---: | ---: |
-| Foreground on screen | 13.94:1 | 16.30:1 |
-| Foreground on card | 15.48:1 | 14.66:1 |
-| Muted on card | 6.59:1 | 7.79:1 |
-| Placeholder on composer | 5.77:1 | 6.95:1 |
-| Primary foreground on primary | 6.97:1 | 10.29:1 |
-| Primary text on selected rail background | 5.98:1 | 7.42:1 |
-| Focus against card | 6.97:1 | 9.93:1 |
-| Input border against composer | 3.41:1 | 4.28:1 |
-| Success text on success | 5.92:1 | 7.97:1 |
-| Danger text on danger | 6.08:1 | 6.94:1 |
+| Ink on wall | 11.09:1 | 11.00:1 |
+| Ink on panel | 14.74:1 | 13.51:1 |
+| Ink on note | 10.77:1 | 8.81:1 |
+| Muted on wall | 5.85:1 | 7.05:1 |
+| Muted on panel | 7.77:1 | 8.66:1 |
+| Action on wall | 5.66:1 | 7.67:1 |
+| Action on panel | 7.52:1 | 9.43:1 |
+| Inverse on main | 16.61:1 | 16.61:1 |
+| Field on wall | 3.25:1 | 4.18:1 |
+| Field on panel | 4.32:1 | 5.14:1 |
+| Mistake on note | 4.94:1 | 5.21:1 |
+| Blunder on note | 4.99:1 | 4.72:1 |
 
-Decorative hairlines separate groups only.
-Use inputBorder for boundaries required to recognise a control.
+Use field for boundaries required to recognise a control, and line only where nobody needs to see it.
 Use the two-colour ring specified below for overlays on unpredictable squares.
 
 ### Board presets
 
-| Name | Light | Dark | Square pair | #101820 on dark |
+| Name | Light | Dark | Square pair | #08131E on dark |
 | --- | --- | --- | ---: | ---: |
-| Harbour | #F2E8D3 | #6B879C | 3.10:1 | 4.75:1 |
-| Clay | #F9E2CD | #AD745E | 3.09:1 | 4.63:1 |
-| Heather | #EEE6F5 | #8E7CA7 | 3.09:1 | 4.76:1 |
-| Forest | #E4EFDF | #658F84 | 3.05:1 | 4.96:1 |
-| Coffee | #F5E7D6 | #A07E66 | 3.05:1 | 4.83:1 |
-| Graphite | #E5E8EA | #7E8490 | 3.05:1 | 4.76:1 |
+| Harbour | #F2E8D3 | #6B879C | 3.10:1 | 4.96:1 |
+| Clay | #F9E2CD | #AD745E | 3.09:1 | 4.84:1 |
+| Heather | #EEE6F5 | #8E7CA7 | 3.09:1 | 4.98:1 |
+| Forest | #E4EFDF | #658F84 | 3.05:1 | 5.18:1 |
+| Coffee | #F5E7D6 | #A07E66 | 3.05:1 | 5.05:1 |
+| Graphite | #E5E8EA | #7E8490 | 3.05:1 | 4.98:1 |
 
 Use the same board in either app theme.
-For custom colours and highlighted cells pick the higher contrast of black and white against the composited fill.
-Add a 1-pixel contrasting outline to piece silhouettes where the black edge disappears.
+For custom colours the coordinates take whichever of near-black and white reads better on the square.
+A coordinate on a tinted square gets a small patch of the square's own colour behind it.
 Warn below 3:1 between squares with “These squares look alike” and offer “Use Harbour”.
 Allow the choice and keep the warning visible.
 
-### Scale
+### Type and shapes
 
-Reuse system fonts, tabular figures for clocks and scores and the existing `TYPE` roles.
-Use 11/14 micro for small coordinates, 12/16 caption for move quality, 13/17 label for timestamps and metadata, 14/19 footnote for lists and controls, 16/23 body for chat, 18/23 headline for dock titles, 21/28 title for outcomes and 26/32 largeTitle for list pages.
-Reserve 30/36 display for a set result with a denominator.
-Use 400 for prose, 500 for secondary labels, 600 for actions and 700 for headings.
+Source Serif 4 is for titles and Source Sans 3 for everything else, both served from `public/fonts/`.
+Use tabular figures everywhere.
+Titles are 26/32 at weight 650, with 40/46 for a list page and for the result of a set.
+Body text and moves are 18/24, buttons and smaller text 16/22, and details 14/19.
+In narrow windows moves and footer buttons go down to 16 and 14.
+Use 450 for prose, 600 to 650 for labels and moves and 700 for the main button.
 Use system monospace only for technical notation such as FEN.
-Use 4, 8, 12, 16, 20, 24 and 32 spacing outside chat and the existing 3.5 unit inside chat.
-Radii are 4 for colour keys, 6 for tags and the evaluation bar, 7 for the board, 9 for controls, 16 for the dock and snapshots, 20 for questions and set cards and 27 for the composer.
-Use a single 1-pixel border around the dock.
-Give only the board and floating composer shadows of 0 4 16 and 0 6 14 respectively.
+The board, the dock, tables and step tiles have square corners.
+Controls have a radius of 5, and the coach's note has 14 on three corners with the fourth pointing at the mark.
+Nothing has a shadow except the piece being dragged and what floats over the page.
+
+### Pieces, grades and icons
+
+There are two sets of pieces: Flat, drawn for this app and the default, and Classic, the set the phone uses.
+Appearance has the choice, and it applies to every board, the taken pieces and the snapshots in the chat.
+`npm run pieces` turns the SVG files of both into modules.
+`GradeMark.tsx` draws the eight grades as a disc with a symbol, so none depends on colour alone.
+The icons in `ui.tsx` are only for the board's controls, closing and a chosen swatch, and are drawn in one weight.
+Buttons with a label have no icon.
 
 ## Board drawing and motion
 
 Use the existing `Board`, piece tracking and orientation helpers for every position.
 The following changes are desktop props with the current defaults everywhere else.
 Let C equal one cell and place each cell at integer multiples of C from the board origin.
-Centre cburnett glyphs in a square of side `round(0.94C)`.
-Clip only at the four outside corners.
+Centre the pieces in a square of side `round(0.92C)`.
 Use this paint order from back to front.
 
 1. Draw the 64 opaque squares, with a1 dark and the player's colour at the bottom by default.
 2. Tint the last move's origin and destination, then event highlights, then the selected square.
+   Mark the origin with a small dark square at its centre and the destination with a 2-pixel dark edge.
 3. Draw a radial check mark behind the king from boardCheck at the centre to transparent at 0.5C and add the word “Check” beside the turn.
-4. Paint coordinates at 700 weight, `clamp(11, round(B/55), 15)` pixels and equal line height.
+4. Paint coordinates at 700 weight, 14 pixels.
    Put ranks 3 from the left and top, files 3 from the bottom and right, on the outside row and column only.
    Reverse both on flip and hide both on still snapshots.
 5. Draw the pieces, then a hint ring of radius 0.43C with a stroke of max(2, 0.08C).
-6. Show legal empty destinations as centred dots of diameter 0.26C and captures as rings of radius 0.425C with stroke max(3, round(0.055C)).
-   Add a 1-pixel white keyline and keep the piece inside a capture legible.
+6. Show legal empty destinations as centred dots of diameter 0.19C and captures as rings of radius 0.425C with stroke max(3, round(0.055C)).
+   Add a 2-pixel ivory edge and keep the piece inside a capture legible.
    Include castling, en passant and all promotions from the same legal move generator as input.
 7. Draw event arrows above pieces, ignoring pointer events, only on the event's starting ply.
    For straight moves, start at centre, stop 0.12C short of the target centre, use a round 0.17C shaft and a triangle 0.42C long and 0.60C wide.
@@ -224,7 +211,7 @@ Use this paint order from back to front.
    Paint a 1-pixel white edge under each arrow and give a text equivalent such as “Knight from c3 to d5”.
    Draw only validated event arrows and never give away an answer on a fresh puzzle.
 8. Put keyboard focus and the drop target above these marks, then the floating piece, then promotion.
-   For focus use a 3-pixel #182634 inset outline 4 pixels inside the square edged in white.
+   For focus use a 3-pixel ebony outline inside the square, edged in ivory.
    Show a dashed inset on a legal drop target and a solid one on selection.
    The promotion dialog covers the board with backdrop and a centred card of radius 16, padding 8 and gaps 4.
    Offer queen, knight, rook and bishop in that order, each `floor(min(1.25C, (B - 48)/4))` square with a 90% glyph.
@@ -245,7 +232,7 @@ Never animate layout widths or glyph sizes while a move is in flight.
 | Last move | Crossfade both tints over 110 ms from move start, clearing stale hints and arrows immediately |
 | Check or wrong answer | Fade in check over 100 ms, or move the board 3 pixels left, 3 right and back over three 55 ms quadratic ease-in-out steps with visible text |
 | Flip or non-adjacent seek | Reproject the position immediately without spinning the board or flying pieces across unrelated positions |
-| Evaluation | Interpolate bar fill over 180 ms and graph cursor over 120 ms, with text changing immediately and the trace fixed |
+| Evaluation | Interpolate bar fill over 160 ms, with the text and the graph cursor changing immediately and the trace fixed |
 | Continuous scrubbing | Follow the nearest ply once per frame without easing, cancelling old tweens and ignoring stale responses |
 | Dock change | Keep board, dock bounds, header and footer slots, fade only the new contents in over 140 ms with no horizontal slide |
 | Buttons and menus | Hover fill in 120 ms, immediate press and focus, promotion opacity in 150 ms |
@@ -272,11 +259,11 @@ Format stored UTC times in Perth time and include the full date and AWST in acce
 
 | Component | Rest, hover and activation | Focus and disabled | Pending, empty and failure |
 | --- | --- | --- | --- |
-| Rail, navigation and back links | Muted icon and label, groupedCard hover, subtleStrong plus primaryText and bold current label | Focus ring, current page announced, icon-only tooltip on focus or after 400 ms | Rail stays usable, profile reserves two lines, show “You” offline |
-| Button, icon and text link | 36 minimum height, 40 board target, 44 for touch, fill on hover, underline text links, inset primary outline on press | Shared ring, disabled at 46% opacity, no hover or event, visible reason alongside | Keep width and label, add spinner in icon slot, re-enable on failure and show Retry nearby |
+| Rail, navigation and back links | Muted label, light fill on hover, bold ink with two small squares or an underline on the current page | Focus ring, current page announced | Rail stays usable, profile reserves two lines, show “You” offline |
+| Button, icon and text link | `primary` 52 high and filled, `secondary` 46 with an edge, `plain` words only, `link` in the action colour, fill on hover | Shared ring, disabled at 60% opacity, no hover or event, visible reason alongside | Keep width and label, add a spinner, re-enable on failure and show Retry nearby |
 | Filter, segmented control and radio | 3 track padding, 32 option, card fill and bold selected option, hover border | Arrow keys select within group, expose selected value, skip unavailable options | Keep selection during refresh, retain options after failure |
-| List row, move, moment and snapshot | Subtle fill or inputBorder on hover, one primary action per row, selected move has accent wash and current marker | Focus the action, allow keyboard activation and expose full truncated text | Keep height for loading rows, preserve useful stale rows on failure and show an inline notice |
-| Text, select and colour fields | 1-pixel inputBorder, stronger on hover, persistent label, 12 side inset | Ring on field, read-only text selectable, announce invalid reason | Preserve entered value on error, disable only actions depending on invalid input |
+| List row, move, moment and snapshot | Subtle fill or a field edge on hover, one primary action per row, selected move has accent wash and current marker | Focus the action, allow keyboard activation and expose full truncated text | Keep height for loading rows, preserve useful stale rows on failure and show an inline notice |
+| Text, select and colour fields | 1-pixel field edge, stronger on hover, persistent label, 12 side inset | Ring on field, read-only text selectable, announce invalid reason | Preserve entered value on error, disable only actions depending on invalid input |
 | Switch, swatch and slider | 42 × 24 switch inside 44 target, moving thumb, 2-pixel selected swatch edge, labelled percentage | Space toggles, arrow keys move slider, group announces selection | Show defaults if no saved choice, keep current preview on a save failure |
 | Board and toolbar | Use board rules above and existing tap or drag, inactive cursor on review | One tab stop, disable impossible stepping, moves and reset independently | Blank grid at final size until ready, “Position unavailable” with “Try again” on invalid input |
 | Graph, bar, clock and meter | Hover graph for the exact ply, dashed guide and score, click to select, other values read-only | Focus graph as slider, report value as text, skip unavailable points | Reserve dimensions, “No evaluation” or “Clock unavailable” for missing data, no fabricated zero |
@@ -358,14 +345,15 @@ Use “Clock unavailable” when the record cannot support the calculation.
 
 Use White's perspective for both “Evaluation · White” and the graph, with signed pawns to two decimals or “+M{n}” and “-M{n}” for known mate distances.
 Show “White mates” or “Black mates” if the distance is unknown.
-For the bar use #FAF9F4 against #252B36 with white height `clamp(6, 50 + 5 * pawns, 94)%`, using the respective limit for mate.
+For the bar use ivory against ebony with white height `clamp(6, 50 + 5 * pawns, 94)%`, using the respective limit for mate.
 White is at the bottom unless the board is flipped.
-Keep score text upright inside the longer segment and repeat the exact value over the graph.
+Keep the score upright inside the longer segment, with one decimal below ten pawns and none above, and repeat the exact value in the coach's note.
 Plot x as ply divided by total plies and y as `50% - 39.77% * clamp(-10, pawns, 10) / 10`.
-Reserve extrema for mates, indicate clipping in the tooltip and keep gaps for unknown evaluations.
-Use a dashed zero line, 2-pixel trace, 18% area fill, 2-pixel cursor and 10-pixel dot with a 2-pixel card edge.
-Use “Start”, middle move number and final move number on the axis.
-Link every point to its notation entry.
+Reserve extrema for mates and keep gaps for unknown evaluations.
+Fill White's share of the graph in ivory on ebony, with a dashed line at zero.
+Put a dot at each brilliant move, inaccuracy, mistake and blunder, and a larger one with an upright line at the move on the board.
+Use “Start”, middle move number and final move number on the axis where the graph is tall enough.
+Hovering the graph shows the move and score at that point without changing the board.
 
 Use “Key moments” for up to three decisions ranked by player loss, breaking ties by earliest ply and displaying in time order.
 Pair a mistake with its preceding position so the player can try it again.
@@ -376,14 +364,16 @@ Show SAN on the left and both symbol and word on the right.
 Keep selected SAN in view and centre only when stepping outside the visible rows.
 Treat all labels as engine data under the house rules.
 
-| Label | Symbol | Mover's expected points lost | Tone |
-| --- | --- | --- | --- |
-| Best | ★ | Engine move, checked first | successForeground |
-| Excellent | ! | Below 0.02 | successForeground |
-| Good | ✓ | 0.02 to below 0.05 | foregroundSecondary |
-| Inaccuracy | ?! | 0.05 to below 0.10 | warningForeground |
-| Mistake | ? | 0.10 to below 0.20 | dangerForeground |
-| Blunder | ?? | 0.20 or more | dangerForeground |
+| Label | Symbol | Mover's expected points lost | Light | Dark |
+| --- | --- | --- | --- | --- |
+| Brilliant | !! | See “The review, move by move” | #00657A | #68DAF0 |
+| Best | Two ticks | Engine move, checked first | #146543 | #81D9A3 |
+| Excellent | ! | Below 0.02 | #24675B | #8CCFBD |
+| Good | ✓ | 0.02 to below 0.05 | #425D61 | #BCCFCC |
+| Book | An open book | An opening the book knows | #5E537C | #CDBDF6 |
+| Inaccuracy | ?! | 0.05 to below 0.10 | #795800 | #F3D474 |
+| Mistake | ? | 0.10 to below 0.20 | #9D3715 | #FFAC8C |
+| Blunder | ?? | 0.20 or more | #A72246 | #FF99B1 |
 
 Keep “Ask the coach about this” full width, with “Play from here” and “Practise this” below.
 Ask opens Coach with an editable “What should I look for after {move}?” or “What should I look for at the start?”.
@@ -418,18 +408,22 @@ Protect an existing draft as in Review and leave a running turn alone.
 Use the returned set title and actual count from the puzzle_set event.
 If no set arrives, retain the explanation and offer “Change request” back to the form.
 
-Solve uses the same sized board with set title, “{current} of {total}” and “All sets”.
-Keep “{done} of {total} done”, the progress track, side to move, existing `puzzlePrompt` and source in the dock.
-Use “Watch the last move.” during the lead-in and “Your move.” when ready.
+Solve uses the same sized board, with the puzzle's source and rating above it.
+The dock shows the set's title, “{current} of {total}”, “All sets” or “Back to the review”, and a numbered tile for each puzzle.
+A tile is underlined once its puzzle is done and coloured by how it went, and a done puzzle can be opened again.
+Below them are a king of the side to move, the existing `puzzlePrompt` and the coach's note.
+The note says “Watch the last move” during the lead-in and “After {move}” when it is the player's turn.
 “Hint” marks the source and announces its square, “Solution” plays the verified line and “Skip” records a skip.
 Keep the phase rules from `PuzzleTools`.
 Return wrong tries immediately and retain the current feedback and attempt history.
+After a wrong try the note says “Try again” and names the move, and “Why not {move}?” sends that question to the coach.
+“Ask the coach” opens the chat without sending anything.
 Alternate tactic replies through the existing state machine and accept its mating alternatives.
 For safe moves use the provided acceptable list.
 Never display the played move, explanation, solution, evaluation or theme hint early.
-On completion use “Solved first try”, “Solved”, “Failed” or “Skipped” with counts, explanation and “Next puzzle” or “See summary”.
-Keep “Play out {move}”, “Back to the position” and “Ask the coach” when applicable.
-The summary splits first try, with help, failed, skipped and earlier attempts and offers “Tell the coach” and “Play the set again”.
+On completion use “Solved first try”, “Solved”, “Not solved” or “Skipped” with counts, explanation and “Next puzzle” or “See how you did”.
+Keep “See what {move} runs into”, “Back to the position” and “Ask the coach” when applicable.
+The summary splits first try, with help, failed, skipped and earlier attempts and offers “Tell the coach” and “Play it again”.
 Reuse the queue for failed attempt posts.
 Show “Loading set…”, “Couldn’t load this set” with “Try again”, or “This set is no longer available” with “All sets”.
 Keep result and progress on reload and restart a half-solved position as today.
@@ -504,8 +498,7 @@ Use the eight by eight board for context even when only the theme changes.
 Use a 36-high, two-row checker sample per preset, a persistent name and a 2-pixel selected edge plus check.
 Keep custom colours as six-digit hex with visible values.
 Invalid text keeps the last valid preview and shows “Enter six hex digits” under the field.
-Show “Pieces” with static text “cburnett”.
-Introduce a picker only when a second local licensed set is available.
+Show “Pieces” with “Flat” and “Classic”.
 
 Use system theme until the first explicit choice, Harbour, all three switches on and 100% size by default.
 Theme in the rail and in this panel writes the same choice.
@@ -538,6 +531,8 @@ Use a minimum 32 × 32 pointer target and 44 × 44 for touch, including invisibl
 | Composer | Enter, Shift+Enter | Send when available, or add a line |
 | Board navigation outside the square grid | Left, Right | Previous or next legal history ply |
 | Review or graph | Home, End | First or final position |
+| Review while a line is shown | Left, Right, Home, End, Escape | Step through the line, or leave it |
+| Review during another try | Escape | Back to the move that was played |
 | Review graph | Left, Right | Move one ply and announce move, score and label |
 | Focused board grid | Arrow keys | Move focus by one visible cell without wrapping, respecting orientation |
 | Focused board grid | Enter or Space | Select source, choose destination or deselect source |
@@ -602,22 +597,27 @@ The working app follows this design, with these differences.
 - Puzzles can be made directly by theme, rating and number, without asking the coach.
 - Review was rebuilt around one move at a time, see below.
 - Play and Review show the captured pieces.
-- The desktop layout starts at 900 pixels instead of 1280, with a narrower rail and dock below 1100.
-- After an outside critique: a finished puzzle shows its result in place of the prompt, sparse docks sit at the height of the board's middle, and the evaluation of a hovered move floats under the graph while the header keeps the move on the board.
+- The desktop layout starts at 900 pixels instead of 1280, with the rail across the top below 1180.
+- After an outside critique: a finished puzzle shows its result in place of the prompt, and the evaluation of a hovered move floats under the graph while the header keeps the move on the board.
 - A lesson opens on the line with the move the player has left out in two or more games, and its first button steps to the next note.
 - A step of the coach's that failed on the way shows only when the list of steps is opened.
 
 ### The review, move by move
 
 The owner asked for the flow of a phone game review: one coach, one sentence about the move on the board, one large **Next**.
-The colours, the marks and the coach's face are this project's own.
+The colours, the marks and the pieces are this project's own.
 
 - The review opens on a report: accuracy and the count of each kind of move for both sides.
 - The board shows the position after the move, with the mark of the move on the corner of its square.
 - The coach's bubble names the move, its mark and its score, then says one sentence worked out by fixed rules in `engine/src/chess_coach/commentary.py`.
 - **Next** goes to the next move worth stopping at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, and the last move.
-- The arrows, the move list and the graph still reach every move, and the quiet moves have a mark without a coloured disc.
+- The arrows, the move list and the graph still reach every move, and only the moves worth a look have a mark in the list.
 - **Show** plays out what Stockfish expects next, and **Best** plays out its better line from before the move.
+  The line is written in the note with the move on the board underlined, and the arrow keys and buttons step through it.
 - The bubble says what kind of move was better and never names it: the player sees it only by pressing **Best**.
-- **Retry** opens the puzzle of that mistake, or a game from before it when there is no puzzle, and **Play on** starts from the board.
+- **Retry** puts the position from before the move on the board, and Stockfish judges the move the player tries there.
+  The note then names the new move with its own grade, and the player can try again, see the best move or go back.
+- **Play on** starts a game against Stockfish from the board.
+- After the last move the main button opens the puzzles made from the game's mistakes, or goes back to the games when there are none.
+- A game that is not analysed yet shows its players and the start position, with one button that starts the analysis.
 - A brilliant move leaves at least two pawns' worth to be taken, costs less than 0.02 expected points, and is neither a capture nor played in a game already won.
