@@ -1,24 +1,27 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import type { GameReview, ReviewMove, TriedMove } from '@/api/types';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
 import { useAsk } from './ask';
+import { useCommands } from './commands';
 import { DeskBoard } from './DeskBoard';
 import { EvalBar, EvalGraph } from './EvalGraph';
 import { focusBoard } from './focus';
 import { baseSeconds, clocksAt, howText, OUTCOME, plyName, resultText, scoreText, secondsText, timeControlText } from './format';
 import { GradeMark } from './GradeMark';
 import { startJob, useJobs, isGoing } from './jobs';
+import { Icon } from './Icon';
 import { material } from './material';
-import { Player } from './Player';
+import { GameMoves } from './MoveTable';
+import { Clock, Player } from './Player';
 import { reload, useResource } from './resource';
-import { canRetry, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START, type Grade } from './reviewModel';
+import { canRetry, costlyMoves, gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START, type Grade } from './reviewModel';
 import { navigate } from './route';
 import { showToast } from './toast';
 import { trainOn } from './training';
-import { Blank, Btn, CoachNote, DockHead, Foot, IconBtn, Meter, Skeleton, Turn, useDesk, Workspace } from './ui';
+import { Bits, Blank, Btn, Busy, DockHead, Foot, IconBtn, Meter, Moves, Say, Skeleton, Stone, Turn, useDesk, Workspace } from './ui';
 
 export function ReviewScreen({ game, ply }: { readonly game: string; readonly ply: number | undefined }) {
   const key = `game:${game}`;
@@ -30,27 +33,34 @@ export function ReviewScreen({ game, ply }: { readonly game: string; readonly pl
         <AllGames />
       </DockHead>
       {error ? (
-        <div className="dock-body">
+        <div className="panel">
           <Blank
             alert
             title="Review unavailable"
             detail={missing ? 'This game is not among your downloaded games. If you have just played it, check for new games first.' : error}
             action={
               missing ? (
-                <Btn look="primary" onClick={() => navigate({ view: 'games' })}>All games</Btn>
+                <Btn look="primary" icon="arrow-left" onClick={() => navigate({ view: 'games' })}>All games</Btn>
               ) : (
-                <Btn look="primary" onClick={() => reload(key)}>Try again</Btn>
+                <Btn look="primary" icon="rotate-ccw" onClick={() => reload(key)}>Try again</Btn>
               )
             }
           />
         </div>
       ) : (
-        <div className="review">
+        <>
           {/* The same boxes the review fills, so nothing moves when it arrives. */}
-          <CoachNote title="Loading the game">{null}</CoachNote>
-          <div className="graph-group graph-waiting" />
-          <Skeleton lines={5} width="90%" />
-        </div>
+          <div className="note" role="status" aria-label="Loading the game">
+            <Skeleton lines={3} width="80%" />
+          </div>
+          <div className="chart">
+            <Skeleton lines={1} width="40%" />
+            <div className="plot" />
+          </div>
+          <div className="report">
+            <Skeleton lines={5} width="90%" />
+          </div>
+        </>
       )}
     </Workspace>
   );
@@ -58,7 +68,7 @@ export function ReviewScreen({ game, ply }: { readonly game: string; readonly pl
 
 function AllGames() {
   return (
-    <Btn look="link" onClick={() => navigate({ view: 'games' })}>
+    <Btn icon="arrow-left" onClick={() => navigate({ view: 'games' })}>
       All games
     </Btn>
   );
@@ -90,13 +100,15 @@ function NotAnalysed({ review }: { readonly review: GameReview }) {
       <DockHead title="Game review">
         <AllGames />
       </DockHead>
-      <div className="dock-body">
+      <div className="report">
         <Facts review={review} />
+      </div>
+      <div className="panel">
         {job && going ? (
           <Blank
             title="Analysing your game"
             detail={job.step ?? 'Waiting to start'}
-            action={job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} moves`} /> : <span className="meter meter-busy" />}
+            action={job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} moves`} /> : <Busy />}
           />
         ) : (
           <Blank
@@ -104,7 +116,7 @@ function NotAnalysed({ review }: { readonly review: GameReview }) {
             title={job ? 'The analysis did not finish' : 'Not analysed yet'}
             detail={job ? job.error : 'Stockfish looks at every move first. A game takes about three minutes.'}
             action={
-              <Btn look="primary" onClick={() => void startJob({ kind: 'game', game: review.id }, review.opponent)}>
+              <Btn look="primary" icon={job ? 'rotate-ccw' : 'crosshair'} onClick={() => void startJob({ kind: 'game', game: review.id }, review.opponent)}>
                 {job ? 'Try again' : 'Analyse this game'}
               </Btn>
             }
@@ -174,17 +186,12 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
     setPlaying(null);
     setTrying({ ply, sent: null, tried: null });
   };
-  const escape = () => {
-    if (line) setPlaying(null);
-    else setTrying(null);
-  };
   // The step keys and buttons walk through the line while one is on the board, and through the game otherwise.
   const [shown, last] = line ? [line.at, steps.length] : [ply, total];
   const step = (to: number) => {
     if (line) setPlaying({ ...line, at: Math.max(0, Math.min(last, to)), auto: false });
     else seek(to);
   };
-  useKeys(shown, last, step, escape);
   const send = (uci: string) => {
     if (!again || again.sent) return;
     const mine = { ply, sent: uci, tried: null };
@@ -217,14 +224,35 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
   const clocks = clocksAt(review.moves, ply, baseSeconds(review.time_control));
   const taken = material(shownFen);
   const both = players(review);
-  const side = (color: 'white' | 'black') => <Player {...both[color]} color={color} clock={clocks[color]} taken={taken[color]} />;
+  const side = (color: 'white' | 'black') => <Player {...both[color]} color={color} taken={taken[color]} />;
+  const clock = (color: 'white' | 'black') => <Clock color={color} seconds={clocks[color]} />;
+  const top = OTHER[orientation];
   // Stockfish's own line keeps the score it started from.
   const cp = before ? (review.moves[ply - 2]?.eval_cp ?? null) : (said?.eval_cp ?? null);
 
+  const flip = () => setTurned(!turned);
+  useCommands([
+    { name: 'Back one move', icon: 'chevron-left', key: '←', run: () => step(shown - 1) },
+    { name: 'Forward one move', icon: 'chevron-right', key: '→', run: () => step(shown + 1) },
+    { name: 'To the start', icon: 'skip-back', key: 'Home', run: () => step(0) },
+    { name: 'To the end', icon: 'skip-forward', key: 'End', run: () => step(last) },
+    { name: 'Back to the review', icon: 'arrow-left', key: 'Esc', run: () => (line ? setPlaying(null) : setTrying(null)), off: !line && !again },
+    { name: 'Flip the board', icon: 'arrow-down-up', key: 'F', run: flip },
+  ]);
+
+  const note = <Note review={review} move={move} trying={again} line={line} steps={steps.map((one) => one.move.san)} cp={cp} onStep={step} />;
+  const graph = (
+    <EvalGraph moves={review.moves} ply={ply} grade={move ? gradeOf(move) : null} spent={move?.spent_s ?? null} costly={costlyMoves(review.moves)} onSeek={seek} />
+  );
   return (
     <Workspace
       dockLabel="Game review"
-      above={side(OTHER[orientation])}
+      above={
+        <>
+          {side(top)}
+          {clock(top)}
+        </>
+      }
       bar={<EvalBar cp={cp} flipped={orientation === 'black'} />}
       board={
         <DeskBoard
@@ -238,25 +266,38 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
         />
       }
       below={
-        <>
+        <div className="strip strip-three grow">
           {side(orientation)}
-          <div className="controls">
-            <IconBtn icon="start" label={line ? 'Start of the line' : 'Start of the game'} disabled={shown === 0} onClick={() => step(0)} />
-            <IconBtn icon="back" label="Back one move" disabled={shown === 0} onClick={() => step(shown - 1)} />
-            <IconBtn icon="forward" label="Forward one move" disabled={shown === last} onClick={() => step(shown + 1)} />
-            <IconBtn icon="flip" label="Flip the board" onClick={() => setTurned(!turned)} />
+          <div className="tools">
+            <IconBtn icon="skip-back" label={line ? 'Start of the line' : 'Start of the game'} hotkey="Home" disabled={shown === 0} onClick={() => step(0)} />
+            <IconBtn icon="chevron-left" label="Back one move" hotkey="←" disabled={shown === 0} onClick={() => step(shown - 1)} />
+            <IconBtn icon="chevron-right" label="Forward one move" hotkey="→" disabled={shown === last} onClick={() => step(shown + 1)} />
+            <IconBtn icon="arrow-down-up" label="Flip the board" hotkey="F" onClick={flip} />
           </div>
-        </>
+          {clock(orientation)}
+        </div>
       }
     >
       <DockHead title="Game review">
         <AllGames />
       </DockHead>
-      <div className="review">
-        <Coach review={review} move={move} trying={again} line={line} steps={steps.map((one) => one.move.san)} cp={cp} />
-        <EvalGraph review={review} ply={ply} onSeek={seek} />
-        {ply === 0 ? <Report review={review} /> : <Moves moves={review.moves} ply={ply} onSeek={seek} />}
-      </div>
+      {ply === 0 ? (
+        <div className="scroll">
+          <div className="note summary">{note}</div>
+          {graph}
+          <Report review={review} />
+        </div>
+      ) : (
+        <>
+          <div className="note">{note}</div>
+          {graph}
+          <GameMoves
+            moves={review.moves.map((one) => ({ ply: one.ply, san: one.san, grade: gradeOf(one), marked: isMarked(one), spent: one.spent_s === null ? null : secondsText(one.spent_s) }))}
+            ply={ply}
+            onSeek={seek}
+          />
+        </>
+      )}
       <Actions
         review={review}
         ply={ply}
@@ -278,21 +319,22 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
 
 const squares = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 
-/** The coach's word on the move on the board, in the same place for every move. */
-function Coach(props: {
+/** What is said about the move on the board, in the same place for every move. */
+function Note(props: {
   readonly review: GameReview;
   readonly move: ReviewMove | null;
   readonly trying: Trying | null;
   readonly line: Playing | null;
   readonly steps: readonly string[];
   readonly cp: number | null;
+  readonly onStep: (at: number) => void;
 }) {
   const { review, move, line, trying } = props;
   if (!move) {
     return (
-      <CoachNote title={`${OUTCOME[review.outcome]} ${howText(review.how)}`} score={props.cp === null ? null : scoreText(props.cp)}>
-        <p>{review.verdict}</p>
-      </CoachNote>
+      <Say title={`${OUTCOME[review.outcome]} ${howText(review.how)}`} score={props.cp === null ? null : scoreText(props.cp)}>
+        <p><Moves>{review.verdict}</Moves></p>
+      </Say>
     );
   }
   // Without a score: the note has none for the positions of a line.
@@ -300,46 +342,46 @@ function Coach(props: {
     const best = line.kind === 'best';
     const first = best ? move.ply : move.ply + 1;
     return (
-      <CoachNote title={best ? `${props.steps[0] ?? ''} was best` : 'What comes next'} grade={best ? 'best' : null}>
-        <p className="note-line">
+      <Say title={best ? `${props.steps[0] ?? ''} was best` : 'What comes next'} grade={best ? 'best' : null}>
+        <p className="line-text">
           {props.steps.map((san, index) => {
             const ply = first + index;
             return (
-              <Fragment key={index}>
-                <span className={index + 1 === line.at ? 'note-now' : ''}>{ply % 2 === 1 || index === 0 ? plyName(ply, san) : san}</span>{' '}
-              </Fragment>
+              <button key={index} type="button" className="san" aria-current={index + 1 === line.at ? 'step' : undefined} onClick={() => props.onStep(index + 1)}>
+                {ply % 2 === 1 || index === 0 ? plyName(ply, san) : san}
+              </button>
             );
           })}
         </p>
-        {best && move.best_comment ? <p>{move.best_comment}</p> : null}
-      </CoachNote>
+        {best && move.best_comment ? <p><Moves>{move.best_comment}</Moves></p> : null}
+      </Say>
     );
   }
   if (trying && !trying.tried) {
     return trying.sent ? (
-      <CoachNote title="Checking your move">
+      <Say title="Checking your move">
         <p>Stockfish is looking at it.</p>
-      </CoachNote>
+      </Say>
     ) : (
-      <CoachNote title="Find a better move">
+      <Say title="Find a better move">
         <p>
           {review.color === 'white' ? 'White' : 'Black'} to move. Try another move in place of {move.san}.
         </p>
-      </CoachNote>
+      </Say>
     );
   }
   const said = trying?.tried ?? move;
   const found = trying?.tried?.label === 'Best';
   // The move number is over the graph; here it would push the grade out of the note.
   return (
-    <CoachNote
+    <Say
       title={found ? `${said.san} is best` : trying?.tried?.played ? `${said.san} again` : said.san}
       grade={gradeOf(said)}
       named={!found}
       score={scoreText(said.eval_cp)}
     >
-      <p>{said.comment}</p>
-    </CoachNote>
+      <p><Moves>{said.comment}</Moves></p>
+    </Say>
   );
 }
 
@@ -347,16 +389,23 @@ function Coach(props: {
 function Facts({ review }: { readonly review: GameReview }) {
   const opening = review.opening ?? 'Unknown opening';
   return (
-    <div className="facts">
-      <h3>{opening}</h3>
-      <small className="bits">
+    <>
+      <div className="between">
+        <h3 className="clip" title={opening}>
+          {opening}
+        </h3>
+        <small className="nowrap">
+          <a href={review.url} target="_blank" rel="noreferrer">
+            Chess.com
+            <Icon name="external-link" />
+          </a>
+        </small>
+      </div>
+      <Bits>
         <span>{resultText(review.outcome, review.color)}</span>
         <span>{timeControlText(review.time_control)}</span>
-        <a href={review.url} target="_blank" rel="noreferrer">
-          Chess.com
-        </a>
-      </small>
-    </div>
+      </Bits>
+    </>
   );
 }
 
@@ -365,16 +414,16 @@ function Report({ review }: { readonly review: GameReview }) {
   const percent = (value: number | null) => (value === null ? '–' : value.toFixed(1));
   const side = (name: string, color: 'white' | 'black') => (
     <th scope="col">
-      <span className="grades-player" title={name}>
-        <i className={`stone stone-${color}`} />
-        <span className="clip">{name}</span>
+      <span title={name}>
+        <Stone color={color} />
+        <b className="clip">{name}</b>
       </span>
     </th>
   );
   return (
-    <div className="report-card">
+    <div className="report">
       <Facts review={review} />
-      <table className="grades">
+      <table>
         <thead>
           <tr>
             <th scope="col">
@@ -385,7 +434,7 @@ function Report({ review }: { readonly review: GameReview }) {
           </tr>
         </thead>
         <tbody>
-          <tr className="grades-accuracy">
+          <tr className="numbers">
             <th scope="row">Accuracy</th>
             <td>{percent(review.accuracy)}</td>
             <td>{percent(review.opponent_accuracy)}</td>
@@ -404,87 +453,6 @@ function Report({ review }: { readonly review: GameReview }) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-/** Left and right step through the moves, Home and End go to the ends, and Escape leaves a line or another try, wherever the focus is. */
-function useKeys(at: number, last: number, step: (to: number) => void, escape: () => void) {
-  const latest = useRef({ at, last, step, escape });
-  useLayoutEffect(() => {
-    latest.current = { at, last, step, escape };
-  });
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select')) return;
-      const now = latest.current;
-      // While a pawn is being promoted, Escape belongs to that.
-      if (event.key === 'Escape' && !document.querySelector('.promotion')) now.escape();
-      const to = { ArrowLeft: now.at - 1, ArrowRight: now.at + 1, Home: 0, End: now.last }[event.key];
-      if (to === undefined) return;
-      event.preventDefault();
-      now.step(to);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
-}
-
-function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; readonly ply: number; readonly onSeek: (ply: number) => void }) {
-  const list = useRef<HTMLDivElement>(null);
-  // Keep the move on the board in view: centred when it would be out of sight, left alone otherwise.
-  // The focus goes with it while it is in the list.
-  useLayoutEffect(() => {
-    const box = list.current;
-    const on = box?.querySelector<HTMLElement>('[aria-current]');
-    if (!box) return;
-    if (!on) {
-      if (ply === 0) box.scrollTop = 0;
-      return;
-    }
-    const top = on.offsetTop;
-    if (top < box.scrollTop + 8 || top + on.offsetHeight > box.scrollTop + box.clientHeight - 8) {
-      box.scrollTop = top - box.clientHeight / 2 + on.offsetHeight / 2;
-    }
-    if (box.contains(document.activeElement)) on.focus({ preventScroll: true });
-  }, [ply]);
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const to = { ArrowLeft: ply - 1, ArrowRight: ply + 1, ArrowUp: ply - 2, ArrowDown: ply + 2, Home: 1, End: moves.length }[event.key];
-    if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (to >= 1 && to <= moves.length) onSeek(to);
-  };
-  const rows = Math.ceil(moves.length / 2);
-  return (
-    <div className="moves" ref={list} aria-label="Moves" role="list" onKeyDown={onKeyDown}>
-      {Array.from({ length: rows }, (_, row) => (
-        <div key={row} className="move-row" role="listitem">
-          <small>{row + 1}.</small>
-          {[0, 1].map((half) => {
-            const move = moves[row * 2 + half];
-            if (!move) return <span key={half} />;
-            const on = move.ply === ply;
-            return (
-              <button
-                key={half}
-                type="button"
-                className={isMarked(move) ? `grade-${gradeOf(move)}` : undefined}
-                aria-label={`${plyName(move.ply, move.san)}, ${gradeName(gradeOf(move)).toLowerCase()}`}
-                aria-current={on ? 'step' : undefined}
-                // One stop for the Tab key; the arrow keys move inside the list.
-                tabIndex={on ? 0 : -1}
-                onClick={() => onSeek(move.ply)}
-              >
-                <b>{move.san}</b>
-                {isMarked(move) ? <GradeMark grade={gradeOf(move)} /> : null}
-                {move.spent_s === null ? null : <small>{secondsText(move.spent_s)}</small>}
-              </button>
-            );
-          })}
-        </div>
-      ))}
     </div>
   );
 }
@@ -532,7 +500,7 @@ function Actions(props: {
                 ? slip(name)
                 : `what should I look for after ${name}?`
           }`;
-    askAbout(question, { fen, orientation: review.color });
+    askAbout(question, { fen, orientation: review.color, label: move ? `${tried ? plyName(ply, tried.san) : name} against ${review.opponent}` : `Your game against ${review.opponent}` });
   };
   const finish = () => {
     if (!practise) return navigate({ view: 'games' });
@@ -546,50 +514,65 @@ function Actions(props: {
     );
   };
 
+  const said = tried ?? move;
+  const canShow = said !== null && said.reply_line.length > 0;
+  const canBest = move !== null && move.best_line.length > 0 && tried?.label !== 'Best';
+  const again = move !== null && canRetry(move);
+  const go = () => (next === null ? finish() : props.onSeek(next));
+  const onwardName = ply === 0 ? 'Start review' : practise ? 'Practise' : next === null ? 'All games' : 'Next';
+  const onwardIcon = ply === 0 ? 'play' : practise ? 'puzzle' : next === null ? 'arrow-left' : 'chevron-right';
+  useCommands([
+    { name: practise && ply > 0 ? 'Practise the mistakes in this game' : next === null || ply === 0 ? onwardName : 'Next key move', icon: onwardIcon, key: 'N', run: go, off: (trying !== null && tried?.label !== 'Best') || making },
+    { name: 'Show what comes next', icon: 'play', key: 'S', run: () => props.onPlay('show'), off: !canShow || (trying !== null && !tried) },
+    { name: 'Show Stockfish’s move', icon: 'star', key: 'B', run: () => props.onPlay('best'), off: !canBest },
+    { name: 'Try this move again', icon: 'rotate-ccw', key: 'R', run: props.onRetry, off: !again || (trying !== null && !tried) },
+    { name: 'Ask the coach about this', icon: 'message-circle', key: 'A', run: ask },
+  ]);
+
   const show = (
-    <Btn look="plain" aria-pressed={playing === 'show'} disabled={!move || (tried ?? move).reply_line.length === 0} title="Play out what comes next" onClick={() => props.onPlay('show')}>
+    <Btn icon="play" aria-pressed={playing === 'show'} disabled={!canShow} tip="Play out what comes next" hotkey="S" onClick={() => props.onPlay('show')}>
       Show
     </Btn>
   );
   const best = (label: string) => (
-    <Btn look="plain" aria-pressed={playing === 'best'} disabled={!move || move.best_line.length === 0} title="Show Stockfish’s move" onClick={() => props.onPlay('best')}>
+    <Btn icon="star" aria-pressed={playing === 'best'} disabled={!canBest} tip="Show Stockfish’s move" hotkey="B" onClick={() => props.onPlay('best')}>
       {label}
     </Btn>
   );
   const askCoach = (
-    <Btn look="plain" title="Ask the coach about this" onClick={ask}>
+    <Btn icon="message-circle" tip="Ask the coach about this" hotkey="A" onClick={ask}>
       Ask
     </Btn>
   );
   const onward = (
-    <Btn look="primary" busy={making} onClick={() => (next === null ? finish() : props.onSeek(next))}>
-      {ply === 0 ? 'Start review' : practise ? 'Practise mistakes' : next === null ? 'All games' : 'Next'}
+    <Btn look="primary" icon={practise && ply > 0 ? undefined : onwardIcon} busy={making} hotkey="N" tip={onwardName === 'Next' ? 'Next key move' : practise ? 'Puzzles from the mistakes in this game' : undefined} onClick={go}>
+      {onwardName}
     </Btn>
   );
   if (trying) {
     const found = tried?.label === 'Best';
     return (
-      <Foot key={tried ? 'tried' : 'trying'} className={`review-foot${tried ? '' : ' review-foot-open'}`}>
-        <Btn look="plain" aria-label="Back to review" onClick={props.onBack}>
+      <Foot key={tried ? 'tried' : 'trying'}>
+        <Btn icon="arrow-left" aria-label="Back to review" tip="Back to review" hotkey="Esc" onClick={props.onBack}>
           {tried && !found ? 'Back' : 'Back to review'}
         </Btn>
         {tried ? show : null}
         {tried ? (found ? null : best('Best')) : trying.sent ? null : best('Show best')}
-        {trying.sent && !tried ? <Btn look="plain" disabled>Checking…</Btn> : askCoach}
-        {found ? onward : tried ? <Btn look="primary" onClick={props.onRetry}>Try again</Btn> : null}
+        {trying.sent && !tried ? <Btn busy>Checking</Btn> : askCoach}
+        {found ? onward : tried ? <Btn look="primary" icon="rotate-ccw" hotkey="R" onClick={props.onRetry}>Retry</Btn> : null}
       </Foot>
     );
   }
   return (
-    <Foot key="review" className="review-foot">
-      {show}
-      {best('Best')}
-      {move && canRetry(move) ? (
-        <Btn look="plain" title="Try this move again" onClick={props.onRetry}>
+    <Foot key="review">
+      {ply === 0 ? null : show}
+      {ply === 0 ? null : best('Best')}
+      {again ? (
+        <Btn icon="rotate-ccw" tip="Try this move again" hotkey="R" onClick={props.onRetry}>
           Retry
         </Btn>
       ) : (
-        <Btn look="plain" disabled={playAt === null} title="Play on against Stockfish" onClick={() => navigate({ view: 'play', game: review.id, ply: playAt! })}>
+        <Btn icon="gamepad-2" disabled={playAt === null} tip="Play on against Stockfish" onClick={() => navigate({ view: 'play', game: review.id, ply: playAt! })}>
           Play on
         </Btn>
       )}

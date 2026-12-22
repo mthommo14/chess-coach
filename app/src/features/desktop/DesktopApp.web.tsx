@@ -7,26 +7,31 @@ import { PieceSetContext } from '@/features/board/Board';
 import { useChat } from '@/features/chat/ChatProvider';
 import { ThemeContext } from '@/theme/ThemeProvider';
 
+import { AiGamesScreen } from './AiGamesScreen';
 import { setAppearance, useAppearance } from './appearance';
 import { AppearanceScreen } from './AppearanceScreen';
 import { CoachScreen } from './CoachScreen';
-import { Signature } from './Brand';
+import { useCommandKeys, useCommands } from './commands';
 import { PIECE_SETS, PieceSprite } from './DeskBoard';
 import { boardSquare } from './focus';
 import { GamesScreen } from './GamesScreen';
 import { deskLayout, DESKTOP_MIN_WIDTH } from './geometry';
+import { Icon } from './Icon';
 import { resumeJobs } from './jobs';
 import { invalidate } from './resource';
 import { LessonScreen } from './LessonScreen';
 import { OpeningsScreen } from './OpeningsScreen';
+import { Palette } from './Palette';
 import { cssVariables, desktopColors } from './palette';
 import { PlayScreen } from './PlayScreen';
 import { ProgressScreen } from './ProgressScreen';
 import { PuzzlesScreen } from './PuzzlesScreen';
+import { APP_NAME, Rail } from './Rail';
 import { ReviewScreen } from './ReviewScreen';
-import { navigate, useRoute, type Route, type View } from './route';
+import { useRoute, type Route, type View } from './route';
 import { useScheme } from './scheme';
 import { SolveScreen } from './SolveScreen';
+import { Tip } from './Tip';
 import { useToast } from './toast';
 import { DeskContext } from './ui';
 
@@ -40,16 +45,8 @@ export function useChosenScheme(): 'light' | 'dark' | null {
   return useAppearance().theme;
 }
 
-const APP_NAME = 'C2-D2 Chess Coach';
-const RAIL: readonly { readonly view: View; readonly label: string; readonly holds: readonly View[] }[] = [
-  { view: 'coach', label: 'Coach', holds: ['coach'] },
-  { view: 'games', label: 'Games', holds: ['games', 'review'] },
-  { view: 'puzzles', label: 'Puzzles', holds: ['puzzles', 'solve'] },
-  { view: 'openings', label: 'Openings', holds: ['openings', 'lesson'] },
-  { view: 'progress', label: 'Progress', holds: ['progress'] },
-];
 const TITLES: Record<View, string> = {
-  coach: 'Coach', games: 'Games', review: 'Game review', play: 'Play from here', puzzles: 'Puzzles', solve: 'Puzzles',
+  coach: 'Coach', games: 'Games', 'ai-games': 'AI games', review: 'Game review', play: 'Play from here', puzzles: 'Puzzles', solve: 'Puzzles',
   openings: 'Openings', lesson: 'Lesson', progress: 'Progress', appearance: 'Appearance',
 };
 
@@ -58,11 +55,19 @@ export function DesktopApp() {
   const look = useAppearance();
   const scheme = useScheme();
   const route = useRoute();
-  const layout = useMemo(() => deskLayout(width, height, look.size / 100), [width, height, look.size]);
+  const layout = useMemo(() => deskLayout(width, height, look.size / 100, look.folded), [width, height, look.size, look.folded]);
   const theme = useMemo(() => ({ scheme, colors: desktopColors(scheme, look.board) }), [scheme, look.board]);
   const variables = useMemo(() => cssVariables(scheme, look.board), [scheme, look.board]);
 
-  const sizes = Object.fromEntries((['rail', 'bar', 'dock', 'pad', 'strip'] as const).map((name) => [`--${name}`, `${layout[name]}px`]));
+  const sizes = Object.fromEntries((['rail', 'dock', 'pad'] as const).map((name) => [`--${name}`, `${layout[name]}px`]));
+
+  const [searching, setSearching] = useState(false);
+  useCommandKeys();
+  useCommands([
+    { name: scheme === 'dark' ? 'Light theme' : 'Dark theme', icon: scheme === 'dark' ? 'sun' : 'moon', key: 'T', run: () => setAppearance({ theme: scheme === 'dark' ? 'light' : 'dark' }) },
+    { name: 'Search', icon: 'search', key: 'Ctrl K', run: () => setSearching(true) },
+    { name: look.folded ? 'Show the sidebar' : 'Hide the sidebar', icon: 'panel-left', key: 'Ctrl B', run: () => setAppearance({ folded: !look.folded }) },
+  ]);
 
   useEffect(resumeJobs, []);
   useCoachsWork();
@@ -73,13 +78,13 @@ export function DesktopApp() {
   useLayoutEffect(() => {
     const { body } = document;
     const before = body.style.backgroundColor;
-    body.style.backgroundColor = theme.colors.screen;
+    body.style.backgroundColor = variables['--ground']!;
     document.documentElement.style.colorScheme = scheme;
     return () => {
       body.style.backgroundColor = before;
       document.documentElement.style.colorScheme = '';
     };
-  }, [theme, scheme]);
+  }, [variables, scheme]);
 
   return (
     <ThemeContext value={theme}>
@@ -88,13 +93,16 @@ export function DesktopApp() {
           <div
             className="cc"
             data-theme={scheme}
+            data-narrow={layout.narrow || undefined}
             style={{ ...variables, ...sizes }}
           >
             <Skips view={route.view} />
             <PieceSprite set={look.pieces} />
-            <Rail route={route} />
+            <Rail route={route} onSearch={() => setSearching(true)} />
             <Main route={route} />
-            <Toaster wide={route.view === 'games'} />
+            <Toaster />
+            <Tip />
+            {searching ? <Palette onClose={() => setSearching(false)} /> : null}
           </div>
         </DeskContext>
       </PieceSetContext>
@@ -103,11 +111,12 @@ export function DesktopApp() {
 }
 
 /** What scrolls on the screen showing: the list beside a dock, or else the whole page. */
-const scroller = (main: HTMLElement) => main.querySelector<HTMLElement>('.screen:not([inert]) .catalog') ?? main;
+const scroller = (main: HTMLElement) => main.querySelector<HTMLElement>('.screen:not([inert]) .work > .page') ?? main;
 
 function Main({ route }: { readonly route: Route }) {
   const main = useRef<HTMLElement>(null);
   const onCoach = route.view === 'coach';
+  // The address of the AI games gains the game once it is played, so that screen tells its games apart itself.
   const place = `${route.view}:${route.game ?? route.set ?? route.lesson ?? ''}`;
   const first = useRef(true);
   // Lists come back to where they were left; anything else starts at its top, with the title in focus.
@@ -147,6 +156,8 @@ function Screen({ route }: { readonly route: Route }) {
   switch (route.view) {
     case 'games':
       return <GamesScreen />;
+    case 'ai-games':
+      return <AiGamesScreen id={route.ai ?? null} ply={route.ply} />;
     case 'review':
       return <ReviewScreen game={route.game!} ply={route.ply} />;
     case 'play':
@@ -182,72 +193,6 @@ function useCoachsWork() {
   }, [busy]);
 }
 
-/** True while the coach has put something on the board that the player has not gone to look at. */
-function useNewPosition(onCoach: boolean): boolean {
-  const { subscribeBoardEvents } = useChat();
-  const [fresh, setFresh] = useState(false);
-  if (onCoach && fresh) setFresh(false);
-  useEffect(() => (onCoach ? undefined : subscribeBoardEvents(() => setFresh(true))), [onCoach, subscribeBoardEvents]);
-  return fresh && !onCoach;
-}
-
-function Rail({ route }: { readonly route: Route }) {
-  const { profile, state, connection } = useChat();
-  const scheme = useScheme();
-  const other = scheme === 'dark' ? 'light' : 'dark';
-  const fresh = useNewPosition(route.view === 'coach');
-  const working = state.turn.status !== 'idle' && route.view !== 'coach';
-  const news = fresh ? 'New position' : working ? 'Working' : null;
-  const holds = (views: readonly View[]) => views.includes(route.view) || (route.view === 'play' && views.includes(route.game ? 'games' : 'coach'));
-  return (
-    <nav className="rail" aria-label="Main">
-      <a
-        className="signature"
-        href="/"
-        aria-label={APP_NAME}
-        onClick={(event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-          event.preventDefault();
-          navigate({ view: 'coach' });
-        }}
-      >
-        <Signature />
-      </a>
-      <div className="nav">
-        {RAIL.map((item) => (
-          <Destination key={item.view} view={item.view} label={item.label} on={holds(item.holds)} news={item.view === 'coach' ? news : null} />
-        ))}
-      </div>
-      <div className="prefs">
-        <Destination view="appearance" label="Appearance" on={route.view === 'appearance'} />
-        <button type="button" className="dest" onClick={() => setAppearance({ theme: other })}>
-          {other === 'dark' ? 'Dark theme' : 'Light theme'}
-        </button>
-      </div>
-      <div className="profile">
-        <b className="clip">{profile ? profile.player.name || 'You' : ''}</b>
-        <small className="clip">{connection === 'unreachable' ? 'Offline' : profile?.player.rapid_rating ? `${profile.player.rapid_rating} rapid` : ' '}</small>
-      </div>
-    </nav>
-  );
-}
-
-function Destination(props: { readonly view: View; readonly label: string; readonly on: boolean; readonly news?: 'New position' | 'Working' | null }) {
-  const { news } = props;
-  return (
-    <button
-      type="button"
-      className="dest"
-      aria-current={props.on ? 'page' : undefined}
-      aria-label={news ? `${props.label}, ${news.toLowerCase()}` : undefined}
-      onClick={() => navigate({ view: props.view })}
-    >
-      {props.label}
-      {news ? <i className={`news${news === 'Working' ? ' news-busy' : ''}`} title={news} /> : null}
-    </button>
-  );
-}
-
 /** The first stops of the Tab key: past the rail, and past the board. */
 function Skips({ view }: { readonly view: View }) {
   const board = !['games', 'puzzles', 'openings', 'progress'].includes(view);
@@ -264,12 +209,13 @@ function Skips({ view }: { readonly view: View }) {
   );
 }
 
-function Toaster({ wide }: { readonly wide: boolean }) {
+function Toaster() {
   const toast = useToast();
   return (
-    <div className={`toaster${wide ? ' toaster-wide' : ''}`} role={toast?.tone === 'error' ? 'alert' : 'status'}>
+    <div className="toaster" role={toast?.tone === 'error' ? 'alert' : 'status'}>
       {toast ? (
         <div key={toast.id} className={`toast toast-${toast.tone}`}>
+          {toast.tone === 'error' ? <Icon name="circle-alert" /> : null}
           {toast.text}
         </div>
       ) : null}

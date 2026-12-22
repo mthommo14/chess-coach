@@ -1,6 +1,6 @@
 import type { GameReview, ReviewMove } from '@/api/types';
 
-import { canRetry, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
+import { canRetry, costlyMoves, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -85,4 +85,16 @@ test('playing on starts at the player’s next move', () => {
 test('a position is named after the move that led to it', () => {
   expect(positionName(review, 0)).toBe('Start');
   expect(positionName(review, 2)).toBe('1...e5');
+});
+
+test('the dots over the graph are the player’s own costly moves, as many of a colour as the report counts', () => {
+  const moves = [
+    move(1, 'e4', 'e2e4', START, 'you', { label: 'Blunder', mark: 'allowed_mate' }),
+    move(2, 'e5', 'e7e5', AFTER_E4, 'opponent', { label: 'Blunder' }),
+    move(3, 'Nf3', 'g1f3', AFTER_E5, 'you', { label: 'Inaccuracy' }),
+  ];
+  expect(costlyMoves(moves)).toEqual([{ ply: 1, grade: 'blunder' }, { ply: 3, grade: 'inaccuracy' }]);
+  for (const grade of ['blunder', 'mistake', 'inaccuracy']) {
+    expect(costlyMoves(moves).filter((one) => one.grade === grade)).toHaveLength(gradeCounts(moves).find((row) => row.grade === grade)!.you);
+  }
 });

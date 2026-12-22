@@ -62,7 +62,7 @@ function ThemedStack() {
           contentStyle: { backgroundColor: colors.screen },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Chess Coach' }} />
+        <Stack.Screen name="index" options={{ title: 'ChessBrain' }} />
         <Stack.Screen name="sets" options={{ title: 'Puzzle sets' }} />
       </Stack>
     </NavigationThemeProvider>

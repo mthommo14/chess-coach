@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <title>C2-D2 Chess Coach</title>
+    <title>ChessBrain</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
@@ -32,7 +32,7 @@
           theme = (JSON.parse(localStorage.getItem('chess-coach.desktop-appearance.v1')) || {}).theme;
         } catch (e) {}
         var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.style.background = dark ? '#173a55' : '#ccdeea';
+        document.documentElement.style.background = dark ? '#080808' : '#fdfdfd';
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
       })();
     </script>

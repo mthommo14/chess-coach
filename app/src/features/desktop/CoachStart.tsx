@@ -1,16 +1,18 @@
 import { api } from '@/api/client';
-import type { GameReview } from '@/api/types';
+import type { GameReview, TriedMove } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
-import { blunderIdea, gamesToRead, turningIdea, type Idea } from './idea';
-import { plural } from './format';
+import { plural, plyName, scoreText } from './format';
 import { checkForGames, useGame, useGames } from './games';
+import { Icon } from './Icon';
+import { blunderIdea, gamesToRead, turningIdea, type Idea } from './idea';
 import { isGoing, useJobs } from './jobs';
 import { useResource } from './resource';
+import { gradeOf } from './reviewModel';
 import { navigate } from './route';
 import { usePractise } from './training';
-import { Btn, CoachNote, Skeleton } from './ui';
+import { Btn, Moves, Say, Skeleton } from './ui';
 
 export interface Start {
   readonly idea: Idea | null;
@@ -39,47 +41,145 @@ export function useStart(on: boolean): Start {
   return { idea: review && turningIdea(review), review, loading, none: page.data !== null && ids.length === 0 };
 }
 
+/** The move played in answer to "What would you play instead?", and what Stockfish makes of it. */
+export interface Answer {
+  readonly uci: string;
+  readonly status: 'checking' | 'judged' | 'failed';
+  readonly tried: TriedMove | null;
+  /** Why it could not be judged. */
+  readonly problem: string | null;
+}
+
+export interface Question {
+  readonly start: Start;
+  /** The idea's position, or play on from it, is on the board. */
+  readonly shown: boolean;
+  readonly answer: Answer | null;
+  /** Stockfish's own move stands on the board in place of the player's. */
+  readonly best: boolean;
+  readonly onRetry: () => void;
+  readonly onCheckAgain: () => void;
+  readonly onShowBest: () => void;
+}
+
 /** The dock before the first message: a moment to look at again, what to carry on with, and what to ask. */
-export function CoachStart({ start, shown }: { readonly start: Start; readonly shown: boolean }) {
-  const { idea, loading, none } = start;
-  const refresh = useJobs().find((job) => job.kind === 'refresh');
-  const checking = refresh !== undefined && isGoing(refresh);
+export function CoachStart(props: Question) {
+  const { idea, loading } = props.start;
   if (loading) {
     return (
       <div className="start">
-        <CoachNote title="Reading your last games">
-          <Skeleton lines={3} width="90%" />
-        </CoachNote>
+        <div className="intro" role="status" aria-label="Reading your last games">
+          <Skeleton lines={4} width="90%" />
+        </div>
       </div>
     );
   }
   return (
     <div className="start">
-      {idea && shown ? (
-        <>
-          <CoachNote title={idea.title}>
-            <p>{idea.text}</p>
-          </CoachNote>
-          <Btn look="primary" onClick={() => navigate({ view: 'review', game: idea.game, ply: idea.ply })}>
-            Open the game here
-          </Btn>
-        </>
-      ) : none ? (
-        <>
-          <CoachNote title="Let’s look at your games">
-            <p>{checking ? 'Stockfish is looking at every move of them. You can carry on meanwhile.' : 'None of them is analysed yet. Fetch the last seven days and Stockfish looks at every move.'}</p>
-          </CoachNote>
-          <Btn look="primary" busy={checking} onClick={checkForGames}>
-            {checking ? 'Checking' : 'Check for new games'}
-          </Btn>
-        </>
-      ) : (
-        <CoachNote title="What should we practise?">
-          <p>Ask about a move, or pick something below.</p>
-        </CoachNote>
-      )}
+      <div className="intro">{idea && props.shown ? <Moment {...props} idea={idea} /> : <Opening none={props.start.none} />}</div>
       <CarryOn />
     </div>
+  );
+}
+
+/** The question about one move, and the verdict on the answer in its place. */
+function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }: Question & { readonly idea: Idea }) {
+  const open = (look: 'primary' | 'outline') => (
+    <Btn look={look} icon="square-arrow-out-up-right" onClick={() => navigate({ view: 'review', game: idea.game, ply: idea.ply })}>
+      Open the game here
+    </Btn>
+  );
+  const move = idea.askPly === null ? undefined : start.review?.moves[idea.askPly - 1];
+  const again = (look: 'primary' | 'plain') => (
+    <Btn look={look} icon="rotate-ccw" onClick={onRetry}>
+      Try again
+    </Btn>
+  );
+  if (best && move) {
+    return (
+      <>
+        <Say title={`${plyName(move.ply, move.best_line[0]?.san ?? move.best ?? '')} was best`} grade="best">
+          <p>
+            <Moves>{move.best_comment ?? 'Stockfish’s first choice here.'}</Moves>
+          </p>
+        </Say>
+        <div className="row acts">
+          {open('primary')}
+          {again('plain')}
+        </div>
+      </>
+    );
+  }
+  if (!answer || !move) {
+    return (
+      <>
+        <Say title={idea.title}>
+          <p>
+            {idea.said[0]} <strong>{idea.said[1]}</strong> {idea.said[2]}
+          </p>
+        </Say>
+        <div className="row acts">{open('primary')}</div>
+      </>
+    );
+  }
+  const { tried } = answer;
+  if (!tried) {
+    const failed = answer.status === 'failed';
+    return (
+      <>
+        <Say title={failed ? 'Your move was not checked' : 'Checking your move'}>
+          <p>{failed ? answer.problem : 'Stockfish is looking at it.'}</p>
+        </Say>
+        <div className="row acts">
+          {failed ? <Btn look="primary" icon="rotate-ccw" onClick={onCheckAgain}>Check it again</Btn> : <Btn look="primary" busy>Checking</Btn>}
+          {again('plain')}
+        </div>
+      </>
+    );
+  }
+  const right = tried.label === 'Best';
+  return (
+    <>
+      <Say title={plyName(move.ply, tried.san)} grade={gradeOf(tried)} named score={scoreText(tried.eval_cp)}>
+        <p>
+          {tried.played ? 'That is the move from the game. ' : ''}
+          <Moves>{tried.comment}</Moves>
+        </p>
+      </Say>
+      <div className="row acts">
+        {right ? open('primary') : again('primary')}
+        {right || move.best_line.length === 0 ? null : (
+          <Btn look="outline" icon="star" onClick={onShowBest}>
+            Show the best move
+          </Btn>
+        )}
+        {right ? null : open('outline')}
+      </div>
+    </>
+  );
+}
+
+function Opening({ none }: { readonly none: boolean }) {
+  const refresh = useJobs().find((job) => job.kind === 'refresh');
+  const checking = refresh !== undefined && isGoing(refresh);
+  if (!none) {
+    return (
+      <Say title="What should we practise?">
+        <p>Ask about a move, or pick something below.</p>
+      </Say>
+    );
+  }
+  return (
+    <>
+      <Say title="Let’s look at your games">
+        <p>{checking ? 'Stockfish is looking at every move of them. You can carry on meanwhile.' : 'None of them is analysed yet. Fetch the last seven days and Stockfish looks at every move.'}</p>
+      </Say>
+      <div className="row acts">
+        <Btn look="primary" icon="refresh-cw" busy={checking} onClick={checkForGames}>
+          {checking ? 'Checking' : 'Check for new games'}
+        </Btn>
+      </div>
+    </>
   );
 }
 
@@ -97,41 +197,46 @@ function CarryOn() {
   return (
     <>
       {mistake || lesson ? (
-        <div>
+        <section className="group">
           <h3>Or carry on with</h3>
           {mistake ? (
-            <div className="between carry">
-              <div>
-                <b>{mistake.title}</b>
+            <button type="button" className="carry" disabled={making !== null} aria-busy={making !== null || undefined} aria-label={`Practise: ${mistake.title}`} onClick={() => practise(mistake.pattern)}>
+              <Icon name={making === null ? 'puzzle' : 'loader-circle'} className={making === null ? '' : 'spinner'} />
+              <span className="grow">
+                {mistake.title}
                 <small>{`${plural(mistake.count, 'time')} in ${mistake.games} of your last ${plural(progress.data!.analysed_games, 'game')}`}</small>
-              </div>
-              <Btn look="link" busy={making !== null} onClick={() => practise(mistake.pattern)} aria-label={`Practise: ${mistake.title}`}>
-                Practise
-              </Btn>
-            </div>
+              </span>
+              <span>Practise</span>
+            </button>
           ) : null}
           {lesson ? (
-            <div className="between carry">
-              <div>
-                <b>{lesson.title}</b>
+            <button
+              type="button"
+              className="carry"
+              aria-label={`${lesson.drilled_lines === 0 ? 'Start' : 'Continue'}: ${lesson.title}`}
+              onClick={() => navigate({ view: 'lesson', lesson: lesson.id })}
+            >
+              <Icon name="book-open" />
+              <span className="grow">
+                {lesson.title}
                 <small>{lesson.drilled_lines === 0 ? plural(lesson.line_count, 'line') : `${lesson.drilled_lines} of ${plural(lesson.line_count, 'line')} drilled`}</small>
-              </div>
-              <Btn look="link" onClick={() => navigate({ view: 'lesson', lesson: lesson.id })} aria-label={`${lesson.drilled_lines === 0 ? 'Start' : 'Continue'}: ${lesson.title}`}>
-                {lesson.drilled_lines === 0 ? 'Start' : 'Continue'}
-              </Btn>
-            </div>
+              </span>
+              <span>{lesson.drilled_lines === 0 ? 'Start' : 'Continue'}</span>
+            </button>
           ) : null}
-        </div>
+        </section>
       ) : null}
       {suggestions.length > 0 ? (
-        <div className="asks">
+        <section className="group">
           <h3>Or ask</h3>
           {suggestions.map((suggestion) => (
-            <Btn key={suggestion} look="link" onClick={() => sendMessage(suggestion)}>
+            // These are about the player, not about the position that happens to be on the board.
+            <button key={suggestion} type="button" className="prompt" onClick={() => sendMessage(suggestion, false)}>
+              <Icon name="corner-up-right" />
               {suggestion}
-            </Btn>
+            </button>
           ))}
-        </div>
+        </section>
       ) : null}
     </>
   );

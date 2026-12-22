@@ -89,7 +89,7 @@ function createApiProxy(options = {}) {
           error: {
             code: 'unavailable',
             // Shown on the phone, where the backend's local address means nothing.
-            message: "Can't reach the coach. Check that your PC is on and Chess Coach is running, then try again.",
+            message: "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.",
           },
         }),
       );

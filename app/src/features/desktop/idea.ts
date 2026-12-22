@@ -10,11 +10,16 @@ export interface Idea {
   readonly id: string;
   readonly game: string;
   readonly ply: number;
+  /** The player's own move in this position, which another try stands in for. Null when they had none. */
+  readonly askPly: number | null;
   readonly fen: string;
   readonly orientation: Color;
   readonly lastMove: { readonly from: string; readonly to: string } | null;
+  /** Names the position when the board is spoken of. */
+  readonly label: string;
   readonly title: string;
-  readonly text: string;
+  /** How the game went, the move and what it cost, and the question, for the middle one to stand out. */
+  readonly said: readonly [game: string, cost: string, question: string];
 }
 
 const PREFIX = 'idea:';
@@ -39,7 +44,7 @@ export function blunderIdea(review: GameReview): Idea | null {
   if (!moment) return null;
   const fell = `${moment.move} took your win chance from ${Math.round(moment.win_before)}% to ${Math.round(moment.win_after)}%`;
   const opening = `${RESULT[review.outcome]} ${review.opponent}`;
-  return at(review, moment.ply, moment.ply - 1, `${opening}${review.outcome === 'lost' ? `. ${fell}` : `, but ${fell}`}. What would you play instead?`);
+  return at(review, moment.ply, moment.ply, moment.ply - 1, [review.outcome === 'lost' ? `${opening}.` : `${opening}, but`, `${fell}.`, 'What would you play instead?']);
 }
 
 /** The move the game turned on, whoever played it. After one of theirs, it is the player's move on the board. */
@@ -49,21 +54,26 @@ export function turningIdea(review: GameReview): Idea | null {
   if (ply === null || !move) return null;
   const before = Math.round(review.moves[ply - 2]?.win ?? 50);
   const mine = move.by === 'you';
-  const text = `${RESULT[review.outcome]} ${review.opponent}. It turned on ${plyName(ply, move.san)}: your win chance went from ${before}% to ${Math.round(move.win)}%. ${mine ? 'What would you play instead?' : 'What would you play now?'}`;
-  return at(review, ply, mine ? ply - 1 : ply, text);
+  const next = review.moves[ply];
+  const askPly = mine ? ply : next?.by === 'you' ? next.ply : null;
+  const question = mine ? 'What would you play instead?' : askPly === null ? '' : 'What would you play now?';
+  const cost = `It turned on ${plyName(ply, move.san)}: your win chance went from ${before}% to ${Math.round(move.win)}%.`;
+  return at(review, ply, askPly, mine ? ply - 1 : ply, [`${RESULT[review.outcome]} ${review.opponent}.`, cost, question]);
 }
 
-function at(review: GameReview, ply: number, shown: number, text: string): Idea | null {
+function at(review: GameReview, ply: number, askPly: number | null, shown: number, said: Idea['said']): Idea | null {
   const position = positions(review.moves)[shown];
   if (!position) return null;
   return {
     id: `${PREFIX}${review.id}:${ply}`,
     game: review.id,
     ply,
+    askPly,
     fen: position.fen,
     orientation: review.color,
     lastMove: position.lastMove,
+    label: `Move ${Math.ceil(ply / 2)} against ${review.opponent}`,
     title: `Look at move ${Math.ceil(ply / 2)} again`,
-    text,
+    said,
   };
 }

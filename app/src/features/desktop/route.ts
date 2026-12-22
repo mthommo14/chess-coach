@@ -1,7 +1,7 @@
 // Which desktop screen shows, kept in the page's address so Back, Forward and reload work.
 import { useSyncExternalStore } from 'react';
 
-export type View = 'coach' | 'games' | 'review' | 'play' | 'puzzles' | 'solve' | 'openings' | 'lesson' | 'progress' | 'appearance';
+export type View = 'coach' | 'games' | 'ai-games' | 'review' | 'play' | 'puzzles' | 'solve' | 'openings' | 'lesson' | 'progress' | 'appearance';
 
 export interface Route {
   readonly view: View;
@@ -12,10 +12,12 @@ export interface Route {
   readonly lesson?: string;
   /** A practice game against Stockfish that is under way. */
   readonly sim?: string;
+  /** A game between two models. */
+  readonly ai?: string;
 }
 
 const VIEWS: ReadonlySet<string> = new Set<View>([
-  'coach', 'games', 'review', 'play', 'puzzles', 'solve', 'openings', 'lesson', 'progress', 'appearance',
+  'coach', 'games', 'ai-games', 'review', 'play', 'puzzles', 'solve', 'openings', 'lesson', 'progress', 'appearance',
 ]);
 
 export function parseRoute(pathname: string, search: string): Route {
@@ -30,6 +32,7 @@ export function parseRoute(pathname: string, search: string): Route {
   const fen = query.get('fen') ?? undefined;
   const lesson = query.get('lesson') ?? undefined;
   const sim = query.get('sim') ?? undefined;
+  const ai = query.get('ai') ?? undefined;
   // A screen about one thing needs to know which one.
   if (view === 'review' && !game) return { view: 'games' };
   if (view === 'play' && !(game && ply) && !fen) return { view: 'games' };
@@ -43,6 +46,7 @@ export function parseRoute(pathname: string, search: string): Route {
     ...(fen ? { fen } : {}),
     ...(lesson ? { lesson } : {}),
     ...(sim ? { sim } : {}),
+    ...(ai ? { ai } : {}),
   };
 }
 
@@ -55,6 +59,7 @@ export function routeUrl(route: Route): string {
   if (route.fen) query.set('fen', route.fen);
   if (route.lesson) query.set('lesson', route.lesson);
   if (route.sim) query.set('sim', route.sim);
+  if (route.ai) query.set('ai', route.ai);
   return `/?${query.toString()}`;
 }
 

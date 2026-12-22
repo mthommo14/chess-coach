@@ -9,12 +9,13 @@ import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 import { useAsk } from './ask';
 import { Catalog, Diagram } from './Catalog';
 import { plural, whenText } from './format';
+import { Icon } from './Icon';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
 import { THEMES } from './themes';
 import { showToast } from './toast';
 import { trainOn } from './training';
-import { Blank, Btn, Choice, Skeleton } from './ui';
+import { Bits, Blank, Btn, Choice, Notice, Skeleton } from './ui';
 
 const SETS_SHOWN = 8;
 
@@ -31,7 +32,7 @@ export function PuzzlesScreen() {
   return (
     <Catalog title="Puzzle sets" detail={list && list.length > 0 ? plural(list.length, 'set') : null} dockTitle="Make a set" dock={<MakeSet />}>
       {sets.error && !list ? (
-        <Blank alert title="Couldn’t load your sets" detail={sets.error} action={<Btn look="primary" onClick={() => reload('sets')}>Try again</Btn>} />
+        <Blank alert title="Couldn’t load your sets" detail={sets.error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload('sets')}>Try again</Btn>} />
       ) : !list ? (
         <LoadingSets />
       ) : latest ? (
@@ -41,7 +42,7 @@ export function PuzzlesScreen() {
             <SetRow key={set.id} set={set} />
           ))}
           {!all && older.length > SETS_SHOWN ? (
-            <Btn look="link" onClick={() => setAll(true)}>
+            <Btn icon="chevron-down" onClick={() => setAll(true)}>
               Show all {list.length}
             </Btn>
           ) : null}
@@ -59,7 +60,7 @@ function useSet(set: PuzzleSetSummary) {
   const status = setStatus(set, useSetProgress(set.id));
   return {
     action: { new: 'Start', in_progress: 'Resume', done: 'Play again' }[status.kind],
-    progress: status.kind === 'new' ? null : setProgressText(status),
+    progress: status.kind === 'new' ? 'Not started' : setProgressText(status),
     open: () => {
       practice.openSet(set.id, { restart: status.kind === 'done' });
       navigate({ view: 'solve', set: set.id });
@@ -70,18 +71,17 @@ function useSet(set: PuzzleSetSummary) {
 function LatestSet({ set }: { readonly set: PuzzleSetSummary }) {
   const { action, progress, open } = useSet(set);
   return (
-    <div className="feature opening">
+    <div className="feature">
       <Diagram fen={set.first_fen} orientation={set.orientation} />
       <div>
-        <small className="bits">
+        <Bits>
           <span>Latest set</span>
           <span>{whenText(set.created_at)}</span>
-        </small>
+        </Bits>
         <h2>{set.title}</h2>
-        <p className="muted">{set.rationale}</p>
-        <h3>{plural(set.count, 'puzzle')}</h3>
-        {progress ? <small>{progress}</small> : null}
-        <Btn look="primary" onClick={open}>
+        <p>{contents(set)}</p>
+        <small>{progress}</small>
+        <Btn look="primary" icon={action === 'Play again' ? 'rotate-ccw' : 'play'} onClick={open}>
           {action}
         </Btn>
       </div>
@@ -89,29 +89,30 @@ function LatestSet({ set }: { readonly set: PuzzleSetSummary }) {
   );
 }
 
+/** Two sets on one subject are told apart by when they were made and what is in them. */
 function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
   const { action, progress, open } = useSet(set);
   return (
     <button type="button" className="set-row" onClick={open}>
       <Diagram fen={set.first_fen} orientation={set.orientation} />
-      <span className="set-text">
+      <span className="grow">
+        <small>{whenText(set.created_at)}</small>
         <b>{set.title}</b>
-        <span className="clamp-2">{set.rationale}</span>
-        <small className="bits">
-          <span>{plural(set.count, 'puzzle')}</span>
-          <span>{whenText(set.created_at)}</span>
-        </small>
-        {progress ? <small>{progress}</small> : null}
+        <span className="about-set clamp-2">{contents(set)}</span>
+        <small>{progress}</small>
       </span>
-      <b className="set-action">{action}</b>
+      <span className="set-action">{action}</span>
     </button>
   );
 }
 
+/** "10 puzzles. From your last games, the most costly first." */
+const contents = (set: PuzzleSetSummary) => `${plural(set.count, 'puzzle')}. ${set.rationale}`;
+
 function LoadingSets() {
   return (
     <div role="status" aria-label="Loading your sets">
-      <div className="feature opening">
+      <div className="feature">
         <Diagram />
         <Skeleton lines={4} width="70%" />
       </div>
@@ -179,14 +180,16 @@ function MakeSet() {
 
   return (
     <form
-      className="dock-body stack"
+      className="panel"
       onSubmit={(event) => {
         event.preventDefault();
         make();
       }}
     >
       <div className="field">
-        <label htmlFor="focus">Work on</label>
+        <label className="field-label" htmlFor="focus">
+          Work on
+        </label>
         <div className="select">
           <select id="focus" value={focus} onChange={(event) => setPicked(event.target.value)}>
             {mine.length > 0 ? (
@@ -216,6 +219,7 @@ function MakeSet() {
             ) : null}
             <option value="any">Anything</option>
           </select>
+          <Icon name="chevron-down" />
         </div>
         {meaning ? <small>{meaning}</small> : null}
       </div>
@@ -232,16 +236,16 @@ function MakeSet() {
         <Choice label="Difficulty" value={harder} options={HARDER} onChange={setHarder} disabled={source === 'mine'} />
       </div>
       {error ? (
-        <p className="bad" role="alert">
-          {error}
-        </p>
+        <Notice tone="error">{error}</Notice>
       ) : null}
-      <Btn type="submit" busy={making}>
-        Make the set
-      </Btn>
-      <Btn look="link" onClick={ask}>
-        Ask the coach to choose
-      </Btn>
+      <div className="row acts">
+        <Btn look="outline" icon="plus" type="submit" busy={making}>
+          Make the set
+        </Btn>
+        <Btn icon="message-circle" onClick={ask}>
+          Ask the coach to choose
+        </Btn>
+      </div>
     </form>
   );
 }

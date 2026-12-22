@@ -14,14 +14,14 @@ let written = '';
 export function useAsk() {
   const { draft, setDraft } = useChat();
   const practice = usePractice();
-  return (question: string, position?: { readonly fen: string; readonly orientation: Color }) => {
+  return (question: string, position?: { readonly fen: string; readonly orientation: Color; readonly label?: string }) => {
     // A question a button wrote is replaced; one the player has typed or changed is not.
     if (draft.trim() && draft !== written) {
       showToast('Send or clear your draft in Coach first.', 'error');
       return;
     }
     // The board goes with the message, so it must show what the question is about.
-    if (position) practice.openPosition(position.fen, position.orientation);
+    if (position) practice.openPosition(position.fen, position.orientation, { label: position.label });
     else if (isIdea(practice.state.activity.id)) practice.clear();
     written = question;
     setDraft(question);

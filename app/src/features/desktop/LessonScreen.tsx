@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
 import type { Lesson, LessonLine, LessonMove } from '@/api/types';
@@ -7,16 +7,16 @@ import { flushAttempts, submitDrill } from '@/features/puzzle/attemptQueue';
 import { playUci } from '@/features/puzzle/puzzleMachine';
 
 import { useAsk } from './ask';
+import { useCommands } from './commands';
 import { DeskBoard } from './DeskBoard';
 import { drillHint, drillMove, drillReply, drillShow, drillTurn, startDrill, type Drill } from './drill';
 import { focusBoard } from './focus';
 import { firstSentences, plural, plyName, unbroken } from './format';
-import { MoveTable } from './MoveTable';
 import { invalidate, reload, useResource } from './resource';
 import { firstNote, openingLine, startHere } from './lessonModel';
 import { START } from './reviewModel';
 import { navigate } from './route';
-import { Blank, Btn, CoachNote, DockHead, Foot, IconBtn, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
+import { Bits, Blank, Btn, DockHead, Foot, IconBtn, Say, Skeleton, Turn, useDesk, Workspace } from './ui';
 
 const REPLY_MS = 500;
 
@@ -27,11 +27,11 @@ export function LessonScreen({ id }: { readonly id: string }) {
   return (
     <Workspace dockLabel="Lesson" above={error || data ? null : <Skeleton lines={1} width="180px" />} below={null}>
       <DockHead title="Lesson">
-        <Btn look="link" onClick={() => navigate({ view: 'openings' })}>
+        <Btn icon="arrow-left" onClick={() => navigate({ view: 'openings' })}>
           All lessons
         </Btn>
       </DockHead>
-      <div className="dock-body">
+      <div className="panel">
         {error || data ? (
           <Blank
             alert
@@ -39,9 +39,9 @@ export function LessonScreen({ id }: { readonly id: string }) {
             detail={missing ? 'Your other lessons are in Openings.' : (error ?? 'It has no lines.')}
             action={
               missing ? (
-                <Btn look="primary" onClick={() => navigate({ view: 'openings' })}>All lessons</Btn>
+                <Btn look="primary" icon="arrow-left" onClick={() => navigate({ view: 'openings' })}>All lessons</Btn>
               ) : (
-                <Btn look="primary" onClick={() => reload(key)}>Try again</Btn>
+                <Btn look="primary" icon="rotate-ccw" onClick={() => reload(key)}>Try again</Btn>
               )
             }
           />
@@ -89,7 +89,15 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
   const step = (to: number) => {
     if (!drill) setPly(Math.max(0, Math.min(line.moves.length, to)));
   };
-  useStepKeys(ply, drill === null, step);
+  const flip = () => setTurned(!turned);
+  const [atStart, atEnd] = [drill !== null || ply === 0, drill !== null || ply >= line.moves.length];
+  useCommands([
+    { name: 'Start of the line', icon: 'skip-back', key: 'Home', run: () => step(0), off: atStart },
+    { name: 'Back one move', icon: 'chevron-left', key: '←', run: () => step(ply - 1), off: atStart },
+    { name: 'Forward one move', icon: 'chevron-right', key: '→', run: () => step(ply + 1), off: atEnd },
+    { name: 'End of the line', icon: 'skip-forward', key: 'End', run: () => step(line.moves.length), off: atEnd },
+    { name: 'Flip the board', icon: 'arrow-down-up', key: 'F', run: flip },
+  ]);
 
   // The other side answers by itself.
   useEffect(() => {
@@ -119,7 +127,7 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
   };
   const askCoach = (question: string) => {
     left = { lesson: lesson.id, line: line.id, ply, drill };
-    ask(`In the ${lesson.title} lesson, ${question}`, { fen: fens[shown]!, orientation: lesson.side });
+    ask(`In the ${lesson.title} lesson, ${question}`, { fen: fens[shown]!, orientation: lesson.side, label: move ? `${plyName(shown, move.san)}, ${lesson.title}` : lesson.title });
   };
   const note = firstNote(line, ply);
   const nextLine = lesson.lines[lesson.lines.indexOf(line) + 1] ?? null;
@@ -129,8 +137,10 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
       dockLabel="Lesson"
       above={
         <>
-          <b className="stage-title clip">{lesson.title}</b>
-          <Tag>{line.name}</Tag>
+          <b className="nowrap">{lesson.title}</b>
+          <small className="push clip" title={line.name}>
+            {line.name}
+          </small>
         </>
       }
       board={
@@ -149,19 +159,19 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
         <>
           <div className="row">
             <Turn fen={fens[shown]!} />
-            {move ? <b className="muted move-name">{plyName(shown, move.san)}</b> : null}
+            {move ? <small>{plyName(shown, move.san)}</small> : null}
           </div>
-          <div className="controls">
-            <IconBtn icon="start" label="Start of the line" disabled={drill !== null || ply === 0} onClick={() => step(0)} />
-            <IconBtn icon="back" label="Back one move" disabled={drill !== null || ply === 0} onClick={() => step(ply - 1)} />
-            <IconBtn icon="forward" label="Forward one move" disabled={drill !== null || ply >= line.moves.length} onClick={() => step(ply + 1)} />
-            <IconBtn icon="flip" label="Flip the board" onClick={() => setTurned(!turned)} />
+          <div className="tools">
+            <IconBtn icon="skip-back" label="Start of the line" hotkey="Home" disabled={atStart} onClick={() => step(0)} />
+            <IconBtn icon="chevron-left" label="Back one move" hotkey="←" disabled={atStart} onClick={() => step(ply - 1)} />
+            <IconBtn icon="chevron-right" label="Forward one move" hotkey="→" disabled={atEnd} onClick={() => step(ply + 1)} />
+            <IconBtn icon="arrow-down-up" label="Flip the board" hotkey="F" onClick={flip} />
           </div>
         </>
       }
     >
       <DockHead title="Lesson">
-        <Btn look="link" onClick={() => navigate({ view: 'openings' })}>
+        <Btn icon="arrow-left" onClick={() => navigate({ view: 'openings' })}>
           All lessons
         </Btn>
       </DockHead>
@@ -186,50 +196,69 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
         />
       ) : (
         <>
-          <div className="dock-body stack lesson">
+          <div className="panel">
             {ply === 0 ? <Intro lesson={lesson} line={line} /> : <MoveNote move={move!} ply={ply} />}
-            <Btn look="link" className="ask" onClick={() => askCoach(move ? `what is the idea of ${plyName(ply, move.san)}?` : `what is the plan in the line "${line.name}"?`)}>
+            <LineMoves line={line} cell={(one, index) => (
+              <button
+                key={index}
+                type="button"
+                className={`san${one.note ? ' noted' : ''}`}
+                aria-current={index + 1 === ply ? 'step' : undefined}
+                onClick={() => step(index + 1)}
+              >
+                {one.san}
+              </button>
+            )} />
+            <Btn
+              look="outline"
+              icon="message-circle"
+              onClick={() => askCoach(move ? `what is the idea of ${plyName(ply, move.san)}?` : `what is the plan in the line "${line.name}"?`)}
+            >
               Ask the coach
             </Btn>
-            <LineMoves line={line} ply={ply} onSeek={step} />
-            <div>
-              <h3>Lines</h3>
-              {lesson.lines.map((one) => (
-                <button key={one.id} type="button" className="line" aria-pressed={one.id === line.id} onClick={() => choose(one)}>
-                  <span className="grow">{one.name}</span>
-                  {one.id === start?.line.id && one.drills === 0 ? <Tag strong>Start here</Tag> : null}
-                  <small>
-                    {one.drills === 0 ? 'Not drilled' : one.last_mistakes === 0 ? 'Drilled, no mistakes' : `Drilled, ${plural(one.last_mistakes ?? 0, 'mistake')}`}
-                  </small>
-                </button>
-              ))}
-            </div>
             <details>
               <summary>About this opening</summary>
               <p>{unbroken(lesson.intro)}</p>
               {lesson.your_record ? <Record lesson={lesson} /> : null}
             </details>
+            <section className="group">
+              <h3>Lines</h3>
+              {lesson.lines.map((one) => (
+                <button key={one.id} type="button" className="story" aria-pressed={one.id === line.id} onClick={() => choose(one)}>
+                  <span className="grow">{one.name}</span>
+                  <small>
+                    {one.drills > 0
+                      ? one.last_mistakes === 0
+                        ? 'No slips'
+                        : plural(one.last_mistakes ?? 0, 'slip')
+                      : one.id === start?.line.id
+                        ? 'Start here'
+                        : 'Not drilled'}
+                  </small>
+                </button>
+              ))}
+            </section>
           </div>
-          <Foot key="lesson" className="foot-spread">
+          <Foot key="lesson">
             {note === null ? null : (
-              <Btn look="primary" onClick={() => step(note)}>
-                {ply === 0 ? 'Step through the line' : 'Next note'}
+              <Btn icon="chevron-right" onClick={() => step(note)}>
+                {ply === 0 ? 'Step through' : 'Next note'}
               </Btn>
             )}
-            <Btn look={note === null ? 'primary' : 'plain'} onClick={begin}>
-              Play from memory
-            </Btn>
             {lesson.puzzle_set_id ? (
               <Btn
-                look="plain"
+                icon="puzzle"
                 onClick={() => {
                   practice.openSet(lesson.puzzle_set_id!);
                   navigate({ view: 'solve', set: lesson.puzzle_set_id! });
                 }}
               >
-                Lesson puzzles
+                Puzzles
               </Btn>
             ) : null}
+            <Btn look="primary" icon="play" onClick={begin}>
+              Play from memory
+            </Btn>
           </Foot>
         </>
       )}
@@ -237,41 +266,22 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
   );
 }
 
-function useStepKeys(ply: number, on: boolean, step: (to: number) => void) {
-  const latest = useRef({ ply, step });
-  useLayoutEffect(() => {
-    latest.current = { ply, step };
-  });
-  useEffect(() => {
-    if (!on) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select')) return;
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault();
-      latest.current.step(latest.current.ply + (event.key === 'ArrowLeft' ? -1 : 1));
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [on]);
-}
-
 /** What to learn first when the player's own games say so, or else what the opening is about. */
 function Intro({ lesson, line }: { readonly lesson: Lesson; readonly line: LessonLine }) {
   const start = startHere(lesson);
   if (start?.line.id !== line.id) {
     return (
-      <CoachNote title={lesson.title}>
+      <Say steady title={lesson.title}>
         <p>{unbroken(firstSentences(lesson.intro, 2))}</p>
-      </CoachNote>
+      </Say>
     );
   }
   return (
-    <CoachNote title={`Learn ${plyName(start.ply, start.move.san)}`}>
+    <Say steady title={`Learn ${plyName(start.ply, start.move.san)}`}>
       <p>
         {`You played ${plyName(start.ply, start.leave.move.san)} here in ${plural(start.leave.games, 'game')}.`} {unbroken(start.move.note ?? '')}
       </p>
-    </CoachNote>
+    </Say>
   );
 }
 
@@ -279,33 +289,23 @@ const SOURCE = { book: 'Book move', games: 'What you meet most often', engine: '
 
 function MoveNote({ move, ply }: { readonly move: LessonMove; readonly ply: number }) {
   return (
-    <CoachNote title={plyName(ply, move.san)}>
+    <Say steady title={plyName(ply, move.san)}>
       {move.note ? <p>{unbroken(move.note)}</p> : null}
-      <small className="bits">
+      <Bits>
         <span>{move.by === 'you' ? 'Your move' : 'Their move'}</span>
         <span>{SOURCE[move.source]}</span>
         <span>Your win chance {Math.round(move.win)}%</span>
         {move.games > 0 ? <span>{`Played in ${Math.round((move.popularity ?? 0) * move.games)} of your ${plural(move.games, 'game')} from here`}</span> : null}
-      </small>
-    </CoachNote>
+      </Bits>
+    </Say>
   );
 }
 
-function LineMoves({ line, ply, onSeek }: { readonly line: LessonLine; readonly ply: number; readonly onSeek: (ply: number) => void }) {
+/** A line in numbered rows, each move drawn by `cell`. */
+function LineMoves({ line, label, cell }: { readonly line: LessonLine; readonly label?: string; readonly cell: (move: LessonMove, index: number) => ReactNode }) {
   return (
-    <div className="line-moves" role="group" aria-label={line.name}>
-      {line.moves.map((move, index) => (
-        <button
-          key={index}
-          type="button"
-          className={move.note ? 'noted' : undefined}
-          aria-current={index + 1 === ply ? 'step' : undefined}
-          onClick={() => onSeek(index + 1)}
-        >
-          {index % 2 === 0 ? `${index / 2 + 1}.` : ''}
-          {move.san}
-        </button>
-      ))}
+    <div className="lesson-line" role="group" aria-label={label ?? line.name}>
+      {line.moves.map((move, index) => [index % 2 === 0 ? <small key={`n${index}`}>{index / 2 + 1}.</small> : null, cell(move, index)])}
     </div>
   );
 }
@@ -355,69 +355,84 @@ function DrillPanel(props: {
   const tried = drill.wrong ? plyName(drill.at + 1, playUci(fens[drill.at]!, drill.wrong)?.san ?? drill.wrong) : '';
   return (
     <>
-      <div className="dock-body stack lesson drill">
-        <div>
+      <div className="panel">
+        <div className="intro" role="status">
           <div className="between">
             <h2>Play from memory</h2>
-            <Tag>{`${done} of ${plural(yours, 'move')}`}</Tag>
+            <small>{`${done} of ${plural(yours, 'move')}`}</small>
           </div>
-          <p className="muted" role="status">
+          <p>
             {over ? 'You reached the end of the line.' : turn === 'you' ? `${theirMove || `${mine} to move. `}Play ${done === 0 ? 'your first' : 'your next'} move.` : `${theirs} answers by itself.`}
           </p>
         </div>
         {over ? (
-          <CoachNote title={drill.mistakes === 0 ? 'No mistakes' : plural(drill.mistakes, 'mistake')}>
+          <Say steady title={drill.mistakes === 0 ? 'No mistakes' : plural(drill.mistakes, 'mistake')}>
             {slips.length === 0 ? <p>You played every move of the line from memory.</p> : null}
             {slips.map((slip) => (
               <p key={slip.at}>
-                {slip.san ? `You tried ${plyName(slip.at + 1, slip.san)}.` : 'You asked for a move.'} The line plays <b>{plyName(slip.at + 1, line.moves[slip.at]!.san)}</b>.
+                {slip.san ? `You tried ${plyName(slip.at + 1, slip.san)}.` : 'You asked for a move.'} The line plays <strong>{plyName(slip.at + 1, line.moves[slip.at]!.san)}</strong>.
               </p>
             ))}
-          </CoachNote>
+          </Say>
         ) : hint ? (
-          <CoachNote title={`The move is ${plyName(drill.at + 1, line.moves[drill.at]!.san)}`}>
+          <Say steady title={`The move is ${plyName(drill.at + 1, line.moves[drill.at]!.san)}`}>
             <p>Play it on the board to go on.</p>
-          </CoachNote>
+          </Say>
         ) : drill.wrong ? (
-          <CoachNote title="Try again">
+          <Say steady title="Try again">
             <p>{`The lesson doesn’t play ${tried} here.`}</p>
-          </CoachNote>
+          </Say>
         ) : last ? (
-          <CoachNote title={plyName(line.moves.indexOf(last) + 1, last.san)}>
+          <Say steady title={plyName(line.moves.indexOf(last) + 1, last.san)}>
             <p>{unbroken(last.note ?? 'That’s the move.')}</p>
-          </CoachNote>
+          </Say>
         ) : (
-          <CoachNote title={line.name}>
+          <Say steady title={line.name}>
             <p>{`Find the ${plural(yours, 'move')} you play. The other side answers by itself.`}</p>
-          </CoachNote>
+          </Say>
         )}
+        {/* A move still to come is an empty cell: how many there are is no secret, what they are is. */}
+        <LineMoves
+          line={line}
+          label={`${drill.at} of ${plural(line.moves.length, 'move')} on the board`}
+          cell={(move, index) => (
+            <span
+              key={index}
+              className={index >= drill.at ? `open${index === drill.at ? ' next' : ''}` : marked.has(index) ? 'slip' : undefined}
+              aria-current={index === drill.at - 1 ? 'step' : undefined}
+              aria-label={index >= drill.at ? 'still to come' : undefined}
+              role={index >= drill.at ? 'img' : undefined}
+            >
+              {index >= drill.at ? null : move.san}
+            </span>
+          )}
+        />
         <Btn
-          look="link"
-          className="ask"
+          look="outline"
+          icon="message-circle"
           onClick={() => props.onAsk(tried ? `why is ${tried} not the move here?` : over ? 'what should I remember from this line?' : 'what should I look for in this position?')}
         >
           Ask the coach
         </Btn>
-        <MoveTable start={START} sans={line.moves.slice(0, drill.at).map((move) => move.san)} marked={marked} places={line.moves.length} />
       </div>
-      <Foot key={over ? 'over' : 'drill'} className="foot-spread">
-        {over && props.next ? (
-          <Btn look="primary" onClick={props.onNext}>
-            {`Next: ${props.next.name}`}
-          </Btn>
-        ) : null}
+      <Foot key={over ? 'over' : 'drill'}>
+        <Btn icon="arrow-left" onClick={props.onLeave}>
+          Back to lesson
+        </Btn>
         {over ? (
-          <Btn look={props.next ? 'plain' : 'primary'} onClick={props.onAgain}>
+          <Btn look={props.next ? 'plain' : 'primary'} icon="rotate-ccw" onClick={props.onAgain}>
             Play it again
           </Btn>
         ) : (
-          <Btn look="plain" disabled={turn !== 'you' || hint} onClick={props.onShow}>
+          <Btn look="outline" className="push" icon="eye" disabled={turn !== 'you' || hint} onClick={props.onShow}>
             Show the move
           </Btn>
         )}
-        <Btn look="plain" onClick={props.onLeave}>
-          Back to lesson
-        </Btn>
+        {over && props.next ? (
+          <Btn look="primary" icon="chevron-right" tip={props.next.name} onClick={props.onNext}>
+            Next line
+          </Btn>
+        ) : null}
       </Foot>
     </>
   );

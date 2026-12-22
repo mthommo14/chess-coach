@@ -7,11 +7,12 @@ import { formatPerthTime } from '@/lib/time';
 import { Diagram } from './Catalog';
 import { dayText, familyOf, howText, OUTCOME, plural, splitVerdict, tallyText, whenText } from './format';
 import { checkForGames, PAGE, pageKey, useGame, useGames, type Filter } from './games';
+import { Icon, type IconName } from './Icon';
 import { isGoing, startJob, useJobs } from './jobs';
 import { reload, useResource } from './resource';
 import { positions } from './reviewModel';
 import { navigate } from './route';
-import { Blank, Btn, Choice, Meter, Skeleton } from './ui';
+import { Bits, Blank, Btn, Busy, Choice, Meter, Moves, Notice, Skeleton, Stone } from './ui';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -48,7 +49,7 @@ export function GamesScreen() {
   const checking = refresh !== undefined && isGoing(refresh);
   const empty = data?.total === 0 && filter === 'all';
   const check = (
-    <Btn look={empty ? 'primary' : 'secondary'} busy={checking} onClick={checkForGames}>
+    <Btn look={empty ? 'primary' : 'outline'} icon="refresh-cw" busy={checking} onClick={checkForGames}>
       {checking ? 'Checking' : 'Check for new games'}
     </Btn>
   );
@@ -64,33 +65,38 @@ export function GamesScreen() {
 
   return (
     <div className="page">
-      <div className="page-inner">
-        <div className="page-head">
+      <div className="archive">
+        <header className="header">
           <h1 tabIndex={-1}>Games</h1>
-          {empty ? null : check}
-        </div>
+          {data && !empty ? <small>{plural(data.total, filter === 'all' ? 'rapid game' : KIND[filter][0], filter === 'all' ? undefined : KIND[filter][1])}</small> : null}
+          {empty ? null : <span className="push">{check}</span>}
+        </header>
         {refresh ? <RefreshNote job={refresh} /> : null}
         {empty ? null : (
           <div className="between filters">
             <Choice label="Show games" value={filter} options={FILTERS} onChange={setFilter} />
-            <small className="bits">
-              {data ? <span>{plural(data.total, 'rapid game')}</span> : null}
-              <span>Perth time</span>
-              {data?.fetched_at ? <span>Checked {lower(whenText(data.fetched_at))}</span> : null}
-            </small>
+            <div className="row">
+              <Icon name="clock" />
+              <Bits>
+                <span>Perth time</span>
+                {data?.fetched_at ? <span>Checked {lower(whenText(data.fetched_at))}</span> : null}
+              </Bits>
+            </div>
           </div>
         )}
         {error && !data ? (
-          <Blank alert title="Couldn’t load your games" detail={error} action={<Btn onClick={() => reload(pageKey(filter, 0))}>Try again</Btn>} />
+          <Blank alert title="Couldn’t load your games" detail={error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, 0))}>Try again</Btn>} />
         ) : empty ? (
           <Blank title="No games yet" detail="Check for games played in the last seven days." action={check} />
         ) : data?.total === 0 ? (
-          <Blank title="No games match" detail="Nothing with that result yet." action={<Btn onClick={() => setFilter('all')}>Show all</Btn>} />
+          <Blank title="No games match" detail="Nothing with that result yet." action={<Btn look="outline" onClick={() => setFilter('all')}>Show all</Btn>} />
         ) : data ? (
           <>
-            {latest ? <LatestGame key={latest.id} game={latest} title={latest === data.games[0] ? LATEST[filter] : 'Latest analysed'} /> : null}
+            {latest ? <LatestGame key={latest.id} game={latest} player={data.player} title={latest === data.games[0] ? LATEST[filter] : 'Latest analysed'} /> : null}
             {Array.from({ length: pages }, (_, page) => (
-              <Days key={page} filter={filter} page={page} without={latest?.id ?? null} jobs={jobs} />
+              <div key={page} className="page-of">
+                <Days filter={filter} page={page} without={latest?.id ?? null} jobs={jobs} />
+              </div>
             ))}
           </>
         ) : (
@@ -104,11 +110,11 @@ export function GamesScreen() {
         )}
         {data && data.total > pages * PAGE ? (
           <div className="row more">
-            <Btn look="link" onClick={() => setPages(pages + 1)}>
+            <Btn icon="chevron-down" onClick={() => setPages(pages + 1)}>
               Show more
             </Btn>
             <small>
-              {pages * PAGE} of {data.total.toLocaleString('en')}
+              {pages * PAGE} of {plural(data.total, 'game')}
             </small>
           </div>
         ) : null}
@@ -117,34 +123,31 @@ export function GamesScreen() {
   );
 }
 
+const KIND = { won: ['win', 'wins'], lost: ['loss', 'losses'], drew: ['draw', 'draws'] } as const;
+
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 function RefreshNote({ job }: { readonly job: Job }) {
   if (job.status === 'failed') {
     return (
-      <div className="notice notice-bad" role="alert">
-        <span>{job.error ?? 'Checking for new games did not finish.'}</span>
-        <Btn look="link" onClick={checkForGames}>
-          Try again
-        </Btn>
-      </div>
+      <Notice tone="error" action={<Btn look="outline" icon="rotate-ccw" onClick={checkForGames}>Try again</Btn>}>
+        {job.error ?? 'Checking for new games did not finish.'}
+      </Notice>
     );
   }
   return (
-    <div className="notice" role="status">
-      <span>
-        {job.step ?? 'Waiting to start'}
-        {job.total > 0 ? `, ${job.done} of ${job.total}` : ''}
-      </span>
-      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} games`} /> : null}
-    </div>
+    <Notice>
+      {job.step ?? 'Waiting to start'}
+      {job.total > 0 ? `, ${job.done} of ${job.total}` : ''}
+      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} games`} /> : <Busy />}
+    </Notice>
   );
 }
 
 const LATEST: Record<Filter, string> = { all: 'Latest game', won: 'Latest win', lost: 'Latest loss', drew: 'Latest draw' };
 
 /** The newest analysed game, with the position it turned on. */
-function LatestGame({ game, title }: { readonly game: GameSummary; readonly title: string }) {
+function LatestGame({ game, title, player }: { readonly game: GameSummary; readonly title: string; readonly player: string }) {
   const { data } = useGame(game.id);
   const turning = data?.report?.turning_ply ?? data?.moves.length ?? 0;
   const position = data ? positions(data.moves)[turning] : undefined;
@@ -152,21 +155,35 @@ function LatestGame({ game, title }: { readonly game: GameSummary; readonly titl
   return (
     <div className="latest">
       <Diagram fen={position?.fen} lastMove={position?.lastMove} orientation={game.color} />
-      <div className="latest-text">
+      <div>
         <small>
           {title}, <time dateTime={game.ended_at}>{lower(whenText(game.ended_at))}</time>
         </small>
         <h2>{head}</h2>
-        <p>{`${OUTCOME[game.outcome]} against ${game.opponent}${game.opponent_rating ? ` (${game.opponent_rating})` : ''}${game.how ? `, ${howText(game.how)}` : ''}. ${rest}`}</p>
-        <Btn look="primary" data-game={game.id} onClick={() => review(game)}>
+        <p>
+          <Moves>{`${OUTCOME[game.outcome]} against ${game.opponent}${game.opponent_rating ? ` (${game.opponent_rating})` : ''}${game.how ? `, ${howText(game.how)}` : ''}. ${rest}`}</Moves>
+        </p>
+        <Btn look="primary" icon="play" data-game={game.id} onClick={() => review(game)}>
           Review this game
         </Btn>
       </div>
       {game.accuracy === null ? null : (
-        <div className="latest-accuracy">
+        <div className="accuracy">
           <small>Accuracy</small>
-          <b className="big">{game.accuracy.toFixed(1)}</b>
-          {game.opponent_accuracy === null ? null : <small>They had {game.opponent_accuracy.toFixed(1)}</small>}
+          <div className="row">
+            <Stone color={game.color} />
+            <span className="clip">{player}</span>
+            <b>{game.accuracy.toFixed(1)}</b>
+          </div>
+          {game.opponent_accuracy === null ? null : (
+            <div className="row">
+              <Stone color={game.color === 'white' ? 'black' : 'white'} />
+              <span className="clip" title={game.opponent}>
+                {game.opponent}
+              </span>
+              <b>{game.opponent_accuracy.toFixed(1)}</b>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -181,12 +198,9 @@ function Days(props: { readonly filter: Filter; readonly page: number; readonly 
   if (!found.data) {
     if (!found.error) return <LoadingRows count={4} />;
     return (
-      <div className="notice notice-bad" role="alert">
-        <span>{found.error}</span>
-        <Btn look="link" onClick={() => reload(pageKey(filter, page))}>
-          Try again
-        </Btn>
-      </div>
+      <Notice tone="error" action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, page))}>Try again</Btn>}>
+        {found.error}
+      </Notice>
     );
   }
   const days = Map.groupBy(found.data.games, (game) => dayText(game.ended_at));
@@ -201,67 +215,83 @@ function Days(props: { readonly filter: Filter; readonly page: number; readonly 
     if (rows.length === 0) return null;
     return (
       <section key={day} className="day" aria-label={day}>
-        <div className="day-name">
-          {continued ? null : <h3>{day}</h3>}
-          {whole ? <small>{tallyText(games)}</small> : null}
-        </div>
-        <div className="day-games">
-          {rows.map((game) => (
-            <GameRow key={game.id} game={game} job={props.jobs.find((job) => job.game_id === game.id) ?? null} />
-          ))}
-        </div>
+        {continued ? null : (
+          <div className="day-name row">
+            <h3>{day}</h3>
+            {whole ? <small>{tallyText(games)}</small> : null}
+          </div>
+        )}
+        {rows.map((game) => (
+          <GameRow key={game.id} game={game} job={props.jobs.find((job) => job.game_id === game.id) ?? null} />
+        ))}
       </section>
     );
   });
 }
 
+const RESULT: Record<GameSummary['outcome'], { readonly icon: IconName; readonly tone: string }> = {
+  won: { icon: 'circle-check', tone: 'best' },
+  lost: { icon: 'circle-x', tone: 'blunder' },
+  drew: { icon: 'circle-minus', tone: '' },
+};
+
 /** One game. An analysed one opens its review from anywhere on the row; any other has a button to analyse it. */
 function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job | null }) {
   const kinds = useKinds(game.patterns);
-  const result = <b className={{ won: 'good', lost: 'bad', drew: 'muted' }[game.outcome]}>{OUTCOME[game.outcome]}</b>;
+  const result = (
+    <span>
+      <span className={`result ${game.outcome} ${RESULT[game.outcome].tone}`}>
+        <Icon name={RESULT[game.outcome].icon} />
+        {OUTCOME[game.outcome]}
+      </span>
+      <small>
+        <time dateTime={game.ended_at}>{formatPerthTime(game.ended_at)}</time>
+      </small>
+    </span>
+  );
   const about = (
     <>
-      <span>
-        <span className="game-name">
-          <i className={`stone stone-${game.color === 'white' ? 'black' : 'white'}`} />
-          <b className="clip" title={game.opponent}>
-            {game.opponent}
-          </b>
-          {game.opponent_rating}
+      <span className="row">
+        <Stone color={game.color === 'white' ? 'black' : 'white'} />
+        <span className="clip" title={game.opponent}>
+          {game.opponent}
         </span>
-        <small>
-          <time dateTime={game.ended_at}>{formatPerthTime(game.ended_at)}</time>
-        </small>
+        <small>{game.opponent_rating}</small>
       </span>
-      <span className="clamp-2" title={game.opening ?? undefined}>
+      <span className="clip muted" title={game.opening ?? undefined}>
         {game.opening ? familyOf(game.opening) : 'Unknown opening'}
       </span>
     </>
   );
   if (game.analysed) {
+    const [story, then] = splitVerdict(game.verdict ?? '').head.split(/, (?=then )/);
     return (
-      <button type="button" className="game-row" data-game={game.id} onClick={() => review(game)}>
+      <button type="button" className="game" data-game={game.id} onClick={() => review(game)}>
         {result}
-        <span>
-          <span className="game-verdict">{splitVerdict(game.verdict ?? '').head}</span>
+        <span title={splitVerdict(game.verdict ?? '').head}>
+          <span className="clip">
+            {story}
+            {then ? <span className="muted">, {then}</span> : null}
+          </span>
           <small className="clip">{kinds}</small>
         </span>
         {about}
-        <span className="game-accuracy">
-          <b>{game.accuracy?.toFixed(1)}</b>
-          {game.opponent_accuracy === null ? null : <small>v {game.opponent_accuracy.toFixed(1)}</small>}
+        <span className="score">
+          {game.accuracy?.toFixed(1)}
+          {game.opponent_accuracy === null ? null : <small>vs {game.opponent_accuracy.toFixed(1)}</small>}
         </span>
       </button>
     );
   }
   const going = job !== null && isGoing(job);
   return (
-    <div className="game-row">
+    <div className="game">
       {result}
       {job ? <JobLine job={job} /> : <span className="muted">Not analysed yet</span>}
       {about}
       <Btn
-        look="link"
+        className="small"
+        look="outline"
         disabled={going}
         onClick={() => void startJob({ kind: 'game', game: game.id }, game.opponent)}
         aria-label={`Analyse the game against ${game.opponent}`}
@@ -282,11 +312,11 @@ function useKinds(patterns: readonly string[]): string {
 }
 
 function JobLine({ job }: { readonly job: Job }) {
-  if (job.status === 'failed') return <span className="bad clamp-2">{job.error ?? 'Analysis failed'}</span>;
+  if (job.status === 'failed') return <span className="error-text clamp-2">{job.error ?? 'Analysis failed'}</span>;
   return (
     <span role="status">
       {job.status === 'queued' ? 'Waiting for the game before it' : (job.step ?? 'Analysing')}
-      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} moves`} /> : job.status === 'queued' ? null : <span className="meter meter-busy" />}
+      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} moves`} /> : job.status === 'queued' ? null : <Busy />}
     </span>
   );
 }
@@ -296,14 +326,13 @@ function LoadingRows({ count }: { readonly count: number }) {
   return (
     <div role="status" aria-label="Loading games">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="day">
-          <Skeleton width="80%" />
-          <div className="game-row">
-            <span />
+        <div key={index} className={index === 0 ? 'day' : undefined}>
+          <div className="game">
             <Skeleton width="60%" />
             <Skeleton width="80%" />
             <Skeleton lines={1} width="70%" />
-            <span />
+            <Skeleton lines={1} width="80%" />
+            <Skeleton width="60%" />
           </div>
         </div>
       ))}

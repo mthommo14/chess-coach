@@ -8,7 +8,9 @@ import { playUci, puzzleReducer } from '@/features/puzzle/puzzleMachine';
 import type { Feedback } from '@/features/puzzle/PuzzleParts';
 import type { LastMove } from '@/features/puzzle/puzzleMachine';
 
+import { useCommands } from './commands';
 import { DeskBoard } from './DeskBoard';
+import type { Grade } from './reviewModel';
 import { IconBtn, useDesk } from './ui';
 
 /** What the board says about the last try, which belongs to one puzzle. */
@@ -22,10 +24,14 @@ export function usePuzzleFeedback() {
   };
 }
 
-export function PracticeBoard({ setFeedback, cameFrom = null }: {
+export function PracticeBoard({ setFeedback, cameFrom = null, grade = null, onPlay }: {
   readonly setFeedback: (value: Feedback) => void;
   /** The move that led to the position the board starts from, when it is known. */
   readonly cameFrom?: LastMove | null;
+  /** How good the move on screen was. */
+  readonly grade?: Grade | null;
+  /** Hears of a move as it is played. */
+  readonly onPlay?: (uci: string) => void;
 }) {
   const practice = usePractice();
   const { board } = useDesk();
@@ -43,6 +49,7 @@ export function PracticeBoard({ setFeedback, cameFrom = null }: {
       else setFeedback(next.phase === 'replying' ? { kind: 'correct', key: next.ply } : null);
     }
     practice.move(uci);
+    onPlay?.(uci);
   };
 
   return (
@@ -53,6 +60,7 @@ export function PracticeBoard({ setFeedback, cameFrom = null }: {
       lastMove={replay ? replay.lastMove : state.cursor === 0 ? cameFrom : shownLastMove(state)}
       interactive={!replay && canMove(state)}
       onMove={onMove}
+      grade={grade}
       hintSquare={puzzle && state.cursor === state.moves.length ? puzzle.hintSquare : null}
       arrows={marks?.arrows}
       highlights={marks?.highlights}
@@ -61,16 +69,31 @@ export function PracticeBoard({ setFeedback, cameFrom = null }: {
   );
 }
 
-/** Reset, back, forward and flip. */
-export function PracticeControls() {
+/** Reset, back, forward and flip, as buttons and as keys while `on`. */
+export function PracticeControls({ on = true }: { readonly on?: boolean }) {
   const { state, dispatch } = usePractice();
   const replaying = state.activity.kind === 'puzzle' && state.activity.session.replay !== null;
+  const { cursor, moves } = state;
+  const reset = () => dispatch({ type: 'reset' });
+  const step = (delta: number) => dispatch({ type: 'step', delta });
+  const flip = () => dispatch({ type: 'flip' });
+  const off = { reset: replaying || !canReset(state), back: replaying || cursor === 0, forward: replaying || cursor >= moves.length };
+  useCommands(
+    [
+      { name: 'Reset the board', icon: 'skip-back', key: 'Home', run: reset, off: off.reset },
+      { name: 'Back one move', icon: 'chevron-left', key: '←', run: () => step(-1), off: off.back },
+      { name: 'Forward one move', icon: 'chevron-right', key: '→', run: () => step(1), off: off.forward },
+      { name: 'To the last move', icon: 'skip-forward', key: 'End', run: () => step(moves.length), off: off.forward },
+      { name: 'Flip the board', icon: 'arrow-down-up', key: 'F', run: flip },
+    ],
+    on,
+  );
   return (
-    <div className="controls">
-      <IconBtn icon="start" label="Reset the board" disabled={replaying || !canReset(state)} onClick={() => dispatch({ type: 'reset' })} />
-      <IconBtn icon="back" label="Back one move" disabled={replaying || state.cursor === 0} onClick={() => dispatch({ type: 'step', delta: -1 })} />
-      <IconBtn icon="forward" label="Forward one move" disabled={replaying || state.cursor >= state.moves.length} onClick={() => dispatch({ type: 'step', delta: 1 })} />
-      <IconBtn icon="flip" label="Flip the board" onClick={() => dispatch({ type: 'flip' })} />
+    <div className="tools">
+      <IconBtn icon="skip-back" label="Reset the board" hotkey="Home" disabled={off.reset} onClick={reset} />
+      <IconBtn icon="chevron-left" label="Back one move" hotkey="←" disabled={off.back} onClick={() => step(-1)} />
+      <IconBtn icon="chevron-right" label="Forward one move" hotkey="→" disabled={off.forward} onClick={() => step(1)} />
+      <IconBtn icon="arrow-down-up" label="Flip the board" hotkey="F" onClick={flip} />
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 
 import { DEFAULT_APPEARANCE, setAppearance, useAppearance, useAppearanceUnsaved, type PieceSet } from './appearance';
+import { useCommands } from './commands';
 import { DeskBoard } from './DeskBoard';
 import { contrast, HARBOUR, MIN_SQUARE_CONTRAST, parseHex, PRESETS, type Scheme } from './palette';
 import { useScheme } from './scheme';
-import { Btn, Choice, DockHead, IconBtn, pickByKey, Tag, useDesk, Workspace } from './ui';
+import { Btn, Choice, DockHead, IconBtn, Notice, pickByKey, useDesk, Workspace } from './ui';
 
 /** A middle game with captures, an attacked king's side and a move just played: every mark has something to show. */
 const PREVIEW = {
@@ -30,6 +31,8 @@ export function AppearanceScreen() {
   const [tried, setTried] = useState(false);
   const preset = PRESETS.findIndex((one) => one.id === look.preset);
   const pickPreset = ({ id, light, dark }: (typeof PRESETS)[number]) => setAppearance({ preset: id, board: { light, dark } });
+  const flip = () => setTurned(!turned);
+  useCommands([{ name: 'Flip the board', icon: 'arrow-down-up', key: 'F', run: flip }]);
   const alike = contrast(look.board.light, look.board.dark) < MIN_SQUARE_CONTRAST;
 
   return (
@@ -37,8 +40,8 @@ export function AppearanceScreen() {
       dockLabel="Appearance"
       above={
         <>
-          <b className="stage-title">Board preview</b>
-          <Tag>{PRESETS[preset]?.name ?? 'Custom'}</Tag>
+          <b>Board preview</b>
+          <small className="push">{PRESETS[preset]?.name ?? 'Custom'}</small>
         </>
       }
       board={
@@ -53,17 +56,17 @@ export function AppearanceScreen() {
       }
       below={
         <>
-          <span className="small">{tried ? 'This is only a preview, so the pieces stay put.' : 'Select a piece to preview its moves.'}</span>
-          <IconBtn icon="flip" label="Flip the board" onClick={() => setTurned(!turned)} />
+          <small>{tried ? 'This is only a preview, so the pieces stay put.' : 'Select a piece to preview its moves.'}</small>
+          <IconBtn icon="arrow-down-up" label="Flip the board" hotkey="F" className="push" onClick={flip} />
         </>
       }
     >
       <DockHead title="Appearance">
-        <Btn look="link" onClick={() => setAppearance({ ...DEFAULT_APPEARANCE, theme: look.theme })}>
+        <Btn icon="rotate-ccw" onClick={() => setAppearance({ ...DEFAULT_APPEARANCE, theme: look.theme, folded: look.folded })}>
           Restore defaults
         </Btn>
       </DockHead>
-      <div className="dock-body stack">
+      <div className="panel">
         <div className="field">
           <span className="field-label">Theme</span>
           <Choice label="Theme" value={scheme} options={THEMES} onChange={(theme) => setAppearance({ theme })} />
@@ -100,22 +103,25 @@ export function AppearanceScreen() {
             <ColourField label="Dark squares" value={look.board.dark} onChange={(dark) => setAppearance({ preset: 'custom', board: { ...look.board, dark } })} />
           </div>
           {alike ? (
-            <div className="notice" role="status">
-              <span>These squares look alike.</span>
-              <Btn look="link" onClick={() => setAppearance({ preset: HARBOUR.id, board: { light: HARBOUR.light, dark: HARBOUR.dark } })}>
-                Use Harbour
-              </Btn>
-            </div>
+            <Notice
+              action={
+                <Btn look="outline" className="small" onClick={() => setAppearance({ preset: HARBOUR.id, board: { light: HARBOUR.light, dark: HARBOUR.dark } })}>
+                  Use Harbour
+                </Btn>
+              }
+            >
+              These squares look alike.
+            </Notice>
           ) : null}
         </div>
-        <div>
+        <div className="checks">
           <Check label="Coordinates" on={look.coordinates} onChange={(coordinates) => setAppearance({ coordinates })} />
           <Check label="Highlight the last move" on={look.highlights} onChange={(highlights) => setAppearance({ highlights })} />
           <Check label="Dots on legal moves" on={look.dots} onChange={(dots) => setAppearance({ dots })} />
         </div>
-        <div>
-          <label className="row" htmlFor="board-size">
-            Board size <b>{look.size}%</b>
+        <div className="field">
+          <label className="field-label between" htmlFor="board-size">
+            Board size <span className="muted">{look.size}%</span>
           </label>
           <input id="board-size" type="range" min={70} max={100} step={5} value={look.size} onChange={(event) => setAppearance({ size: Number(event.target.value) })} />
         </div>
@@ -141,8 +147,8 @@ function ColourField(props: { readonly label: string; readonly value: string; re
   const id = `colour-${props.label.split(' ')[0]!.toLowerCase()}`;
   return (
     <div className="field">
-      <label htmlFor={id}>{props.label}</label>
-      <div className={`colour${bad ? ' colour-bad' : ''}`}>
+      <label className="field-label" htmlFor={id}>{props.label}</label>
+      <div className="colour">
         <input
           type="color"
           aria-label={`${props.label}, colour picker`}
@@ -167,7 +173,7 @@ function ColourField(props: { readonly label: string; readonly value: string; re
           onBlur={() => setTyped(null)}
         />
       </div>
-      {bad ? <small className="bad">Enter six hex digits</small> : null}
+      {bad ? <small className="error-text">Enter six hex digits</small> : null}
     </div>
   );
 }

@@ -22,14 +22,16 @@ test('a blunder is shown on the position it was played from', () => {
   expect(idea.fen).toBe(AFTER_E5);
   expect(idea.lastMove).toEqual({ from: 'e7', to: 'e5' });
   expect(idea.title).toBe('Look at move 2 again');
-  expect(idea.text).toBe('You lost this one to Alex. 2.Nf3 took your win chance from 72% to 24%. What would you play instead?');
+  expect(idea.label).toBe('Move 2 against Alex');
+  expect(idea.askPly).toBe(3);
+  expect(idea.said.join(' ').trim()).toBe('You lost this one to Alex. 2.Nf3 took your win chance from 72% to 24%. What would you play instead?');
   expect(isIdea(idea.id)).toBe(true);
   expect(isIdea('position_1')).toBe(false);
 });
 
 test('a win is told as a win, and the better move is never named', () => {
   const idea = blunderIdea(review({ outcome: 'won', moments: [moment({})] }))!;
-  expect(idea.text).toContain('You won this one against Alex, but 2.Nf3 took');
+  expect(idea.said.join(' ').trim()).toContain('You won this one against Alex, but 2.Nf3 took');
   expect(JSON.stringify(idea)).not.toContain('Qh5');
 });
 
@@ -38,10 +40,13 @@ test('without a blunder the turning point is shown, with the player to move whoe
   const report = (turning_ply: number | null) => ({ turning_ply }) as unknown as GameReview['report'];
   const mine = turningIdea(review({ report: report(3) }))!;
   expect(mine.fen).toBe(AFTER_E5);
-  expect(mine.text).toBe('You lost this one to Alex. It turned on 2.Nf3: your win chance went from 72% to 24%. What would you play instead?');
+  expect(mine.askPly).toBe(3);
+  expect(mine.said.join(' ').trim()).toBe('You lost this one to Alex. It turned on 2.Nf3: your win chance went from 72% to 24%. What would you play instead?');
   const theirs = turningIdea(review({ report: report(2) }))!;
   expect(theirs.fen).toBe(AFTER_E5);
-  expect(theirs.text).toContain('What would you play now?');
+  expect(theirs.said.join(' ').trim()).toContain('What would you play now?');
+  // Their move, so the one to judge is the player's answer to it.
+  expect(theirs.askPly).toBe(3);
   expect(turningIdea(review({ report: report(null) }))).toBeNull();
 });
 
@@ -50,4 +55,11 @@ test('the three newest analysed games are looked at for a blunder, then the newe
   expect(gamesToRead([game('new', null, false)])).toEqual([]);
   expect(gamesToRead([game('new', null, false), game('a', 0), game('b', 2), game('c', 1), game('d', 3)])).toEqual(['b', 'c', 'a']);
   expect(gamesToRead([game('a', 1), game('b', 0)])).toEqual(['a']);
+});
+
+test('nothing is asked where the player had no move to make', () => {
+  const report = { turning_ply: 2 } as unknown as GameReview['report'];
+  const last = turningIdea(review({ report, moves: review({}).moves.slice(0, 2) }))!;
+  expect(last.askPly).toBeNull();
+  expect(last.said.join(' ').trim()).not.toContain('?');
 });

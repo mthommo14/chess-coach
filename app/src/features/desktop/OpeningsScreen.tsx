@@ -10,7 +10,10 @@ import { firstSentences, plural, whenText } from './format';
 import { openingPosition } from './lessonModel';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
-import { Blank, Btn, Choice, Skeleton } from './ui';
+import { Bits, Blank, Btn, Choice, Skeleton } from './ui';
+
+/** The end of a lesson's title that says whose opening it is. */
+const SIDE = / for (?:White|Black)$/;
 
 const SIDES = [
   { value: 'White', label: 'White' },
@@ -38,9 +41,9 @@ export function OpeningsScreen() {
   return (
     <Catalog title="Openings" detail={list && list.length > 0 ? plural(list.length, 'lesson') : null} dockTitle="Learn an opening" dock={<LearnOne name={name} setName={setName} />}>
       {lessons.error && !list ? (
-        <Blank alert title="Couldn’t load your lessons" detail={lessons.error} action={<Btn look="primary" onClick={() => reload('lessons')}>Try again</Btn>} />
+        <Blank alert title="Couldn’t load your lessons" detail={lessons.error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload('lessons')}>Try again</Btn>} />
       ) : !list ? (
-        <div className="feature opening" role="status" aria-label="Loading your lessons">
+        <div className="feature" role="status" aria-label="Loading your lessons">
           <Diagram />
           <Skeleton lines={5} width="80%" />
         </div>
@@ -52,15 +55,17 @@ export function OpeningsScreen() {
       {list?.filter((lesson) => lesson !== current).map((lesson) => (
         <LessonRow key={lesson.id} lesson={lesson} />
       ))}
-      <h3 className="ideas-title">Choose an opening</h3>
-      <div className="ideas">
-        {IDEAS.map((one) => (
-          <button key={one.name} type="button" aria-pressed={name === one.name} onClick={() => setName(one.name)}>
-            <Diagram fen={one.fen} lastMove={one.lastMove} />
-            <b>{one.name}</b>
-          </button>
-        ))}
-      </div>
+      <section className="group">
+        <h3>Choose an opening</h3>
+        <div className="books">
+          {IDEAS.map((one) => (
+            <button key={one.name} type="button" aria-pressed={name === one.name} onClick={() => setName(one.name)}>
+              <Diagram fen={one.fen} lastMove={one.lastMove} />
+              <span>{one.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
     </Catalog>
   );
 }
@@ -69,11 +74,11 @@ const linesText = (lesson: LessonSummary) => (lesson.drilled_lines === 0 ? plura
 
 function LessonFacts({ lesson }: { readonly lesson: LessonSummary }) {
   return (
-    <small className="bits">
+    <Bits>
       <span>{lesson.side === 'white' ? 'White' : 'Black'}</span>
       <span>{lesson.opening.eco}</span>
       <span>{whenText(lesson.created_at)}</span>
-    </small>
+    </Bits>
   );
 }
 
@@ -82,14 +87,17 @@ function CurrentLesson({ lesson }: { readonly lesson: LessonSummary }) {
   const { data } = useResource(`lesson:${lesson.id}`, () => api.lesson(lesson.id));
   const position = data ? openingPosition(data) : null;
   return (
-    <div className="feature opening">
+    <div className="feature">
       <Diagram fen={position?.fen} lastMove={position?.lastMove} orientation={lesson.side} />
       <div>
         <LessonFacts lesson={lesson} />
-        <h2>{lesson.title}</h2>
-        <p className="muted">{data ? firstSentences(data.intro, 2) : lesson.opening.name}</p>
-        <p className="muted">{linesText(lesson)}</p>
-        <Btn look="primary" onClick={() => navigate({ view: 'lesson', lesson: lesson.id })}>
+        <h2>
+          {lesson.title.replace(SIDE, '')}
+          <span className="muted">{SIDE.exec(lesson.title)?.[0]}</span>
+        </h2>
+        <p>{data ? firstSentences(data.intro, 2) : lesson.opening.name}</p>
+        <small>{linesText(lesson)}</small>
+        <Btn look="primary" icon="book-open" onClick={() => navigate({ view: 'lesson', lesson: lesson.id })}>
           {lesson.drilled_lines === 0 ? 'Start lesson' : 'Continue lesson'}
         </Btn>
       </div>
@@ -99,13 +107,13 @@ function CurrentLesson({ lesson }: { readonly lesson: LessonSummary }) {
 
 function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
   return (
-    <button type="button" className="set-row lesson-row" onClick={() => navigate({ view: 'lesson', lesson: lesson.id })}>
-      <span className="set-text">
-        <b>{lesson.title}</b>
-        <span>{linesText(lesson)}</span>
+    <button type="button" className="set-row" onClick={() => navigate({ view: 'lesson', lesson: lesson.id })}>
+      <span className="grow">
         <LessonFacts lesson={lesson} />
+        <b>{lesson.title}</b>
+        <span className="about-set">{linesText(lesson)}</span>
       </span>
-      <b className="set-action">{lesson.drilled_lines === 0 ? 'Start' : 'Continue'}</b>
+      <span className="set-action">{lesson.drilled_lines === 0 ? 'Start' : 'Continue'}</span>
     </button>
   );
 }
@@ -119,7 +127,7 @@ function LearnOne({ name, setName }: { readonly name: string; readonly setName: 
   };
   return (
     <form
-      className="dock-body stack"
+      className="panel"
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim()) ask();
@@ -127,15 +135,19 @@ function LearnOne({ name, setName }: { readonly name: string; readonly setName: 
       }}
     >
       <div className="field">
-        <label htmlFor="opening">Opening</label>
-        <input ref={field} id="opening" className="text" type="text" value={name} maxLength={80} placeholder="Type an opening or choose one" autoComplete="off" onChange={(event) => setName(event.target.value)} />
+        <label className="field-label" htmlFor="opening">
+          Opening
+        </label>
+        <input ref={field} id="opening" type="text" value={name} maxLength={80} placeholder="Type an opening or choose one" autoComplete="off" onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="field">
         <span className="field-label">You play</span>
         <Choice label="You play" value={side} options={SIDES} onChange={setSide} />
       </div>
-      <Btn type="submit">Write the request</Btn>
-      <small>You can check the message in Coach before you send it. Building a lesson takes a minute or two.</small>
+      <Btn look="outline" icon="square-pen" type="submit">
+        Write the request
+      </Btn>
+      <p className="help">You can check the message in Coach before you send it. A lesson takes a minute or two.</p>
     </form>
   );
 }

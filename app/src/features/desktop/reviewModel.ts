@@ -66,22 +66,40 @@ export function canRetry(move: Pick<ReviewMove, 'label' | 'mark' | 'stop' | 'by'
   return move.by === 'you' && move.stop && !NOTHING_BETTER.has(gradeOf(move));
 }
 
+export const worthMarking = (grade: Grade) => WORTH_MARKING.has(grade);
+
 /** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
 export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
-  return move.stop || WORTH_MARKING.has(gradeOf(move));
+  return move.stop || worthMarking(gradeOf(move));
 }
 
-/** How many moves of each grade each side made. A mate missed or allowed counts under the move's own label. */
+/** The grade a move counts under in the report: a mate missed or allowed goes by the move's own label. */
+export function countedGrade(move: Pick<ReviewMove, 'label' | 'mark'>): Grade {
+  const grade = gradeOf(move);
+  return MATES.has(grade) ? (move.label.toLowerCase() as Grade) : grade;
+}
+
+/** How many moves of each grade each side made. */
 export function gradeCounts(moves: readonly ReviewMove[]) {
-  const counted = (move: ReviewMove) => {
-    const grade = gradeOf(move);
-    return MATES.has(grade) ? move.label.toLowerCase() : grade;
-  };
   return COUNTED.map((grade) => {
-    const all = moves.filter((move) => counted(move) === grade);
+    const all = moves.filter((move) => countedGrade(move) === grade);
     const you = all.filter((move) => move.by === 'you').length;
     return { grade, name: NAMES[grade], you, them: all.length - you };
   });
+}
+
+/** A move that gave something away, with the grade it counts under. */
+export interface Costly {
+  readonly ply: number;
+  readonly grade: Grade;
+}
+const COSTLY: ReadonlySet<Grade> = new Set(['inaccuracy', 'mistake', 'blunder']);
+
+/** The player's own costly moves: a dot each over the graph, as many of a colour as the report counts. */
+export function costlyMoves(moves: readonly ReviewMove[]): Costly[] {
+  return moves
+    .filter((move) => move.by === 'you' && COSTLY.has(countedGrade(move)))
+    .map((move) => ({ ply: move.ply, grade: countedGrade(move) }));
 }
 
 /** Where Next goes: the next move worth stopping at, or null after the last. */
@@ -112,9 +130,4 @@ export function playPly(review: GameReview, ply: number): number | null {
 export function positionName(review: GameReview, ply: number): string {
   const move = ply > 0 ? review.moves[ply - 1] : undefined;
   return move ? plyName(ply, move.san) : 'Start';
-}
-
-/** Graph points for a review: x in 0 to 1 by ply, and White's score. */
-export function graphPoints(moves: readonly ReviewMove[]): { readonly ply: number; readonly x: number; readonly cp: number }[] {
-  return moves.map((move) => ({ ply: move.ply, x: move.ply / moves.length, cp: move.eval_cp }));
 }

@@ -10,6 +10,8 @@ test.each<Route>([
   { view: 'solve', set: 'set_1' },
   { view: 'solve', set: 'set_1', game: '143211223344', ply: 13 },
   { view: 'lesson', lesson: 'lesson_1' },
+  { view: 'ai-games' },
+  { view: 'ai-games', ai: '2026-12-22-one-vs-other', ply: 67 },
 ])('an address leads back to the same screen: %j', (route) => {
   const url = new URL(routeUrl(route), 'http://localhost');
   expect(parseRoute(url.pathname, url.search)).toEqual(route);

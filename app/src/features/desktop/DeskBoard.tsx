@@ -322,14 +322,14 @@ export function DeskBoard(props: DeskBoardProps) {
   const last = look.highlights ? props.lastMove : null;
   const focusable = focus ?? cellToSquare(0, 7, orientation)!;
   const arrows = [...(props.arrows ?? []), ...mine.arrows];
-  const glyph = Math.round(cell * 0.92);
+  const glyph = Math.round(cell * 0.96);
   const inset = (cell - glyph) / 2;
 
   return (
     <div
       ref={root}
       className={`board${shown.glide ? '' : ' board-still'}${drag ? ' board-dragging' : ''}`}
-      style={{ width: size, height: size, ['--cell' as string]: `${cell}px` }}
+      style={{ width: size, height: size, ['--cell' as string]: `${cell}px`, ['--move' as string]: boardTint(props.grade ?? null) }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -341,8 +341,8 @@ export function DeskBoard(props: DeskBoardProps) {
     >
       <div className="board-squares" aria-hidden>
         {last ? (
-          <div style={props.grade ? { ['--grade' as string]: boardTint(props.grade) } : undefined}>
-            <i className="sq-last sq-from" style={{ transform: place(last.from) }} />
+          <div>
+            <i className="sq-last" style={{ transform: place(last.from) }} />
             <i className="sq-last sq-to" style={{ transform: place(last.to) }} />
           </div>
         ) : null}
@@ -490,8 +490,7 @@ function toggleMark(marks: Marks, from: string, to: string): Marks {
 }
 
 function Coordinates({ orientation, tinted }: { readonly orientation: Color; readonly tinted: readonly (string | null | undefined)[] }) {
-  // On a tinted square the letter stands on a patch of the light squares' colour.
-  const look = (square: string) => (tinted.includes(square) ? 'on-light on-tint' : isLightSquare(square) ? 'on-light' : 'on-dark');
+  const look = (square: string) => (tinted.includes(square) ? 'on-tint' : isLightSquare(square) ? 'on-light' : 'on-dark');
   return (
     <>
       {Array.from({ length: 8 }, (_, index) => {
@@ -499,10 +498,10 @@ function Coordinates({ orientation, tinted }: { readonly orientation: Color; rea
         const fileSquare = cellToSquare(index, 7, orientation)!;
         return (
           <span key={index}>
-            <b className={`coord ${look(rankSquare)}`} style={{ top: `calc(${index} * var(--cell) + 2px)`, left: 3 }}>
+            <b className={`coord ${look(rankSquare)}`} style={{ top: `calc(${index} * var(--cell) + 4px)`, left: 4 }}>
               {rankSquare[1]}
             </b>
-            <b className={`coord ${look(fileSquare)}`} style={{ bottom: 2, right: `calc(${7 - index} * var(--cell) + 3px)` }}>
+            <b className={`coord ${look(fileSquare)}`} style={{ bottom: 4, right: `calc(${7 - index} * var(--cell) + 4px)` }}>
               {FILES[fileSquare.charCodeAt(0) - 97]}
             </b>
           </span>

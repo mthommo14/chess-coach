@@ -3,152 +3,163 @@
    The widths in the media queries are the ones in geometry.ts. */
 
 @font-face {
-  font-family: 'Source Sans 3';
-  src: url('/fonts/source-sans-3.woff2') format('woff2');
-  font-weight: 200 900;
-  font-display: block;
-}
-@font-face {
-  font-family: 'Source Serif 4';
-  src: url('/fonts/source-serif-4.woff2') format('woff2');
-  font-weight: 200 900;
+  font-family: Inter;
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
   font-display: block;
 }
 
-.cc {
-  --cc-font: 'Source Sans 3', system-ui, sans-serif;
-  --cc-serif: 'Source Serif 4', Georgia, serif;
-  --ease: cubic-bezier(0.33, 1, 0.68, 1);
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--wall);
-  color: var(--ink);
-  font: 450 16px/22px var(--cc-font);
-  font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
-}
-.cc *,
-.cc *::before,
-.cc *::after {
+/* ---------- ground rules ---------- */
+
+/* These have no weight at all, so the phone app's own parts inside the chat keep their looks. */
+:where(.cc, .cc *, .cc *::before, .cc *::after) {
   box-sizing: border-box;
 }
-.cc :where(h1, h2, h3, p, ol, ul) {
+:where(.cc) :where(h1, h2, h3, p, ol, ul) {
   margin: 0;
   padding: 0;
 }
-.cc ul {
-  list-style: none;
+:where(.cc) :where(p) {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
-.cc :where(h1, h2) {
-  font: 650 26px/32px var(--cc-serif);
-  letter-spacing: -0.025em;
+:where(.cc) :where(h1, h2, h3, b, strong) {
+  font-weight: 500;
 }
-.cc :where(h3) {
+:where(.cc) :where(h1, h2) {
   font-size: 18px;
   line-height: 24px;
-  font-weight: 650;
+  letter-spacing: -0.025em;
 }
-.cc b {
-  font-weight: 650;
+:where(.cc) :where(h3) {
+  font-size: 14px;
+  line-height: 20px;
 }
-.cc a {
-  color: inherit;
-  text-underline-offset: 3px;
+:where(.cc) :where(p) {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--second);
 }
-.cc :where(button, input, select, textarea) {
-  font: inherit;
-  color: inherit;
+:where(.cc) :where(small, time, kbd) {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
 }
-/* No weight at all, so the phone app's own buttons inside the chat keep their padding. */
-:where(.cc button) {
+:where(.cc) :where(button, a) {
+  padding: 0;
   border: 0;
   background: none;
+  color: inherit;
+  text-align: inherit;
+  text-decoration: none;
   cursor: pointer;
-  padding: 0;
 }
-.cc :where(button:disabled) {
-  cursor: default;
+:where(.cc) :where(button, input, select, textarea, kbd) {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: inherit;
 }
+:where(.cc) :where(ul) {
+  list-style: none;
+}
+:where(.cc) :where(i, em) {
+  font-style: normal;
+}
+
+.cc {
+  --cc-font: Inter, system-ui, sans-serif;
+  --line: rgb(var(--rgb) / 0.1);
+  --edge: rgb(var(--rgb) / 0.16);
+  --hover: rgb(var(--rgb) / 0.05);
+  --press: rgb(var(--rgb) / 0.09);
+  --selected: rgb(var(--rgb) / 0.085);
+  --white-side: #dededb;
+  --black-side: #303030;
+  --fast: 100ms;
+  --pop: 200ms;
+  --bar: 52px;
+  --radius: 8px;
+  --lift: 0 2px 5px #00000008, 0 8px 28px #0000000a;
+  --tone: var(--blue);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 14px/20px var(--cc-font);
+  font-variant-numeric: tabular-nums;
+}
+.cc[data-theme='dark'] {
+  --lift: 0 2px 6px #0006, 0 10px 30px #0008;
+}
+
 .cc :where(button, a, input, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--action);
-  outline-offset: 2px;
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
 }
-.cc :where(h1, main, .dock):focus,
 .cc :where(h1, main, .dock):focus-visible {
   outline: none;
 }
-/* The largest type: a page's title, and the figure or question it turns on. */
-.cc :is(.page-head h1, .latest h2, .opening h2, .pattern strong, .big, .tally) {
-  font: 650 40px/46px var(--cc-serif);
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+.cc :where(:disabled, [aria-disabled='true']) {
+  cursor: default;
 }
-.cc :is(small, .small, .tag) {
-  font-size: 14px;
-  line-height: 19px;
-  font-weight: 500;
-  color: var(--muted);
+
+/* Red and grey text have less room on the light theme's fill, so it is a step lighter there. */
+.cc[data-theme='light'] {
+  --selected: rgb(var(--rgb) / 0.07);
 }
-.cc .muted {
-  color: var(--muted);
+.cc :is([aria-current], [aria-selected='true'], .story[aria-pressed='true']) :is(small, time, kbd) {
+  color: var(--second);
 }
-.cc .good {
-  color: var(--best);
-}
-.cc .bad {
-  color: var(--blunder);
-}
-.cc .row {
+
+/* ---------- small helpers ---------- */
+
+.cc :is(.row, .between, .btn, .navlink, .header, .tools, .foot, .strip) {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
-.cc :is(.between, .strip, .notice, .dock-head, .page-head) {
-  display: flex;
-  align-items: center;
+.cc .between {
   justify-content: space-between;
-  gap: 12px;
-}
-.cc .between > small {
-  flex: none;
-}
-.cc :is(.blank, .board-note, .feature > div) {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.cc .stack {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 24px;
-}
-.cc .stack .between + p {
-  margin-top: 8px;
-}
-.cc .stack h2 + p {
-  margin-top: 4px;
 }
 .cc .grow {
   flex: 1;
   min-width: 0;
 }
-.cc .full {
-  grid-column: 1 / -1;
+.cc .push {
+  margin-left: auto;
+}
+.cc .nowrap {
+  white-space: nowrap;
 }
 .cc .clip {
   display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  min-width: 0;
 }
 .cc .clamp-2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+.cc .muted {
+  color: var(--muted);
+}
+.cc .error-text {
+  color: var(--bad);
+}
+.cc .bits {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.cc p strong {
+  color: var(--ink);
 }
 .cc .sr-only {
   position: absolute;
@@ -158,436 +169,643 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.cc :where(.icon, .piece-art, .mark) {
-  display: block;
-  flex: none;
-}
-.cc .mark {
-  color: var(--action);
-}
 .cc .skip {
   position: absolute;
   z-index: 20;
   left: 12px;
   top: -60px;
-  padding: 10px 14px;
-  border-radius: 5px;
-  background: var(--main);
-  color: var(--inverse);
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
 }
 .cc .skip:focus {
   top: 12px;
 }
+.cc .icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+}
+.cc .icon.error-text {
+  color: var(--bad);
+}
+.cc .spinner {
+  animation: cc-spin 1s linear infinite;
+}
 /* Anything that scrolls has a thin bar and no reserved gutter. */
-.cc :is(main, .catalog, .dock-body, .review, .review > .moves, .report-card, .review .bubble) {
+.cc :is(main, .page, .panel, .scroll, .moves, .note, .rail, .quote, .engine, .results, .desk-composer textarea) {
   scrollbar-width: thin;
-  scrollbar-color: var(--field) transparent;
+  scrollbar-color: rgb(var(--rgb) / 0.22) transparent;
+}
+
+/* ---------- grades ---------- */
+
+/* One colour for each grade, the same on the board, over the graph and in the lists. */
+.cc :is(.brilliant) {
+  --tone: var(--brilliant);
+}
+.cc :is(.best, .excellent) {
+  --tone: var(--good);
+}
+.cc .good {
+  --tone: var(--second);
+}
+.cc .book {
+  --tone: var(--book);
+}
+.cc .inaccuracy {
+  --tone: var(--warn);
+}
+.cc .mistake {
+  --tone: var(--hot);
+}
+.cc :is(.blunder, .missed_mate, .allowed_mate) {
+  --tone: var(--bad);
+}
+.cc .grade {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--ground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.cc .grade .icon {
+  width: 80%;
+  height: 80%;
+  color: inherit;
+  stroke-width: 2.25;
+}
+.cc .grade path[fill] {
+  stroke: none;
+}
+.cc .grade.allowed_mate .icon {
+  transform: rotate(90deg);
+}
+.cc .grade-name {
+  color: var(--tone);
 }
 
 /* ---------- controls ---------- */
 
-/* Anything to press without a surface of its own. What is already chosen keeps its look. */
-.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button) {
-  border-radius: 5px;
-  transition: background-color 0.1s ease-out, color 0.1s ease-out;
-}
-.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button):hover:enabled:not(:where([aria-disabled])) {
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
-}
-.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button):active:enabled:not(:where([aria-disabled])) {
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-}
-
 .cc .btn {
   display: inline-flex;
-  align-items: center;
+  flex: none;
   justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 10px;
-  font-weight: 600;
-  user-select: none;
-}
-.cc .btn-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cc .btn:disabled:not([aria-busy]) {
-  color: var(--muted);
-  opacity: 0.6;
-}
-.cc .btn-primary {
-  min-height: 52px;
-  padding: 0 16px;
-  background: var(--main);
-  color: var(--inverse);
-  font-size: 18px;
-  font-weight: 700;
-}
-.cc .btn-primary:disabled:not([aria-busy]) {
-  color: var(--inverse);
-}
-.cc .btn-primary:hover:enabled {
-  background: color-mix(in srgb, var(--main) 88%, var(--action));
-}
-.cc .btn-primary:active:enabled {
-  background: color-mix(in srgb, var(--main) 75%, var(--action));
-  transform: translateY(1px);
-}
-.cc .btn-secondary {
-  min-height: 46px;
-  padding: 0 16px;
-  background: var(--wash);
-  box-shadow: inset 0 0 0 1px var(--field);
-}
-.cc .btn-secondary:hover:enabled {
-  background: color-mix(in srgb, var(--ink) 10%, var(--wash));
-}
-.cc .btn-secondary:active:enabled {
-  background: color-mix(in srgb, var(--ink) 16%, var(--wash));
-}
-.cc .btn-link {
-  padding: 0;
-  color: var(--action);
-}
-.cc .btn-link:is(:hover, :active):enabled {
-  background: none;
-}
-.cc .btn-link:hover:enabled .btn-text {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.cc .btn[aria-pressed='true'] {
-  background: var(--wash);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.cc .spinner {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: cc-spin 0.8s linear infinite;
-}
-@keyframes cc-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-.cc .icon-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-}
-.cc .icon-btn[aria-disabled] {
-  cursor: default;
-  color: var(--muted);
-}
-.cc .icon-btn[aria-disabled] .icon {
-  opacity: 0.6;
-}
-.cc .controls {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  /* What is drawn in the last button ends where the board does. */
-  margin-right: -8px;
-}
-
-/* A tip after a short wait, for anything shown as an icon alone. */
-.cc [data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 12;
-  bottom: calc(100% + 6px);
-  right: 0;
-  padding: 4px 8px;
-  border-radius: 5px;
-  background: var(--main);
-  color: var(--inverse);
-  font-size: 14px;
-  line-height: 19px;
+  gap: 6px;
+  height: 32px;
+  padding-inline: 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--second);
   font-weight: 500;
   white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.1s;
 }
-.cc [data-tip]:hover::after,
-.cc [data-tip]:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0.4s;
+.cc .btn.square {
+  width: 32px;
+  padding: 0;
 }
-
-.cc .tag {
-  flex: none;
+.cc .btn.small {
+  height: 28px;
+  padding-inline: 7px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.cc .btn.small .icon {
+  width: 14px;
+  height: 14px;
+}
+.cc .outline {
+  border-color: var(--edge);
+}
+.cc .btn.primary {
+  background-color: var(--accent);
+  color: #fff;
+}
+.cc .btn.primary .icon {
+  color: inherit;
+}
+.cc :is(.btn, .navlink, .recent, .recent-title, .game, .tray button, .pair button, .carry, .prompt, .set-row, .menu button, .palette button, .swatches button, .steps button, .san, .books button, .story, .variation button) {
+  transition: background-color var(--fast), color var(--fast), border-color var(--fast);
+}
+@media (hover: hover) {
+  .cc :is(.btn.plain, .btn.outline, .navlink, .recent, .recent-title, .game, .pair button, .carry, .prompt, .steps button, .san, .story, .variation button):not(:disabled, [aria-disabled='true'], [aria-current]):hover {
+    background-color: var(--hover);
+  }
+  .cc .btn:not(.primary, :disabled, [aria-disabled='true']):hover,
+  .cc .btn:not(.primary, :disabled, [aria-disabled='true']):hover .icon,
+  .cc .tray button:enabled:hover {
+    color: var(--ink);
+  }
+  .cc .btn.outline:enabled:hover {
+    border-color: var(--field);
+  }
+  .cc .btn.primary:not(:disabled, [aria-disabled='true']):hover {
+    background-color: color-mix(in srgb, var(--accent), #000 9%);
+  }
+}
+.cc :is(.btn.plain, .btn.outline, .navlink, .recent, .recent-title, .game, .pair button, .carry, .prompt, .steps button, .san, .story, .variation button):not(:disabled, [aria-disabled='true']):active {
+  background-color: var(--press);
+}
+.cc .btn.primary:not(:disabled, [aria-disabled='true']):active {
+  background-color: color-mix(in srgb, var(--accent), #000 16%);
+}
+.cc .btn:is([aria-pressed='true'], [aria-expanded='true']) {
+  background-color: var(--selected);
+  color: var(--ink);
+}
+.cc .btn:is(:disabled, [aria-disabled='true']):not([aria-busy]) {
+  opacity: 0.56;
+}
+.cc .tools {
+  gap: 2px;
+}
+.cc .tray {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--hover);
+}
+.cc .tray button {
+  height: 26px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-align: center;
   white-space: nowrap;
 }
-.cc .tag-strong {
-  color: var(--action);
+.cc .tray [aria-checked='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0002;
 }
-
+.cc[data-theme='dark'] .tray [aria-checked='true'] {
+  background: #373737;
+}
+.cc .tray button:disabled {
+  opacity: 0.56;
+}
+.cc kbd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--hover);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.cc .stone {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #888;
+  border-radius: 2px;
+  background: #282828;
+}
+.cc .stone.white {
+  background: #fff;
+}
 .cc .meter {
   display: block;
   position: relative;
-  height: 6px;
-  background: var(--line);
+  height: 5px;
+  margin: 12px 0 8px;
   overflow: hidden;
+  border-radius: 3px;
+  background: var(--press);
 }
 .cc .meter i {
   display: block;
   height: 100%;
-  background: var(--action);
-  transition: width 0.3s var(--ease);
+  background: var(--blue);
 }
 .cc .meter-busy::after {
   content: '';
   position: absolute;
-  inset: 0;
-  width: 34%;
-  background: var(--action);
-  animation: cc-sweep 1.3s ease-in-out infinite;
-}
-@keyframes cc-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
+  inset: 0 70% 0 0;
+  border-radius: inherit;
+  background: var(--blue);
+  animation: cc-sweep 1.4s ease-in-out infinite;
 }
 
-.cc .choice {
-  display: flex;
-  gap: 4px;
-}
-.cc .choice button {
-  flex: 1;
-  min-height: 44px;
+.cc :is(input[type='text'], select) {
+  width: 100%;
+  height: 32px;
   padding: 0 10px;
-  font-weight: 600;
-  white-space: nowrap;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
 }
-.cc :is(.choice, .swatches) button[aria-checked='true'] {
-  background: var(--wash);
-  color: var(--action);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-}
-.cc .choice button:disabled {
+.cc input::placeholder,
+.cc textarea::placeholder {
   color: var(--muted);
-  opacity: 0.6;
+  opacity: 1;
 }
-
-.cc .field {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-.cc .field label,
-.cc .field-label {
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 650;
+.cc select {
+  text-overflow: ellipsis;
 }
 .cc .select {
   position: relative;
 }
-.cc .select select,
-.cc .text {
-  width: 100%;
-  height: 46px;
-  padding: 0 38px 0 12px;
-  border: 1px solid var(--field);
-  border-radius: 5px;
-  background: var(--panel);
+.cc .select select {
   appearance: none;
-  text-overflow: ellipsis;
+  padding-right: 32px;
 }
-.cc .text {
-  padding-right: 12px;
-}
-.cc .text::placeholder {
-  color: var(--muted);
-}
-.cc .select::after {
-  content: '';
+.cc .select .icon {
   position: absolute;
-  right: 14px;
-  top: 20px;
-  border: solid transparent;
-  border-width: 7px 5px 0;
-  border-top-color: var(--ink);
+  right: 9px;
+  top: 8px;
   pointer-events: none;
 }
-.cc .select option,
-.cc .select optgroup {
-  background: var(--panel);
+.cc :is(option, optgroup) {
+  background: var(--surface);
   color: var(--ink);
 }
-
-/* One line about the page, above what it is about. */
-.cc .notice {
-  gap: 16px;
-  min-height: 52px;
-  padding: 6px 16px;
-  background: var(--note);
+.cc input[aria-invalid='true'] {
+  border-color: var(--bad);
 }
-.cc .notice .meter {
-  width: 220px;
+.cc input:is([type='checkbox'], [type='range']) {
+  accent-color: var(--accent);
 }
-.cc .notice-bad {
-  background: var(--bad-wash);
+.cc input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
 }
-.cc .blank {
-  gap: 8px;
-  max-width: 506px;
+.cc .field {
+  display: block;
+  min-width: 0;
+  margin-bottom: 20px;
 }
-.cc .blank .mark {
-  width: 88px;
-  margin-bottom: 16px;
+.cc .field-label {
+  display: block;
+  margin-bottom: 8px;
 }
-.cc .blank p {
-  text-wrap: pretty;
-  color: var(--muted);
+.cc .field-label.between {
+  display: flex;
 }
-.cc .blank .row {
-  align-self: stretch;
-  margin-top: 16px;
+.cc .field .tray {
+  display: flex;
 }
-.cc .blank .meter {
+.cc .field .tray button {
   flex: 1;
-  max-width: 260px;
+  padding-inline: 4px;
 }
-.cc .blank + .ideas-title {
-  margin-top: 56px;
+.cc p.help {
+  margin-top: 8px;
+  color: var(--second);
+  font-size: 14px;
+  line-height: 20px;
 }
-.cc .chat .blank {
-  padding: 0 calc(var(--pad) - 16px);
+.cc .field small {
+  display: block;
+  margin-top: 8px;
 }
-.cc .skeleton {
+
+/* What shows for a moment, over the rest. */
+.cc :is(.tip, .guide b, .toast, .menu, .palette) {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.cc :is(.tip, .guide b) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cc .tip {
+  position: fixed;
+  z-index: 60;
+  animation: cc-appear var(--fast) ease-out;
+}
+.cc .toaster {
+  position: fixed;
+  z-index: 50;
+  bottom: 26px;
+  left: 50%;
+  max-width: 520px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cc .toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  animation: cc-appear var(--pop) ease-out;
+}
+.cc .toast-error .icon {
+  color: var(--bad);
+}
+.cc .menu {
+  position: fixed;
+  inset: auto;
+  width: 228px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 12px;
+}
+.cc :is(.menu, .palette):popover-open,
+.cc .palette[open] {
+  animation: cc-appear var(--pop) ease-out;
+}
+.cc :is(.menu, .palette) button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.cc :is(.menu, .palette) small {
+  display: block;
+}
+.cc .menu > small,
+.cc .results > small {
+  padding: 6px 8px;
+}
+.cc .menu button:has(small) {
+  padding-block: 6px;
+}
+.cc .menu button:is(:hover, :focus-visible),
+.cc .palette button:hover {
+  background: var(--hover);
+}
+.cc .menu button:focus-visible {
+  outline-offset: -2px;
+}
+.cc .menu [aria-checked='true'],
+.cc .palette [aria-selected='true'] {
+  background: var(--selected);
+}
+.cc .palette {
+  width: min(520px, 92vw);
+  max-height: 70vh;
+  margin: min(120px, 15vh) auto auto;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.cc .palette[open] {
   display: flex;
   flex-direction: column;
+}
+.cc .palette::backdrop {
+  background: #0006;
+}
+.cc .palette-field {
+  flex: none;
+  height: 40px;
+  margin-bottom: 6px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.cc .palette-field input {
+  flex: 1;
+  width: auto;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.cc .results {
+  min-height: 0;
+  overflow-y: auto;
+}
+.cc .results button > .clip {
+  flex: 0 1 auto;
+}
+.cc .results button > small {
+  flex: none;
+  margin-left: auto;
+}
+
+.cc .notice {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+.cc .notice .btn {
+  margin-right: -4px;
+}
+.cc .notice.error > .icon {
+  color: var(--bad);
+}
+.cc .notice .meter {
+  margin: 8px 0 4px;
+}
+.cc .empty {
+  display: grid;
+  justify-items: center;
   gap: 12px;
-  padding: 6px 0;
+  padding: 48px 24px;
+  text-align: center;
+}
+.cc .empty p {
+  max-width: 44ch;
+  text-wrap: pretty;
+}
+.cc .empty .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.cc .empty .mark {
+  height: 40px;
+}
+.cc .empty .error-text {
+  width: 24px;
+  height: 24px;
+}
+.cc .empty :is(.meter, .waiting) {
+  width: 240px;
+}
+.cc .skeleton {
+  flex: 1;
+  min-width: 0;
+  padding-block: 4px;
 }
 .cc .skeleton i {
-  height: 10px;
-  background: var(--line);
-  /* Most answers arrive sooner than this, and then nothing has flashed past. */
-  animation: cc-in 0.15s linear 0.2s backwards, cc-breathe 1.4s ease-in-out 0.35s infinite alternate;
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--press);
 }
-@keyframes cc-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes cc-breathe {
-  to {
-    opacity: 0.4;
-  }
+.cc .skeleton i + i {
+  margin-top: 12px;
 }
 
 /* ---------- rail ---------- */
 
 .cc .rail {
   position: absolute;
+  z-index: 2;
   inset: 0 auto 0 0;
-  width: var(--rail);
-  padding: 0 0 23px 20px;
   display: flex;
   flex-direction: column;
+  width: var(--rail);
+  padding: 0 8px 8px;
+  overflow: hidden auto;
+  border-right: 1px solid var(--line);
+  background: var(--side);
 }
-.cc .signature {
+.cc .brand {
   display: flex;
+  flex: none;
   align-items: center;
-  align-self: flex-start;
-  height: 80px;
-  margin: 0 0 32px 4px;
-  border-radius: 5px;
-  color: var(--ink);
+  height: var(--bar);
+  padding-left: 9px;
 }
-.cc .signature-art {
+.cc .brand > a {
+  display: flex;
+  border-radius: 4px;
+}
+.cc .lockup {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+}
+.cc :is(.mark, .wordmark) {
   display: block;
-  width: calc(var(--rail) - 32px);
-  max-width: 150px;
+  width: auto;
+  fill: var(--ink);
 }
-.cc .signature-pair {
-  color: var(--action);
+.cc .mark {
+  height: 22px;
 }
-.cc .dest {
+.cc .wordmark {
+  height: 19px;
+}
+.cc :is(.mark circle, .wordmark-ai) {
+  fill: var(--blue);
+}
+.cc .navlink {
   position: relative;
-  display: block;
+  flex: none;
+  gap: 10px;
   width: 100%;
-  min-height: 48px;
-  padding-left: 4px;
-  border-radius: 5px 0 0 5px;
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--second);
 }
-.cc .dest:focus-visible {
-  outline-offset: -2px;
+.cc :is(.navlink[aria-current='page'], .recent[aria-current]) {
+  background: var(--selected);
 }
-.cc .dest[aria-current] {
+.cc :is(.navlink, .recent)[aria-current] {
   color: var(--ink);
-  font-weight: 750;
 }
-/* The first two squares of a rank mark the page. */
-.cc .dest[aria-current]::before {
-  content: '';
-  position: absolute;
-  left: -20px;
-  top: calc(50% - 7px);
-  width: 7px;
-  height: 7px;
-  background: currentColor;
-  box-shadow: 7px 7px currentColor;
+/* The place an open game or puzzle belongs to, when the rail does not show the game itself. */
+.cc .rail:not(:has(.recent[aria-current])) .navlink[aria-current='location'] {
+  background: var(--selected);
+}
+.cc .navlink[aria-current] .icon {
+  color: var(--blue);
 }
 .cc .news {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 8px;
-  vertical-align: 1px;
-  background: var(--action);
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--blue);
 }
 .cc .news-busy {
-  animation: cc-breathe 0.9s ease-in-out infinite alternate;
+  animation: cc-pulse 1.4s ease-in-out infinite;
 }
-.cc .prefs {
+.cc .recent-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin: 24px 2px 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.cc .recent-title[aria-expanded='false'] .icon {
+  transform: rotate(-90deg);
+}
+.cc .recent {
+  flex: none;
+  padding: 9px 10px;
+  border-radius: var(--radius);
+  color: var(--second);
+}
+.cc .recent .stone {
+  margin-inline: 3px 5px;
+}
+.cc .recent small {
+  margin: 2px 0 0 26px;
+}
+.cc .rail-base {
   margin-top: auto;
-}
-.cc .prefs .dest {
-  min-height: 40px;
-  font-size: 16px;
+  padding-top: 20px;
 }
 .cc .profile {
-  display: grid;
-  min-height: 42px;
-  margin-top: 32px;
-  padding: 0 8px 0 4px;
+  padding: 12px 10px 6px;
+}
+.cc .profile .btn {
+  margin-right: -10px;
+}
+/* Icons alone. */
+.cc[data-narrow] .navlink {
+  justify-content: center;
+}
+.cc[data-narrow] .news {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.cc[data-narrow] .brand {
+  justify-content: center;
+  padding: 0;
+}
+.cc[data-narrow] .profile {
+  padding: 4px;
+}
+.cc[data-narrow] .profile .btn {
+  margin: 0;
 }
 
 /* ---------- main, stage and dock ---------- */
 
 .cc main {
   position: absolute;
-  inset: var(--bar) 0 0 var(--rail);
+  inset: 0 0 0 var(--rail);
   overflow: hidden auto;
 }
 .cc .screen {
@@ -602,101 +820,103 @@
   opacity: 0;
   pointer-events: none;
 }
-.cc .workspace {
+.cc .work {
   display: grid;
   grid-template: 100% / minmax(0, 1fr) var(--dock);
 }
 .cc .stage {
   position: relative;
+  container-type: inline-size;
 }
-.cc .frame {
+.cc .stage-inner {
   position: absolute;
 }
 .cc .strip {
-  gap: 12px;
-  height: var(--strip);
-  container-type: inline-size;
+  height: 52px;
+  margin-left: -24px;
 }
 .cc .board-slot {
   position: relative;
-}
-.cc .stage-title {
-  font: 650 18px/24px var(--cc-font);
-  letter-spacing: 0;
-}
-.cc .caption {
-  line-height: 20px;
-}
-.cc .turn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-.cc .move-name {
-  white-space: nowrap;
-}
-.cc .stone {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  flex: none;
-  background: var(--ivory);
-  box-shadow: inset 0 0 0 1px var(--field);
-}
-.cc .stone-black {
-  background: var(--ebony);
 }
 .cc .player {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
 }
-.cc .player b {
-  flex: 0 1 auto;
-  min-width: 48px;
-  font-size: 18px;
-  line-height: 24px;
-}
-.cc .player small {
+.cc .player > :not(.clip) {
   flex: none;
-}
-.cc .taken {
-  display: flex;
-  align-items: center;
-  flex: none;
-  margin-left: 6px;
-}
-.cc .taken .piece-art {
-  width: 22px;
-  height: 22px;
-  margin-right: -6px;
-  /* Dark pieces on the dark wall need an edge, and pale ones on the pale wall. */
-  filter: drop-shadow(0 0 0.6px var(--ink));
-}
-.cc .taken small {
-  margin-left: 14px;
 }
 .cc .clock {
   flex: none;
-  min-width: 74px;
-  margin-left: auto;
-  padding: 5px 8px;
-  border-radius: 5px;
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 650;
+  width: 60px;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: #282828;
+  color: #fff;
+  font-weight: 500;
   text-align: center;
 }
-.cc .clock-white {
-  background: var(--ivory);
-  color: var(--ebony);
+.cc .clock.long {
+  width: 72px;
 }
-.cc .clock-black {
-  background: var(--ebony);
-  color: var(--ivory);
+.cc .clock.white {
+  background: #f2f2f2;
+  color: #202020;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+/* The buttons sit under the middle of the board, and a long name stops short of them. */
+.cc .strip-three {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  margin-left: 24px;
+}
+.cc .strip-three > .player {
+  margin-left: -24px;
+}
+.cc .strip-three > :last-child {
+  justify-self: end;
+}
+.cc .taken {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+}
+.cc .taken svg {
+  width: 20px;
+  height: 20px;
+  margin-right: -6px;
+}
+/* A row of the same piece closes up, so sixteen of them still leave room for the name. */
+.cc .taken > span {
+  display: flex;
+}
+.cc .taken > .same {
+  margin-left: -7px;
+}
+.cc .taken small {
+  margin-left: 10px;
+}
+/* Pieces off the board are only a tally, so they are drawn in greys that read on the ground. */
+.cc[data-theme='dark'] .taken.dark svg {
+  filter: invert(1) contrast(0.73);
+}
+.cc[data-theme='dark'] .taken.light svg {
+  filter: contrast(0.7);
+}
+.cc[data-theme='light'] .taken.light svg {
+  filter: invert(1) contrast(0.73);
+}
+.cc .caption {
+  line-height: 18px;
+}
+.cc .caption small {
+  display: block;
+}
+.cc .strip > .tools:last-child:not(:first-child),
+.cc .strip > .btn:last-child {
+  margin-left: auto;
 }
 
 .cc .dock {
@@ -704,146 +924,102 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--panel);
+  border-left: 1px solid var(--line);
+  background: var(--side);
 }
-.cc .dock-head {
-  gap: 12px;
+.cc .header {
   flex: none;
-  height: 80px;
+  min-height: var(--bar);
   padding: 0 var(--pad);
 }
-.cc .dock-body {
-  flex: 1;
-  min-height: 0;
-  padding: 0 var(--pad) 16px;
-  overflow: auto;
-}
-.cc .dock-foot {
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 8px;
-  padding: 16px var(--pad) 22px;
-}
-.cc .dock-foot .btn {
-  padding: 0 8px;
-}
-/* The main button on its own row, then the others at either end of the next. */
-.cc .foot-spread {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-.cc .foot-spread .btn-primary {
-  flex: 1 0 100%;
-}
-/* The words at either end line up with the rest of the dock; the hover fill hangs outside. */
-.cc :is(.foot-spread, .review-foot) .btn-plain:first-child,
-.cc .foot-spread .btn-primary + .btn-plain {
-  margin-left: -8px;
-}
-.cc .foot-spread .btn-plain:last-child {
-  margin-right: -8px;
-}
-.cc .thirds {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-}
-.cc .thirds .btn {
-  min-height: 44px;
-}
-.cc .dock-foot .full {
-  min-height: 44px;
-  font-size: 16px;
-}
-
-/* ---------- the coach's note and the grades ---------- */
-
-.cc .say {
-  display: flex;
-  align-items: flex-start;
-  flex: none;
-  gap: 12px;
-}
-.cc .say .mark {
-  width: 40px;
-  margin-top: 13px;
-}
-.cc .bubble {
-  flex: 1;
-  min-width: 0;
-  padding: 16px;
-  /* The square corner points at the pair. */
-  border-radius: 0 14px 14px;
-  background: var(--note);
-}
-.cc .bubble-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 4px;
-}
-.cc .bubble h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 8px;
-  min-width: 0;
-  line-height: 30px;
-}
-.cc .bubble .grade {
-  width: 24px;
-  height: 24px;
-}
-.cc .bubble .verdict {
-  color: var(--grade);
-  font: 700 16px/24px var(--cc-font);
+.cc .header :is(h1, h2) {
+  font-size: 14px;
+  line-height: 20px;
   letter-spacing: 0;
 }
-.cc .bubble .score {
+.cc .header > .btn:last-child,
+.cc .header > .btn:has(+ .menu:last-child) {
+  margin-left: auto;
+}
+.cc .header > .btn.plain:last-child,
+.cc .header > .btn.plain:has(+ .menu:last-child) {
+  margin-right: -10px;
+}
+.cc :is(.panel, .scroll) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.cc .panel {
+  padding: 20px var(--pad);
+}
+.cc .panel > .notice {
+  margin-bottom: 16px;
+}
+.cc .group {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.cc .group:last-child {
+  padding-bottom: 0;
+}
+.cc .group > h3 {
+  margin-bottom: 10px;
+}
+.cc .group p {
+  margin: 2px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cc .say > :not(.row) {
+  margin-top: 10px;
+}
+.cc .say.quiet h2 {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.cc .say.quiet > :not(.row) {
+  margin-top: 6px;
+}
+.cc .panel > small + .say h2 {
+  font-size: 24px;
+  font-weight: 600;
   line-height: 30px;
-  white-space: nowrap;
+  letter-spacing: -0.035em;
 }
-.cc .bubble p {
-  margin-top: 8px;
-  font-size: 18px;
-  line-height: 24px;
-  text-wrap: pretty;
-}
-.cc .note-now {
-  color: var(--action);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.cc .note-line span {
-  transition: color 0.12s ease-out;
-}
-
-/* One colour for each grade, the same on the board, in the note, on the graph and in the lists. */
-.cc .grade-brilliant { --grade: var(--brilliant); }
-.cc .grade-best { --grade: var(--best); }
-.cc .grade-excellent { --grade: var(--excellent); }
-.cc .grade-good { --grade: var(--good); }
-.cc .grade-book { --grade: var(--book); }
-.cc .grade-inaccuracy { --grade: var(--inaccuracy); }
-.cc .grade-mistake { --grade: var(--mistake); }
-.cc :is(.grade-blunder, .grade-missed_mate, .grade-allowed_mate) { --grade: var(--blunder); }
-.cc .grade {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
+.cc .say .grade {
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: var(--grade);
-  color: var(--on);
+  font-size: 14px;
 }
-.cc .grade svg {
-  display: block;
-  width: 80%;
-  height: 80%;
+.cc .panel .say {
+  margin-bottom: 16px;
+}
+/* What is under it stays put from a short note to one of four lines. */
+.cc .panel .say.steady {
+  min-height: 130px;
+}
+.cc .foot {
+  flex: none;
+  gap: 2px;
+  margin-top: auto;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+.cc .foot .btn {
+  padding-inline: 7px;
+}
+.cc .foot .btn.primary {
+  min-width: 78px;
+  margin-left: auto;
+  padding-inline: 11px;
+}
+.cc .foot .btn.outline {
+  padding-inline: 11px;
+}
+.cc .foot .outline + .outline {
+  margin-left: 6px;
 }
 
 /* ---------- board ---------- */
@@ -858,11 +1034,7 @@
   height: 100%;
   background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%;
 }
-.cc .board-squares,
-.cc .board-pieces,
-.cc .board-marks,
-.cc .board-arrows,
-.cc .board-grid {
+.cc :is(.board-squares, .board-pieces, .board-marks, .board-arrows, .board-grid) {
   position: absolute;
   inset: 0;
 }
@@ -870,7 +1042,8 @@
   overflow: hidden;
   background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / calc(2 * var(--cell)) calc(2 * var(--cell));
 }
-.cc :is(.board-squares, .board-marks) i {
+.cc :is(.board-squares, .board-marks) > i,
+.cc .sq-last {
   position: absolute;
   left: 0;
   top: 0;
@@ -878,36 +1051,29 @@
   height: var(--cell);
 }
 .cc .sq-last {
-  background: color-mix(in srgb, var(--grade, var(--hint)) 54%, transparent);
-}
-.cc .sq-from::before {
-  content: '';
-  position: absolute;
-  inset: 44%;
-  background: var(--ebony);
+  background: color-mix(in srgb, var(--move) 56%, transparent);
 }
 .cc .sq-to {
-  box-shadow: inset 0 0 0 2px #102739;
+  box-shadow: inset 0 0 0 2px #19191991;
 }
 .cc .sq-mark {
-  background: color-mix(in srgb, var(--hint) 40%, transparent);
-  box-shadow: inset 0 0 0 4px var(--arrow);
+  background: #81baff66;
+  box-shadow: inset 0 0 0 3px var(--arrow);
 }
 .cc .sq-mine {
-  background: color-mix(in srgb, var(--arrow-bad) 55%, transparent);
+  background: #fa8386b0;
 }
 .cc .sq-selected {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 4px #102739;
+  background: #a7cafa;
 }
 .cc .sq-check {
-  background: radial-gradient(circle, #c4213c 0%, #b5283dbf 34%, #b5283d00 72%);
+  background: radial-gradient(circle, #d33a4e 0%, #bc3044bf 34%, #bc304400 72%);
   animation: cc-in 0.1s linear;
 }
 .cc .coord {
   position: absolute;
-  font-size: 14px;
-  line-height: 14px;
+  font-size: clamp(10px, calc(var(--cell) * 0.124), 14px);
+  line-height: 1;
 }
 .cc .on-light {
   color: var(--ink-on-light);
@@ -916,17 +1082,20 @@
   color: var(--ink-on-dark);
 }
 .cc .on-tint {
-  padding: 0 1px;
-  background: var(--sq-light);
+  color: #151515;
 }
-
-.cc .piece,
-.cc .piece-ghost {
+.cc :is(.piece, .piece-ghost) {
   position: absolute;
   left: 0;
   top: 0;
   width: var(--cell);
   height: var(--cell);
+}
+.cc :is(.piece-art, .diagram g) {
+  filter: contrast(0.85) brightness(1.035);
+}
+.cc .piece-art {
+  display: block;
 }
 .cc .piece {
   transition: transform 0.16s ease-out;
@@ -940,11 +1109,6 @@
 }
 .cc .piece-taken {
   animation: cc-out 0.08s linear 0.05s forwards;
-}
-@keyframes cc-out {
-  to {
-    opacity: 0;
-  }
 }
 .cc .piece-lifted {
   opacity: 0.3;
@@ -962,65 +1126,64 @@
   will-change: transform;
 }
 .cc .piece-ghost > div {
-  transform: scale(1.14);
-  animation: cc-lift 0.09s var(--ease);
+  transform: scale(1.12);
 }
-@keyframes cc-lift {
-  from {
-    transform: scale(1);
-  }
-}
-
-.cc .board-marks,
-.cc .board-arrows,
-.cc .board-grid {
+.cc :is(.board-marks, .board-arrows, .board-grid) {
   pointer-events: none;
 }
 .cc .sq-dot::after {
   content: '';
   position: absolute;
-  inset: 40.5%;
+  inset: 38%;
   border-radius: 50%;
-  background: var(--ebony);
-  outline: 2px solid var(--ivory);
+  background: #16161666;
 }
 .cc .sq-capture::after {
   content: '';
   position: absolute;
-  inset: 5%;
+  inset: 3%;
+  border: max(3px, calc(var(--cell) * 0.055)) solid #16161666;
   border-radius: 50%;
-  border: max(3px, calc(var(--cell) * 0.04)) solid var(--ebony);
-  outline: 1px solid var(--ivory);
 }
 .cc .sq-over {
-  box-shadow: inset 0 0 0 max(3px, calc(var(--cell) * 0.05)) var(--ivory);
+  box-shadow: inset 0 0 0 max(3px, calc(var(--cell) * 0.045)) #181818b0;
 }
 .cc .sq-hint::after {
   content: '';
   position: absolute;
   inset: 4%;
+  border: max(3px, calc(var(--cell) * 0.04)) solid var(--arrow);
   border-radius: 50%;
-  border: max(4px, calc(var(--cell) * 0.06)) solid var(--arrow);
-  outline: 2px solid var(--ivory);
 }
 .cc .sq-badge .grade {
   position: absolute;
-  width: 38%;
-  height: 38%;
-  right: -12%;
-  top: -12%;
-  box-shadow: 0 0 0 2px var(--on);
+  right: -12.4%;
+  top: -12.4%;
+  width: 32%;
+  height: 32%;
+  background: color-mix(in srgb, var(--move) 62%, #111);
+  color: #fff;
+  font-size: calc(var(--cell) * 0.176);
+  box-shadow: 0 0 0 2px #fff;
   animation: cc-in 0.1s ease-out 0.08s backwards;
 }
+.cc .sq-badge .grade:is(.blunder, .missed_mate, .allowed_mate) {
+  background: #bc3044;
+}
+.cc .sq-badge .grade .icon {
+  width: 75%;
+  height: 75%;
+}
 .cc .sq-badge[data-corner$='in'] .grade {
-  right: 2%;
+  right: 0;
 }
 .cc .sq-badge[data-corner^='low'] .grade {
-  top: 2%;
+  top: 0;
 }
 .cc .board-arrows {
   width: 100%;
   height: 100%;
+  opacity: 0.9;
   animation: cc-in 0.12s linear;
 }
 .cc .board-grid {
@@ -1032,1358 +1195,1326 @@
   grid-template-columns: repeat(8, 1fr);
 }
 .cc .board-row > div:focus-visible {
-  outline: 3px solid var(--ebony);
-  outline-offset: -6px;
-  box-shadow: inset 0 0 0 3px var(--ivory), inset 0 0 0 8px var(--ivory);
+  outline: 3px solid #161616;
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px #fff;
 }
-
 .cc .promotion {
   position: absolute;
   inset: 0;
   z-index: 8;
   display: grid;
   place-items: center;
-  background: var(--backdrop);
-  animation: cc-in 0.15s linear;
+  background: #0006;
+  animation: cc-in 0.12s linear;
   cursor: default;
 }
 .cc .promotion > div {
   display: flex;
   gap: 4px;
   padding: 8px;
-  border-radius: 5px;
+  border-radius: 12px;
   background: var(--sq-light);
+  box-shadow: 0 8px 28px #0006;
 }
 .cc .promotion button {
   display: grid;
   place-items: center;
-  border-radius: 5px;
-  transition: background-color 0.1s ease-out;
+  border-radius: 8px;
+  transition: background-color var(--fast);
 }
 .cc .promotion button:is(:hover, :focus-visible) {
-  background: var(--selected);
+  background: #a7cafa;
 }
 .cc .promotion button:focus-visible {
-  outline-color: var(--ebony);
+  outline-color: #161616;
+}
+.cc .diagram {
+  display: block;
+  width: 100%;
+  background: var(--sq-light);
+}
+.cc .diagram > path {
+  fill: var(--sq-dark);
+}
+.cc .diagram rect {
+  fill: #81baff;
+  fill-opacity: 0.56;
+}
+.cc .diagram rect + rect {
+  stroke: #19191991;
+  stroke-width: 0.08;
 }
 
-/* ---------- evaluation ---------- */
-
-.cc .eval-bar {
+.cc .eval {
   position: absolute;
-  right: calc(100% + 4px);
-  top: 0;
-  bottom: 0;
+  left: -24px;
   width: 20px;
+  height: 100%;
   overflow: hidden;
-  background: var(--ebony);
+  border-radius: 3px;
+  background: var(--black-side);
+  box-shadow: 0 0 0 1px var(--edge);
 }
-.cc .eval-bar i {
+.cc .eval i {
   position: absolute;
   inset: 0;
-  background: var(--ivory);
+  background: var(--white-side);
   transform-origin: bottom;
-  transition: transform 0.16s ease-out;
+  transition: transform var(--pop) ease-out;
 }
-.cc .eval-flipped i {
-  transform-origin: top;
-}
-.cc .eval-bar b {
+.cc .eval::after {
+  content: '';
   position: absolute;
   left: 0;
+  top: 50%;
+  width: 7px;
+  height: 1px;
+  background: #888;
+}
+.cc .eval b {
+  position: absolute;
+  top: 5px;
+  left: 0;
   right: 0;
+  color: #fff;
+  font-size: 11px;
+  line-height: 14px;
   text-align: center;
-  font-size: 14px;
-  line-height: 22px;
-  letter-spacing: -0.04em;
 }
-.cc .eval-bar .eval-small {
-  font-size: 12px;
-  letter-spacing: -0.07em;
-}
-.cc .eval-bar .eval-white {
+.cc .eval.positive b {
+  top: auto;
   bottom: 4px;
-  color: var(--ebony);
+  color: #181818;
 }
-.cc .eval-bar .eval-black {
-  top: 4px;
-  color: var(--ivory);
+.cc .eval.flipped i {
+  transform-origin: top;
 }
-.cc .eval-flipped .eval-white {
-  bottom: auto;
-  top: 4px;
-}
-.cc .eval-flipped .eval-black {
+.cc .eval.flipped b {
   top: auto;
   bottom: 4px;
 }
+.cc .eval.flipped.positive b {
+  top: 5px;
+  bottom: auto;
+}
+.cc .eval b.tight {
+  font-size: 10px;
+  letter-spacing: -0.04em;
+}
 
-.cc .graph-group {
+/* ---------- review and replay ---------- */
+
+/* It keeps its size from one move to the next, so nothing under it moves. */
+.cc .note {
   flex: none;
-  height: 130px;
+  height: 162px;
+  padding: 20px var(--pad) 0;
+  overflow: auto;
 }
-.cc .graph-now {
-  display: flex;
-  gap: 9px;
+.cc :is(.note, .latest) p {
+  color: var(--muted);
 }
-.cc .graph {
+.cc[data-theme='dark'] :is(.note, .latest) p {
+  color: #ababab;
+}
+/* On the report nothing under it has to stay put, so the whole verdict shows. */
+.cc .note.summary {
+  height: auto;
+  padding-bottom: 24px;
+}
+.cc .chart {
+  flex: none;
+  padding: 0 var(--pad) 18px;
+}
+.cc .chart .bits {
+  flex-wrap: nowrap;
+}
+.cc .plot {
   position: relative;
   height: 80px;
-  margin: 6px 0;
-  background: var(--ebony);
+  margin: 8px 0 6px;
+  border-radius: 4px;
+  background: var(--black-side);
+  box-shadow: 0 0 0 1px var(--edge);
   cursor: crosshair;
   touch-action: none;
 }
-.cc .graph:focus-visible {
-  outline-offset: 3px;
+.cc .plot-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
-.cc .graph svg {
+.cc .plot svg {
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
 }
-.cc .graph-white {
-  fill: var(--ivory);
+.cc .plot polygon {
+  fill: var(--white-side);
 }
-.cc .graph-zero {
-  stroke: #718599;
-  stroke-width: 1;
+.cc .plot path {
+  fill: none;
+  stroke: #888;
+  vector-effect: non-scaling-stroke;
+}
+.cc .plot .quarters {
+  stroke-width: 0.5;
+  opacity: 0.42;
+}
+.cc .plot .level {
   stroke-dasharray: 3 4;
 }
-.cc .graph-dot {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: var(--grade);
-  box-shadow: 0 0 0 1px var(--on);
-  pointer-events: none;
-}
-.cc .graph-dot-now {
-  z-index: 1;
-  width: 14px;
-  height: 14px;
-  box-shadow: 0 0 0 2px var(--on);
-}
-.cc .graph-cursor {
+.cc :is(.cursor, .guide) {
   position: absolute;
   top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: #f1f8ff;
-  outline: 1px solid #102739;
+  width: 1px;
+  height: 100%;
+  background: var(--tone);
   pointer-events: none;
 }
-.cc .graph-guide {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed var(--field);
-  pointer-events: none;
-}
-.cc .graph-guide b {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+.cc .guide {
   z-index: 3;
-  padding: 2px 8px;
-  border-radius: 5px;
-  background: var(--main);
-  color: var(--inverse);
-  font-size: 14px;
-  line-height: 19px;
+  background: #888;
+}
+.cc .guide b {
+  position: absolute;
+  bottom: calc(100% + 4px);
+}
+.cc .dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+}
+/* A little more to aim at than there is to see. */
+.cc button.dot {
+  width: 18px;
+  height: 18px;
+  padding: 5px;
+  border-radius: 50%;
+}
+.cc .dot::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 1.5px #1b1b1b;
+}
+.cc .dot.current {
+  width: 12px;
+  height: 12px;
+}
+.cc .list-head {
+  flex: none;
+  min-height: 34px;
+  padding: 6px var(--pad) 4px;
+  border-top: 1px solid var(--line);
+}
+.cc .list-head .btn {
+  margin-block: -4px;
+}
+.cc .moves-room {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-height: 0;
+}
+/* Whole rows only. */
+.cc .moves {
+  --row: 32px;
+  height: 100%;
+  height: round(down, 100%, var(--row));
+  padding: 0 var(--pad);
+  overflow: auto;
+}
+.cc .pair {
+  display: grid;
+  grid-template-columns: 23px 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.cc .pair > small {
+  text-align: right;
   white-space: nowrap;
 }
-
-/* ---------- review ---------- */
-
-.cc .review {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 0 var(--pad);
-}
-/* The note keeps its size from one move to the next. */
-.cc .review .bubble {
-  height: 146px;
-  min-height: 146px;
-  overflow: auto;
-}
-/* On the report nothing under it has to stay put, so the whole verdict shows. */
-.cc .review:has(.report-card) .bubble {
-  height: auto;
-}
-.cc .review .bubble p {
-  line-height: 23px;
-}
-.cc .graph-waiting {
-  margin: 25px 0;
-  height: 80px;
-  background: var(--ebony);
-}
-.cc .facts + .blank {
-  margin-top: 40px;
-}
-.cc .report-card {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-.cc .grades {
-  width: 100%;
-  margin-top: 13px;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-.cc .grades :is(th, td) {
-  height: 32.4px;
-  padding: 0;
-  font-weight: 650;
-  text-align: center;
-}
-.cc .grades th:first-child {
-  width: 42%;
-  text-align: left;
-  font-weight: 450;
-}
-.cc .grades-player {
+.cc .pair button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 0 4px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 19px;
-  font-weight: 500;
+  gap: 7px;
+  height: var(--row, 32px);
+  padding: 0 8px;
+  border-radius: 6px;
 }
-.cc .grades thead th {
-  height: 19px;
-}
-.cc .grades .grades-accuracy td {
-  height: 52px;
-  padding-bottom: 6px;
-  font-size: 40px;
-  line-height: 47px;
-}
-.cc .grades .grades-accuracy th {
-  height: 52px;
-  padding-top: 5px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.cc .review > .moves {
-  position: relative;
-  flex: 1;
-  min-height: 104px;
-  overflow: auto;
-}
-.cc .move-row {
-  display: grid;
-  grid-template-columns: 32px 1fr 1fr;
-  align-items: center;
-  column-gap: 4px;
-}
-.cc :is(.move-row button, .move-cell) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 38px;
-  padding: 0 10px;
-  border-radius: 5px;
-  font-size: 18px;
-  line-height: 24px;
-  text-align: left;
-}
-.cc .move-row button {
-  color: var(--grade, inherit);
-}
-.cc .move-row button:focus-visible {
-  outline-offset: -2px;
-}
-.cc .move-row button[aria-current] {
-  background: var(--current);
-  color: var(--grade, var(--action));
-}
-.cc .move-row button[aria-current] b {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.cc .move-row button small {
+.cc .pair button small {
   margin-left: auto;
 }
-/* A move of a line still to be found. */
-.cc .move-place {
-  width: 40px;
-  height: 2px;
-  background: var(--field);
+.cc .pair button:focus-visible {
+  outline-offset: -2px;
 }
-.cc .move-place-now {
-  background: var(--action);
+.cc .pair button[aria-current] {
+  background-color: var(--selected);
+  box-shadow: inset 2px 0 var(--tone);
+  color: var(--tone);
+  font-weight: 500;
 }
-.cc .review-foot {
-  display: flex;
-  flex-wrap: wrap;
+.cc .pair:has([aria-current]) > small {
+  color: var(--ink);
+  font-weight: 500;
+}
+.cc .report {
+  padding: 16px var(--pad);
+  border-top: 1px solid var(--line);
+}
+.cc .report > .bits {
+  margin: 4px 0 16px;
+}
+.cc .report a {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding-top: 12px;
+  border-radius: 4px;
 }
-.cc .review-foot .btn {
-  padding: 0 8px;
-}
-.cc .review-foot .btn-primary {
-  flex: 1 0 auto;
-  min-width: 94px;
-}
-.cc .review-foot-open {
-  min-height: 86px;
-  justify-content: space-between;
-}
-
-/* ---------- puzzles ---------- */
-
-.cc .solve-set {
-  flex: none;
-  padding: 0 var(--pad);
-}
-.cc .steps {
-  display: grid;
-  grid-template-columns: repeat(10, 32px);
-  justify-content: space-between;
-  row-gap: 6px;
-  margin: 13px 0 46px;
-}
-.cc .steps button {
-  height: 32px;
-  background: var(--wash);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.cc .steps button:hover:enabled {
-  background: color-mix(in srgb, var(--ink) 10%, var(--wash));
-}
-.cc .steps .step-done {
+.cc .report a:hover {
   color: var(--ink);
 }
-.cc .steps .step-open:disabled {
-  background: none;
+.cc .report a .icon {
+  width: 14px;
+  height: 14px;
+}
+.cc .report table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: right;
+}
+.cc .report :is(th, td) {
+  height: 30px;
+  padding: 0;
+}
+.cc .report th {
+  color: var(--second);
+  font-weight: 400;
+}
+.cc .report th:first-child {
+  text-align: left;
+}
+.cc .report thead th {
+  padding-left: 12px;
   color: var(--muted);
+  font-size: 12px;
 }
-.cc .steps .step-open {
-  text-decoration: none;
-}
-.cc .steps .step-first {
-  color: var(--best);
-}
-.cc .steps .step-helped {
-  color: var(--inaccuracy);
-}
-.cc .steps .step-failed {
-  color: var(--blunder);
-}
-.cc .steps button[aria-current] {
-  background: var(--main);
-  color: var(--inverse);
-  font-weight: 700;
-  text-decoration: none;
-}
-.cc .task {
+.cc .report thead span {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding-top: 2px;
-  margin-bottom: 21px;
+  justify-content: flex-end;
+  gap: 6px;
 }
-.cc .task-piece {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 64px;
-  height: 64px;
-  background: var(--sq-light);
-}
-.cc .task h2 + p {
-  margin-top: 9px;
-}
-.cc .notation {
+.cc .report .numbers > * {
+  height: 42px;
+  border-block: 1px solid var(--line);
+  color: var(--ink);
   font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  word-spacing: 0.25em;
+  font-weight: 500;
 }
-.cc .stack h2 + .tally {
-  margin-top: 23px;
+.cc .report .numbers th {
+  font-size: 14px;
 }
-.cc .tally-rest li {
-  padding: 5px 0;
+.cc .report .numbers + tr > * {
+  height: 38px;
+  padding-top: 8px;
+}
+.cc .san {
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.cc .san[aria-current] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cc .line-text {
+  margin-left: -4px;
+}
+.cc .line-text small {
+  margin-left: 4px;
+}
+
+.cc .quote {
+  flex: none;
+  height: 170px;
+  padding: 14px var(--pad);
+  overflow-y: auto;
+}
+.cc .quote p {
+  margin-top: 8px;
+}
+.cc .quote p + small {
+  display: block;
+  margin-top: 6px;
+}
+.cc .engine {
+  flex: none;
+  height: 108px;
+  margin: 0 var(--pad) 18px;
+  padding-top: 14px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.cc .engine p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cc .engine .grade {
+  margin-left: 4px;
+}
+.cc .btn.speed {
+  width: 50px;
+  padding: 0;
+}
+.cc .foot .grow > small {
+  display: block;
+}
+.cc .foot .between b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cc .foot .between .bits {
+  flex: none;
+}
+.cc .foot .grow {
+  padding-inline: calc(var(--pad) - 12px) 12px;
 }
 
 /* ---------- the coach ---------- */
 
 .cc .board-note {
   flex: none;
-  gap: 4px;
-  padding: 10px var(--pad);
-  background: var(--current);
+  padding: 0 var(--pad) 12px;
 }
-.cc .board-note .between {
-  width: 100%;
-  min-height: 46px;
+.cc .board-note > * + * {
+  margin-top: 8px;
+}
+.cc .board-note .notice small {
+  display: block;
+}
+.cc .board-note .back-to-set {
+  max-width: 100%;
+  margin-left: -7px;
+}
+.cc .btn-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc .board-note p {
+  font-size: 14px;
+  line-height: 20px;
 }
 .cc .start {
+  padding: 8px calc(var(--pad) - 16px) 0;
+}
+.cc .start > .intro {
+  padding-bottom: 24px;
+}
+.cc .intro .say {
+  margin: 0;
+}
+.cc .intro .row.acts {
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.cc .start > .intro {
+  min-height: 200px;
+}
+.cc .start .intro .say {
+  min-height: 88px;
+}
+.cc .start .group {
+  padding-bottom: 16px;
+}
+.cc .start .group h3 {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.cc :is(.carry, .prompt) {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 24px;
-  /* The feed keeps 12 above its first message. */
-  margin-top: -12px;
-  padding: 0 calc(var(--pad) - 16px);
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 8px;
+  border-radius: var(--radius);
 }
-/* The button under it stays put from one game to the next. */
-.cc .start .bubble {
-  min-height: 142px;
-}
-.cc .start .say + .btn {
-  margin-top: -8px;
-}
-.cc .carry {
-  min-height: 58px;
+.cc .carry .grow {
+  font-weight: 500;
 }
 .cc .carry small {
   display: block;
+  margin-top: 2px;
+  font-weight: 400;
 }
-.cc .asks {
+.cc :is(.carry > :last-child, .prompt) {
+  color: var(--second);
+}
+.cc .desk-composer {
+  margin: 8px 14px 16px;
+  padding: 12px 8px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+  cursor: text;
+}
+.cc .desk-composer:focus-within:not(:has(button:focus-visible)) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.cc .desk-composer textarea {
+  display: block;
+  width: 100%;
+  height: 50px;
+  min-height: 50px;
+  max-height: 170px;
+  padding: 0 6px;
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+}
+@supports (field-sizing: content) {
+  .cc .desk-composer textarea {
+    height: auto;
+  }
+}
+.cc .desk-composer .row {
+  gap: 6px;
+}
+.cc .desk-composer .about {
+  flex: 1;
+}
+.cc .about .icon {
+  width: 14px;
+  height: 14px;
+}
+.cc .btn.send {
+  border-radius: 50%;
+}
+.cc .send .icon {
+  stroke-width: 2.3;
+}
+.cc .btn.send:disabled {
+  background: var(--press);
+  color: var(--muted);
+  opacity: 1;
+}
+.cc .variation {
+  padding: 12px 14px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.cc .variation > .row > :last-child {
+  margin-left: auto;
+}
+.cc .variation .icon {
+  width: 14px;
+  height: 14px;
+}
+.cc .variation b {
+  font-size: 14px;
+  line-height: 20px;
+}
+.cc .line-grid {
   display: grid;
-  justify-items: start;
+  grid-template-columns: repeat(2, 24px minmax(0, 1fr) minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
 }
-.cc .asks .btn {
-  min-height: 34px;
-  font-weight: 550;
-  text-align: left;
+.cc :is(.line-grid, .lesson-line) button {
+  height: 28px;
+  border-radius: 6px;
+  text-align: center;
 }
-.cc .asks .btn-text {
-  white-space: normal;
+.cc :is(.line-grid, .lesson-line) [aria-current] {
+  background-color: var(--selected);
+  color: var(--ink);
+  font-weight: 500;
+}
+.cc .line-grid [aria-current] {
+  box-shadow: inset 0 -2px var(--blue);
+  text-decoration: none;
+}
+.cc .variation.still {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+}
+.cc .variation.still .btn {
+  margin: 8px 0 0 -7px;
+}
+.cc .variation.still small {
+  display: block;
 }
 
-/* The chat comes from the phone app and brings its own sizes, some of them inline; here it takes the desktop's.
-   Anything that animates in has its own styles inline too. The coach's words go in the note beside the pair, and his own are plain text on the right. */
+/* The chat comes from the phone app and brings its own sizes, some of them inline; here it takes the desktop's. */
 .cc .chat {
   position: relative;
+  display: flex;
   flex: 1;
   min-height: 0;
-  display: flex;
 }
 .cc .chat > * {
   flex: 1;
 }
 .cc .chat [data-testid='chat-feed'] {
   scrollbar-width: thin;
-  scrollbar-color: var(--field) transparent;
-}
-.cc .chat button {
-  border-radius: 5px;
+  scrollbar-color: rgb(var(--rgb) / 0.22) transparent;
 }
 .cc .chat [data-testid='user-message'] {
-  margin: 8px 0 20px;
+  margin: 10px 0 18px;
+}
+.cc .chat [data-testid='user-message'] > :last-child {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 2px;
+  opacity: 0;
+}
+.cc .chat [data-testid='user-message']:hover > :last-child {
+  opacity: 1;
 }
 .cc .chat [data-testid='user-message'] > :first-child {
-  padding: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
 }
-.cc .chat :is([data-testid='user-message'] > :first-child, [data-testid='reply-text']) [dir='auto'] {
-  font-size: 18px !important;
-  line-height: 24px !important;
+.cc .chat [data-testid='user-message'] > :first-child [dir='auto'] {
+  font-size: 14px !important;
+  line-height: 20px !important;
 }
 .cc .chat [data-testid^='assistant-message'] {
-  padding: 0 0 0 52px !important;
+  margin-bottom: 14px;
+  padding: 0 !important;
 }
-.cc .chat [data-testid^='assistant-message']::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 13px;
-  width: 40px;
-  height: 40px;
-  background: var(--action);
-  mask: var(--mark) center / contain no-repeat;
-}
-/* Steps that come before the first words sit level with the pair. */
-.cc .chat [data-testid^='assistant-message'] > :first-child > :first-child:not([data-testid='reply-text']) {
-  padding-top: 19px;
-}
-.cc .chat [data-testid='reply-text'] {
-  padding: 16px;
-  border-radius: 0 14px 14px;
-  background: var(--note);
+.cc .chat [data-testid='reply-text'] [dir='auto'] {
+  font-size: 16px !important;
+  line-height: 24px !important;
 }
 .cc .chat [data-testid='reply-text'] [role='heading'] {
-  font: 650 22px/28px var(--cc-serif) !important;
-  letter-spacing: -0.025em;
+  font-size: 18px !important;
+  font-weight: 500 !important;
 }
 .cc .chat [data-testid='reply-table'] [dir='auto'] {
   font-size: 14px !important;
-  line-height: 19px !important;
+  line-height: 20px !important;
 }
-.cc .chat :is([data-testid='puzzle-set-card'], [data-testid='lesson-card'], [data-testid^='board-snapshot']) {
-  border-width: 0 !important;
-  border-radius: 0 !important;
+.cc .chat :is([data-testid='puzzle-set-card'], [data-testid='lesson-card']) {
+  border-radius: 12px !important;
 }
-.cc .chat [data-testid^='board-snapshot'] {
-  padding: 0;
-  background: none !important;
+.cc .chat :is([data-testid='puzzle-set-start'], [data-testid='lesson-open'], [data-testid='lesson-puzzles'], [data-testid='retry-turn']) {
+  height: 32px;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: var(--radius) !important;
 }
-.cc .chat [data-testid^='board-snapshot'] * {
-  border-radius: 0 !important;
+.cc .composer-slot {
+  position: relative;
+  padding-top: 8px;
+  background: linear-gradient(transparent, var(--side) 24px);
 }
-.cc .chat [data-testid^='board-snapshot']:hover {
-  background: var(--wash) !important;
-}
-.cc .chat :is([data-testid^='working-control'], [data-testid^='composer-error'], [data-testid='scroll-to-end']) {
-  border-radius: 5px !important;
-}
-.cc .chat [data-testid='composer'] {
-  padding: 6px var(--pad) 24px !important;
-  background: linear-gradient(transparent, var(--panel) 40px);
-}
-.cc .chat [data-testid='composer'] > :last-child > :first-child {
-  border-width: 1px !important;
-  border-radius: 5px;
-  padding: 0;
-}
-.cc .chat [data-testid='composer-input'] {
-  min-height: 65px;
-  padding: 10px 4px 10px 12px;
-}
-.cc .chat [data-testid='composer-input']::placeholder {
-  color: var(--muted);
-}
-.cc .chat [data-testid='composer']:focus-within > :last-child > :first-child {
-  outline: 2px solid var(--action);
-  outline-offset: -1px;
-}
-.cc .chat :is([data-testid='composer-send'], [data-testid='composer-stop']) {
-  margin: 0 5px 5px 0;
-  width: 40px;
-  height: 40px;
-}
-.cc .chat :is([data-testid='composer-send'], [data-testid='composer-stop']) > * {
-  width: 40px;
-  height: 40px;
-  border-radius: 5px;
-}
-.cc .chat [data-testid='composer-send']:disabled > * {
-  background: none !important;
-}
-
-/* ---------- something to open, beside the dock that makes one ---------- */
-
-.cc .catalog {
-  min-height: 0;
-  padding: 0 40px 32px;
-  overflow: auto;
-}
-.cc .page-head {
-  gap: 20px;
-  min-height: 112px;
-}
-.cc .bits {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 9px;
-}
-.cc .diagram {
+/* What an older answer was about, over the message it began with. */
+.cc .about-line {
   display: block;
-  width: 100%;
-  aspect-ratio: 1;
+  margin: 14px 0 2px;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- puzzles, lessons and practice ---------- */
+
+.cc .steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(29px, 1fr));
+  gap: 2px;
+  margin: 18px 0;
+}
+.cc .steps button {
+  height: 32px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-align: center;
+}
+.cc .steps [aria-current] {
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 500;
+}
+.cc .steps :is(.first, .helped, .failed, .skipped) {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.cc .steps .first {
+  color: var(--good);
+}
+.cc .steps .helped {
+  color: var(--warn);
+}
+.cc .steps .failed {
+  color: var(--bad);
+}
+.cc .steps button:disabled {
+  opacity: 0.7;
+}
+.cc .task {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.cc .turn-card {
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.cc .turn-card > span {
+  flex: none;
+  border-radius: 8px;
   background: var(--sq-light);
 }
-.cc .diagram path {
-  fill: var(--sq-dark);
+.cc .turn-card p {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 20px;
 }
-.cc .diagram :is(path, rect) {
-  shape-rendering: crispEdges;
+.cc .task > .row:last-child {
+  flex-wrap: wrap;
 }
-.cc .diagram rect {
-  fill: color-mix(in srgb, var(--hint) 54%, transparent);
+.cc .task > .group {
+  margin-top: 20px;
 }
-.cc .feature {
+.cc .lesson-line {
   display: grid;
-  grid-template-columns: min(42%, 320px) 1fr;
+  grid-template-columns: 28px 1fr 1fr;
   align-items: center;
-  gap: 32px;
-  margin-bottom: 32px;
-}
-.cc .feature > div {
-  gap: 10px;
-}
-.cc .feature .btn {
-  margin-top: 8px;
-  padding: 0 26px;
-}
-.cc .set-row {
-  display: grid;
-  grid-template-columns: clamp(132px, 22%, 200px) 1fr auto;
-  align-items: center;
-  gap: 24px;
-  /* The fill under the pointer reaches past the word at the end. */
-  width: calc(100% + 16px);
-  margin: 0 -16px 16px 0;
-  padding-right: 16px;
-  text-align: left;
-}
-.cc .set-text {
-  display: flex;
-  flex-direction: column;
   gap: 4px;
-  min-width: 0;
+  padding: 12px 0;
 }
-.cc .set-text > b {
-  font-size: 18px;
-  line-height: 24px;
+.cc .lesson-line .san {
+  padding: 1px 4px;
 }
-.cc .set-action {
-  color: var(--action);
+.cc .lesson-line .san.noted::after {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 0 3px 5px;
+  border-radius: 50%;
+  background: var(--blue);
 }
-
-/* ---------- games ---------- */
-
-.cc .page {
-  min-height: calc(100vh - var(--bar));
-  padding: 0 40px 32px;
-  background: var(--panel);
+.cc .lesson-line [aria-current] {
+  text-decoration: none;
 }
-.cc .page-inner {
-  max-width: 1420px;
-  margin: 0 auto;
-}
-.cc .page .notice {
-  margin-bottom: 16px;
-}
-.cc .page .blank {
-  margin-top: 64px;
-}
-.cc .filters {
-  margin-bottom: 16px;
-}
-.cc .filters .choice {
-  width: 320px;
-}
-.cc .latest {
+.cc .lesson-line span {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 32px;
-  margin-bottom: 40px;
+  place-items: center;
+  height: 28px;
 }
-.cc .latest-text {
-  max-width: 600px;
+/* A move still to come. */
+.cc .lesson-line span.open {
+  border-radius: 6px;
+  background: var(--hover);
 }
-.cc .latest-text h2 {
-  margin: 12px 0 8px;
+.cc .lesson-line span.open.next {
+  box-shadow: inset 0 0 0 1.5px var(--blue);
 }
-.cc .latest-text p {
-  font-size: 18px;
-  line-height: 24px;
-  text-wrap: pretty;
+.cc .lesson-line span.slip {
+  color: var(--warn);
 }
-.cc .latest-text .btn {
-  margin-top: 18px;
-  padding: 0 26px;
+.cc details {
+  margin: 18px 0;
 }
-.cc .latest-accuracy {
-  display: grid;
-  justify-items: end;
+.cc summary {
+  border-radius: 4px;
+  color: var(--second);
+  cursor: pointer;
 }
-.cc .latest-accuracy .big {
-  margin: 4px 0;
+.cc details p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
 }
-/* The day in the margin, then its games. */
-.cc .day {
-  display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  margin-bottom: 14px;
-}
-.cc .day-name {
-  padding-top: 10px;
-}
-.cc .day-games {
-  margin-right: -8px;
-}
-.cc .day-name h3 {
-  font: 650 18px/24px var(--cc-serif);
-  letter-spacing: -0.015em;
-}
-.cc .day-name small {
-  display: block;
-}
-.cc .game-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 210px 170px 72px;
-  align-items: center;
-  gap: 20px;
+.cc .story {
   width: 100%;
-  min-height: 64px;
-  padding: 10px 8px;
-  border-radius: 5px;
-  text-align: left;
+  min-height: 28px;
+  color: var(--second);
 }
-.cc .game-row > * {
-  min-width: 0;
-}
-.cc .game-row > :last-child {
-  justify-self: end;
-}
-.cc .game-row small {
-  display: block;
-}
-.cc button.game-row:hover {
-  background: color-mix(in srgb, var(--ink) 10%, var(--panel));
-}
-.cc button.game-row:focus-visible {
-  outline-offset: -2px;
-}
-.cc .game-name {
+.cc button.story {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  width: calc(100% + 16px);
+  min-height: 34px;
+  margin-inline: -8px;
+  padding: 5px 8px;
+  border-radius: 6px;
 }
-.cc .game-verdict {
-  display: block;
-  font: 650 18px/24px var(--cc-serif);
-  letter-spacing: -0.015em;
-  text-wrap: pretty;
+.cc .story[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--ink);
 }
-.cc .game-accuracy {
-  text-align: right;
+.cc .story small {
+  flex: none;
 }
-.cc .game-row .meter {
-  max-width: 260px;
-  margin-top: 9px;
+.cc .panel .moves-list {
+  max-height: 264px;
+  margin-inline: -8px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
-.cc .more {
-  padding-left: 136px;
-}
-
-/* ---------- play ---------- */
-
 .cc .chance {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 6px 12px;
 }
 .cc .chance .meter {
   grid-column: 1 / -1;
 }
 
-/* ---------- openings and lessons ---------- */
+/* ---------- pages ---------- */
 
-.cc .opening {
-  grid-template-columns: 1fr 1fr;
-  margin: 24px 0 56px;
+.cc .page {
+  overflow-y: auto;
 }
-.cc .opening .btn {
-  align-self: stretch;
+.cc .page > div {
+  margin: auto;
 }
-.cc .lesson-row {
-  grid-template-columns: 1fr auto;
-  width: calc(100% + 32px);
-  margin: 0 -16px 8px;
-  padding: 12px 16px;
+.cc .page .header {
+  padding: 0;
 }
-.cc .ideas-title {
-  margin-bottom: 16px;
+.cc .archive {
+  max-width: 1112px;
+  padding: 0 36px 40px;
 }
-.cc .ideas {
+.cc .archive .header {
+  gap: 12px;
+}
+.cc .filters {
+  margin: 24px 0;
+}
+.cc .filters .icon {
+  width: 14px;
+  height: 14px;
+}
+.cc .archive > .notice {
+  margin-top: 12px;
+}
+.cc .latest {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
+  grid-template-columns: 200px 1fr auto;
+  align-items: center;
+  gap: 28px;
+  padding-bottom: 32px;
 }
-.cc .ideas button {
-  align-self: start;
-  text-align: left;
+.cc .latest h2,
+.cc .catalog .intro h2,
+.cc .start .intro h2,
+.cc .feature h2,
+.cc .big {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
-.cc .ideas button:hover b,
-.cc .ideas button[aria-pressed='true'] b {
-  color: var(--action);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.cc .latest h2 {
+  margin-top: 6px;
 }
-.cc .ideas b {
+.cc .latest p {
+  max-width: 50ch;
+  min-height: 48px;
+  margin: 8px 0 18px;
+}
+.cc .accuracy {
+  display: grid;
+  gap: 10px;
+  width: 172px;
+}
+.cc .accuracy b {
+  margin-left: auto;
+}
+.cc .day {
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+.cc .day + .day,
+.cc .page-of + .page-of .day {
+  margin-top: 12px;
+}
+.cc .day-name {
+  margin-bottom: 12px;
+}
+.cc .game {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 2.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 75px;
+  align-items: center;
+  gap: 16px;
+  width: calc(100% + 20px);
+  min-height: 52px;
+  margin-inline: -10px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+}
+.cc .game small {
   display: block;
-  margin-top: 8px;
+  margin-top: 2px;
 }
-/* Tall enough for most notes, so the line under it stays put from move to move. */
-.cc .lesson .bubble {
-  min-height: 164px;
+.cc .game .row small {
+  margin: 0;
 }
-.cc .drill .bubble {
-  min-height: 118px;
+.cc .game :is(.row, .result) {
+  color: var(--second);
 }
-.cc .stack .ask {
-  align-self: flex-start;
-  min-height: 24px;
-  margin-top: -8px;
-}
-.cc .bubble small {
-  margin-top: 8px;
-}
-.cc .line-moves {
-  margin-left: -7px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-.cc .line-moves button {
-  min-height: 34px;
-  padding: 0 7px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.cc .line-moves .noted {
-  text-decoration: underline dotted;
-  text-underline-offset: 5px;
-}
-.cc .line-moves button[aria-current],
-.cc .line[aria-pressed='true'] {
-  background: var(--current);
-  color: var(--action);
-}
-.cc summary {
-  color: var(--action);
-  font-weight: 600;
-  cursor: pointer;
-}
-.cc details p {
-  margin-top: 8px;
-  color: var(--muted);
-}
-.cc .line {
+.cc .result {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: calc(100% + 20px);
-  min-height: 40px;
-  margin: 0 -10px;
-  padding: 6px 10px;
-  font-weight: 600;
-  text-align: left;
+  gap: 7px;
 }
-.cc .line small {
-  flex: none;
+.cc .result .icon {
+  color: var(--tone);
 }
-.cc .move-marked {
-  color: var(--inaccuracy);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-/* ---------- progress ---------- */
-
-.cc .pattern-note {
-  margin: 8px 0 20px;
+.cc .result.drew .icon {
   color: var(--muted);
+}
+.cc .game .result + small {
+  margin-left: 23px;
+}
+.cc .game .score {
+  text-align: right;
+}
+.cc .game > .btn {
+  justify-self: end;
+}
+.cc .game .meter {
+  max-width: 260px;
+  margin: 6px 0 0;
+}
+.cc .more {
+  justify-content: center;
+  margin: 14px 0;
+}
+
+.cc .catalog {
+  max-width: 1000px;
+  padding-inline: clamp(24px, 3vw, 56px);
+  padding-bottom: 24px;
+}
+.cc .catalog .intro {
+  padding: 20px 0;
+}
+.cc .catalog .intro + small {
+  display: block;
+  margin-top: 16px;
+}
+.cc .catalog .intro p {
+  max-width: 56ch;
+  margin: 10px 0 0;
+}
+.cc .catalog > .notice {
+  margin-top: 8px;
+}
+.cc .big {
+  margin: 12px 0 6px;
 }
 .cc .pattern {
   display: grid;
-  grid-template-columns: 108px 1fr auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  padding: 14px 0;
+  padding-block: 16px;
 }
-.cc .pattern small {
+.cc .pattern + .pattern {
+  border-top: 1px solid var(--line);
+}
+.cc .pattern .percent {
+  align-self: start;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+}
+.cc .pattern p {
+  margin: 2px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cc .pattern .btn {
+  margin-right: -10px;
+}
+.cc .panel ol {
+  margin: 0 0 18px;
+  padding-left: 21px;
+  color: var(--second);
+  line-height: 26px;
+}
+.cc ol li::marker {
+  color: var(--muted);
+}
+.cc .panel > .intro {
+  padding-bottom: 24px;
+}
+.cc .feature {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  align-items: center;
+  gap: 28px;
+  padding-block: 32px;
+}
+.cc .feature h2 {
+  margin: 10px 0 8px;
+}
+.cc .feature p + small {
   display: block;
-  margin-top: 3px;
+  margin: 12px 0;
 }
-.cc .big {
-  margin: 8px 0;
+.cc .books {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
 }
-.cc .dock-body ol {
-  margin-top: 8px;
-  padding-left: 24px;
-  line-height: 28px;
+.cc .books button {
+  border-radius: 4px;
 }
-.cc .dock-body li.between {
-  min-height: 36px;
+.cc .books button[aria-pressed='true'] {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
 }
-.cc .trend {
-  margin-top: 12px;
+.cc .books span {
+  display: block;
+  padding-top: 8px;
+}
+.cc .books button:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cc .set-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.cc .set-row .diagram {
+  flex: none;
+  width: clamp(132px, 22%, 200px);
+}
+.cc .set-row b {
+  display: block;
+  margin-top: 6px;
+}
+.cc .set-row .about-set {
+  display: block;
+  margin: 2px 0;
+  color: var(--second);
+}
+.cc .set-row .set-action {
+  margin: 0;
+  color: var(--second);
+}
+.cc .set-row:hover .set-action {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---------- appearance ---------- */
 
+.cc .check {
+  min-height: 34px;
+  cursor: pointer;
+}
+.cc .check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.cc .checks {
+  margin-bottom: 16px;
+}
 .cc .swatches {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px 8px;
+  gap: 8px;
 }
 .cc .swatches button {
-  padding: 5px 5px 8px;
-  font-weight: 600;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--second);
+  font-size: 12px;
+  text-align: center;
+}
+.cc .swatches button:hover {
+  background: var(--hover);
+}
+.cc .swatches [aria-checked='true'] {
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
 }
 .cc .swatches i {
   display: block;
-  height: 34px;
-  margin-bottom: 6px;
+  height: 26px;
+  margin-bottom: 4px;
 }
 .cc .colours {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 20px;
 }
 .cc .colours .field {
-  min-width: 0;
-  gap: 4px;
-}
-.cc .colours label {
-  font-size: 16px;
-  font-weight: 500;
+  margin-bottom: 4px;
 }
 .cc .colour {
   display: flex;
-  align-items: center;
-  height: 46px;
-  border: 1px solid var(--field);
-  border-radius: 5px;
-}
-.cc .colour:focus-within {
-  outline: 2px solid var(--action);
-  outline-offset: 2px;
-}
-.cc .colour-bad {
-  border-color: var(--blunder);
-}
-.cc .colour input {
-  border: 0;
-  background: none;
-  outline: none !important;
+  gap: 6px;
 }
 .cc .colour input[type='color'] {
   flex: none;
-  width: 42px;
-  height: 40px;
-  padding: 7px 8px;
-  cursor: pointer;
-}
-.cc .colour input[type='color']::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-.cc .colour input[type='color']::-webkit-color-swatch {
+  width: 32px;
+  height: 32px;
+  padding: 3px;
   border: 1px solid var(--field);
-  border-radius: 0;
-}
-.cc .colour input[type='text'] {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-}
-.cc .check {
-  min-height: 42px;
+  border-radius: var(--radius);
+  background: var(--surface);
   cursor: pointer;
-}
-.cc :is(input[type='checkbox'], input[type='range']) {
-  margin: 0;
-  accent-color: var(--action);
-  cursor: pointer;
-}
-.cc input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-}
-.cc input[type='range'] {
-  display: block;
-  width: 100%;
-  margin-top: 16px;
-}
-
-/* ---------- toast ---------- */
-
-/* In the dock, clear of its buttons and of everything round the board. */
-.cc .toaster {
-  position: absolute;
-  z-index: 15;
-  right: 0;
-  bottom: 146px;
-  width: var(--dock);
-  padding: 0 var(--pad);
-  pointer-events: none;
-}
-.cc .toaster-wide {
-  right: 50%;
-  bottom: 26px;
-  width: 480px;
-  transform: translateX(calc(50% + var(--rail) / 2));
-}
-.cc .toast {
-  padding: 11px 18px;
-  border-radius: 5px;
-  background: var(--main);
-  color: var(--inverse);
-  font-weight: 600;
-  animation: cc-toast 0.18s var(--ease);
-}
-.cc .toast-error {
-  background: var(--bad-wash);
-  color: var(--blunder);
-  box-shadow: 0 0 0 1px currentColor;
-}
-@keyframes cc-toast {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
 }
 
 /* ---------- window sizes ---------- */
 
-/* Wide enough for all three buttons side by side. */
-@media (min-width: 1180px) {
-  .cc .foot-row .btn-primary {
-    flex: 1;
-  }
-}
-
-@media (min-width: 1660px) {
-  .cc .rail {
-    padding-left: 28px;
-  }
-  .cc .dest[aria-current]::before {
-    left: -28px;
-  }
-  .cc .review {
-    gap: 24px;
-  }
-  .cc .graph-group {
-    height: 154px;
-  }
-  .cc :is(.graph, .graph-waiting) {
-    height: 104px;
-  }
-  .cc .grades :is(th, td) {
-    height: 36.4px;
-  }
-}
-
-@media (max-width: 1359px) {
-  /* Late in a game the pieces stand closer, so the name stays whole. */
-  .cc .taken:has(> :nth-child(11)) .piece-art {
-    margin-right: -12px;
-  }
-  .cc .rail {
-    padding-left: 14px;
-  }
-  .cc .dest[aria-current]::before {
-    left: -14px;
-  }
-  .cc .say {
+@container (max-width: 640px) {
+  .cc .strip-three {
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 8px;
   }
-  .cc .say .mark {
-    width: 32px;
-  }
-  .cc .chat [data-testid^='assistant-message'] {
-    padding-left: 40px !important;
-  }
-  .cc .chat [data-testid^='assistant-message']::before {
-    width: 32px;
-  }
-  .cc :is(.review, .lesson) .bubble {
-    padding: 13px;
-  }
-  .cc :is(.review, .lesson) .bubble h2 {
-    font-size: 18px;
-    line-height: 26px;
-  }
-  .cc .bubble .score {
-    line-height: 26px;
-  }
-  .cc .review-foot .btn {
-    padding: 0 5px;
-  }
-  .cc .review-foot .btn-plain:first-child {
-    margin-left: -5px;
-  }
-  .cc :is(.page, .catalog) {
-    padding: 0 24px 28px;
-  }
-  .cc .day {
-    grid-template-columns: 112px minmax(0, 1fr);
-  }
-  .cc .game-row {
-    grid-template-columns: 36px minmax(0, 1fr) 196px 150px 56px;
-    gap: 16px;
-  }
-  .cc .more {
-    padding-left: 120px;
-  }
-}
-
-/* The rail runs across the top. */
-@media (max-width: 1179px) {
-  .cc .rail {
-    inset: 0 0 auto;
-    width: auto;
-    height: var(--bar);
-    padding: 0 12px;
-    flex-direction: row;
-    align-items: center;
-    gap: 20px;
-  }
-  .cc .signature {
-    align-self: center;
-    height: 40px;
-    margin: 0;
-  }
-  .cc .signature-art {
-    width: 112px;
-  }
-  .cc :is(.nav, .prefs) {
-    display: flex;
-    gap: 12px;
-  }
-  .cc .prefs {
-    margin: 0 0 0 auto;
-  }
-  .cc .dest {
-    width: auto;
-    min-height: 40px;
-    padding: 0 5px;
-    border-radius: 5px;
-    font-size: 16px;
-  }
-  .cc .dest[aria-current] {
-    text-decoration: underline;
-    text-underline-offset: 6px;
-  }
-  .cc .dest[aria-current]::before,
-  .cc .profile {
-    display: none;
-  }
-  .cc .player {
-    gap: 6px;
-  }
-  .cc .controls .icon-btn {
-    width: 34px;
-  }
-  .cc .coord {
-    font-size: 12px;
-  }
-  .cc .review .say .mark {
-    width: 28px;
-  }
-  .cc :is(.review, .lesson) .bubble {
-    padding: 12px;
-  }
-  .cc :is(.review, .lesson) .bubble p {
-    font-size: 16px;
-    line-height: 22px;
-  }
-  .cc .grades :is(.row, .grades-player) {
-    gap: 5px;
-  }
-  .cc .move-row button {
-    padding: 0 6px;
-    font-size: 16px;
-  }
-  .cc .review-foot {
-    gap: 2px;
-  }
-  .cc .review-foot .btn {
-    font-size: 14px;
-  }
-  .cc .review-foot .btn-primary {
-    min-width: 88px;
-    font-size: 16px;
-  }
-  .cc .steps {
-    grid-template-columns: repeat(10, 26px);
-  }
-  .cc .steps button {
-    height: 26px;
-  }
-  .cc .choice button {
-    padding: 0 6px;
-  }
-  .cc .opening h2 {
-    font-size: 26px;
-    line-height: 32px;
-  }
-  .cc .feature,
-  .cc .set-row {
-    gap: 18px;
-  }
-  .cc .pattern {
-    grid-template-columns: 84px 1fr auto;
-  }
-  .cc .day {
-    grid-template-columns: 1fr;
-    margin-bottom: 20px;
-  }
-  .cc .day-name {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    padding: 0;
-  }
-  .cc .day-games {
-    margin-left: -8px;
-  }
-  .cc .game-row {
-    grid-template-columns: 36px minmax(0, 1fr) 176px 130px 52px;
-    gap: 12px;
-  }
-  .cc .more {
-    padding-left: 0;
-  }
-}
-
-@media (max-height: 810px) {
-  .cc .dock-head {
-    height: 58px;
-  }
-  .cc .page-head {
-    min-height: 84px;
-  }
-  .cc .opening {
-    margin: 8px 0 28px;
-  }
-  .cc :is(.move-row button, .move-cell) {
-    min-height: 34px;
-  }
-  .cc .start {
-    gap: 14px;
-  }
-  .cc .start .bubble {
-    min-height: 124px;
-    padding: 12px;
-  }
-  .cc .start .bubble h2 {
-    font-size: 22px;
-    line-height: 26px;
-  }
-  .cc .start .say + .btn {
-    margin-top: -6px;
-    min-height: 46px;
-  }
-  .cc .carry {
-    min-height: 48px;
-  }
-  .cc .asks .btn {
-    min-height: 30px;
-  }
-  .cc .latest {
-    grid-template-columns: 200px minmax(0, 1fr) auto;
-    gap: 24px;
-    margin-bottom: 24px;
-  }
-  .cc .latest-text h2 {
-    margin: 6px 0;
-    font-size: 32px;
-    line-height: 36px;
-  }
-  .cc .latest-text .btn {
-    margin-top: 12px;
-  }
-  .cc .dock-foot {
-    padding-top: 10px;
-    padding-bottom: 14px;
-  }
-  .cc .stack {
-    gap: 16px;
-  }
-  .cc .review {
-    gap: 8px;
-  }
-  .cc .review .bubble {
-    height: 124px;
-    min-height: 124px;
-    padding: 10px 12px;
-  }
-  .cc :is(.review, .lesson, .start) .bubble p {
-    margin-top: 6px;
-    font-size: 16px;
-    line-height: 20px;
-  }
-  .cc .lesson .bubble {
-    min-height: 144px;
-  }
-  .cc .drill .bubble {
-    min-height: 98px;
-  }
-  .cc .line {
-    min-height: 34px;
-    padding-block: 3px;
-  }
-  .cc .line-moves button {
-    min-height: 30px;
-  }
-  .cc .graph-group {
-    height: 80px;
-  }
-  .cc :is(.graph, .graph-waiting) {
-    height: 54px;
-  }
-  .cc .graph-waiting {
-    margin-bottom: 1px;
-  }
-  .cc .graph-axis {
-    display: none;
-  }
-  .cc .grades {
-    margin-top: 6px;
-  }
-  .cc .grades :is(th, td) {
-    height: 25.4px;
-  }
-  .cc .grades .grade {
-    width: 20px;
-    height: 20px;
-  }
-  .cc .grades .grades-accuracy :is(th, td) {
-    height: 33px;
-    padding: 0 0 3px;
-  }
-  .cc .grades .grades-accuracy td {
-    font-size: 26px;
-    line-height: 30px;
-  }
-  .cc .review-foot {
-    padding-top: 8px;
-    padding-bottom: 12px;
-  }
-  .cc .review-foot .btn-primary {
-    min-height: 46px;
-  }
-  .cc .review-foot-open {
-    min-height: 66px;
-  }
-  .cc .steps {
-    margin: 8px 0 28px;
-  }
-  .cc .task {
-    margin-bottom: 0;
-  }
-}
-
-/* A small board leaves little room over it: the name matters more than each piece taken, so only the lead shows. */
-@container (max-width: 560px) {
-  .cc .taken .piece-art {
+  .cc .taken svg {
     display: none;
   }
   .cc .taken small {
     margin: 0;
   }
 }
+@media (min-width: 1660px) {
+  .cc .note {
+    height: 164px;
+  }
+  .cc .plot {
+    height: 96px;
+  }
+}
+@media (max-width: 1359px) {
+  .cc .lockup .mark {
+    height: 20px;
+  }
+  .cc .lockup .wordmark {
+    height: 17px;
+  }
+  .cc .lockup {
+    gap: 7px;
+  }
+  .cc .rapid {
+    display: none;
+  }
+  .cc .taken > .same {
+    margin-left: -10px;
+  }
+  .cc .archive {
+    padding-inline: 28px;
+  }
+  .cc .foot {
+    gap: 0;
+  }
+  .cc .foot .btn:not(.outline, .primary) {
+    padding-inline: 5px;
+  }
+  .cc .foot .btn.primary {
+    min-width: 70px;
+  }
+  .cc .profile {
+    padding-inline: 8px 0;
+  }
+  .cc .profile .btn {
+    margin-right: 0;
+  }
+}
+@media (max-width: 1179px) {
+  .cc .foot {
+    padding-inline: 10px;
+  }
+  .cc .foot .btn:not(.outline, .primary) {
+    gap: 4px;
+    padding-inline: 3px;
+  }
+  .cc .foot .btn.primary {
+    min-width: 64px;
+    padding-inline: 8px;
+  }
+  .cc .archive {
+    padding-inline: 20px;
+  }
+  .cc .latest {
+    grid-template-columns: 168px 1fr 144px;
+    gap: 18px;
+  }
+  .cc .accuracy {
+    width: auto;
+  }
+  .cc .game {
+    grid-template-columns: 84px minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) 66px;
+    gap: 10px;
+  }
+  .cc .feature {
+    grid-template-columns: 32% 1fr;
+    gap: 16px;
+  }
+  .cc .books {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .cc .catalog {
+    padding-inline: 20px;
+  }
+  .cc .pattern {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .cc .strip .tools {
+    gap: 0;
+  }
+  .cc .strip .btn:not(.square) {
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 810px) {
+  .cc {
+    --bar: 48px;
+  }
+  .cc .note {
+    height: 146px;
+    padding-top: 8px;
+  }
+  .cc .note.summary {
+    height: auto;
+    padding-bottom: 16px;
+  }
+  .cc .plot {
+    height: 60px;
+  }
+  .cc .chart {
+    padding-bottom: 12px;
+  }
+  .cc .panel {
+    padding-block: 10px;
+  }
+  .cc .panel > .intro {
+    padding-bottom: 16px;
+  }
+  .cc .group {
+    padding-block: 14px;
+  }
+  .cc .start {
+    padding-top: 0;
+  }
+  .cc .start > .intro {
+    padding-bottom: 16px;
+  }
+  .cc .start .group {
+    padding-block: 12px;
+  }
+  .cc :is(.prompt, .carry) {
+    padding-block: 5px;
+  }
+  .cc .desk-composer {
+    margin-bottom: 12px;
+  }
+  .cc .desk-composer textarea {
+    min-height: 42px;
+  }
+  .cc .foot {
+    padding-block: 8px;
+  }
+  .cc .moves {
+    --row: 30px;
+  }
+  .cc .recent {
+    padding-block: 6px;
+  }
+  .cc .recent-title {
+    margin-top: 14px;
+  }
+  .cc .quote {
+    height: 130px;
+    padding-top: 6px;
+  }
+  .cc .engine {
+    height: 104px;
+    margin-bottom: 8px;
+    padding-top: 8px;
+  }
+}
+@media (max-height: 620px) {
+  .cc .note:not(.summary) {
+    height: 128px;
+  }
+  .cc .plot {
+    height: 48px;
+  }
+  .cc .recent:nth-of-type(n + 4) {
+    display: none;
+  }
+}
 
 /* ---------- motion ---------- */
 
+@keyframes cc-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cc-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cc-appear {
+  from {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+@keyframes cc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cc-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@keyframes cc-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .cc *,
   .cc *::before,
@@ -2391,8 +2522,5 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  .cc .btn-primary:active:enabled {
-    transform: none;
   }
 }

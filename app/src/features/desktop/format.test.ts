@@ -1,11 +1,11 @@
-import { barPercent, barText, clocksAt, clockText, dayText, familyOf, firstSentences, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, tallyText, timeControlText, whenText } from './format';
+import { agoText, barPercent, barText, clocksAt, clockText, dayText, familyOf, firstSentences, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, tallyText, timeControlText, whenText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
-  expect(scoreText(-120)).toBe('-1.20');
+  expect(scoreText(-120)).toBe('−1.20');
   expect(scoreText(0)).toBe('0.00');
   expect(scoreText(9998)).toBe('+M2');
-  expect(scoreText(-9999)).toBe('-M1');
+  expect(scoreText(-9999)).toBe('−M1');
   expect(scoreText(-10000)).toBe('Black mates');
   expect(scoreText(null)).toBe('No evaluation');
 });
@@ -78,4 +78,12 @@ test('each side keeps its last known clock', () => {
 test('the first sentences of a text are not cut at a move number', () => {
   expect(firstSentences('The Vienna Gambit plays 3.f4 early. It wins space. Learn it first.', 2)).toBe('The Vienna Gambit plays 3.f4 early. It wins space.');
   expect(firstSentences('One sentence.', 2)).toBe('One sentence.');
+});
+
+test('a recent game says how long ago it was, an older one its date', () => {
+  const now = new Date('2026-12-22T06:00:00Z');
+  expect(agoText('2026-12-22T05:53:00Z', now)).toBe('7m');
+  expect(agoText('2026-12-21T16:00:00Z', now)).toBe('14h');
+  expect(agoText('2026-12-19T05:00:00Z', now)).toBe('3d');
+  expect(agoText('2026-12-02T05:00:00Z', now)).toBe('02 Dec'.replace(/^0/, ''));
 });

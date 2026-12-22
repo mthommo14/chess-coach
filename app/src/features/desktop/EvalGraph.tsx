@@ -1,96 +1,127 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
-import type { GameReview } from '@/api/types';
-
-import { barPercent, barText, graphY, scoreText, secondsText } from './format';
-import { gradeOf, graphPoints, positionName, type Grade } from './reviewModel';
-
-/** The grades worth a dot of their own; the others only have one while they are on the board. */
-const TURNS: ReadonlySet<Grade> = new Set(['brilliant', 'inaccuracy', 'mistake', 'blunder', 'missed_mate', 'allowed_mate']);
+import { barPercent, barText, graphY, plyName, scoreText, secondsText } from './format';
+import { gradeName, type Costly, type Grade } from './reviewModel';
 
 const percent = (share: number) => `${(100 * share).toFixed(2)}%`;
+const y = (cp: number) => (100 * graphY(cp)).toFixed(2);
+
+export interface GraphMove {
+  readonly ply: number;
+  readonly san: string;
+  /** White's evaluation after the move; null while it is not known. */
+  readonly eval_cp: number | null;
+}
 
 /** White's evaluation after every move. Click or drag to go to a move; the arrow keys step through it. */
-export function EvalGraph(props: { readonly review: GameReview; readonly ply: number; readonly onSeek: (ply: number) => void }) {
-  const { review, ply } = props;
+export function EvalGraph(props: {
+  readonly moves: readonly GraphMove[];
+  readonly ply: number;
+  readonly grade: Grade | null;
+  /** How long the move on the board took. */
+  readonly spent: number | null;
+  /** The moves worth a dot of their own. */
+  readonly costly: readonly Costly[];
+  readonly onSeek: (ply: number) => void;
+}) {
+  const { moves, ply, onSeek } = props;
   const [hover, setHover] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const points = graphPoints(review.moves);
-  const total = review.moves.length;
-  const edge = points.map((point) => `${(100 * point.x).toFixed(2)},${(100 * graphY(point.cp)).toFixed(2)}`).join(' ');
-  const cpAt = (at: number) => review.moves[at - 1]?.eval_cp ?? null;
+  const total = moves.length;
+  const at = (n: number) => moves[n - 1] ?? null;
+  const name = (n: number) => (at(n) ? plyName(n, at(n)!.san) : 'Start');
+  const left = (n: number) => percent(total === 0 ? 0 : n / total);
+  const first = y(moves[0]?.eval_cp ?? 0);
+  const edge = moves.map((move) => `${((100 * move.ply) / total).toFixed(2)},${y(move.eval_cp ?? 0)}`).join(' ');
   const plyAt = (event: PointerEvent) => {
     const box = root.current!.getBoundingClientRect();
     return Math.max(0, Math.min(total, Math.round(((event.clientX - box.left) / box.width) * total)));
   };
-  const describe = (at: number) => `${positionName(review, at)}${cpAt(at) === null ? '' : `, ${scoreText(cpAt(at))}`}`;
+  const score = (n: number) => (at(n)?.eval_cp == null ? '' : scoreText(at(n)!.eval_cp));
+  const graded = (n: number) => props.costly.find((one) => one.ply === n)?.grade;
 
   const onKeyDown = (event: KeyboardEvent) => {
     const to = { ArrowLeft: ply - 1, ArrowDown: ply - 1, ArrowRight: ply + 1, ArrowUp: ply + 1, Home: 0, End: total }[event.key];
     if (to === undefined) return;
     event.preventDefault();
     event.stopPropagation();
-    props.onSeek(Math.max(0, Math.min(total, to)));
+    onSeek(Math.max(0, Math.min(total, to)));
   };
 
-  const spent = review.moves[ply - 1]?.spent_s ?? null;
+  const on = at(ply);
   return (
-    <div className="graph-group">
+    <div className="chart">
       <div className="between">
         <small>Evaluation for White</small>
-        <small className="graph-now">
-          <span>{positionName(review, ply)}</span>
-          {spent === null ? null : <span>{secondsText(spent)} spent</span>}
+        <small className="bits">
+          <span>{name(ply)}</span>
+          {props.spent === null ? null : <span>{secondsText(props.spent)} spent</span>}
         </small>
       </div>
       <div
         ref={root}
-        className="graph"
-        role="slider"
-        tabIndex={0}
-        aria-label="Move in the game"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={ply}
-        aria-valuetext={describe(ply)}
-        onKeyDown={onKeyDown}
+        className="plot"
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           root.current!.setPointerCapture(event.pointerId);
-          props.onSeek(plyAt(event));
+          onSeek(plyAt(event));
         }}
         onPointerMove={(event) => {
-          const at = plyAt(event);
-          setHover(at);
-          if (event.buttons === 1 && at !== ply) props.onSeek(at);
+          const n = plyAt(event);
+          setHover(n);
+          if (event.buttons === 1 && n !== ply) onSeek(n);
         }}
         onPointerLeave={() => setHover(null)}
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          <polygon className="graph-white" points={`0,100 0,${(100 * graphY(points[0]!.cp)).toFixed(2)} ${edge} 100,100`} />
-          <path className="graph-zero" d="M0 50H100" vectorEffect="non-scaling-stroke" />
+          <polygon points={`0,100 0,${first} ${edge} 100,100`} />
+          <path className="quarters" d="M0 25H100M0 75H100" />
+          <path className="level" d="M0 50H100" />
         </svg>
-        <span className="graph-cursor" style={{ left: percent(ply / total) }} />
-        {review.moves
-          .filter((move) => (move.stop && TURNS.has(gradeOf(move))) || move.ply === ply)
-          .map((move) => (
-            <i
-              key={move.ply}
-              className={`graph-dot grade-${gradeOf(move)}${move.ply === ply ? ' graph-dot-now' : ''}`}
-              style={{ left: percent(move.ply / total), top: percent(graphY(move.eval_cp)) }}
+        <div
+          className="plot-slider"
+          role="slider"
+          tabIndex={0}
+          aria-label="Move in the game"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={ply}
+          aria-valuetext={`${name(ply)}${score(ply) ? `, ${score(ply)}` : ''}`}
+          onKeyDown={onKeyDown}
+        />
+        <span className={`cursor ${props.grade ?? ''}`} style={{ left: left(ply) }} />
+        {props.costly
+          .filter((one) => one.ply !== ply)
+          .map((one) => (
+            <button
+              key={one.ply}
+              type="button"
+              tabIndex={-1}
+              className={`dot ${one.grade}`}
+              aria-label={`${name(one.ply)}, ${gradeName(one.grade).toLowerCase()}`}
+              style={{ left: left(one.ply), top: `${y(at(one.ply)?.eval_cp ?? 0)}%` }}
+              // The dot is its own move, however narrow the moves beside it are.
+              onPointerMove={(event) => {
+                event.stopPropagation();
+                setHover(one.ply);
+              }}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => onSeek(one.ply)}
             />
           ))}
-        {hover !== null && hover !== ply ? (
-          <span className="graph-guide" style={{ left: percent(hover / total) }}>
+        {on ? <i className={`dot current ${props.grade ?? ''}`} style={{ left: left(ply), top: `${y(on.eval_cp ?? 0)}%` }} /> : null}
+        {hover === null || (hover === ply && !graded(hover)) ? null : (
+          <span className="guide" style={{ left: left(hover) }}>
             {/* Slides along with the guide and never past the graph's ends. */}
-            <b style={{ transform: `translateX(-${percent(hover / total)})` }}>
-              {positionName(review, hover)}
-              {cpAt(hover) === null ? '' : ` ${scoreText(cpAt(hover))}`}
+            <b style={{ transform: `translateX(-${left(hover)})` }}>
+              <span>{name(hover)}</span>
+              {score(hover) ? <span>{score(hover)}</span> : null}
+              {graded(hover) ? <span className={`grade-name ${graded(hover)}`}>{gradeName(graded(hover)!)}</span> : null}
             </b>
           </span>
-        ) : null}
+        )}
       </div>
-      <div className="between graph-axis" aria-hidden>
+      <div className="between" aria-hidden>
         <small>Start</small>
         <small>Move {Math.max(1, Math.ceil(total / 4))}</small>
         <small>{Math.ceil(total / 2)}</small>
@@ -103,10 +134,10 @@ export function EvalGraph(props: { readonly review: GameReview; readonly ply: nu
 export function EvalBar({ cp, flipped }: { readonly cp: number | null; readonly flipped: boolean }) {
   const text = cp === null ? null : barText(cp);
   return (
-    <div className={`eval-bar${flipped ? ' eval-flipped' : ''}`} role="img" aria-label={cp === null ? 'No evaluation' : `White ${scoreText(cp)}`}>
+    <div className={`eval${flipped ? ' flipped' : ''}${(cp ?? 0) >= 0 ? ' positive' : ''}`} role="img" aria-label={cp === null ? 'No evaluation' : `White ${scoreText(cp)}`}>
       <i style={{ transform: `scaleY(${(cp === null ? 50 : barPercent(cp)) / 100})` }} />
       {/* A mate in ten or more is the one score too wide for the bar. */}
-      <b className={`${(cp ?? 0) >= 0 ? 'eval-white' : 'eval-black'}${text?.startsWith('M') && text.length > 2 ? ' eval-small' : ''}`}>{text}</b>
+      <b className={text?.startsWith('M') && text.length > 2 ? 'tight' : undefined}>{text}</b>
     </div>
   );
 }

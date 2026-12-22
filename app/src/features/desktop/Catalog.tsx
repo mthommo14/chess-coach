@@ -16,13 +16,15 @@ export function Catalog(props: {
 }) {
   const at = useDesk();
   return (
-    <div className="workspace" style={{ height: at.height }}>
-      <section className="catalog" aria-label={props.title}>
-        <div className="page-head">
-          <h1 tabIndex={-1}>{props.title}</h1>
-          {props.detail ? <small>{props.detail}</small> : null}
+    <div className="work" style={{ height: at.height }}>
+      <section className="page" aria-label={props.title}>
+        <div className="catalog">
+          <header className="header">
+            <h1 tabIndex={-1}>{props.title}</h1>
+            {props.detail ? <small className="push">{props.detail}</small> : null}
+          </header>
+          {props.children}
         </div>
-        {props.children}
       </section>
       <section className="dock" aria-label={props.dockTitle} tabIndex={-1}>
         <DockHead title={props.dockTitle} level={2} />
@@ -53,12 +55,14 @@ export function Diagram(props: {
     <svg className="diagram" viewBox="0 0 8 8" aria-hidden>
       <path d={DARK_SQUARES} />
       {props.lastMove ? [props.lastMove.from, props.lastMove.to].map((square) => <rect key={square} {...place(square)} width={1} height={1} />) : null}
-      {props.fen
-        ? placementFromFen(props.fen).map(({ code, square }) => {
-            const { x, y } = place(square);
-            return <use key={square} href={`#cc-${code}`} x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} />;
-          })
-        : null}
+      <g>
+        {props.fen
+          ? placementFromFen(props.fen).map(({ code, square }) => {
+              const { x, y } = place(square);
+              return <use key={square} href={`#cc-${code}`} x={x + 0.02} y={y + 0.02} width={0.96} height={0.96} />;
+            })
+          : null}
+      </g>
     </svg>
   );
 }

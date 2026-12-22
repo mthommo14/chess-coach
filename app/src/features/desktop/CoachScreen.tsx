@@ -1,22 +1,28 @@
 import { Chess } from 'chess.js';
 import { useEffect, useMemo, useState } from 'react';
 
-import { ThemeContext, useTheme } from '@/theme/ThemeProvider';
+import { api, ApiError } from '@/api/client';
+import type { GameReview } from '@/api/types';
 import type { ReplyActions } from '@/features/chat/AssistantMessage';
 import { ChatPane } from '@/features/chat/ChatPane';
+import type { UserItem } from '@/features/chat/chatReducer';
 import { useChat } from '@/features/chat/ChatProvider';
-import { findSolved, shownFen, shownNote, START_FEN } from '@/features/practice/practiceModel';
+import type { ComposerProps } from '@/features/chat/Composer';
+import { aboutBoard, atPoint, findSolved, isOnBoard, placeName, shownFen, shownNote, START_FEN } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
-import { useArrowKeys, useLineAutoplay, usePuzzleClock } from '@/features/practice/practiceTimers';
+import { useLineAutoplay, usePuzzleClock } from '@/features/practice/practiceTimers';
 import { formatLine } from '@/features/puzzle/moveText';
 
-import { MARK_MASK } from './Brand';
-import { CoachStart, useStart, type Start } from './CoachStart';
-import { isIdea } from './idea';
+import { BoardCard } from './BoardCard';
+import { CoachStart, useStart, type Answer, type Question } from './CoachStart';
+import { DeskComposer } from './DeskComposer';
+import { isIdea, type Idea } from './idea';
 import { material } from './material';
 import { Player } from './Player';
+import { gradeOf } from './reviewModel';
 import { navigate } from './route';
-import { Blank, Btn, DockHead, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
+import { chatSubject, newSubject } from './subject';
+import { Blank, Btn, DockHead, Notice, Skeleton, Turn, useDesk, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** The board the coach shares, beside the conversation. Stays mounted while other screens show. */
@@ -28,12 +34,12 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
   const { setFeedback } = usePuzzleFeedback();
   usePuzzleClock(practice, visible);
   useLineAutoplay(practice, visible);
-  useArrowKeys(practice, visible);
 
   const { openEvent, openSet } = practice;
   const actions = useMemo<ReplyActions>(
     () => ({
       openBoardEvent: openEvent,
+      renderBoard: (event) => <BoardCard event={event} />,
       openSet: (set, restart) => {
         openSet(set.id, { restart });
         navigate({ view: 'solve', set: set.id });
@@ -63,22 +69,29 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
   const quiet = practice.hydrated && chat.hydrated && chat.state.items.length === 0 && chat.connection !== 'unreachable' && !asking;
   const start = useStart(visible && (own || (quiet && blank)));
   const { idea } = start;
-  const place = quiet && idea !== null && activity.id !== idea.id && (blank || (own && state.moves.length === 0));
+  const question = useAnswer(quiet && own && activity.id === idea?.id ? idea : null, start.review?.moves[(idea?.askPly ?? 0) - 1]?.best_line[0]?.uci ?? null);
+  // Moves left from the last visit have no verdict beside them, so the question is asked afresh.
+  const place = quiet && idea !== null && (activity.id !== idea.id ? blank || (own && state.moves.length === 0) : question.stale);
   const { openPosition } = practice;
   useEffect(() => {
-    if (place && idea) openPosition(idea.fen, idea.orientation, idea.id);
+    if (place && idea) openPosition(idea.fen, idea.orientation, { id: idea.id, label: idea.label });
   }, [place, idea, openPosition]);
   const shown = own && activity.id === idea?.id ? start.review : null;
   const waiting = !practice.hydrated || (quiet && blank && (start.loading || place));
 
   const running = chat.state.turn.status !== 'idle';
   const move = shownMoveName(state);
-  const taken = shown ? material(shownFen(state)) : null;
-  const side = (mine: boolean) => {
-    const color = mine === (shown!.color === 'white') ? 'white' : 'black';
-    return <Player name={mine ? shown!.player : shown!.opponent} rating={mine ? shown!.rating : shown!.opponent_rating} color={color} taken={taken![color]} />;
-  };
+  const fen = shownFen(state);
   const upright = shown?.color === state.orientation;
+  const { items } = chat.state;
+  const above = (item: UserItem) => {
+    const subject = newSubject(items, item);
+    return subject ? (
+      <small className="about-line">
+        About <span title={subject}>{subject.replace(/^(?:Move|Puzzle|After|Your) /, (word) => word.toLowerCase())}</span>
+      </small>
+    ) : null;
+  };
   return (
     <Workspace
       dockLabel="Coach"
@@ -87,7 +100,7 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
           <Skeleton lines={1} width="180px" />
         ) : (
           <Above
-            player={shown ? side(!upright) : null}
+            player={shown ? <Side review={shown} mine={!upright} fen={fen} /> : null}
             onClear={() => {
               practice.clear();
               setCleared(true);
@@ -95,25 +108,29 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
           />
         )
       }
-      board={waiting ? undefined : <PracticeBoard setFeedback={setFeedback} cameFrom={shown ? idea!.lastMove : null} />}
+      board={
+        waiting ? undefined : (
+          <PracticeBoard setFeedback={setFeedback} cameFrom={shown ? idea!.lastMove : null} grade={shown ? question.grade : null} onPlay={question.onPlay} />
+        )
+      }
       below={
         <>
           {shown ? (
-            side(upright)
-          ) : (
+            <Side review={shown} mine={upright} fen={fen} />
+          ) : waiting ? null : (
             <div className="row">
-              {waiting ? null : <Turn fen={shownFen(state)} />}
-              {move ? <b className="muted move-name">{move}</b> : null}
+              <Turn fen={fen} />
+              {move ? <small className="nowrap">{move}</small> : null}
             </div>
           )}
-          <PracticeControls />
+          <PracticeControls on={visible} />
         </>
       }
     >
       <DockHead title="Coach">
         <Btn
-          look="link"
-          disabled={running || chat.state.items.length === 0}
+          icon="square-pen"
+          disabled={running || items.length === 0}
           onClick={() => {
             chat.newChat();
             setCleared(false);
@@ -123,35 +140,78 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
         </Btn>
       </DockHead>
       <BoardNote />
-      <div className="chat" style={{ ['--mark' as string]: MARK_MASK }}>
-        <DockTheme>
-          {/* The feed keeps 16 at each side; the dock's own inset is wider. */}
-          <ChatPane
-            width={at.dock - 2 * at.pad + 32}
-            actions={actions}
-            visible={visible}
-            empty={<Welcome asking={asking} start={start} shown={shown !== null} />}
-            // The board goes with every message.
-            placeholder={waiting || shownFen(state) === START_FEN ? undefined : 'Ask about this position'}
-          />
-        </DockTheme>
+      <div className="chat">
+        {/* The feed keeps 16 at each side; the dock's own inset is wider. */}
+        <ChatPane
+          width={at.dock - 2 * at.pad + 32}
+          actions={actions}
+          visible={visible}
+          empty={<Welcome asking={asking} question={{ ...question, start, shown: shown !== null }} />}
+          above={above}
+          // The board goes with every message.
+          placeholder={waiting || fen === START_FEN ? undefined : 'Ask about this position'}
+          composer={deskComposer}
+        />
       </div>
     </Workspace>
   );
 }
 
-/** The chat sits on the dock and not on the page, and his own messages are plain text. */
-function DockTheme({ children }: { readonly children: React.ReactNode }) {
-  const theme = useTheme();
-  const value = useMemo(
-    () => ({ ...theme, colors: { ...theme.colors, screen: theme.colors.card, card: theme.colors.cardAlt, userBubble: 'transparent' } }),
-    [theme],
-  );
-  return <ThemeContext value={value}>{children}</ThemeContext>;
+/** One side of the game the position is from. */
+function Side({ review, mine, fen }: { readonly review: GameReview; readonly mine: boolean; readonly fen: string }) {
+  const color = mine === (review.color === 'white') ? 'white' : 'black';
+  return <Player name={mine ? review.player : review.opponent} rating={mine ? review.rating : review.opponent_rating} color={color} taken={material(fen)[color]} />;
+}
+
+const deskComposer = (props: ComposerProps) => <DeskComposer {...props} />;
+
+/** The answer to "What would you play instead?": a move from the idea's position is judged, and what is played after it is free. */
+function useAnswer(idea: Idea | null, bestUci: string | null) {
+  const { state, dispatch, move } = usePractice();
+  const [kept, setKept] = useState<(Answer & { readonly idea: string }) | null>(null);
+  const [best, setBest] = useState(false);
+  const first = state.moves[0]?.uci ?? null;
+  // An answer belongs to its move: with another one on the board, or none, the question stands again.
+  const answer = idea && kept?.idea === idea.id && kept.uci === first ? kept : null;
+  const showing = idea !== null && best && first !== null && first === bestUci;
+
+  const check = (uci: string) => {
+    if (!idea || idea.askPly === null) return;
+    const mine = { idea: idea.id, uci, status: 'checking', tried: null, problem: null } as const;
+    setKept(mine);
+    const settle = (end: Partial<Answer>) => setKept((now) => (now === mine ? { ...mine, ...end } : now));
+    api.tryMove(idea.game, idea.askPly, uci).then(
+      (tried) => settle({ status: 'judged', tried }),
+      (failed: unknown) => settle({ status: 'failed', problem: failed instanceof ApiError ? failed.message : 'That move could not be checked.' }),
+    );
+  };
+  const again = () => {
+    setBest(false);
+    dispatch({ type: 'reset' });
+  };
+  return {
+    answer,
+    best: showing,
+    grade: state.cursor !== 1 ? null : showing ? ('best' as const) : answer?.tried ? gradeOf(answer.tried) : null,
+    stale: idea !== null && idea.askPly !== null && first !== null && !answer && !showing,
+    onPlay: (uci: string) => {
+      if (!idea || state.cursor !== 0 || (uci === answer?.uci && answer.status !== 'failed')) return;
+      setBest(false);
+      check(uci);
+    },
+    onRetry: again,
+    onCheckAgain: () => answer && check(answer.uci),
+    onShowBest: () => {
+      if (!bestUci) return;
+      setBest(true);
+      dispatch({ type: 'reset' });
+      move(bestUci);
+    },
+  };
 }
 
 /** Before the first message: a question brought here from another screen, where to start, or why nothing can be asked. */
-function Welcome({ asking, start, shown }: { readonly asking: boolean; readonly start: Start; readonly shown: boolean }) {
+function Welcome({ asking, question }: { readonly asking: boolean; readonly question: Question }) {
   const { connection, refreshConnection } = useChat();
   const { state: board, hydrated } = usePractice();
   if (connection === 'unreachable') {
@@ -159,18 +219,17 @@ function Welcome({ asking, start, shown }: { readonly asking: boolean; readonly 
       <Blank
         alert
         title="Can’t reach the coach"
-        detail="Check that Chess Coach is running, then try again."
-        action={<Btn look="primary" onClick={refreshConnection}>Try again</Btn>}
+        detail="Check that ChessBrain is running, then try again."
+        action={<Btn look="primary" icon="rotate-ccw" onClick={refreshConnection}>Try again</Btn>}
       />
     );
   }
   if (!hydrated) return null;
   if (asking) {
-    if (board.activity.kind !== 'free' || board.start === START_FEN) return <Blank title="Ready to ask" detail="Check your question before you send it." />;
-    const side = board.start.split(' ')[1] === 'b' ? 'Black' : 'White';
-    return <Blank title="Ask about this position" detail={`${side} to move. Check your question before you send it.`} />;
+    const about = aboutBoard(board);
+    return <Blank title="Ready to ask" detail={`${about ? `${about.replace(/\.$/, '')}. ` : ''}Check your question below, then send it.`} />;
   }
-  return <CoachStart start={start} shown={shown} />;
+  return <CoachStart {...question} />;
 }
 
 /** What is on the board, and what can be done with it. `player` stands in for the title when the position is from a game. */
@@ -184,10 +243,10 @@ function Above({ player, onClear }: { readonly player: React.ReactNode; readonly
     return (
       <>
         <div className="row grow">
-          <b className="stage-title clip">{session.set.title}</b>
-          <Tag>{session.index < total ? `${session.index + 1} of ${total}` : 'Finished'}</Tag>
+          <b className="clip">{session.set.title}</b>
+          <small className="nowrap">{session.index < total ? `${session.index + 1} of ${total}` : 'Finished'}</small>
         </div>
-        <Btn look="link" onClick={() => navigate({ view: 'solve', set: session.set.id })}>
+        <Btn icon="arrow-left" onClick={() => navigate({ view: 'solve', set: session.set.id })}>
           Back to the puzzle
         </Btn>
       </>
@@ -197,16 +256,16 @@ function Above({ player, onClear }: { readonly player: React.ReactNode; readonly
   const over = new Chess(fen).isGameOver();
   const playOn = (
     <Btn
-      look="plain"
+      icon="gamepad-2"
       disabled={over}
       onClick={() => navigate({ view: 'play', fen })}
-      title={over ? 'The game is over in this position' : 'Play on from this position against Stockfish'}
+      tip={over ? 'The game is over in this position' : 'Play on from this position against Stockfish'}
     >
       Play on
     </Btn>
   );
   const clear = (
-    <Btn look="plain" onClick={onClear}>
+    <Btn icon="rotate-ccw" onClick={onClear}>
       Clear board
     </Btn>
   );
@@ -214,11 +273,11 @@ function Above({ player, onClear }: { readonly player: React.ReactNode; readonly
     return (
       <>
         {player ?? (
-          <div className="row grow">
-            <b className="stage-title clip">{state.start === START_FEN ? 'Your board' : 'Position on your board'}</b>
-          </div>
+          <b className="grow clip" title={activity.label}>
+            {activity.label ?? placeName(state.start) ?? 'Your board'}
+          </b>
         )}
-        <div className="controls">
+        <div className="tools">
           {fen === START_FEN ? null : playOn}
           {state.start === START_FEN ? null : clear}
         </div>
@@ -243,7 +302,7 @@ function Above({ player, onClear }: { readonly player: React.ReactNode; readonly
           <b className="clamp-2">{activity.event.caption}</b>
         )}
       </div>
-      <div className="controls">
+      <div className="tools">
         {activity.kind === 'find_move' ? null : playOn}
         {clear}
       </div>
@@ -257,17 +316,44 @@ function startName(fen: string): string {
   return `move ${number ?? 1}, ${turn === 'b' ? 'Black' : 'White'} to play`;
 }
 
-/** What the board has to say, above the conversation: a line's note, a verdict on his answer, or the way back to a set. */
+/** What the board has to say, above the conversation: what an older answer was about, a line's note, a verdict on the player's answer, or the way back to a set. */
 function BoardNote() {
   const practice = usePractice();
-  const { state } = practice;
+  const { state: chat } = useChat();
+  const { state, dispatch } = practice;
   const { activity, suspended } = state;
   const notes: React.ReactNode[] = [];
+  const subject = practice.hydrated ? chatSubject(chat.items) : null;
+  if (subject && !isOnBoard(state, subject)) {
+    const putBack = () => {
+      if (subject.event) practice.openEvent(subject.event);
+      else if (subject.puzzleId !== null && suspended?.puzzle?.puzzle.id === subject.puzzleId) practice.resumeSet();
+      else practice.openPosition(subject.fen, subject.orientation, { label: subject.name });
+    };
+    notes.push(
+      <Notice key="moved" action={<Btn look="outline" className="small" onClick={putBack}>Put it back</Btn>}>
+        <small>The last answer is about another position</small>
+        <span className="clip" title={subject.name}>
+          {subject.name}
+        </span>
+      </Notice>,
+    );
+  }
   if (activity.kind === 'line') {
     const note = shownNote(state);
     if (note) notes.push(<p key="note">{note}</p>);
-    else if (state.autoplay) notes.push(<p key="note" className="muted">Playing the line.</p>);
-    else if (state.cursor === 0) notes.push(<p key="note" className="muted">Step through the line, or play a different move to see what happens.</p>);
+    if (atPoint(state)) {
+      const left = state.moves.length - state.cursor;
+      notes.push(
+        <div key="rest" className="between">
+          <small>{`${left} more ${left === 1 ? 'move' : 'moves'} in this line`}</small>
+          <Btn className="small" icon="chevron-right" onClick={() => dispatch({ type: 'step', delta: 1 })}>
+            Step on
+          </Btn>
+        </div>,
+      );
+    } else if (!note && state.autoplay) notes.push(<small key="note">Playing the line.</small>);
+    else if (!note && state.cursor === 0) notes.push(<small key="note">Step through the line, or play a different move to see what happens.</small>);
   }
   if (activity.kind === 'find_move') {
     const last = activity.tries.at(-1);
@@ -275,22 +361,23 @@ function BoardNote() {
       const move = formatLine(activity.event.fen, [last]);
       notes.push(
         <div key="find" className="between">
-          <b className={last.correct ? 'good' : 'bad'}>{last.correct ? `${move} is right.` : `${move} is not it.`}</b>
+          <b className={last.correct ? 'grade-name best' : 'grade-name blunder'}>{last.correct ? `${move} is right.` : `${move} is not it.`}</b>
           {findSolved(state) ? null : (
-            <Btn onClick={() => practice.dispatch({ type: 'reset' })}>
+            <Btn className="small" icon="rotate-ccw" onClick={() => dispatch({ type: 'reset' })}>
               Try again
             </Btn>
           )}
         </div>,
       );
-    } else notes.push(<p key="find" className="muted">Play your answer on the board. The coach sees it at once.</p>);
+    } else notes.push(<small key="find">Play your answer on the board. The coach sees it at once.</small>);
   }
   if (suspended) {
     const total = suspended.set.puzzles.length;
     notes.push(
       <Btn
         key="set"
-        look="link"
+        className="small back-to-set"
+        icon="arrow-left"
         onClick={() => {
           practice.resumeSet();
           navigate({ view: 'solve', set: suspended.set.id });

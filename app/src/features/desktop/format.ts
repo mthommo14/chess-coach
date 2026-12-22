@@ -12,24 +12,24 @@ export function mateIn(cp: number): number | null {
   return (MATE - Math.abs(cp)) * Math.sign(cp);
 }
 
-/** White's score: "+0.35", "-1.20", "+M3", or who mated. */
+/** White's score with a true minus sign: "+0.35", "−1.20", "+M3", or who mated. */
 export function scoreText(cp: number | null | undefined): string {
   if (cp === null || cp === undefined) return 'No evaluation';
   const mate = mateIn(cp);
   if (mate === null) {
     const pawns = cp / 100;
-    return `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`;
+    return `${pawns > 0 ? '+' : pawns < 0 ? '−' : ''}${Math.abs(pawns).toFixed(2)}`;
   }
   if (mate === 0) return cp > 0 ? 'White mates' : 'Black mates';
-  return `${mate > 0 ? '+' : '-'}M${Math.abs(mate)}`;
+  return `${mate > 0 ? '+' : '−'}M${Math.abs(mate)}`;
 }
 
 /** The short score for the evaluation bar, which has room for three characters: "0.4", "12" or "M3". */
 export function barText(cp: number): string {
   const mate = mateIn(cp);
   if (mate !== null) return mate === 0 ? '#' : `M${Math.abs(mate)}`;
-  const pawns = Math.abs(cp / 100);
-  return pawns.toFixed(pawns < 9.95 ? 1 : 0);
+  const tenths = Math.round(Math.abs(cp) / 10);
+  return tenths < 100 ? (tenths / 10).toFixed(1) : (Math.abs(cp) / 100).toFixed(0);
 }
 
 /** How much of the bar is White's, in percent. */
@@ -96,6 +96,15 @@ export function whenText(iso: string, now: Date = new Date()): string {
   return day && `${day}, ${formatPerthTime(iso)}`;
 }
 
+/** How long ago, as short as it can be said: "7m", "14h", "3d", then the date. */
+export function agoText(iso: string, now: Date = new Date()): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`;
+  return shortDay(iso, now);
+}
+
 /** The day alone, with the month in full: "21 December". */
 export function dayText(iso: string, now: Date = new Date()): string {
   return shortDay(iso, now).replace(/[A-Z][a-z]{2}(?= |$)/, (month) => MONTHS[month] ?? month);
@@ -114,8 +123,8 @@ export function tallyText(games: readonly { readonly outcome: GameOutcome }[]): 
     .join(', ');
 }
 
-/** Keeps "f-pawn" and "h-file" on one line. */
-export const unbroken = (text: string) => text.replace(/\b([a-h])-(?=pawn|file|rook)/g, '$1\u2011');
+/** Keeps "f-pawn" and "h-file" on one line: a joiner after the hyphen, because Inter has no hyphen of its own for that. */
+export const unbroken = (text: string) => text.replace(/\b([a-h])-(?=pawn|file|rook)/g, '$1-\u2060');
 
 /** The opening without its variation: "French Defense" for "French Defense: Normal Variation". */
 export const familyOf = (opening: string) => opening.split(':')[0]!;

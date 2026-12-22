@@ -18,19 +18,24 @@ export interface Appearance {
   readonly dots: boolean;
   /** Board size as a percentage of the room it has, 70 to 100. */
   readonly size: number;
+  /** The rail folded down to its icons. */
+  readonly folded: boolean;
 }
 
 const KEY = 'chess-coach.desktop-appearance.v1';
+/** Settings saved from this version on carry it. Before it every save wrote the pieces down, picked or not, as Flat. */
+const PIECES_ARE_PICKED = 2;
 
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: null,
   preset: HARBOUR.id,
   board: { light: HARBOUR.light, dark: HARBOUR.dark },
-  pieces: 'flat',
+  pieces: 'classic',
   coordinates: true,
   highlights: true,
   dots: true,
   size: 100,
+  folded: false,
 };
 
 /** Reads stored settings field by field: one bad field falls back alone. */
@@ -48,11 +53,12 @@ export function parseAppearance(value: unknown): Appearance {
     theme: v.theme === 'light' || v.theme === 'dark' ? v.theme : null,
     preset: custom ? 'custom' : (preset ?? HARBOUR).id,
     board: custom ?? { light: (preset ?? HARBOUR).light, dark: (preset ?? HARBOUR).dark },
-    pieces: v.pieces === 'classic' ? 'classic' : 'flat',
+    pieces: v.pieces === 'flat' && v.version === PIECES_ARE_PICKED ? 'flat' : 'classic',
     coordinates: flag(v.coordinates, true),
     highlights: flag(v.highlights, true),
     dots: flag(v.dots, true),
     size: Math.min(100, Math.max(70, size)),
+    folded: flag(v.folded, false),
   };
 }
 
@@ -81,7 +87,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 function save() {
   saveTimer = null;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(current));
+    window.localStorage.setItem(KEY, JSON.stringify({ version: PIECES_ARE_PICKED, ...current }));
     saveFailed = false;
   } catch {
     saveFailed = true;

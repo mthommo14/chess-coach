@@ -192,7 +192,7 @@ function HeaderTitle(props: { readonly subtitle: string | null; readonly alert: 
   return (
     <View style={styles.title} accessible accessibilityRole="header">
       <AppText textRole="body" weight="semibold" numberOfLines={1}>
-        Chess Coach
+        ChessBrain
       </AppText>
       {props.subtitle ? (
         <AppText
