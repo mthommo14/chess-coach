@@ -2,6 +2,7 @@ import polars as pl
 import pytest
 
 from chess_coach import classify, review
+from chess_coach.coach import tools
 from tests import games
 
 
@@ -159,3 +160,16 @@ def test_opening_names_read_the_way_a_player_writes_them():
     assert readable_opening("Queens Pawn Opening 1...d5 2.e3") == "Queen's Pawn Opening"
     assert readable_opening("Undefined") is None
     assert readable_opening(None) is None
+
+
+def test_a_win_lost_on_the_clock_is_not_called_playable():
+    ahead = games.curve(*[50] * 10, *[97] * 20)
+    assert classify.verdict("lost_on_time", "L", ahead).startswith("Lost on time in a winning position")
+    assert classify.verdict("lost_on_time", "L", games.curve(*[50] * 30)).startswith("Lost on time in a playable")
+
+
+def test_the_coach_gets_the_clock_and_the_end_of_a_game():
+    g = games.game()
+    course = tools._course(review.quick_review(g, games.rows(g, depth=10))["moves"])
+    assert course["after_your_move"] and course["at_the_end"]["your_win_chance"] < 5
+    assert len(course["your_longest_thinks"]) <= 3 and "White" in course["at_the_end"]["material"]

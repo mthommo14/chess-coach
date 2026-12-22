@@ -46,7 +46,7 @@ PATTERNS: dict[str, tuple[str, str, list[str]]] = {
     "missed_tactic": ("Missed a tactic", "You had a tactical shot such as a fork or a pin.", ["fork", "pin"]),
     "allowed_tactic": ("Allowed a tactic", "Your move gave the opponent a tactical shot.",
                        ["defensiveMove", "fork", "pin"]),
-    "lost_material": ("Let them win material", "Your move let the opponent win a piece or a pawn soon after.",
+    "lost_material": ("Gave away material", "Your move let the opponent win a piece or a pawn soon after.",
                       ["defensiveMove", "hangingPiece"]),
     "missed_check": ("Missed a strong check", "The best move was a check.", ["exposedKing"]),
     "opening_slip": ("Slipped in the opening", "A costly quiet mistake in the first ten moves.", ["opening"]),
@@ -227,6 +227,8 @@ def numbered(m: dict) -> str:
 def verdict(name: str, outcome: str, moves: list[dict]) -> str:
     """One plain line about the game, built only from stored numbers."""
     text = STORIES[name]
+    if name == "lost_on_time" and moves and win_curve(moves)[-1] >= WINNING:
+        text = "Lost on time in a winning position"
     turn = turning_point(outcome, moves)
     if turn is None:
         return f"{text}."

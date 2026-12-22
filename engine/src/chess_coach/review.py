@@ -184,7 +184,8 @@ def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2)
         with db.connect() as con:
             rows = queries.fetch_dicts(con.execute(
                 "SELECT e.game_id, e.ply, e.move_no, e.san, e.best_san, e.win_before, e.win_after, "
-                "g.opp_username FROM events e LEFT JOIN mistakes m USING (event_id) JOIN games g ON g.game_id = e.game_id "
+                "g.opp_username FROM events e LEFT JOIN mistakes m USING (event_id) "
+                "JOIN games g ON g.game_id = e.game_id "
                 f"WHERE {fits} ORDER BY e.loss DESC, e.event_id", {"names": named or list(patterns)},
             ))  # fmt: skip
             analysed = con.execute("SELECT count(*) FROM game_reports").fetchone()[0]

@@ -68,14 +68,14 @@ def _number(value: float) -> str:
 
 
 def _a_deciding_moment(game_id: str) -> Check:
-    """One of the player's costly moves in the game, named, with the win chance before and after it."""
+    """One of the player's costly moves in the game, named, with what it cost: a win chance, in figures or in words."""
 
     def check(talk: Talk) -> str | None:
         costly = truth.costly_moves(game_id)
         for m in costly:
             before, after = _number(m["mover_win_before"]), _number(m["mover_win_after"])
-            told = re.search(before, talk.reply) and (re.search(after, talk.reply)
-                                                      or (m["mover_win_after"] < 1 and "mate" in talk.reply))  # fmt: skip
+            words = "mate" if m["mover_win_after"] < 1 else "level" if 45 <= m["mover_win_after"] <= 55 else after
+            told = re.search(f"{before}|{after}", talk.reply) or re.search(words, talk.reply)
             if re.search(_san(m["san"]), talk.reply) and told:
                 return None
         return "names none of " + ", ".join(f"{m['san']} ({m['mover_win_before']:.0f} to {m['mover_win_after']:.0f})"

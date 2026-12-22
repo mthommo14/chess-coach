@@ -81,6 +81,16 @@ def remember(session_id: str | None, boards) -> None:
         _known.popitem(last=False)
 
 
+_FEN = re.compile(r"(?:[1-8pnbrqk]+/){7}[1-8pnbrqk]+ [wb] \S+ \S+(?: \d+ \d+)?", re.IGNORECASE)
+
+
+def remember_typed(session_id: str | None, message: str) -> None:
+    """The positions the player pastes into a message are theirs, so they may go on the board."""
+    for fen in _FEN.findall(message):
+        with contextlib.suppress(ValueError):
+            remember(session_id, [chess.Board(fen)])
+
+
 def forget_all() -> None:
     _known.clear()
 

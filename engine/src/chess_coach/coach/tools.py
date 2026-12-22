@@ -24,6 +24,7 @@ from chess_coach import (
     classify,
     commentary,
     db,
+    exchange,
     jobs,
     knowledge,
     lessons,
@@ -417,8 +418,38 @@ def _game_text(moves: list[dict]) -> str:
     return " ".join(out)
 
 
+def _clock_text(seconds: float) -> str:
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
+def _course(moves: list[dict]) -> dict:
+    """How the game ran: win chance and clock every ten moves, the longest thinks, and what stood at the end."""
+    if not moves:
+        return {}
+    mine = [m for m in moves if m["by"] == "you"]
+    marks = [m for m in mine if ((m["ply"] + 1) // 2) % 10 == 0]
+    if mine and mine[-1] not in marks:
+        marks.append(mine[-1])
+    slow = sorted((m for m in mine if m["spent_s"] is not None), key=lambda m: -m["spent_s"])[:3]
+    last = chess.Board(moves[-1]["fen_before"])
+    last.push_uci(moves[-1]["uci"])
+
+    def name(m: dict) -> str:
+        return openings.move_number(m["ply"] - 1, m["san"])
+
+    return {
+        "after_your_move": [
+            {"move": name(m), "your_win_chance": round(m["win"]),
+             "clock": _clock_text(m["clock_s"]) if m["clock_s"] is not None else None} for m in marks
+        ],
+        "your_longest_thinks": [f"{name(m)}: {round(m['spent_s'])} s, {m['label']}" for m in slow],
+        "at_the_end": {"your_win_chance": round(moves[-1]["win"]), "material": exchange.material(last)},
+    }  # fmt: skip
+
+
 def _compact_review(found: dict) -> dict:
-    return {k: v for k, v in found.items() if k != "moves"} | {"game": _game_text(found["moves"])}
+    kept = {k: v for k, v in found.items() if k != "moves"}
+    return kept | {"course": _course(found["moves"]), "game": _game_text(found["moves"])}
 
 
 def review_game(args: dict) -> dict:

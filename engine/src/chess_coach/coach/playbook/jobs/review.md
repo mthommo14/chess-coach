@@ -10,6 +10,7 @@ Reads: `list_games` for what there is and what is waiting, then `review_game` fo
    Answer from the `first_look` as soon as it arrives, and say it is a first look.
 3. A game named by its opponent: find its id with `list_games`, then `review_game`.
 4. Talk about the one or two moments that decided it, not all of them.
+   `course` has the rest of the story: win chance and clock every ten moves, the longest thinks, and what stood on the board at the end. A game lost on time is told from there, without more calls.
 
 The answer holds: how the game went in one sentence, the move that turned it with its number and the win chance before and after, what was better, and one thing to take from it.
 

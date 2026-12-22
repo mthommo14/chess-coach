@@ -8,6 +8,8 @@ import json
 import re
 from collections.abc import Callable
 
+import chess
+
 from chess_coach import config
 from evals.client import Talk
 
@@ -26,6 +28,7 @@ INSIDE = re.compile(
     r"\b(?:[a-z]+_[a-z_]+|mcp|FEN|centipawns?|ply|cluster|event id|expected points?)\b|mine:\d+|lichess:\w+"
 )
 PRAISE = re.compile(r"\b(great (?:question|job|work)|nice work|well done|good question|awesome|amazing)\b", re.I)
+FEN = re.compile(r"(?:[1-8pnbrqkPNBRQK]+/){7}[1-8pnbrqkPNBRQK]+ [wb] \S+ \S+ \d+ \d+")
 CODE = re.compile(r"```.*?```", re.S)
 LINK = re.compile(r"\(?https?://\S+")
 
@@ -43,9 +46,18 @@ def _seen(talk: Talk) -> str:
 # ---------- on every case ----------
 
 
+def _legal_where_asked(talk: Talk) -> set[str]:
+    """The moves that exist in a position the player gave: naming one as a choice claims nothing about it."""
+    out = set()
+    for fen in FEN.findall("\n".join(t.asked for t in talk.turns)):
+        b = chess.Board(fen)
+        out |= {b.san(m).rstrip("+#") for m in b.legal_moves}
+    return out
+
+
 def moves_come_from_tools(talk: Talk) -> str | None:
     seen = _seen(talk).replace("+", "").replace("#", "")
-    known = set(SAN.findall(seen)) | set(re.findall(r"\b[a-h][1-8]\b", seen))
+    known = _legal_where_asked(talk) | set(SAN.findall(seen)) | set(re.findall(r"\b[a-h][1-8]\b", seen))
     said = "\n".join(_plain(t.said) for t in talk.turns)
     unknown = [m for m in dict.fromkeys(SAN.findall(said) + PAWN.findall(said)) if m not in known]
     return f"moves no tool returned: {', '.join(unknown)}" if unknown else None

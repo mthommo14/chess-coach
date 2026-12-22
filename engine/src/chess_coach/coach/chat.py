@@ -74,6 +74,7 @@ def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = T
 
 def _prompt(message: str, parsed: board.BoardState | None, session_id: str) -> str:
     """The message with the board he sent described before it. Runs Stockfish for an answer or a wrong try."""
+    board.remember_typed(session_id, message)
     if parsed is None:
         return message
     try:

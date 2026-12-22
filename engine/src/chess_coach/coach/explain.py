@@ -5,6 +5,7 @@ Everything here is searched or counted, never written by a model: the label uses
 the line is Stockfish's own, and what is won or lost is counted along that line.
 """
 
+import contextlib
 from functools import lru_cache
 
 import chess
@@ -114,6 +115,10 @@ def _balance(points: int) -> str:
 
 def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> dict:
     source = {k: args[k] for k in ("fen", "game_id", "ply", "puzzle_id", "moves") if args.get(k)}
+    if args.get("fen") and not show:
+        # With no shared board the player types their position, and only this call ever sees it.
+        with contextlib.suppress(ValueError):
+            practice.remember(session_id, [chess.Board(str(args["fen"]))])
     start, default, _ = practice._source(source, session_id)
     if start.is_game_over():
         raise practice.Refused("The game is over in that position.")

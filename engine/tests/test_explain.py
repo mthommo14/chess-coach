@@ -140,3 +140,11 @@ def test_the_coach_quotes_the_numbers_of_the_review(built):
 def test_a_note_is_written_to_the_player(built):
     with pytest.raises(tools.ToolError, match='as "you"'):
         tools.remember({"kind": "goal", "text": "Wants to reach 1300. Feels he loses good games."})
+
+
+def test_a_position_the_player_pasted_is_theirs(built):
+    """Over MCP the server never sees the message, so the first question about a pasted position was refused."""
+    assert explain.explain_move({"fen": HANGS, "move": "Qxe5+"}, "s1")["label"] == "Blunder"
+    board.forget_all()
+    board.remember_typed("s1", f"White to move here: {HANGS}\nwhat about Qxe5?")
+    assert board.is_known("s1", chess.Board(HANGS))
