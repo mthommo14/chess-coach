@@ -149,7 +149,7 @@ def test_a_job_fetches_the_opening_book_and_does_without_it_when_it_cannot(data_
 
     monkeypatch.setattr(openings, "download", no_network)
     for step in (events, classify, cluster, puzzles):
-        monkeypatch.setattr(step, "run", lambda name=step.__name__: ran.append(name))
+        monkeypatch.setattr(step, "run", lambda name=step.__name__, **_: ran.append(name))
     job, _ = state.add_job("refresh", {"days": 7})
     jobs._after_analysis(job["id"])
     assert len(ran) == 4
