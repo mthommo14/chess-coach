@@ -1,5 +1,5 @@
 // Small shared parts of the desktop screens, in plain DOM styled by desktop.css.
-import { createContext, use, useId, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, use, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Mark } from './Brand';
 import type { DeskLayout } from './geometry';
@@ -99,18 +99,6 @@ export function Choice<T extends string | number>(props: {
           </button>
         );
       })}
-    </div>
-  );
-}
-
-export function Switch(props: { readonly label: string; readonly on: boolean; readonly onChange: (on: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="between setting">
-      <label htmlFor={id}>{props.label}</label>
-      <button id={id} type="button" role="switch" aria-checked={props.on} className="switch" onClick={() => props.onChange(!props.on)}>
-        <i />
-      </button>
     </div>
   );
 }

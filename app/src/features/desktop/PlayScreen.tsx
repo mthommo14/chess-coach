@@ -17,7 +17,7 @@ import { Player } from './Player';
 import { useResource } from './resource';
 import { START } from './reviewModel';
 import { navigate, type Route } from './route';
-import { Blank, Btn, Choice, DockHead, IconBtn, Skeleton, Workspace, useDesk } from './ui';
+import { Blank, Btn, Choice, DockHead, IconBtn, Meter, Skeleton, Workspace, useDesk } from './ui';
 
 const STRENGTHS = [
   { value: 1, label: 'Beginner' },
@@ -46,7 +46,7 @@ export function PlayScreen({ route }: { readonly route: Route }) {
       color={source ? source.color : side}
       lastMove={before ? { from: before.uci.slice(0, 2), to: before.uci.slice(2, 4) } : null}
       game={game && ply ? { id: game, ply } : null}
-      about={source && ply ? `${source.player} vs ${source.opponent} · ${before ? `After ${plyName(ply - 1, before.san)}` : 'From the start'}` : 'From your board'}
+      about={source && ply ? `${before ? `After ${plyName(ply - 1, before.san)}` : 'From the start'} against ${source.opponent}` : 'From your board'}
       inGame={source && ply && move ? { move: plyName(ply, move.san), opponent: source.opponent } : null}
       player={source?.player ?? null}
       route={route}
@@ -70,7 +70,7 @@ function Unready({ failed }: { readonly failed: string | null }) {
       below={null}
     >
       <DockHead title="Play from here" />
-      <div className="dock-body pad">
+      <div className="dock-body">
         {failed ? (
           <Blank alert title="This position can’t be played" detail={failed} action={<Btn look="primary" onClick={() => navigate({ view: 'games' })}>All games</Btn>} />
         ) : (
@@ -107,6 +107,7 @@ function Play(props: PlayProps) {
   const [back, setBack] = useState(0);
   // Every request belongs to the line it was made from; an answer to a line since changed is dropped.
   const run = useRef(0);
+  const resumed = useRef(false);
 
   const moves = played?.moves ?? [];
   const line = pending ? [...moves, { uci: pending, san: '' }] : moves;
@@ -117,6 +118,8 @@ function Play(props: PlayProps) {
   const last = shown > 0 ? line[shown - 1]! : null;
   const result = played?.result ?? null;
   const over = result !== null;
+  const finished = over || stopped;
+  const mySide = props.color === 'white' ? 'White' : 'Black';
   const live = played !== null && !over && !stopped;
   const orientation = turned ? (props.color === 'white' ? 'black' : 'white') : props.color;
   const taken = material(fen, props.game ? undefined : props.start);
@@ -151,6 +154,8 @@ function Play(props: PlayProps) {
       api
         .startPracticeGame(props.game ? { game_id: props.game.id, ply: props.game.ply, level } : { fen: props.start, color: props.color, level })
         .then((next) => {
+          // The address is about to name this game, which is already here.
+          resumed.current = true;
           navigate({ ...route, sim: next.id }, { replace: true });
           return next;
         }),
@@ -164,7 +169,6 @@ function Play(props: PlayProps) {
     setBack(0);
     navigate({ ...route, sim: undefined }, { replace: true });
   };
-  const resumed = useRef(false);
   useEffect(() => {
     if (resumed.current || !route.sim) return;
     resumed.current = true;
@@ -252,11 +256,11 @@ function Play(props: PlayProps) {
         </Btn>
       </DockHead>
       <div className="dock-body stack">
-        <p className="small">{props.about}</p>
+        <small>{props.about}</small>
         {!played && !busy && !failed ? (
           <>
             <div>
-              <h2>Play as {props.color === 'white' ? 'White' : 'Black'}</h2>
+              <h2>Play as {mySide}</h2>
               <p className="muted">
                 {props.inGame ? `In the game you played ${props.inGame.move}. Try it again, or go another way.` : 'Stockfish plays the other side. There is no clock.'}
               </p>
@@ -280,21 +284,24 @@ function Play(props: PlayProps) {
           </>
         ) : (
           <>
-            {over || stopped ? (
-              <Ending result={result} color={props.color} fen={fens.at(-1)!} />
-            ) : (
-              <h2 role="status">{failed ? 'Stockfish didn’t reply' : busy ? 'Stockfish is thinking…' : back > 0 ? 'Looking back' : 'Your move'}</h2>
-            )}
-            {failed ? (
-              <p className="bad" role="alert">
-                {failed}
-              </p>
-            ) : null}
-            {(over || stopped) && played && moves.length > 0 ? <Comparison id={`${played.id}:${moves.length}`} game={played.id} /> : null}
-            <div className="grow-moves">
+            <div>
+              {finished ? (
+                <Ending result={result} color={props.color} fen={fens.at(-1)!} />
+              ) : (
+                <h2 role="status">{failed ? 'Stockfish didn’t reply' : busy ? 'Stockfish is thinking…' : back > 0 ? 'Looking back' : 'Your move'}</h2>
+              )}
+              {failed ? (
+                <p className="bad" role="alert">
+                  {failed}
+                </p>
+              ) : (
+                <p className="muted">{`Stockfish plays ${mySide === 'White' ? 'Black' : 'White'}. You have ${mySide}.`}</p>
+              )}
+            </div>
+            <div>
               <div className="between">
                 <h3>Moves</h3>
-                {props.inGame ? <span className="small">In the game: {props.inGame.move}</span> : null}
+                {props.inGame ? <small>{`In the game you played ${props.inGame.move}`}</small> : null}
               </div>
               {line.length > 0 ? (
                 <MoveTable
@@ -307,47 +314,46 @@ function Play(props: PlayProps) {
                 <p className="muted">{live ? 'Make a move on the board.' : 'No moves yet.'}</p>
               )}
             </div>
+            {finished && played && moves.length > 0 ? <Comparison id={`${played.id}:${moves.length}`} game={played.id} /> : null}
           </>
         )}
       </div>
       {played || failed ? (
-        <div className="dock-foot">
+        <div className={`dock-foot foot-spread${finished ? ' foot-row' : ''}`}>
           {failed ? (
-            <Btn look="primary" onClick={retry}>
-              Try again
-            </Btn>
-          ) : over || stopped ? (
-            <Btn look="primary" className="full" onClick={askCoach}>
-              Ask the coach
-            </Btn>
-          ) : (
-            <Btn disabled={busy || !hasOwnMove} onClick={takeBack}>
-              Take back
-            </Btn>
-          )}
-          {failed ? (
-            <Btn disabled={busy || !(hasOwnMove || pending)} onClick={takeBack}>
-              Take back
-            </Btn>
-          ) : over || stopped ? (
             <>
+              <Btn look="plain" disabled={busy || !(hasOwnMove || pending)} onClick={takeBack}>
+                Take back
+              </Btn>
+              <Btn onClick={retry}>Try again</Btn>
+            </>
+          ) : finished ? (
+            <>
+              <Btn look="primary" onClick={askCoach}>
+                Ask the coach
+              </Btn>
               {over ? (
-                <Btn disabled={busy || !hasOwnMove} onClick={takeBack}>
+                <Btn look="plain" disabled={busy || !hasOwnMove} onClick={takeBack}>
                   Take back
                 </Btn>
               ) : (
-                <Btn onClick={() => setStopped(false)}>
+                <Btn look="plain" onClick={() => setStopped(false)}>
                   Keep playing
                 </Btn>
               )}
-              <Btn onClick={again}>
+              <Btn look="plain" onClick={again}>
                 Play it again
               </Btn>
             </>
           ) : (
-            <Btn disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
-              Finish here
-            </Btn>
+            <>
+              <Btn look="plain" disabled={busy || !hasOwnMove} onClick={takeBack}>
+                Take back
+              </Btn>
+              <Btn disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
+                Finish here
+              </Btn>
+            </>
           )}
         </div>
       ) : null}
@@ -384,9 +390,9 @@ function Ending({ result, color, fen }: { readonly result: string | null; readon
       ? chess.isStalemate()
         ? 'Stalemate'
         : chess.isInsufficientMaterial()
-          ? 'Draw · Not enough to mate'
+          ? 'Draw, not enough to mate'
           : 'Draw'
-      : `Checkmate · ${won ? 'You won' : 'Stockfish won'}`;
+      : `Checkmate, ${won ? 'you won' : 'Stockfish won'}`;
   return (
     <h2 className={result === '1/2-1/2' ? '' : won ? 'good' : 'bad'} role="status">
       {text}
@@ -394,35 +400,31 @@ function Ending({ result, color, fen }: { readonly result: string | null; readon
   );
 }
 
+/** His win chance where he started, where he stopped and, when there is one, in the real game by the same move. */
 function Comparison({ id, game }: { readonly id: string; readonly game: string }) {
-  const found = useResource<PracticeComparison>(`comparison:${id}`, () => api.practiceComparison(game));
-  if (found.error && !found.data) return <p className="muted">No comparable evaluation.</p>;
-  if (!found.data) return <Skeleton lines={2} width="70%" />;
-  const { data } = found;
-  const bar = (label: string, win: number | null) => (
-    <div className="compare-row">
+  const { data, error } = useResource<PracticeComparison>(`comparison:${id}`, () => api.practiceComparison(game));
+  const row = (label: string, win: number | null) => (
+    <div className="chance">
       <span>{label}</span>
-      {win === null ? <span className="muted">Not known</span> : <WinBar win={win} />}
+      <b>{win === null ? 'Not known' : `${Math.round(win)}%`}</b>
+      {win === null ? null : <Meter value={win} of={100} label={`${Math.round(win)}%`} />}
     </div>
   );
   return (
-    <div className="card">
+    <div className="field">
       <span className="field-label">Your win chance</span>
-      {bar('Where you started', data.win_at_start)}
-      {bar('Where you finished', data.win_now)}
-      {data.game ? bar(`The real game by then (${OUTCOME[data.game.outcome].toLowerCase()})`, data.game.win_at_same_move) : null}
+      {data ? (
+        <>
+          {row('Where you started', data.win_at_start)}
+          {row('Where you finished', data.win_now)}
+          {data.game ? row(`The real game by then (${OUTCOME[data.game.outcome].toLowerCase()})`, data.game.win_at_same_move) : null}
+        </>
+      ) : error ? (
+        <p className="muted">No comparable evaluation.</p>
+      ) : (
+        <Skeleton lines={2} width="70%" />
+      )}
       <small>One line against a set strength shows what was possible. It does not measure progress.</small>
     </div>
-  );
-}
-
-function WinBar({ win }: { readonly win: number }) {
-  return (
-    <span className="win-bar">
-      <span className="meter">
-        <i style={{ width: `${win}%` }} />
-      </span>
-      <b>{Math.round(win)}%</b>
-    </span>
   );
 }
