@@ -6,6 +6,7 @@ to win by taking.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 import chess
 
@@ -20,7 +21,14 @@ def balance(board: chess.Board, color: chess.Color) -> int:
 
 def offered(board: chess.Board) -> int:
     """The most the side to move can win by simply taking something, each side trading as it likes."""
-    squares = {m.to_square for m in board.legal_moves if board.is_capture(m)}
+    # The lines of a game run through the same positions again and again: four in five of these are repeats.
+    return _offered(board.fen())
+
+
+@lru_cache(maxsize=20_000)
+def _offered(fen: str) -> int:
+    board = chess.Board(fen)
+    squares = {m.to_square for m in board.generate_legal_captures()}
     return max((events._exchange_gain(board.copy(stack=False), s) for s in squares), default=0)
 
 

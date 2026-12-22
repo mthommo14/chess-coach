@@ -7,6 +7,7 @@ trade the move belongs to.
 """
 
 import re
+from functools import cached_property
 
 import chess
 
@@ -116,13 +117,24 @@ class _Move:
         sign = 1 if self.me == chess.WHITE else -1
         self.cp_before, self.cp_after = sign * row["eval_before_cp"], sign * row["eval_after_cp"]
         self.capture = self.board.is_capture(self.move)
-        line = [row["uci"], *self.reply]
-        self.played = exchange.swing(self.board, line, self.me)
-        self.soon = self.played if self.capture else exchange.swing(self.board, line[:SOON], self.me)
-        self.missed = exchange.swing(self.board, self.best, self.me)
         self.before_run = chess.Board(rows[_run_start(rows, i)]["fen_before"])
         # What the trade had already cost or won when this move was made.
         self.run = exchange.balance(self.board, self.me) - exchange.balance(self.before_run, self.me)
+
+    # Counting along a line is most of the work of a review, so each count waits until a sentence needs it.
+    @cached_property
+    def played(self) -> exchange.Swing:
+        return exchange.swing(self.board, [self.row["uci"], *self.reply], self.me)
+
+    @cached_property
+    def soon(self) -> exchange.Swing:
+        """`played` for a capture; otherwise only what the move wins at once."""
+        line = [self.row["uci"], *self.reply]
+        return self.played if self.capture else exchange.swing(self.board, line[:SOON], self.me)
+
+    @cached_property
+    def missed(self) -> exchange.Swing:
+        return exchange.swing(self.board, self.best, self.me)
 
     def haul(self, line: list[str], ply: int, color: chess.Color, whole_trade: bool) -> str:
         """What `color` has won after `ply` moves of `line`, counted from before the trade when `whole_trade`."""

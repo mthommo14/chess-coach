@@ -105,7 +105,7 @@ def _attacker_order(board: chess.Board, move: chess.Move) -> int:
 
 def _exchange_gain(board: chess.Board, square: chess.Square) -> int:
     """Material the side to move can win by capturing on `square`, each side free to stop (static exchange)."""
-    captures = [m for m in board.legal_moves if m.to_square == square and board.is_capture(m)]
+    captures = [m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square]) if board.is_capture(m)]
     if not captures:
         return 0
     move = min(captures, key=lambda m: (_attacker_order(board, m), m.uci()))

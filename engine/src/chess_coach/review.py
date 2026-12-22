@@ -1,11 +1,12 @@
 """The player's games as the app and the coach read them: a list with one-line verdicts, and one game in full."""
 
 import re
+from functools import lru_cache
 
 import polars as pl
 
 from chess_coach import classify, commentary, db, jobs, queries
-from chess_coach.config import raw_dir
+from chess_coach.config import coach_db, raw_dir
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
 OUTCOMES = {"W": "won", "L": "lost", "D": "drew"}
@@ -123,6 +124,14 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
 
 
 def review(game_id: str) -> dict:
+    """The review of one game, kept until the data is rebuilt: writing one takes about a second.
+
+    The caller gets the kept object, so it must not change it."""
+    return _review(game_id, coach_db().stat().st_mtime_ns if coach_db().exists() else 0)
+
+
+@lru_cache(maxsize=64)
+def _review(game_id: str, _built: int) -> dict:
     """A stored, fully analysed game. Raises UnknownGameError; `analysed` is false when there is nothing to review."""
     game = find_game(game_id)
     if game["story"] is None:
