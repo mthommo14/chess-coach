@@ -14,7 +14,7 @@ import { RefreshNote } from './RefreshNote';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
 import { usePractise } from './training';
-import { Bits, Blank, Btn, Meter, Notice, Skeleton } from './ui';
+import { Blank, Btn, Meter, Notice, Skeleton } from './ui';
 
 const SHOWN = 6;
 
@@ -28,14 +28,7 @@ export function ProgressScreen() {
   return (
     <Catalog
       title="Progress"
-      detail={
-        data ? (
-          <Bits>
-            <span>{plural(data.analysed_games, 'analysed game')}</span>
-            {data.through ? <span>Through {formatPerthDate(data.through)}</span> : null}
-          </Bits>
-        ) : null
-      }
+      detail={data?.through ? `Through ${formatPerthDate(data.through)}` : null}
       dockTitle="Goals"
       dock={data ? <Goals report={data} /> : <div className="panel">{error ? null : <Skeleton lines={5} width="80%" />}</div>}
     >
@@ -70,7 +63,7 @@ export function ProgressScreen() {
   );
 }
 
-/** Why the page rests on so few games, and the way to more. */
+/** The way to more games than the page rests on. */
 function Coverage({ report }: { readonly report: ProgressReport }) {
   const { data } = useNewestGames();
   const [opened] = useState(Date.now);
@@ -89,8 +82,7 @@ function Coverage({ report }: { readonly report: ProgressReport }) {
         <RefreshNote job={refresh} />
       ) : (
         <Notice action={<Btn look="outline" icon="crosshair" busy={starting} onClick={() => start(more!.days)}>{`Analyse ${more!.games} more`}</Btn>}>
-          <p>{`${analysed.toLocaleString('en')} of your ${data!.total.toLocaleString('en')} rapid games are analysed, newest first, because each takes Stockfish about a minute.`}</p>
-          <small>{`${more!.days === 1 ? 'The last day' : `The last ${more!.days} days`} would take ${analysisTime(more!.games)}. You can carry on meanwhile.`}</small>
+          <p>{`${plural(more!.games, 'more game')} ${more!.games === 1 ? 'takes' : 'take'} ${analysisTime(more!.games)}. You can carry on meanwhile.`}</p>
         </Notice>
       )}
     </div>
@@ -107,9 +99,8 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
     <>
       <div className="intro">
         <h2>Recurring mistakes</h2>
-        <p>{(sample < report.games_needed && report.note) || 'The most costly first. A game can show more than one.'}</p>
+        <p>{sample < report.games_needed ? `Early estimate from ${plural(sample, 'game')}. Aim for ${report.games_needed}.` : `From ${plural(sample, 'game')}, the most costly first.`}</p>
       </div>
-      <Coverage report={report} />
       <small>Share of the winning chances you gave away</small>
       {mistakes.slice(0, all ? undefined : SHOWN).map((one) => (
         <div key={one.pattern} className="pattern">
@@ -117,7 +108,7 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
           <div>
             <h3>{one.title}</h3>
             <p>{one.meaning}</p>
-            <small>{`${plural(one.count, 'time')} in ${one.games} of ${sample} games`}</small>
+            <small>{`${plural(one.count, 'time')} in ${plural(one.games, 'game')}`}</small>
           </div>
           <Btn icon="puzzle" busy={making === one.pattern} disabled={making !== null} onClick={() => practise(one.pattern)} aria-label={`Practise: ${one.title}`}>
             Practise
@@ -129,6 +120,7 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
           {all ? 'Show fewer' : `Show all ${mistakes.length}`}
         </Btn>
       ) : null}
+      <Coverage report={report} />
     </>
   );
 }

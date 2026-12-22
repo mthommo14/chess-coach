@@ -143,11 +143,15 @@ Allow the choice and keep the warning visible.
 
 ### Type and shapes
 
-Inter is the one typeface, served from `public/fonts/`, with tabular figures everywhere.
+Inter is the typeface, with tabular figures everywhere.
+Kanit Medium, the face the wordmark is drawn from, is for one thing: the main headline of a page, such as “Win against Alex” or “Recurring mistakes”.
+Both are served from `public/fonts/`.
 
 | Size | Weight | Used for |
 | --- | ---: | --- |
-| 24/30 | 600 | The one large title on a page |
+| 26/32, Kanit | 500 | The main headline of a page |
+| 24/30 | 600 | A large figure, such as “7 of 9” |
+| 16/22 | 600 | The title in the header of a page or a dock |
 | 18/24 | 500 | The title of a note |
 | 16/24 | 400 | What the coach, Stockfish or a lesson says |
 | 14/20 | 400, or 500 for names and labels | Controls, moves and lists |
@@ -240,11 +244,12 @@ Before the first message, Coach opens on a moment worth a second look, with that
 
 - It looks for the first blunder of the player's in the last three analysed games, newest first, and shows the position before it.
 - With no blunder there, it takes the move that the newest game turned on.
-- The dock says what was played and what that did to the win chance, asks what the player would play, and never names the better move.
+- The dock says what was played and what that did to the win chance, asks what the player would play, ends with “Try your move on the board.” and never names the better move.
+- “View game review” goes to that move in the review.
+  It is an outline until the question is answered, because the answer belongs on the board, and the main button after that.
 - A move on that board goes to Stockfish, and the dock says “Checking your move” and then what it found: the grade, the move, its score and one sentence.
 - After the best move it also says what the move from the game had cost, in the review's own words.
-- Under the verdict are “Try again”, “Show the best move” and “Open the game here”, and a move after that is free play.
-- “Open the game here” goes to that move in the review.
+- Under the verdict are “View game review”, “Try again” and “Show the best move”, and a move after that is free play.
 - “Or carry on with” has the mistake that costs the most, with “Practise”, and the newest lesson with lines left to drill.
 - “Or ask” has the suggestions from the profile, and pressing one sends it.
 
@@ -273,12 +278,14 @@ A line plays by itself up to the move its answer is about, the event's `point`, 
 
 ## Games
 
-The newest analysed game leads the page: the position it turned on, the verdict, the result, the accuracy of both sides and “Review this game”.
-Under it are the other games by day, each day with its count of wins, losses and draws.
-A row has the result, the verdict with up to two kinds of mistake under it, the opponent, the opening's family and both accuracies.
+The newest analysed game leads the page: the position it turned on, the result as the headline, the sentence on its turning point, how it ended, the accuracy of both sides and “Review this game”.
+Under it are the other games by day, each day with its count of the wins, losses and draws listed under it.
+The day of the leading game reads “Other games yesterday”, so the count is not taken for the whole day's.
+A row has the result, the opponent over the opening's family, up to two kinds of mistake over the story of the game, and both accuracies.
+The story is left out where it only repeats the result, such as “Won after a real fight”, and takes the first line when the game has no kind of mistake.
 The square beside the opponent is the colour they had.
 The rail has the five newest games on every screen.
-The verdict is the story that the engine side works out, and the kinds of mistake are the ones that cost the player the most overall.
+The story comes from the engine side, and the kinds of mistake are the ones that happened most in that game.
 The whole row opens the review, and coming back puts the focus and the page where they were.
 
 “All”, “Wins”, “Losses” and “Draws” filter the page, the leading game too.
@@ -310,13 +317,15 @@ The review goes through a game one move at a time: one note about the move on th
 - A game that is not analysed yet shows its players and the start position, with one button that starts the analysis.
 
 The note and the graph have a fixed height at each window size, so nothing under them moves from one move to the next.
+The note is 144 high, which holds four lines of text, and a line with its comment under it.
 Only the note of the report grows with its text.
 
 A brilliant move leaves at least two pawns' worth to be taken, costs less than 0.02 expected points, and is neither a capture nor played in a game already won.
 
 The graph and the bar are from White's side, with White light on dark.
 The bar's white part is `clamp(6, 50 + 5 * pawns, 94)%`, and the graph runs from -10 to +10 pawns.
-The graph has a dot at each of the player's own inaccuracies, mistakes and blunders, in the colours of the table, so the dots and the counts agree.
+The graph is dark in both themes, so its dots have a dark ring in the dark theme and a white one in the light.
+It has a dot at each of the player's own inaccuracies, mistakes and blunders, in the colours of the table, so the dots and the counts agree.
 A missed or allowed mate counts and is coloured under the grade of its points.
 A larger dot with an upright line is the move on the board.
 Hovering the graph shows the move, its score and its grade there without changing the board, and each dot has the move and the grade as its name.
@@ -344,8 +353,9 @@ The player's own review tools are left out, because it is nobody's game here.
 Title “Puzzle sets”, with the newest set large and the eight before it under it, then “Show all {n}”.
 Each has a diagram of the position its first puzzle opens on, from `first_fen` and `orientation`, turned to the player's side.
 A set without them gets an empty board of the same size.
-The diagrams in the list are 22% of its width, from 132 to 200, so that fewer sets fit but each position can be read.
+The diagrams in the list are 16% of its width, from 104 to 136, so that four sets fit on a screen 1080 high, and the newest set's stays large.
 Show the title, when it was made, how many puzzles it has and where they are from, and how far the player has got, so that two sets on the same mistake can be told apart.
+The number of puzzles is left out when the numbers in the set's own words already add up to it.
 The button says “Start”, “Resume” or “Play again”, and the whole row of an older set does the same.
 While loading, empty boards and grey bars hold the places of the sets.
 Use “No puzzle sets yet”, or “Couldn’t load your sets” with “Try again”.
@@ -359,13 +369,15 @@ Until the player chooses, it is on the mistake that costs the most.
 “Ask the coach to choose” writes the request into the composer and sends nothing.
 
 Solve uses the same sized board, with the puzzle's source and rating above it.
-The dock shows the set's title, “{current} of {total}”, “All sets” or “Back to the review”, and a numbered tile for each puzzle.
-A tile is underlined once its puzzle is done and coloured by how it went, and a done puzzle can be opened again.
-Below them are a king of the side to move, the existing `puzzlePrompt` and a note.
+The dock shows the set's title and “{current} of {total}”, with “All sets” or “Back to the review” over them.
+Under them is one block that says what to do now, beside a king of the side to move: “Black to move” and “After 8.c3, find one of the 3 best moves.”
+The same block says “Watch the last move” during the lead-in, then the hint, or “Try again” with the move that was wrong and the task once more.
+It keeps its height, so the buttons under it stay in place.
+“Hint”, “Solution” and “Ask the coach” are together under it, and “Skip” is in the footer with the count of mistakes and hints.
 A puzzle played from the opponent's side says so before the first move, above the board and in the dock: “You are playing Black, your opponent in that game.”
-The note says “Watch the last move” during the lead-in and “After {move}” when it is the player's turn.
+“In this set” has a row for each puzzle, with where it is from and how it went, and a done puzzle can be opened again.
+Below a height of 811 a numbered tile stands for each row, underlined once its puzzle is done and coloured by how it went.
 “Hint” marks the source and announces its square, “Solution” plays the verified line and “Skip” records a skip.
-After a wrong try the note says “Try again” and names the move.
 “Ask the coach” takes the puzzle to the chat, and a wrong try can be asked about with “Why not {move}?”, which sends “Why is {move} not good here?”.
 Asking is never help.
 Only “Hint” counts as a hint, and “solution shown” counts when “Solution” is pressed or a line from the coach plays a move still to be found.
@@ -383,10 +395,11 @@ Title “Openings”, with one lesson large: the newest with a line still to dri
 Its diagram is the last position that all its lines share, with the move that reached it, and beside it are the title, two sentences of the introduction and “Start lesson” or “Continue lesson”.
 The list of lessons has no position in its answer, so only this one is fetched whole and the others are rows without a diagram.
 Under them, “Choose an opening” has four diagrams that fill in the name.
-“Learn an opening” in the dock has “Opening”, “You play” and “Write the request”, which writes to the composer and sends nothing.
+“Learn an opening” in the dock asks “Which opening do you want to learn?”, with “As White” or “As Black” under the name.
+“Ask the coach” writes the question to the composer and sends nothing.
 
 A lesson has the usual board, with its title and the line above it.
-The dock shows the note for the move on the board, the line's moves with a dot beside the ones that have a note, “About this opening” folded, and the other lines with how each drill went.
+The dock shows the note for the move on the board, the line's moves in the columns of Review's list with a dot beside the ones that have a note, “About this opening” folded, and the other lines with how each drill went.
 A lesson opens on the line with the move the player has left out in two or more games.
 “Next note” steps to the next move with something to say, and “Play from memory” starts the drill.
 In a drill the dock counts the player's moves, says whose turn it is and has a quiet empty cell for every move of the line still to come, so the list keeps its height.
@@ -421,13 +434,13 @@ The main button is “Ask the coach”, with “Take back” or “Keep playing�
 
 ## Progress
 
-Title “Progress”, with the number of analysed games and the last date.
+Title “Progress”, with the date of the last game counted.
 “Recurring mistakes” gives each its share of the winning chances given away as a large figure, then its name, what it means, how often it happened in how many games, and “Practise”.
+One line under the heading says what they rest on: “Early estimate from 9 games. Aim for 20.” below the number of games needed, and “From 24 games, the most costly first.” from there on.
 “Practise” makes a set of ten on that mistake and opens it.
 Order by share, show six and offer the rest.
-Below the number of games needed, the line under the heading says that this is a first hint.
-A band under it says how many of the rapid games are analysed and why, with “Analyse {n} more”.
-That starts the shortest refresh that reaches the number needed, or adds as many again after that, and says how many days and about how long.
+A band under the list has “Analyse {n} more” and about how long that takes.
+It starts the shortest refresh that reaches the number needed, or adds as many again after that.
 While a refresh runs the band shows how far it has got, as on Games.
 For no games show “No analysed games yet”, and for none with a mistake “No recurring mistakes”.
 Hold the rows while loading, keep the last answer on failure and show “Couldn’t update your progress.” with “Try again”.
@@ -444,7 +457,9 @@ With two groups it shows both counts and “The difference could be chance.”
 Use “Board preview” on the left with a fixed legal position that has nothing to do with the live board.
 Show the preset's name or “Custom”, “Select a piece to preview its moves.” and “Flip the board”.
 A tried move is never made, and the line under the board says so.
-The dock has “Theme”, “Pieces”, “Board colours” as a three-column group of two-square samples, a field for each square colour, three checkboxes and “Board size”.
+The dock has “Theme”, “Pieces”, “Board colours” as a three-column group of two-square samples, a field for each square colour, three switches and “Board size”.
+A choice of a few is always a tray with the chosen one raised, the samples too, and what is on or filled is in the accent.
+The sample of a square's colour opens the colour picker and stands inside the field with its code.
 Keep custom colours as six-digit hex with visible values.
 Invalid text keeps the last valid preview and shows “Enter six hex digits” under the field.
 

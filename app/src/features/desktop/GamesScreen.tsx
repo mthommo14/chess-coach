@@ -5,7 +5,7 @@ import type { GameSummary, Job } from '@/api/types';
 import { formatPerthTime } from '@/lib/time';
 
 import { Diagram } from './Catalog';
-import { dayText, familyOf, howText, OUTCOME, plural, splitVerdict, tallyText, whenText } from './format';
+import { dayText, familyOf, howText, otherGames, OUTCOME, plural, RESULT_WITH, splitVerdict, tallyText, whenText } from './format';
 import { checkForGames, PAGE, pageKey, useGame, useGames, type Filter } from './games';
 import { Icon, type IconName } from './Icon';
 import { isGoing, startJob, useJobs } from './jobs';
@@ -127,6 +127,7 @@ export function GamesScreen() {
 const KIND = { won: ['win', 'wins'], lost: ['loss', 'losses'], drew: ['draw', 'draws'] } as const;
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const LATEST: Record<Filter, string> = { all: 'Latest game', won: 'Latest win', lost: 'Latest loss', drew: 'Latest draw' };
 
@@ -143,10 +144,17 @@ function LatestGame({ game, title, player }: { readonly game: GameSummary; reado
         <small>
           {title}, <time dateTime={game.ended_at}>{lower(whenText(game.ended_at))}</time>
         </small>
-        <h2>{head}</h2>
+        <h2>
+          {RESULT_WITH[game.outcome]} {game.opponent}
+        </h2>
         <p>
-          <Moves>{`${OUTCOME[game.outcome]} against ${game.opponent}${game.opponent_rating ? ` (${game.opponent_rating})` : ''}${game.how ? `, ${howText(game.how)}` : ''}. ${rest}`}</Moves>
+          <Moves>{rest || `${head}.`}</Moves>
         </p>
+        <Bits>
+          {game.how ? <span>{upper(howText(game.how))}</span> : null}
+          {game.opponent_rating ? <span>Rated {game.opponent_rating}</span> : null}
+          {game.opening ? <span title={game.opening}>{familyOf(game.opening)}</span> : null}
+        </Bits>
         <Btn look="primary" icon="play" data-game={game.id} onClick={() => review(game)}>
           Review this game
         </Btn>
@@ -201,8 +209,8 @@ function Days(props: { readonly filter: Filter; readonly page: number; readonly 
       <section key={day} className="day" aria-label={day}>
         {continued ? null : (
           <div className="day-name row">
-            <h3>{day}</h3>
-            {whole ? <small>{tallyText(games)}</small> : null}
+            <h3>{rows.length < games.length ? otherGames(day) : day}</h3>
+            {whole ? <small>{tallyText(rows)}</small> : null}
           </div>
         )}
         {rows.map((game) => (
@@ -219,6 +227,9 @@ const RESULT: Record<GameSummary['outcome'], { readonly icon: IconName; readonly
   drew: { icon: 'circle-minus', tone: '' },
 };
 
+/** Stories that say no more than the result does. The others are worth a line of their own. */
+const PLAIN_STORIES: readonly (string | null)[] = ['controlled_win', 'hard_fought_win', 'outplayed', 'level_draw'];
+
 /** One game. An analysed one opens its review from anywhere on the row; any other has a button to analyse it. */
 function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job | null }) {
   const kinds = useKinds(game.patterns);
@@ -234,7 +245,7 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
     </span>
   );
   const about = (
-    <>
+    <span className="about-game">
       <span className="row">
         <Stone color={game.color === 'white' ? 'black' : 'white'} />
         <span className="clip" title={game.opponent}>
@@ -242,24 +253,25 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
         </span>
         <small>{game.opponent_rating}</small>
       </span>
-      <span className="clip muted" title={game.opening ?? undefined}>
+      <small className="clip" title={game.opening ?? undefined}>
         {game.opening ? familyOf(game.opening) : 'Unknown opening'}
-      </span>
-    </>
+      </small>
+    </span>
   );
   if (game.analysed) {
-    const [story, then] = splitVerdict(game.verdict ?? '').head.split(/, (?=then )/);
+    const story = splitVerdict(game.verdict ?? '').head;
     return (
       <button type="button" className="game" data-game={game.id} onClick={() => review(game)}>
         {result}
-        <span title={splitVerdict(game.verdict ?? '').head}>
-          <span className="clip">
-            {story}
-            {then ? <span className="muted">, {then}</span> : null}
-          </span>
-          <small className="clip">{kinds}</small>
-        </span>
         {about}
+        <span>
+          <span className="clip" title={kinds ?? undefined}>{kinds === null ? '\u00a0' : kinds || story}</span>
+          {kinds === '' || PLAIN_STORIES.includes(game.story) ? null : (
+            <small className="clip" title={story}>
+              {story}
+            </small>
+          )}
+        </span>
         <span className="score">
           {game.accuracy?.toFixed(1)}
           {game.opponent_accuracy === null ? null : <small>vs {game.opponent_accuracy.toFixed(1)}</small>}
@@ -271,8 +283,8 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
   return (
     <div className="game">
       {result}
-      {job ? <JobLine job={job} /> : <span className="muted">Not analysed yet</span>}
       {about}
+      {job ? <JobLine job={job} /> : <span className="muted">Not analysed yet</span>}
       <Btn
         className="small"
         look="outline"
@@ -286,13 +298,14 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
   );
 }
 
-/** The two kinds of mistake in a game that cost the most overall, in words. */
-function useKinds(patterns: readonly string[]): string {
-  const { data } = useResource('progress', () => api.progress());
-  // The report has the most costly first. A space keeps the line's height until it is here.
-  const titles = (data?.mistakes ?? []).filter((one) => patterns.includes(one.pattern)).map((one) => one.title);
+/** The two kinds of mistake that happened most in a game, in words. Null until the report that names them is here. */
+function useKinds(patterns: readonly string[]): string | null {
+  const { data, error } = useResource('progress', () => api.progress());
+  if (!data && !error) return null;
+  // In the game's own order, the most frequent first. By cost over all games, one loss would read like the next.
+  const titles = patterns.flatMap((pattern) => data?.mistakes.find((one) => one.pattern === pattern)?.title ?? []);
   const more = titles.length - 2;
-  return `${titles.slice(0, 2).map((title, index) => (index === 0 ? title : lower(title))).join(', ')}${more > 0 ? ` and ${more} more` : ''}` || '\u00a0';
+  return `${titles.slice(0, 2).map((title, index) => (index === 0 ? title : lower(title))).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
 }
 
 function JobLine({ job }: { readonly job: Job }) {
@@ -313,8 +326,7 @@ function LoadingRows({ count }: { readonly count: number }) {
         <div key={index} className={index === 0 ? 'day' : undefined}>
           <div className="game">
             <Skeleton width="60%" />
-            <Skeleton width="80%" />
-            <Skeleton lines={1} width="70%" />
+            <Skeleton width="70%" />
             <Skeleton lines={1} width="80%" />
             <Skeleton width="60%" />
           </div>

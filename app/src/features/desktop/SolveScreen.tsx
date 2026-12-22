@@ -17,7 +17,7 @@ import { useGame } from './games';
 import { invalidate } from './resource';
 import { gradeOf } from './reviewModel';
 import { navigate } from './route';
-import { Blank, Btn, DockHead, Foot, Moves, Say, Skeleton, Turn, Workspace } from './ui';
+import { Blank, Btn, DockHead, Foot, Moves, Say, Skeleton, Turn, useDesk, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** The move of a review this puzzle was opened from. */
@@ -127,20 +127,32 @@ export function SolveScreen({ set, from }: { readonly set: string; readonly from
   );
 }
 
-/** Where the set stands, over the puzzle: its title and a step for each puzzle. */
-function SetSteps({ session }: { readonly session: PuzzleSession }) {
-  const { openPuzzle } = usePractice();
+/** Where the set stands, over the puzzle. */
+function SetTitle({ session }: { readonly session: PuzzleSession }) {
   const total = session.set.puzzles.length;
   return (
-    <>
-      <div className="between">
-        <h2 className="clip" title={session.set.title}>
-          {session.set.title}
-        </h2>
-        <small className="nowrap">{session.index < total ? `${session.index + 1} of ${total}` : 'Finished'}</small>
-      </div>
-      <div className="steps" role="group" aria-label={`${Object.keys(session.progress.results).length} of ${total} done`}>
-        {session.set.puzzles.map((one, index) => {
+    <div className="between set-title">
+      <h2 className="clip" title={session.set.title}>
+        {session.set.title}
+      </h2>
+      <small className="nowrap">{session.index < total ? `${session.index + 1} of ${total}` : 'Finished'}</small>
+    </div>
+  );
+}
+
+/** The dock has room for a row for each puzzle from this height, as in desktop.css. Below it a number has to do. */
+const ROWS_FROM = 811;
+
+/** Every puzzle of the set: where it is from and how it went. */
+function SetSteps({ session }: { readonly session: PuzzleSession }) {
+  const { openPuzzle } = usePractice();
+  const rows = useDesk().height >= ROWS_FROM;
+  const { puzzles } = session.set;
+  return (
+    <section className="group">
+      {rows ? <h3>In this set</h3> : null}
+      <div className={rows ? 'set-list' : 'steps'} role="group" aria-label={`${Object.keys(session.progress.results).length} of ${puzzles.length} done`}>
+        {puzzles.map((one, index) => {
           const result = session.progress.results[one.id];
           const tone = result ? (result.result === 'solved' ? (result.firstTry ? 'first' : 'helped') : result.result) : index < session.index ? 'done' : 'open';
           const name = `Puzzle ${index + 1}, ${STEP[tone]}`;
@@ -150,20 +162,30 @@ function SetSteps({ session }: { readonly session: PuzzleSession }) {
               key={one.id}
               type="button"
               className={tone}
-              aria-label={name}
-              data-tip={name}
+              aria-label={rows ? `${name}, ${sourceOf(one)}` : name}
+              data-tip={rows ? undefined : name}
               aria-current={index === session.index ? 'step' : undefined}
               disabled={!result && index !== resumeIndex(session.set, session.progress)}
               onClick={() => openPuzzle(index)}
             >
-              {index + 1}
+              {rows ? (
+                <>
+                  <small>{index + 1}</small>
+                  <span className="clip">{sourceOf(one)}</span>
+                  <small className="push">{tone === 'open' ? ratingOf(one) : capital(STEP[tone])}</small>
+                </>
+              ) : (
+                index + 1
+              )}
             </button>
           );
         })}
       </div>
-    </>
+    </section>
   );
 }
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const ENDED = { solved: 'Solved', failed: 'Not solved', skipped: 'Skipped' } as const;
 const STEP = { first: 'solved first try', helped: 'solved', failed: 'not solved', skipped: 'skipped', done: 'done before', open: 'to do' } as const;
@@ -176,7 +198,7 @@ const ratingOf = (puzzle: Puzzle) => (puzzle.source === 'lichess' && puzzle.rati
 const otherSide = (puzzle: Puzzle) =>
   puzzle.flavour === 'refute_mine' ? `You are playing ${puzzle.orientation === 'white' ? 'White' : 'Black'}, your opponent in that game.` : null;
 
-/** What is said about the puzzle now. The explanation waits until it is over. */
+/** What is said about the puzzle now: what to do while it is on, and the explanation once it is over. */
 function noteOf(state: PuzzleState, feedback: Feedback): { readonly title: string; readonly text: string } {
   const { puzzle } = state;
   switch (state.phase) {
@@ -192,13 +214,14 @@ function noteOf(state: PuzzleState, feedback: Feedback): { readonly title: strin
     case 'skipped':
       return { title: ENDED[state.phase], text: puzzle.explanation };
     case 'solving': {
+      const [side, task] = puzzlePrompt(puzzle).split(/(?<=to move)\. /) as [string, string];
       const last = state.wrongMoves.at(-1);
-      if (feedback?.kind === 'wrong') return { title: 'Try again', text: last ? `${last.san} is not the move. Look for a better one.` : 'Not that one. Look for a better move.' };
+      if (feedback?.kind === 'wrong') return { title: 'Try again', text: `${last ? `${last.san} is not the move.` : 'Not that one.'} ${task}` };
       if (state.hintSquare) return { title: 'A hint', text: `The piece on ${state.hintSquare} is the one to move.` };
       if (puzzle.kind === 'tactic' && state.ply > 0) return { title: 'Your move again', text: `They played ${state.played.at(-1)?.san ?? 'their move'}. Play the next move on the board.` };
       return {
-        title: puzzle.lead_in && puzzle.fen_before_lead_in ? `After ${formatLine(puzzle.fen_before_lead_in, [puzzle.lead_in])}` : 'Your move',
-        text: 'Play your answer on the board.',
+        title: side,
+        text: puzzle.lead_in && puzzle.fen_before_lead_in ? `After ${formatLine(puzzle.fen_before_lead_in, [puzzle.lead_in])}, ${task.charAt(0).toLowerCase()}${task.slice(1)}` : task,
       };
     }
   }
@@ -229,39 +252,70 @@ function PuzzlePanel(props: {
     state.hints > 0 ? plural(state.hints, 'hint') : null,
     state.revealed ? 'solution shown' : null,
   ].filter(Boolean);
+  const help = counts.length > 0 ? <small className="counts">{capital(counts.join(', '))}</small> : null;
   const lastTry = state.wrongMoves.at(-1);
-  const [side, task] = puzzlePrompt(puzzle).split(/(?<=to move)\. /) as [string, string];
   return (
     <>
       <div className="panel">
-        <SetSteps session={session} />
+        <SetTitle session={session} />
         <div className="task">
-          {over ? null : (
-            <div className="row turn-card">
+          {over ? (
+            <>
+              <Say title={note.title}>
+                <p>{note.text}</p>
+              </Say>
+              <Answer puzzle={puzzle} session={session} />
+            </>
+          ) : (
+            <div className="turn-card">
               <span>
-                <PieceImage code={puzzle.orientation === 'white' ? 'wK' : 'bK'} size={44} />
+                <PieceImage code={puzzle.orientation === 'white' ? 'wK' : 'bK'} size={48} />
               </span>
-              <div>
-                <h2>{side}</h2>
-                <p>{task}</p>
-                {otherSide(puzzle) ? <p>{otherSide(puzzle)}</p> : null}
-              </div>
+              <Say title={note.title}>
+                <p>
+                  <Moves>{note.text}</Moves>
+                </p>
+                {otherSide(puzzle) ? <small>{otherSide(puzzle)}</small> : null}
+              </Say>
             </div>
           )}
-          <Say title={note.title} quiet={!over}>
-            <p>{note.text}</p>
-          </Say>
-          {over ? <Answer puzzle={puzzle} session={session} /> : null}
-          <div className="row">
+          <div className="row acts">
+            {over ? null : (
+              <>
+                <Btn
+                  look="outline" icon="lightbulb"
+                  disabled={!solving || state.hintSquare !== null}
+                  onClick={() => {
+                    focusBoard();
+                    practice.puzzle({ type: 'hint' });
+                    props.setFeedback({ kind: 'hint', key: Date.now() });
+                  }}
+                >
+                  Hint
+                </Btn>
+                <Btn
+                  look="outline" icon="eye"
+                  disabled={!solving}
+                  onClick={() => {
+                    focusBoard();
+                    props.setFeedback(null);
+                    practice.puzzle({ type: 'reveal', now: Date.now() });
+                  }}
+                >
+                  Solution
+                </Btn>
+              </>
+            )}
             <Btn look="outline" icon="message-circle" disabled={state.phase === 'intro' || state.phase === 'replying'} onClick={props.askCoach}>
               {lastTry ? `Why not ${lastTry.san}?` : 'Ask the coach'}
             </Btn>
-            <small className="push">{counts.join(', ')}</small>
           </div>
         </div>
+        <SetSteps session={session} />
       </div>
       {over ? (
         <Foot key="over">
+          {help}
           {from && session.set.puzzles.length === 1 ? (
             <Btn look="primary" icon="arrow-left" onClick={() => navigate({ view: 'review', ...from })}>
               Back to the review
@@ -281,28 +335,7 @@ function PuzzlePanel(props: {
         </Foot>
       ) : (
         <Foot key="solving">
-          <Btn
-            look="outline" icon="lightbulb"
-            disabled={!solving || state.hintSquare !== null}
-            onClick={() => {
-              focusBoard();
-              practice.puzzle({ type: 'hint' });
-              props.setFeedback({ kind: 'hint', key: Date.now() });
-            }}
-          >
-            Hint
-          </Btn>
-          <Btn
-            look="outline" icon="eye"
-            disabled={!solving}
-            onClick={() => {
-              focusBoard();
-              props.setFeedback(null);
-              practice.puzzle({ type: 'reveal', now: Date.now() });
-            }}
-          >
-            Solution
-          </Btn>
+          {help}
           <Btn
             look="plain" icon="skip-forward" className="push"
             disabled={!solving}
@@ -405,7 +438,7 @@ function SummaryPanel({ session }: { readonly session: PuzzleSession }) {
   ).filter(([, count]) => count > 0);
   return (
     <div className="panel">
-      <SetSteps session={session} />
+      <SetTitle session={session} />
       <div className="task">
         <h2>Set complete</h2>
         <div className="big">
@@ -424,19 +457,20 @@ function SummaryPanel({ session }: { readonly session: PuzzleSession }) {
         </ul>
       ) : null}
       <div className="row acts">
-      <Btn
-        look="primary"
-        icon="message-circle"
-        disabled={practice.chatBusy}
-        onClick={() => {
-          practice.tellCoach();
-          navigate({ view: 'coach' });
-        }}
-      >
-        Tell the coach
-      </Btn>
-      <Btn look="outline" icon="rotate-ccw" onClick={practice.playAgain}>Play it again</Btn>
+        <Btn
+          look="primary"
+          icon="message-circle"
+          disabled={practice.chatBusy}
+          onClick={() => {
+            practice.tellCoach();
+            navigate({ view: 'coach' });
+          }}
+        >
+          Tell the coach
+        </Btn>
+        <Btn look="outline" icon="rotate-ccw" onClick={practice.playAgain}>Play it again</Btn>
       </div>
+      <SetSteps session={session} />
     </div>
   );
 }

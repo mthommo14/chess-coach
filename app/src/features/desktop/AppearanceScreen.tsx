@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import { DEFAULT_APPEARANCE, setAppearance, useAppearance, useAppearanceUnsaved, type PieceSet } from './appearance';
 import { useCommands } from './commands';
@@ -78,7 +78,7 @@ export function AppearanceScreen() {
         <div className="field">
           <span className="field-label">Board colours</span>
           <div
-            className="swatches"
+            className="tray swatches"
             role="radiogroup"
             aria-label="Board colours"
             onKeyDown={(event) => pickByKey(event, preset, PRESETS.length, (index) => pickPreset(PRESETS[index]!))}
@@ -123,7 +123,7 @@ export function AppearanceScreen() {
           <label className="field-label between" htmlFor="board-size">
             Board size <span className="muted">{look.size}%</span>
           </label>
-          <input id="board-size" type="range" min={70} max={100} step={5} value={look.size} onChange={(event) => setAppearance({ size: Number(event.target.value) })} />
+          <input id="board-size" type="range" min={70} max={100} step={5} value={look.size} style={{ '--at': `${((look.size - 70) / 30) * 100}%` } as CSSProperties} onChange={(event) => setAppearance({ size: Number(event.target.value) })} />
         </div>
         {unsaved ? <small>Changes apply until you close this tab.</small> : null}
       </div>
@@ -135,7 +135,7 @@ function Check(props: { readonly label: string; readonly on: boolean; readonly o
   return (
     <label className="between check">
       {props.label}
-      <input type="checkbox" checked={props.on} onChange={(event) => props.onChange(event.target.checked)} />
+      <input type="checkbox" role="switch" checked={props.on} onChange={(event) => props.onChange(event.target.checked)} />
     </label>
   );
 }

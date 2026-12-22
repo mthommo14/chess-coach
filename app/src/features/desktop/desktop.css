@@ -8,6 +8,12 @@
   font-weight: 100 900;
   font-display: block;
 }
+@font-face {
+  font-family: Kanit;
+  src: url('/fonts/kanit-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+}
 
 /* ---------- ground rules ---------- */
 
@@ -69,6 +75,7 @@
 
 .cc {
   --cc-font: Inter, system-ui, sans-serif;
+  --headline: 500 26px/32px Kanit, Inter, system-ui, sans-serif;
   --line: rgb(var(--rgb) / 0.1);
   --edge: rgb(var(--rgb) / 0.16);
   --hover: rgb(var(--rgb) / 0.05);
@@ -298,11 +305,11 @@
 .cc .btn.primary .icon {
   color: inherit;
 }
-.cc :is(.btn, .navlink, .recent, .recent-title, .game, .tray button, .pair button, .carry, .prompt, .set-row, .menu button, .palette button, .swatches button, .steps button, .san, .books button, .story, .variation button) {
+.cc :is(.btn, .navlink, .recent, .recent-title, .game, .tray button, .pair button, .carry, .prompt, .set-row, .menu button, .palette button, .steps button, .set-list button, .san, .books button, .story, .variation button) {
   transition: background-color var(--fast), color var(--fast), border-color var(--fast);
 }
 @media (hover: hover) {
-  .cc :is(.btn.plain, .btn.outline, .navlink, .recent, .recent-title, .game, .pair button, .carry, .prompt, .steps button, .san, .story, .variation button):not(:disabled, [aria-disabled='true'], [aria-current]):hover {
+  .cc :is(.btn.plain, .btn.outline, .navlink, .recent, .recent-title, .game, .pair button, .carry, .prompt, .steps button, .set-list button, .san, .story, .variation button):not(:disabled, [aria-disabled='true'], [aria-current]):hover {
     background-color: var(--hover);
   }
   .cc .btn:not(.primary, :disabled, [aria-disabled='true']):hover,
@@ -317,7 +324,7 @@
     background-color: color-mix(in srgb, var(--accent), #000 9%);
   }
 }
-.cc :is(.btn.plain, .btn.outline, .navlink, .recent, .recent-title, .game, .pair button, .carry, .prompt, .steps button, .san, .story, .variation button):not(:disabled, [aria-disabled='true']):active {
+.cc :is(.btn.plain, .btn.outline, .navlink, .recent, .recent-title, .game, .pair button, .carry, .prompt, .steps button, .set-list button, .san, .story, .variation button):not(:disabled, [aria-disabled='true']):active {
   background-color: var(--press);
 }
 .cc .btn.primary:not(:disabled, [aria-disabled='true']):active {
@@ -446,13 +453,30 @@
 .cc input[aria-invalid='true'] {
   border-color: var(--bad);
 }
-.cc input:is([type='checkbox'], [type='range']) {
-  accent-color: var(--accent);
-}
 .cc input[type='range'] {
   display: block;
   width: 100%;
-  margin: 8px 0;
+  height: 18px;
+  margin: 8px 0 0;
+  background: linear-gradient(90deg, var(--accent) var(--at), var(--press) var(--at)) center / calc(100% - 4px) 4px no-repeat;
+  appearance: none;
+  cursor: pointer;
+}
+.cc input[type='range']::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--field);
+  border-radius: 50%;
+  background: #fff;
+  appearance: none;
+}
+.cc input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--field);
+  border-radius: 50%;
+  background: #fff;
 }
 .cc .field {
   display: block;
@@ -933,9 +957,10 @@
   padding: 0 var(--pad);
 }
 .cc .header :is(h1, h2) {
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.01em;
 }
 .cc .header > .btn:last-child,
 .cc .header > .btn:has(+ .menu:last-child) {
@@ -981,12 +1006,6 @@
 }
 .cc .say.quiet > :not(.row) {
   margin-top: 6px;
-}
-.cc .panel > small + .say h2 {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 30px;
-  letter-spacing: -0.035em;
 }
 .cc .say .grade {
   width: 22px;
@@ -1305,12 +1324,22 @@
 
 /* ---------- review and replay ---------- */
 
-/* It keeps its size from one move to the next, so nothing under it moves. */
+/* It keeps its size from one move to the next, so nothing under it moves. Four lines of text fit, as long as a comment gets. */
 .cc .note {
   flex: none;
-  height: 162px;
-  padding: 20px var(--pad) 0;
+  height: 144px;
+  padding: 16px var(--pad) 0;
   overflow: auto;
+}
+.cc .note .say > p {
+  margin-top: 8px;
+}
+.cc .note .line-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+.cc .note .line-text + p {
+  margin-top: 4px;
 }
 .cc :is(.note, .latest) p {
   color: var(--muted);
@@ -1402,6 +1431,10 @@
   border-radius: 50%;
   background: var(--tone);
   box-shadow: 0 0 0 1.5px #1b1b1b;
+}
+/* The graph is dark in both themes; on the light one a dark ring leaves amber and brown lost in it. */
+.cc[data-theme='light'] .dot::before {
+  box-shadow: 0 0 0 1.5px #fff;
 }
 .cc .dot.current {
   width: 12px;
@@ -1544,8 +1577,8 @@
 
 .cc .quote {
   flex: none;
-  height: 170px;
-  padding: 14px var(--pad);
+  height: 144px;
+  padding: 14px var(--pad) 0;
   overflow-y: auto;
 }
 .cc .quote p {
@@ -1557,8 +1590,8 @@
 }
 .cc .engine {
   flex: none;
-  height: 108px;
-  margin: 0 var(--pad) 18px;
+  height: 96px;
+  margin: 0 var(--pad) 12px;
   padding-top: 14px;
   overflow: auto;
   border-top: 1px solid var(--line);
@@ -1591,10 +1624,10 @@
 }
 
 .cc .coverage {
-  margin: 4px 0 20px;
+  margin: 12px 0;
 }
 .cc .coverage .notice {
-  min-height: 76px;
+  min-height: 52px;
 }
 .cc .coverage p {
   color: var(--ink);
@@ -1759,6 +1792,8 @@
 .cc :is(.line-grid, .lesson-line) button {
   height: 28px;
   border-radius: 6px;
+}
+.cc .line-grid button {
   text-align: center;
 }
 .cc :is(.line-grid, .lesson-line) [aria-current] {
@@ -1865,7 +1900,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(29px, 1fr));
   gap: 2px;
-  margin: 18px 0;
 }
 .cc .steps button {
   height: 32px;
@@ -1894,39 +1928,99 @@
 .cc .steps button:disabled {
   opacity: 0.7;
 }
+.cc .set-title {
+  padding-bottom: 16px;
+}
 .cc .task {
-  padding-top: 24px;
+  padding-block: 20px;
   border-top: 1px solid var(--line);
 }
 .cc .turn-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 12px;
-  margin-bottom: 28px;
+  /* As tall for a hint as for a task of two lines, so the buttons stay put. */
+  min-height: 74px;
+}
+.cc .turn-card:has(small) {
+  min-height: 92px;
 }
 .cc .turn-card > span {
-  flex: none;
+  align-self: start;
   border-radius: 8px;
   background: var(--sq-light);
 }
-.cc .turn-card p {
-  margin-top: 2px;
-  font-size: 14px;
-  line-height: 20px;
+.cc .panel .turn-card .say {
+  margin: 0;
 }
-.cc .task > .row:last-child {
-  flex-wrap: wrap;
+.cc .turn-card .say > :not(.row) {
+  margin-top: 2px;
+}
+.cc .task > .acts {
+  margin-top: 16px;
+}
+.cc .foot .counts {
+  padding-left: calc(var(--pad) - 12px);
+}
+.cc .set-list {
+  display: grid;
+  margin-inline: -8px;
+}
+.cc .set-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--second);
+}
+.cc .set-list button > small {
+  flex: none;
+}
+.cc .set-list button > small:first-child {
+  width: 20px;
+}
+.cc .set-list button:disabled {
+  color: var(--muted);
+}
+.cc .set-list [aria-current] {
+  background: var(--selected);
+  color: var(--ink);
+}
+.cc .set-list .first small:last-child {
+  color: var(--good);
+}
+.cc .set-list .helped small:last-child {
+  color: var(--warn);
+}
+.cc .set-list .failed small:last-child {
+  color: var(--bad);
 }
 .cc .task > .group {
+  margin-top: 20px;
+  padding-bottom: 0;
+}
+.cc .task > .group > .btn {
+  margin-top: 10px;
+}
+.cc .acts + .group {
   margin-top: 20px;
 }
 .cc .lesson-line {
   display: grid;
   grid-template-columns: 28px 1fr 1fr;
   align-items: center;
-  gap: 4px;
+  gap: 4px 12px;
   padding: 12px 0;
 }
-.cc .lesson-line .san {
-  padding: 1px 4px;
+.cc .lesson-line > small {
+  text-align: right;
+}
+.cc .lesson-line :is(.san, span) {
+  padding: 0 8px;
+  text-align: left;
 }
 .cc .lesson-line .san.noted::after {
   content: '';
@@ -1942,7 +2036,7 @@
 }
 .cc .lesson-line span {
   display: grid;
-  place-items: center;
+  align-items: center;
   height: 28px;
 }
 /* A move still to come. */
@@ -2040,24 +2134,26 @@
   gap: 28px;
   padding-bottom: 32px;
 }
-.cc .latest h2,
-.cc .catalog .intro h2,
-.cc .start .intro h2,
-.cc .feature h2,
+.cc :is(.latest, .catalog .intro, .start .intro, .feature, .panel > small + .say) h2 {
+  font: var(--headline);
+  letter-spacing: normal;
+  text-wrap: balance;
+}
 .cc .big {
   font-size: 24px;
   font-weight: 600;
   line-height: 30px;
   letter-spacing: -0.035em;
-  text-wrap: balance;
 }
 .cc .latest h2 {
   margin-top: 6px;
 }
 .cc .latest p {
   max-width: 50ch;
-  min-height: 48px;
-  margin: 8px 0 18px;
+  margin: 6px 0 8px;
+}
+.cc .latest .btn {
+  margin-top: 18px;
 }
 .cc .accuracy {
   display: grid;
@@ -2080,8 +2176,8 @@
 }
 .cc .game {
   display: grid;
-  grid-template-columns: 96px minmax(0, 2.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 75px;
-  align-items: center;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1.7fr) 75px;
+  align-items: start;
   gap: 16px;
   width: calc(100% + 20px);
   min-height: 52px;
@@ -2096,7 +2192,10 @@
 .cc .game .row small {
   margin: 0;
 }
-.cc .game :is(.row, .result) {
+.cc .about-game > small {
+  margin-left: 18px;
+}
+.cc .game .result {
   color: var(--second);
 }
 .cc .result {
@@ -2117,6 +2216,7 @@
   text-align: right;
 }
 .cc .game > .btn {
+  align-self: center;
   justify-self: end;
 }
 .cc .game .meter {
@@ -2138,7 +2238,7 @@
 }
 .cc .catalog .intro + small {
   display: block;
-  margin-top: 16px;
+  margin: 4px 0;
 }
 .cc .catalog .intro p {
   max-width: 56ch;
@@ -2146,6 +2246,9 @@
 }
 .cc .catalog > .notice {
   margin-top: 8px;
+}
+.cc .catalog > .btn {
+  margin-left: -11px;
 }
 .cc .big {
   margin: 12px 0 6px;
@@ -2155,7 +2258,7 @@
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  padding-block: 16px;
+  padding-block: 12px;
 }
 .cc .pattern + .pattern {
   border-top: 1px solid var(--line);
@@ -2226,12 +2329,12 @@
   align-items: center;
   gap: 20px;
   width: 100%;
-  padding: 16px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 .cc .set-row .diagram {
   flex: none;
-  width: clamp(132px, 22%, 200px);
+  width: clamp(104px, 16%, 136px);
 }
 .cc .set-row b {
   display: block;
@@ -2255,63 +2358,113 @@
 /* ---------- appearance ---------- */
 
 .cc .check {
-  min-height: 34px;
+  height: 32px;
   cursor: pointer;
-}
-.cc .check input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
 }
 .cc .checks {
   margin-bottom: 16px;
 }
-.cc .swatches {
+.cc .check input {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--field);
+  border-radius: 9px;
+  background: var(--hover);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color var(--fast);
+}
+.cc .check input::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--second);
+  transition: transform var(--fast);
+}
+.cc .check input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.cc .check input:checked::after {
+  background: #fff;
+  transform: translateX(14px);
+}
+.cc .field .swatches {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
 }
-.cc .swatches button {
-  padding: 4px;
-  border-radius: 6px;
-  color: var(--second);
+.cc .field .swatches button {
+  height: auto;
+  padding: 6px 6px 4px;
   font-size: 12px;
-  text-align: center;
-}
-.cc .swatches button:hover {
-  background: var(--hover);
-}
-.cc .swatches [aria-checked='true'] {
-  outline: 2px solid var(--blue);
-  outline-offset: 0;
 }
 .cc .swatches i {
   display: block;
-  height: 26px;
+  height: 24px;
   margin-bottom: 4px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .cc .colours {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 12px;
   margin-top: 20px;
 }
 .cc .colours .field {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
+/* The sample and the code are one field. */
 .cc .colour {
   display: flex;
-  gap: 6px;
-}
-.cc .colour input[type='color'] {
-  flex: none;
-  width: 32px;
+  align-items: center;
   height: 32px;
-  padding: 3px;
+  padding-left: 6px;
   border: 1px solid var(--field);
   border-radius: var(--radius);
   background: var(--surface);
+}
+.cc .colour:has(input[type='text']:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.cc .colour:has([aria-invalid='true']) {
+  border-color: var(--bad);
+}
+.cc .colour input[type='text'] {
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.cc .colour input[type='color'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
   cursor: pointer;
+}
+.cc .colour input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.cc .colour input[type='color']::-webkit-color-swatch {
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+.cc .colour input[type='color']::-moz-color-swatch {
+  border: 1px solid var(--edge);
+  border-radius: 4px;
 }
 
 /* ---------- window sizes ---------- */
@@ -2329,9 +2482,6 @@
   }
 }
 @media (min-width: 1660px) {
-  .cc .note {
-    height: 164px;
-  }
   .cc .plot {
     height: 96px;
   }
@@ -2372,6 +2522,13 @@
   }
 }
 @media (max-width: 1179px) {
+  /* Three side by side. */
+  .cc .task > .acts {
+    gap: 6px;
+  }
+  .cc .task > .acts .btn {
+    padding-inline: 8px;
+  }
   .cc .foot {
     padding-inline: 10px;
   }
@@ -2394,7 +2551,7 @@
     width: auto;
   }
   .cc .game {
-    grid-template-columns: 84px minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) 66px;
+    grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.5fr) 66px;
     gap: 10px;
   }
   .cc .feature {
@@ -2423,7 +2580,7 @@
     --bar: 48px;
   }
   .cc .note {
-    height: 146px;
+    height: 136px;
     padding-top: 8px;
   }
   .cc .note.summary {
@@ -2476,11 +2633,11 @@
     margin-top: 14px;
   }
   .cc .quote {
-    height: 130px;
+    height: 132px;
     padding-top: 6px;
   }
   .cc .engine {
-    height: 104px;
+    height: 98px;
     margin-bottom: 8px;
     padding-top: 8px;
   }
@@ -2488,6 +2645,7 @@
 @media (max-height: 620px) {
   .cc .note:not(.summary) {
     height: 128px;
+    padding-top: 0;
   }
   .cc .plot {
     height: 48px;

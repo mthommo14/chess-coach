@@ -37,6 +37,8 @@ export function gamesToRead(games: readonly GameSummary[]): string[] {
   return read;
 }
 
+const INSTEAD = 'What would you play instead? Try your move on the board.';
+const NOW = 'What would you play now? Try your move on the board.';
 const RESULT = { won: 'You won this one against', lost: 'You lost this one to', drew: 'You drew this one with' } as const;
 
 export function blunderIdea(review: GameReview): Idea | null {
@@ -44,7 +46,7 @@ export function blunderIdea(review: GameReview): Idea | null {
   if (!moment) return null;
   const fell = `${moment.move} took your win chance from ${Math.round(moment.win_before)}% to ${Math.round(moment.win_after)}%`;
   const opening = `${RESULT[review.outcome]} ${review.opponent}`;
-  return at(review, moment.ply, moment.ply, moment.ply - 1, [review.outcome === 'lost' ? `${opening}.` : `${opening}, but`, `${fell}.`, 'What would you play instead?']);
+  return at(review, moment.ply, moment.ply, moment.ply - 1, [review.outcome === 'lost' ? `${opening}.` : `${opening}, but`, `${fell}.`, INSTEAD]);
 }
 
 /** The move the game turned on, whoever played it. After one of theirs, it is the player's move on the board. */
@@ -56,7 +58,7 @@ export function turningIdea(review: GameReview): Idea | null {
   const mine = move.by === 'you';
   const next = review.moves[ply];
   const askPly = mine ? ply : next?.by === 'you' ? next.ply : null;
-  const question = mine ? 'What would you play instead?' : askPly === null ? '' : 'What would you play now?';
+  const question = mine ? INSTEAD : askPly === null ? '' : NOW;
   const cost = `It turned on ${plyName(ply, move.san)}: your win chance went from ${before}% to ${Math.round(move.win)}%.`;
   return at(review, ply, askPly, mine ? ply - 1 : ply, [`${RESULT[review.outcome]} ${review.opponent}.`, cost, question]);
 }

@@ -123,6 +123,17 @@ export function tallyText(games: readonly { readonly outcome: GameOutcome }[]): 
     .join(', ');
 }
 
+/** Over the games of a day when the newest of them leads the page: "Other games yesterday", "Other games on 20 December". */
+export function otherGames(day: string): string {
+  return `Other games ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : `on ${day}`}`;
+}
+
+/** What a set holds, with its number of puzzles in front unless the reason for the set already adds up to it. */
+export function setContents(count: number, rationale: string): string {
+  const stated = [...rationale.matchAll(/\b(\d+) (?:(?:Lichess )?puzzles?|from)\b/g)].reduce((sum, [, some]) => sum + Number(some), 0);
+  return stated === count ? rationale : `${plural(count, 'puzzle')}. ${rationale}`;
+}
+
 /** Keeps "f-pawn" and "h-file" on one line: a joiner after the hyphen, because Inter has no hyphen of its own for that. */
 export const unbroken = (text: string) => text.replace(/\b([a-h])-(?=pawn|file|rook)/g, '$1-\u2060');
 
@@ -130,6 +141,9 @@ export const unbroken = (text: string) => text.replace(/\b([a-h])-(?=pawn|file|r
 export const familyOf = (opening: string) => opening.split(':')[0]!;
 
 export const OUTCOME: Record<GameOutcome, string> = { won: 'Win', lost: 'Loss', drew: 'Draw' };
+
+/** The result as a headline: "Win against Alex", "Loss to Alex", "Draw with Alex". */
+export const RESULT_WITH: Record<GameOutcome, string> = { won: 'Win against', lost: 'Loss to', drew: 'Draw with' };
 
 const HOW: Record<string, string> = {
   resigned: 'by resignation',

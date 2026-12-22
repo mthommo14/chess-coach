@@ -89,7 +89,8 @@ It is in `public/fonts/` with the full licence.
 ## Kanit
 
 The letters of the ChessBrain wordmark are outlines from Kanit, copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit), licensed under the SIL Open Font License, Version 1.1.
-Only the drawn outlines are used, so the font itself is not in this repository.
+The headlines of the desktop web app's pages are set in Kanit Medium, in the Latin subset that Fontsource packages (`@fontsource/kanit`).
+It is `public/fonts/kanit-medium.woff2`, with the full licence beside it.
 
 ## Lucide
 

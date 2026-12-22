@@ -24,7 +24,7 @@ test('a blunder is shown on the position it was played from', () => {
   expect(idea.title).toBe('Look at move 2 again');
   expect(idea.label).toBe('Move 2 against Alex');
   expect(idea.askPly).toBe(3);
-  expect(idea.said.join(' ').trim()).toBe('You lost this one to Alex. 2.Nf3 took your win chance from 72% to 24%. What would you play instead?');
+  expect(idea.said.join(' ').trim()).toBe('You lost this one to Alex. 2.Nf3 took your win chance from 72% to 24%. What would you play instead? Try your move on the board.');
   expect(isIdea(idea.id)).toBe(true);
   expect(isIdea('position_1')).toBe(false);
 });
@@ -41,10 +41,10 @@ test('without a blunder the turning point is shown, with the player to move whoe
   const mine = turningIdea(review({ report: report(3) }))!;
   expect(mine.fen).toBe(AFTER_E5);
   expect(mine.askPly).toBe(3);
-  expect(mine.said.join(' ').trim()).toBe('You lost this one to Alex. It turned on 2.Nf3: your win chance went from 72% to 24%. What would you play instead?');
+  expect(mine.said.join(' ').trim()).toBe('You lost this one to Alex. It turned on 2.Nf3: your win chance went from 72% to 24%. What would you play instead? Try your move on the board.');
   const theirs = turningIdea(review({ report: report(2) }))!;
   expect(theirs.fen).toBe(AFTER_E5);
-  expect(theirs.said.join(' ').trim()).toContain('What would you play now?');
+  expect(theirs.said.join(' ').trim()).toContain('What would you play now? Try your move on the board.');
   // Their move, so the one to judge is the player's answer to it.
   expect(theirs.askPly).toBe(3);
   expect(turningIdea(review({ report: report(null) }))).toBeNull();

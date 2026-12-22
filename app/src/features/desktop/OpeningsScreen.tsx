@@ -16,8 +16,8 @@ import { Bits, Blank, Btn, Choice, Skeleton } from './ui';
 const SIDE = / for (?:White|Black)$/;
 
 const SIDES = [
-  { value: 'White', label: 'White' },
-  { value: 'Black', label: 'Black' },
+  { value: 'White', label: 'As White' },
+  { value: 'Black', label: 'As Black' },
 ] as const;
 const IDEAS = [
   idea('Vienna Gambit', 'e4 e5 Nc3 Nf6 f4'),
@@ -136,18 +136,17 @@ function LearnOne({ name, setName }: { readonly name: string; readonly setName: 
     >
       <div className="field">
         <label className="field-label" htmlFor="opening">
-          Opening
+          Which opening do you want to learn?
         </label>
-        <input ref={field} id="opening" type="text" value={name} maxLength={80} placeholder="Type an opening or choose one" autoComplete="off" onChange={(event) => setName(event.target.value)} />
+        <input ref={field} id="opening" type="text" value={name} maxLength={80} placeholder="Type a name or pick one on the left" autoComplete="off" onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="field">
-        <span className="field-label">You play</span>
-        <Choice label="You play" value={side} options={SIDES} onChange={setSide} />
+        <Choice label="The side you play" value={side} options={SIDES} onChange={setSide} />
       </div>
-      <Btn look="outline" icon="square-pen" type="submit">
-        Write the request
+      <Btn look="outline" icon="message-circle" type="submit">
+        Ask the coach
       </Btn>
-      <p className="help">You can check the message in Coach before you send it. A lesson takes a minute or two.</p>
+      <p className="help">A lesson takes a minute or two to make. You see the question before it is sent.</p>
     </form>
   );
 }

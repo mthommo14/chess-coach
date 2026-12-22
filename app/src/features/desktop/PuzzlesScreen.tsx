@@ -8,7 +8,7 @@ import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 
 import { useAsk } from './ask';
 import { Catalog, Diagram } from './Catalog';
-import { plural, whenText } from './format';
+import { plural, setContents, whenText } from './format';
 import { Icon } from './Icon';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
@@ -79,7 +79,7 @@ function LatestSet({ set }: { readonly set: PuzzleSetSummary }) {
           <span>{whenText(set.created_at)}</span>
         </Bits>
         <h2>{set.title}</h2>
-        <p>{contents(set)}</p>
+        <p>{setContents(set.count, set.rationale)}</p>
         <small>{progress}</small>
         <Btn look="primary" icon={action === 'Play again' ? 'rotate-ccw' : 'play'} onClick={open}>
           {action}
@@ -98,16 +98,13 @@ function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
       <span className="grow">
         <small>{whenText(set.created_at)}</small>
         <b>{set.title}</b>
-        <span className="about-set clamp-2">{contents(set)}</span>
+        <span className="about-set clamp-2">{setContents(set.count, set.rationale)}</span>
         <small>{progress}</small>
       </span>
       <span className="set-action">{action}</span>
     </button>
   );
 }
-
-/** "10 puzzles. From your last games, the most costly first." */
-const contents = (set: PuzzleSetSummary) => `${plural(set.count, 'puzzle')}. ${set.rationale}`;
 
 function LoadingSets() {
   return (

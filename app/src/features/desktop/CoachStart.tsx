@@ -86,7 +86,7 @@ export function CoachStart(props: Question) {
 function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }: Question & { readonly idea: Idea }) {
   const open = (look: 'primary' | 'outline') => (
     <Btn look={look} icon="square-arrow-out-up-right" onClick={() => navigate({ view: 'review', game: idea.game, ply: idea.ply })}>
-      Open the game here
+      View game review
     </Btn>
   );
   const move = idea.askPly === null ? undefined : start.review?.moves[idea.askPly - 1];
@@ -96,7 +96,7 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
       <Moves>{gave}</Moves>
     </p>
   ) : null;
-  const again = (look: 'primary' | 'plain') => (
+  const again = (look: 'outline' | 'plain') => (
     <Btn look={look} icon="rotate-ccw" onClick={onRetry}>
       Try again
     </Btn>
@@ -125,7 +125,8 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
             {idea.said[0]} <strong>{idea.said[1]}</strong> {idea.said[2]}
           </p>
         </Say>
-        <div className="row acts">{open('primary')}</div>
+        {/* The question is answered on the board, so until then the way out of it is not the main button. */}
+        <div className="row acts">{open(move ? 'outline' : 'primary')}</div>
       </>
     );
   }
@@ -156,13 +157,13 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
         {right && !tried.played ? cost : null}
       </Say>
       <div className="row acts">
-        {right ? open('primary') : again('primary')}
+        {open('primary')}
+        {right ? null : again('outline')}
         {right || move.best_line.length === 0 ? null : (
           <Btn look="outline" icon="star" onClick={onShowBest}>
             Show the best move
           </Btn>
         )}
-        {right ? null : open('outline')}
       </div>
     </>
   );

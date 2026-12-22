@@ -1,4 +1,4 @@
-import { agoText, barPercent, barText, clocksAt, clockText, dayText, familyOf, firstSentences, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, tallyText, timeControlText, whenText } from './format';
+import { agoText, barPercent, barText, clocksAt, clockText, dayText, familyOf, firstSentences, graphY, otherGames, plyName, resultText, scoreText, secondsText, setContents, splitVerdict, tallyText, timeControlText, whenText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -86,4 +86,19 @@ test('a recent game says how long ago it was, an older one its date', () => {
   expect(agoText('2026-12-21T16:00:00Z', now)).toBe('14h');
   expect(agoText('2026-12-19T05:00:00Z', now)).toBe('3d');
   expect(agoText('2026-12-02T05:00:00Z', now)).toBe('02 Dec'.replace(/^0/, ''));
+});
+
+test('the rest of a day is named after it when the newest game leads the page', () => {
+  expect(otherGames('Today')).toBe('Other games today');
+  expect(otherGames('Yesterday')).toBe('Other games yesterday');
+  expect(otherGames('20 December')).toBe('Other games on 20 December');
+});
+
+test('a set says how many puzzles it has once', () => {
+  expect(setContents(10, '5 from your own games and 5 from Lichess, rated 1113 to 1351.')).toBe('5 from your own games and 5 from Lichess, rated 1113 to 1351.');
+  expect(setContents(8, '8 Lichess puzzles from Vienna Gambit games, rated 1212 to 1414.')).toBe('8 Lichess puzzles from Vienna Gambit games, rated 1212 to 1414.');
+  expect(setContents(1, '1 Lichess puzzle, rated 1212.')).toBe('1 Lichess puzzle, rated 1212.');
+  // Numbers of something else, or of only some of them, leave the count in place.
+  expect(setContents(10, 'From your last 10 games, the most costly first.')).toBe('10 puzzles. From your last 10 games, the most costly first.');
+  expect(setContents(10, '4 from your own games and the rest on forks.')).toBe('10 puzzles. 4 from your own games and the rest on forks.');
 });
