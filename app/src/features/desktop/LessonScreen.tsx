@@ -23,11 +23,7 @@ export function LessonScreen({ id }: { readonly id: string }) {
   const { data, error, missing } = useResource(key, () => api.lesson(id));
   if (data && data.lines.length > 0) return <LessonBoard key={id} lesson={data} />;
   return (
-    <Workspace
-      dockLabel="Lesson"
-      above={<Skeleton lines={1} width="180px" />}
-      below={null}
-    >
+    <Workspace dockLabel="Lesson" above={error || data ? null : <Skeleton lines={1} width="180px" />} below={null}>
       <DockHead title="Lesson">
         <Btn look="link" onClick={() => navigate({ view: 'openings' })}>
           All lessons
@@ -37,9 +33,15 @@ export function LessonScreen({ id }: { readonly id: string }) {
         {error || data ? (
           <Blank
             alert
-            title={missing ? 'This lesson is gone' : 'Couldn’t load this lesson'}
-            detail={error ?? 'It has no lines.'}
-            action={missing ? undefined : <Btn look="primary" onClick={() => reload(key)}>Try again</Btn>}
+            title={missing ? 'This lesson is no longer available' : 'Couldn’t load this lesson'}
+            detail={missing ? 'Your other lessons are in Openings.' : (error ?? 'It has no lines.')}
+            action={
+              missing ? (
+                <Btn look="primary" onClick={() => navigate({ view: 'openings' })}>All lessons</Btn>
+              ) : (
+                <Btn look="primary" onClick={() => reload(key)}>Try again</Btn>
+              )
+            }
           />
         ) : (
           <Skeleton lines={6} width="90%" />

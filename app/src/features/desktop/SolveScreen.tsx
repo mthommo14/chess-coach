@@ -130,7 +130,7 @@ export function SolveScreen({ set, from }: { readonly set: string; readonly from
             <Blank
               alert
               title={setLoad.missing ? 'This set is no longer available' : 'Couldn’t load this set'}
-              detail={setLoad.message}
+              detail={setLoad.missing ? 'Your other sets are in Puzzles.' : setLoad.message}
               action={
                 setLoad.missing ? (
                   <Btn look="primary" onClick={() => navigate({ view: 'puzzles' })}>All sets</Btn>

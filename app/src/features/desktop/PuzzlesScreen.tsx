@@ -29,7 +29,7 @@ export function PuzzlesScreen() {
   const list = sets.data;
   const [latest, ...older] = list ?? [];
   return (
-    <Catalog title="Puzzle sets" detail={list ? plural(list.length, 'set') : null} dockTitle="Make a set" dock={<MakeSet />}>
+    <Catalog title="Puzzle sets" detail={list && list.length > 0 ? plural(list.length, 'set') : null} dockTitle="Make a set" dock={<MakeSet />}>
       {sets.error && !list ? (
         <Blank alert title="Couldn’t load your sets" detail={sets.error} action={<Btn look="primary" onClick={() => reload('sets')}>Try again</Btn>} />
       ) : !list ? (

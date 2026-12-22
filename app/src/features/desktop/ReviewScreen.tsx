@@ -17,7 +17,7 @@ import { reload, useResource } from './resource';
 import { gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
 import { navigate } from './route';
 import { showToast } from './toast';
-import { Blank, Btn, CoachNote, DockHead, IconBtn, Skeleton, Turn, useDesk, Workspace } from './ui';
+import { Blank, Btn, CoachNote, DockHead, IconBtn, Meter, Skeleton, Turn, useDesk, Workspace } from './ui';
 
 export function ReviewScreen({ game, ply }: { readonly game: string; readonly ply: number | undefined }) {
   const key = `game:${game}`;
@@ -33,7 +33,7 @@ export function ReviewScreen({ game, ply }: { readonly game: string; readonly pl
           <Blank
             alert
             title="Review unavailable"
-            detail={error}
+            detail={missing ? 'This game is not among your downloaded games. If you have just played it, check for new games first.' : error}
             action={
               missing ? (
                 <Btn look="primary" onClick={() => navigate({ view: 'games' })}>All games</Btn>
@@ -91,15 +91,24 @@ function NotAnalysed({ review }: { readonly review: GameReview }) {
       </DockHead>
       <div className="dock-body">
         <Facts review={review} />
-        <Blank
-          title="Not analysed yet"
-          detail={going ? (job?.step ?? 'Waiting to start') : 'Stockfish looks at every move first. A game takes a minute or two.'}
-          action={
-            <Btn look="primary" busy={going} onClick={() => void startJob({ kind: 'game', game: review.id }, review.opponent)}>
-              {going ? 'Analysing' : 'Analyse this game'}
-            </Btn>
-          }
-        />
+        {job && going ? (
+          <Blank
+            title="Analysing your game"
+            detail={job.step ?? 'Waiting to start'}
+            action={job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} moves`} /> : <span className="meter meter-busy" />}
+          />
+        ) : (
+          <Blank
+            alert={job !== undefined}
+            title={job ? 'The analysis did not finish' : 'Not analysed yet'}
+            detail={job ? job.error : 'Stockfish looks at every move first. A game takes a minute or two.'}
+            action={
+              <Btn look="primary" onClick={() => void startJob({ kind: 'game', game: review.id }, review.opponent)}>
+                {job ? 'Try again' : 'Analyse this game'}
+              </Btn>
+            }
+          />
+        )}
       </div>
     </Workspace>
   );

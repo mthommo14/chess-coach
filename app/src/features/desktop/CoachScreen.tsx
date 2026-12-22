@@ -93,23 +93,17 @@ function Welcome() {
   if (connection === 'checking' && !profile) return null;
   if (connection === 'unreachable') {
     return (
-      <div className="welcome">
-        <Blank
-          alert
-          title="Can’t reach the coach"
-          detail="Check that Chess Coach is running, then try again."
-          action={<Btn look="primary" onClick={refreshConnection}>Try again</Btn>}
-        />
-      </div>
+      <Blank
+        alert
+        title="Can’t reach the coach"
+        detail="Check that Chess Coach is running, then try again."
+        action={<Btn look="primary" onClick={refreshConnection}>Try again</Btn>}
+      />
     );
   }
   if (draft.trim() && board.activity.kind === 'free' && board.start !== START_FEN) {
     const side = board.start.split(' ')[1] === 'b' ? 'Black' : 'White';
-    return (
-      <div className="welcome">
-        <Blank title="Ask about this position" detail={`${side} to move. Check your question before you send it.`} />
-      </div>
-    );
+    return <Blank title="Ask about this position" detail={`${side} to move. Check your question before you send it.`} />;
   }
   return (
     <div className="welcome">

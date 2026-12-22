@@ -474,7 +474,18 @@
   color: var(--muted);
 }
 .cc .blank .row {
+  align-self: stretch;
   margin-top: 16px;
+}
+.cc .blank .meter {
+  flex: 1;
+  max-width: 260px;
+}
+.cc .blank + .ideas-title {
+  margin-top: 56px;
+}
+.cc .chat .blank {
+  padding: 0 8px;
 }
 .cc .skeleton {
   display: flex;
@@ -2012,12 +2023,16 @@
 
 /* ---------- toast ---------- */
 
+/* Over the board or the list, clear of the dock and its buttons. */
 .cc .toaster {
   position: absolute;
   z-index: 15;
-  left: 50%;
+  left: var(--rail);
+  right: var(--dock);
   bottom: 26px;
-  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  padding: 0 24px;
   pointer-events: none;
 }
 .cc .toast {
