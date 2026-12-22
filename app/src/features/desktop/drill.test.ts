@@ -1,6 +1,6 @@
 import type { LessonLine, LessonMove } from '@/api/types';
 
-import { drillHint, drillMove, drillReply, drillTurn, startDrill } from './drill';
+import { drillHint, drillMove, drillReply, drillShow, drillTurn, startDrill } from './drill';
 
 const move = (uci: string, san: string, by: 'you' | 'opponent'): LessonMove => ({
   uci, san, by, note: null, win: 50, popularity: null, games: 0, source: 'book',
@@ -31,4 +31,15 @@ test('a wrong move stays off the board, counts, and the second one brings the an
   drill = drillMove(drill, 'e2e4');
   expect(drill).toMatchObject({ at: 1, mistakes: 2, tries: 0, wrong: null, slips: { 0: 'd2d4' } });
   expect(drillHint(drill)).toBeNull();
+});
+
+test('asking for the move shows it and counts once', () => {
+  let drill = drillShow(startDrill(LINE));
+  expect(drill).toMatchObject({ at: 0, mistakes: 1, wrong: null, slips: { 0: null } });
+  expect(drillHint(drill)).toEqual({ from: 'e2', to: 'e4' });
+  expect(drillShow(drill)).toBe(drill);
+  drill = drillMove(drill, 'e2e4');
+  expect(drill).toMatchObject({ at: 1, mistakes: 1 });
+  expect(drillShow(drill)).toBe(drill); // their move, so there is nothing to show
+  expect(drillShow(drillMove(startDrill(LINE), 'd2d4'))).toMatchObject({ mistakes: 2, slips: { 0: 'd2d4' } });
 });
