@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import classify, db, jobs, play, review, state, training
+from chess_coach import classify, db, jobs, play, retry, review, state, training
 from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
@@ -32,7 +32,9 @@ class TrainingSetIn(Body):
     theme: str | None = Field(None, max_length=60)
     source: Literal["mix", "mine", "library"] = "mix"
     harder: int = Field(0, ge=-2, le=2)
-    game_id: str | None = Field(None, max_length=40)  # with `ply`: the puzzles made from that one move
+    game_id: str | None = Field(
+        None, max_length=40
+    )  # that game's puzzles, or with `ply` that move's
     ply: int | None = Field(None, ge=1, le=1000)
 
 
@@ -45,6 +47,11 @@ class PracticeGameIn(Body):
 
 
 class PracticeMoveIn(Body):
+    move: str = Field(min_length=2, max_length=10)
+
+
+class TryIn(Body):
+    ply: int = Field(ge=1, le=1000)
     move: str = Field(min_length=2, max_length=10)
 
 
@@ -122,7 +129,7 @@ def router() -> APIRouter:
             raise ApiError(409, "conflict", str(err)) from err
         except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError) as err:
             raise ApiError(404, "not_found", str(err)) from err
-        except (jobs.JobError, play.PlayError, training.TrainingError) as err:
+        except (jobs.JobError, play.PlayError, retry.RetryError, training.TrainingError) as err:
             raise ApiError(400, "bad_request", str(err)) from err
 
     @r.get("/games")
@@ -146,6 +153,10 @@ def router() -> APIRouter:
         moves = [m | {"puzzles": by_ply.get(m["ply"], [])} for m in found["moves"]]
         return found | {"moves": moves, "player": player_name()}
 
+    @r.post("/games/{game_id}/try")
+    def try_move(game_id: str, body: TryIn) -> dict:
+        return attempt(retry.try_move, game_id, body.ply, body.move)
+
     @r.get("/jobs")
     def job_list() -> dict:
         return {"jobs": [_job(j) for j in jobs.active()]}
@@ -166,13 +177,15 @@ def router() -> APIRouter:
 
     @r.post("/training-sets")
     def training_set(body: TrainingSetIn) -> dict:
-        if (body.game_id is None) != (body.ply is None):
-            raise ApiError(400, "bad_request", "Give game_id and ply together.")
+        if body.game_id is None and body.ply is not None:
+            raise ApiError(400, "bad_request", "Give game_id with ply.")
         if body.game_id is not None:
-            ids = _puzzles_by_ply(body.game_id).get(body.ply or 0, [])
+            by_ply = _puzzles_by_ply(body.game_id)
+            wanted = by_ply if body.ply is None else [body.ply]
+            ids = [puzzle for ply in sorted(wanted) for puzzle in by_ply.get(ply, [])]
             if not ids:
-                raise ApiError(404, "not_found", "There is no puzzle for that move.")
-            return attempt(training.from_move, body.game_id, ids)
+                raise ApiError(404, "not_found", "There is no puzzle for that game or move.")
+            return attempt(training.from_game, ids, whole=body.ply is None)
         themes = [body.theme] if body.theme else None
         built = attempt(training.build, body.count, body.pattern, themes, None, body.source, body.harder)
         return state.get_set_summary(built["id"])

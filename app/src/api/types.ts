@@ -340,6 +340,18 @@ export interface ReviewMove extends Move {
   readonly stop: boolean;
 }
 
+/** Another try at a move of a reviewed game, judged the way the review judges moves. */
+export interface TriedMove extends Move {
+  readonly fen: string;
+  readonly label: MoveLabel;
+  readonly mark: 'book' | 'brilliant' | null;
+  readonly eval_cp: number;
+  readonly comment: string;
+  readonly reply_line: readonly Move[];
+  /** It is the move from the game. */
+  readonly played: boolean;
+}
+
 export interface GameReview extends GameSummary {
   readonly report: GameReport | null;
   readonly moments: readonly ReviewMoment[];
@@ -377,7 +389,7 @@ export type TrainingSetRequest =
       readonly source: TrainingSource;
       readonly harder?: number;
     }
-  | { readonly game_id: string; readonly ply: number };
+  | { readonly game_id: string; readonly ply?: number };
 
 export interface TrainingPattern {
   readonly pattern: string;

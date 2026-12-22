@@ -469,7 +469,7 @@ A `GameSummary` plus everything the review screen shows.
   `mark` is `book` while the game follows a named opening line, `brilliant` for a move within 2 points of Stockfish's best that leaves material to be taken while the game is open, and `null` otherwise.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
-  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, and the last move.
+  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
 
 ### Job
@@ -699,6 +699,30 @@ Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_
 
 Returns the `GameReview`, or `404` when it is not one of the player's games.
 
+### POST /api/games/{id}/try
+
+Another try at one move of a reviewed game.
+Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played from the `fen_before` of that ply.
+
+```json
+{
+  "san": "Qg5",
+  "uci": "h4g5",
+  "fen": "2kr1r2/ppp2p2/3p4/N5qp/4Pp2/2QP4/P5P1/5RK1 w - - 4 25",
+  "label": "Best",
+  "mark": null,
+  "eval_cp": -576,
+  "comment": "You keep the advantage.",
+  "reply_line": [{ "uci": "d3d4", "san": "d4" }],
+  "played": false
+}
+```
+
+- `label`, `mark`, `eval_cp`, `comment` and `reply_line` mean what they do on a `ReviewMove`.
+- `played` is true when it is the move from the game.
+- The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so.
+- An illegal move or a ply without an analysed move gets `400` with `bad_request`.
+
 ### GET /api/jobs
 
 Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
@@ -727,7 +751,7 @@ Request, every field optional:
 - `source` is `mix` (up to half from the player's games), `mine` or `library`.
 - `harder` moves the library rating band by 200 points a step, from -2 to 2.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
-- `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, or returns the one made before.
+- `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
 
 ### GET /api/training-options
 

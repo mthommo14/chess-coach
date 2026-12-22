@@ -80,3 +80,68 @@ def forks(board: chess.Board, move: chess.Move) -> list[chess.PieceType]:
         if value >= 3 and worth and not after.is_pinned(me, move.to_square):
             out.append(target.piece_type)
     return sorted(out, reverse=True) if len(out) >= 2 else []
+
+
+def _other_to_move(board: chess.Board) -> chess.Board:
+    """The same position with the other side to move. Only for a side that is not in check."""
+    other = board.copy(stack=False)
+    other.turn = not board.turn
+    other.ep_square = None
+    return other
+
+
+def _mates(board: chess.Board) -> bool:
+    for move in list(board.legal_moves):
+        board.push(move)
+        mate = board.is_checkmate()
+        board.pop()
+        if mate:
+            return True
+    return False
+
+
+def threatens_mate(board: chess.Board, move: chess.Move) -> bool:
+    """Whether `move` threatens a mate in one that was not there before it."""
+    after = board.copy(stack=False)
+    after.push(move)
+    return not after.is_check() and _mates(_other_to_move(after)) and not _mates(board.copy(stack=False))
+
+
+def threats(board: chess.Board, move: chess.Move) -> list[chess.Square]:
+    """The pieces the moved piece could now win by taking and could not before, dearest first.
+
+    Empty when the moved piece can itself be won, or gives check: then the other side is not free to choose."""
+    after = board.copy(stack=False)
+    after.push(move)
+    if after.is_check() or events._exchange_gain(after.copy(stack=False), move.to_square) > 0:
+        return []
+    again = _other_to_move(after)
+    out = [
+        square
+        for square in again.attacks(move.to_square) & again.occupied_co[not board.turn]
+        if events._exchange_gain(again, square) > events._exchange_gain(board.copy(stack=False), square)
+        and again.piece_type_at(square) != chess.KING
+    ]
+    return sorted(out, key=lambda s: (-events.EXCHANGE_VALUES[again.piece_type_at(s)], s))
+
+
+def saves(board: chess.Board, move: chess.Move) -> chess.Square | None:
+    """The dearest piece (not a pawn) that could be won before `move` and cannot be after it, by where it stood."""
+    if board.is_check() or board.is_capture(move):
+        return None
+    before = _other_to_move(board)
+    after = board.copy(stack=False)
+    after.push(move)
+    if after.is_check():
+        return None
+    out = []
+    for square in chess.SquareSet(board.occupied_co[board.turn]):
+        piece = board.piece_type_at(square)
+        now = move.to_square if square == move.from_square else square
+        if (
+            piece not in (chess.PAWN, chess.KING)
+            and events._exchange_gain(before, square) > 0
+            and events._exchange_gain(after, now) == 0
+        ):
+            out.append(square)
+    return max(out, key=lambda s: events.EXCHANGE_VALUES[board.piece_type_at(s)], default=None)

@@ -1,0 +1,70 @@
+"""Another try at a move of a reviewed game: the same label and the same kind of sentence as the review gives.
+
+Only a move the game did not see needs a search. The move that was played and Stockfish's choice are stored.
+"""
+
+import chess
+import chess.engine
+
+from chess_coach import commentary, db, events, queries, review
+from chess_coach.analyse import classify
+from chess_coach.coach import board as practice
+from chess_coach.coach import engine
+from chess_coach.stockfish import MATE_CP, win_pct
+
+DEPTH = 18  # as deep as the review it is compared with
+SECONDS = 8.0
+
+
+class RetryError(ValueError):
+    """A move that cannot be tried, in words the player can read."""
+
+
+def try_move(game_id: str, ply: int, text: str) -> dict:
+    """What the review would have said had `text` been played at `ply`. Blocking for a second or so."""
+    review.find_game(game_id)
+    with db.connect() as con:
+        around = "SELECT * FROM moves WHERE game_id = ? AND ply BETWEEN ? AND ? ORDER BY ply"
+        rows = queries.fetch_dicts(con.execute(around, [game_id, ply - 1, ply + 1]))
+    by_ply = {r["ply"]: r for r in rows}
+    row = by_ply.get(ply)
+    if row is None:
+        raise RetryError("That game has no analysed move there.")
+    start = chess.Board(row["fen_before"])
+    try:
+        move = practice.parse_move(start, text)
+    except ValueError as err:
+        raise RetryError(f"{text} is not a legal move there.") from err
+
+    after = start.copy(stack=False)
+    after.push(move)
+    sign = 1 if start.turn == chess.WHITE else -1
+    if move.uci() == row["uci"]:
+        cp = row["eval_after_cp"]
+        line = by_ply[ply + 1]["best_line"] if ply + 1 in by_ply else None
+    elif after.is_game_over():
+        cp, line = (sign * MATE_CP if after.is_checkmate() else 0), None
+    elif move.uci() == row["best_uci"]:
+        cp = row["eval_before_cp"]
+        rest = events.line_ucis(row["fen_before"], row["best_line"])[1:]
+        line = after.variation_san([chess.Move.from_uci(u) for u in rest]) if rest else None
+    else:
+        found = engine.analyse(after, chess.engine.Limit(depth=DEPTH, time=SECONDS))
+        cp = found["score"].white().score(mate_score=MATE_CP)
+        line = after.variation_san(found["pv"][:8]) if found.get("pv") else None
+
+    before, win = row["mover_win_before"], win_pct(sign * cp)
+    # Two searches of nearly the same position can disagree a little; a move cannot improve on the best one.
+    loss = max(0.0, (before - win) / 100)
+    best = move.uci() == row["best_uci"] or after.is_checkmate()
+    tried = row | {
+        "uci": move.uci(), "san": start.san(move), "eval_after_cp": cp, "mover_win_after": min(win, before),
+        "loss": loss, "cls": row["cls"] if move.uci() == row["uci"] else classify(loss, best),
+    }  # fmt: skip
+    reply = {"fen_before": after.fen(), "best_line": line, "san": ""}
+    said = commentary.comment([r for r in (by_ply.get(ply - 1), tried, reply) if r], 1 if ply - 1 in by_ply else 0)
+    return {
+        "san": tried["san"], "uci": tried["uci"], "fen": after.fen(), "label": tried["cls"], "mark": said["mark"],
+        "eval_cp": cp, "comment": said["comment"], "reply_line": said["reply_line"],
+        "played": move.uci() == row["uci"],
+    }  # fmt: skip

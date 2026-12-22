@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import type { GameReview, ReviewMove } from '@/api/types';
+import type { GameReview, ReviewMove, TriedMove } from '@/api/types';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
@@ -92,12 +92,20 @@ interface Playing {
   readonly at: number;
 }
 
+/** Another go at the player's own move: waiting for it, waiting for Stockfish, or judged. */
+interface Trying {
+  readonly ply: number;
+  readonly sent: string | null;
+  readonly tried: TriedMove | null;
+}
+
 function Review({ review, asked }: { readonly review: GameReview; readonly asked: number | undefined }) {
   const at = useDesk();
   const total = review.moves.length;
   const ply = Math.min(total, asked ?? 0);
   const [turned, setTurned] = useState(false);
   const [playing, setPlaying] = useState<Playing | null>(null);
+  const [trying, setTrying] = useState<Trying | null>(null);
   const all = positions(review.moves);
   const here = all[ply]!;
   const { move } = here;
@@ -107,13 +115,17 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
   const seek = (to: number) => {
     const next = Math.max(0, Math.min(total, to));
     setPlaying(null);
+    setTrying(null);
     if (next !== ply) navigate({ view: 'review', game: review.id, ply: next }, { replace: true });
   };
   useKeys(ply, total, seek);
 
   // A line belongs to one move, so it ends by itself when the review moves on.
   const line = playing && playing.ply === ply && move ? playing : null;
-  const steps = line && move ? (line.kind === 'best' ? lineSteps(move.fen_before, move.best_line) : lineSteps(here.fen, move.reply_line)) : [];
+  // So does another try at it.
+  const again = trying && trying.ply === ply && move ? trying : null;
+  const tried = again?.tried ?? null;
+  const steps = line && move ? (line.kind === 'best' ? lineSteps(move.fen_before, move.best_line) : lineSteps((tried ?? here).fen, (tried ?? move).reply_line)) : [];
   const step = line && line.at > 0 ? steps[line.at - 1]! : null;
   const more = line !== null && line.at < steps.length;
   useEffect(() => {
@@ -121,16 +133,46 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
     const timer = setTimeout(() => setPlaying((now) => (now ? { ...now, at: now.at + 1 } : now)), line?.at === 0 ? 350 : STEP_MS);
     return () => clearTimeout(timer);
   }, [more, line?.at]);
-  const toggle = (kind: Playing['kind']) => setPlaying(line?.kind === kind ? null : { ply, kind, at: 0 });
+  const toggle = (kind: Playing['kind']) => {
+    if (kind === 'best') setTrying(null);
+    setPlaying(line?.kind === kind ? null : { ply, kind, at: 0 });
+  };
+  const retry = () => {
+    setPlaying(null);
+    setTrying(again && !tried ? null : { ply, sent: null, tried: null });
+  };
+  const send = (uci: string) => {
+    if (!again || again.sent) return;
+    const mine = { ply, sent: uci, tried: null };
+    setTrying(mine);
+    api.tryMove(review.id, ply, uci).then(
+      (found) => setTrying((now) => (now === mine ? { ...mine, tried: found } : now)),
+      (failed: unknown) => {
+        setTrying((now) => (now === mine ? { ply, sent: null, tried: null } : now));
+        showToast(failed instanceof ApiError ? failed.message : 'That move could not be checked.', 'error');
+      },
+    );
+  };
 
-  const shownFen = step ? step.fen : line?.kind === 'best' && move ? move.fen_before : here.fen;
-  const lastMove = step ? squares(step.move.uci) : line?.kind === 'best' ? (all[ply - 1]?.lastMove ?? null) : here.lastMove;
-  const grade = move ? gradeOf(move) : null;
+  // The board shows the position before the move while a better one is looked for or played out.
+  const before = move && (line?.kind === 'best' || (again && !tried)) ? move.fen_before : null;
+  const sent = again?.sent && !tried && move ? lineSteps(move.fen_before, [{ uci: again.sent, san: '' }])[0] : null;
+  const shownFen = step ? step.fen : (sent?.fen ?? before ?? tried?.fen ?? here.fen);
+  const lastMove = step
+    ? squares(step.move.uci)
+    : sent
+      ? squares(again!.sent!)
+      : before
+        ? (all[ply - 1]?.lastMove ?? null)
+        : tried
+          ? squares(tried.uci)
+          : here.lastMove;
+  const grade = tried ? gradeOf(tried) : move ? gradeOf(move) : null;
   const badge = step
     ? line!.kind === 'best' && line!.at === 1
       ? ('best' as const)
       : null
-    : line?.kind === 'best'
+    : before
       ? null
       : grade;
 
@@ -144,7 +186,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
     <Player name={names[color]} rating={ratings[color]} color={color} clock={clocks[color]} active={turn === color && ply < total} taken={taken[color]} />
   );
   // Stockfish's own line keeps the score it started from.
-  const cp = line?.kind === 'best' ? (review.moves[ply - 2]?.eval_cp ?? null) : (move?.eval_cp ?? null);
+  const cp = before ? (review.moves[ply - 2]?.eval_cp ?? null) : ((tried ?? move)?.eval_cp ?? null);
 
   return (
     <Workspace
@@ -157,7 +199,8 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
           orientation={orientation}
           size={at.board}
           lastMove={lastMove}
-          interactive={false}
+          interactive={again !== null && again.sent === null && !line}
+          onMove={send}
           badge={badge && lastMove ? { square: lastMove.to, tone: badge, children: <GradeMark grade={badge} /> } : null}
         />
       }
@@ -179,11 +222,20 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
         </Btn>
       </DockHead>
       <div className={`review${at.short ? ' review-short' : ''}`}>
-        <Coach review={review} move={move} line={line} steps={steps.map((one) => one.move.san)} cp={cp} />
+        <Coach review={review} move={move} trying={again} line={line} steps={steps.map((one) => one.move.san)} cp={cp} />
         <EvalGraph review={review} ply={ply} height={at.short ? 56 : 80} onSeek={seek} />
         {ply === 0 ? <Report review={review} /> : <Moves moves={review.moves} ply={ply} onSeek={seek} />}
       </div>
-      <Actions review={review} ply={ply} fen={here.fen} playing={line?.kind ?? null} onPlay={toggle} onSeek={seek} />
+      <Actions
+        review={review}
+        ply={ply}
+        fen={(tried ?? here).fen}
+        playing={line?.kind ?? null}
+        trying={again}
+        onPlay={toggle}
+        onRetry={retry}
+        onSeek={seek}
+      />
     </Workspace>
   );
 }
@@ -194,11 +246,12 @@ const squares = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) }
 function Coach(props: {
   readonly review: GameReview;
   readonly move: ReviewMove | null;
+  readonly trying: Trying | null;
   readonly line: Playing | null;
   readonly steps: readonly string[];
   readonly cp: number | null;
 }) {
-  const { review, move, line } = props;
+  const { review, move, line, trying } = props;
   const grade = move ? gradeOf(move) : null;
   let title = `${OUTCOME[review.outcome]} ${howText(review.how)}`;
   let text = review.verdict ?? '';
@@ -207,9 +260,16 @@ function Coach(props: {
     title = `${plyName(move.ply, props.steps[0] ?? '')} was best`;
     mark = 'best';
   } else if (move && line) title = 'What comes next';
-  else if (move) {
-    title = `${plyName(move.ply, move.san)} ${gradeSays(grade!)}`;
-    text = move.comment;
+  else if (move && trying && !trying.tried) {
+    title = trying.sent ? 'Checking your move' : 'Find a better move';
+    text = trying.sent ? 'Stockfish is looking at it.' : `You played ${move.san} here. Play something else on the board.`;
+    mark = null;
+  } else if (move) {
+    // The move number is under the graph; here it would push the grade out of the bubble.
+    const said = trying?.tried ?? move;
+    title = `${said.san} ${gradeSays(gradeOf(said))}`;
+    text = trying?.tried?.played ? `That is the move you played. ${said.comment}` : said.comment;
+    mark = gradeOf(said);
   }
   const first = move ? (line?.kind === 'best' ? move.ply : move.ply + 1) : 0;
   return (
@@ -401,70 +461,76 @@ function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; 
   );
 }
 
+/** The last question the Ask button wrote. */
+let written = '';
+
 function Actions(props: {
   readonly review: GameReview;
   readonly ply: number;
   readonly fen: string;
   readonly playing: Playing['kind'] | null;
+  readonly trying: Trying | null;
   readonly onPlay: (kind: Playing['kind']) => void;
+  readonly onRetry: () => void;
   readonly onSeek: (ply: number) => void;
 }) {
-  const { review, ply, fen, playing } = props;
+  const { review, ply, fen, playing, trying } = props;
   const chat = useChat();
   const practice = usePractice();
   const [making, setMaking] = useState(false);
   const move = review.moves[ply - 1] ?? null;
   const next = nextStop(review.moves, ply);
   const slipped = move !== null && move.by === 'you' && ['Inaccuracy', 'Mistake', 'Blunder'].includes(move.label);
-  // Trying again starts before the player's own mistake; anywhere else the game goes on from the board.
-  const playAt = slipped ? move.ply : playPly(review, ply);
+  const playAt = playPly(review, ply);
+  const tried = trying?.tried ?? null;
+  const practise = next === null && review.moves.some((one) => one.puzzles.length > 0);
 
   const ask = () => {
-    if (chat.draft.trim()) {
+    // A question this button wrote is replaced; one the player has typed or changed is not.
+    if (chat.draft.trim() && chat.draft !== written) {
       showToast('Send or clear your draft in Coach first.', 'error');
       return;
     }
     practice.openPosition(fen, review.color);
-    chat.setDraft(
+    written =
       move === null
         ? `What should I learn from my game against ${review.opponent}?`
-        : slipped
+        : tried && !tried.played
+          ? `In my game against ${review.opponent}, is ${plyName(ply, tried.san)} better than ${positionName(review, ply)}, and why?`
+          : slipped
           ? `In my game against ${review.opponent}, why was ${positionName(review, ply)} ${move.label === 'Inaccuracy' ? 'an' : 'a'} ${move.label.toLowerCase()}?`
-          : `In my game against ${review.opponent}, what should I look for after ${positionName(review, ply)}?`,
-    );
+          : `In my game against ${review.opponent}, what should I look for after ${positionName(review, ply)}?`;
+    chat.setDraft(written);
     navigate({ view: 'coach' });
     focusComposer();
   };
-  const retry = () => {
-    if (slipped && move.puzzles.length > 0) {
-      setMaking(true);
-      api.makeTrainingSet({ game_id: review.id, ply }).then(
-        (set) => {
-          practice.openSet(set.id, { restart: true });
-          navigate({ view: 'solve', set: set.id, game: review.id, ply });
-        },
-        (error: unknown) => {
-          setMaking(false);
-          showToast(error instanceof ApiError ? error.message : 'The puzzle could not be opened.', 'error');
-        },
-      );
-    } else if (playAt !== null) navigate({ view: 'play', game: review.id, ply: playAt });
+  const finish = () => {
+    if (!practise) return navigate({ view: 'games' });
+    setMaking(true);
+    api.makeTrainingSet({ game_id: review.id }).then(
+      (set) => {
+        practice.openSet(set.id);
+        navigate({ view: 'solve', set: set.id, game: review.id, ply });
+      },
+      (error: unknown) => {
+        setMaking(false);
+        showToast(error instanceof ApiError ? error.message : 'The puzzles could not be opened.', 'error');
+      },
+    );
   };
 
   return (
     <div className="dock-foot review-foot">
-      <Tool icon="eye" label="Show" on={playing === 'show'} disabled={!move || move.reply_line.length === 0} hint="Play out what comes next" onClick={() => props.onPlay('show')} />
+      <Tool icon="eye" label="Show" on={playing === 'show'} disabled={!move || (trying !== null && !tried) || (tried ?? move).reply_line.length === 0} hint="Play out what comes next" onClick={() => props.onPlay('show')} />
       <Tool icon="star" label="Best" on={playing === 'best'} disabled={!move || move.best_line.length === 0} hint="Show Stockfish’s move" onClick={() => props.onPlay('best')} />
-      <Tool
-        icon={slipped ? 'undo' : 'play'}
-        label={slipped ? 'Retry' : 'Play on'}
-        disabled={making || playAt === null}
-        hint={slipped ? 'Try this move again' : 'Play on against Stockfish'}
-        onClick={retry}
-      />
+      {slipped ? (
+        <Tool icon="undo" label="Retry" on={trying !== null && !tried} disabled={trying !== null && trying.sent !== null && !tried} hint="Try this move again" onClick={props.onRetry} />
+      ) : (
+        <Tool icon="play" label="Play on" disabled={playAt === null} hint="Play on against Stockfish" onClick={() => navigate({ view: 'play', game: review.id, ply: playAt! })} />
+      )}
       <Tool icon="coach" label="Ask" hint="Ask the coach about this" onClick={ask} />
-      <Btn look="primary" className="big-next" onClick={() => (next === null ? navigate({ view: 'games' }) : props.onSeek(next))}>
-        {ply === 0 ? 'Start review' : next === null ? 'All games' : 'Next'}
+      <Btn look="primary" className="big-next" busy={making} onClick={() => (next === null ? finish() : props.onSeek(next))}>
+        {ply === 0 ? 'Start review' : practise ? 'Practise mistakes' : next === null ? 'All games' : 'Next'}
       </Btn>
       <span className="sr-only">
         <Turn fen={fen} />

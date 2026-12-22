@@ -143,3 +143,39 @@ def test_a_fork_is_called_a_fork():
 def test_the_last_move_says_how_the_game_ended():
     r = row(HANGS, "e1d2", 0, 0, "Kd2 Kd7")
     assert commentary.comments([r], "You ran out of time here.")[-1]["comment"].endswith("You ran out of time here.")
+
+
+FORKS = "2kr1r2/ppp2p2/3p4/N6p/4Pp1q/2QP4/P5P1/5RK1 b - - 3 24"
+
+
+def test_a_quiet_mistake_is_explained_by_the_reply_it_allows():
+    slip = row(FORKS, "b7b6", 580, 340, "Qg5 d4", mine=True)
+    nxt = after(slip, "Nc6 Qg5 d4 Rg8")
+    out = commentary.comments([slip, nxt])
+    assert out[0]["comment"].startswith("Allows 25.Nc6, which attacks the rook on d8 and the pawn on a7.")
+    assert out[1]["comment"] == "The right answer to your mistake: it attacks the rook on d8 and the pawn on a7."
+    assert out[1]["stop"]  # the review stops at the move that shows the mistake
+
+
+def test_a_threat_counts_only_when_it_is_new_and_the_piece_is_safe():
+    board = chess.Board(FORKS)
+    board.push_uci("b7b6")
+    knight = chess.Move.from_uci("a5c6")
+    assert [chess.square_name(s) for s in exchange.threats(board, knight)] == ["d8", "a7"]
+    board.pop()
+    assert exchange.threats(exchange._other_to_move(board), knight) == []  # the b7 pawn would take it
+
+
+def test_a_piece_brought_to_safety():
+    board = chess.Board("4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1")
+    assert exchange.saves(board, chess.Move.from_uci("e4g3")) == chess.E4
+    assert exchange.saves(board, chess.Move.from_uci("e1d1")) is None
+
+
+def test_a_mate_threat_is_only_named_when_the_move_makes_it():
+    board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")
+    assert not exchange.threatens_mate(board, chess.Move.from_uci("h2h3"))  # Rd8 was mate already
+    board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 1")
+    assert not exchange.threatens_mate(board, chess.Move.from_uci("h7h6"))
+    quiet = chess.Board("6k1/5ppp/8/8/8/7R/5PPP/6K1 w - - 0 1")
+    assert exchange.threatens_mate(quiet, chess.Move.from_uci("h3d3"))

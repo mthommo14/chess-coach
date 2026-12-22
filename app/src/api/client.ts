@@ -30,6 +30,7 @@ import type {
   PuzzleSetSummary,
   TrainingPattern,
   TrainingSetRequest,
+  TriedMove,
 } from './types';
 
 /** A failed API call, carrying the contract's error code and a message safe to show. */
@@ -161,6 +162,8 @@ export const api = {
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,
+  tryMove: (game: string, ply: number, move: string) =>
+    requestJson<TriedMove>(`/games/${encodeURIComponent(game)}/try`, { method: 'POST', body: { ply, move } }),
   makeTrainingSet: (request: TrainingSetRequest) =>
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
   startPracticeGame: (request: PracticeGameRequest) =>

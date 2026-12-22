@@ -19,6 +19,7 @@ OFFERED = 2
 BRILLIANT_LOSS = 0.02
 DECIDED = 97.0
 SOON = 6  # plies: a quiet move only gets the credit for what is won about at once
+PAST = {"attacks": "attacked", "threatens": "threatened", "protects": "protected"}
 NEAR_MATE = 5  # a longer mate is a won game to a club player, not a mate to look for
 
 PIECES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook",
@@ -162,10 +163,14 @@ def _text(m: _Move, book: str | None, brilliant: bool) -> tuple[str, bool]:
     won = _won(m, mine, their)
     if won:
         return won, False
+    does = _does(board, m.move) if row["cls"] in ("Best", "Excellent") else None
     if prev is not None and prev["loss"] >= 0.10 and row["cls"] == "Best":
-        return f"The right answer to {their} {prev['cls'].lower()}.", False
+        answer = f"The right answer to {their} {prev['cls'].lower()}"
+        return (f"{answer}: it {does}." if does else f"{answer}."), False
     if board.is_castling(m.move):
         return "Castles, and gets the king to safety.", False
+    if does:
+        return f"{does[0].upper()}{does[1:]}.", False
     win = row["mover_win_after"]
     if win < 10:
         return "The game is already lost here.", False
@@ -181,6 +186,26 @@ def _text(m: _Move, book: str | None, brilliant: bool) -> tuple[str, bool]:
         return "Keeps the game level.", False
     best = row["cls"] == "Best"
     return ("The best there is in a difficult position." if best else "Holds on in a difficult position."), False
+
+
+def _does(board: chess.Board, move: chess.Move) -> str | None:
+    """What a move does that anyone can see on the board: a threat it makes, or a piece it brings to safety."""
+    if exchange.threatens_mate(board, move):
+        return "threatens mate"
+    after = board.copy(stack=False)
+    after.push(move)
+    if attacked := exchange.threats(board, move):
+        return f"attacks {_join([_piece_on(after, s) for s in attacked[:2]])}"
+    saved = exchange.saves(board, move)
+    if saved is None:
+        return None
+    if saved == move.from_square:
+        return f"moves the {PIECES[board.piece_type_at(saved)]} out of danger"
+    return f"protects {_piece_on(board, saved)}"
+
+
+def _piece_on(board: chess.Board, square: chess.Square) -> str:
+    return f"the {PIECES[board.piece_type_at(square)]} on {chess.square_name(square)}"
 
 
 def _brilliant(m: _Move, who: str, leaves: str) -> str:
@@ -258,11 +283,30 @@ def _bad(m: _Move) -> str:
         return f"Castling was better. {change}"
     if attacked := _still_attacked(m, best):
         return f"{whose} {attacked} was under attack. {change}"
+    if m.reply and (threat := _new_threat(m)):
+        return f"{threat} {change}"
+    if (idea := _does(board, best)) and not idea.startswith("moves"):
+        verb, rest = idea.split(" ", 1)
+        return f"There was a move that {PAST[verb]} {rest}. {change}"
     traits = events.move_traits(board, best)
     if events.phase(row["move_no"], row["non_pawn"]) == "opening" and _develops(board, best):
         return f"There was a piece still to develop. {change}"
     kind = "a check" if traits["check"] else "a capture" if traits["capture"] else "a quiet move"
     return f"There was {kind} that was better. {change}"
+
+
+def _new_threat(m: _Move) -> str | None:
+    """The reply the move allows, when the reply attacks something and would not have done so without the move."""
+    reply = chess.Move.from_uci(m.reply[0])
+    does = _does(m.after, reply)
+    if does is None or not does.startswith(("attacks", "threatens")) or m.board.is_check():
+        return None
+    without = m.board.copy(stack=False)
+    without.turn = not m.me
+    without.ep_square = None
+    name = words.numbered(m.after.fen(), m.reply[:1])
+    allowed = reply not in without.legal_moves or _does(without, reply) != does
+    return f"{'Allows' if allowed else 'Does nothing about'} {name}, which {does}."
 
 
 def _still_attacked(m: _Move, best: chess.Move) -> str | None:
@@ -307,4 +351,9 @@ def comments(rows: list[dict], ending: str | None = None) -> list[dict]:
     A game that did not start from the usual position has no book."""
     usual = bool(rows) and rows[0]["ply"] == 1 and rows[0]["fen_before"].split(" ")[0] == chess.STARTING_BOARD_FEN
     names = book_names([r["uci"] for r in rows]) if usual else [None] * len(rows)
-    return [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending) for i, r in enumerate(rows)]
+    out = [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending) for i, r in enumerate(rows)]
+    # The answer to a mistake is where the mistake shows, so a review that stops at one stops at the other.
+    for i in range(1, len(rows)):
+        if rows[i]["cls"] == "Best" and rows[i - 1]["cls"] in ("Mistake", "Blunder"):
+            out[i]["stop"] = True
+    return out

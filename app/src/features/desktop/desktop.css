@@ -1429,8 +1429,8 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  /* Two lines of text: the bubble keeps its size from one move to the next. */
-  min-height: 98px;
+  /* Three lines of text: the bubble keeps its size from one move to the next. */
+  min-height: 123px;
   padding: 13px 14px 14px 16px;
   border-radius: 14px;
   background: var(--bubble);
@@ -1516,6 +1516,9 @@
   text-align: right;
   font-weight: 600;
 }
+.cc .review-short .grades :is(th, td) {
+  height: 26px;
+}
 .cc .grades thead th {
   display: table-cell;
   border: 0;
@@ -1590,8 +1593,8 @@
   font-size: 16px;
 }
 .cc-tight .says-bubble {
-  /* Three lines here. */
-  min-height: 119px;
+  /* Four lines here. */
+  min-height: 144px;
 }
 .cc-tight .dock-foot .big-next {
   padding: 0 6px;

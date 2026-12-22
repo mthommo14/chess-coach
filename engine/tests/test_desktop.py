@@ -1,10 +1,12 @@
 """The desktop API: games, reviews, jobs, training sets, practice games and progress."""
 
+import chess
+import chess.engine
 import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import analyse, api, classify, config, desktop, jobs, play, schemas, web
+from chess_coach import analyse, api, classify, config, desktop, jobs, play, retry, schemas, web
 from tests import games, world
 
 
@@ -53,6 +55,26 @@ def test_a_review_has_every_move_and_its_puzzles(client):
     _error(client.get("/api/games/77"), 404, "not_found")
 
 
+def test_another_try_at_a_move_is_judged_like_the_review(client, monkeypatch):
+    moves = client.get("/api/games/900001").json()["moves"]
+    slip = moves[6]
+    url = "/api/games/900001/try"
+    same = client.post(url, json={"ply": slip["ply"], "move": slip["uci"]}).json()
+    assert same["played"] and same["label"] == slip["label"] and same["eval_cp"] == slip["eval_cp"]
+    assert same["comment"] == slip["comment"]
+
+    def search(board, limit):
+        return {"score": chess.engine.PovScore(chess.engine.Cp(-85), board.turn), "pv": [chess.Move.from_uci("d4f3")]}
+
+    monkeypatch.setattr(retry.engine, "analyse", search)
+    other = client.post(url, json={"ply": slip["ply"], "move": "d2d3"}).json()
+    assert (other["label"], other["eval_cp"], other["played"]) == ("Excellent", 85, False)  # 85 for White
+    assert other["reply_line"] == [{"uci": "d4f3", "san": "Nxf3+"}]
+    _error(client.post(url, json={"ply": slip["ply"], "move": "a1a8"}), 400, "bad_request")
+    _error(client.post(url, json={"ply": 900, "move": "e2e4"}), 400, "bad_request")
+    _error(client.post("/api/games/77/try", json={"ply": 1, "move": "e2e4"}), 404, "not_found")
+
+
 def test_jobs_start_once_and_report(client):
     first = client.post("/api/jobs", json={"kind": "refresh"}).json()
     assert first["status"] == "queued" and "result" not in first
@@ -79,7 +101,11 @@ def test_practise_this_opens_the_same_set_each_time(client):
     assert first["title"] == "Move 4 against opp1"
     assert client.post("/api/training-sets", json={"game_id": "1", "ply": 7}).json()["id"] == first["id"]
     _error(client.post("/api/training-sets", json={"game_id": "1", "ply": 9}), 404, "not_found")
-    _error(client.post("/api/training-sets", json={"game_id": "1"}), 400, "bad_request")
+    _error(client.post("/api/training-sets", json={"ply": 7}), 400, "bad_request")
+    whole = client.post("/api/training-sets", json={"game_id": "1"}).json()
+    assert whole["title"].startswith("Your game against") and whole["count"] >= first["count"]
+    assert client.post("/api/training-sets", json={"game_id": "1"}).json()["id"] == whole["id"]
+    _error(client.post("/api/training-sets", json={"game_id": "77"}), 404, "not_found")
 
 
 def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
