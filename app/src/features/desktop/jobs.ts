@@ -34,7 +34,7 @@ function finished(job: Job) {
   for (const prefix of ['games', 'progress', 'patterns']) invalidate(prefix);
   if (job.game_id) invalidate(`game:${job.game_id}`);
   if (job.kind === 'refresh') showToast('Your games are up to date');
-  else showToast(names.has(job.id) ? `Analysis ready · ${names.get(job.id)}` : 'Analysis ready');
+  else showToast(names.has(job.id) ? `Analysis ready: ${names.get(job.id)}` : 'Analysis ready');
 }
 
 async function poll() {

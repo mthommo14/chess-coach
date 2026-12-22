@@ -146,12 +146,6 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.cc .clamp-3 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
 .cc .sr-only {
   position: absolute;
   width: 1px;
@@ -667,11 +661,6 @@
 }
 .cc .stone-black {
   background: var(--ebony);
-}
-.cc .stone-small {
-  width: 11px;
-  height: 11px;
-  margin-right: 6px;
 }
 .cc .player {
   display: flex;
@@ -1684,84 +1673,93 @@
   color: var(--action);
 }
 
-/* ---------- pages ---------- */
+/* ---------- games ---------- */
 
 .cc .page {
+  min-height: calc(100vh - var(--bar));
+  padding: 0 40px 32px;
+  background: var(--panel);
+}
+.cc .page-inner {
   max-width: 1420px;
   margin: 0 auto;
-  padding: 0 40px 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
 }
-.cc .split {
+.cc .page .notice {
+  margin-bottom: 16px;
+}
+.cc .page .blank {
+  margin-top: 64px;
+}
+.cc .filters {
+  margin-bottom: 16px;
+}
+.cc .filters .choice {
+  width: 320px;
+}
+.cc .game-row {
   display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: 24px;
-  align-items: start;
-}
-
-.cc .games {
+  grid-template-columns: 1.15fr 0.8fr 1.5fr 2.25fr 0.6fr;
+  align-items: center;
+  gap: 20px;
   width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-.cc .games th {
-  height: 48px;
-  padding: 0 10px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
+  min-height: 78px;
+  padding: 9px 16px;
   text-align: left;
 }
-.cc .games td {
-  height: 74px;
-  padding: 9px 10px;
-  vertical-align: middle;
+.cc .game-row > * {
+  min-width: 0;
 }
-.cc .games :is(th, td):first-child {
-  padding-left: 20px;
+.cc .game-row > :last-child {
+  justify-self: end;
 }
-.cc .games :is(th, td):last-child {
-  padding-right: 16px;
-  text-align: right;
-}
-.cc .games td small {
-  display: block;
+.cc .game-row small {
   margin-top: 3px;
 }
-.cc .games td small.clamp-2 {
-  display: -webkit-box;
+.cc .game-row small:not(.bits) {
+  display: block;
 }
-.cc .games .verdict {
-  font-weight: 600;
+.cc .game-labels {
+  min-height: 44px;
+  color: var(--muted);
 }
-.cc .games tbody tr {
-  transition: background-color 0.1s ease-out;
-}
-.cc .games tbody tr:nth-child(even) {
+.cc .game-list .game-row:nth-child(odd) {
   background: color-mix(in srgb, var(--wash) 52%, var(--panel));
 }
-.cc .games .row-open {
-  cursor: pointer;
-}
-.cc .games .row-open:hover {
+.cc .game-list button.game-row:hover {
   background: color-mix(in srgb, var(--ink) 10%, var(--panel));
 }
-.cc .result {
-  font-weight: 650;
+.cc .game-list button.game-row:focus-visible {
+  outline-offset: -2px;
 }
-.cc .result-won {
-  color: var(--best);
-}
-.cc .result-lost {
-  color: var(--blunder);
-}
-.cc .job {
+.cc .game-name {
   display: flex;
-  flex-direction: column;
-  gap: 9px;
+  align-items: center;
+  gap: 8px;
+}
+.cc .game-verdict {
+  font: 650 18px/23px var(--cc-serif);
+  letter-spacing: -0.015em;
+}
+/* The deciding move: what was left of the win chance, then what it gave away. */
+.cc .turn-bar {
+  display: flex;
+  width: 160px;
+  height: 6px;
+  margin: 6px 0 5px;
+  background: var(--line);
+}
+.cc .turn-bar :first-child {
+  background: var(--action);
+}
+.cc .turn-bar :last-child {
+  background: var(--best);
+}
+.cc .turn-mine :last-child {
+  background: var(--blunder);
+}
+.cc .game-row .meter {
   max-width: 260px;
+  margin-top: 9px;
 }
 
 /* ---------- play ---------- */
@@ -2146,13 +2144,6 @@
   .cc .player {
     gap: 6px;
   }
-  .cc .taken {
-    margin-left: 0;
-  }
-  .cc .taken .piece-art {
-    width: 18px;
-    height: 18px;
-  }
   .cc .controls .icon-btn {
     width: 34px;
   }
@@ -2208,8 +2199,9 @@
   .cc .pattern {
     grid-template-columns: 84px 1fr auto;
   }
-  .cc .games :is(col, th, td):nth-child(5) {
-    display: none;
+  .cc .game-row {
+    gap: 14px;
+    padding: 9px 12px;
   }
 }
 
@@ -2311,13 +2303,13 @@
   }
 }
 
-/* A small board leaves little room over it: the name matters more than the count of what was taken. */
-@container (max-width: 480px) {
+/* A small board leaves little room over it: the name matters more than each piece taken, so only the lead shows. */
+@container (max-width: 560px) {
   .cc .taken .piece-art {
-    margin-right: -10px;
+    display: none;
   }
   .cc .taken small {
-    display: none;
+    margin: 0;
   }
 }
 

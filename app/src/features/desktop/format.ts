@@ -133,16 +133,24 @@ export function splitVerdict(verdict: string): { readonly head: string; readonly
   return { head: verdict.slice(0, at), rest: verdict.slice(at + 2) };
 }
 
-/** The verdict for a table: a short headline and the move that decided it, "42...Qe4 · Your chances 100% → 2%". */
-export function verdictLine(verdict: string): { readonly head: string; readonly move: string } {
+export interface Verdict {
+  readonly head: string;
+  readonly text: string;
+  /** What the deciding move did to the win chance of whoever played it, in percent. */
+  readonly turn: { readonly mine: boolean; readonly from: number; readonly to: number } | null;
+}
+
+/** The verdict for the list of games: the headline, "You played 42...Qe4. Your chance went from 100% to 2%.", and those numbers. */
+export function verdictLine(verdict: string): Verdict {
   const { head, rest } = splitVerdict(verdict);
-  const then = head.split(', then ');
-  // "In trouble from the opening, then missed one way back": the last part is what decided it.
-  const last = then[1]?.startsWith('missed') ? then[1] : head;
-  const found = /played (\S+): (your|their) win chance went from (\d+)% to (\d+)%/.exec(rest);
+  const found = /(you|they) played (\S+): (?:your|their) win chance went from (\d+)% to (\d+)%/.exec(rest);
+  if (!found) return { head, text: rest, turn: null };
+  const [, who, move, from, to] = found;
+  const mine = who === 'you';
   return {
-    head: last.charAt(0).toUpperCase() + last.slice(1),
-    move: found ? `${found[1]} · ${found[2] === 'your' ? 'Your' : 'Their'} chances ${found[3]}% → ${found[4]}%` : rest,
+    head,
+    text: `${mine ? 'You' : 'They'} played ${move}. ${mine ? 'Your' : 'Their'} chance went from ${from}% to ${to}%.`,
+    turn: { mine, from: Number(from), to: Number(to) },
   };
 }
 

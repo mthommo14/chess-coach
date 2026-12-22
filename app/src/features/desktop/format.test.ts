@@ -55,15 +55,17 @@ test('moves, results and verdicts', () => {
 
 test('a verdict for the table is a headline and the deciding move', () => {
   expect(verdictLine('In trouble from the opening, then missed one way back. The turn came when you played 42...Qe4: your win chance went from 100% to 2%.')).toEqual({
-    head: 'Missed one way back',
-    move: '42...Qe4 · Your chances 100% → 2%',
+    head: 'In trouble from the opening, then missed one way back',
+    text: 'You played 42...Qe4. Your chance went from 100% to 2%.',
+    turn: { mine: true, from: 100, to: 2 },
   });
   expect(verdictLine('Winning, then lost it. The turn came when they played 7.Bxg8: their win chance went from 97% to 38%.')).toEqual({
     head: 'Winning, then lost it',
-    move: '7.Bxg8 · Their chances 97% → 38%',
+    text: 'They played 7.Bxg8. Their chance went from 97% to 38%.',
+    turn: { mine: false, from: 97, to: 38 },
   });
   expect(verdictLine('Winning, then only drew.').head).toBe('Winning, then only drew');
-  expect(verdictLine('Level draw.')).toEqual({ head: 'Level draw', move: '' });
+  expect(verdictLine('Level draw.')).toEqual({ head: 'Level draw', text: '', turn: null });
 });
 
 test('each side keeps its last known clock', () => {

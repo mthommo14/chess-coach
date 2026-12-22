@@ -12,8 +12,6 @@ const ICONS = {
   back: 'M16 4L7 12L16 20V16L11.5 12L16 8Z',
   forward: 'M8 4L17 12L8 20V16L12.5 12L8 8Z',
   flip: 'M7 2L2 8H6V19H8.5V8H12ZM17 22L12 16H16V5H18.5V16H22Z',
-  close: 'M5 7L7 5L12 10L17 5L19 7L14 12L19 17L17 19L12 14L7 19L5 17L10 12Z',
-  check: 'M4 12L6.5 9.5L10 13L17.5 5.5L20 8L10 18Z',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -169,18 +167,6 @@ export function DockHead(props: { readonly title: string; readonly level?: 1 | 2
   return (
     <div className="dock-head">
       {props.level === 2 ? <h2>{props.title}</h2> : <h1 tabIndex={-1}>{props.title}</h1>}
-      <div className="row">{props.children}</div>
-    </div>
-  );
-}
-
-export function PageHead(props: { readonly title: string; readonly detail: ReactNode; readonly children?: ReactNode }) {
-  return (
-    <div className="page-head">
-      <div>
-        <h1 tabIndex={-1}>{props.title}</h1>
-        <p>{props.detail}</p>
-      </div>
       <div className="row">{props.children}</div>
     </div>
   );
