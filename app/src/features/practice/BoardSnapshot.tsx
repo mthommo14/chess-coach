@@ -10,16 +10,11 @@ import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
 import { Icon } from '@/ui/Icon';
 
+import { eventLabel } from './eventLabel';
+
 /** The picture's size; smaller on the narrowest phones so the caption keeps its room. */
 const SIZE = 104;
 const SMALL_SIZE = 88;
-
-/** What kind of thing the coach put on the board, in a few words. */
-export function eventLabel(event: BoardEvent): string {
-  if (event.kind === 'find_move') return 'Find the move';
-  if (event.kind === 'line') return `A line, ${event.moves.length} ${event.moves.length === 1 ? 'move' : 'moves'}`;
-  return 'A position';
-}
 
 /**
  * A small picture of what the coach put on the board, at that point in its reply. Tapping it puts
