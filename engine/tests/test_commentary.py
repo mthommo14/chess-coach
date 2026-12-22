@@ -62,7 +62,9 @@ def test_a_capture_counts_only_when_nothing_takes_back():
 def test_a_bad_move_says_what_it_allows_and_stops_the_review():
     r = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
     out = say(r, None, after(r, "dxe4 Kd2 Ke7"))
-    assert out["comment"].startswith("Lets them win material. Your win chance went from 75% to 25%.")
+    assert out["comment"].startswith(
+        "Lets them win a knight: the pawn on d5 guarded e4. Your win chance went from 75% to 25%."
+    )
     assert out["stop"] and [m["san"] for m in out["best_line"]] == ["Nxd5", "Kd7", "Kd2"]
     assert [m["san"] for m in out["reply_line"]] == ["dxe4", "Kd2", "Ke7"]
 
@@ -125,6 +127,7 @@ def test_a_mate_the_move_allowed_is_not_called_unavoidable():
     allowed = row(fen, "a5a6", -900, -(MATE_CP - 1), "", cls="Good")
     out = say(allowed, None, after(allowed, "Qf2#"))
     assert out["comment"] == "Allows mate in 1, starting with 1...Qf2#." and out["stop"]
+    assert out["mark"] == "allowed_mate"
     already = row(fen, "a5a6", -(MATE_CP - 1), -(MATE_CP - 1), "", cls="Excellent")
     assert say(already, None, after(already, "Qf2#"))["comment"] == "Mate in 1 was already on the board."
 
@@ -132,7 +135,7 @@ def test_a_mate_the_move_allowed_is_not_called_unavoidable():
 def test_a_missed_mate_in_one_is_said_even_when_the_game_is_still_won():
     r = row("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "a1a7", MATE_CP - 1, MATE_CP - 4, "Ra8#")
     out = say(r, None, after(r, "Kf8 Kd2"))
-    assert out["comment"] == "Misses mate in 1." and out["stop"]
+    assert out["comment"] == "Misses mate in 1." and out["stop"] and out["mark"] == "missed_mate"
 
 
 def test_a_fork_is_called_a_fork():
@@ -185,3 +188,41 @@ def test_the_best_move_is_not_told_of_a_faster_mate():
     fen = "7k/8/5K2/8/8/8/8/6Q1 w - - 0 1"
     r = row(fen, "f6f7", MATE_CP - 2, MATE_CP - 2, "Kf7 Kh7 Qg7#")
     assert say(r)["comment"] == "You have mate in 2."
+
+
+def test_a_pawn_that_only_comes_back_is_not_won():
+    # Black has just taken a pawn on d4. Taking back is a trade, so missing it is not "a way to win a pawn".
+    fen = "4k3/8/8/4p3/3P4/2P5/8/4K3 b - - 0 1"
+    took = row(fen, "e5d4", 0, 0, "exd4 cxd4", mine=False)
+    r = row(took_board(took), "e1d2", 0, -300, "cxd4 Kd7", ply=22)
+    text = say(r, took, after(r, "dxc3+ Kxc3"))["comment"]
+    assert "Misses a way to win" not in text and text.startswith("Your opponent took on d4")
+
+
+def took_board(r: dict) -> str:
+    board = chess.Board(r["fen_before"])
+    board.push_uci(r["uci"])
+    return board.fen()
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "said"),
+    [
+        ("3qk3/8/8/8/8/8/8/3QK3", "3qk3/8/8/8/8/8/8/4K3", "a queen"),
+        ("3rk3/8/8/8/8/8/8/3BK3", "3rk3/8/8/8/8/8/8/3BK3", "material"),
+        ("3bk3/8/8/8/8/8/P7/R3K3", "4k3/8/8/8/8/8/8/4K3", "a rook and a pawn for a bishop"),
+        ("4k3/8/8/8/8/8/PP6/4K3", "4k3/8/8/8/8/8/8/4K3", "two pawns"),
+        ("1n1qk3/8/8/8/8/8/P7/R2QK3", "4k3/8/8/8/8/8/8/3QK3", "material"),
+    ],
+)
+def test_what_was_won_is_said_in_pieces(start, end, said):
+    assert exchange.haul(chess.Board(f"{start} w - - 0 1"), chess.Board(f"{end} w - - 0 1"), chess.BLACK) == said
+
+
+def test_the_best_move_says_what_it_would_have_done():
+    r = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
+    assert commentary.best_comment([r, after(r, "dxe4 Kd2 Ke7")], 0) == "Wins a pawn."
+    quiet = row(HANGS, "e1d2", 100, 0, "Kf2 Kd7")
+    assert commentary.best_comment([quiet, after(quiet, "Kd7 Kd3")], 0) is None  # nothing particular to say
+    played = row(HANGS, "c3d5", 300, 300, "Nxd5 Kd7 Kd2")
+    assert commentary.best_comment([played], 0) is None

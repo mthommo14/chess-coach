@@ -24,6 +24,9 @@ def offered(board: chess.Board) -> int:
     return max((events._exchange_gain(board.copy(stack=False), s) for s in squares), default=0)
 
 
+COUNT = {2: "two", 3: "three", 4: "four"}
+
+
 @dataclass(frozen=True)
 class Swing:
     """What a side wins (or loses, below 0) over a line, in pawns."""
@@ -31,12 +34,13 @@ class Swing:
     first: int = 0  # at the first settled point
     last: int = 0  # at the last one
     ply: int = 0  # how many moves of the line it takes to reach `last`; 0 when nothing settled
+    end: int = 0  # where the line stops, settled or not
 
     @property
     def sure(self) -> int:
         """What holds from the first settled point to the last: the smaller of the two, 0 when they disagree."""
         if self.first > 0 and self.last > 0:
-            return min(self.first, self.last)
+            return max(0, min(self.first, self.last, self.end))
         if self.first < 0 and self.last < 0:
             return max(self.first, self.last)
         return 0
@@ -55,7 +59,38 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     if not points:
         return Swing()
     last = points[-1][1]
-    return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last))
+    return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
+
+
+def haul(start: chess.Board, end: chess.Board, color: chess.Color) -> str:
+    """What `color` won between two positions, as a player would say it: 'a knight', 'a rook for a bishop'."""
+    won: list[str] = []
+    paid: list[str] = []
+    for piece in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN):
+        net = sum(
+            (1 if side != color else -1) * (len(start.pieces(piece, side)) - len(end.pieces(piece, side)))
+            for side in chess.COLORS
+        )
+        if net:
+            name = chess.piece_name(piece)
+            text = f"a {name}" if abs(net) == 1 else f"{COUNT.get(abs(net), abs(net))} {name}s"
+            (won if net > 0 else paid).append(text)
+    if not won or len(won) > 2 or len(paid) > 1:
+        return "material"
+    return " and ".join(won) + (f" for {paid[0]}" if paid else "")
+
+
+def material(board: chess.Board) -> dict:
+    """What each side has, in words, and who has more. For a reader who must not count pieces for themselves."""
+
+    def side(color: chess.Color) -> str:
+        have = [(chess.piece_name(p), len(board.pieces(p, color)))
+                for p in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN)]  # fmt: skip
+        return ", ".join(f"{n} {name}{'s' if n > 1 else ''}" for name, n in have if n) or "only the king"
+
+    lead = balance(board, chess.WHITE)
+    ahead = f"{'White' if lead > 0 else 'Black'} is ahead by {abs(lead)} point{'s' if abs(lead) > 1 else ''}"
+    return {"White": side(chess.WHITE), "Black": side(chess.BLACK), "lead": ahead if lead else "level in points"}
 
 
 def forks(board: chess.Board, move: chess.Move) -> list[chess.PieceType]:

@@ -121,7 +121,10 @@ def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
     monkeypatch.setattr(play, "_win", lambda b, color: 70.0)
     compared = client.get(f"{path}/comparison").json()
     assert compared["win_now"] == 70.0 and compared["game"]["outcome"] == "lost"
-    assert client.post(f"{path}/take-back").json()["moves"] == []
+    # A second tab that still shows the start must not play into the newer position.
+    _error(client.post(f"{path}/moves", json={"move": "Nxd4", "seen": 0}), 409, "moved_on")
+    _error(client.post(f"{path}/take-back", json={"seen": 0}), 409, "moved_on")
+    assert client.post(f"{path}/take-back", json={"seen": len(after["moves"])}).json()["moves"] == []
     _error(client.post(f"{path}/take-back"), 400, "bad_request")
     _error(client.get("/api/practice-games/sim_x"), 404, "not_found")
 

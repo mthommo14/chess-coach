@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import chess
 
+from chess_coach import exchange
 from chess_coach.events import phase as phase_of
 from chess_coach.words import ideas, numbered
 
@@ -60,6 +61,19 @@ def readable_opening(tag: str | None) -> str | None:
     return tag.replace("_", " ") if tag else None
 
 
+def _winnings(before: str, line: list[str]) -> str:
+    """'wins a rook for a bishop', counted from before the opponent's lead-in, or 'wins' when the line stops too early
+    for the count to mean anything."""
+    start = chess.Board(before)
+    end = start.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    found = exchange.swing(start, line, not start.turn)
+    if not found.ply or found.last < 1 or found.last != found.end:
+        return "wins"
+    return f"wins {exchange.haul(start, end, not start.turn)}"
+
+
 def library_explanation(before: str, lead_uci: str, fen: str, solution: list[str], themes: list[str]) -> str:
     """'After 17...Bxf1, 18.Ne6 wins. The idea is a fork.' The app shows the rating and the full solution next to
     it, so neither is repeated here."""
@@ -72,9 +86,10 @@ def library_explanation(before: str, lead_uci: str, fen: str, solution: list[str
     elif "equality" in themes:
         verb = "saves the game"
     else:
-        verb = "wins"
+        verb = _winnings(before, [lead_uci, *solution])
     text = f"After {numbered(before, [lead_uci])}, {first} {verb}."
-    idea = ideas(themes)
+    # Most library puzzles carry these two tags, and neither says what to look for.
+    idea = ideas([t for t in themes if t not in ("defensiveMove", "quietMove")])
     return text + (f" The idea is {idea}." if idea else "")
 
 

@@ -31,7 +31,7 @@ Every non-2xx response has this body:
 { "error": { "code": "not_found", "message": "Puzzle set 42 does not exist." } }
 ```
 
-`code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `unavailable`, `internal`.
+`code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `moved_on`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
 
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
@@ -450,6 +450,7 @@ A `GameSummary` plus everything the review screen shows.
       "puzzles": [],
       "mark": "book",
       "comment": "A book move: King's Pawn Game.",
+      "best_comment": null,
       "best_line": [],
       "reply_line": [{ "uci": "c7c5", "san": "c5" }],
       "stop": false
@@ -470,7 +471,9 @@ A `GameSummary` plus everything the review screen shows.
   `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
   `puzzles` lists the ids of the player's own puzzles made from that move.
   `mark` is `book` while the game follows a named opening line, `brilliant` for a move within 2 points of Stockfish's best that leaves material to be taken while the game is open, and `null` otherwise.
+  It is `missed_mate` or `allowed_mate` when the move missed or allowed a mate but the label is a good one, because the game was already won or lost: the app shows that in place of the label, and counts the move under its label.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
+  `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
@@ -574,6 +577,7 @@ Returns `200`:
 }
 ```
 
+- `analysed_games`, `analysed_from` and `analysed_to` are about rapid games only, like the progress report.
 - `player.name` is what the coach calls the player, or `null` when no name is set.
 - `clusters` is a list of `Cluster`, largest `share_of_loss` first.
 - `suggestions` is 3 or 4 starter prompts for the empty chat screen, worded the way the player would ask, built from his most played opening and his clusters.
@@ -773,12 +777,15 @@ Returns the `PracticeGame`.
 
 ### POST /api/practice-games/{id}/moves
 
-Request: `{ "move": "c3d5" }`, in UCI or SAN.
+Request: `{ "move": "c3d5", "seen": 4 }`, with the move in UCI or SAN.
+`seen` is optional and is how many moves the player's board shows.
+When the game has a different number, nothing is played and the answer is `409` with `moved_on`: read the game again.
 Returns the `PracticeGame` after Stockfish's reply.
-A move that is not legal gets `400`, and `409` means the game changed while Stockfish was thinking.
+A move that is not legal gets `400`, and `409` with `conflict` means the game changed while Stockfish was thinking.
 
 ### POST /api/practice-games/{id}/take-back
 
+Request: nothing, or `{ "seen": 4 }`, which means the same as for a move.
 Undoes the player's last move and the reply to it, and returns the `PracticeGame`.
 
 ### GET /api/practice-games/{id}/comparison

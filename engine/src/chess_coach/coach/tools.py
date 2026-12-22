@@ -707,9 +707,9 @@ POSITION_SOURCE = {
 
 EXPLAIN = (
     "Why a move is good or bad. Stockfish's verdict on one move the player asks about, played or only thought of: its "
-    "label, their win chance before and after, the line that follows move by move with what each move takes, what is "
-    "won or lost along it, and the better move with its line. Name the position in exactly one way: fen, game_id with "
-    "ply, or puzzle_id, with `moves` for anything played after it."
+    "label, their win chance before and after, the line that follows move by move with what each move takes, what "
+    "each side has before and after it, how the line ends, and the better move with its line. Name the position in "
+    "exactly one way: fen, game_id with ply, or puzzle_id, with `moves` for anything played after it."
 )
 _EXPLAIN_ARGS = {k: POSITION_SOURCE[k] for k in ("fen", "game_id", "ply", "puzzle_id", "moves")} | {
     "move": {"type": "string", "description": "the move to explain, SAN or UCI, for the side to move there"},
@@ -817,15 +817,10 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "explain_move",
-        EXPLAIN + " It also plays the line out on the Practice board, unless show is false.",
-        {
-            "type": "object",
-            "properties": _EXPLAIN_ARGS
-            | {"show": {"type": "boolean", "description": "default true; false to check the move without showing it"}},
-            "required": ["move"],
-        },
+        EXPLAIN + " It also plays the line out on the Practice board.",
+        {"type": "object", "properties": _EXPLAIN_ARGS, "required": ["move"]},
         annotations=WRITES,
-        run=lambda args, session: explain.explain_move(args, session, show=args.get("show", True)),
+        run=lambda args, session: explain.explain_move(args, session, show=True),
         where="app",
     ),
     Spec(

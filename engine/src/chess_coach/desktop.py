@@ -46,6 +46,11 @@ class PracticeGameIn(Body):
 
 class PracticeMoveIn(Body):
     move: str = Field(min_length=2, max_length=10)
+    seen: int | None = Field(None, ge=0, le=2000)
+
+
+class TakeBackIn(Body):
+    seen: int | None = Field(None, ge=0, le=2000)
 
 
 class TryIn(Body):
@@ -123,6 +128,8 @@ def router() -> APIRouter:
         """Turn the modules' own refusals, which are written for the player, into the contract's errors."""
         try:
             return run(*args, **kwargs)
+        except play.PlayMovedOn as err:
+            raise ApiError(409, "moved_on", str(err)) from err
         except play.PlayConflict as err:
             raise ApiError(409, "conflict", str(err)) from err
         except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError) as err:
@@ -198,11 +205,11 @@ def router() -> APIRouter:
 
     @r.post("/practice-games/{sim_id}/moves")
     def practice_move(sim_id: str, body: PracticeMoveIn) -> dict:
-        return attempt(play.move, sim_id, body.move)
+        return attempt(play.move, sim_id, body.move, body.seen)
 
     @r.post("/practice-games/{sim_id}/take-back")
-    def practice_take_back(sim_id: str) -> dict:
-        return attempt(play.take_back, sim_id)
+    def practice_take_back(sim_id: str, body: TakeBackIn | None = None) -> dict:
+        return attempt(play.take_back, sim_id, body.seen if body else None)
 
     @r.get("/practice-games/{sim_id}/comparison")
     def practice_compare(sim_id: str) -> dict:

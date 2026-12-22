@@ -18,6 +18,7 @@ LEVELS = {1: (0, 1), 2: (0, 3), 3: (2, 5), 4: (5, 6), 5: (8, 8), 6: (12, 10), 7:
 DEFAULT_LEVEL = 3
 REPLY_SECONDS = 5.0  # a slow computer answers a little weaker rather than late
 SCORE_DEPTH = 18  # as deep as the game review, so the two can be compared
+SCORE_SECONDS = 8.0  # the player is waiting for it
 
 
 class PlayError(ValueError):
@@ -26,6 +27,10 @@ class PlayError(ValueError):
 
 class UnknownPracticeGameError(PlayError):
     """No practice game has that id."""
+
+
+class PlayMovedOn(PlayError):
+    """The player's board shows an older position than the game."""
 
 
 class PlayConflict(PlayError):
@@ -115,9 +120,16 @@ def _advance(sim: dict, b: chess.Board, played: list[chess.Move]) -> dict:
     return _view(updated, b, reply)
 
 
-def move(sim_id: str, text: str) -> dict:
-    """Play the player's move (SAN or UCI) and Stockfish's reply."""
+def _check_seen(sim: dict, seen: int | None) -> None:
+    """Refuse a move made on an older position, from a second tab or after an answer that never arrived."""
+    if seen is not None and seen != len(sim["moves"]):
+        raise PlayMovedOn("This game has moved on since your board was drawn. Load it again.")
+
+
+def move(sim_id: str, text: str, seen: int | None = None) -> dict:
+    """Play the player's move (SAN or UCI) and Stockfish's reply. `seen` is how many moves the player's board shows."""
     sim, b = _load(sim_id)
+    _check_seen(sim, seen)
     if sim["result"]:
         raise PlayError(f"This game is over: {sim['result']}.")
     try:
@@ -128,9 +140,10 @@ def move(sim_id: str, text: str) -> dict:
     return _advance(sim, b, [mine])
 
 
-def take_back(sim_id: str) -> dict:
+def take_back(sim_id: str, seen: int | None = None) -> dict:
     """Undo back to the player's previous turn."""
     sim, b = _load(sim_id)
+    _check_seen(sim, seen)
     moves = list(sim["moves"])
     mine = chess.WHITE if sim["color"] == "white" else chess.BLACK
     undone = False
@@ -157,7 +170,7 @@ def _win(b: chess.Board, color: str) -> float:
     if b.is_game_over():
         result = b.result()
         return 50.0 if result == "1/2-1/2" else 100.0 if (result == "1-0") == (pov == chess.WHITE) else 0.0
-    info = engine.analyse(b, chess.engine.Limit(depth=SCORE_DEPTH))
+    info = engine.analyse(b, chess.engine.Limit(depth=SCORE_DEPTH, time=SCORE_SECONDS))
     return round(win_pct(info["score"].pov(chess.WHITE).score(mate_score=MATE_CP)) if pov else
                  100 - win_pct(info["score"].pov(chess.WHITE).score(mate_score=MATE_CP)), 1)  # fmt: skip
 

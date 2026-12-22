@@ -124,7 +124,7 @@ def player() -> dict:
     with db.connect() as con:
         n, first, last = con.execute(
             "SELECT count(DISTINCT m.game_id), min(g.end_time), max(g.end_time) "
-            "FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id)"
+            "FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id) WHERE g.time_class = 'rapid'"
         ).fetchone()
     return {
         "username": username(),

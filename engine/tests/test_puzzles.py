@@ -391,3 +391,17 @@ def test_library_explanation_says_what_the_line_does_without_repeating_the_app()
     text = catalog.library_to_api(row)["explanation"]
     assert text == "After 17...Kd7, 18.Be6+ wins. The idea is a loose piece and an in-between move."
     assert "rated" not in text and "crushing" not in text
+
+
+def test_library_explanation_names_what_is_won():
+    # Black's king steps away from the rook, and White takes it for nothing.
+    start = "8/8/8/8/3r4/4k3/8/3RK3 b - - 0 1"
+    text = catalog.library_explanation(start, "e3e4", "8/8/8/8/3rk3/8/8/3RK3 w - - 1 2", ["d1d4", "e4d4"], [])
+    assert text == "After 1...Ke4, 2.Rxd4+ wins."  # an even trade in the end, so nothing is named
+    fen = "3r2k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1"
+    text = catalog.library_explanation(fen, "h7h6", "3r2k1/5pp1/7p/8/8/8/5PPP/3R2K1 w - - 0 2", ["d1d8"],
+                                       ["hangingPiece", "defensiveMove"])  # fmt: skip
+    assert text == "After 1...h6, 2.Rxd8+ wins. The idea is a loose piece."  # still a check, so not counted
+    fen = "3r2k1/5p2/6pp/8/8/8/5PPP/3R2K1 b - - 0 1"
+    after = "3r4/5pk1/6pp/8/8/8/5PPP/3R2K1 w - - 1 2"
+    assert catalog.library_explanation(fen, "g8g7", after, ["d1d8"], []) == "After 1...Kg7, 2.Rxd8 wins a rook."

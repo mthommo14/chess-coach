@@ -51,7 +51,7 @@ def _facts(b: chess.Board, ucis: list[str]) -> list[dict]:
         fact = []
         if b.is_capture(move):
             taken = chess.PAWN if b.is_en_passant(move) else b.piece_type_at(move.to_square)
-            fact.append(f"takes the {commentary.PIECES[taken]}")
+            fact.append(f"takes the {commentary.PIECES[taken]} on {chess.square_name(move.to_square)}")
         if move.promotion:
             fact.append(f"promotes to a {commentary.PIECES[move.promotion]}")
         name = words.numbered(b.fen(), [uci])
@@ -62,6 +62,20 @@ def _facts(b: chess.Board, ucis: list[str]) -> list[dict]:
             fact.append("check")
         out.append({"uci": uci, "move": name, "does": ", ".join(fact) or None})
     return out
+
+
+def _end(b: chess.Board, cp: int) -> str:
+    """How the line stops, so that nobody says it ends in a mate or a win that it never reaches. `cp` is White's."""
+    if b.is_checkmate():
+        return "checkmate"
+    if b.is_game_over():
+        return "a draw on the board"
+    text = f"the line stops here with {practice.side(b)} to move"
+    if b.is_check() or exchange.offered(b) > 0:
+        text += ", in the middle of a trade or a check, so the material may still change"
+    if abs(cp) >= MATE_FROM:
+        text += "; the mate comes later and is not in this line"
+    return text
 
 
 def _balance(points: int) -> str:
@@ -140,12 +154,17 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "eval_after": practice._score_text(sign * cp_after) if not after.is_game_over() else after.result(),
         "what_happens": words.numbered(start.fen(), played),
         "step_by_step": [{"move": f["move"], "does": f["does"]} for f in facts],
+        "material_before": exchange.material(start),
+        "material_at_the_end": exchange.material(line_boards[-1]),
         "over_the_line": f"{practice.side(start)} {_balance(exchange.swing(start, played, mover).last)}",
+        "how_it_ends": _end(line_boards[-1], sign * cp_after),
         "allows": idea,
         "best": None if move == best else {
             "move": words.numbered(start.fen(), [best.uci()]),
             "line": words.numbered(start.fen(), best_line),
+            "step_by_step": [{"move": f["move"], "does": f["does"]} for f in _facts(start, best_line)],
             "over_the_line": f"{practice.side(start)} {_balance(exchange.swing(start, best_line, mover).last)}",
+            "how_it_ends": _end(best_boards[-1], sign * cp_before),
         },
         "summary": f"Checked {san}",
     }  # fmt: skip
