@@ -1,13 +1,13 @@
-import { Chess } from 'chess.js';
 import { useRef, useState } from 'react';
 
 import { api } from '@/api/client';
-import type { LessonSummary } from '@/api/types';
+import type { Color, LessonSummary } from '@/api/types';
 
 import { useAsk } from './ask';
 import { Catalog, Diagram } from './Catalog';
-import { firstSentences, plural, whenText } from './format';
+import { firstSentences, plural, tallyText, whenText } from './format';
 import { openingPosition } from './lessonModel';
+import { mostMet, others, type MetOpening, type Opening } from './openingBook';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
 import { Bits, Blank, Btn, Choice, Skeleton } from './ui';
@@ -15,31 +15,44 @@ import { Bits, Blank, Btn, Choice, Skeleton } from './ui';
 /** The end of a lesson's title that says whose opening it is. */
 const SIDE = / for (?:White|Black)$/;
 
+const SIDE_NAME = { white: 'White', black: 'Black' } as const;
 const SIDES = [
-  { value: 'White', label: 'As White' },
-  { value: 'Black', label: 'As Black' },
-] as const;
-const IDEAS = [
-  idea('Vienna Gambit', 'e4 e5 Nc3 Nf6 f4'),
-  idea('Scotch Game', 'e4 e5 Nf3 Nc6 d4'),
-  idea('Caro-Kann Defense', 'e4 c6 d4 d5'),
-  idea('London System', 'd4 d5 Nf3 Nf6 Bf4'),
-];
-
-function idea(name: string, moves: string) {
-  const board = new Chess();
-  const last = moves.split(' ').map((san) => board.move(san)).at(-1)!;
-  return { name, fen: board.fen(), lastMove: { from: last.from, to: last.to } };
-}
+  { value: 'white', label: 'As White' },
+  { value: 'black', label: 'As Black' },
+] as const satisfies readonly { value: Color; label: string }[];
+/** How many games the first row is counted over: as many as the API gives at once. */
+const GAMES = 100;
 
 export function OpeningsScreen() {
   const lessons = useResource('lessons', () => api.lessons());
+  const games = useResource('games:search', () => api.games({ limit: GAMES }));
   const [name, setName] = useState('');
+  const [side, setSide] = useState<Color>('white');
+  const met = mostMet(games.data?.games ?? []);
+  const taught = (lessons.data ?? []).map((lesson) => lesson.title.replace(SIDE, ''));
+  const choose = (one: Opening) => {
+    setName(one.name);
+    setSide(one.side);
+  };
+  const row = (openings: readonly (Opening | MetOpening)[]) => (
+    <div className="books">
+      {openings.map((one) => (
+        <button key={`${one.side} ${one.name}`} type="button" title={'games' in one ? tallyText(one.games) : undefined} aria-pressed={name === one.name && side === one.side} onClick={() => choose(one)}>
+          <Diagram fen={one.fen} lastMove={one.lastMove} orientation={one.side} />
+          <span>{one.name}</span>
+          <small>
+            As {SIDE_NAME[one.side]}
+            {'games' in one ? `: won ${one.games.filter((game) => game.outcome === 'won').length} of ${one.games.length}` : null}
+          </small>
+        </button>
+      ))}
+    </div>
+  );
   const list = lessons.data;
   // The newest lesson with a line still to drill, or the newest.
   const current = list?.find((lesson) => lesson.drilled_lines < lesson.line_count) ?? list?.[0];
   return (
-    <Catalog title="Openings" detail={list && list.length > 0 ? plural(list.length, 'lesson') : null} dockTitle="Learn an opening" dock={<LearnOne name={name} setName={setName} />}>
+    <Catalog title="Openings" detail={list && list.length > 0 ? plural(list.length, 'lesson') : null} dockTitle="Learn an opening" dock={<LearnOne name={name} setName={setName} side={side} setSide={setSide} />}>
       {lessons.error && !list ? (
         <Blank alert title="Couldn’t load your lessons" detail={lessons.error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload('lessons')}>Try again</Btn>} />
       ) : !list ? (
@@ -55,17 +68,31 @@ export function OpeningsScreen() {
       {list?.filter((lesson) => lesson !== current).map((lesson) => (
         <LessonRow key={lesson.id} lesson={lesson} />
       ))}
-      <section className="group">
-        <h3>Choose an opening</h3>
-        <div className="books">
-          {IDEAS.map((one) => (
-            <button key={one.name} type="button" aria-pressed={name === one.name} onClick={() => setName(one.name)}>
-              <Diagram fen={one.fen} lastMove={one.lastMove} />
-              <span>{one.name}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {games.data || games.error ? (
+        <>
+          {met.length > 0 ? (
+            <section className="group">
+              <div className="row">
+                <h3>The openings you meet most</h3>
+                <small>In your last {plural(games.data!.games.length, 'rapid game')}</small>
+              </div>
+              {row(met)}
+            </section>
+          ) : null}
+          <section className="group">
+            <h3>{met.length > 0 ? 'Or choose another' : 'Choose an opening'}</h3>
+            {row(others(met, taught))}
+          </section>
+        </>
+      ) : (
+        <section className="group" role="status" aria-label="Loading the openings">
+          <div className="books">
+            {[0, 1, 2, 3].map((one) => (
+              <Diagram key={one} />
+            ))}
+          </div>
+        </section>
+      )}
     </Catalog>
   );
 }
@@ -118,12 +145,12 @@ function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
   );
 }
 
-function LearnOne({ name, setName }: { readonly name: string; readonly setName: (name: string) => void }) {
+function LearnOne(props: { readonly name: string; readonly setName: (name: string) => void; readonly side: Color; readonly setSide: (side: Color) => void }) {
+  const { name, setName, side, setSide } = props;
   const { ask: askCoach } = useAsk();
   const field = useRef<HTMLInputElement>(null);
-  const [side, setSide] = useState<'White' | 'Black'>('White');
   const ask = () => {
-    askCoach(`Teach me the ${name.trim().replace(/^the /i, '')} as ${side}.`);
+    askCoach(`Teach me the ${name.trim().replace(/^the /i, '')} as ${SIDE_NAME[side]}.`);
   };
   return (
     <form

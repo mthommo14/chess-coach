@@ -2,6 +2,7 @@
 import { createContext, use, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import { Mark } from './Brand';
+import { useHandedOn } from './focus';
 import type { DeskLayout } from './geometry';
 import { GradeMark } from './GradeMark';
 import { Icon, type IconName } from './Icon';
@@ -289,19 +290,9 @@ export function Workspace(props: {
   );
 }
 
-/** Set while the heading that had the focus is replaced by the next one, as when a screen has loaded. */
-let handedOn = false;
-
 export function DockHead(props: { readonly title: string; readonly level?: 1 | 2; readonly children?: ReactNode }) {
   const title = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    const heading = title.current;
-    if (handedOn) heading?.focus({ preventScroll: true });
-    return () => {
-      handedOn = heading !== null && document.activeElement === heading;
-      queueMicrotask(() => (handedOn = false));
-    };
-  }, []);
+  useHandedOn(title, 'title');
   return (
     <header className="header">
       {props.level === 2 ? <h2>{props.title}</h2> : <h1 ref={title} tabIndex={-1}>{props.title}</h1>}

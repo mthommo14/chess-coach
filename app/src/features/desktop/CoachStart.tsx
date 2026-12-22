@@ -3,6 +3,7 @@ import type { GameReview } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
+import { focusComposer } from './focus';
 import { plural, plyName, scoreText } from './format';
 import { checkForGames, useGame, useGames } from './games';
 import { Icon } from './Icon';
@@ -241,7 +242,15 @@ function CarryOn() {
           <h3>Or ask</h3>
           {suggestions.map((suggestion) => (
             // These are about the player, not about the position that happens to be on the board.
-            <button key={suggestion} type="button" className="prompt" onClick={() => sendMessage(suggestion, false)}>
+            <button
+              key={suggestion}
+              type="button"
+              className="prompt"
+              onClick={() => {
+                focusComposer();
+                sendMessage(suggestion, false);
+              }}
+            >
               <Icon name="corner-up-right" />
               {suggestion}
             </button>

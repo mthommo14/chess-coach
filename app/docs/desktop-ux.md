@@ -394,12 +394,17 @@ Two tabs on the same set keep each other's results.
 Title “Openings”, with one lesson large: the newest with a line still to drill, or else the newest.
 Its diagram is the last position that all its lines share, with the move that reached it, and beside it are the title, two sentences of the introduction and “Start lesson” or “Continue lesson”.
 The list of lessons has no position in its answer, so only this one is fetched whole and the others are rows without a diagram.
-Under them, “Choose an opening” has four diagrams that fill in the name.
+Under them are two rows of four diagrams, and pressing one fills in the name and the side.
+“The openings you meet most” are counted by family and side from the last 100 rapid games, with “won 5 of 9” under each and the draws and losses in its tooltip.
+An opening met once is no habit, and Chess.com's catch-all names, such as “King's Pawn Opening”, are left out.
+“Or choose another” has four more that suit a club player, the ones without a lesson first.
+When the games do not fill the first row, “Choose an opening” has eight of these.
+Both rows fit without scrolling at 1440 by 900 and 1920 by 1080.
 “Learn an opening” in the dock asks “Which opening do you want to learn?”, with “As White” or “As Black” under the name.
 “Ask the coach” writes the question to the composer and sends nothing.
 
 A lesson has the usual board, with its title and the line above it.
-The dock shows the note for the move on the board, the line's moves in the columns of Review's list with a dot beside the ones that have a note, “About this opening” folded, and the other lines with how each drill went.
+The dock shows the note for the move on the board, the line's moves in the columns of Review's list with a dot beside the ones that have a note, “About this opening” folded behind the app's own chevron, and the other lines with how each drill went.
 A lesson opens on the line with the move the player has left out in two or more games.
 “Next note” steps to the next move with something to say, and “Play from memory” starts the drill.
 In a drill the dock counts the player's moves, says whose turn it is and has a quiet empty cell for every move of the line still to come, so the list keeps its height.
@@ -439,9 +444,9 @@ Title “Progress”, with the date of the last game counted.
 One line under the heading says what they rest on: “Early estimate from 9 games. Aim for 20.” below the number of games needed, and “From 24 games, the most costly first.” from there on.
 “Practise” makes a set of ten on that mistake and opens it.
 Order by share, show six and offer the rest.
-A band under the list has “Analyse {n} more” and about how long that takes.
+On the same line are “Analyse {n} more” and about how long that takes, so it is in sight at 1280 by 720; at 960 they go under it.
 It starts the shortest refresh that reaches the number needed, or adds as many again after that.
-While a refresh runs the band shows how far it has got, as on Games.
+While a refresh runs a band under the line shows how far it has got, as on Games.
 For no games show “No analysed games yet”, and for none with a mistake “No recurring mistakes”.
 Hold the rows while loading, keep the last answer on failure and show “Couldn’t update your progress.” with “Try again”.
 
@@ -475,9 +480,11 @@ Use “Changes apply until you close this tab.” if saving fails.
 ## Keyboard and screen readers
 
 The first stops of the Tab key are “Skip to board” and “Skip to panel”, or “Skip to the content” on a list page.
-A change of screen puts the focus on the new title, except where a question goes to the composer.
+A change of screen puts the focus on the new title, with the outline when a key did it, except where a question goes to the composer.
 When the control that had the focus is replaced, the focus goes to what took its place, to the board for a new position, or back to the row that was opened.
 A button that has nothing left to do, such as “Forward one move” at the last move, turns grey and keeps the focus.
+A question sent from a button and “New chat” put the focus in the composer.
+In the search the text box is the only stop, the arrow keys move through what was found and Escape closes it.
 The outline is 2 pixels in blue, and near-black with a white edge on the board.
 Lists of moves, the choices and the board's squares each take one stop, and the arrow keys move inside them.
 

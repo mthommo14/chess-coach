@@ -4,6 +4,7 @@ import type { PracticeState } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
 import { Diagram } from './Catalog';
+import { focusBoard } from './focus';
 import { Icon } from './Icon';
 import { Btn, IconBtn } from './ui';
 
@@ -12,6 +13,11 @@ function stepOn(state: PracticeState, event: BoardEvent): number | null {
   const { activity, moves, cursor } = state;
   if (activity.kind !== 'line' || activity.event.id !== event.id) return null;
   return moves.slice(0, cursor).every((move, index) => move.uci === event.moves[index]?.uci) ? cursor : null;
+}
+
+function putOnBoard(practice: ReturnType<typeof usePractice>, event: BoardEvent) {
+  focusBoard();
+  practice.openEvent(event);
 }
 
 /** What the coach put on the board, at that point in its answer: a line to click through, or a position. */
@@ -52,7 +58,7 @@ export function BoardCard({ event }: { readonly event: BoardEvent }) {
       <div className="between">
         <small>{at === null ? 'Not on the board now' : 'On the board'}</small>
         {at === null ? (
-          <Btn className="small" onClick={() => practice.openEvent(event)}>
+          <Btn className="small" onClick={() => putOnBoard(practice, event)}>
             Show it
           </Btn>
         ) : (
@@ -80,7 +86,7 @@ function Still({ event }: { readonly event: BoardEvent }) {
         {on ? (
           <small>On the board</small>
         ) : (
-          <Btn className="small" onClick={() => practice.openEvent(event)}>
+          <Btn className="small" onClick={() => putOnBoard(practice, event)}>
             Show it
           </Btn>
         )}

@@ -12,6 +12,7 @@ import { DeskBoard } from './DeskBoard';
 import { drillHint, drillMove, drillReply, drillShow, drillTurn, startDrill, type Drill } from './drill';
 import { focusBoard } from './focus';
 import { firstSentences, plural, plyName, unbroken } from './format';
+import { Icon } from './Icon';
 import { invalidate, reload, useResource } from './resource';
 import { firstNote, openingLine, startHere } from './lessonModel';
 import { START } from './reviewModel';
@@ -217,7 +218,10 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
               Ask the coach
             </Btn>
             <details>
-              <summary>About this opening</summary>
+              <summary>
+                <Icon name="chevron-right" />
+                About this opening
+              </summary>
               <p>{unbroken(lesson.intro)}</p>
               {lesson.your_record ? <Record lesson={lesson} /> : null}
             </details>

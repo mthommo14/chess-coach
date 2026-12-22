@@ -65,6 +65,8 @@ export function Palette({ onClose }: { readonly onClose: () => void }) {
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const to = { ArrowDown: on + 1, ArrowUp: on - 1 }[event.key];
+    // The text box is the only stop in here: the arrow keys move through the results.
+    if (event.key === 'Tab') return event.preventDefault();
     if (event.key === 'Enter') choose(rows[on]);
     else if (to !== undefined && rows.length > 0) {
       const next = (to + rows.length) % rows.length;

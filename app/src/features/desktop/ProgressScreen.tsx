@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
 import type { ProgressReport } from '@/api/types';
@@ -50,6 +50,7 @@ export function ProgressScreen() {
         <div role="status" aria-label="Loading your progress">
           <div className="intro">
             <h2>Recurring mistakes</h2>
+            <div className="coverage" />
           </div>
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="pattern">
@@ -63,29 +64,33 @@ export function ProgressScreen() {
   );
 }
 
-/** The way to more games than the page rests on. */
-function Coverage({ report }: { readonly report: ProgressReport }) {
+/** What the page rests on, said by `children`, and the way to more games. */
+function Coverage({ report, children }: { readonly report: ProgressReport; readonly children?: ReactNode }) {
   const { data } = useNewestGames();
   const [opened] = useState(Date.now);
   const refresh = useJobs().find((job) => job.kind === 'refresh');
   const [starting, setStarting] = useState(false);
   const { analysed_games: analysed, games_needed: needed } = report;
   const more = data && moreToAnalyse(data.games, analysed, needed, opened);
-  if (!refresh && !more) return null;
   const start = (days: number) => {
     setStarting(true);
     void refreshGames(days).then(() => setStarting(false));
   };
   return (
-    <div className="coverage">
-      {refresh ? (
-        <RefreshNote job={refresh} />
-      ) : (
-        <Notice action={<Btn look="outline" icon="crosshair" busy={starting} onClick={() => start(more!.days)}>{`Analyse ${more!.games} more`}</Btn>}>
-          <p>{`${plural(more!.games, 'more game')} ${more!.games === 1 ? 'takes' : 'take'} ${analysisTime(more!.games)}. You can carry on meanwhile.`}</p>
-        </Notice>
-      )}
-    </div>
+    <>
+      <div className="coverage">
+        {children}
+        {more && !refresh ? (
+          <div className="row">
+            <small>{analysisTime(more.games).replace(/^a/, 'A')}</small>
+            <Btn look="outline" icon="crosshair" busy={starting} tip="You can carry on meanwhile" onClick={() => start(more.days)}>
+              {`Analyse ${more.games} more`}
+            </Btn>
+          </div>
+        ) : null}
+      </div>
+      {refresh ? <RefreshNote job={refresh} /> : null}
+    </>
   );
 }
 
@@ -99,7 +104,9 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
     <>
       <div className="intro">
         <h2>Recurring mistakes</h2>
-        <p>{sample < report.games_needed ? `Early estimate from ${plural(sample, 'game')}. Aim for ${report.games_needed}.` : `From ${plural(sample, 'game')}, the most costly first.`}</p>
+        <Coverage report={report}>
+          <p>{sample < report.games_needed ? `Early estimate from ${plural(sample, 'game')}. Aim for ${report.games_needed}.` : `From ${plural(sample, 'game')}, the most costly first.`}</p>
+        </Coverage>
       </div>
       <small>Share of the winning chances you gave away</small>
       {mistakes.slice(0, all ? undefined : SHOWN).map((one) => (
@@ -120,7 +127,6 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
           {all ? 'Show fewer' : `Show all ${mistakes.length}`}
         </Btn>
       ) : null}
-      <Coverage report={report} />
     </>
   );
 }

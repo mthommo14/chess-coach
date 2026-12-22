@@ -105,8 +105,29 @@
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-.cc :where(h1, main, .dock):focus-visible {
+/* What scrolls inside an answer takes the focus too, and clips a ring outside it. */
+.cc :where(main, .chat div:not([role], [data-square])):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.cc .chat a:focus-visible {
+  border-radius: 3px;
+}
+/* Over what the dock holds, which has a ground of its own. */
+.cc .dock:focus-visible {
   outline: none;
+}
+.cc .dock:focus-visible::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border: 2px solid var(--blue);
+  pointer-events: none;
+}
+.cc :where(h1):focus-visible {
+  border-radius: 4px;
+  outline-offset: 4px;
 }
 .cc :where(:disabled, [aria-disabled='true']) {
   cursor: default;
@@ -207,8 +228,8 @@
 .cc .spinner {
   animation: cc-spin 1s linear infinite;
 }
-/* Anything that scrolls has a thin bar and no reserved gutter. */
-.cc :is(main, .page, .panel, .scroll, .moves, .note, .rail, .quote, .engine, .results, .desk-composer textarea) {
+/* Anything that scrolls has a thin bar in the app's own grey. */
+:where(.cc, .cc *) {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--rgb) / 0.22) transparent;
 }
@@ -944,6 +965,7 @@
 }
 
 .cc .dock {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1623,16 +1645,24 @@
   padding-inline: calc(var(--pad) - 12px) 12px;
 }
 
+/* One line where there is room for it, and as high before the button is there. */
 .cc .coverage {
-  margin: 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 32px;
+  margin-top: 6px;
 }
-.cc .coverage .notice {
-  min-height: 52px;
+.cc .catalog .coverage p {
+  margin: 0;
 }
-.cc .coverage p {
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 20px;
+.cc .intro .coverage + .notice {
+  margin-top: 8px;
+}
+.cc .empty + .coverage {
+  justify-content: center;
 }
 .cc .played-out {
   min-height: 72px;
@@ -1866,6 +1896,12 @@
   font-size: 18px !important;
   font-weight: 500 !important;
 }
+/* A board drawn in text is 33 characters wide, which fit in the narrowest dock at this size. */
+.cc .chat [data-testid='reply-code'] [dir='auto'] {
+  font-size: 13px !important;
+  line-height: 19px !important;
+  white-space: pre;
+}
 .cc .chat [data-testid='reply-table'] [dir='auto'] {
   font-size: 14px !important;
   line-height: 20px !important;
@@ -2054,9 +2090,27 @@
   margin: 18px 0;
 }
 .cc summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding-right: 6px;
   border-radius: 4px;
+  list-style: none;
   color: var(--second);
   cursor: pointer;
+}
+.cc summary::-webkit-details-marker {
+  display: none;
+}
+.cc summary .icon {
+  transition: transform var(--fast);
+}
+.cc details[open] summary .icon {
+  transform: rotate(90deg);
+}
+.cc summary:hover {
+  color: var(--ink);
 }
 .cc details p {
   margin-top: 8px;
@@ -2297,6 +2351,14 @@
   gap: 28px;
   padding-block: 32px;
 }
+/* Above the openings to choose from it gives way, so that both rows fit at 1440 by 900 and 1920 by 1080. */
+.cc .feature:has(~ .group) {
+  grid-template-columns: 34% 1fr;
+  padding-block: 24px;
+}
+.cc .group:has(> .books) {
+  padding-block: 16px;
+}
 .cc .feature h2 {
   margin: 10px 0 8px;
 }
@@ -2307,6 +2369,7 @@
 .cc .books {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  align-items: start;
   gap: 16px;
 }
 .cc .books button {
@@ -2316,9 +2379,19 @@
   outline: 2px solid var(--blue);
   outline-offset: 4px;
 }
+.cc .books button[aria-pressed='true']:focus-visible {
+  outline-width: 3px;
+}
 .cc .books span {
   display: block;
   padding-top: 8px;
+}
+.cc .books small {
+  display: block;
+  margin-top: 2px;
+}
+.cc .group > .row:has(h3) {
+  margin-bottom: 10px;
 }
 .cc .books button:hover span {
   text-decoration: underline;
@@ -2559,7 +2632,7 @@
     gap: 16px;
   }
   .cc .books {
-    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
   }
   .cc .catalog {
     padding-inline: 20px;

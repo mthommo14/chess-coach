@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
+import { useHandedOn } from './focus';
 import { barPercent, barText, graphY, plyName, scoreText, secondsText } from './format';
 import { gradeName, type Costly, type Grade } from './reviewModel';
 
@@ -27,6 +28,9 @@ export function EvalGraph(props: {
   const { moves, ply, onSeek } = props;
   const [hover, setHover] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  // The start of a game has a graph of its own, in another place.
+  const slider = useRef<HTMLDivElement>(null);
+  useHandedOn(slider, 'graph');
   const total = moves.length;
   const at = (n: number) => moves[n - 1] ?? null;
   const name = (n: number) => (at(n) ? plyName(n, at(n)!.san) : 'Start');
@@ -79,6 +83,7 @@ export function EvalGraph(props: {
           <path className="level" d="M0 50H100" />
         </svg>
         <div
+          ref={slider}
           className="plot-slider"
           role="slider"
           tabIndex={0}

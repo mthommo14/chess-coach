@@ -17,6 +17,7 @@ import { formatLine } from '@/features/puzzle/moveText';
 import { BoardCard } from './BoardCard';
 import { CoachStart, useStart, type Answer, type Question } from './CoachStart';
 import { DeskComposer } from './DeskComposer';
+import { focusBoard, focusComposer } from './focus';
 import { isIdea, type Idea } from './idea';
 import { material } from './material';
 import { Player } from './Player';
@@ -103,6 +104,7 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
           <Above
             player={shown ? <Side review={shown} mine={!upright} fen={fen} /> : null}
             onClear={() => {
+              focusBoard();
               practice.clear();
               setCleared(true);
             }}
@@ -134,6 +136,7 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
           disabled={running || items.length === 0}
           onClick={() => {
             chat.newChat();
+            focusComposer();
             setCleared(false);
           }}
         >
@@ -189,6 +192,7 @@ function useAnswer(idea: Idea | null, review: GameReview | null) {
     );
   };
   const again = () => {
+    focusBoard();
     setBest(false);
     dispatch({ type: 'reset' });
   };
@@ -203,9 +207,13 @@ function useAnswer(idea: Idea | null, review: GameReview | null) {
       check(uci);
     },
     onRetry: again,
-    onCheckAgain: () => answer && check(answer.uci),
+    onCheckAgain: () => {
+      focusBoard();
+      if (answer) check(answer.uci);
+    },
     onShowBest: () => {
       if (!bestUci) return;
+      focusBoard();
       setBest(true);
       dispatch({ type: 'reset' });
       move(bestUci);
@@ -329,6 +337,7 @@ function BoardNote() {
   const subject = practice.hydrated ? chatSubject(chat.items) : null;
   if (subject && !isOnBoard(state, subject)) {
     const putBack = () => {
+      focusBoard();
       if (subject.event) practice.openEvent(subject.event);
       else if (subject.puzzleId !== null && suspended?.puzzle?.puzzle.id === subject.puzzleId) practice.resumeSet();
       else practice.openPosition(subject.fen, subject.orientation, { label: subject.name });
@@ -350,7 +359,14 @@ function BoardNote() {
       notes.push(
         <div key="rest" className="between">
           <small>{`${left} more ${left === 1 ? 'move' : 'moves'} in this line`}</small>
-          <Btn className="small" icon="chevron-right" onClick={() => dispatch({ type: 'step', delta: 1 })}>
+          <Btn
+            className="small"
+            icon="chevron-right"
+            onClick={() => {
+              focusBoard();
+              dispatch({ type: 'step', delta: 1 });
+            }}
+          >
             Step on
           </Btn>
         </div>,
@@ -366,7 +382,14 @@ function BoardNote() {
         <div key="find" className="between">
           <b className={last.correct ? 'grade-name best' : 'grade-name blunder'}>{last.correct ? `${move} is right.` : `${move} is not it.`}</b>
           {findSolved(state) ? null : (
-            <Btn className="small" icon="rotate-ccw" onClick={() => dispatch({ type: 'reset' })}>
+            <Btn
+              className="small"
+              icon="rotate-ccw"
+              onClick={() => {
+                focusBoard();
+                dispatch({ type: 'reset' });
+              }}
+            >
               Try again
             </Btn>
           )}
