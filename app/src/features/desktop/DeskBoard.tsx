@@ -47,7 +47,7 @@ export interface DeskBoardProps {
   /** A move shown to try out only: pieces select, and nothing is played. */
   readonly onTry?: () => void;
   readonly hintSquare?: string | null;
-  readonly arrows?: readonly BoardArrow[];
+  readonly arrows?: readonly (BoardArrow & { readonly faded?: boolean })[];
   readonly highlights?: readonly string[];
   /** Shakes the board each time this grows. */
   readonly shakeKey?: number;
@@ -294,7 +294,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const byHand = dropped !== null && dropped.fen === shown.from && shown.pieces.some((piece) => piece.square === dropped.to && shown.moved.has(piece.id));
   const last = look.highlights ? props.lastMove : null;
   const focusable = focus ?? cellToSquare(0, 7, orientation)!;
-  const arrows = [...(props.arrows ?? []), ...mine.arrows];
+  const arrows: (BoardArrow & { readonly faded?: boolean })[] = [...(props.arrows ?? []), ...mine.arrows];
   const glyph = Math.round(cell * 0.94);
   const inset = (cell - glyph) / 2;
 
@@ -368,7 +368,7 @@ export function DeskBoard(props: DeskBoardProps) {
             if (!shape) return null;
             const colour = TONES[arrow.tone];
             return (
-              <g key={`${arrow.from}${arrow.to}${arrow.tone}`}>
+              <g key={`${arrow.from}${arrow.to}${arrow.tone}`} opacity={arrow.faded ? 0.35 : undefined}>
                 <g stroke="#fff" fill="none" strokeLinejoin="round" strokeLinecap="round">
                   <path d={shape.shaft} strokeWidth={ARROW_WIDTH + 2 / cell} />
                   <path d={shape.head} strokeWidth={2 / cell} />

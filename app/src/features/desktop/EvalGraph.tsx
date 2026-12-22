@@ -37,14 +37,13 @@ export function EvalGraph(props: {
   };
 
   const dot = cpAt(ply);
-  const read = hover ?? ply;
   return (
     <div>
       <div className="between small graph-head">
         <span>Evaluation · White</span>
-        <b className={hover === null ? 'ink' : 'graph-hover'}>
-          {positionName(review, read)}
-          {cpAt(read) === null ? '' : ` · ${scoreText(cpAt(read))}`}
+        <b className="ink">
+          {positionName(review, ply)}
+          {dot === null ? '' : ` · ${scoreText(dot)}`}
         </b>
       </div>
       <div
@@ -83,7 +82,15 @@ export function EvalGraph(props: {
             style={{ left: `${(100 * moment.ply) / total}%`, top: y(cpAt(moment.ply) ?? 0) }}
           />
         ))}
-        {hover !== null && hover !== ply ? <span className="graph-guide" style={{ left: `${(100 * hover) / total}%` }} /> : null}
+        {hover !== null && hover !== ply ? (
+          <span className="graph-guide" style={{ left: `${(100 * hover) / total}%` }}>
+            {/* Slides along with the guide and never past the graph's ends. */}
+            <b style={{ transform: `translateX(${(-100 * hover) / total}%)` }}>
+              {positionName(review, hover)}
+              {cpAt(hover) === null ? '' : ` ${scoreText(cpAt(hover))}`}
+            </b>
+          </span>
+        ) : null}
         <span className="graph-pin" style={{ left: `${(100 * ply) / total}%` }}>
           {dot === null ? null : <i style={{ top: y(dot) }} />}
         </span>

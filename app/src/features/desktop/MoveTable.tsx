@@ -6,6 +6,8 @@ export function MoveTable(props: {
   readonly start: string;
   readonly sans: readonly string[];
   readonly shown?: number;
+  /** Moves to mark, by their place in the line. */
+  readonly marked?: ReadonlySet<number>;
   readonly onPick?: (index: number) => void;
 }) {
   const { sans, shown, onPick } = props;
@@ -19,7 +21,7 @@ export function MoveTable(props: {
   const cell = (index: number) => {
     const san = sans[index];
     if (san === undefined) return <span />;
-    if (!onPick) return <b className="move-cell" data-last={index === sans.length - 1 || undefined}>{san}</b>;
+    if (!onPick) return <b className={`move-cell${props.marked?.has(index) ? ' move-marked' : ''}`} data-last={index === sans.length - 1 || undefined}>{san}</b>;
     return (
       <button type="button" aria-current={shown === index + 1 ? 'step' : undefined} onClick={() => onPick(index + 1)}>
         <b>{san}</b>

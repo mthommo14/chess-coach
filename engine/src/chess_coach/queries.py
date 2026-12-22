@@ -199,7 +199,7 @@ def suggestions(cl: list[dict], openings: list[dict]) -> list[str]:
         out.append("Why do I go wrong in the opening?")
     else:
         out.append("What should I work on this week?")
-    out.append("How did my last 20 games go?")
+    out.append("How have my recent games gone?")
     return out[:4]
 
 

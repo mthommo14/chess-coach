@@ -220,14 +220,14 @@ function Play(props: PlayProps) {
           {props.game ? 'Back to review' : 'Back to the coach'}
         </Btn>
       </DockHead>
-      <div className="dock-body pad stack">
+      <div className={`dock-body pad stack${!played && !busy && !failed ? ' mid' : ''}`}>
         <p className="small">{props.about}</p>
         {!played && !busy && !failed ? (
           <>
             <div>
               <h2>Play as {props.color === 'white' ? 'White' : 'Black'}</h2>
               <p className="muted">
-                {props.inGame ? `In the game you went ${props.inGame.move}. Try something else, or prove it was right.` : 'Stockfish plays the other side. There is no clock.'}
+                {props.inGame ? `In the game you played ${props.inGame.move}. Try it again, or go another way.` : 'Stockfish plays the other side. There is no clock.'}
               </p>
             </div>
             <div className="field">

@@ -124,6 +124,19 @@ export function splitVerdict(verdict: string): { readonly head: string; readonly
   return { head: verdict.slice(0, at), rest: verdict.slice(at + 2) };
 }
 
+/** The verdict for a table: a short headline and the move that decided it, "42...Qe4 · Your chances 100% → 2%". */
+export function verdictLine(verdict: string): { readonly head: string; readonly move: string } {
+  const { head, rest } = splitVerdict(verdict);
+  const then = head.split(', then ');
+  // "In trouble from the opening, then missed one way back": the last part is what decided it.
+  const last = then[1]?.startsWith('missed') ? then[1] : head;
+  const found = /played (\S+): (your|their) win chance went from (\d+)% to (\d+)%/.exec(rest);
+  return {
+    head: last.charAt(0).toUpperCase() + last.slice(1),
+    move: found ? `${found[1]} · ${found[2] === 'your' ? 'Your' : 'Their'} chances ${found[3]}% → ${found[4]}%` : rest,
+  };
+}
+
 export const LABEL_TONE: Record<MoveLabel, 'good' | 'muted' | 'warn' | 'bad'> = {
   Best: 'good',
   Excellent: 'good',

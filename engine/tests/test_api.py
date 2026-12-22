@@ -75,7 +75,7 @@ def test_profile(client):
         "10 puzzles on my biggest weakness",
         "10 puzzles from my King's Pawn games",
         "Why do I keep losing endgames?",  # cluster 2's top feature is the endgame
-        "How did my last 20 games go?",
+        "How have my recent games gone?",
     ]
 
 

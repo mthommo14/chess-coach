@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '@/api/client';
 import type { GameOutcome, GamesPage, GameSummary, Job } from '@/api/types';
 
-import { howText, OUTCOME, plural, splitVerdict, timeControlText, whenText } from './format';
+import { howText, OUTCOME, plural, timeControlText, verdictLine, whenText } from './format';
 import { isGoing, startJob, useJobs } from './jobs';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
@@ -86,7 +86,7 @@ export function GamesScreen() {
             <colgroup>
               <col style={{ width: '19%' }} />
               <col style={{ width: '12%' }} />
-              <col style={{ width: '21%' }} />
+              <col style={{ width: '25%' }} />
               <col />
               <col style={{ width: '9%' }} />
               <col style={{ width: 128 }} />
@@ -179,8 +179,9 @@ function GameRows(props: { readonly filter: Filter; readonly page: number; reado
 
 function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job | null }) {
   const going = job !== null && isGoing(job);
+  const queued = job?.status === 'queued';
   const open = () => navigate({ view: 'review', game: game.id });
-  const verdict = game.verdict ? splitVerdict(game.verdict) : null;
+  const verdict = game.verdict ? verdictLine(game.verdict) : null;
   return (
     <tr
       className={game.analysed ? 'row-open' : ''}
@@ -200,7 +201,7 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
         <small className="clip">{howText(game.how)}</small>
       </td>
       <td>
-        <span className="clip" title={game.opening ?? undefined}>
+        <span className="clamp-2" title={game.opening ?? undefined}>
           {game.opening ?? 'Unknown opening'}
         </span>
         <small>
@@ -212,9 +213,7 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
         {verdict ? (
           <>
             <span className="verdict">{verdict.head}</span>
-            <small className="clamp-2" title={verdict.rest}>
-              {verdict.rest}
-            </small>
+            {verdict.move ? <small>{verdict.move}</small> : null}
           </>
         ) : job ? (
           <JobLine job={job} />
@@ -234,11 +233,13 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
         ) : (
           <Btn
             look="outline"
-            busy={going}
+            busy={going && !queued}
+            disabled={going}
+            icon={queued ? 'clock' : undefined}
             onClick={() => void startJob({ kind: 'game', game: game.id }, game.opponent)}
             aria-label={`Analyse the game against ${game.opponent}`}
           >
-            {going ? 'Analysing' : job ? 'Try again' : 'Analyse'}
+            {queued ? 'Queued' : going ? 'Analysing' : job ? 'Try again' : 'Analyse'}
           </Btn>
         )}
       </td>
@@ -250,8 +251,8 @@ function JobLine({ job }: { readonly job: Job }) {
   if (job.status === 'failed') return <span className="bad clamp-2">{job.error ?? 'Analysis failed'}</span>;
   return (
     <div className="job" role="status">
-      <span>{job.status === 'queued' ? 'Queued' : (job.step ?? 'Analysing…')}</span>
-      {job.total > 0 ? <Meter value={job.done} of={job.total} label="Progress" /> : <div className="meter meter-busy" />}
+      <span>{job.status === 'queued' ? 'Waiting for the game before it' : (job.step ?? 'Analysing…')}</span>
+      {job.total > 0 ? <Meter value={job.done} of={job.total} label="Progress" /> : job.status === 'queued' ? null : <div className="meter meter-busy" />}
     </div>
   );
 }

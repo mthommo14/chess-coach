@@ -1,4 +1,4 @@
-import { barPercent, clocksAt, clockText, graphY, plyName, resultText, scoreText, splitVerdict, timeControlText, whenText } from './format';
+import { barPercent, clocksAt, clockText, graphY, plyName, resultText, scoreText, splitVerdict, timeControlText, verdictLine, whenText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -49,6 +49,19 @@ test('moves, results and verdicts', () => {
     rest: 'The turn came when you played 7.Bxg8: 97% to 38%.',
   });
   expect(splitVerdict('Level draw.')).toEqual({ head: 'Level draw', rest: '' });
+});
+
+test('a verdict for the table is a headline and the deciding move', () => {
+  expect(verdictLine('In trouble from the opening, then missed one way back. The turn came when you played 42...Qe4: your win chance went from 100% to 2%.')).toEqual({
+    head: 'Missed one way back',
+    move: '42...Qe4 · Your chances 100% → 2%',
+  });
+  expect(verdictLine('Winning, then lost it. The turn came when they played 7.Bxg8: their win chance went from 97% to 38%.')).toEqual({
+    head: 'Winning, then lost it',
+    move: '7.Bxg8 · Their chances 97% → 38%',
+  });
+  expect(verdictLine('Winning, then only drew.').head).toBe('Winning, then only drew');
+  expect(verdictLine('Level draw.')).toEqual({ head: 'Level draw', move: '' });
 });
 
 test('each side keeps its last known clock', () => {

@@ -1,6 +1,7 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { START_FEN } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,8 +15,9 @@ import { useChat } from './ChatProvider';
 /** The empty chat: the profile's suggestions as chips, or a clear unreachable state. */
 export function ChatEmptyState() {
   const { colors } = useTheme();
-  const { connection, profile, refreshConnection } = useChat();
-  const { sendMessage } = usePractice();
+  const { height } = useWindowDimensions();
+  const { connection, profile, refreshConnection, draft } = useChat();
+  const { sendMessage, state: board } = usePractice();
 
   if (connection === 'checking' && !profile) {
     return (
@@ -37,7 +39,18 @@ export function ChatEmptyState() {
     );
   }
 
-  const suggestions = profile?.suggestions ?? [];
+  // Sent here from another screen with a position and a question about it: that is what to talk about.
+  if (draft.trim() && board.activity.kind === 'free' && board.start !== START_FEN) {
+    const side = board.start.split(' ')[1] === 'b' ? 'Black' : 'White';
+    return (
+      <View style={styles.center} testID="chat-asking">
+        <EmptyState title="Ask about this position" detail={`${side} to move. Your question is ready below.`} />
+      </View>
+    );
+  }
+
+  // The smallest phones have room for three without pushing the title under the header.
+  const suggestions = (profile?.suggestions ?? []).slice(0, height < 640 ? 3 : undefined);
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.center} testID="chat-empty">
       <EmptyState

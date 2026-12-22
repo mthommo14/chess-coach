@@ -103,9 +103,9 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
             </Btn>
           </div>
           <div className="mistake-bar">
-            <Meter value={one.share_of_loss} of={1} label="Share of what your mistakes cost" />
+            <Meter value={one.share_of_loss} of={1} label="Share of the winning chances you gave away" />
             <small>
-              {Math.round(one.share_of_loss * 100)}% of what your mistakes cost · {plural(one.count, 'time')}, in {one.games} of {sample} games
+              {Math.round(one.share_of_loss * 100)}% of the winning chances you gave away · {plural(one.count, 'time')}, in {one.games} of {sample} games
             </small>
           </div>
         </div>
@@ -126,7 +126,7 @@ function Trend({ report }: { readonly report: ProgressReport }) {
   return (
     <section className="ruled">
       <h2>Is it changing?</h2>
-      <p className="muted">Games with: {trend.title.toLowerCase()}</p>
+      <p className="muted">Games where you {trend.title.charAt(0).toLowerCase() + trend.title.slice(1)}</p>
       {recent === null ? (
         <>
           <p className="big">Not enough games yet</p>

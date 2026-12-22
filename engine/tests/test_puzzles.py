@@ -290,7 +290,7 @@ def test_refute_mine_explanation_names_the_blunder_with_move_numbers():
     res = {"ok": True, "cp": 250, "line": ["c6d4"], "continuation": []}
     text = puzzles.explain("refute_mine", fen=c.fen, lead_fen=c.fen_before_lead_in, lead_uci=c.lead_in,
                            event=c.event, res=res, themes=[])  # fmt: skip
-    assert text == "Your 4.Qf3 was a blunder. Black wins with 4...Nd4 (-2.5 for you). Better was 4.Qxf7#."
+    assert text == "Your 4.Qf3 was a blunder. Black wins with 4...Nd4 (-2.5 for White). Better was 4.Qxf7#."
 
 
 def test_safe_move_explanation_by_how_the_game_stood():

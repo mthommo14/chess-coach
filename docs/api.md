@@ -556,7 +556,7 @@ Returns `200`:
     "10 puzzles on my biggest weakness",
     "10 puzzles from my Caro-Kann games",
     "Why do I keep losing endgames?",
-    "How did my last 20 games go?"
+    "How have my recent games gone?"
   ]
 }
 ```

@@ -29,6 +29,6 @@ test('a wrong move stays off the board, counts, and the second one brings the an
   drill = drillMove(drill, 'g1f3');
   expect(drillHint(drill)).toEqual({ from: 'e2', to: 'e4' });
   drill = drillMove(drill, 'e2e4');
-  expect(drill).toMatchObject({ at: 1, mistakes: 2, tries: 0, wrong: null });
+  expect(drill).toMatchObject({ at: 1, mistakes: 2, tries: 0, wrong: null, slips: { 0: 'd2d4' } });
   expect(drillHint(drill)).toBeNull();
 });

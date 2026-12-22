@@ -1,0 +1,164 @@
+"""The opening book, the player's opening moves and the lessons built from them, with a tiny book and a fake engine."""
+
+import chess
+import chess.engine
+import pytest
+
+from chess_coach import lessons, openings
+from chess_coach.openings import Book, GameIndex, Opening, game_rows, key, parse_pgn_moves
+
+LINES = [
+    ("C25", "Vienna Game", "1. e4 e5 2. Nc3"),
+    ("C29", "Vienna Game: Vienna Gambit", "1. e4 e5 2. Nc3 Nf6 3. f4"),
+    ("C29", "Vienna Game: Vienna Gambit, Main Line", "1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5 Nxe4 5. Nf3"),
+    ("C29", "Vienna Game: Vienna Gambit, Accepted", "1. e4 e5 2. Nc3 Nf6 3. f4 exf4"),
+    ("C42", "Petrov's Defense", "1. e4 e5 2. Nf3 Nf6"),
+]
+
+
+def opening(eco: str, name: str, pgn: str) -> Opening:
+    ucis, sans = parse_pgn_moves(pgn)
+    return Opening(eco, name, tuple(ucis), tuple(sans))
+
+
+@pytest.fixture
+def book() -> Book:
+    return Book([opening(*line) for line in LINES])
+
+
+class FakeEngine:
+    """Every position is worth 30 centipawns to White, except those listed; the best move is the first by name."""
+
+    def __init__(self, scores: dict[str, int] | None = None):
+        self.scores = scores or {}
+        self.calls = 0
+
+    def __call__(self, board, limit, multipv=None, game=None):
+        self.calls += 1
+        moves = sorted(board.legal_moves, key=lambda m: m.uci())
+        score = chess.engine.PovScore(chess.engine.Cp(self.scores.get(key(board), 30)), chess.WHITE)
+        infos = [{"score": score, "pv": [m]} for m in moves[: multipv or 1]]
+        return infos if multipv else infos[0]
+
+
+def draft(book: Book, index: GameIndex | None = None, engine: FakeEngine | None = None, side: str = "white") -> dict:
+    evaluator = lessons.Evaluator(engine or FakeEngine())
+    return lessons.Drafter(book, index, evaluator, book.by_name("Vienna Game: Vienna Gambit"), side).draft()
+
+
+def index_of(*games: tuple[str, str]) -> GameIndex:
+    """An index of games given as (id, PGN moves), all as White and lost."""
+    from datetime import UTC, datetime
+
+    end = datetime(2026, 11, 2, tzinfo=UTC)
+    index = GameIndex("white", {g: {"outcome": "L", "end_time": end, "time_class": "rapid"} for g, _ in games},
+                      {openings.START_KEY: {g for g, _ in games}}, {}, {})  # fmt: skip
+    for game_id, pgn in games:
+        for row in game_rows(game_id, pgn, "white"):
+            index.reached.setdefault(row["key_after"], set()).add(game_id)
+            index.played.setdefault(row["key_before"], {}).setdefault(row["uci"], set()).add(game_id)
+            index.sequences.setdefault(game_id, []).append((row["key_before"], row["uci"], row["mine"]))
+    return index
+
+
+# ---------- the book ----------
+
+
+def test_search_matches_words_then_aliases_then_close_names(book):
+    found, exact = book.search("vienna gambit")
+    assert exact and found[0].name == "Vienna Game: Vienna Gambit"
+    found, exact = book.search("Petroff")
+    assert exact and [o.name for o in found] == ["Petrov's Defense"]
+    found, exact = book.search("Viena Game")
+    assert not exact and found[0].name == "Vienna Game"
+
+
+def test_deepest_name_follows_the_moves_played(book):
+    moves, _ = parse_pgn_moves("1. e4 e5 2. Nc3 Nf6 3. f4 d6")
+    assert book.deepest_name(moves).name == "Vienna Game: Vienna Gambit"
+    assert book.deepest_name(["a2a3"]) is None
+
+
+def test_library_tags_use_the_first_variation():
+    variations, families = openings.library_tags("Vienna Game: Vienna Gambit, Main Line")
+    assert (variations, families) == (["Vienna_Game_Vienna_Gambit"], ["Vienna_Game"])
+
+
+def test_game_rows_skip_comments_variations_and_set_positions():
+    rows = game_rows("g1", "1. e4 {[%clk 0:09:58]} (1. d4 d5) 1... e5 $1 2. Nf3 1-0", "black")
+    assert [(r["san"], r["mine"]) for r in rows] == [("e4", False), ("e5", True), ("Nf3", False)]
+    assert game_rows("g2", '[SetUp "1"]\n\n1. e4', "white") == []
+
+
+# ---------- the draft ----------
+
+
+def test_draft_is_valid_and_the_same_every_time(book, data_dir):
+    found = draft(book)
+    assert lessons.problems(found, book) == []
+    assert found == draft(book)
+    main = found["lines"][0]
+    assert [m["san"] for m in main["moves"][:9]] == ["e4", "e5", "Nc3", "Nf6", "f4", "d5", "fxe5", "Nxe4", "Nf3"]
+    assert {m["source"] for m in main["moves"][:9]} == {"book"}
+    assert main["moves"][9]["source"] == "engine"
+    assert "If they take with 3...exf4, Accepted" in [line["name"] for line in found["lines"]]
+
+
+def test_evaluations_are_kept_on_disk(book, data_dir):
+    draft(book)
+    again = FakeEngine()
+    lessons.Evaluator(again).eval(chess.Board())
+    first = again.calls
+    lessons.Evaluator(again).eval(chess.Board())
+    assert again.calls == first
+
+
+def test_a_losing_book_move_is_not_taught(book, data_dir):
+    board = chess.Board()
+    for uci in parse_pgn_moves("1. e4 e5 2. Nc3 Nf6 3. f4 d5 4. fxe5")[0]:
+        board.push_uci(uci)
+    found = draft(book, engine=FakeEngine({key(board): -300}))
+    fourth = found["lines"][0]["moves"][6]
+    assert fourth["san"] != "fxe5" and fourth["source"] == "engine"
+
+
+def test_replies_the_player_meets_get_a_line_and_leaving_is_counted(book, data_dir):
+    met = "1. e4 e5 2. Nc3 Nf6 3. f4 d6 4. Nf3 Nc6"
+    index = index_of(("g1", met), ("g2", met), ("g3", "1. d4 d5"))
+    found = draft(book, index)
+    assert lessons.problems(found, book) == []
+    line = next(line for line in found["lines"] if line["name"].startswith("If they play 3...d6"))
+    assert line["moves"][5]["source"] == "games" and line["moves"][5]["popularity"] == 1.0
+    record = found["your_record"]
+    assert (record["games"], record["losses"]) == (2, 2)
+
+
+def test_an_opening_too_deep_or_unknown_is_refused(book, data_dir, monkeypatch):
+    monkeypatch.setattr(openings, "book", lambda: book)
+    with pytest.raises(lessons.LessonError, match="Closest: Vienna Game"):
+        lessons.find_opening("Viena Game")
+    deep = Opening("A00", "Deep", ("e2e4",) * lessons.MAX_PLIES, ("e4",) * lessons.MAX_PLIES)
+    with pytest.raises(lessons.LessonError, match="too deep"):
+        lessons.Drafter(book, None, lessons.Evaluator(FakeEngine()), deep, "white")
+
+
+# ---------- the coach's words ----------
+
+
+def test_a_note_may_only_name_moves_in_the_lines(book, data_dir):
+    lines = draft(book)["lines"]
+    assert lessons.unknown_mentions("After 3...d5 take with 4.fxe5, and Nxe4 is met by Nf3.", lines) == []
+    assert lessons.unknown_mentions("Black can try 3...Qh4+ or 4.d5.", lines) == ["3...Qh4", "4.d5"]
+    assert lessons.unknown_mentions("The pawn on e5 is strong.", lines) == []
+
+
+def test_apply_text_shares_a_note_between_lines_and_refuses_bad_ones(book, data_dir):
+    found = draft(book)
+    note = {"line_id": "l1", "ply": 5, "note": "This pawn hits the centre."}
+    lesson = lessons.apply_text(found, "Vienna Gambit", "White attacks early.", [note], {"l1": "The main line"})
+    assert all(line["moves"][4]["note"] == note["note"] for line in lesson["lines"])
+    assert lesson["lines"][0]["name"] == "The main line"
+    assert found["lines"][0]["moves"][4]["note"] is None
+    for bad in ({"line_id": "l9"}, {"ply": 99}, {"note": "One. Two. Three."}, {"note": "x" * 200}):
+        with pytest.raises(lessons.LessonError):
+            lessons.apply_text(found, "Vienna Gambit", "White attacks early.", [note | bad], {})

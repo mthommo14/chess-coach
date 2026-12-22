@@ -142,6 +142,15 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+.cc .clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.cc .flush {
+  margin-left: -6px;
+}
 .cc .sr-only {
   position: absolute;
   width: 1px;
@@ -526,6 +535,15 @@
   background: var(--wash);
   color: var(--accent);
 }
+.cc .chips.chips-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cc .chips-two .chip {
+  justify-content: center;
+  min-height: 36px;
+}
 .cc .chips {
   display: flex;
   flex-wrap: wrap;
@@ -875,6 +893,22 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
+.cc .mid {
+  /* Little to say: it sits together at the height of the board's middle, not strung out down the dock. */
+  justify-content: safe center;
+  gap: 24px;
+  padding-bottom: 84px;
+}
+.cc .mid > * {
+  width: 100%;
+  max-width: 400px;
+  margin-inline: auto;
+}
+.cc .mid-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
 .cc .dock-foot {
   flex: none;
   display: grid;
@@ -885,6 +919,23 @@
 }
 .cc-tight .dock-foot .btn {
   padding: 0 8px;
+}
+.cc-tight .dock-foot:not(.thirds) .btn:not(.full) .glyph {
+  display: none;
+}
+.cc-tight .line .clip {
+  padding: 6px 0;
+  white-space: normal;
+}
+/* Half a screen and a low window: the review scrolls as one, so nothing runs under the buttons. */
+.cc-tight.cc-short .review {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.cc-tight .graph-axis,
+.cc-tight .review-accuracy {
+  display: none;
 }
 .cc-short .dock-foot {
   padding: 10px 16px 12px;
@@ -919,6 +970,10 @@
   padding: 12px 18px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--card), var(--alt) 60%);
+}
+.cc .board-note .quiet-link {
+  color: var(--muted);
+  font-size: 13px;
 }
 .cc .board-note .btn-link {
   align-self: flex-start;
@@ -1231,7 +1286,8 @@
   pointer-events: none;
 }
 .cc .graph-theirs {
-  background: var(--ok);
+  background: var(--alt);
+  border: 2px solid var(--muted);
 }
 .cc .graph-guide {
   position: absolute;
@@ -1263,8 +1319,18 @@
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--card);
 }
-.cc .graph-hover {
-  color: var(--accent);
+.cc .graph-guide b {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
 }
 .cc .graph-head {
   margin-bottom: 7px;
@@ -1287,6 +1353,9 @@
 .cc .review-short {
   gap: 9px;
   padding: 12px 16px 0;
+}
+.cc .review-short .moment-chips .chip {
+  padding: 0 5px;
 }
 .cc .review > * {
   flex: none;
@@ -1342,13 +1411,21 @@
   background: var(--bad);
 }
 .cc .dot-theirs {
-  background: var(--ok);
+  background: none;
+  border: 2px solid var(--muted);
 }
 .cc .moment-text {
   min-height: 74px;
 }
 .cc .review-short .moment-text {
   min-height: 62px;
+}
+.cc h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--muted);
 }
 .cc .moment-row {
   display: flex;
@@ -1367,8 +1444,26 @@
   min-height: 32px;
   color: var(--ok);
 }
-.cc .best-line .clip {
+.cc .best-line b {
+  font-size: 16px;
+}
+.cc .best-rest {
   color: var(--ink);
+}
+.cc .best-rest span {
+  white-space: nowrap;
+}
+.cc .best-rest span::after {
+  content: ' ';
+  white-space: normal;
+}
+.cc .move-row .move-next b {
+  box-shadow: 0 2px 0 var(--bad);
+}
+.cc .move-marked {
+  border-radius: 7px;
+  background: var(--wash);
+  color: var(--accent);
 }
 .cc .moves-head {
   margin-bottom: -6px;
@@ -1593,6 +1688,7 @@
   flex: none;
 }
 .cc .dock-body .pips {
+  margin-top: -6px;
   padding: 0;
 }
 .cc .pip {
@@ -1607,6 +1703,9 @@
 }
 .cc .pip-helped {
   background: color-mix(in srgb, var(--ok), var(--card) 55%);
+}
+.cc .pip-slip {
+  background: var(--accent);
 }
 .cc .pip-failed {
   background: var(--bad);
@@ -1627,6 +1726,15 @@
   font-size: 21px;
   line-height: 27px;
   letter-spacing: -0.35px;
+}
+.cc .verdict-badge {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--alt);
 }
 .cc .side-badge {
   display: grid;
@@ -1766,6 +1874,12 @@
 .cc .token-on:hover {
   background: var(--wash);
   color: var(--accent);
+}
+.cc .slips li {
+  padding: 3px 0;
+}
+.cc .stack h2 + p {
+  margin-top: 3px;
 }
 .cc .move-note {
   display: flex;

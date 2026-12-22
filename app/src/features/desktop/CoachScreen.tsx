@@ -130,13 +130,22 @@ function Above() {
             <span className="clip muted">{activity.event.caption}</span>
           </>
         ) : (
-          <span className="clamp-2">{activity.event.caption}</span>
+          <>
+            <span className="clamp-2">{activity.event.caption}</span>
+            {activity.kind === 'line' && state.cursor > 0 ? <small>The line starts from {startName(activity.event.fen)}</small> : null}
+          </>
         )}
       </div>
       {activity.kind === 'find_move' ? null : playOn}
       <IconBtn icon="close" label="Clear the board" onClick={practice.clear} />
     </>
   );
+}
+
+/** "Move 50, Black to play" for the position a line starts from. */
+function startName(fen: string): string {
+  const [, turn, , , , number] = fen.split(' ');
+  return `move ${number ?? 1}, ${turn === 'b' ? 'Black' : 'White'} to play`;
 }
 
 /** What the board has to say, above the conversation: a line's note, a verdict on his answer, or the way back to a set. */
@@ -173,6 +182,7 @@ function BoardNote() {
       <Btn
         key="set"
         look="link"
+        className="quiet-link"
         iconEnd="right"
         onClick={() => {
           practice.resumeSet();

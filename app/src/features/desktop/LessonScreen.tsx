@@ -10,6 +10,7 @@ import { drillHint, drillMove, drillReply, drillTurn, startDrill, type Drill } f
 import { plural, plyName } from './format';
 import { MoveTable } from './MoveTable';
 import { invalidate, reload, useResource } from './resource';
+import { firstNote, startHere } from './lessonModel';
 import { START } from './reviewModel';
 import { navigate } from './route';
 import { Blank, Btn, DockHead, IconBtn, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
@@ -59,7 +60,8 @@ function lineFens(line: LessonLine): string[] {
 function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
   const at = useDesk();
   const practice = usePractice();
-  const [lineId, setLineId] = useState(lesson.lines[0]!.id);
+  const start = startHere(lesson);
+  const [lineId, setLineId] = useState((start?.line ?? lesson.lines[0]!).id);
   const [ply, setPly] = useState(0);
   const [drill, setDrill] = useState<Drill | null>(null);
   const [turned, setTurned] = useState(false);
@@ -103,6 +105,7 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
     posted.current = null;
     setDrill(startDrill(line));
   };
+  const note = firstNote(line, ply);
   const nextLine = lesson.lines[lesson.lines.indexOf(line) + 1] ?? null;
 
   return (
@@ -162,13 +165,14 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
       ) : (
         <>
           <div className="dock-body pad stack">
-            {ply === 0 ? <p>{lesson.intro}</p> : <MoveNote move={move!} ply={ply} />}
+            {ply === 0 ? <Intro lesson={lesson} line={line} /> : <MoveNote move={move!} ply={ply} />}
             <div className="field">
               <span className="field-label">Lines</span>
               <div className="lines">
                 {lesson.lines.map((one) => (
                   <button key={one.id} type="button" className={`line${one.id === line.id ? ' line-on' : ''}`} aria-pressed={one.id === line.id} onClick={() => choose(one)}>
                     <span className="grow clip">{one.name}</span>
+                    {one.id === start?.line.id && one.drills === 0 ? <Tag tone="warn">Start here</Tag> : null}
                     <small className={one.drills > 0 && one.last_mistakes === 0 ? 'good' : ''}>
                       {one.drills === 0 ? 'Not drilled' : one.last_mistakes === 0 ? 'Last time: no mistakes' : `Last time: ${plural(one.last_mistakes ?? 0, 'mistake')}`}
                     </small>
@@ -180,8 +184,13 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
             {ply === 0 && lesson.your_record ? <Record lesson={lesson} /> : null}
           </div>
           <div className="dock-foot">
-            <Btn look="primary" icon="play" className={lesson.puzzle_set_id ? '' : 'full'} onClick={begin}>
-              Play it from memory
+            {note === null ? null : (
+              <Btn look="primary" className="full" iconEnd="next" onClick={() => step(note)}>
+                {ply === 0 ? 'Step through the line' : 'Next note'}
+              </Btn>
+            )}
+            <Btn look={note === null ? 'primary' : 'fill'} icon="play" className={lesson.puzzle_set_id ? '' : 'full'} onClick={begin}>
+              Play from memory
             </Btn>
             {lesson.puzzle_set_id ? (
               <Btn
@@ -218,6 +227,33 @@ function useStepKeys(ply: number, on: boolean, step: (to: number) => void) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [on]);
+}
+
+/** What to learn first when the player's own games say so, then the coach's introduction, folded when it is long. */
+function Intro({ lesson, line }: { readonly lesson: Lesson; readonly line: LessonLine }) {
+  const [open, setOpen] = useState(false);
+  const start = startHere(lesson);
+  const long = lesson.intro.length > 180;
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      {start && start.line.id === line.id ? (
+        <div>
+          <h2>Learn {plyName(start.ply, start.move.san)}</h2>
+          <p>
+            {`You played ${plyName(start.ply, start.leave.move.san)} here in ${plural(start.leave.games, 'game')}.`} {start.move.note}
+          </p>
+        </div>
+      ) : null}
+      <div>
+        <p className={long && !open ? 'clamp-3' : ''}>{lesson.intro}</p>
+        {long ? (
+          <Btn look="link" className="flush" onClick={() => setOpen(!open)}>
+            {open ? 'Show less' : 'Read it all'}
+          </Btn>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 const SOURCE = { book: 'A book move', games: 'What you meet most often', engine: 'Stockfish’s choice' } as const;
@@ -293,6 +329,12 @@ function DrillPanel(props: {
   const done = line.moves.slice(0, drill.at).filter((move) => move.by === 'you').length;
   const last = drill.at > 0 ? line.moves.slice(0, drill.at).findLast((move) => move.by === 'you') : undefined;
   const over = turn === 'done';
+  const fens = lineFens(line);
+  const slips = Object.entries(drill.slips).map(([at, uci]) => ({ at: Number(at), san: playUci(fens[Number(at)]!, uci)?.san ?? uci }));
+  const marked = new Set(slips.map((slip) => slip.at));
+  // Which of the player's own moves each bar stands for.
+  const places = line.moves.flatMap((move, index) => (move.by === 'you' ? [index] : []));
+  const tried = drill.wrong ? plyName(drill.at + 1, playUci(fens[drill.at]!, drill.wrong)?.san ?? drill.wrong) : '';
   const status = over
     ? drill.mistakes === 0
       ? 'No mistakes'
@@ -300,7 +342,7 @@ function DrillPanel(props: {
     : drill.wrong
       ? drillHint(drill)
         ? 'The arrow shows the move. Play it to go on.'
-        : 'Not the lesson’s move. Try again.'
+        : `The lesson doesn’t play ${tried} here. Try again.`
       : turn === 'opponent'
         ? 'That’s the move.'
         : done === 0
@@ -312,18 +354,27 @@ function DrillPanel(props: {
       <div className="dock-body pad stack">
         <div className="pips" role="img" aria-label={`${done} of ${yours} moves`}>
           {Array.from({ length: yours }, (_, index) => (
-            <i key={index} className={`pip pip-${index < done ? 'first' : 'open'}${index === done ? ' pip-now' : ''}`} />
+            <i key={index} className={`pip pip-${index >= done ? 'open' : marked.has(places[index]!) ? 'slip' : 'first'}${index === done ? ' pip-now' : ''}`} />
           ))}
         </div>
         <div>
           <h2>{line.name}</h2>
-          <p className="muted">{over ? 'You played it to the end.' : 'You play your side. The replies come by themselves.'}</p>
+          <p className="muted">{over ? 'You played it to the end.' : `Play ${line.moves[0]!.by === 'you' ? 'White' : 'Black'}. ${line.moves[0]!.by === 'you' ? 'Black' : 'White'} answers for itself.`}</p>
         </div>
         <p className={`solve-status${tone}`} role="status">
           {status}
         </p>
-        {last?.note ? <p className="explain">{last.note}</p> : null}
-        {drill.at > 0 ? <MoveTable start={START} sans={line.moves.slice(0, drill.at).map((move) => move.san)} /> : null}
+        {over && slips.length > 0 ? (
+          <ul className="slips">
+            {slips.map((slip) => (
+              <li key={slip.at}>
+                You tried <b>{plyName(slip.at + 1, slip.san)}</b>. The line plays <b>{plyName(slip.at + 1, line.moves[slip.at]!.san)}</b>.
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {!over && last?.note ? <p className="explain">{last.note}</p> : null}
+        {drill.at > 0 ? <MoveTable start={START} sans={line.moves.slice(0, drill.at).map((move) => move.san)} marked={marked} /> : null}
       </div>
       {over ? (
         <div className="dock-foot">

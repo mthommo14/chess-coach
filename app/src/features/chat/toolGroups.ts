@@ -56,7 +56,9 @@ const DONE: Readonly<Record<string, string>> = {
 
 /** "Read your profile, searched your games and made a puzzle set": one line for a finished run. */
 export function toolGroupSummary(parts: readonly ToolPart[]): string {
-  const done = parts.map((part) => (Object.prototype.hasOwnProperty.call(DONE, part.name) ? DONE[part.name]! : part.label.toLowerCase()));
+  const worked = parts.filter((part) => part.status !== 'failed');
+  if (worked.length === 0) return parts.length === 1 ? 'One step did not work' : 'Some steps did not work';
+  const done = worked.map((part) => (Object.prototype.hasOwnProperty.call(DONE, part.name) ? DONE[part.name]! : part.label.toLowerCase()));
   const text = joinWords([...new Set(done)]);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { api } from '@/api/client';
 import type { LessonSummary } from '@/api/types';
@@ -76,6 +76,7 @@ function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
 function LearnOne() {
   const chat = useChat();
   const [name, setName] = useState('');
+  const field = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'White' | 'Black'>('White');
   const ask = (opening: string) => {
     if (chat.draft.trim()) {
@@ -92,6 +93,7 @@ function LearnOne() {
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim()) ask(name);
+        else field.current?.focus();
       }}
     >
       <div className="box-head">
@@ -100,10 +102,10 @@ function LearnOne() {
       <div className="pad stack">
         <div className="field">
           <label htmlFor="opening">Opening</label>
-          <input id="opening" className="text" type="text" value={name} maxLength={80} placeholder="Vienna Gambit" autoComplete="off" onChange={(event) => setName(event.target.value)} />
-          <div className="chips">
+          <input ref={field} id="opening" className="text" type="text" value={name} maxLength={80} placeholder="Type an opening or choose one" autoComplete="off" onChange={(event) => setName(event.target.value)} />
+          <div className="chips chips-two">
             {IDEAS.map((idea) => (
-              <button key={idea} type="button" className="chip" onClick={() => setName(idea)}>
+              <button key={idea} type="button" className={`chip${name === idea ? ' chip-on' : ''}`} aria-pressed={name === idea} onClick={() => setName(idea)}>
                 {idea}
               </button>
             ))}
@@ -113,10 +115,10 @@ function LearnOne() {
           <span className="field-label">You play</span>
           <Choice label="You play" value={side} options={SIDES} onChange={setSide} />
         </div>
-        <Btn look="primary" icon="coach" type="submit" disabled={!name.trim()}>
-          Ask the coach
+        <Btn look="primary" icon="coach" type="submit">
+          Write the request
         </Btn>
-        <small>A lesson takes the coach a minute or two. It checks every line with Stockfish first.</small>
+        <small>You can check the message in Coach before you send it. Building a lesson takes a minute or two.</small>
       </div>
     </form>
   );

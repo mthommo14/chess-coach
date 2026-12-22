@@ -1,6 +1,6 @@
 import type { GameReview, ReviewMoment, ReviewMove } from '@/api/types';
 
-import { momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares, START } from './reviewModel';
+import { lineAfter, momentPlace, momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares, START } from './reviewModel';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -38,6 +38,26 @@ test('a moment is told from its numbers, without the answer', () => {
   const text = momentText(moment(13, 'you', 97.2, 38));
   expect(text).toBe('You played 7.Bxg8, a blunder. Your win chance went from 97% to 38%.');
   expect(text).not.toContain('Nd5');
+});
+
+test('a missed mate is named, for the side that had it', () => {
+  const black = { ...moment(84, 'you', 100, 2), fen: AFTER_E4, move: '42...Qe4' };
+  expect(momentText(black, -9995)).toBe('You played 42...Qe4 and missed mate in 5. Your win chance went from 100% to 2%.');
+  expect(momentText(black, 9995)).toContain('a blunder');
+  expect(momentText(black, -500)).toContain('a blunder');
+});
+
+test('a moment says which position it is about', () => {
+  expect(momentPlace({ ...moment(2, 'you', 60, 45), fen: AFTER_E4, their_last_move: '1.e4' })).toBe('After 1.e4 · Black to move');
+  expect(momentPlace(moment(1, 'you', 60, 45))).toBe('At the start · White to move');
+});
+
+test('the rest of the best line wraps between moves', () => {
+  const line = (best_line: string | null) => lineAfter({ ...moment(1, 'you', 60, 45), best_line });
+  expect(line('42...Kxf2 43. Bg3+ Kxg3 44. Qe2')).toEqual(['43.Bg3+ Kxg3', '44.Qe2']);
+  expect(line('9. Nbd2 Rg8 10. Qa4')).toEqual(['9...Rg8', '10.Qa4']);
+  expect(line('Nd5#')).toEqual([]);
+  expect(line(null)).toEqual([]);
 });
 
 test('playing on starts at the player’s next move', () => {

@@ -54,7 +54,7 @@ export function AppearanceScreen() {
     >
       <DockHead title="Appearance">
         <Btn look="link" onClick={() => setAppearance({ ...DEFAULT_APPEARANCE, theme: look.theme })}>
-          Reset the board
+          Restore the defaults
         </Btn>
       </DockHead>
       <div className="dock-body pad stack settings">

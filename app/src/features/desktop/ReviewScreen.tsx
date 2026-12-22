@@ -9,11 +9,11 @@ import { usePractice } from '@/features/practice/PracticeProvider';
 import { DeskBoard, PieceImage } from './DeskBoard';
 import { EvalBar, EvalGraph } from './EvalGraph';
 import { focusComposer } from './focus';
-import { baseSeconds, clocksAt, clockText, howText, LABEL_TONE, OUTCOME, resultText, scoreText, secondsText, timeControlText } from './format';
+import { baseSeconds, clocksAt, clockText, howText, LABEL_TONE, OUTCOME, plyName, resultText, scoreText, secondsText, timeControlText } from './format';
 import { startJob, useJobs, isGoing } from './jobs';
 import { material } from './material';
 import { reload, useResource } from './resource';
-import { momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares } from './reviewModel';
+import { lineAfter, momentPlace, momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares } from './reviewModel';
 import { navigate } from './route';
 import { useScheme } from './scheme';
 import { showToast } from './toast';
@@ -103,7 +103,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
   const best = moment && shownBest === moment.ply ? sanSquares(moment.fen, moment.best_move) : null;
   const next = review.moves[ply];
   const arrows = moment && next ? [
-    { from: next.uci.slice(0, 2), to: next.uci.slice(2, 4), tone: 'bad' as const },
+    { from: next.uci.slice(0, 2), to: next.uci.slice(2, 4), tone: 'bad' as const, faded: best !== null },
     ...(best ? [{ ...best, tone: 'good' as const }] : []),
   ] : [];
   const clocks = clocksAt(review.moves, ply, baseSeconds(review.time_control));
@@ -158,7 +158,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
             </Tag>
             <span className="small">
               {timeControlText(review.time_control)}
-              {review.accuracy === null ? null : ` · Accuracy ${review.accuracy.toFixed(1)}%`}
+              {review.accuracy === null ? null : <span className="review-accuracy">{` · Accuracy ${review.accuracy.toFixed(1)}%`}</span>}
               {' · '}
               <a href={review.url} target="_blank" rel="noreferrer">
                 Chess.com
@@ -179,7 +179,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
           <h3>Moves</h3>
           <span className="small">{here.move ? spentText(here.move) : 'Starting position'}</span>
         </div>
-        <Moves moves={review.moves} ply={ply} onSeek={seek} />
+        <Moves moves={review.moves} ply={ply} next={moment ? moment.ply : null} onSeek={seek} />
       </div>
       <Actions review={review} ply={ply} fen={here.fen} onSeek={seek} />
     </Workspace>
@@ -288,17 +288,15 @@ function Moments(props: {
       <div className="moment-text">
         {now ? (
           <>
+            <h4>{momentPlace(now)}</h4>
             <p>
-              {momentText(now)} {now.pattern ? <span className="muted">{now.pattern}.</span> : null}
+              {momentText(now, props.review.moves[now.ply - 2]?.eval_cp ?? null)} {now.pattern ? <span className="muted">{now.pattern}.</span> : null}
             </p>
             <div className="moment-row">
               {now.best_move === null ? null : props.best === now.ply ? (
                 <p className="best-line grow">
                   <Glyph name="star" size={14} fill />
-                  <span className="clip" title={now.best_line ?? now.best_move}>
-                    Best was <b>{now.best_move}</b>
-                    {now.best_line && now.best_line !== now.best_move ? <span className="muted"> · {now.best_line}</span> : null}
-                  </span>
+                  <b>{plyName(now.ply, now.best_move)}</b>
                 </p>
               ) : (
                 <Btn look="link" icon="eye" onClick={() => props.onShowBest(now)}>
@@ -307,6 +305,13 @@ function Moments(props: {
               )}
               {props.review.moves[now.ply - 1]?.puzzles.length ? <Practise review={props.review} ply={now.ply} /> : null}
             </div>
+            {props.best === now.ply && lineAfter(now).length > 0 ? (
+              <p className="best-rest">
+                {lineAfter(now).map((pair, index) => (
+                  <span key={index}>{pair} </span>
+                ))}
+              </p>
+            ) : null}
           </>
         ) : (
           <p>{moments.length === 0 ? 'No key moments found.' : (props.verdict ?? 'Choose a moment to see what happened.')}</p>
@@ -354,7 +359,8 @@ export function LabelMark({ label }: { readonly label: ReviewMove['label'] }) {
   );
 }
 
-function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; readonly ply: number; readonly onSeek: (ply: number) => void }) {
+/** `next` is the move being talked about, which has not been played yet on the board. */
+function Moves({ moves, ply, next, onSeek }: { readonly moves: readonly ReviewMove[]; readonly ply: number; readonly next: number | null; readonly onSeek: (ply: number) => void }) {
   const list = useRef<HTMLDivElement>(null);
   // Keep the move on the board in view: centred when it would be out of sight, left alone otherwise.
   useLayoutEffect(() => {
@@ -381,7 +387,7 @@ function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; 
             if (!move) return <span key={half} />;
             const on = move.ply === ply;
             return (
-              <button key={half} type="button" aria-current={on ? 'step' : undefined} onClick={() => onSeek(move.ply)}>
+              <button key={half} type="button" className={move.ply === next ? 'move-next' : ''} aria-current={on ? 'step' : undefined} onClick={() => onSeek(move.ply)}>
                 <b>{move.san}</b>
                 <LabelMark label={move.label} />
               </button>

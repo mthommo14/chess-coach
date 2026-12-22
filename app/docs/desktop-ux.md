@@ -602,3 +602,6 @@ The working app follows this design, with these differences.
 - Review keeps the best move hidden until the player asks for it, and has a button for the next key moment.
 - Play and Review show the captured pieces.
 - The desktop layout starts at 900 pixels instead of 1280, with a narrower rail and dock below 1100.
+- After an outside critique: a finished puzzle shows its result in place of the prompt, sparse docks sit at the height of the board's middle, and the evaluation of a hovered move floats under the graph while the header keeps the move on the board.
+- A lesson opens on the line with the move the player has left out in two or more games, and its first button steps to the next note.
+- A step of the coach's that failed on the way shows only when the list of steps is opened.

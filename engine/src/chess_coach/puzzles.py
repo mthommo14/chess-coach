@@ -424,7 +424,7 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
             n = MATE_CP - cp
             out.append(f"{opp} mates with {first}." if n == 1 else f"{opp} mates in {n}, starting with {first}.")
         else:
-            out.append(f"{opp} wins with {first} ({fmt_score(-cp)} for you).")
+            out.append(f"{opp} wins with {first} ({fmt_score(-cp)} for {_side(event['my_color'])}).")
         if idea:
             out.append(f"The idea is {idea}.")
         if more:

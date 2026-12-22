@@ -6,7 +6,7 @@ import { usePractice } from '@/features/practice/PracticeProvider';
 import { useArrowKeys, useLineAutoplay, usePuzzleClock } from '@/features/practice/practiceTimers';
 import { formatLine } from '@/features/puzzle/moveText';
 import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
-import { playedLine, type Feedback } from '@/features/puzzle/PuzzleParts';
+import { type Feedback } from '@/features/puzzle/PuzzleParts';
 import { puzzlePrompt, puzzleSourceLabel, summarise } from '@/features/puzzle/setProgress';
 
 import { PieceImage } from './DeskBoard';
@@ -14,7 +14,7 @@ import { focusComposer } from './focus';
 import { plural, whenText } from './format';
 import { invalidate } from './resource';
 import { navigate } from './route';
-import { Blank, Btn, DockHead, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
+import { Blank, Btn, DockHead, Glyph, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** A puzzle set on the same board as the coach, with the puzzle's own panel in the dock. */
@@ -56,7 +56,7 @@ export function SolveScreen({ set }: { readonly set: string }) {
             <Tag>{session.index < total ? `${session.index + 1} of ${total}` : 'Finished'}</Tag>
           </>
         ) : (
-          <Skeleton lines={1} width="180px" />
+          <span className="muted">{setLoad?.status === 'failed' ? '' : suspended ? 'Puzzle on hold' : 'Loading the puzzle…'}</span>
         )
       }
       board={
@@ -153,6 +153,8 @@ function statusOf(puzzle: PuzzleState, feedback: Feedback): { readonly text: str
   }
 }
 
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 function PuzzlePanel(props: {
   readonly puzzle: PuzzleState;
   readonly session: PuzzleSession;
@@ -172,9 +174,35 @@ function PuzzlePanel(props: {
     state.revealed ? 'solution shown' : null,
   ].filter(Boolean);
   const [side, task] = puzzlePrompt(puzzle).split(/(?<=to move\.) /) as [string, string];
+  if (over) {
+    return (
+      <>
+        <div className="dock-body pad stack">
+          <div className="solve-head" role="status">
+            <span className={`verdict-badge${status.tone ? ` solve-${status.tone}` : ''}`}>
+              <Glyph name={state.phase === 'solved' ? 'check' : state.phase === 'failed' ? 'close' : 'skip'} size={24} />
+            </span>
+            <div className="grow">
+              <h2 className={status.tone}>{status.text}</h2>
+              <p className="muted">{sentence([...counts, puzzleSourceLabel(puzzle)].join(' · '))}</p>
+            </div>
+          </div>
+          <Answer puzzle={puzzle} session={session} />
+        </div>
+        <div className="dock-foot">
+          <Btn look="primary" iconEnd="next" onClick={practice.nextPuzzle}>
+            {session.index === session.set.puzzles.length - 1 ? 'See how you did' : 'Next puzzle'}
+          </Btn>
+          <Btn icon="coach" onClick={props.askCoach}>
+            Ask the coach
+          </Btn>
+        </div>
+      </>
+    );
+  }
   return (
     <>
-      <div className="dock-body pad stack">
+      <div className="dock-body pad stack mid">
         <div className="solve-head">
           <span className="side-badge">
             <PieceImage code={puzzle.orientation === 'white' ? 'wK' : 'bK'} size={36} />
@@ -188,46 +216,34 @@ function PuzzlePanel(props: {
         </div>
         <p className={`solve-status${status.tone ? ` solve-${status.tone}` : ''}`} role="status">
           {status.text}
-          {over && counts.length > 0 ? <small>{counts.join(' · ')}</small> : null}
+          {counts.length > 0 ? <small>{counts.join(' · ')}</small> : null}
         </p>
-        {over ? <Answer puzzle={puzzle} session={session} /> : null}
       </div>
-      {over ? (
-        <div className="dock-foot">
-          <Btn look="primary" iconEnd="next" onClick={practice.nextPuzzle}>
-            {session.index === session.set.puzzles.length - 1 ? 'See how you did' : 'Next puzzle'}
-          </Btn>
-          <Btn icon="coach" onClick={props.askCoach}>
-            Ask the coach
-          </Btn>
-        </div>
-      ) : (
-        <div className="dock-foot thirds">
-          <Btn
-            icon="hint"
-            disabled={!solving}
-            onClick={() => {
-              practice.puzzle({ type: 'hint' });
-              props.setFeedback({ kind: 'hint', key: Date.now() });
-            }}
-          >
-            Hint
-          </Btn>
-          <Btn
-            icon="eye"
-            disabled={!solving}
-            onClick={() => {
-              props.setFeedback(null);
-              practice.puzzle({ type: 'reveal', now: Date.now() });
-            }}
-          >
-            Solution
-          </Btn>
-          <Btn icon="skip" disabled={!solving} onClick={() => practice.puzzle({ type: 'skip', now: Date.now() })}>
-            Skip
-          </Btn>
-        </div>
-      )}
+      <div className="dock-foot thirds">
+        <Btn
+          icon="hint"
+          disabled={!solving}
+          onClick={() => {
+            practice.puzzle({ type: 'hint' });
+            props.setFeedback({ kind: 'hint', key: Date.now() });
+          }}
+        >
+          Hint
+        </Btn>
+        <Btn
+          icon="eye"
+          disabled={!solving}
+          onClick={() => {
+            props.setFeedback(null);
+            practice.puzzle({ type: 'reveal', now: Date.now() });
+          }}
+        >
+          Solution
+        </Btn>
+        <Btn icon="skip" disabled={!solving} onClick={() => practice.puzzle({ type: 'skip', now: Date.now() })}>
+          Skip
+        </Btn>
+      </div>
     </>
   );
 }
@@ -236,12 +252,18 @@ function PuzzlePanel(props: {
 function Answer({ puzzle, session }: { readonly puzzle: Puzzle; readonly session: PuzzleSession }) {
   const { dispatch } = usePractice();
   const { game } = puzzle;
-  const played = playedLine(puzzle);
   const replaying = session.replay !== null;
+  // A puzzle made from the player's own mistake is solved from the other side of the board.
+  const switched = puzzle.flavour === 'refute_mine';
   const canPlayOut = puzzle.kind === 'safe_move' && puzzle.played !== null && puzzle.refutation.length > 0;
   return (
     <>
       <div className="stack" style={{ gap: 10 }}>
+        {switched ? (
+          <p className="muted">
+            Here you play {puzzle.orientation === 'white' ? 'White' : 'Black'}. In the game you were {puzzle.orientation === 'white' ? 'Black' : 'White'}.
+          </p>
+        ) : null}
         <p className="explain">{puzzle.explanation}</p>
         <p className="muted">
           {puzzle.kind === 'tactic' ? (
@@ -263,7 +285,6 @@ function Answer({ puzzle, session }: { readonly puzzle: Puzzle; readonly session
               Review it
             </Btn>
           </div>
-          {played ? <p>{played}</p> : null}
           <small>{whenText(game.ended_at)}</small>
           {canPlayOut ? (
             <Btn look="outline" icon={replaying ? 'undo' : 'play'} onClick={() => dispatch({ type: 'replay', on: !replaying })}>
@@ -287,12 +308,12 @@ function SummaryPanel({ session }: { readonly session: PuzzleSession }) {
       ['With help', counts.solvedWithHelp],
       ['Not solved', counts.failed],
       ['Skipped', counts.skipped],
-      ['Done before', counts.earlier],
+      ['Done before', here === 0 ? 0 : counts.earlier],
     ] as const
   ).filter(([, count]) => count > 0);
   return (
     <>
-      <div className="dock-body pad stack">
+      <div className="dock-body pad stack mid">
         <div>
           <h2>{set.title}</h2>
           <p className="score">
@@ -312,22 +333,22 @@ function SummaryPanel({ session }: { readonly session: PuzzleSession }) {
             ))}
           </ul>
         ) : null}
-      </div>
-      <div className="dock-foot">
-        <Btn
-          look="primary"
-          icon="coach"
-          disabled={practice.chatBusy}
-          onClick={() => {
-            practice.tellCoach();
-            navigate({ view: 'coach' });
-          }}
-        >
-          Tell the coach
-        </Btn>
-        <Btn icon="reset" onClick={practice.playAgain}>
-          Play it again
-        </Btn>
+        <div className="mid-actions">
+          <Btn
+            look="primary"
+            icon="coach"
+            disabled={practice.chatBusy}
+            onClick={() => {
+              practice.tellCoach();
+              navigate({ view: 'coach' });
+            }}
+          >
+            Tell the coach
+          </Btn>
+          <Btn icon="reset" onClick={practice.playAgain}>
+            Play it again
+          </Btn>
+        </div>
       </div>
     </>
   );

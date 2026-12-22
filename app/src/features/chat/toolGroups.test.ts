@@ -30,4 +30,10 @@ describe('tool groups', () => {
     expect(toolGroupSummary([tool('e', 'analyse_position')])).toBe('Asked Stockfish');
     expect(toolGroupSummary([{ ...tool('f', 'something_new'), label: 'Doing a new thing' }])).toBe('Doing a new thing');
   });
+
+  it('leaves a step that failed on the way out of the summary', () => {
+    const run = [tool('a', 'draft_opening_lesson'), tool('b', 'create_opening_lesson', 'failed'), tool('c', 'create_opening_lesson')];
+    expect(toolGroupSummary(run)).toBe('Drafted the lesson and made the lesson');
+    expect(toolGroupSummary([tool('d', 'create_opening_lesson', 'failed')])).toBe('One step did not work');
+  });
 });
