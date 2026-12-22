@@ -4,12 +4,15 @@ import { useSyncExternalStore } from 'react';
 
 import { HARBOUR, parseHex, PRESETS, type BoardColours, type Scheme } from './palette';
 
+export type PieceSet = 'flat' | 'classic';
+
 export interface Appearance {
   /** Null follows the system until the player picks one. */
   readonly theme: Scheme | null;
   /** A preset's id, or "custom". */
   readonly preset: string;
   readonly board: BoardColours;
+  readonly pieces: PieceSet;
   readonly coordinates: boolean;
   readonly highlights: boolean;
   readonly dots: boolean;
@@ -23,6 +26,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   theme: null,
   preset: HARBOUR.id,
   board: { light: HARBOUR.light, dark: HARBOUR.dark },
+  pieces: 'flat',
   coordinates: true,
   highlights: true,
   dots: true,
@@ -44,6 +48,7 @@ export function parseAppearance(value: unknown): Appearance {
     theme: v.theme === 'light' || v.theme === 'dark' ? v.theme : null,
     preset: custom ? 'custom' : (preset ?? HARBOUR).id,
     board: custom ?? { light: (preset ?? HARBOUR).light, dark: (preset ?? HARBOUR).dark },
+    pieces: v.pieces === 'classic' ? 'classic' : 'flat',
     coordinates: flag(v.coordinates, true),
     highlights: flag(v.highlights, true),
     dots: flag(v.dots, true),

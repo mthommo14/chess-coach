@@ -24,11 +24,12 @@ export function scoreText(cp: number | null | undefined): string {
   return `${mate > 0 ? '+' : '-'}M${Math.abs(mate)}`;
 }
 
-/** The short score for the evaluation bar: one decimal, or "M3". */
+/** The short score for the evaluation bar, which has room for three characters: "0.4", "12" or "M3". */
 export function barText(cp: number): string {
   const mate = mateIn(cp);
   if (mate !== null) return mate === 0 ? '#' : `M${Math.abs(mate)}`;
-  return Math.abs(cp / 100).toFixed(1);
+  const pawns = Math.abs(cp / 100);
+  return pawns.toFixed(pawns < 9.95 ? 1 : 0);
 }
 
 /** How much of the bar is White's, in percent. */
@@ -68,7 +69,9 @@ export function clockText(seconds: number | null | undefined): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
+/** The time a move took: "<1s", "16s", "1m 05s". */
 export function secondsText(seconds: number): string {
+  if (seconds < 0.5) return '<1s';
   const total = Math.round(seconds);
   return total < 60 ? `${total}s` : `${Math.floor(total / 60)}m ${String(total % 60).padStart(2, '0')}s`;
 }

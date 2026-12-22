@@ -1,4 +1,4 @@
-import { barPercent, clocksAt, clockText, graphY, plyName, resultText, scoreText, splitVerdict, timeControlText, verdictLine, whenText } from './format';
+import { barPercent, barText, clocksAt, clockText, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, timeControlText, verdictLine, whenText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -15,6 +15,7 @@ test('the bar and the graph keep the extremes for a mate', () => {
   expect(barPercent(5000)).toBe(94);
   expect(barPercent(9998)).toBe(100);
   expect(barPercent(-9998)).toBe(0);
+  expect([0, -42, 994, 995, -1930, 9997].map(barText)).toEqual(['0.0', '0.4', '9.9', '10', '19', 'M3']);
   expect(graphY(0)).toBe(0.5);
   expect(graphY(9998)).toBeLessThan(graphY(5000));
   expect(graphY(-9998)).toBeGreaterThan(graphY(-5000));
@@ -28,6 +29,7 @@ test('time controls and clocks', () => {
   expect(clockText(598.9)).toBe('9:58');
   expect(clockText(3)).toBe('0:03');
   expect(clockText(3725)).toBe('1:02:05');
+  expect([0.1, 16.4, 65].map(secondsText)).toEqual(['<1s', '16s', '1m 05s']);
 });
 
 test('dates are in Perth time and relative for two days', () => {

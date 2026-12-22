@@ -7,31 +7,37 @@ import { cellToSquare, FILES, isLightSquare, pointToSquare, squareToCell } from 
 import { checkSquare, diffPieces, isPromotionMove, legalDestinations, type BoardPiece } from '@/features/board/pieces';
 import { PIECE_SVGS, type PieceCode } from '@/features/board/pieceSvgs';
 
-import { useAppearance } from './appearance';
+import { useAppearance, type PieceSet } from './appearance';
 import { ARROW_WIDTH, arrowShape } from './arrows';
+import { FLAT_SVGS } from './flatPieces';
+import { GradeMark } from './GradeMark';
+import type { Grade } from './reviewModel';
 
 const DRAG_AFTER_PX = 5;
 const PROMOTIONS = ['q', 'n', 'r', 'b'] as const;
 const PROMOTION_NAMES = { q: 'queen', n: 'knight', r: 'rook', b: 'bishop' } as const;
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
-const TONES = { good: '#005A54', bad: '#99213D', neutral: '#9C3C09' } as const;
+const TONES = { good: 'var(--arrow-good)', bad: 'var(--arrow-bad)', neutral: 'var(--arrow)' } as const;
+
+export const PIECE_SETS: Readonly<Record<PieceSet, Readonly<Record<PieceCode, string>>>> = { flat: FLAT_SVGS, classic: PIECE_SVGS };
 
 export const pieceName = (code: PieceCode) => `${code[0] === 'w' ? 'white' : 'black'} ${PIECE_NAMES[code[1]!]}`;
 
 /** Every piece drawn once; boards refer to these with `<use>`. Rendered one time by the shell. */
-export const PieceSprite = memo(function PieceSprite() {
-  const symbols = Object.entries(PIECE_SVGS)
+export const PieceSprite = memo(function PieceSprite({ set }: { readonly set: PieceSet }) {
+  const symbols = Object.entries(PIECE_SETS[set])
     .map(([code, svg]) => {
       const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-      return `<symbol id="cc-${code}" viewBox="0 0 45 45">${inner}</symbol>`;
+      return `<symbol id="cc-${code}" viewBox="${/viewBox="([^"]+)"/.exec(svg)![1]}">${inner}</symbol>`;
     })
     .join('');
   return <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden dangerouslySetInnerHTML={{ __html: symbols }} />;
 });
 
-export function PieceImage({ code, size }: { readonly code: PieceCode; readonly size: number }) {
+/** A piece on its own. Without a size the stylesheet gives it one. */
+export function PieceImage({ code, size }: { readonly code: PieceCode; readonly size?: number }) {
   return (
-    <svg width={size} height={size} aria-hidden style={{ display: 'block' }}>
+    <svg className="piece-art" width={size} height={size} aria-hidden>
       <use href={`#cc-${code}`} />
     </svg>
   );
@@ -47,8 +53,8 @@ export interface DeskBoardProps {
   /** A move shown to try out only: pieces select, and nothing is played. */
   readonly onTry?: () => void;
   readonly hintSquare?: string | null;
-  /** A mark on the corner of a square, such as how good the move to it was. */
-  readonly badge?: { readonly square: string; readonly tone: string; readonly children: React.ReactNode } | null;
+  /** How good the last move was: its colour goes on both squares and its symbol on the corner of the second. */
+  readonly grade?: Grade | null;
   readonly arrows?: readonly BoardArrow[];
   readonly highlights?: readonly string[];
   /** Shakes the board each time this grows. */
@@ -314,7 +320,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const last = look.highlights ? props.lastMove : null;
   const focusable = focus ?? cellToSquare(0, 7, orientation)!;
   const arrows = [...(props.arrows ?? []), ...mine.arrows];
-  const glyph = Math.round(cell * 0.94);
+  const glyph = Math.round(cell * 0.92);
   const inset = (cell - glyph) / 2;
 
   return (
@@ -333,9 +339,9 @@ export function DeskBoard(props: DeskBoardProps) {
     >
       <div className="board-squares" aria-hidden>
         {last ? (
-          <div className={`board-last${props.badge ? ` grade-${props.badge.tone}` : ''}`}>
-            <i className="sq-last" style={{ transform: place(last.from) }} />
-            <i className="sq-last" style={{ transform: place(last.to) }} />
+          <div className={props.grade ? `grade-${props.grade}` : undefined}>
+            <i className="sq-last sq-from" style={{ transform: place(last.from) }} />
+            <i className="sq-last sq-to" style={{ transform: place(last.to) }} />
           </div>
         ) : null}
         {(props.highlights ?? []).map((square) => (
@@ -346,7 +352,7 @@ export function DeskBoard(props: DeskBoardProps) {
         ))}
         {selected ? <i className="sq-selected" style={{ transform: place(selected) }} /> : null}
         {check ? <i key={fen} className="sq-check" style={{ transform: place(check) }} /> : null}
-        {look.coordinates ? <Coordinates orientation={orientation} /> : null}
+        {look.coordinates ? <Coordinates orientation={orientation} tinted={[last?.from, last?.to, selected]} /> : null}
       </div>
 
       <div className="board-pieces" aria-hidden>
@@ -377,9 +383,9 @@ export function DeskBoard(props: DeskBoardProps) {
               <i key={square} className={at.has(square) ? 'sq-capture' : 'sq-dot'} style={{ transform: place(square) }} />
             ))
           : null}
-        {props.badge ? (
-          <i key={`${fen}${props.badge.tone}`} className="sq-badge" style={{ transform: place(props.badge.square) }} data-corner={corner(props.badge.square, orientation)}>
-            <span className={`grade grade-${props.badge.tone}`}>{props.badge.children}</span>
+        {props.grade && props.lastMove ? (
+          <i key={`${fen}${props.grade}`} className="sq-badge" style={{ transform: place(props.lastMove.to) }} data-corner={corner(props.lastMove.to, orientation)}>
+            <GradeMark grade={props.grade} />
           </i>
         ) : null}
         {over ? <i className="sq-over" style={{ transform: place(over) }} /> : null}
@@ -480,7 +486,9 @@ function toggleMark(marks: Marks, from: string, to: string): Marks {
   return { ...marks, arrows: marks.arrows.some(same) ? marks.arrows.filter((arrow) => !same(arrow)) : [...marks.arrows, { from, to, tone: 'neutral' }] };
 }
 
-function Coordinates({ orientation }: { readonly orientation: Color }) {
+function Coordinates({ orientation, tinted }: { readonly orientation: Color; readonly tinted: readonly (string | null | undefined)[] }) {
+  // On a tinted square the letter stands on a patch of the light squares' colour.
+  const look = (square: string) => (tinted.includes(square) ? 'on-light on-tint' : isLightSquare(square) ? 'on-light' : 'on-dark');
   return (
     <>
       {Array.from({ length: 8 }, (_, index) => {
@@ -488,13 +496,10 @@ function Coordinates({ orientation }: { readonly orientation: Color }) {
         const fileSquare = cellToSquare(index, 7, orientation)!;
         return (
           <span key={index}>
-            <b className={`coord ${isLightSquare(rankSquare) ? 'on-light' : 'on-dark'}`} style={{ top: `calc(${index} * var(--cell) + 3px)`, left: 4 }}>
+            <b className={`coord ${look(rankSquare)}`} style={{ top: `calc(${index} * var(--cell) + 2px)`, left: 3 }}>
               {rankSquare[1]}
             </b>
-            <b
-              className={`coord coord-file ${isLightSquare(fileSquare) ? 'on-light' : 'on-dark'}`}
-              style={{ bottom: 3, right: `calc(${7 - index} * var(--cell) + 4px)` }}
-            >
+            <b className={`coord ${look(fileSquare)}`} style={{ bottom: 2, right: `calc(${7 - index} * var(--cell) + 3px)` }}>
               {FILES[fileSquare.charCodeAt(0) - 97]}
             </b>
           </span>

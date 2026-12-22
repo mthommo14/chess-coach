@@ -7,7 +7,7 @@ import { howText, OUTCOME, plural, timeControlText, verdictLine, whenText } from
 import { isGoing, startJob, useJobs } from './jobs';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
-import { Blank, Btn, Choice, Glyph, Meter, PageHead, Skeleton } from './ui';
+import { Blank, Btn, Choice, Meter, PageHead, Skeleton } from './ui';
 
 const PAGE = 25;
 type Filter = 'all' | GameOutcome;
@@ -54,7 +54,7 @@ export function GamesScreen() {
             setPages(1);
           }}
         />
-        <Btn look="fill" icon="refresh" busy={refresh ? isGoing(refresh) : false} onClick={() => void startJob({ kind: 'refresh', days: 7 })}>
+        <Btn busy={refresh ? isGoing(refresh) : false} onClick={() => void startJob({ kind: 'refresh', days: 7 })}>
           {refresh && isGoing(refresh) ? 'Checking…' : 'Check for new games'}
         </Btn>
       </PageHead>
@@ -65,7 +65,7 @@ export function GamesScreen() {
             alert
             title="Couldn’t load your games"
             detail={first.error}
-            action={<Btn look="primary" icon="refresh" onClick={() => reload(pageKey(filter, 0))}>Try again</Btn>}
+            action={<Btn look="primary" onClick={() => reload(pageKey(filter, 0))}>Try again</Btn>}
           />
         </div>
       ) : data && data.total === 0 ? (
@@ -113,7 +113,7 @@ export function GamesScreen() {
       )}
       {data && data.total > pages * PAGE ? (
         <div className="row centre">
-          <Btn look="outline" onClick={() => setPages(pages + 1)}>
+          <Btn onClick={() => setPages(pages + 1)}>
             Show older games
           </Btn>
           <span className="small">
@@ -132,7 +132,7 @@ function RefreshNote({ job }: { readonly job: Job }) {
     return (
       <div className="notice notice-bad" role="alert">
         <span>{job.error ?? 'Checking for new games did not finish.'}</span>
-        <Btn look="outline" onClick={() => void startJob({ kind: 'refresh', days: 7 })}>
+        <Btn onClick={() => void startJob({ kind: 'refresh', days: 7 })}>
           Try again
         </Btn>
       </div>
@@ -159,7 +159,7 @@ function GameRows(props: { readonly filter: Filter; readonly page: number; reado
           <td colSpan={6}>
             <div className="between">
               <span className="bad">{found.error}</span>
-              <Btn look="outline" onClick={() => reload(pageKey(props.filter, props.page))}>
+              <Btn onClick={() => reload(pageKey(props.filter, props.page))}>
                 Try again
               </Btn>
             </div>
@@ -205,7 +205,7 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
           {game.opening ?? 'Unknown opening'}
         </span>
         <small>
-          <i className={`stone stone-small${game.color === 'black' ? ' stone-black' : ''}`} />
+          <i className={`stone stone-small stone-${game.color === 'black' ? 'black' : 'white'}`} />
           {game.color === 'white' ? 'White' : 'Black'} · {timeControlText(game.time_control)}
         </small>
       </td>
@@ -226,16 +226,13 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
       </td>
       <td className="action">
         {game.analysed ? (
-          <button type="button" className="btn btn-quiet row-action" onClick={open} aria-label={`Review the game against ${game.opponent}`}>
+          <button type="button" className="btn btn-link" onClick={open} aria-label={`Review the game against ${game.opponent}`}>
             <span className="btn-text">Review</span>
-            <Glyph name="right" size={15} />
           </button>
         ) : (
           <Btn
-            look="outline"
             busy={going && !queued}
             disabled={going}
-            icon={queued ? 'clock' : undefined}
             onClick={() => void startJob({ kind: 'game', game: game.id }, game.opponent)}
             aria-label={`Analyse the game against ${game.opponent}`}
           >

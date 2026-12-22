@@ -21,7 +21,7 @@ export function ProgressScreen() {
         <PageHead title="Progress" detail="What keeps going wrong, and what to check next" />
         {error ? (
           <div className="box">
-            <Blank alert title="Couldn’t load your progress" detail={error} action={<Btn look="primary" icon="refresh" onClick={() => reload('progress')}>Try again</Btn>} />
+            <Blank alert title="Couldn’t load your progress" detail={error} action={<Btn look="primary" onClick={() => reload('progress')}>Try again</Btn>} />
           </div>
         ) : (
           <div className="split">
@@ -41,7 +41,7 @@ export function ProgressScreen() {
       {error ? (
         <div className="notice notice-bad" role="alert">
           <span>Couldn’t update progress. {error}</span>
-          <Btn look="outline" onClick={() => reload('progress')}>Try again</Btn>
+          <Btn onClick={() => reload('progress')}>Try again</Btn>
         </div>
       ) : null}
       {data.analysed_games === 0 ? (
@@ -98,7 +98,7 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
               <h3>{one.title}</h3>
               <p className="muted">{one.meaning}</p>
             </div>
-            <Btn look="outline" busy={making === one.pattern} disabled={making !== null} onClick={() => practise(one.pattern)} aria-label={`Practise: ${one.title}`}>
+            <Btn busy={making === one.pattern} disabled={making !== null} onClick={() => practise(one.pattern)} aria-label={`Practise: ${one.title}`}>
               Practise
             </Btn>
           </div>
@@ -201,7 +201,7 @@ function Goals({ report }: { readonly report: ProgressReport }) {
           ))}
         </div>
       ) : null}
-      <Btn iconEnd="next" onClick={() => navigate({ view: 'games' })}>
+      <Btn onClick={() => navigate({ view: 'games' })}>
         Review a game
       </Btn>
     </section>

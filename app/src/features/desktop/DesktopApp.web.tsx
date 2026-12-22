@@ -3,13 +3,15 @@ import './desktop.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
+import { PieceSetContext } from '@/features/board/Board';
 import { useChat } from '@/features/chat/ChatProvider';
 import { ThemeContext } from '@/theme/ThemeProvider';
 
 import { setAppearance, useAppearance } from './appearance';
 import { AppearanceScreen } from './AppearanceScreen';
 import { CoachScreen } from './CoachScreen';
-import { PieceSprite } from './DeskBoard';
+import { Signature } from './Brand';
+import { PIECE_SETS, PieceSprite } from './DeskBoard';
 import { GamesScreen } from './GamesScreen';
 import { deskLayout, DESKTOP_MIN_WIDTH } from './geometry';
 import { resumeJobs } from './jobs';
@@ -24,7 +26,7 @@ import { navigate, useRoute, type Route, type View } from './route';
 import { useScheme } from './scheme';
 import { SolveScreen } from './SolveScreen';
 import { useToast } from './toast';
-import { DeskContext, Glyph, Logo, type GlyphName } from './ui';
+import { DeskContext } from './ui';
 
 /** Whether the window is wide enough for the desktop workspace. */
 export function useIsDesktop(): boolean {
@@ -36,12 +38,13 @@ export function useChosenScheme(): 'light' | 'dark' | null {
   return useAppearance().theme;
 }
 
-const RAIL: readonly { readonly view: View; readonly label: string; readonly icon: GlyphName; readonly holds: readonly View[] }[] = [
-  { view: 'coach', label: 'Coach', icon: 'coach', holds: ['coach'] },
-  { view: 'games', label: 'Games', icon: 'games', holds: ['games', 'review'] },
-  { view: 'puzzles', label: 'Puzzles', icon: 'puzzles', holds: ['puzzles', 'solve'] },
-  { view: 'openings', label: 'Openings', icon: 'openings', holds: ['openings', 'lesson'] },
-  { view: 'progress', label: 'Progress', icon: 'progress', holds: ['progress'] },
+const APP_NAME = 'C2-D2 Chess Coach';
+const RAIL: readonly { readonly view: View; readonly label: string; readonly holds: readonly View[] }[] = [
+  { view: 'coach', label: 'Coach', holds: ['coach'] },
+  { view: 'games', label: 'Games', holds: ['games', 'review'] },
+  { view: 'puzzles', label: 'Puzzles', holds: ['puzzles', 'solve'] },
+  { view: 'openings', label: 'Openings', holds: ['openings', 'lesson'] },
+  { view: 'progress', label: 'Progress', holds: ['progress'] },
 ];
 const TITLES: Record<View, string> = {
   coach: 'Coach', games: 'Games', review: 'Game review', play: 'Play from here', puzzles: 'Puzzles', solve: 'Puzzles',
@@ -57,9 +60,11 @@ export function DesktopApp() {
   const theme = useMemo(() => ({ scheme, colors: desktopColors(scheme, look.board) }), [scheme, look.board]);
   const variables = useMemo(() => cssVariables(scheme, look.board), [scheme, look.board]);
 
+  const sizes = Object.fromEntries((['rail', 'bar', 'dock', 'pad', 'strip'] as const).map((name) => [`--${name}`, `${layout[name]}px`]));
+
   useEffect(resumeJobs, []);
   useEffect(() => {
-    document.title = `${TITLES[route.view]} | Chess Coach`;
+    document.title = `${TITLES[route.view]} | ${APP_NAME}`;
   }, [route.view]);
   // The page behind the shell shows while a window is resized or overscrolled.
   useLayoutEffect(() => {
@@ -75,21 +80,23 @@ export function DesktopApp() {
 
   return (
     <ThemeContext value={theme}>
-      <DeskContext value={layout}>
-        <div
-          className={`cc${layout.labels ? '' : ' cc-narrow'}${layout.short ? ' cc-short' : ''}${layout.tight ? ' cc-tight' : ''}`}
-          data-theme={scheme}
-          style={{ ...variables, ['--rail' as string]: `${layout.rail}px`, ['--pad' as string]: `${layout.pad}px` }}
-        >
-          <a className="skip" href="#main">
-            Skip to the content
-          </a>
-          <PieceSprite />
-          <Rail route={route} />
-          <Main route={route} />
-          <Toaster />
-        </div>
-      </DeskContext>
+      <PieceSetContext value={PIECE_SETS[look.pieces]}>
+        <DeskContext value={layout}>
+          <div
+            className="cc"
+            data-theme={scheme}
+            style={{ ...variables, ...sizes }}
+          >
+            <a className="skip" href="#main">
+              Skip to the content
+            </a>
+            <PieceSprite set={look.pieces} />
+            <Rail route={route} />
+            <Main route={route} />
+            <Toaster />
+          </div>
+        </DeskContext>
+      </PieceSetContext>
     </ThemeContext>
   );
 }
@@ -168,64 +175,55 @@ function Rail({ route }: { readonly route: Route }) {
   const other = scheme === 'dark' ? 'light' : 'dark';
   const fresh = useNewPosition(route.view === 'coach');
   const working = state.turn.status !== 'idle' && route.view !== 'coach';
-  const name = profile?.player.name ?? '';
+  const news = fresh ? 'New position' : working ? 'Working' : null;
   const holds = (views: readonly View[]) => views.includes(route.view) || (route.view === 'play' && views.includes(route.game ? 'games' : 'coach'));
-  const label = (text: string) => ({ 'aria-label': text, 'data-tip-right': text });
   return (
     <nav className="rail" aria-label="Main">
-      <div className="brand">
-        <Logo />
-        <span className="txt">Chess Coach</span>
-      </div>
-      {RAIL.map((item) => {
-        const on = holds(item.holds);
-        const news = item.view === 'coach' ? (fresh ? 'New position' : working ? 'Working' : null) : null;
-        return (
-          <button
-            key={item.view}
-            type="button"
-            className={`rail-item${on ? ' rail-on' : ''}`}
-            aria-current={on ? 'page' : undefined}
-            onClick={() => navigate({ view: item.view })}
-            {...label(news ? `${item.label}, ${news.toLowerCase()}` : item.label)}
-          >
-            <Glyph name={item.icon} size={20} />
-            <span className="txt">{item.label}</span>
-            {news ? <span className={`news${news === 'Working' ? ' news-busy' : ''}`} title={news} /> : null}
-          </button>
-        );
-      })}
-      <div className="rail-gap" />
-      <button
-        type="button"
-        className={`rail-item${route.view === 'appearance' ? ' rail-on' : ''}`}
-        aria-current={route.view === 'appearance' ? 'page' : undefined}
-        onClick={() => navigate({ view: 'appearance' })}
-        {...label('Appearance')}
+      <a
+        className="signature"
+        href="/"
+        aria-label={APP_NAME}
+        onClick={(event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          navigate({ view: 'coach' });
+        }}
       >
-        <Glyph name="appearance" size={20} />
-        <span className="txt">Appearance</span>
-      </button>
-      <button type="button" className="rail-item" onClick={() => setAppearance({ theme: other })} {...label(other === 'dark' ? 'Dark theme' : 'Light theme')}>
-        <Glyph name={other === 'dark' ? 'moon' : 'sun'} size={20} />
-        <span className="txt">{other === 'dark' ? 'Dark theme' : 'Light theme'}</span>
-      </button>
+        <Signature />
+      </a>
+      <div className="nav">
+        {RAIL.map((item) => (
+          <Destination key={item.view} view={item.view} label={item.label} on={holds(item.holds)} news={item.view === 'coach' ? news : null} />
+        ))}
+      </div>
+      <div className="prefs">
+        <Destination view="appearance" label="Appearance" on={route.view === 'appearance'} />
+        <button type="button" className="dest" onClick={() => setAppearance({ theme: other })}>
+          {other === 'dark' ? 'Dark theme' : 'Light theme'}
+        </button>
+      </div>
       <div className="profile">
-        <span className="avatar" aria-hidden>
-          {initials(name)}
-        </span>
-        <span className="txt">
-          <b className="clip">{name}</b>
-          <small className="clip">{connection === 'unreachable' ? 'Offline' : profile ? `${profile.player.rapid_rating} rapid` : ' '}</small>
-        </span>
+        <b className="clip">{profile?.player.name ?? ''}</b>
+        <small className="clip">{connection === 'unreachable' ? 'Offline' : profile ? `${profile.player.rapid_rating} rapid` : ' '}</small>
       </div>
     </nav>
   );
 }
 
-function initials(name: string): string {
-  const words = name.replace(/^(mr|mrs|ms|dr)\.?\s+/i, '').split(/\s+/);
-  return (words[0]?.[0] ?? 'Y').toUpperCase();
+function Destination(props: { readonly view: View; readonly label: string; readonly on: boolean; readonly news?: 'New position' | 'Working' | null }) {
+  const { news } = props;
+  return (
+    <button
+      type="button"
+      className="dest"
+      aria-current={props.on ? 'page' : undefined}
+      aria-label={news ? `${props.label}, ${news.toLowerCase()}` : undefined}
+      onClick={() => navigate({ view: props.view })}
+    >
+      {props.label}
+      {news ? <i className={`news${news === 'Working' ? ' news-busy' : ''}`} title={news} /> : null}
+    </button>
+  );
 }
 
 function Toaster() {

@@ -60,12 +60,14 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
       }
     >
       <DockHead title="Coach">
-        <IconBtn icon="edit" label="New chat" disabled={running || chat.state.items.length === 0} onClick={chat.newChat} />
+        <Btn look="link" disabled={running || chat.state.items.length === 0} onClick={chat.newChat}>
+          New chat
+        </Btn>
       </DockHead>
       <BoardNote />
       <div className="chat">
         <DockTheme>
-          <ChatPane width={at.dock - 2} actions={actions} visible={visible} />
+          <ChatPane width={at.dock} actions={actions} visible={visible} />
         </DockTheme>
       </div>
     </Workspace>
@@ -92,7 +94,7 @@ function Above() {
           <b className="stage-title clip">{session.set.title}</b>
           <Tag>{session.index < total ? `${session.index + 1} of ${total}` : 'Finished'}</Tag>
         </div>
-        <Btn look="link" iconEnd="right" onClick={() => navigate({ view: 'solve', set: session.set.id })}>
+        <Btn look="link" onClick={() => navigate({ view: 'solve', set: session.set.id })}>
           Back to the puzzle
         </Btn>
       </>
@@ -168,7 +170,7 @@ function BoardNote() {
         <div key="find" className="between">
           <b className={last.correct ? 'good' : 'bad'}>{last.correct ? `${move} is right.` : `${move} is not it.`}</b>
           {findSolved(state) ? null : (
-            <Btn look="outline" icon="reset" onClick={() => practice.dispatch({ type: 'reset' })}>
+            <Btn onClick={() => practice.dispatch({ type: 'reset' })}>
               Try again
             </Btn>
           )}
@@ -182,8 +184,6 @@ function BoardNote() {
       <Btn
         key="set"
         look="link"
-        className="quiet-link"
-        iconEnd="right"
         onClick={() => {
           practice.resumeSet();
           navigate({ view: 'solve', set: suspended.set.id });

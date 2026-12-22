@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
-import { DEFAULT_APPEARANCE, setAppearance, useAppearance, useAppearanceUnsaved } from './appearance';
+import { DEFAULT_APPEARANCE, setAppearance, useAppearance, useAppearanceUnsaved, type PieceSet } from './appearance';
 import { DeskBoard } from './DeskBoard';
 import { contrast, HARBOUR, MIN_SQUARE_CONTRAST, parseHex, PRESETS, type Scheme } from './palette';
 import { useScheme } from './scheme';
-import { Btn, Choice, DockHead, Glyph, IconBtn, Switch, Tag, useDesk, Workspace } from './ui';
+import { Btn, Choice, DockHead, Icon, IconBtn, Switch, Tag, useDesk, Workspace } from './ui';
 
 /** A middle game with captures, an attacked king's side and a move just played: every mark has something to show. */
 const PREVIEW = {
@@ -15,6 +15,11 @@ const THEMES = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ] as const satisfies readonly { value: Scheme; label: string }[];
+
+const PIECES = [
+  { value: 'flat', label: 'Flat' },
+  { value: 'classic', label: 'Classic' },
+] as const satisfies readonly { value: PieceSet; label: string }[];
 
 export function AppearanceScreen() {
   const at = useDesk();
@@ -57,10 +62,14 @@ export function AppearanceScreen() {
           Restore the defaults
         </Btn>
       </DockHead>
-      <div className="dock-body pad stack settings">
+      <div className="dock-body pad stack">
         <div className="between">
           <h3>Theme</h3>
           <Choice label="Theme" value={scheme} options={THEMES} onChange={(theme) => setAppearance({ theme })} />
+        </div>
+        <div className="between">
+          <h3>Pieces</h3>
+          <Choice label="Pieces" value={look.pieces} options={PIECES} onChange={(pieces) => setAppearance({ pieces })} />
         </div>
         <div>
           <h3>Board colours</h3>
@@ -78,7 +87,7 @@ export function AppearanceScreen() {
                   <span className="swatch" style={{ ['--a' as string]: one.light, ['--b' as string]: one.dark }}>
                     {on ? (
                       <i>
-                        <Glyph name="check" size={14} />
+                        <Icon name="check" size={16} />
                       </i>
                     ) : null}
                   </span>
@@ -94,7 +103,7 @@ export function AppearanceScreen() {
           {alike ? (
             <div className="notice" role="status">
               <span>These squares look alike.</span>
-              <Btn look="outline" onClick={() => setAppearance({ preset: HARBOUR.id, board: { light: HARBOUR.light, dark: HARBOUR.dark } })}>
+              <Btn onClick={() => setAppearance({ preset: HARBOUR.id, board: { light: HARBOUR.light, dark: HARBOUR.dark } })}>
                 Use Harbour
               </Btn>
             </div>

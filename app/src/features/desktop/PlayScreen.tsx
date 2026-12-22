@@ -13,8 +13,8 @@ import { focusComposer } from './focus';
 import { OUTCOME, plyName } from './format';
 import { material } from './material';
 import { MoveTable } from './MoveTable';
+import { Player } from './Player';
 import { useResource } from './resource';
-import { Player } from './ReviewScreen';
 import { START } from './reviewModel';
 import { navigate, type Route } from './route';
 import { Blank, Btn, Choice, DockHead, IconBtn, Skeleton, Workspace, useDesk } from './ui';
@@ -63,13 +63,11 @@ function readable(fen: string): boolean {
 }
 
 function Unready({ failed }: { readonly failed: string | null }) {
-  const at = useDesk();
   return (
     <Workspace
       dockLabel="Play from here"
       above={null}
       below={null}
-      board={<div className="board board-empty" style={{ width: at.board, height: at.board }} />}
     >
       <DockHead title="Play from here" />
       <div className="dock-body pad">
@@ -211,7 +209,7 @@ function Play(props: PlayProps) {
     color === props.color ? (
       <Player name={you} color={color} taken={taken[color]} />
     ) : (
-      <Player name={`Stockfish · ${strength}`} color={color} taken={taken[color]} />
+      <Player name="Stockfish" rating={strength} color={color} taken={taken[color]} />
     );
 
   useBackKeys(shown > 0 ? () => setBack(back + 1) : null, back > 0 ? () => setBack(back - 1) : null);
@@ -241,8 +239,8 @@ function Play(props: PlayProps) {
         <>
           {side(orientation)}
           <div className="controls">
-            <IconBtn icon="left" label="Back one move" disabled={shown === 0} onClick={() => setBack(back + 1)} />
-            <IconBtn icon="right" label="Forward one move" disabled={back === 0} onClick={() => setBack(back - 1)} />
+            <IconBtn icon="back" label="Back one move" disabled={shown === 0} onClick={() => setBack(back + 1)} />
+            <IconBtn icon="forward" label="Forward one move" disabled={back === 0} onClick={() => setBack(back - 1)} />
             <IconBtn icon="flip" label="Flip the board" onClick={() => setTurned(!turned)} />
           </div>
         </>
@@ -253,7 +251,7 @@ function Play(props: PlayProps) {
           {props.game ? 'Back to review' : 'Back to the coach'}
         </Btn>
       </DockHead>
-      <div className={`dock-body pad stack${!played && !busy && !failed ? ' mid' : ''}`}>
+      <div className="dock-body stack">
         <p className="small">{props.about}</p>
         {!played && !busy && !failed ? (
           <>
@@ -276,7 +274,7 @@ function Play(props: PlayProps) {
               />
               <small>These are steps in strength, not ratings.</small>
             </div>
-            <Btn look="primary" icon="play" onClick={begin}>
+            <Btn look="primary" onClick={begin}>
               Start playing
             </Btn>
           </>
@@ -315,39 +313,39 @@ function Play(props: PlayProps) {
       {played || failed ? (
         <div className="dock-foot">
           {failed ? (
-            <Btn look="primary" icon="refresh" onClick={retry}>
+            <Btn look="primary" onClick={retry}>
               Try again
             </Btn>
           ) : over || stopped ? (
-            <Btn look="primary" className="full" icon="coach" onClick={askCoach}>
+            <Btn look="primary" className="full" onClick={askCoach}>
               Ask the coach
             </Btn>
           ) : (
-            <Btn icon="undo" disabled={busy || !hasOwnMove} onClick={takeBack}>
+            <Btn disabled={busy || !hasOwnMove} onClick={takeBack}>
               Take back
             </Btn>
           )}
           {failed ? (
-            <Btn icon="undo" disabled={busy || !(hasOwnMove || pending)} onClick={takeBack}>
+            <Btn disabled={busy || !(hasOwnMove || pending)} onClick={takeBack}>
               Take back
             </Btn>
           ) : over || stopped ? (
             <>
               {over ? (
-                <Btn icon="undo" disabled={busy || !hasOwnMove} onClick={takeBack}>
+                <Btn disabled={busy || !hasOwnMove} onClick={takeBack}>
                   Take back
                 </Btn>
               ) : (
-                <Btn icon="play" onClick={() => setStopped(false)}>
+                <Btn onClick={() => setStopped(false)}>
                   Keep playing
                 </Btn>
               )}
-              <Btn icon="reset" onClick={again}>
+              <Btn onClick={again}>
                 Play it again
               </Btn>
             </>
           ) : (
-            <Btn icon="check" disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
+            <Btn disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
               Finish here
             </Btn>
           )}
@@ -408,7 +406,7 @@ function Comparison({ id, game }: { readonly id: string; readonly game: string }
     </div>
   );
   return (
-    <div className="card compare">
+    <div className="card">
       <span className="field-label">Your win chance</span>
       {bar('Where you started', data.win_at_start)}
       {bar('Where you finished', data.win_now)}

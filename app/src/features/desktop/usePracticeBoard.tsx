@@ -62,9 +62,9 @@ export function PracticeControls() {
   const replaying = state.activity.kind === 'puzzle' && state.activity.session.replay !== null;
   return (
     <div className="controls">
-      <IconBtn icon="reset" label="Reset the board" disabled={replaying || !canReset(state)} onClick={() => dispatch({ type: 'reset' })} />
-      <IconBtn icon="left" label="Back one move" disabled={replaying || state.cursor === 0} onClick={() => dispatch({ type: 'step', delta: -1 })} />
-      <IconBtn icon="right" label="Forward one move" disabled={replaying || state.cursor >= state.moves.length} onClick={() => dispatch({ type: 'step', delta: 1 })} />
+      <IconBtn icon="start" label="Reset the board" disabled={replaying || !canReset(state)} onClick={() => dispatch({ type: 'reset' })} />
+      <IconBtn icon="back" label="Back one move" disabled={replaying || state.cursor === 0} onClick={() => dispatch({ type: 'step', delta: -1 })} />
+      <IconBtn icon="forward" label="Forward one move" disabled={replaying || state.cursor >= state.moves.length} onClick={() => dispatch({ type: 'step', delta: 1 })} />
       <IconBtn icon="flip" label="Flip the board" onClick={() => dispatch({ type: 'flip' })} />
     </div>
   );

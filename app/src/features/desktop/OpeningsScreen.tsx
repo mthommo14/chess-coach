@@ -30,7 +30,7 @@ export function OpeningsScreen() {
             {lessons.data ? <span className="small">{plural(list.length, 'lesson')}</span> : null}
           </div>
           {lessons.error && !lessons.data ? (
-            <Blank alert title="Couldn’t load your lessons" detail={lessons.error} action={<Btn look="primary" icon="refresh" onClick={() => reload('lessons')}>Try again</Btn>} />
+            <Blank alert title="Couldn’t load your lessons" detail={lessons.error} action={<Btn look="primary" onClick={() => reload('lessons')}>Try again</Btn>} />
           ) : !lessons.data ? (
             [0, 1].map((row) => (
               <div key={row} className="list-row">
@@ -56,7 +56,7 @@ function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
       <div className="grow">
         <h3 className="clip">{lesson.title}</h3>
         <p className="muted clip">
-          <i className={`stone stone-small${lesson.side === 'black' ? ' stone-black' : ''}`} />
+          <i className={`stone stone-small stone-${lesson.side === 'black' ? 'black' : 'white'}`} />
           {lesson.opening.name} · {lesson.opening.eco}
         </p>
         <div className="set-status">
@@ -66,7 +66,7 @@ function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
           </small>
         </div>
       </div>
-      <Btn iconEnd="next" onClick={() => navigate({ view: 'lesson', lesson: lesson.id })} aria-label={`Open: ${lesson.title}`}>
+      <Btn onClick={() => navigate({ view: 'lesson', lesson: lesson.id })} aria-label={`Open: ${lesson.title}`}>
         {lesson.drilled_lines === 0 ? 'Start' : 'Continue'}
       </Btn>
     </div>
@@ -115,7 +115,7 @@ function LearnOne() {
           <span className="field-label">You play</span>
           <Choice label="You play" value={side} options={SIDES} onChange={setSide} />
         </div>
-        <Btn look="primary" icon="coach" type="submit">
+        <Btn look="primary" type="submit">
           Write the request
         </Btn>
         <small>You can check the message in Coach before you send it. Building a lesson takes a minute or two.</small>

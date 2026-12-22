@@ -1,5 +1,5 @@
-// The desktop colours: slate surfaces, parchment squares and a copper accent (docs/desktop-ux.md).
-// They fill the same ThemeColors the phone uses, so shared parts such as the chat restyle themselves.
+// The desktop colours: a blue surround, a dock, and ivory and ebony for the pieces and the main action
+// (docs/desktop-ux.md). They fill the same ThemeColors the phone uses, so shared parts such as the chat follow.
 import type { ThemeColors } from '@/theme/tokens';
 
 export type Scheme = 'light' | 'dark';
@@ -24,90 +24,141 @@ export const PRESETS: readonly Preset[] = [
 ];
 export const HARBOUR = PRESETS[0]!;
 
-interface Base {
-  readonly screen: string;
-  readonly card: string;
-  readonly alt: string;
+/** Each value is also a CSS variable of the same name, which `desktop.css` reads. */
+interface Tokens {
+  /** Around the board and under the rail. */
+  readonly wall: string;
+  /** The dock and full-width tables. */
+  readonly panel: string;
   readonly ink: string;
   readonly muted: string;
-  readonly line: string;
-  readonly field: string;
-  readonly accent: string;
-  readonly onAccent: string;
+  /** Links, focus and the selected label. */
+  readonly action: string;
+  /** The main button and what is written on it. */
+  readonly main: string;
+  readonly inverse: string;
+  /** Behind the coach's words. */
+  readonly note: string;
+  /** A quiet control. */
   readonly wash: string;
+  /** The current move or choice. */
+  readonly current: string;
+  /** The edge of a control. */
+  readonly field: string;
+  /** A divider nobody needs to see. */
+  readonly line: string;
+  /** The symbol on a grade's disc. */
+  readonly on: string;
+  readonly brilliant: string;
+  readonly best: string;
+  readonly excellent: string;
   readonly good: string;
-  readonly goodWash: string;
-  readonly bad: string;
-  readonly badWash: string;
+  readonly book: string;
+  readonly inaccuracy: string;
+  readonly mistake: string;
+  readonly blunder: string;
+  /** Behind a message about something that went well, wrong or needs care. */
+  readonly 'good-wash': string;
+  readonly 'bad-wash': string;
+  readonly 'warn-wash': string;
   readonly backdrop: string;
-  readonly shadow: string;
-  readonly shadowOpacity: number;
 }
 
-const LIGHT: Base = {
-  screen: '#F2F3F5',
-  card: '#FFFFFF',
-  alt: '#EDF0F4',
-  ink: '#1C2530',
-  muted: '#515E70',
-  line: '#D8DDE4',
-  field: '#768293',
-  accent: '#914309',
-  onAccent: '#FFFFFF',
-  wash: '#FCEBD8',
-  good: '#00665C',
-  goodWash: '#D8F4EC',
-  bad: '#A22F38',
-  badWash: '#FFEAEC',
-  backdrop: '#00000052',
-  shadow: '#182432',
-  shadowOpacity: 0.09,
+const IVORY = '#FFFCF1';
+const EBONY = '#101D2A';
+
+const DARK: Tokens = {
+  wall: '#173A55',
+  panel: '#112B40',
+  ink: '#F3F7FA',
+  muted: '#B9CAD8',
+  action: '#A7D5FF',
+  main: IVORY,
+  inverse: EBONY,
+  note: '#244964',
+  wash: '#203F58',
+  current: '#28445D',
+  field: '#819DB4',
+  line: '#38566D',
+  on: '#102739',
+  brilliant: '#68DAF0',
+  best: '#81D9A3',
+  excellent: '#8CCFBD',
+  good: '#BCCFCC',
+  book: '#CDBDF6',
+  inaccuracy: '#F3D474',
+  mistake: '#FFAC8C',
+  blunder: '#FF99B1',
+  'good-wash': '#254A52',
+  'bad-wash': '#3C3F54',
+  'warn-wash': '#3A4949',
+  backdrop: '#08131EB3',
 };
 
-const DARK: Base = {
-  screen: '#14171C',
-  card: '#1D2128',
-  alt: '#252A33',
-  ink: '#F2F4F7',
-  muted: '#ABB5C3',
-  line: '#363D48',
-  field: '#818D9E',
-  accent: '#FFBF69',
-  onAccent: '#291B09',
-  wash: '#403428',
-  good: '#81DFCB',
-  goodWash: '#163937',
-  bad: '#FFA5A0',
-  badWash: '#48272E',
-  backdrop: '#00000085',
-  shadow: '#000000',
-  shadowOpacity: 0.33,
+const LIGHT: Tokens = {
+  wall: '#CCDEEA',
+  panel: '#F8FBFD',
+  ink: '#102739',
+  muted: '#375368',
+  action: '#185587',
+  main: EBONY,
+  inverse: IVORY,
+  note: '#C4DCEA',
+  wash: '#E1EDF6',
+  current: '#D6E2EB',
+  field: '#607A8F',
+  line: '#C2D6E3',
+  on: '#FFFFFF',
+  brilliant: '#00657A',
+  best: '#146543',
+  excellent: '#24675B',
+  good: '#425D61',
+  book: '#5E537C',
+  inaccuracy: '#795800',
+  mistake: '#9D3715',
+  blunder: '#A72246',
+  'good-wash': '#DDE9E7',
+  'bad-wash': '#F0E5EB',
+  'warn-wash': '#EBEBE4',
+  backdrop: '#10273980',
 };
 
-const BASE: Record<Scheme, Base> = { light: LIGHT, dark: DARK };
+const TOKENS: Record<Scheme, Tokens> = { light: LIGHT, dark: DARK };
+
+/** Drawn on the board, whose squares are the same in both themes. */
+const ON_BOARD = {
+  ivory: IVORY,
+  ebony: EBONY,
+  /** The tint of a move with no grade. */
+  hint: '#75C0FF',
+  selected: '#B7DAFA',
+  arrow: '#104E79',
+  'arrow-good': '#146543',
+  'arrow-bad': '#A72246',
+} as const;
 
 export function desktopColors(scheme: Scheme, board: BoardColours): ThemeColors {
-  const c = BASE[scheme];
+  const c = TOKENS[scheme];
   return {
-    screen: c.screen,
-    card: c.card,
-    header: c.card,
-    input: c.card,
-    glassSurface: c.card,
-    glassFallback: c.card,
-    segmentSelected: c.card,
-    cardAlt: c.alt,
-    groupedCard: c.alt,
-    subtle: c.alt,
-    secondary: c.alt,
-    userBubble: c.alt,
-    composerSurface: c.alt,
-    mdCodeBg: c.alt,
-    mdBlockquoteBg: c.alt,
-    segmentTrack: c.alt,
+    screen: c.wall,
+    card: c.panel,
+    header: c.panel,
+    input: c.panel,
+    glassSurface: c.panel,
+    glassFallback: c.panel,
+    segmentSelected: c.panel,
+    cardAlt: c.wash,
+    groupedCard: c.wash,
+    subtle: c.wash,
+    secondary: c.wash,
+    userBubble: c.wash,
+    composerSurface: c.panel,
+    mdCodeBg: c.wash,
+    mdBlockquoteBg: c.wash,
+    segmentTrack: c.wash,
     foreground: c.ink,
     secondaryForeground: c.ink,
-    prominentAction: c.ink,
+    prominentAction: c.main,
     icon: c.ink,
     headerForeground: c.ink,
     mdBody: c.ink,
@@ -129,67 +180,52 @@ export function desktopColors(scheme: Scheme, board: BoardColours): ThemeColors 
     inputBorder: c.field,
     composerBorder: c.field,
     mdBlockquoteBorder: c.field,
-    primary: c.accent,
-    primaryText: c.accent,
-    focus: c.accent,
-    mdLink: c.accent,
-    warningForeground: c.accent,
-    warningBorder: c.accent,
-    primaryForeground: c.onAccent,
-    prominentActionForeground: scheme === 'light' ? '#FFFFFF' : c.screen,
-    subtleStrong: c.wash,
-    warning: c.wash,
-    success: c.goodWash,
-    successForeground: c.good,
-    danger: c.badWash,
-    dangerForeground: c.bad,
-    dangerBorder: c.bad,
+    primary: c.main,
+    primaryForeground: c.inverse,
+    primaryText: c.action,
+    focus: c.action,
+    mdLink: c.action,
+    warningForeground: c.inaccuracy,
+    warningBorder: c.inaccuracy,
+    prominentActionForeground: c.inverse,
+    subtleStrong: c.current,
+    warning: c['warn-wash'],
+    success: c['good-wash'],
+    successForeground: c.best,
+    danger: c['bad-wash'],
+    dangerForeground: c.blunder,
+    dangerBorder: c.blunder,
     backdrop: c.backdrop,
-    shadow: c.shadow,
-    composerShadowOpacity: c.shadowOpacity,
+    shadow: '#08131E',
+    composerShadowOpacity: 0,
     boardLight: board.light,
     boardDark: board.dark,
     boardCoordOnLight: inkOn(board.light),
     boardCoordOnDark: inkOn(board.dark),
-    boardLastMove: '#FFCC498F',
-    boardSelected: '#FFCB67',
-    boardMoveDot: '#17232E',
+    boardLastMove: `${ON_BOARD.hint}8A`,
+    boardSelected: ON_BOARD.selected,
+    boardMoveDot: EBONY,
     boardCheck: '#B5283DBF',
-    boardHint: '#9C3C09',
-    boardArrowNeutral: '#9C3C09',
-    boardArrowGood: '#005A54',
-    boardArrowBad: '#99213D',
-    boardHighlight: '#F5A32480',
+    boardHint: ON_BOARD.arrow,
+    boardArrowNeutral: ON_BOARD.arrow,
+    boardArrowGood: ON_BOARD['arrow-good'],
+    boardArrowBad: ON_BOARD['arrow-bad'],
+    boardHighlight: `${ON_BOARD.arrow}66`,
   };
 }
 
-/** The palette as CSS custom properties, which `desktop.css` reads. */
+/** The palette as CSS custom properties. */
 export function cssVariables(scheme: Scheme, board: BoardColours): Record<`--${string}`, string> {
-  const c = BASE[scheme];
-  return {
-    '--bg': c.screen,
-    '--card': c.card,
-    '--alt': c.alt,
-    '--ink': c.ink,
-    '--muted': c.muted,
-    '--line': c.line,
-    '--field': c.field,
-    '--accent': c.accent,
-    '--on': c.onAccent,
-    '--wash': c.wash,
-    '--ok': c.good,
-    '--okbg': c.goodWash,
-    '--bad': c.bad,
-    '--badbg': c.badWash,
-    '--backdrop': c.backdrop,
-    '--bubble': scheme === 'light' ? c.alt : '#F5F6F8',
-    '--bubble-ink': LIGHT.ink,
-    '--shade': scheme === 'light' ? '#18243217' : '#00000055',
-    '--sq-light': board.light,
-    '--sq-dark': board.dark,
-    '--ink-on-light': inkOn(board.light),
-    '--ink-on-dark': inkOn(board.dark),
-  };
+  return Object.fromEntries(
+    Object.entries({
+      ...TOKENS[scheme],
+      ...ON_BOARD,
+      'sq-light': board.light,
+      'sq-dark': board.dark,
+      'ink-on-light': inkOn(board.light),
+      'ink-on-dark': inkOn(board.dark),
+    }).map(([name, value]) => [`--${name}`, value]),
+  );
 }
 
 // ---------- contrast ----------
@@ -218,7 +254,7 @@ export function contrast(a: string, b: string): number {
 
 /** The near-black or white that reads better on a square. */
 export function inkOn(square: string): string {
-  return contrast('#101820', square) >= contrast('#FFFFFF', square) ? '#101820' : '#FFFFFF';
+  return contrast('#08131E', square) >= contrast('#FFFFFF', square) ? '#08131E' : '#FFFFFF';
 }
 
 /** Below this the two square colours are hard to tell apart. */

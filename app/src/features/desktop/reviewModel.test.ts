@@ -1,6 +1,6 @@
 import type { GameReview, ReviewMove } from '@/api/types';
 
-import { gradeCounts, gradeOf, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
+import { gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -29,12 +29,18 @@ test('a mark says more than the label', () => {
   expect(gradeOf({ label: 'Excellent', mark: 'brilliant' })).toBe('brilliant');
 });
 
-test('grades are counted for each side, and empty ones left out', () => {
-  expect(gradeCounts(MOVES)).toEqual([
-    { grade: 'best', name: 'Best', you: 1, them: 0 },
-    { grade: 'book', name: 'Book', you: 1, them: 0 },
-    { grade: 'mistake', name: 'Mistake', you: 0, them: 1 },
-  ]);
+test('grades are counted for each side, the empty ones too', () => {
+  const counts = gradeCounts(MOVES);
+  expect(counts.map((row) => row.name)).toEqual(['Brilliant', 'Best', 'Excellent', 'Good', 'Book', 'Inaccuracy', 'Mistake', 'Blunder']);
+  expect(counts.find((row) => row.grade === 'book')).toEqual({ grade: 'book', name: 'Book', you: 1, them: 0 });
+  expect(counts.find((row) => row.grade === 'mistake')).toEqual({ grade: 'mistake', name: 'Mistake', you: 0, them: 1 });
+  expect(counts.find((row) => row.grade === 'blunder')).toEqual({ grade: 'blunder', name: 'Blunder', you: 0, them: 0 });
+});
+
+test('the list marks the stops, the slips and the brilliant moves', () => {
+  expect(MOVES.map(isMarked)).toEqual([false, true, true]);
+  expect(isMarked({ label: 'Best', mark: 'brilliant', stop: false })).toBe(true);
+  expect(isMarked({ label: 'Inaccuracy', mark: null, stop: false })).toBe(true);
 });
 
 test('Next goes from stop to stop', () => {

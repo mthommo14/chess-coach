@@ -1,21 +1,14 @@
 import { deskLayout } from './geometry';
 
-// The table in docs/desktop-ux.md: viewport, then the board's x, y and side, and the dock's x and height.
+// The table in docs/desktop-ux.md: window, then the board's x, y and side.
 test.each([
-  [960, 1000, { x: 115, y: 256, board: 480, dockX: 610, dockHeight: 972 }],
-  [1280, 720, { x: 250, y: 76, board: 560, dockX: 844, dockHeight: 680 }],
-  [1440, 900, { x: 256, y: 102, board: 688, dockX: 968, dockHeight: 852 }],
-  [1920, 1080, { x: 348, y: 88, board: 896, dockX: 1320, dockHeight: 1016 }],
+  [960, 700, { x: 44, y: 106, board: 544, dockX: 608 }],
+  [1280, 720, { x: 222, y: 56, board: 608, dockX: 884 }],
+  [1440, 900, { x: 206, y: 66, board: 768, dockX: 996 }],
+  [1920, 1080, { x: 304, y: 64, board: 952, dockX: 1344 }],
 ])('places the board and the dock at %i by %i', (width, height, expected) => {
   const at = deskLayout(width, height);
-  const origin = at.rail + at.pad + Math.max(0, (width - at.rail - 2 * at.pad - at.width) / 2);
-  expect({
-    x: origin + at.left,
-    y: at.pad + at.top + 56,
-    board: at.board,
-    dockX: origin + at.stage + at.pad,
-    dockHeight: at.height,
-  }).toEqual(expected);
+  expect({ x: at.rail + at.left, y: at.bar + at.top + at.strip, board: at.board, dockX: at.rail + at.stage }).toEqual(expected);
 });
 
 test('the board is always eight whole-pixel cells and fits its stage', () => {

@@ -40,7 +40,7 @@ export function PuzzlesScreen() {
               alert
               title="Couldn’t load your sets"
               detail={sets.error}
-              action={<Btn look="primary" icon="refresh" onClick={() => reload('sets')}>Try again</Btn>}
+              action={<Btn look="primary" onClick={() => reload('sets')}>Try again</Btn>}
             />
           ) : !sets.data ? (
             [0, 1, 2].map((row) => (
@@ -91,7 +91,7 @@ function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
           </small>
         </div>
       </div>
-      <Btn look={done ? 'outline' : 'fill'} onClick={open} iconEnd="next" aria-label={`${action(status.kind)}: ${set.title}`}>
+      <Btn onClick={open} aria-label={`${action(status.kind)}: ${set.title}`}>
         {action(status.kind)}
       </Btn>
     </div>

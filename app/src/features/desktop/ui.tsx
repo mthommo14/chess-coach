@@ -1,97 +1,57 @@
 // Small shared parts of the desktop screens, in plain DOM styled by desktop.css.
 import { createContext, use, useId, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 
+import { Mark } from './Brand';
 import type { DeskLayout } from './geometry';
+import { GradeMark } from './GradeMark';
+import { gradeName, type Grade } from './reviewModel';
 
-const PATHS = {
-  coach: 'M4 4h16v13H9l-5 4z M8 9h8 M8 13h5',
-  games: 'M5 4h14v16H5z M9 8h6 M9 12h6 M9 16h4',
-  puzzles: 'M4 4h6a2.5 2.5 0 1 1 5 0h5v6a2.5 2.5 0 1 0 0 5v5h-6a2.5 2.5 0 1 0-5 0H4v-5a2.5 2.5 0 1 0 0-5z',
-  openings: 'M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2z M12 6v14',
-  progress: 'M4 4v16h16 M8 15l4-5 3 2 5-7',
-  appearance: 'M3 3h18v18H3z M3 12h18 M12 3v18 M6 6h3v3H6z M15 15h3v3h-3z',
-  moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
-  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M5 19l1-1 M18 6l1-1',
-  edit: 'M12 5H4v15h15v-8 M17 3l4 4-10 10H7v-4z',
-  right: 'M9 5l7 7-7 7',
-  left: 'M15 5l-7 7 7 7',
-  down: 'M5 9l7 7 7-7',
-  reset: 'M4 10a8 8 0 1 1 1 7 M4 4v6h6',
-  flip: 'M7 20V4L3 8 M17 4v16l4-4',
-  next: 'M4 12h16 M13 5l7 7-7 7',
-  external: 'M6 18 18 6 M7 6h11v11',
-  plus: 'M12 4v16 M4 12h16',
-  hint: 'M9 21h6 M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8Z',
-  refresh: 'M20 11a8 8 0 0 0-14-4L4 9 M4 4v5h5 M4 13a8 8 0 0 0 14 4l2-2 M20 20v-5h-5',
-  close: 'M6 6l12 12 M18 6 6 18',
-  check: 'M5 12l5 5 9-10',
-  play: 'M8 5v14l11-7z',
-  skip: 'M5 5l10 7-10 7z M19 5v14',
-  undo: 'M9 5 4 10l5 5 M4 10h10a5 5 0 0 1 0 10h-3',
-  eye: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3.5 2',
-  thumb: 'M4 11h3v9H4z M7 11l4-8c1.7 0 2.7 1.2 2.4 2.9L13 9h5.5c1.3 0 2.2 1.2 1.9 2.4l-1.6 7c-.2 1-1 1.6-2 1.6H7',
-  star: 'M12 3l3 6 6 1-4.5 4.3 1 6.2L12 17.5 6.5 20.5l1-6.2L3 10l6-1z',
+/** Solid shapes inside a 2 pixel margin on a 24 by 24 grid. Anything less familiar is written as a word. */
+const ICONS = {
+  start: 'M5 5H8V19H5ZM19 5V19L9 12Z',
+  back: 'M16 4L7 12L16 20V16L11.5 12L16 8Z',
+  forward: 'M8 4L17 12L8 20V16L12.5 12L8 8Z',
+  flip: 'M7 2L2 8H6V19H8.5V8H12ZM17 22L12 16H16V5H18.5V16H22Z',
+  close: 'M5 7L7 5L12 10L17 5L19 7L14 12L19 17L17 19L12 14L7 19L5 17L10 12Z',
+  check: 'M4 12L6.5 9.5L10 13L17.5 5.5L20 8L10 18Z',
 } as const;
 
-export type GlyphName = keyof typeof PATHS;
+export type IconName = keyof typeof ICONS;
 
-export function Glyph({ name, size = 18, fill = false }: { readonly name: GlyphName; readonly size?: number; readonly fill?: boolean }) {
+export function Icon({ name, size = 24 }: { readonly name: IconName; readonly size?: number }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={fill ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-      strokeLinecap="round"
-      aria-hidden
-      className="glyph"
-    >
-      <path d={PATHS[name]} />
-    </svg>
-  );
-}
-
-export function Logo() {
-  return (
-    <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden className="logo">
-      <path fill="currentColor" d="M2 3h6v5h4V3h6v5h4V3h6v9l-4 4v6H6v-6l-4-4ZM3 24h24v4H11l-6 4v-4H3Z" />
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d={ICONS[name]} />
     </svg>
   );
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  readonly look?: 'primary' | 'fill' | 'outline' | 'link' | 'quiet';
-  readonly icon?: GlyphName;
-  readonly iconEnd?: GlyphName;
+  /** One primary to a screen. Plain is text alone, for the row of actions at the foot of the dock. */
+  readonly look?: 'primary' | 'secondary' | 'plain' | 'link';
   readonly busy?: boolean;
 };
 
-export function Btn({ look = 'fill', icon, iconEnd, busy = false, className = '', children, disabled, ...rest }: ButtonProps) {
+export function Btn({ look = 'secondary', busy = false, className = '', children, disabled, ...rest }: ButtonProps) {
   return (
     <button type="button" className={`btn btn-${look} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
-      {busy ? <span className="spinner" aria-hidden /> : icon ? <Glyph name={icon} size={17} /> : null}
+      {busy ? <span className="spinner" aria-hidden /> : null}
       <span className="btn-text">{children}</span>
-      {iconEnd && !busy ? <Glyph name={iconEnd} size={15} /> : null}
     </button>
   );
 }
 
-export function IconBtn({ icon, label, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { readonly icon: GlyphName; readonly label: string }) {
+export function IconBtn({ icon, label, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { readonly icon: IconName; readonly label: string }) {
   return (
-    <button type="button" className={`icon-btn ${className}`} aria-label={label} data-tip={label} {...rest}>
-      <Glyph name={icon} />
+    <button type="button" className="icon-btn" aria-label={label} data-tip={label} {...rest}>
+      <Icon name={icon} />
     </button>
   );
 }
 
-export type Tone = 'plain' | 'good' | 'bad' | 'warn';
-
-export function Tag({ tone = 'plain', children }: { readonly tone?: Tone; readonly children: ReactNode }) {
-  return <span className={`tag tag-${tone}`}>{children}</span>;
+/** A few quiet words beside a title. `strong` is for the one worth acting on. */
+export function Tag({ strong = false, children }: { readonly strong?: boolean; readonly children: ReactNode }) {
+  return <span className={strong ? 'tag tag-strong' : 'tag'}>{children}</span>;
 }
 
 export function Meter({ value, of, label }: { readonly value: number; readonly of: number; readonly label: string }) {
@@ -159,6 +119,7 @@ export function Switch(props: { readonly label: string; readonly on: boolean; re
 export function Blank(props: { readonly title: string; readonly detail?: string | null; readonly action?: ReactNode; readonly alert?: boolean }) {
   return (
     <div className="blank" role={props.alert ? 'alert' : undefined}>
+      <Mark />
       <h2>{props.title}</h2>
       {props.detail ? <p>{props.detail}</p> : null}
       {props.action ? <div className="row">{props.action}</div> : null}
@@ -189,7 +150,8 @@ export function useDesk(): DeskLayout {
 
 export function Workspace(props: {
   readonly above: ReactNode;
-  readonly board: ReactNode;
+  /** Left out while there is no position: the empty board holds its place. */
+  readonly board?: ReactNode;
   readonly below: ReactNode;
   readonly bar?: ReactNode;
   readonly dockLabel: string;
@@ -197,18 +159,18 @@ export function Workspace(props: {
 }) {
   const at = useDesk();
   return (
-    <div className="workspace" style={{ width: at.width, height: at.height }}>
-      <section className="stage" style={{ width: at.stage }} aria-label="Board">
+    <div className="workspace" style={{ height: at.height }}>
+      <section className="stage" aria-label="Board">
         <div className="frame" style={{ left: at.left, top: at.top, width: at.board }}>
-          <div className="above">{props.above}</div>
+          <div className="strip">{props.above}</div>
           <div className="board-slot" style={{ height: at.board }}>
             {props.bar}
-            {props.board}
+            {props.board ?? <div className="board board-empty" />}
           </div>
-          <div className="below">{props.below}</div>
+          <div className="strip">{props.below}</div>
         </div>
       </section>
-      <section className="dock" style={{ left: at.stage + at.pad, width: at.dock }} aria-label={props.dockLabel}>
+      <section className="dock" aria-label={props.dockLabel}>
         {props.children}
       </section>
     </div>
@@ -240,8 +202,36 @@ export function Turn({ fen }: { readonly fen: string }) {
   const black = fen.split(' ')[1] === 'b';
   return (
     <span className="turn">
-      <i className={`stone${black ? ' stone-black' : ''}`} />
-      {black ? 'Black' : 'White'} to move
+      <i className={`stone stone-${black ? 'black' : 'white'}`} />
+      <b>{black ? 'Black' : 'White'} to move</b>
     </span>
+  );
+}
+
+/** The coach's words beside the pair: a short heading, with a move's grade and score when it is about one. */
+export function CoachNote(props: {
+  readonly title: string;
+  readonly grade?: Grade | null;
+  /** Names the grade after the title, for a title that is only the move. */
+  readonly named?: boolean;
+  readonly score?: string | null;
+  readonly children: ReactNode;
+}) {
+  const { grade } = props;
+  return (
+    <div className="say">
+      <Mark />
+      <div className="bubble" role="status">
+        <div className="bubble-head">
+          <h2>
+            {grade ? <GradeMark grade={grade} /> : null}
+            <span>{props.title}</span>
+            {grade && props.named ? <span className={`verdict grade-${grade}`}>{gradeName(grade)}</span> : null}
+          </h2>
+          {props.score ? <b className="score">{props.score}</b> : null}
+        </div>
+        {props.children}
+      </div>
+    </div>
   );
 }

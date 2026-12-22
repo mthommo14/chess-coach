@@ -21,14 +21,12 @@ const REPLY_MS = 500;
 export function LessonScreen({ id }: { readonly id: string }) {
   const key = `lesson:${id}`;
   const { data, error, missing } = useResource(key, () => api.lesson(id));
-  const at = useDesk();
   if (data && data.lines.length > 0) return <LessonBoard key={id} lesson={data} />;
   return (
     <Workspace
       dockLabel="Lesson"
       above={<Skeleton lines={1} width="180px" />}
       below={null}
-      board={<div className="board board-empty" style={{ width: at.board, height: at.board }} />}
     >
       <DockHead title="Lesson">
         <Btn look="link" onClick={() => navigate({ view: 'openings' })}>
@@ -41,7 +39,7 @@ export function LessonScreen({ id }: { readonly id: string }) {
             alert
             title={missing ? 'This lesson is gone' : 'Couldn’t load this lesson'}
             detail={error ?? 'It has no lines.'}
-            action={missing ? undefined : <Btn look="primary" icon="refresh" onClick={() => reload(key)}>Try again</Btn>}
+            action={missing ? undefined : <Btn look="primary" onClick={() => reload(key)}>Try again</Btn>}
           />
         ) : (
           <Skeleton lines={6} width="90%" />
@@ -137,9 +135,9 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
             {move ? <b className="muted move-name">{plyName(shown, move.san)}</b> : null}
           </div>
           <div className="controls">
-            <IconBtn icon="reset" label="Start of the line" disabled={drill !== null || ply === 0} onClick={() => step(0)} />
-            <IconBtn icon="left" label="Back one move" disabled={drill !== null || ply === 0} onClick={() => step(ply - 1)} />
-            <IconBtn icon="right" label="Forward one move" disabled={drill !== null || ply >= line.moves.length} onClick={() => step(ply + 1)} />
+            <IconBtn icon="start" label="Start of the line" disabled={drill !== null || ply === 0} onClick={() => step(0)} />
+            <IconBtn icon="back" label="Back one move" disabled={drill !== null || ply === 0} onClick={() => step(ply - 1)} />
+            <IconBtn icon="forward" label="Forward one move" disabled={drill !== null || ply >= line.moves.length} onClick={() => step(ply + 1)} />
             <IconBtn icon="flip" label="Flip the board" onClick={() => setTurned(!turned)} />
           </div>
         </>
@@ -173,7 +171,7 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
                 {lesson.lines.map((one) => (
                   <button key={one.id} type="button" className={`line${one.id === line.id ? ' line-on' : ''}`} aria-pressed={one.id === line.id} onClick={() => choose(one)}>
                     <span className="grow clip">{one.name}</span>
-                    {one.id === start?.line.id && one.drills === 0 ? <Tag tone="warn">Start here</Tag> : null}
+                    {one.id === start?.line.id && one.drills === 0 ? <Tag strong>Start here</Tag> : null}
                     <small className={one.drills > 0 && one.last_mistakes === 0 ? 'good' : ''}>
                       {one.drills === 0 ? 'Not drilled' : one.last_mistakes === 0 ? 'Last time: no mistakes' : `Last time: ${plural(one.last_mistakes ?? 0, 'mistake')}`}
                     </small>
@@ -186,16 +184,15 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
           </div>
           <div className="dock-foot">
             {note === null ? null : (
-              <Btn look="primary" className="full" iconEnd="next" onClick={() => step(note)}>
+              <Btn look="primary" className="full" onClick={() => step(note)}>
                 {ply === 0 ? 'Step through the line' : 'Next note'}
               </Btn>
             )}
-            <Btn look={note === null ? 'primary' : 'fill'} icon="play" className={lesson.puzzle_set_id ? '' : 'full'} onClick={begin}>
+            <Btn look={note === null ? 'primary' : 'secondary'} className={lesson.puzzle_set_id ? '' : 'full'} onClick={begin}>
               Play from memory
             </Btn>
             {lesson.puzzle_set_id ? (
               <Btn
-                icon="puzzles"
                 onClick={() => {
                   practice.openSet(lesson.puzzle_set_id!);
                   navigate({ view: 'solve', set: lesson.puzzle_set_id! });
@@ -248,7 +245,7 @@ function Intro({ lesson, line }: { readonly lesson: Lesson; readonly line: Lesso
       <div>
         <p className={long && !open ? 'clamp-3' : ''}>{lesson.intro}</p>
         {long ? (
-          <Btn look="link" className="flush" onClick={() => setOpen(!open)}>
+          <Btn look="link" onClick={() => setOpen(!open)}>
             {open ? 'Show less' : 'Read it all'}
           </Btn>
         ) : null}
@@ -380,20 +377,20 @@ function DrillPanel(props: {
       {over ? (
         <div className="dock-foot">
           {props.next ? (
-            <Btn look="primary" iconEnd="next" className="full" onClick={props.onNext}>
+            <Btn look="primary" className="full" onClick={props.onNext}>
               {`Next: ${props.next.name}`}
             </Btn>
           ) : null}
-          <Btn look={props.next ? 'fill' : 'primary'} icon="reset" onClick={props.onAgain}>
+          <Btn look={props.next ? 'secondary' : 'primary'} onClick={props.onAgain}>
             Play it again
           </Btn>
-          <Btn icon="openings" onClick={props.onLeave}>
+          <Btn onClick={props.onLeave}>
             Back to the lesson
           </Btn>
         </div>
       ) : (
         <div className="dock-foot">
-          <Btn className="full" icon="openings" onClick={props.onLeave}>
+          <Btn className="full" onClick={props.onLeave}>
             Stop and look at the line
           </Btn>
         </div>

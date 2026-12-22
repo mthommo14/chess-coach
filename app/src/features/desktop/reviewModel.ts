@@ -35,33 +35,38 @@ const uciMove = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), 
 
 export type Grade = 'brilliant' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'blunder';
 
-/** Every grade from the best down, with the words for it. */
-export const GRADES: readonly { readonly grade: Grade; readonly name: string; readonly says: string }[] = [
-  { grade: 'brilliant', name: 'Brilliant', says: 'is brilliant' },
-  { grade: 'best', name: 'Best', says: 'is best' },
-  { grade: 'excellent', name: 'Excellent', says: 'is excellent' },
-  { grade: 'good', name: 'Good', says: 'is good' },
-  { grade: 'book', name: 'Book', says: 'is a book move' },
-  { grade: 'inaccuracy', name: 'Inaccuracy', says: 'is an inaccuracy' },
-  { grade: 'mistake', name: 'Mistake', says: 'is a mistake' },
-  { grade: 'blunder', name: 'Blunder', says: 'is a blunder' },
+/** Every grade from the best down, with its name. */
+export const GRADES: readonly { readonly grade: Grade; readonly name: string }[] = [
+  { grade: 'brilliant', name: 'Brilliant' },
+  { grade: 'best', name: 'Best' },
+  { grade: 'excellent', name: 'Excellent' },
+  { grade: 'good', name: 'Good' },
+  { grade: 'book', name: 'Book' },
+  { grade: 'inaccuracy', name: 'Inaccuracy' },
+  { grade: 'mistake', name: 'Mistake' },
+  { grade: 'blunder', name: 'Blunder' },
 ];
 
 export function gradeOf(move: Pick<ReviewMove, 'label' | 'mark'>): Grade {
   return move.mark ?? (move.label.toLowerCase() as Grade);
 }
 
-export function gradeSays(grade: Grade): string {
-  return GRADES.find((one) => one.grade === grade)!.says;
+export function gradeName(grade: Grade): string {
+  return GRADES.find((one) => one.grade === grade)!.name;
 }
 
-/** How many moves of each grade each side made, leaving out the grades neither side has. */
+/** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
+export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
+  return move.stop || ['brilliant', 'inaccuracy', 'mistake', 'blunder'].includes(gradeOf(move));
+}
+
+/** How many moves of each grade each side made. */
 export function gradeCounts(moves: readonly ReviewMove[]) {
   return GRADES.map(({ grade, name }) => {
     const all = moves.filter((move) => gradeOf(move) === grade);
     const you = all.filter((move) => move.by === 'you').length;
     return { grade, name, you, them: all.length - you };
-  }).filter((row) => row.you + row.them > 0);
+  });
 }
 
 /** Where Next goes: the next move worth stopping at, or null after the last. */
