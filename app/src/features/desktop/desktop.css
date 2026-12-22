@@ -577,7 +577,8 @@
   border-radius: 6px;
   background: var(--line);
   opacity: 0.6;
-  animation: cc-breathe 1.4s ease-in-out infinite alternate;
+  /* Most answers arrive sooner than this, and then nothing has flashed past. */
+  animation: cc-in 0.15s linear 0.2s backwards, cc-breathe 1.4s ease-in-out 0.35s infinite alternate;
 }
 @keyframes cc-breathe {
   to {
@@ -633,7 +634,6 @@
   font-weight: 600;
   color: var(--muted);
   text-align: left;
-  transition: background-color 0.12s, color 0.12s;
 }
 .cc .rail-item:hover {
   background: var(--alt);
@@ -878,10 +878,13 @@
 .cc .dock-foot {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 14px 18px 16px;
   border-top: 1px solid var(--line);
+}
+.cc-tight .dock-foot .btn {
+  padding: 0 8px;
 }
 .cc-short .dock-foot {
   padding: 10px 16px 12px;
@@ -935,7 +938,6 @@
 }
 .cc .board-empty {
   background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%;
-  opacity: 0.35;
 }
 .cc .board-squares,
 .cc .board-pieces,
@@ -1261,19 +1263,8 @@
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--card);
 }
-.cc .graph-tip {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  transform: translateX(-50%);
-  padding: 4px 8px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 4;
+.cc .graph-hover {
+  color: var(--accent);
 }
 .cc .graph-head {
   margin-bottom: 7px;
@@ -1359,8 +1350,15 @@
 .cc .review-short .moment-text {
   min-height: 62px;
 }
-.cc .moment-text .btn-link {
-  margin-left: -6px;
+.cc .moment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -6px;
+}
+.cc .moment-row .best-line {
+  margin-left: 6px;
 }
 .cc .best-line {
   display: flex;
@@ -1514,6 +1512,9 @@
   border-collapse: collapse;
   table-layout: fixed;
 }
+.cc-tight .games :is(col, th, td):nth-child(5) {
+  display: none;
+}
 .cc .games th {
   height: 42px;
   padding: 0 10px;
@@ -1663,7 +1664,7 @@
   line-height: 24px;
 }
 .cc .thirds {
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .cc .score {
   display: flex;
@@ -2005,11 +2006,6 @@
 
 /* ---------- motion ---------- */
 
-.cc .screen-in .dock-body,
-.cc .screen-in .review,
-.cc .screen-in .page {
-  animation: cc-in 0.14s linear;
-}
 @media (prefers-reduced-motion: reduce) {
   .cc *,
   .cc *::before,

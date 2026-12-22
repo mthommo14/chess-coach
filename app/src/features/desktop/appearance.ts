@@ -66,6 +66,13 @@ function read(): Appearance {
   return current;
 }
 
+// Leaving the page must not lose a change made a moment before.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', () => {
+    if (saveTimer) save();
+  });
+}
+
 function save() {
   saveTimer = null;
   try {

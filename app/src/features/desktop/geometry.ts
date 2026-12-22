@@ -1,7 +1,7 @@
 // Sizes of the desktop workspace, from docs/desktop-ux.md. Pure, so the numbers are tested.
 
 /** The desktop screens show from this width; anything narrower keeps the phone and tablet layout. */
-export const DESKTOP_MIN_WIDTH = 1100;
+export const DESKTOP_MIN_WIDTH = 900;
 export const MAX_BOARD = 896;
 /** Room kept left of the board on every screen, so it never moves when the evaluation bar shows. */
 export const BAR_GUTTER = 32;
@@ -14,6 +14,8 @@ export interface DeskLayout {
   readonly dock: number;
   /** Rail labels are hidden at the narrowest desktop widths. */
   readonly labels: boolean;
+  /** Half a screen: tables drop what they can. */
+  readonly tight: boolean;
   /** A short window: tighter headers and a lower graph. */
   readonly short: boolean;
   readonly width: number;
@@ -28,7 +30,7 @@ export interface DeskLayout {
 
 export function deskLayout(viewportWidth: number, viewportHeight: number, scale = 1): DeskLayout {
   const [rail, pad, dock] =
-    viewportWidth >= 1680 ? [224, 32, 552] : viewportWidth >= 1360 ? [200, 24, 448] : viewportWidth >= 1200 ? [184, 20, 416] : [76, 16, 384];
+    viewportWidth >= 1680 ? [224, 32, 552] : viewportWidth >= 1360 ? [200, 24, 448] : viewportWidth >= 1200 ? [184, 20, 416] : viewportWidth >= 1100 ? [76, 16, 384] : [68, 14, 336];
   const width = Math.min(1600, viewportWidth - rail - 2 * pad);
   const height = Math.max(560, viewportHeight) - 2 * pad;
   const stage = width - dock - pad;
@@ -40,6 +42,7 @@ export function deskLayout(viewportWidth: number, viewportHeight: number, scale 
     pad,
     dock,
     labels: viewportWidth >= 1200,
+    tight: viewportWidth < 1100,
     short: viewportHeight <= 780,
     width,
     height,

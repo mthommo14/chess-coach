@@ -57,14 +57,16 @@ Restore draft, selection, scroll position and the active puzzle when the viewpor
 ### Geometry
 
 All dimensions are CSS pixels at 100% zoom.
-Native and web below 1100 keep the current component tree, tokens, header, gestures, rows, shortcuts, persisted widths and chat behaviour.
+Native and web below 900 keep the current component tree, tokens, header, gestures, rows, shortcuts, persisted widths and chat behaviour.
 Below 768 that means the existing single pane and switch with dots.
-From 768 through 1099 it means chat left, draggable divider and Practice right.
+From 768 through 899 it means chat left, draggable divider and Practice right.
 On narrowing a desktop-only route show the existing workspace or set list, retaining the desktop return location in memory.
-Desktop settings must never write the old divider or phone theme.
+Desktop settings must never write the old divider.
+A browser window narrowed below 900 keeps the light or dark theme picked in Appearance.
 
 | Web width | Rail R | Padding P on each edge and between columns | Right dock D | Rail labels |
 | --- | ---: | ---: | ---: | --- |
+| 900 to 1099 | 68 | 14 | 336 | Icons with accessible names and tooltips; the games table drops Accuracy |
 | 1100 to 1199 | 76 | 16 | 384 | Icons with accessible names and tooltips |
 | 1200 to 1359 | 184 | 20 | 416 | Shown |
 | 1360 to 1679 | 200 | 24 | 448 | Shown |
@@ -557,7 +559,7 @@ Keep every function available to keyboard users without timed keystrokes.
 
 ## Build order and dependencies
 
-1. Ship a working Coach slice at 1100 and above.
+1. Ship a working Coach slice at 900 and above.
    Add `DesktopShell`, `Rail`, `BoardStage` and `CoachDock` with pure geometry tests.
    Branch only at the existing route and reuse `ThemeProvider`, `WorkspaceProvider`, `ChatProvider` and `PracticeProvider`.
    Extract `TopBlock`, `BoardBar`, `Details` and the timer hooks from `PracticePane` for reuse, keeping its 560 cap and existing divider below desktop.

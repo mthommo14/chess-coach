@@ -31,6 +31,11 @@ export function useIsDesktop(): boolean {
   return useWindowDimensions().width >= DESKTOP_MIN_WIDTH;
 }
 
+/** Light or dark as picked in Appearance, so a window made narrow keeps it. */
+export function useChosenScheme(): 'light' | 'dark' | null {
+  return useAppearance().theme;
+}
+
 const RAIL: readonly { readonly view: View; readonly label: string; readonly icon: GlyphName; readonly holds: readonly View[] }[] = [
   { view: 'coach', label: 'Coach', icon: 'coach', holds: ['coach'] },
   { view: 'games', label: 'Games', icon: 'games', holds: ['games', 'review'] },
@@ -72,7 +77,7 @@ export function DesktopApp() {
     <ThemeContext value={theme}>
       <DeskContext value={layout}>
         <div
-          className={`cc${layout.labels ? '' : ' cc-narrow'}${layout.short ? ' cc-short' : ''}`}
+          className={`cc${layout.labels ? '' : ' cc-narrow'}${layout.short ? ' cc-short' : ''}${layout.tight ? ' cc-tight' : ''}`}
           data-theme={scheme}
           style={{ ...variables, ['--rail' as string]: `${layout.rail}px`, ['--pad' as string]: `${layout.pad}px` }}
         >
@@ -115,7 +120,7 @@ function Main({ route }: { readonly route: Route }) {
         <CoachScreen visible={onCoach} />
       </div>
       {onCoach ? null : (
-        <div className="screen screen-in" key={place}>
+        <div className="screen" key={place}>
           <Screen route={route} />
         </div>
       )}
@@ -163,7 +168,7 @@ function Rail({ route }: { readonly route: Route }) {
   const other = scheme === 'dark' ? 'light' : 'dark';
   const fresh = useNewPosition(route.view === 'coach');
   const working = state.turn.status !== 'idle' && route.view !== 'coach';
-  const name = profile?.player.name ?? 'You';
+  const name = profile?.player.name ?? '';
   const holds = (views: readonly View[]) => views.includes(route.view) || (route.view === 'play' && views.includes(route.game ? 'games' : 'coach'));
   const label = (text: string) => ({ 'aria-label': text, 'data-tip-right': text });
   return (

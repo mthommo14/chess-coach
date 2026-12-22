@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { ChatProvider } from '@/features/chat/ChatProvider';
-import { DesktopApp, useIsDesktop } from '@/features/desktop/DesktopApp';
+import { DesktopApp, useChosenScheme, useIsDesktop } from '@/features/desktop/DesktopApp';
 import { PracticeProvider } from '@/features/practice/PracticeProvider';
 import { WorkspaceProvider } from '@/features/workspace/WorkspaceProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -15,7 +15,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
-        <ThemeProvider>
+        <ThemeProvider chosen={useChosenScheme()}>
           <ChatProvider>
             <PracticeProvider>
               <WorkspaceProvider>

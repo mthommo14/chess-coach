@@ -14,12 +14,13 @@ import { focusComposer } from './focus';
 import { plural, whenText } from './format';
 import { invalidate } from './resource';
 import { navigate } from './route';
-import { Blank, Btn, DockHead, Skeleton, Tag, Turn, Workspace } from './ui';
+import { Blank, Btn, DockHead, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** A puzzle set on the same board as the coach, with the puzzle's own panel in the dock. */
 export function SolveScreen({ set }: { readonly set: string }) {
   const practice = usePractice();
+  const at = useDesk();
   const { state, setLoad, hydrated } = practice;
   const { activity } = state;
   const session = activity.kind === 'puzzle' && activity.session.set.id === set ? activity.session : null;
@@ -58,11 +59,17 @@ export function SolveScreen({ set }: { readonly set: string }) {
           <Skeleton lines={1} width="180px" />
         )
       }
-      board={<PracticeBoard setFeedback={setFeedback} />}
+      board={
+        session || suspended ? (
+          <PracticeBoard setFeedback={setFeedback} />
+        ) : (
+          <div className="board board-empty" style={{ width: at.board, height: at.board }} />
+        )
+      }
       below={
         <>
           <div className="row">
-            <Turn fen={shownFen(state)} />
+            {session ? <Turn fen={shownFen(state)} /> : null}
             {move ? <b className="muted move-name">{move}</b> : null}
           </div>
           <PracticeControls />

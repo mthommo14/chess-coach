@@ -24,7 +24,9 @@ export function arrowShape(from: string, to: string, orientation: Color): ArrowS
   const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
   if (!knight) {
     const length = Math.hypot(dx, dy);
-    return shape([{ x: start.x + (dx / length) * 0.3, y: start.y + (dy / length) * 0.3 }], end, dx / length, dy / length, 0.42);
+    // One square is too short for a gap at the start as well as a full head.
+    const [gap, head] = length < 1.5 ? [0.1, 0.36] : [0.3, 0.42];
+    return shape([{ x: start.x + (dx / length) * gap, y: start.y + (dy / length) * gap }], end, dx / length, dy / length, head);
   }
   // A knight goes along the longer side first, then turns.
   const corner = Math.abs(dx) > Math.abs(dy) ? { x: end.x, y: start.y } : { x: start.x, y: end.y };

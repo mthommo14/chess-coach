@@ -44,7 +44,7 @@ export function ChatEmptyState() {
         title="What should we work on?"
         detail={
           profile
-            ? `I know your last ${profile.player.analysed_games} rapid games. Ask for puzzles or about your play.`
+            ? `I’ve been through ${profile.player.analysed_games} of your games with Stockfish. Ask about your play, or for puzzles.`
             : 'Ask for puzzles or about your play.'
         }
         action={

@@ -1,6 +1,6 @@
 import type { GameReview, ReviewMoment, ReviewMove } from '@/api/types';
 
-import { decisionPly, momentText, nearestPuzzlePly, openingPly, positionName, positions, sanSquares, START } from './reviewModel';
+import { momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares, START } from './reviewModel';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -40,12 +40,21 @@ test('a moment is told from its numbers, without the answer', () => {
   expect(text).not.toContain('Nd5');
 });
 
-test('the nearest decision and puzzle', () => {
-  expect(decisionPly(review, 0)).toBe(0);
-  expect(decisionPly(review, 1)).toBe(0);
-  expect(decisionPly(review, 3)).toBe(2);
-  expect(nearestPuzzlePly(review, 0)).toBe(2);
-  expect(nearestPuzzlePly({ ...review, moves: MOVES.slice(0, 2) }, 0)).toBeNull();
+test('playing on starts at the player’s next move', () => {
+  expect(playPly(review, 0)).toBe(1);
+  expect(playPly(review, 1)).toBe(3);
+  expect(playPly(review, 3)).toBeNull();
+});
+
+test('key moments are visited in order and start again after the last', () => {
+  const moments = [moment(4, 'opponent', 99, 1), moment(7, 'you', 60, 45)];
+  expect(nextMomentPly({ ...review, moments }, 0)).toBe(3);
+  expect(nextMomentPly({ ...review, moments }, 3)).toBe(6);
+  expect(nextMomentPly({ ...review, moments }, 6)).toBe(3);
+  expect(nextMomentPly(review, 0)).toBeNull();
+});
+
+test('a position is named after the move that led to it', () => {
   expect(positionName(review, 0)).toBe('Start');
   expect(positionName(review, 2)).toBe('1...e5');
 });

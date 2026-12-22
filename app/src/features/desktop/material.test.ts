@@ -17,3 +17,9 @@ test('a promoted queen never counts as minus one taken', () => {
   expect(at.black.taken.filter((code) => code === 'wQ')).toEqual([]);
   expect(at.white.lead).toBe(18);
 });
+
+test('a position set up by hand starts with nothing taken', () => {
+  const start = '8/P6k/8/8/8/8/7K/q7 w - - 0 1';
+  expect(material(start, start).white).toEqual({ taken: [], lead: 0 });
+  expect(material('8/P6k/8/8/8/8/7K/8 w - - 0 1', start).white).toEqual({ taken: ['bQ'], lead: 1 });
+});

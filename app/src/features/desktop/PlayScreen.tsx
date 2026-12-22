@@ -119,7 +119,7 @@ function Play(props: PlayProps) {
   const over = result !== null;
   const live = played !== null && !over && !stopped;
   const orientation = turned ? (props.color === 'white' ? 'black' : 'white') : props.color;
-  const taken = material(fen);
+  const taken = material(fen, props.game ? undefined : props.start);
 
   const send = (request: () => Promise<PracticeGame>, onDone?: () => void) => {
     const mine = ++run.current;

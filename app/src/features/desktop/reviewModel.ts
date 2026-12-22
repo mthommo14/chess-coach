@@ -66,23 +66,15 @@ export function momentText(moment: ReviewMoment): string {
   return `${who} played ${moment.move}${noun ? `, ${noun}` : ''}. ${change}`;
 }
 
-/** The nearest ply at or before `ply` where the player is to move, so there is something to play. */
-export function decisionPly(review: GameReview, ply: number): number | null {
-  for (let at = Math.min(ply, review.moves.length - 1); at >= 0; at -= 1) {
-    if (review.moves[at]!.by === 'you') return at;
-  }
-  return null;
+/** The move to play from this position on, counted as the API does: the player's own next move, or null after the last. */
+export function playPly(review: GameReview, ply: number): number | null {
+  return review.moves.find((move) => move.ply > ply && move.by === 'you')?.ply ?? null;
 }
 
-/** The ply before the move with puzzles that is closest to `ply`, or null when the game has none. */
-export function nearestPuzzlePly(review: GameReview, ply: number): number | null {
-  let best: number | null = null;
-  for (const move of review.moves) {
-    if (move.puzzles.length === 0) continue;
-    const at = move.ply - 1;
-    if (best === null || Math.abs(at - ply) < Math.abs(best - ply)) best = at;
-  }
-  return best;
+/** The position before the next key moment. After the last one it starts again; null when the game has none. */
+export function nextMomentPly(review: GameReview, ply: number): number | null {
+  const next = review.moments.find((moment) => moment.ply - 1 > ply) ?? review.moments[0];
+  return next ? next.ply - 1 : null;
 }
 
 export function positionName(review: GameReview, ply: number): string {

@@ -13,7 +13,7 @@ import { baseSeconds, clocksAt, clockText, howText, LABEL_TONE, OUTCOME, resultT
 import { startJob, useJobs, isGoing } from './jobs';
 import { material } from './material';
 import { reload, useResource } from './resource';
-import { decisionPly, momentText, nearestPuzzlePly, openingPly, positionName, positions, sanSquares } from './reviewModel';
+import { momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares } from './reviewModel';
 import { navigate } from './route';
 import { useScheme } from './scheme';
 import { showToast } from './toast';
@@ -166,16 +166,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
             </span>
           </div>
         </div>
-        <div>
-          <div className="between small graph-head">
-            <span>Evaluation · White</span>
-            <b className="ink">
-              {positionName(review, ply)}
-              {cp === null ? '' : ` · ${scoreText(cp)}`}
-            </b>
-          </div>
-          <EvalGraph review={review} ply={ply} height={at.short ? 68 : 88} onSeek={seek} />
-        </div>
+        <EvalGraph review={review} ply={ply} height={at.short ? 68 : 88} onSeek={seek} />
         <Moments
           review={review}
           moment={moment}
@@ -300,19 +291,22 @@ function Moments(props: {
             <p>
               {momentText(now)} {now.pattern ? <span className="muted">{now.pattern}.</span> : null}
             </p>
-            {now.best_move === null ? null : props.best === now.ply ? (
-              <p className="best-line">
-                <Glyph name="star" size={14} fill />
-                <span className="clip" title={now.best_line ?? now.best_move}>
-                  Best was <b>{now.best_move}</b>
-                  {now.best_line && now.best_line !== now.best_move ? <span className="muted"> · {now.best_line}</span> : null}
-                </span>
-              </p>
-            ) : (
-              <Btn look="link" icon="eye" onClick={() => props.onShowBest(now)}>
-                Show the best move
-              </Btn>
-            )}
+            <div className="moment-row">
+              {now.best_move === null ? null : props.best === now.ply ? (
+                <p className="best-line grow">
+                  <Glyph name="star" size={14} fill />
+                  <span className="clip" title={now.best_line ?? now.best_move}>
+                    Best was <b>{now.best_move}</b>
+                    {now.best_line && now.best_line !== now.best_move ? <span className="muted"> · {now.best_line}</span> : null}
+                  </span>
+                </p>
+              ) : (
+                <Btn look="link" icon="eye" onClick={() => props.onShowBest(now)}>
+                  Show the best move
+                </Btn>
+              )}
+              {props.review.moves[now.ply - 1]?.puzzles.length ? <Practise review={props.review} ply={now.ply} /> : null}
+            </div>
           </>
         ) : (
           <p>{moments.length === 0 ? 'No key moments found.' : (props.verdict ?? 'Choose a moment to see what happened.')}</p>
@@ -322,13 +316,38 @@ function Moments(props: {
   );
 }
 
-const MARK: Record<ReviewMove['label'], string> = { Best: '★', Excellent: '!', Good: '✓', Inaccuracy: '?!', Mistake: '?', Blunder: '??' };
+/** The puzzle made from this move, as a set of its own. */
+function Practise({ review, ply }: { readonly review: GameReview; readonly ply: number }) {
+  const practice = usePractice();
+  const [making, setMaking] = useState(false);
+  const practise = () => {
+    setMaking(true);
+    api.makeTrainingSet({ game_id: review.id, ply }).then(
+      (set) => {
+        practice.openSet(set.id, { restart: true });
+        navigate({ view: 'solve', set: set.id });
+      },
+      (error: unknown) => {
+        setMaking(false);
+        showToast(error instanceof ApiError ? error.message : 'The puzzle could not be opened.', 'error');
+      },
+    );
+  };
+  return (
+    <Btn look="link" icon="puzzles" busy={making} onClick={practise}>
+      Practise it
+    </Btn>
+  );
+}
+
+const MARK = { Inaccuracy: '?!', Mistake: '?', Blunder: '??' } as const;
+const GLYPH = { Best: 'star', Excellent: 'thumb', Good: 'check' } as const;
 
 export function LabelMark({ label }: { readonly label: ReviewMove['label'] }) {
   return (
     <small className={`label label-${LABEL_TONE[label]}`}>
       <i aria-hidden>
-        {label === 'Best' ? <Glyph name="star" size={11} fill /> : label === 'Good' ? <Glyph name="check" size={12} /> : MARK[label]}
+        {label in GLYPH ? <Glyph name={GLYPH[label as keyof typeof GLYPH]} size={12} fill={label === 'Best'} /> : MARK[label as keyof typeof MARK]}
       </i>
       {label}
     </small>
@@ -377,13 +396,8 @@ function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; 
 function Actions({ review, ply, fen, onSeek }: { readonly review: GameReview; readonly ply: number; readonly fen: string; readonly onSeek: (ply: number) => void }) {
   const chat = useChat();
   const practice = usePractice();
-  const [making, setMaking] = useState(false);
-  const over = ply === review.moves.length;
-  const next = review.moves[ply];
-  const mine = next?.by === 'you';
-  const puzzles = next?.puzzles ?? [];
-  const decision = decisionPly(review, ply);
-  const puzzleAt = nearestPuzzlePly(review, ply);
+  const playAt = playPly(review, ply);
+  const nextMoment = nextMomentPly(review, ply);
 
   const ask = () => {
     if (chat.draft.trim()) {
@@ -399,41 +413,18 @@ function Actions({ review, ply, fen, onSeek }: { readonly review: GameReview; re
     navigate({ view: 'coach' });
     focusComposer();
   };
-  const practise = () => {
-    setMaking(true);
-    api.makeTrainingSet({ game_id: review.id, ply: ply + 1 }).then(
-      (set) => {
-        practice.openSet(set.id, { restart: true });
-        navigate({ view: 'solve', set: set.id });
-      },
-      (error: unknown) => {
-        setMaking(false);
-        showToast(error instanceof ApiError ? error.message : 'The puzzle could not be opened.', 'error');
-      },
-    );
-  };
 
   return (
     <div className="dock-foot">
       <Btn look="primary" icon="coach" className="full" onClick={ask}>
         Ask the coach about this
       </Btn>
-      {mine ? (
-        <Btn onClick={() => navigate({ view: 'play', game: review.id, ply: ply + 1 })}>Play from here</Btn>
-      ) : (
-        <Btn disabled={decision === null} onClick={() => decision !== null && onSeek(decision)} title={`Play from here needs ${review.color} to move`}>
-          {over ? 'Your last decision' : 'Previous decision'}
-        </Btn>
-      )}
-      {puzzles.length > 0 ? (
-        <Btn busy={making} onClick={practise}>
-          Practise this
-        </Btn>
-      ) : (
-        <Btn disabled={puzzleAt === null} onClick={() => puzzleAt !== null && onSeek(puzzleAt)} title={puzzleAt === null ? 'No puzzles were made from this game' : 'No puzzle for this position'}>
-          {puzzleAt === null ? 'No puzzles here' : 'Nearest puzzle'}
-        </Btn>
-      )}
+      <Btn disabled={playAt === null} onClick={() => playAt !== null && navigate({ view: 'play', game: review.id, ply: playAt })}>
+        Play from here
+      </Btn>
+      <Btn iconEnd="next" disabled={nextMoment === null} onClick={() => nextMoment !== null && onSeek(nextMoment)}>
+        Next key moment
+      </Btn>
       <span className="sr-only">
         <Turn fen={fen} />
       </span>
