@@ -86,7 +86,7 @@ def test_tool_cut_off_by_an_interrupt_is_stopped():
 @pytest.mark.parametrize(
     ("msg", "code"),
     [
-        (result(True, 401), "unavailable"),
+        (result(True, 401), "signed_out"),
         (result(True, 529), "unavailable"),
         (result(True, None, "error_max_turns"), "internal"),
         (result(True, None, "error_during_execution"), "unavailable"),
@@ -370,3 +370,12 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
         assert FakeClient.instances[0].interrupted
 
     anyio.run(scenario)
+
+
+def test_a_signed_out_claude_is_an_error_and_not_something_the_coach_said():
+    tr = Translator()
+    said = AssistantMessage(
+        content=[TextBlock(text="Not logged in \u00b7 Please run /login")], model="m", error="authentication_failed"
+    )
+    out = [*tr.feed(said), *tr.feed(result(is_error=True))]
+    assert out == [("error", {"code": "signed_out", "message": "The coach is not signed in to Claude."})]

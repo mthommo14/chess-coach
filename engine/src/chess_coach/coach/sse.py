@@ -43,6 +43,7 @@ class Translator:
         self.tool_since_text = False
         self.interrupted = False
         self.result: ResultMessage | None = None
+        self.problem: str | None = None  # why Claude did not answer, when it says so
 
     def _text(self, text: str) -> list[tuple[str, dict]]:
         if not text:
@@ -64,6 +65,8 @@ class Translator:
                 if text:
                     out += self._text(text)
                     self.block_streamed = True
+        elif isinstance(msg, AssistantMessage) and msg.error:
+            self.problem = msg.error  # its text is Claude Code's own ("Please run /login"), not the coach's
         elif isinstance(msg, AssistantMessage):
             for block in msg.content:
                 if isinstance(block, TextBlock):
@@ -99,7 +102,7 @@ class Translator:
         elif isinstance(msg, ResultMessage):
             self.result = msg
             if msg.is_error and not self.interrupted:
-                out.append(("error", error_for_result(msg)))
+                out.append(("error", error_for_result(msg, self.problem)))
         return out
 
     def finish(self) -> list[tuple[str, dict]]:
@@ -109,11 +112,11 @@ class Translator:
         return out
 
 
-def error_for_result(msg: ResultMessage) -> dict:
+def error_for_result(msg: ResultMessage, problem: str | None = None) -> dict:
     status = msg.api_error_status
-    if status in (401, 403):
-        return {"code": "unavailable", "message": "The coach cannot sign in to Claude right now."}
-    if status == 429 or status in (500, 502, 503, 529):
+    if status in (401, 403) or problem == "authentication_failed":
+        return {"code": "signed_out", "message": "The coach is not signed in to Claude."}
+    if problem == "rate_limit" or status == 429 or status in (500, 502, 503, 529):
         return {"code": "unavailable", "message": "Claude is busy right now. Please try again in a minute."}
     if msg.subtype == "error_max_turns":
         return {"code": "internal", "message": "The coach took too many steps and stopped. Please ask again."}
