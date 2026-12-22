@@ -1,18 +1,18 @@
-# C2-D2 Chess Coach on desktop
+# ChessBrain on desktop
 
 Keep the squares still while the question changes.
 The same knight on c3 should stay under the pointer as Alex moves from a review to a conversation or a rematch.
-The board is the largest and brightest thing on the screen, on a plain blue wall with one dock beside it.
-A move's colour and mark are the same on its square, in the coach's note, in the move list and on the graph.
-Keep the rest quiet: flat surfaces, plain lists, no borders where a gap does the job, and words rather than icons on buttons.
+The board is the largest and brightest thing on the screen, on a near-black or near-white ground with one dock beside it.
+A move's colour and mark are the same on its square, in the note, in the move list and on the graph.
+Keep the rest quiet: three greys, one blue, thin lines, and one main button on a screen.
 
 This page describes what is built and the rules it follows.
 [docs/api.md](../../docs/api.md) says where the data comes from, and [t3-port-notes.md](t3-port-notes.md) covers the chat.
 [The offline study](desktop-mock.html) is an earlier drawing with an older look, and its names, results and evaluations are made up.
 
-The app is called C2-D2 Chess Coach on the desktop and in the browser's title.
-Its mark is the two white pawns that start on c2 and d2, side by side, one solid and one cut out.
-`Brand.tsx` draws the mark and the name as paths, and `public/favicon.svg` is the same pair.
+The app is called ChessBrain, and the coach is just “the coach”.
+Its mark is a pawn with a round blue head, and the “ai” in the name has the same blue.
+`Brand.tsx` draws both as paths, and `public/favicon.svg` is the pawn alone.
 
 ## Screens and addresses
 
@@ -24,7 +24,8 @@ Below that the phone and tablet layout shows, with one line that says to widen t
 | --- | --- | --- |
 | Coach | `/` | The rail, and every “Ask” |
 | Games | `/?view=games` | The rail |
-| Game review | `/?view=review&game={id}&ply={n}` | A game, a puzzle's source or the coach's opening moment |
+| Game review | `/?view=review&game={id}&ply={n}` | A game, “Recent games” in the rail, a puzzle's source or the coach's opening moment |
+| AI games | `/?view=ai-games&ai={id}&ply={n}` | The rail |
 | Play from here | `/?view=play&game={id}&ply={n}` or `/?view=play&fen={fen}` | A review, or the board in Coach |
 | Puzzles | `/?view=puzzles` | The rail, and `/sets` opens it too |
 | Solve | `/?view=solve&set={id}` | A set, or a review whose puzzles they are |
@@ -34,48 +35,52 @@ Below that the phone and tablet layout shows, with one line that says to widen t
 | Appearance | `/?view=appearance` | The foot of the rail |
 
 A change of screen adds to the browser's history, and a change of move replaces the entry.
-A screen that belongs to another keeps that one marked in the rail, as Review does with Games.
+A screen that belongs to another keeps that one marked in the rail, as Solve does with Puzzles.
+For a game that is in “Recent games” the game itself is marked instead.
 Coach stays mounted behind the other screens, out of reach of the keyboard and screen readers.
-When the coach puts something on the board while another screen is open, the rail marks Coach with “New position”.
-The foot of the rail has the name and the rapid rating, “You” when there is no name, and no rating when there is none.
+When the coach puts something on the board while another screen is open, the rail marks Coach with “New position”, and with “Working” while a reply is on its way.
+The foot of the rail has the name, the rapid rating and the switch between the themes.
+It says “You” when there is no name, and shows no rating when there is none.
+
+“Search”, or Ctrl K, opens a box with every screen, the games and what can be done on this screen, with the key for each.
+`commands.ts` is the one list of what a screen can do: the keys, the tips and the search box all read it.
 
 ### Geometry
 
-`geometry.ts` works out the sizes and hands them to `desktop.css` as `--rail`, `--bar`, `--dock`, `--pad` and `--strip`.
+`geometry.ts` works out the sizes and hands them to `desktop.css` as CSS variables.
 The media queries in `desktop.css` change type and spacing at the same widths.
 
-| Web width | Rail | Dock | Dock side inset | Row above and below the board | Least gap beside the board |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 900 to 1179 | Across the top, 56 high | 352 | 16 | 50 | 12 |
-| 1180 to 1359 | 144 wide | 396 | 18 | 54 | 16 |
-| 1360 to 1659 | 160 wide | 444 | 24 | 60 | 20 |
-| 1660 and up | 192 wide | 30% of the width, from 510 to 624 | 36 | 64 | 30 |
+| Web width | Rail | Dock | Dock side inset | Least gap beside the board |
+| --- | ---: | ---: | ---: | ---: |
+| 900 to 1179 | 56, icons alone | 352 | 16 | 12 |
+| 1180 to 1359 | 200 | 384 | 16 | 16 |
+| 1360 to 1659 | 232 | 408 | 20 | 20 |
+| 1660 and up | 256 | 25% of the width, from 460 to 540 | 24 | 28 |
 
-The dock runs the full height at the right edge and the stage takes what is left, with no gap or border between them.
+The rail can be folded to its icons at any width, and stays that way on this computer.
+The rail and the dock run the full height, with a thin line between each and the stage.
+The rows above and below the board are 52 high.
 Below 560 high the page scrolls.
-Keep 24 to the left of the board on every board screen for a 20-wide evaluation bar and a gap of 4, and draw the bar only in Review.
-For scale `s` from 0.70 through 1.00, use `cell = floor(min(stage - 2 * gap - 24, height - 2 * row) * s / 8)` and `B = 8 * cell`.
+Keep 24 to the left of the board on every board screen for a 20-wide evaluation bar and a gap of 4, and draw the bar only in Review and AI games.
+For scale `s` from 0.70 through 1.00, use `cell = floor(min(stage - 2 * gap - 24, height - 104) * s / 8)` and `B = 8 * cell`.
 Centre the board and its bar in the stage, on whole pixels.
 The board, clocks and bar never shrink to fit an answer or a long move list.
 
-| Viewport | Board x, y and side | Review bar x | Dock x and width | Dock heading | Graph y | Move list y |
-| --- | --- | ---: | --- | ---: | ---: | ---: |
-| 960 × 700 | 44, 106, 544 | 20 | 608, 352 | 58 | 271 | 334 |
-| 1280 × 720 | 222, 56, 608 | 198 | 884, 396 | 58 | 215 | 278 |
-| 1440 × 900 | 206, 66, 768 | 182 | 996, 444 | 80 | 267 | 388 |
-| 1920 × 1080 | 304, 64, 952 | 280 | 1344, 576 | 80 | 275 | 428 |
+| Viewport | Board x, y and side | Dock x and width |
+| --- | --- | --- |
+| 960 × 700 | 92, 98, 504 | 608, 352 |
+| 1280 × 720 | 252, 52, 616 | 896, 384 |
+| 1440 × 900 | 276, 82, 736 | 1032, 408 |
+| 1920 × 1080 | 372, 52, 976 | 1440, 480 |
 
-Use those bounds for Coach, Review, Solve, Lesson, Play and Appearance at 100% board size.
-Rail rows are 48 high, the page on screen has bold ink and two small squares at the edge, and across the top it is underlined instead.
-Up to 810 high the dock heading, graph, note and buttons take their shorter sizes.
-The note and the graph in Review have a fixed height at each size, so nothing under them moves from one move to the next.
+Use those bounds for Coach, Review, AI games, Solve, Lesson, Play and Appearance at 100% board size.
+The note and the graph in Review and AI games have a fixed height at each size, so nothing under them moves from one move to the next.
 Keep actions in a fixed footer and let the middle scroll.
 Only the feed scrolls behind the composer.
-Games is one full page in the panel colour, up to 1420 wide with 40 at the sides, or 24 below 1360.
-Puzzles, Openings and Progress are lists on the wall with a dock beside them, and each side scrolls by itself.
-Their heading is 112 high, or 84 in a low window.
+Games is one full page, up to 1040 wide.
+Puzzles, Openings and Progress are lists on the ground with a dock beside them, and each side scrolls by itself.
 A list comes back to where it was left, and any other screen starts at its top.
-When the board is 560 wide or less, the row above it shows only the lead in captured pieces, so the names have room.
+When the board is narrow, the row above it shows only the lead in captured pieces, so the names have room.
 
 ## Colour and type
 
@@ -84,102 +89,99 @@ It also fills the `ThemeColors` of `src/theme/tokens.ts` from them, so the chat 
 
 | Name | Used for | Light | Dark |
 | --- | --- | --- | --- |
-| wall | Around the board and under the rail | #CCDEEA | #173A55 |
-| panel | The dock and tables | #F8FBFD | #112B40 |
-| ink | Text | #102739 | #F3F7FA |
-| muted | Secondary text | #375368 | #B9CAD8 |
-| action | Links, focus and the selected choice | #185587 | #A7D5FF |
-| main, inverse | The main button and its label | #101D2A, #FFFCF1 | #FFFCF1, #101D2A |
-| note | Behind the coach's words | #C4DCEA | #244964 |
-| wash | A quiet control | #E1EDF6 | #203F58 |
-| current | The current move | #D6E2EB | #28445D |
-| field | The edge of a control | #607A8F | #819DB4 |
-| line | A divider or an empty track | #C2D6E3 | #38566D |
-| on | The symbol on a grade's disc | #FFFFFF | #102739 |
-| good-wash, bad-wash, warn-wash | Behind a message | #DDE9E7, #F0E5EB, #EBEBE4 | #254A52, #3C3F54, #3A4949 |
+| ground | Around the board and behind a page | #FDFDFD | #080808 |
+| side | The rail and the dock | #F7F7F7 | #0E0E0E |
+| surface | A field, a menu, a card, the message box | #FFFFFF | #181818 |
+| ink | Titles, moves and names | #202020 | #F2F2F2 |
+| second | Running text and the labels of controls | #535353 | #C6C6C6 |
+| muted | Details | #696969 | #9B9B9B |
+| accent | The main button, with a white label | #265ECB | #3268D4 |
+| blue | Focus, the icon of the current place, progress | #245BC5 | #88B3FF |
+| field | The edge of a text field | #888888 | #888888 |
+
+Lines, fills and edges are black or white at a low opacity: 10% for a line, 16% for an edge, 5% under the pointer, and 7% in light or 8.5% in dark for what is selected.
+Small text on a selected fill takes `second` instead of `muted`.
+Blue is for what matters now, so there is one main button at a time and no blue decoration.
 
 What is drawn on the board has the same colours in both themes, because the squares do.
-The pieces are ivory #FFFCF1 and ebony #101D2A.
-The last move is tinted at 54% with #75C0FF when it has no grade, and with the grade's colour from the dark theme when it has one.
-The light theme's grade colours are deep enough to hide a black piece, so the board never uses them.
-The selected square is #B7DAFA, and arrows are #104E79, #146543 for a good move and #A72246 for a bad one.
+The last move is tinted at 56% with #81BAFF when it has no grade, and with the grade's own light tint when it has one.
+The selected square is #A7CAFA, and arrows are #224C90, #16724E for a good move and #BC3044 for a bad one.
 
 ### Measured contrast
 
-These are WCAG contrast ratios of the opaque colours.
+These are WCAG contrast ratios.
 
 | Pair | Light | Dark |
 | --- | ---: | ---: |
-| Ink on wall | 11.09:1 | 11.00:1 |
-| Ink on panel | 14.74:1 | 13.51:1 |
-| Ink on note | 10.77:1 | 8.81:1 |
-| Muted on wall | 5.85:1 | 7.05:1 |
-| Muted on panel | 7.77:1 | 8.66:1 |
-| Action on wall | 5.66:1 | 7.67:1 |
-| Action on panel | 7.52:1 | 9.43:1 |
-| Inverse on main | 16.61:1 | 16.61:1 |
-| Field on wall | 3.25:1 | 4.18:1 |
-| Field on panel | 4.32:1 | 5.14:1 |
-| Mistake on note | 4.94:1 | 5.21:1 |
-| Blunder on note | 4.99:1 | 4.72:1 |
+| Ink on side | 15.21:1 | 17.24:1 |
+| Second on side | 7.18:1 | 11.30:1 |
+| Muted on side | 5.12:1 | 6.95:1 |
+| Muted on surface | 5.49:1 | 6.39:1 |
+| Blue on side | 5.80:1 | 9.14:1 |
+| White on accent | 5.92:1 | 5.16:1 |
+| Field on surface | 3.54:1 | 5.01:1 |
+| Mistake on side | 5.37:1 | 9.94:1 |
+| Blunder on side | 5.38:1 | 8.05:1 |
 
-Use field for boundaries required to recognise a control, and line only where nobody needs to see it.
+Use field for boundaries required to recognise a control, and a line only where nobody needs to see it.
 
 ### Board presets
 
-| Name | Light | Dark | Square pair | #08131E on dark |
+| Name | Light | Dark | Square pair | #151515 on dark |
 | --- | --- | --- | ---: | ---: |
-| Harbour | #F2E8D3 | #6B879C | 3.10:1 | 4.96:1 |
-| Clay | #F9E2CD | #AD745E | 3.09:1 | 4.84:1 |
-| Heather | #EEE6F5 | #8E7CA7 | 3.09:1 | 4.98:1 |
-| Forest | #E4EFDF | #658F84 | 3.05:1 | 5.18:1 |
-| Coffee | #F5E7D6 | #A07E66 | 3.05:1 | 5.05:1 |
-| Graphite | #E5E8EA | #7E8490 | 3.05:1 | 4.98:1 |
+| Harbour | #EBE7DA | #778698 | 3.01:1 | 4.91:1 |
+| Clay | #F9E2CD | #AD745E | 3.09:1 | 4.73:1 |
+| Heather | #EEE6F5 | #8E7CA7 | 3.09:1 | 4.86:1 |
+| Forest | #E4EFDF | #658F84 | 3.05:1 | 5.06:1 |
+| Coffee | #F5E7D6 | #A07E66 | 3.05:1 | 4.93:1 |
+| Graphite | #E5E8EA | #7E8490 | 3.05:1 | 4.86:1 |
 
 Use the same board in either app theme.
 For custom colours the coordinates take whichever of near-black and white reads better on the square.
-A coordinate on a tinted square gets a small patch of the square's own colour behind it.
 Warn below 3:1 between squares with “These squares look alike” and offer “Use Harbour”.
 Allow the choice and keep the warning visible.
 
 ### Type and shapes
 
-Source Serif 4 is for titles and Source Sans 3 for everything else, both served from `public/fonts/`.
-Use tabular figures everywhere.
-Titles are 26/32 at weight 650, with 40/46 for a list page and for the result of a set.
-Body text and moves are 18/24, buttons and smaller text 16/22, and details 14/19.
-In narrow windows moves and footer buttons go down to 16 and 14.
-Use 450 for prose, 600 to 650 for labels and moves and 700 for the main button.
-Use system monospace only for technical notation such as FEN.
-The board, the dock, tables and step tiles have square corners.
-Controls have a radius of 5, and the coach's note has 14 on three corners with the fourth pointing at the mark.
-Nothing has a shadow except the piece being dragged and what floats over the page.
+Inter is the one typeface, served from `public/fonts/`, with tabular figures everywhere.
+
+| Size | Weight | Used for |
+| --- | ---: | --- |
+| 24/30 | 600 | The one large title on a page |
+| 18/24 | 500 | The title of a note |
+| 16/24 | 400 | What the coach, Stockfish or a lesson says |
+| 14/20 | 400, or 500 for names and labels | Controls, moves and lists |
+| 12/16 | 400 | Details |
+
+Text sits on a grid of 4.
+Controls are 32 high with a radius of 8, cards have 12, and the board and the diagrams have square corners.
+Only what floats over the page has a shadow: a menu, a tip, the search box, a message and the piece being dragged.
 
 ### Pieces, grades and icons
 
-There are two sets of pieces: Flat, drawn for this app and the default, and Classic, the set the phone uses.
+There are two sets of pieces: Classic, the set the phone uses and the default, and Flat, drawn for this app.
 Appearance has the choice, and it applies to every board, the taken pieces and the snapshots in the chat.
 `npm run pieces` turns the SVG files of both into modules.
 `GradeMark.tsx` draws each grade as a disc with a symbol, so none depends on colour alone.
 
 | Grade | Symbol | Expected points the move lost | Light | Dark |
 | --- | --- | --- | --- | --- |
-| Brilliant | !! | Under 0.02, and see “Game review” | #00657A | #68DAF0 |
-| Best | Two ticks | The engine's move, checked first | #146543 | #81D9A3 |
-| Excellent | ! | Under 0.02 | #24675B | #8CCFBD |
-| Good | ✓ | Under 0.05 | #425D61 | #BCCFCC |
-| Book | An open book | An opening the book knows | #5E537C | #CDBDF6 |
-| Inaccuracy | ?! | Under 0.10 | #795800 | #F3D474 |
-| Mistake | ? | Under 0.20 | #9D3715 | #FFAC8C |
-| Blunder | ?? | 0.20 or more | #A72246 | #FF99B1 |
-| Missed mate | A king | See below | #A72246 | #FF99B1 |
-| Allowed mate | A king on its side | See below | #A72246 | #FF99B1 |
+| Brilliant | !! | Under 0.02, and see “Game review” | #137288 | #68D6EF |
+| Best | Two ticks | The engine's move, checked first | #16724E | #67CFA3 |
+| Excellent | ! | Under 0.02 | #16724E | #67CFA3 |
+| Good | ✓ | Under 0.05 | #535353 | #C6C6C6 |
+| Book | An open book | An opening the book knows | #695491 | #BAA4E2 |
+| Inaccuracy | ?! | Under 0.10 | #945601 | #ECB65F |
+| Mistake | ? | Under 0.20 | #A54C1A | #FFA474 |
+| Blunder | ?? | 0.20 or more | #BC3044 | #FF8189 |
+| Missed mate | A king | See below | #BC3044 | #FF8189 |
+| Allowed mate | A king on its side | See below | #BC3044 | #FF8189 |
 
 A move that misses or allows a forced mate can still cost few expected points in a game that is already decided.
 It then shows as “Missed mate” or “Allowed mate” instead of a good grade, and the report counts it under the grade of its points.
 
-The icons in `ui.tsx` are only for the board's controls, and are drawn in one weight.
-Buttons with a label have no icon.
+`icons.ts` holds the icons, which are paths copied from Lucide, 16 wide.
+A button with an icon alone has a name for screen readers and a tip with its key.
 
 ## Board and motion
 
@@ -187,7 +189,7 @@ Buttons with a label have no icon.
 From back to front:
 
 1. The 64 squares, with the player's colour at the bottom until the board is flipped.
-2. The tint of the last move, with a small dark square where it came from and a dark edge where it went, then the coach's highlights and the selected square.
+2. The tint of the last move, with a dark edge where it went, then the coach's highlights and the selected square.
 3. A red glow behind a king in check, with the word “Check” beside whose turn it is.
 4. The coordinates, inside the outer squares.
 5. The pieces, then the ring of a hint.
@@ -206,6 +208,7 @@ Puzzle answers are never drawn or named before the puzzle allows it, in hidden t
 | A jump of more than one move, or a flip | The new position at once |
 | The evaluation bar | 160 ms |
 | Hover fills | 100 ms |
+| A menu, a tip or the search box | Fades in over 200 ms, and a second tip shows at once |
 | A wrong answer | The board shakes once |
 
 With reduced motion set, everything changes at once and nothing shakes.
@@ -233,15 +236,17 @@ Before the first message, Coach opens on a moment worth a second look, with that
 
 - It looks for the first blunder of the player's in the last three analysed games, newest first, and shows the position before it.
 - With no blunder there, it takes the move that the newest game turned on.
-- The note says what was played and what that did to the win chance, asks what the player would play, and never names the better move.
+- The dock says what was played and what that did to the win chance, asks what the player would play, and never names the better move.
+- A move on that board goes to Stockfish, and the dock says “Checking your move” and then what it found: the grade, the move, its score and one sentence.
+- Under the verdict are “Try again”, “Show the best move” and “Open the game here”, and a move after that is free play.
 - “Open the game here” goes to that move in the review.
 - “Or carry on with” has the mistake that costs the most, with “Practise”, and the newest lesson with lines left to drill.
 - “Or ask” has the suggestions from the profile, and pressing one sends it.
 
 The rows above and below the board then name the two players of that game.
 A conversation, a puzzle or a position the player put there is never replaced, and “Clear board” empties the board until the next new chat or visit.
-When nothing is analysed yet, the note says so and the main button is “Check for new games”.
-When another screen brought a question along, it says “Ask about this position” or “Ready to ask” and leaves the question to the player.
+When nothing is analysed yet, the dock says so and the main button is “Check for new games”.
+When another screen brought a question along, it says “Ready to ask” and what the question is about, and leaves it to the player.
 
 Above any other free board stands “Your board”, or “Position on your board” once it does not start from the first move.
 For a position from the coach it is the event's caption, and for a line also where it starts from.
@@ -249,10 +254,17 @@ Beside them are “Play on”, which opens Play from the position shown, and “
 “Play on” is left out while the coach is waiting for an answer.
 A band above the conversation holds what the board has to say: a line's note, the verdict on an answer, or the way back to a puzzle set.
 
+An answer is never read beside the wrong board.
+A question with a new subject has a line over it, such as “About puzzle 3 of 10, Forks”.
+When the board has moved on from what the last answer was about, the band says so, names it and offers “Put it back”.
+`subject.ts` works out both.
+
 The feed, the composer and the way a reply streams are the phone's own.
 The desktop changes only their look, through the colours in `ThemeColors` and through rules on their test ids in `desktop.css`.
-The coach's words sit in the same note as in Review, with the mark beside them, and the player's are plain text on the right.
-A line from the coach is a card with its length in full moves: “5 moves ahead” after the move it is about, or “6 moves”.
+The coach's words are plain text on the dock, and the player's are in a rounded fill on the right.
+The message box is one card: the words, a menu with what can be asked about, what goes along with the message, and “Send” or “Stop the coach”.
+A line from the coach is a card with its moves, and pressing one shows it on the board.
+A line plays by itself up to the move its answer is about, the event's `point`, and stops there with “3 more moves in this line” and “Step on”.
 
 ## Games
 
@@ -260,6 +272,7 @@ The newest analysed game leads the page: the position it turned on, the verdict,
 Under it are the other games by day, each day with its count of wins, losses and draws.
 A row has the result, the verdict with up to two kinds of mistake under it, the opponent, the opening's family and both accuracies.
 The square beside the opponent is the colour they had.
+The rail has the five newest games on every screen.
 The verdict is the story that the engine side works out, and the kinds of mistake are the ones that cost the player the most overall.
 The whole row opens the review, and coming back puts the focus and the page where they were.
 
@@ -294,11 +307,29 @@ Only the note of the report grows with its text.
 
 A brilliant move leaves at least two pawns' worth to be taken, costs less than 0.02 expected points, and is neither a capture nor played in a game already won.
 
-The graph and the bar are from White's side, with White in ivory on ebony.
+The graph and the bar are from White's side, with White light on dark.
 The bar's white part is `clamp(6, 50 + 5 * pawns, 94)%`, and the graph runs from -10 to +10 pawns.
-The graph has a dot at each brilliant move, inaccuracy, mistake, blunder and missed or allowed mate, and a larger one with an upright line at the move on the board.
-Hovering it shows the move and the score there without changing the board.
+The graph has a dot at each of the player's own inaccuracies, mistakes and blunders, in the colours of the table, so the dots and the counts agree.
+A missed or allowed mate counts and is coloured under the grade of its points.
+A larger dot with an upright line is the move on the board.
+Hovering the graph shows the move, its score and its grade there without changing the board, and each dot has the move and the grade as its name.
 Both clocks are the recorded ones after the move on the board.
+
+## AI games
+
+One stored game between two models at a time, from `GET /api/ai-games`, opened at the move that decided it.
+The player's own review tools are left out, because it is nobody's game here.
+
+- The rows above and below the board name the models, with the accuracy of each.
+- The dock has what the model said about the move, in quotation marks and under the model's name, then a line, then “Stockfish” with its grade, score and sentence.
+  The two never share a paragraph, because one is a claim and the other a check.
+- “Play” steps through the game, and the speed is 0.5, 1, 1.5 or 2 times.
+  Any step by hand pauses it, and it starts over from the last move.
+- The graph has a dot at both sides' mistakes, and “Turning point” goes back to the move that decided the game.
+- Times are in whole seconds.
+- The foot has the result, and says once that one game does not show which model is stronger.
+- With more than one game stored, “Stored games” lists them by names, date, result and length.
+- With none it says “No AI games yet”.
 
 ## Puzzles
 
@@ -306,7 +337,7 @@ Title “Puzzle sets”, with the newest set large and the eight before it under
 Each has a diagram of the position its first puzzle opens on, from `first_fen` and `orientation`, turned to the player's side.
 A set without them gets an empty board of the same size.
 The diagrams in the list are 22% of its width, from 132 to 200, so that fewer sets fit but each position can be read.
-Show the title, the reason for the set, the number of puzzles, when it was made and how far the player has got.
+Show the title, when it was made, how many puzzles it has and where they are from, and how far the player has got, so that two sets on the same mistake can be told apart.
 The button says “Start”, “Resume” or “Play again”, and the whole row of an older set does the same.
 While loading, empty boards and grey bars hold the places of the sets.
 Use “No puzzle sets yet”, or “Couldn’t load your sets” with “Try again”.
@@ -322,11 +353,12 @@ Until the player chooses, it is on the mistake that costs the most.
 Solve uses the same sized board, with the puzzle's source and rating above it.
 The dock shows the set's title, “{current} of {total}”, “All sets” or “Back to the review”, and a numbered tile for each puzzle.
 A tile is underlined once its puzzle is done and coloured by how it went, and a done puzzle can be opened again.
-Below them are a king of the side to move, the existing `puzzlePrompt` and the coach's note.
+Below them are a king of the side to move, the existing `puzzlePrompt` and a note.
+A puzzle played from the opponent's side says so before the first move, above the board and in the dock: “You are playing Black, your opponent in that game.”
 The note says “Watch the last move” during the lead-in and “After {move}” when it is the player's turn.
 “Hint” marks the source and announces its square, “Solution” plays the verified line and “Skip” records a skip.
 After a wrong try the note says “Try again” and names the move.
-“Ask the coach” takes the puzzle to the chat, and a wrong try can be asked about with “Why not {move}?”.
+“Ask the coach” takes the puzzle to the chat, and a wrong try can be asked about with “Why not {move}?”, which writes “Why is {move} not good here?”.
 On completion use “Solved first try”, “Solved”, “Not solved” or “Skipped” with counts, explanation and “Next puzzle” or “See how you did”.
 Keep “See what {move} runs into”, “Back to the position” and “Ask the coach” when applicable.
 The summary splits first try, with help, failed, skipped and earlier attempts and offers “Tell the coach” and “Play it again”.
@@ -343,10 +375,10 @@ Under them, “Choose an opening” has four diagrams that fill in the name.
 “Learn an opening” in the dock has “Opening”, “You play” and “Write the request”, which writes to the composer and sends nothing.
 
 A lesson has the usual board, with its title and the line above it.
-The dock shows the coach's note for the move on the board, the line's moves with a dotted line under the ones that have a note, “About this opening” folded, and the other lines with how each drill went.
+The dock shows the note for the move on the board, the line's moves with a dot beside the ones that have a note, “About this opening” folded, and the other lines with how each drill went.
 A lesson opens on the line with the move the player has left out in two or more games.
 “Next note” steps to the next move with something to say, and “Play from memory” starts the drill.
-In a drill the dock counts the player's moves, says whose turn it is and has an empty place for every move of the line, so the list keeps its height.
+In a drill the dock counts the player's moves, says whose turn it is and has a quiet empty cell for every move of the line still to come, so the list keeps its height.
 The note names a move the lesson does not play, and after a second wrong try an arrow shows the right one.
 “Show the move” does the same at once and counts as a slip, and “Back to lesson” returns to where the player was.
 “Ask the coach” in the lesson asks about the move on the board, and in a drill about the wrong move just tried.
@@ -417,23 +449,30 @@ The first stops of the Tab key are “Skip to board” and “Skip to panel”, 
 A change of screen puts the focus on the new title, except where a question goes to the composer.
 When the control that had the focus is replaced, the focus goes to what took its place, to the board for a new position, or back to the row that was opened.
 A button that has nothing left to do, such as “Forward one move” at the last move, turns grey and keeps the focus.
-The outline is 2 pixels in the action colour, and 3 pixels in ebony with an ivory edge on the board.
+The outline is 2 pixels in blue, and near-black with a white edge on the board.
 Lists of moves, the choices and the board's squares each take one stop, and the arrow keys move inside them.
 
 | Where | Keys | What they do |
 | --- | --- | --- |
+| Everywhere | Ctrl K | Search the screens, the games and what this screen can do |
+| Everywhere | T, Ctrl B | Change the theme, fold the rail |
+| Every board | F | Flip the board |
 | Composer | Enter, Shift+Enter | Send, or start a new line |
 | Review | Left, Right, Home, End | Go through the moves, or through the line being shown |
+| Review | N, S, B, R, A | Next, show, best, retry, ask |
+| AI games | Space, N | Play or pause, go to the turning point |
+| AI games | Left, Right, Home, End | Go through the moves |
 | Review | Escape | Leave the line, or the other try |
 | Move list in Review | Arrow keys, Home, End | Go to a move, up and down by one row |
 | Graph | Left, Right, Home, End | Go to a move, with its score read out |
-| Lesson and Play | Left, Right | Look back and forward |
+| Coach, Solve, Lesson and Play | Left, Right, Home, End | Look back and forward |
 | Board | Arrow keys | Move from square to square |
 | Board | Enter or Space | Pick up a piece, put it down or leave it |
 | Board | Escape | Leave the piece |
 | Promotion | Left, Right, Enter, Escape | Choose a piece, or take the move back |
 | A group of choices | Arrow keys | Choose |
 
+The letter keys do nothing while the player types.
 Squares are named by what is on them, such as “c3, white knight”.
 A new turn, a verdict and a finished analysis are announced once, and an error is announced as an alert.
 The words of a reply are not announced one by one.

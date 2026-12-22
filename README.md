@@ -1,11 +1,12 @@
-# Chess Coach
+# ChessBrain
 
-Chess Coach studies your Chess.com games and coaches you.
+ChessBrain studies your Chess.com games and coaches you.
+The repository, the Python package and the command line tool keep their first name, Chess Coach.
 It is a working prototype.
 
 - The backend analyses your games with Stockfish, names each kind of mistake and what happened in each game by fixed rules, and turns the mistakes into puzzles checked by the engine.
 - It also holds the 6.2 million puzzles of the Lichess library, an opening book and a small set of chess notes.
-- In a browser you review games, solve puzzles made from your own mistakes, play a position on against Stockfish, learn openings, and chat with a Claude coach that can use the board.
+- In a browser you review games, solve puzzles made from your own mistakes, play a position on against Stockfish, learn openings, replay games between AI models, and chat with a Claude coach that can use the board.
 - Any Claude can be the coach too, through the MCP server, with no app open.
 - The phone app has the chat, the board and the puzzles.
 
@@ -228,7 +229,7 @@ The phone setup is for a trusted home network and for testing.
 The dev server and its `/api` proxy answer anyone on the same network as this PC, and in tunnel mode anyone who has the tunnel link while it runs.
 The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
 The coach runs on your own Claude Code login, for local testing by you only.
-Before anyone else uses Chess Coach it needs a real host, its own sign-in, and a Console API key for the coach, as [engine/README.md](engine/README.md) describes.
+Before anyone else uses ChessBrain it needs a real host, its own sign-in, and a Console API key for the coach, as [engine/README.md](engine/README.md) describes.
 
 ## Checks
 
@@ -244,6 +245,6 @@ npx expo-doctor
 
 ## Licence
 
-Chess Coach is free software under the GNU Affero General Public License, version 3 or later: see [LICENSE](LICENSE).
+ChessBrain is free software under the GNU Affero General Public License, version 3 or later: see [LICENSE](LICENSE).
 It includes and uses other people's work, listed in [NOTICE.md](NOTICE.md).
 It is not affiliated with Chess.com, Lichess, Anthropic or T3 Tools.

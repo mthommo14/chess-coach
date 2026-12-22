@@ -1,6 +1,6 @@
 # Third-party notices
 
-Chess Coach is an independent project.
+ChessBrain is an independent project.
 It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. or any other project named below.
 
 ## T3 Code
@@ -9,6 +9,7 @@ The chat screen's design and behaviour were adapted from the mobile app in T3 Co
 No source files were copied whole.
 The colour tokens, type scale, spacing, radii, animation timings and interaction behaviour of the thread feed, work log, composer, floating working control, cards and basic UI components were re-implemented for Expo Go, as listed in `app/docs/t3-port-notes.md`.
 The workspace's layout was adapted from T3 Code's web and mobile apps (`apps/web` and `apps/mobile`): the side panel's widths and drag rule, the pane divider and the segmented control, also listed in `app/docs/t3-port-notes.md`.
+The desktop workspace follows its web app in the sizes and radii of controls, the neutral greys and the timing of menus and tips, written anew as plain CSS.
 No T3 names, logos, wordmarks or icons are used, in line with T3 Code's `TRADEMARK.md`.
 
 Licence text:
@@ -45,7 +46,7 @@ The original files are kept unchanged in `app/assets/pieces/cburnett/` (`Chess_k
 The licence was checked at the source on 2026-12-20.
 Every one of the twelve file pages carries the licence template `{{self|GFDL|migration=relicense|BSD|GPL}}`: the author offers the files under the GFDL, the BSD licence, or the GPL, at the user's choice.
 Wikimedia Commons' `BSD` template defaults to the 3-clause BSD licence.
-Chess Coach uses the files under that BSD option.
+ChessBrain uses the files under that BSD option.
 
 Licence text:
 
@@ -79,12 +80,63 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Source Sans 3 and Source Serif 4
+## Inter
 
-The desktop web app uses two typefaces, each licensed under the SIL Open Font License, Version 1.1.
+The desktop web app's typeface is Inter, copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the SIL Open Font License, Version 1.1.
+The file is cut down to the Latin characters the app shows and compressed to WOFF2.
+It is in `public/fonts/` with the full licence.
 
-- Source Sans 3, copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
-- Source Serif 4, copyright 2014 The Source Serif 4 Project Authors (https://github.com/adobe-fonts/source-serif).
+## Kanit
 
-The font files are the originals, compressed to WOFF2 and changed in no other way.
-They are in `public/fonts/` with the full licence of each.
+The letters of the ChessBrain wordmark are outlines from Kanit, copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit), licensed under the SIL Open Font License, Version 1.1.
+Only the drawn outlines are used, so the font itself is not in this repository.
+
+## Lucide
+
+The desktop web app's icons are paths from Lucide (https://lucide.dev), copied into `src/features/desktop/icons.ts`.
+
+Licence text:
+
+```
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+The icons that come from Feather are under the MIT licence:
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2013-2022 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

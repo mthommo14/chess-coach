@@ -1,6 +1,6 @@
-# Chess Coach app
+# ChessBrain app
 
-The app for Chess Coach, in two layouts.
+The app for ChessBrain, in two layouts.
 In a browser window 900 pixels or wider it is the desktop workspace described next.
 Anywhere else it is the phone app: a chat with the coach and, beside it, a Practice board that he and the coach share.
 The coach puts positions, lines and moves to find on the board; he moves pieces, and the coach sees what he did with his next message.
@@ -132,4 +132,4 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `dev/` | The mock backend, the `/api` proxy, the fixture and piece generators. |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the desktop workspace. |
-| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the Cburnett chess pieces and the Source typefaces. |
+| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the Cburnett chess pieces, the typefaces and the icons. |
