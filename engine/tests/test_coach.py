@@ -50,11 +50,16 @@ def test_tool_calls_and_puzzle_set():
     ]
 
 
+def test_a_training_set_gets_its_card_too():
+    events = feed_all([*tool_call("t1", "build_training_set", {"set": SET, "summary": 'Built "Forks" with 2 puzzles'})])
+    assert events[-1] == ("puzzle_set", {"set": SET})
+
+
 def test_failed_tool_and_no_puzzle_set_event():
     events = feed_all([*tool_call("t1", "create_puzzle_set", {"error": "bad ids", "summary": "bad ids"}, True)])
     assert events == [
         ("tool_start", {"id": "t1", "name": "create_puzzle_set", "label": "Creating a puzzle set"}),
-        ("tool_end", {"id": "t1", "ok": False, "summary": "bad ids"}),
+        ("tool_end", {"id": "t1", "ok": False, "summary": "That did not work"}),
     ]
 
 

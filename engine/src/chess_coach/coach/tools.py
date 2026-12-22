@@ -72,6 +72,7 @@ LABELS = {
     "start_practice_game": "Setting up a practice game",
     "play_practice_move": "Playing the move",
 }
+JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
 BOARD_TOOLS = ("show_position", "show_line", "set_find_move")
 
 
@@ -459,7 +460,10 @@ def _job_text(job: dict) -> dict:
     if result:
         out["result"] = result
     if job["status"] in ("queued", "running"):
-        out["next"] = "It runs in the background. Carry on, and check again in a minute or when the player asks."
+        out["next"] = (
+            "Still running. If the player is waiting for this, call job_status again with its job_id and wait true. "
+            "Otherwise carry on, and check when they ask."
+        )
     return out
 
 
@@ -484,8 +488,24 @@ def analyse_game(args: dict) -> dict:
     return {"job": _job_text(job), "summary": "Started analysing the game"}
 
 
+def _wait_for_news(job_id: str) -> None:
+    """Hold the call until the job ends or its first look arrives, or until the wait is up."""
+
+    def looked(job: dict) -> bool:
+        return "quick_review" in (job["result"] or {})
+
+    job = jobs.get(job_id)
+    before = looked(job)
+    end = time.monotonic() + JOB_WAIT_SECONDS
+    while job["status"] in ("queued", "running") and looked(job) == before and time.monotonic() < end:
+        time.sleep(1)
+        job = jobs.get(job_id)
+
+
 def job_status(args: dict) -> dict:
     try:
+        if args.get("wait") and args.get("job_id"):
+            _wait_for_news(args["job_id"])
         found = (
             [jobs.get(args["job_id"])] if args.get("job_id") else [jobs.get(j["id"]) for j in state.list_jobs(limit=3)]
         )
@@ -500,9 +520,14 @@ def build_training_set(args: dict, session_id: str | None) -> dict:
         opening=args.get("opening"), source=args.get("source", "mix"), harder=args.get("harder", 0),
         title=args.get("title"), session_id=session_id,
     )  # fmt: skip
-    out = {"set": made, "summary": f'Built "{made["title"]}" with {made["count"]} puzzles'}
-    if made["count"] < made["asked_for"]:
-        out["caution"] = f"Only {made['count']} puzzles match, not {made['asked_for']}. Tell the player."
+    asked = made.pop("asked_for")
+    out = {
+        "from_your_games": made.pop("from_your_games"),
+        "set": made,
+        "summary": f'Built "{made["title"]}" with {made["count"]} puzzles',
+    }
+    if made["count"] < asked:
+        out["caution"] = f"Only {made['count']} puzzles match, not {asked}. Tell the player."
     return out
 
 
@@ -985,8 +1010,10 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "job_status",
-        "How a background job is going, with its result. Leave job_id out for the latest jobs.",
-        {"type": "object", "properties": {"job_id": {"type": "string"}}},
+        "How a background job is going, with its result. Leave job_id out for the latest jobs. With wait true it holds "
+        f"for up to {JOB_WAIT_SECONDS} seconds until there is something new, so a player who asked about a game can be "
+        "answered in the same turn.",
+        {"type": "object", "properties": {"job_id": {"type": "string"}, "wait": {"type": "boolean"}}},
         annotations=READ_ONLY,
         run=lambda args, _: job_status(args),
     ),

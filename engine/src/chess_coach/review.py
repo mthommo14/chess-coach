@@ -34,7 +34,8 @@ def _summary(r: dict) -> dict:
         "time_control": r["time_control"], "color": "white" if r["my_color"] == "w" else "black",
         "outcome": OUTCOMES[r["outcome"]], "how": r["my_result"] if r["outcome"] == "L" else r["opp_result"],
         "rating": r["my_rating"], "opponent": r["opp_username"], "opponent_rating": r["opp_rating"],
-        "opening": r["opening"], "analysed": r["story"] is not None, "story": r["story"], "verdict": r["verdict"],
+        "opening": queries.readable_opening(r["opening"]), "analysed": r["story"] is not None,
+        "story": r["story"], "verdict": r["verdict"],
         "accuracy": r["accuracy"], "opponent_accuracy": r["opp_accuracy"], "mistakes": r["mistakes"],
         "blunders": r["blunders"], "patterns": r["patterns"] or [],
     }  # fmt: skip

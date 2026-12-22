@@ -166,6 +166,26 @@ def readable_family(family: str) -> str:
     return text
 
 
+_MOVE_TAIL = re.compile(r"\s+\d+\..*$")
+
+
+def readable_opening(opening: str | None) -> str | None:
+    """'Petrovs Defense Classical Variation 3.d3 Nc6' -> "Petrov's Defense: Classical Variation"."""
+    from chess_coach.events import opening_family
+
+    name = _MOVE_TAIL.sub("", opening or "")
+    if name in ("", "Undefined"):
+        return None
+    family = opening_family(name)
+    rest = name[len(family) :].strip()
+
+    def words(text: str) -> str:
+        text = " ".join(_READABLE.get(w, w) for w in text.split())
+        return text.replace("Caro Kann", "Caro-Kann").replace("Van t ", "Van 't ")
+
+    return f"{words(family)}: {words(rest)}" if rest else words(family)
+
+
 def suggestions(cl: list[dict], openings: list[dict]) -> list[str]:
     """3 or 4 starter prompts for the empty chat screen, worded the way the player would ask, from his data:
     his most played opening, and his endgame or opening cluster when he has one."""

@@ -190,6 +190,9 @@ def verdict(name: str, outcome: str, moves: list[dict]) -> str:
     who = "you played" if turn["mine"] else "they played"
     before, after = round(turn["mover_win_before"]), round(turn["mover_win_after"])
     side = "your" if turn["mine"] else "their"
+    if outcome == "L" and name != "lost_from_winning" and turn["mine"] and before >= WINNING:
+        # One winning move was there and was not found, which is not the same as having been winning.
+        text += ", then missed one way back"
     return f"{text}. The turn came when {who} {numbered(turn)}: {side} win chance went from {before}% to {after}%."
 
 

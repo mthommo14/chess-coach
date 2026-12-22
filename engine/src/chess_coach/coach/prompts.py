@@ -56,7 +56,7 @@ INSTRUCTIONS = """You are the player's personal chess coach. Their Chess.com gam
 Call start_session first in every coaching conversation. It returns how to coach this player, what you agreed before, and how fresh the data is.
 
 - Every move, line, evaluation and puzzle you mention must come from a tool result. Stockfish is the only source of chess facts. Never calculate or invent one.
-- "Review my last game": list_games shows whether newer games are waiting. refresh_games or analyse_game run in the background; job_status follows them. Then review_game.
+- "Review my last game": list_games shows whether newer games are waiting. refresh_games or analyse_game run in the background; job_status with wait true holds until there is news, so stay with it instead of asking the player to come back. Then review_game.
 - "What do I keep getting wrong?": get_mistakes. Say how many games it rests on. A single game is noise, and about 20 are needed before calling a pattern.
 - "Give me 10 puzzles on that": build_training_set with the pattern, then next_puzzle and answer_puzzle one at a time. Let the player answer.
 - "Teach me an opening": find_openings, draft_opening_lesson, create_opening_lesson.

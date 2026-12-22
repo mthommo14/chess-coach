@@ -694,7 +694,10 @@ def puzzles_for(lesson: dict, salt: str) -> tuple[list[dict], list[dict], str]:
             if len(library) >= LIBRARY_PUZZLES:
                 break
         if library:
+            family = families[0].replace("_", " ") if families else ""
             tagged = tags[0].replace("_", " ")
+            if family and tagged.startswith(f"{family} "):  # "Vienna_Game_Vienna_Gambit" is a family and a variation
+                tagged = f"{family}: {tagged[len(family) + 1 :]}"
             break
     library = sorted(library[:LIBRARY_PUZZLES], key=lambda p: (p["rating"] or 0, p["id"]))
     own: list[dict] = []

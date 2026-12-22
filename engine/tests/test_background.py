@@ -1,5 +1,6 @@
 """Background jobs, the pipeline lock and the fast first look at a game."""
 
+import os
 import subprocess
 import sys
 
@@ -91,3 +92,24 @@ def test_the_quick_look_searches_only_what_the_triage_flags(monkeypatch):
     assert deep == quick.positions_to_search(rows) and 0 < len(deep) < len(games.EVALS)
     assert rows[6]["depth"] == quick.DEEP_DEPTH and rows[0]["depth"] == quick.SCAN_DEPTH
     assert 6 in triage.flagged(rows)
+
+
+def test_waiting_for_a_job_ends_when_there_is_news(data_dir, monkeypatch):
+    from chess_coach.coach import tools
+
+    job = state.add_job("game", {"game_id": "5"})
+    state.update_job(job["id"], status="running", pid=os.getpid())
+    naps = []
+
+    def nap(seconds):
+        naps.append(seconds)
+        if len(naps) == 3:
+            state.update_job(job["id"], status="failed", error="That game is a variant.")
+
+    monkeypatch.setattr(tools.time, "sleep", nap)
+    found = tools.job_status({"job_id": job["id"], "wait": True})
+    assert len(naps) == 3 and found["jobs"][0]["status"] == "failed"
+    monkeypatch.setattr(tools, "JOB_WAIT_SECONDS", 0)
+    state.update_job(job["id"], status="running", error=None)
+    assert "wait true" in tools.job_status({"job_id": job["id"], "wait": True})["jobs"][0]["next"]
+    assert len(naps) == 3

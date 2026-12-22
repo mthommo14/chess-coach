@@ -125,3 +125,20 @@ def test_the_tables_hold_one_label_per_event():
     assert mistakes.height == found.height > 0
     assert set(mistakes["pattern"]) <= set(classify.PATTERNS)
     assert reports.height == 1 and reports["story"][0] in classify.STORIES
+
+
+def test_a_missed_way_back_in_a_lost_game_is_said_as_that():
+    moves = games.curve(*([50] * 6 + [20] * 19 + [100, 5, 5, 5]))
+    name = classify.story("L", "resigned", "win", moves)
+    assert name != "lost_from_winning"
+    assert "then missed one way back. The turn came when you played" in classify.verdict(name, "L", moves)
+
+
+def test_opening_names_read_the_way_a_player_writes_them():
+    from chess_coach.queries import readable_opening
+
+    assert readable_opening("Petrovs Defense 3.d3 Nc6 4.c3") == "Petrov's Defense"
+    assert readable_opening("Caro Kann Defense Exchange Variation") == "Caro-Kann Defense: Exchange Variation"
+    assert readable_opening("Queens Pawn Opening 1...d5 2.e3") == "Queen's Pawn Opening"
+    assert readable_opening("Undefined") is None
+    assert readable_opening(None) is None
