@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'not_found'
   | 'bad_request'
   | 'conflict'
+  | 'moved_on'
   | 'unavailable'
   | 'internal';
 
@@ -125,7 +126,8 @@ export interface Profile {
   readonly player: {
     readonly username: string;
     readonly name: string;
-    readonly rapid_rating: number;
+    /** Null for a player with no rapid games yet. */
+    readonly rapid_rating: number | null;
     readonly analysed_games: number;
     readonly analysed_from: IsoTimestamp;
     readonly analysed_to: IsoTimestamp;
@@ -318,6 +320,9 @@ export interface ReviewMoment {
   readonly contexts: readonly string[];
 }
 
+/** What a move's label does not say: it is still in the opening book, a sound move that offers material, or a mate missed or allowed in a game already won or lost. */
+export type MoveMark = 'book' | 'brilliant' | 'missed_mate' | 'allowed_mate';
+
 export interface ReviewMove extends Move {
   readonly ply: number;
   readonly fen_before: string;
@@ -331,10 +336,11 @@ export interface ReviewMove extends Move {
   readonly clock_s: number | null;
   readonly spent_s: number | null;
   readonly puzzles: readonly string[];
-  /** What the label does not say: still in the opening book, or a sound move that offers material. */
-  readonly mark: 'book' | 'brilliant' | null;
+  readonly mark: MoveMark | null;
   /** One sentence about the move, by fixed rules. */
   readonly comment: string;
+  /** One sentence on what Stockfish's move does, when there is something to say. */
+  readonly best_comment: string | null;
   /** Stockfish's line from the position before the move; empty when the move was its choice. */
   readonly best_line: readonly Move[];
   /** Stockfish's line after the move. */
@@ -347,7 +353,7 @@ export interface ReviewMove extends Move {
 export interface TriedMove extends Move {
   readonly fen: string;
   readonly label: MoveLabel;
-  readonly mark: 'book' | 'brilliant' | null;
+  readonly mark: MoveMark | null;
   readonly eval_cp: number;
   readonly comment: string;
   readonly reply_line: readonly Move[];

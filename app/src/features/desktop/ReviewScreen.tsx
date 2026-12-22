@@ -1,24 +1,24 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import type { GameReview, ReviewMove, TriedMove } from '@/api/types';
-import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
+import { useAsk } from './ask';
 import { DeskBoard } from './DeskBoard';
 import { EvalBar, EvalGraph } from './EvalGraph';
-import { focusComposer } from './focus';
+import { focusBoard } from './focus';
 import { baseSeconds, clocksAt, howText, OUTCOME, plyName, resultText, scoreText, secondsText, timeControlText } from './format';
 import { GradeMark } from './GradeMark';
 import { startJob, useJobs, isGoing } from './jobs';
 import { material } from './material';
 import { Player } from './Player';
 import { reload, useResource } from './resource';
-import { gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
+import { canRetry, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START, type Grade } from './reviewModel';
 import { navigate } from './route';
 import { showToast } from './toast';
 import { trainOn } from './training';
-import { Blank, Btn, CoachNote, DockHead, IconBtn, Meter, Skeleton, Turn, useDesk, Workspace } from './ui';
+import { Blank, Btn, CoachNote, DockHead, Foot, IconBtn, Meter, Skeleton, Turn, useDesk, Workspace } from './ui';
 
 export function ReviewScreen({ game, ply }: { readonly game: string; readonly ply: number | undefined }) {
   const key = `game:${game}`;
@@ -170,6 +170,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
     setPlaying(line?.kind === kind ? null : { ply, kind, at: 0, auto: true });
   };
   const retry = () => {
+    focusBoard();
     setPlaying(null);
     setTrying({ ply, sent: null, tried: null });
   };
@@ -265,6 +266,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
         onPlay={toggle}
         onRetry={retry}
         onBack={() => {
+          focusBoard();
           setPlaying(null);
           setTrying(null);
         }}
@@ -309,6 +311,7 @@ function Coach(props: {
             );
           })}
         </p>
+        {best && move.best_comment ? <p>{move.best_comment}</p> : null}
       </CoachNote>
     );
   }
@@ -344,11 +347,9 @@ function Coach(props: {
 function Facts({ review }: { readonly review: GameReview }) {
   const opening = review.opening ?? 'Unknown opening';
   return (
-    <div className="between facts">
-      <h3 className="clip" title={opening}>
-        {opening}
-      </h3>
-      <small>
+    <div className="facts">
+      <h3>{opening}</h3>
+      <small className="bits">
         <span>{resultText(review.outcome, review.color)}</span>
         <span>{timeControlText(review.time_control)}</span>
         <a href={review.url} target="_blank" rel="noreferrer">
@@ -414,7 +415,7 @@ function useKeys(at: number, last: number, step: (to: number) => void, escape: (
     latest.current = { at, last, step, escape };
   });
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select')) return;
       const now = latest.current;
@@ -433,6 +434,7 @@ function useKeys(at: number, last: number, step: (to: number) => void, escape: (
 function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; readonly ply: number; readonly onSeek: (ply: number) => void }) {
   const list = useRef<HTMLDivElement>(null);
   // Keep the move on the board in view: centred when it would be out of sight, left alone otherwise.
+  // The focus goes with it while it is in the list.
   useLayoutEffect(() => {
     const box = list.current;
     const on = box?.querySelector<HTMLElement>('[aria-current]');
@@ -445,10 +447,18 @@ function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; 
     if (top < box.scrollTop + 8 || top + on.offsetHeight > box.scrollTop + box.clientHeight - 8) {
       box.scrollTop = top - box.clientHeight / 2 + on.offsetHeight / 2;
     }
+    if (box.contains(document.activeElement)) on.focus({ preventScroll: true });
   }, [ply]);
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const to = { ArrowLeft: ply - 1, ArrowRight: ply + 1, ArrowUp: ply - 2, ArrowDown: ply + 2, Home: 1, End: moves.length }[event.key];
+    if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (to >= 1 && to <= moves.length) onSeek(to);
+  };
   const rows = Math.ceil(moves.length / 2);
   return (
-    <div className="moves" ref={list} aria-label="Moves" role="list">
+    <div className="moves" ref={list} aria-label="Moves" role="list" onKeyDown={onKeyDown}>
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="move-row" role="listitem">
           <small>{row + 1}.</small>
@@ -461,8 +471,10 @@ function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; 
                 key={half}
                 type="button"
                 className={isMarked(move) ? `grade-${gradeOf(move)}` : undefined}
-                aria-label={`${plyName(move.ply, move.san)}, ${gradeOf(move)}`}
+                aria-label={`${plyName(move.ply, move.san)}, ${gradeName(gradeOf(move)).toLowerCase()}`}
                 aria-current={on ? 'step' : undefined}
+                // One stop for the Tab key; the arrow keys move inside the list.
+                tabIndex={on ? 0 : -1}
                 onClick={() => onSeek(move.ply)}
               >
                 <b>{move.san}</b>
@@ -477,8 +489,14 @@ function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; 
   );
 }
 
-/** The last question the Ask button wrote. */
-let written = '';
+/** What to ask about a move of the player's own that went wrong. */
+const SLIPS: Partial<Record<Grade, (name: string) => string>> = {
+  inaccuracy: (name) => `why was ${name} an inaccuracy?`,
+  mistake: (name) => `why was ${name} a mistake?`,
+  blunder: (name) => `why was ${name} a blunder?`,
+  missed_mate: (name) => `what mate did I miss with ${name}?`,
+  allowed_mate: (name) => `how did ${name} allow a mate?`,
+};
 
 function Actions(props: {
   readonly review: GameReview;
@@ -492,34 +510,29 @@ function Actions(props: {
   readonly onSeek: (ply: number) => void;
 }) {
   const { review, ply, fen, playing, trying } = props;
-  const chat = useChat();
+  const askAbout = useAsk();
   const practice = usePractice();
   const [making, setMaking] = useState(false);
   const move = review.moves[ply - 1] ?? null;
   const next = nextStop(review.moves, ply);
-  const slipped = move !== null && move.by === 'you' && ['Inaccuracy', 'Mistake', 'Blunder'].includes(move.label);
+  const slip = move !== null && canRetry(move) ? SLIPS[gradeOf(move)] : undefined;
   const playAt = playPly(review, ply);
   const tried = trying?.tried ?? null;
   const practise = next === null && review.moves.some((one) => one.puzzles.length > 0);
 
   const ask = () => {
-    // A question this button wrote is replaced; one the player has typed or changed is not.
-    if (chat.draft.trim() && chat.draft !== written) {
-      showToast('Send or clear your draft in Coach first.', 'error');
-      return;
-    }
-    practice.openPosition(fen, review.color);
-    written =
+    const name = positionName(review, ply);
+    const question =
       move === null
         ? `What should I learn from my game against ${review.opponent}?`
-        : tried && !tried.played
-          ? `In my game against ${review.opponent}, is ${plyName(ply, tried.san)} better than ${positionName(review, ply)}, and why?`
-          : slipped
-          ? `In my game against ${review.opponent}, why was ${positionName(review, ply)} ${move.label === 'Inaccuracy' ? 'an' : 'a'} ${move.label.toLowerCase()}?`
-          : `In my game against ${review.opponent}, what should I look for after ${positionName(review, ply)}?`;
-    chat.setDraft(written);
-    navigate({ view: 'coach' });
-    focusComposer();
+        : `In my game against ${review.opponent}, ${
+            tried && !tried.played
+              ? `is ${plyName(ply, tried.san)} better than ${name}, and why?`
+              : slip
+                ? slip(name)
+                : `what should I look for after ${name}?`
+          }`;
+    askAbout(question, { fen, orientation: review.color });
   };
   const finish = () => {
     if (!practise) return navigate({ view: 'games' });
@@ -556,7 +569,7 @@ function Actions(props: {
   if (trying) {
     const found = tried?.label === 'Best';
     return (
-      <div className={`dock-foot review-foot${tried ? '' : ' review-foot-open'}`}>
+      <Foot key={tried ? 'tried' : 'trying'} className={`review-foot${tried ? '' : ' review-foot-open'}`}>
         <Btn look="plain" aria-label="Back to review" onClick={props.onBack}>
           {tried && !found ? 'Back' : 'Back to review'}
         </Btn>
@@ -564,14 +577,14 @@ function Actions(props: {
         {tried ? (found ? null : best('Best')) : trying.sent ? null : best('Show best')}
         {trying.sent && !tried ? <Btn look="plain" disabled>Checking…</Btn> : askCoach}
         {found ? onward : tried ? <Btn look="primary" onClick={props.onRetry}>Try again</Btn> : null}
-      </div>
+      </Foot>
     );
   }
   return (
-    <div className="dock-foot review-foot">
+    <Foot key="review" className="review-foot">
       {show}
       {best('Best')}
-      {slipped ? (
+      {move && canRetry(move) ? (
         <Btn look="plain" title="Try this move again" onClick={props.onRetry}>
           Retry
         </Btn>
@@ -585,6 +598,6 @@ function Actions(props: {
       <span className="sr-only">
         <Turn fen={fen} />
       </span>
-    </div>
+    </Foot>
   );
 }

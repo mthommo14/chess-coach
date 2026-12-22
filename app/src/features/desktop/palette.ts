@@ -2,6 +2,8 @@
 // (docs/desktop-ux.md). They fill the same ThemeColors the phone uses, so shared parts such as the chat follow.
 import type { ThemeColors } from '@/theme/tokens';
 
+import type { Grade } from './reviewModel';
+
 export type Scheme = 'light' | 'dark';
 
 export interface BoardColours {
@@ -136,6 +138,11 @@ const ON_BOARD = {
   'arrow-good': '#146543',
   'arrow-bad': '#A72246',
 } as const;
+
+/** A grade's colour on the squares of a move. The dark theme's in both: the light theme's are deep enough to hide a black piece. */
+export function boardTint(grade: Grade): string {
+  return DARK[grade === 'missed_mate' || grade === 'allowed_mate' ? 'blunder' : grade];
+}
 
 export function desktopColors(scheme: Scheme, board: BoardColours): ThemeColors {
   const c = TOKENS[scheme];

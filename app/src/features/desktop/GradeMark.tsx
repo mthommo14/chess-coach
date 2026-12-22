@@ -9,6 +9,9 @@ const QUESTION =
 const sign = (d: string, x = 0) => <path fill="currentColor" fillRule="evenodd" transform={`translate(${x} 0)`} d={d} />;
 const line = (d: string) => <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="round" d={d} />;
 
+/** A king: standing when it got away with it, lying down when it is the player's own. */
+const KING = 'M10.75 2H13.25V4H15.5V6.5H13.25V9.2C16.5 9.3 20 10.6 20 13.6C20 15.6 18.6 17 17.5 18.2V21.5H6.5V18.2C5.4 17 4 15.6 4 13.6C4 10.6 7.5 9.3 10.75 9.2V6.5H8.5V4H10.75Z';
+
 const SYMBOL: Record<Grade, ReactNode> = {
   brilliant: <>{sign(EXCLAMATION, -3.5)}{sign(EXCLAMATION, 3.5)}</>,
   best: line('M2.5 12L7 16.5L16 6.5M12 15L14 17L22 8'),
@@ -18,6 +21,8 @@ const SYMBOL: Record<Grade, ReactNode> = {
   inaccuracy: <>{sign(QUESTION, -3)}{sign(EXCLAMATION, 5)}</>,
   mistake: sign(QUESTION),
   blunder: <>{sign(QUESTION, -5.5)}{sign(QUESTION, 5.5)}</>,
+  missed_mate: sign(KING),
+  allowed_mate: <g transform="rotate(90 12 12)">{sign(KING)}</g>,
 };
 
 /** A grade's symbol on a disc of its colour. The grade is always named in words or a label beside it. */

@@ -11,6 +11,8 @@ import { useAppearance, type PieceSet } from './appearance';
 import { ARROW_WIDTH, arrowShape } from './arrows';
 import { FLAT_SVGS } from './flatPieces';
 import { GradeMark } from './GradeMark';
+import { plural } from './format';
+import { boardTint } from './palette';
 import type { Grade } from './reviewModel';
 
 const DRAG_AFTER_PX = 5;
@@ -163,7 +165,7 @@ export function DeskBoard(props: DeskBoardProps) {
     if (selected && targets.includes(square)) play(selected, square, false);
     else if (legal.has(square) && square !== selected) {
       setSelection({ fen, square });
-      setStatus(`${square} selected, ${legal.get(square)!.length} moves`);
+      setStatus(`${square} selected, ${plural(legal.get(square)!.length, 'move')}`);
     } else {
       setSelection(null);
       if (selected && square !== selected) setStatus('Not a legal move');
@@ -339,7 +341,7 @@ export function DeskBoard(props: DeskBoardProps) {
     >
       <div className="board-squares" aria-hidden>
         {last ? (
-          <div className={props.grade ? `grade-${props.grade}` : undefined}>
+          <div style={props.grade ? { ['--grade' as string]: boardTint(props.grade) } : undefined}>
             <i className="sq-last sq-from" style={{ transform: place(last.from) }} />
             <i className="sq-last sq-to" style={{ transform: place(last.to) }} />
           </div>
@@ -454,6 +456,7 @@ export function DeskBoard(props: DeskBoardProps) {
           onChoose={(piece) => {
             setPromotion(null);
             setSelection(null);
+            focusSquare(promoting.to);
             if (props.onTry) props.onTry();
             else props.onMove?.(promoting.from + promoting.to + piece);
           }}

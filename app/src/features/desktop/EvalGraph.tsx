@@ -6,7 +6,7 @@ import { barPercent, barText, graphY, scoreText, secondsText } from './format';
 import { gradeOf, graphPoints, positionName, type Grade } from './reviewModel';
 
 /** The grades worth a dot of their own; the others only have one while they are on the board. */
-const TURNS: ReadonlySet<Grade> = new Set(['brilliant', 'inaccuracy', 'mistake', 'blunder']);
+const TURNS: ReadonlySet<Grade> = new Set(['brilliant', 'inaccuracy', 'mistake', 'blunder', 'missed_mate', 'allowed_mate']);
 
 const percent = (share: number) => `${(100 * share).toFixed(2)}%`;
 

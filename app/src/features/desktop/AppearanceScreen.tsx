@@ -4,7 +4,7 @@ import { DEFAULT_APPEARANCE, setAppearance, useAppearance, useAppearanceUnsaved,
 import { DeskBoard } from './DeskBoard';
 import { contrast, HARBOUR, MIN_SQUARE_CONTRAST, parseHex, PRESETS, type Scheme } from './palette';
 import { useScheme } from './scheme';
-import { Btn, Choice, DockHead, IconBtn, Tag, useDesk, Workspace } from './ui';
+import { Btn, Choice, DockHead, IconBtn, pickByKey, Tag, useDesk, Workspace } from './ui';
 
 /** A middle game with captures, an attacked king's side and a move just played: every mark has something to show. */
 const PREVIEW = {
@@ -28,7 +28,8 @@ export function AppearanceScreen() {
   const unsaved = useAppearanceUnsaved();
   const [turned, setTurned] = useState(false);
   const [tried, setTried] = useState(false);
-  const preset = PRESETS.find((one) => one.id === look.preset);
+  const preset = PRESETS.findIndex((one) => one.id === look.preset);
+  const pickPreset = ({ id, light, dark }: (typeof PRESETS)[number]) => setAppearance({ preset: id, board: { light, dark } });
   const alike = contrast(look.board.light, look.board.dark) < MIN_SQUARE_CONTRAST;
 
   return (
@@ -37,7 +38,7 @@ export function AppearanceScreen() {
       above={
         <>
           <b className="stage-title">Board preview</b>
-          <Tag>{preset?.name ?? 'Custom'}</Tag>
+          <Tag>{PRESETS[preset]?.name ?? 'Custom'}</Tag>
         </>
       }
       board={
@@ -73,14 +74,21 @@ export function AppearanceScreen() {
         </div>
         <div className="field">
           <span className="field-label">Board colours</span>
-          <div className="swatches" role="radiogroup" aria-label="Board colours">
-            {PRESETS.map((one) => (
+          <div
+            className="swatches"
+            role="radiogroup"
+            aria-label="Board colours"
+            onKeyDown={(event) => pickByKey(event, preset, PRESETS.length, (index) => pickPreset(PRESETS[index]!))}
+          >
+            {PRESETS.map((one, index) => (
               <button
                 key={one.id}
                 type="button"
                 role="radio"
-                aria-checked={one.id === look.preset}
-                onClick={() => setAppearance({ preset: one.id, board: { light: one.light, dark: one.dark } })}
+                aria-checked={index === preset}
+                // With colours of the player's own none is chosen, and the first can still be reached.
+                tabIndex={index === Math.max(0, preset) ? 0 : -1}
+                onClick={() => pickPreset(one)}
               >
                 <i style={{ background: `linear-gradient(90deg, ${one.light} 50%, ${one.dark} 50%)` }} />
                 {one.name}

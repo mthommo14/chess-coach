@@ -12,6 +12,7 @@ import { AppearanceScreen } from './AppearanceScreen';
 import { CoachScreen } from './CoachScreen';
 import { Signature } from './Brand';
 import { PIECE_SETS, PieceSprite } from './DeskBoard';
+import { boardSquare } from './focus';
 import { GamesScreen } from './GamesScreen';
 import { deskLayout, DESKTOP_MIN_WIDTH } from './geometry';
 import { resumeJobs } from './jobs';
@@ -89,13 +90,11 @@ export function DesktopApp() {
             data-theme={scheme}
             style={{ ...variables, ...sizes }}
           >
-            <a className="skip" href="#main">
-              Skip to the content
-            </a>
+            <Skips view={route.view} />
             <PieceSprite set={look.pieces} />
             <Rail route={route} />
             <Main route={route} />
-            <Toaster />
+            <Toaster wide={route.view === 'games'} />
           </div>
         </DeskContext>
       </PieceSetContext>
@@ -226,8 +225,8 @@ function Rail({ route }: { readonly route: Route }) {
         </button>
       </div>
       <div className="profile">
-        <b className="clip">{profile?.player.name ?? ''}</b>
-        <small className="clip">{connection === 'unreachable' ? 'Offline' : profile ? `${profile.player.rapid_rating} rapid` : ' '}</small>
+        <b className="clip">{profile ? profile.player.name || 'You' : ''}</b>
+        <small className="clip">{connection === 'unreachable' ? 'Offline' : profile?.player.rapid_rating ? `${profile.player.rapid_rating} rapid` : ' '}</small>
       </div>
     </nav>
   );
@@ -249,10 +248,26 @@ function Destination(props: { readonly view: View; readonly label: string; reado
   );
 }
 
-function Toaster() {
+/** The first stops of the Tab key: past the rail, and past the board. */
+function Skips({ view }: { readonly view: View }) {
+  const board = !['games', 'puzzles', 'openings', 'progress'].includes(view);
+  const skip = (label: string, find: () => HTMLElement | null) => (
+    <button type="button" className="skip" onClick={() => find()?.focus({ preventScroll: true })}>
+      {label}
+    </button>
+  );
+  return (
+    <>
+      {board ? skip('Skip to board', boardSquare) : skip('Skip to the content', () => document.getElementById('main'))}
+      {view === 'games' ? null : skip('Skip to panel', () => document.querySelector('.screen:not([inert]) .dock'))}
+    </>
+  );
+}
+
+function Toaster({ wide }: { readonly wide: boolean }) {
   const toast = useToast();
   return (
-    <div className="toaster" role={toast?.tone === 'error' ? 'alert' : 'status'}>
+    <div className={`toaster${wide ? ' toaster-wide' : ''}`} role={toast?.tone === 'error' ? 'alert' : 'status'}>
       {toast ? (
         <div key={toast.id} className={`toast toast-${toast.tone}`}>
           {toast.text}

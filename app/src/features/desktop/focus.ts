@@ -1,3 +1,9 @@
+// Where the keyboard goes next when what had the focus is gone.
+
+/** Whether the last press came from a key or a screen reader; a mouse needs no focus moved for it. */
+let byKey = false;
+if (typeof document !== 'undefined') document.addEventListener('click', (event) => (byKey = event.detail === 0), true);
+
 /** Puts the cursor in the chat's text box once the Coach screen is showing. */
 export function focusComposer() {
   requestAnimationFrame(() =>
@@ -7,4 +13,12 @@ export function focusComposer() {
       field?.setSelectionRange(field.value.length, field.value.length);
     }),
   );
+}
+
+/** The square of the board on show that takes the focus. */
+export const boardSquare = () => document.querySelector<HTMLElement>('.screen:not([inert]) .board-grid [tabindex="0"]');
+
+/** After a button that is about to be disabled or replaced: on to the board. */
+export function focusBoard() {
+  if (byKey) requestAnimationFrame(() => boardSquare()?.focus({ preventScroll: true }));
 }

@@ -1,5 +1,5 @@
 // Small shared parts of the desktop screens, in plain DOM styled by desktop.css.
-import { createContext, use, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, use, useLayoutEffect, useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Mark } from './Brand';
 import type { DeskLayout } from './geometry';
@@ -39,9 +39,10 @@ export function Btn({ look = 'secondary', busy = false, className = '', children
   );
 }
 
-export function IconBtn({ icon, label, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { readonly icon: IconName; readonly label: string }) {
+/** It keeps the focus when it has nothing more to do, so the keyboard is not lost at the last move. */
+export function IconBtn({ icon, label, disabled = false, onClick }: { readonly icon: IconName; readonly label: string; readonly disabled?: boolean; readonly onClick: () => void }) {
   return (
-    <button type="button" className="icon-btn" aria-label={label} data-tip={label} {...rest}>
+    <button type="button" className="icon-btn" aria-label={label} data-tip={label} aria-disabled={disabled || undefined} onClick={disabled ? undefined : onClick}>
       <Icon name={icon} />
     </button>
   );
@@ -61,6 +62,17 @@ export function Meter({ value, of, label }: { readonly value: number; readonly o
   );
 }
 
+/** The arrow keys of a group of choices, each a button: they pick the next one and move the focus to it. */
+export function pickByKey(event: KeyboardEvent<HTMLElement>, at: number, count: number, pick: (index: number) => void) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (step === undefined) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const next = at === -1 ? 0 : (at + step + count) % count;
+  pick(next);
+  (event.currentTarget.children[next] as HTMLElement).focus();
+}
+
 /** One choice of a few, moved through with the arrow keys. */
 export function Choice<T extends string | number>(props: {
   readonly label: string;
@@ -69,18 +81,14 @@ export function Choice<T extends string | number>(props: {
   readonly onChange: (value: T) => void;
   readonly disabled?: boolean;
 }) {
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const at = props.options.findIndex((option) => option.value === props.value);
-    const next = (at + step + props.options.length) % props.options.length;
-    props.onChange(props.options[next]!.value);
-    (event.currentTarget.children[next] as HTMLElement).focus();
-  };
+  const at = props.options.findIndex((option) => option.value === props.value);
   return (
-    <div className="choice" role="radiogroup" aria-label={props.label} onKeyDown={onKeyDown}>
+    <div
+      className="choice"
+      role="radiogroup"
+      aria-label={props.label}
+      onKeyDown={(event) => pickByKey(event, at, props.options.length, (index) => props.onChange(props.options[index]!.value))}
+    >
       {props.options.map((option) => {
         const on = option.value === props.value;
         return (
@@ -156,18 +164,51 @@ export function Workspace(props: {
           <div className="strip">{props.below}</div>
         </div>
       </section>
-      <section className="dock" aria-label={props.dockLabel}>
+      <section className="dock" aria-label={props.dockLabel} tabIndex={-1}>
         {props.children}
       </section>
     </div>
   );
 }
 
+/** Set while the heading that had the focus is replaced by the next one, as when a screen has loaded. */
+let handedOn = false;
+
 export function DockHead(props: { readonly title: string; readonly level?: 1 | 2; readonly children?: ReactNode }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const heading = title.current;
+    if (handedOn) heading?.focus({ preventScroll: true });
+    return () => {
+      handedOn = heading !== null && document.activeElement === heading;
+      queueMicrotask(() => (handedOn = false));
+    };
+  }, []);
   return (
     <div className="dock-head">
-      {props.level === 2 ? <h2>{props.title}</h2> : <h1 tabIndex={-1}>{props.title}</h1>}
+      {props.level === 2 ? <h2>{props.title}</h2> : <h1 ref={title} tabIndex={-1}>{props.title}</h1>}
       <div className="row">{props.children}</div>
+    </div>
+  );
+}
+
+const SETTLE_MS = 300;
+
+/** The buttons at the foot of the dock. Give each set of them its own `key`: one that has just taken another's place
+    ignores presses for a moment, because the second half of a double click was meant for the button before. */
+export function Foot({ className = '', children }: { readonly className?: string; readonly children: ReactNode }) {
+  const since = useRef(0);
+  useLayoutEffect(() => {
+    since.current = performance.now();
+  }, []);
+  return (
+    <div
+      className={`dock-foot ${className}`}
+      onClickCapture={(event) => {
+        if (performance.now() - since.current < SETTLE_MS) event.stopPropagation();
+      }}
+    >
+      {children}
     </div>
   );
 }

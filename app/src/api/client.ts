@@ -62,6 +62,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
   'not_found',
   'bad_request',
   'conflict',
+  'moved_on',
   'unavailable',
   'internal',
 ]);
@@ -170,10 +171,11 @@ export const api = {
     requestJson<PracticeGame>('/practice-games', { method: 'POST', body: request }),
   practiceGame: (id: string, signal?: AbortSignal) =>
     requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}`, { signal }),
-  practiceMove: (id: string, move: string) =>
-    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/moves`, { method: 'POST', body: { move } }),
-  practiceTakeBack: (id: string) =>
-    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/take-back`, { method: 'POST', body: {} }),
+  /** `seen` is how many moves the board shows; `moved_on` comes back when the game has a different number. */
+  practiceMove: (id: string, move: string, seen: number) =>
+    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/moves`, { method: 'POST', body: { move, seen } }),
+  practiceTakeBack: (id: string, seen: number) =>
+    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/take-back`, { method: 'POST', body: { seen } }),
   practiceComparison: (id: string, signal?: AbortSignal) =>
     requestJson<PracticeComparison>(`/practice-games/${encodeURIComponent(id)}/comparison`, { signal }),
   lessons: async (signal?: AbortSignal) => (await requestJson<{ lessons: LessonSummary[] }>('/lessons', { signal })).lessons,

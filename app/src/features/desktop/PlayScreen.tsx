@@ -4,12 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import type { Color, PracticeComparison, PracticeGame } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
-import { usePractice } from '@/features/practice/PracticeProvider';
 import { formatLine } from '@/features/puzzle/moveText';
 import { playUci } from '@/features/puzzle/puzzleMachine';
 
+import { useAsk } from './ask';
 import { DeskBoard } from './DeskBoard';
-import { focusComposer } from './focus';
+import { focusBoard } from './focus';
 import { OUTCOME, plyName } from './format';
 import { material } from './material';
 import { MoveTable } from './MoveTable';
@@ -17,7 +17,7 @@ import { Player } from './Player';
 import { useResource } from './resource';
 import { START } from './reviewModel';
 import { navigate, type Route } from './route';
-import { Blank, Btn, Choice, DockHead, IconBtn, Meter, Skeleton, Workspace, useDesk } from './ui';
+import { Blank, Btn, Choice, DockHead, Foot, IconBtn, Meter, Skeleton, Workspace, useDesk } from './ui';
 
 const STRENGTHS = [
   { value: 1, label: 'Beginner' },
@@ -94,20 +94,23 @@ interface PlayProps {
 
 function Play(props: PlayProps) {
   const at = useDesk();
-  const { profile, draft, setDraft } = useChat();
-  const practice = usePractice();
+  const { profile } = useChat();
+  const ask = useAsk();
   const [level, setLevelState] = useState(lastLevel);
   const [played, setPlayed] = useState<PracticeGame | null>(null);
   /** His move, shown at once while Stockfish thinks about it. */
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /** The game in the address, being read again: null once it is here or known to be gone. */
+  const [resuming, setResuming] = useState<'loading' | 'failed' | null>(props.route.sim ? 'loading' : null);
+  /** Another tab played on, so the board has just changed by itself. */
+  const [overtaken, setOvertaken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [turned, setTurned] = useState(false);
   const [back, setBack] = useState(0);
   // Every request belongs to the line it was made from; an answer to a line since changed is dropped.
   const run = useRef(0);
-  const resumed = useRef(false);
 
   const moves = played?.moves ?? [];
   const line = pending ? [...moves, { uci: pending, san: '' }] : moves;
@@ -128,6 +131,7 @@ function Play(props: PlayProps) {
     const mine = ++run.current;
     setBusy(true);
     setFailed(null);
+    setOvertaken(false);
     request().then(
       (next) => {
         if (mine !== run.current) return;
@@ -139,6 +143,11 @@ function Play(props: PlayProps) {
       },
       (error: unknown) => {
         if (mine !== run.current) return;
+        // The game is not where this board thinks it is: show where it is, and say so.
+        if (played && error instanceof ApiError && (error.code === 'moved_on' || error.code === 'conflict')) {
+          send(() => api.practiceGame(played.id), () => setOvertaken(true));
+          return;
+        }
         setBusy(false);
         setFailed(error instanceof ApiError ? error.message : 'Stockfish didn’t reply.');
       },
@@ -147,6 +156,7 @@ function Play(props: PlayProps) {
   // The game's id is in the address, so a reload or Back returns to the game and not to its start.
   const { route } = props;
   const begin = () => {
+    focusBoard();
     setStopped(false);
     setPlayed(null);
     setPending(null);
@@ -155,8 +165,6 @@ function Play(props: PlayProps) {
       api
         .startPracticeGame(props.game ? { game_id: props.game.id, ply: props.game.ply, level } : { fen: props.start, color: props.color, level })
         .then((next) => {
-          // The address is about to name this game, which is already here.
-          resumed.current = true;
           if (window.location.href === asked) navigate({ ...route, sim: next.id }, { replace: true });
           return next;
         }),
@@ -170,25 +178,33 @@ function Play(props: PlayProps) {
     setBack(0);
     navigate({ ...route, sim: undefined }, { replace: true });
   };
-  useEffect(() => {
-    if (resumed.current || !route.sim) return;
-    resumed.current = true;
+  const resume = (id: string) => {
     const mine = ++run.current;
-    api.practiceGame(route.sim).then(
+    api.practiceGame(id).then(
       (found) => {
-        if (mine !== run.current || found.start_fen !== props.start) return;
+        if (mine !== run.current) return;
+        setResuming(null);
+        if (found.start_fen !== props.start) return;
         lastLevel = found.level;
         setLevelState(found.level);
         setPlayed(found);
       },
-      // The game is gone: the screen offers a new one.
-      () => undefined,
+      (error: unknown) => {
+        if (mine !== run.current) return;
+        // Only a game that is gone makes room for a new one.
+        setResuming(error instanceof ApiError && error.code === 'not_found' ? null : 'failed');
+      },
     );
-  }, [route.sim, props.start]);
+  };
+  useEffect(() => {
+    if (route.sim) resume(route.sim);
+    // Once, for the address the screen opened with: a game started here is here already.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const move = (uci: string) => {
     if (!played || busy) return;
     setPending(uci);
-    send(() => api.practiceMove(played.id, uci));
+    send(() => api.practiceMove(played.id, uci, moves.length));
   };
   // An answer can be lost after the server has done its part, so the game is read again before anything is repeated.
   const settle = (then: (now: PracticeGame, changed: boolean) => PracticeGame | Promise<PracticeGame>) => {
@@ -196,18 +212,21 @@ function Play(props: PlayProps) {
   };
   const retry = () => {
     if (!played) return begin();
-    const again = pending ? () => api.practiceMove(played.id, pending) : () => api.practiceTakeBack(played.id);
-    settle((now, changed) => (changed ? now : again()));
+    settle((now, changed) => {
+      if (changed) return now;
+      return pending ? api.practiceMove(now.id, pending, now.moves.length) : api.practiceTakeBack(now.id, now.moves.length);
+    });
   };
   const takeBack = () => {
     if (!played) return;
+    focusBoard();
     if (failed && !pending) return retry(); // the last take back may have gone through
     if (pending) {
-      settle((now, changed) => (changed ? api.practiceTakeBack(now.id) : now));
+      settle((now, changed) => (changed ? api.practiceTakeBack(now.id, now.moves.length) : now));
       return;
     }
     setStopped(false);
-    send(() => api.practiceTakeBack(played.id));
+    send(() => api.practiceTakeBack(played.id, moves.length));
   };
   const mine = props.color === 'white' ? 0 : 1;
   const opening = props.start.split(' ')[1] === 'b' ? 1 : 0;
@@ -223,12 +242,13 @@ function Play(props: PlayProps) {
 
   useBackKeys(shown > 0 ? () => setBack(back + 1) : null, back > 0 ? () => setBack(back - 1) : null);
 
-  const askCoach = () => {
-    practice.openPosition(fen, props.color);
-    if (!draft.trim()) setDraft(`I played this on against Stockfish: ${formatLine(props.start, moves)}. How did I do, and what should I have looked for?`);
-    navigate({ view: 'coach' });
-    focusComposer();
-  };
+  const askCoach = () =>
+    ask(`I played this on against Stockfish: ${formatLine(props.start, moves)}. How did I do, and what should I have looked for?`, {
+      fen,
+      orientation: props.color,
+    });
+  const theirs = moves.at(-1);
+  const answer = theirs && (moves.length - 1 + opening) % 2 !== mine ? theirs.san : null;
 
   return (
     <Workspace
@@ -262,7 +282,29 @@ function Play(props: PlayProps) {
       </DockHead>
       <div className="dock-body stack">
         <small>{props.about}</small>
-        {!played && !busy && !failed ? (
+        {resuming === 'loading' ? (
+          <div role="status">
+            <h2>Loading your game</h2>
+            <Skeleton lines={3} width="80%" />
+          </div>
+        ) : resuming === 'failed' ? (
+          <Blank
+            alert
+            title="Couldn’t load your game"
+            detail="It is kept, so you can carry on where you were."
+            action={
+              <Btn
+                look="primary"
+                onClick={() => {
+                  setResuming('loading');
+                  resume(route.sim!);
+                }}
+              >
+                Try again
+              </Btn>
+            }
+          />
+        ) : !played && !busy && !failed ? (
           <>
             <div>
               <h2>Play as {mySide}</h2>
@@ -289,18 +331,20 @@ function Play(props: PlayProps) {
           </>
         ) : (
           <>
-            <div>
+            <div role="status">
               {finished ? (
                 <Ending result={result} color={props.color} fen={fens.at(-1)!} />
               ) : (
-                <h2 role="status">{failed ? 'Stockfish didn’t reply' : busy ? 'Stockfish is thinking…' : back > 0 ? 'Looking back' : 'Your move'}</h2>
+                <h2>{failed ? 'Stockfish didn’t reply' : busy ? 'Stockfish is thinking…' : back > 0 ? 'Looking back' : 'Your move'}</h2>
               )}
               {failed ? (
-                <p className="bad" role="alert">
-                  {failed}
-                </p>
+                <p className="bad">{failed}</p>
+              ) : overtaken ? (
+                <p>The game had moved on in another tab. This is where it is now.</p>
               ) : (
-                <p className="muted">{`Stockfish plays ${mySide === 'White' ? 'Black' : 'White'}. You have ${mySide}.`}</p>
+                <p className="muted">
+                  {answer && !finished && !busy ? `Stockfish played ${answer}.` : `Stockfish plays ${mySide === 'White' ? 'Black' : 'White'}. You have ${mySide}.`}
+                </p>
               )}
             </div>
             <div>
@@ -324,7 +368,7 @@ function Play(props: PlayProps) {
         )}
       </div>
       {played || failed ? (
-        <div className={`dock-foot foot-spread${finished ? ' foot-row' : ''}`}>
+        <Foot key={failed ? 'failed' : finished ? 'finished' : 'live'} className={`foot-spread${finished && !failed ? ' foot-row' : ''}`}>
           {failed ? (
             <>
               <Btn look="plain" disabled={busy || !(hasOwnMove || pending)} onClick={takeBack}>
@@ -355,12 +399,12 @@ function Play(props: PlayProps) {
               <Btn look="plain" disabled={busy || !hasOwnMove} onClick={takeBack}>
                 Take back
               </Btn>
-              <Btn disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
+              <Btn look="plain" disabled={busy || moves.length === 0} onClick={() => setStopped(true)}>
                 Finish here
               </Btn>
             </>
           )}
-        </div>
+        </Foot>
       ) : null}
     </Workspace>
   );
@@ -399,7 +443,7 @@ function Ending({ result, color, fen }: { readonly result: string | null; readon
           : 'Draw'
       : `Checkmate, ${won ? 'you won' : 'Stockfish won'}`;
   return (
-    <h2 className={result === '1/2-1/2' ? '' : won ? 'good' : 'bad'} role="status">
+    <h2 className={result === '1/2-1/2' ? '' : won ? 'good' : 'bad'}>
       {text}
     </h2>
   );

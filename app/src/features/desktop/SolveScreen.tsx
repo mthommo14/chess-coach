@@ -10,12 +10,12 @@ import { type Feedback } from '@/features/puzzle/PuzzleParts';
 import { puzzlePrompt, puzzleSourceLabel, resumeIndex, summarise } from '@/features/puzzle/setProgress';
 
 import { PieceImage } from './DeskBoard';
-import { focusComposer } from './focus';
+import { focusBoard, focusComposer } from './focus';
 import { plural, whenText } from './format';
 import { invalidate } from './resource';
 import { navigate } from './route';
 import { showToast } from './toast';
-import { Blank, Btn, CoachNote, DockHead, Skeleton, Turn, Workspace } from './ui';
+import { Blank, Btn, CoachNote, DockHead, Foot, Skeleton, Turn, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** The move of a review this puzzle was opened from. */
@@ -185,7 +185,7 @@ function noteOf(state: PuzzleState, feedback: Feedback): { readonly title: strin
       const last = state.wrongMoves.at(-1);
       if (feedback?.kind === 'wrong') return { title: 'Try again', text: last ? `${last.san} is not the move. Look for a better one.` : 'Not that one. Look for a better move.' };
       if (state.hintSquare) return { title: 'A hint', text: `The piece on ${state.hintSquare} is the one to move.` };
-      if (puzzle.kind === 'tactic' && state.ply > 0) return { title: 'Your move again', text: 'Play the next move on the board.' };
+      if (puzzle.kind === 'tactic' && state.ply > 0) return { title: 'Your move again', text: `They played ${state.played.at(-1)?.san ?? 'their move'}. Play the next move on the board.` };
       return {
         title: puzzle.lead_in && puzzle.fen_before_lead_in ? `After ${formatLine(puzzle.fen_before_lead_in, [puzzle.lead_in])}` : 'Your move',
         text: 'Play your answer on the board.',
@@ -227,7 +227,9 @@ function PuzzlePanel(props: {
       <div className="dock-body stack">
         {over ? null : (
           <div className="task">
-            <PieceImage code={puzzle.orientation === 'white' ? 'wK' : 'bK'} size={64} />
+            <span className="task-piece">
+              <PieceImage code={puzzle.orientation === 'white' ? 'wK' : 'bK'} size={58} />
+            </span>
             <div>
               <h2>{side}</h2>
               <p className="muted">{task}</p>
@@ -252,23 +254,31 @@ function PuzzlePanel(props: {
         </div>
       </div>
       {over ? (
-        <div className="dock-foot">
+        <Foot key="over">
           {from && session.set.puzzles.length === 1 ? (
             <Btn look="primary" className="full" onClick={() => navigate({ view: 'review', ...from })}>
               Back to the review
             </Btn>
           ) : (
-            <Btn look="primary" className="full" onClick={practice.nextPuzzle}>
+            <Btn
+              look="primary"
+              className="full"
+              onClick={() => {
+                focusBoard();
+                practice.nextPuzzle();
+              }}
+            >
               {session.index === session.set.puzzles.length - 1 ? 'See how you did' : 'Next puzzle'}
             </Btn>
           )}
-        </div>
+        </Foot>
       ) : (
-        <div className="dock-foot thirds">
+        <Foot key="solving" className="thirds">
           <Btn
             look="plain"
             disabled={!solving || state.hintSquare !== null}
             onClick={() => {
+              focusBoard();
               practice.puzzle({ type: 'hint' });
               props.setFeedback({ kind: 'hint', key: Date.now() });
             }}
@@ -279,16 +289,24 @@ function PuzzlePanel(props: {
             look="plain"
             disabled={!solving}
             onClick={() => {
+              focusBoard();
               props.setFeedback(null);
               practice.puzzle({ type: 'reveal', now: Date.now() });
             }}
           >
             Solution
           </Btn>
-          <Btn look="plain" disabled={!solving} onClick={() => practice.puzzle({ type: 'skip', now: Date.now() })}>
+          <Btn
+            look="plain"
+            disabled={!solving}
+            onClick={() => {
+              focusBoard();
+              practice.puzzle({ type: 'skip', now: Date.now() });
+            }}
+          >
             Skip
           </Btn>
-        </div>
+        </Foot>
       )}
     </>
   );

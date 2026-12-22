@@ -1,12 +1,12 @@
 import type { GameReview, ReviewMove } from '@/api/types';
 
-import { gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
+import { canRetry, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
 const move = (ply: number, san: string, uci: string, fen: string, by: 'you' | 'opponent', more: Partial<ReviewMove> = {}): ReviewMove => ({
   ply, san, uci, fen_before: fen, label: 'Best', by, eval_cp: 20, win: 52, best: san, clock_s: 590, spent_s: 2, puzzles: [],
-  mark: null, comment: '', best_line: [], reply_line: [], stop: false, ...more,
+  mark: null, comment: '', best_comment: null, best_line: [], reply_line: [], stop: false, ...more,
 });
 const MOVES = [
   move(1, 'e4', 'e2e4', START, 'you', { mark: 'book' }),
@@ -35,6 +35,27 @@ test('grades are counted for each side, the empty ones too', () => {
   expect(counts.find((row) => row.grade === 'book')).toEqual({ grade: 'book', name: 'Book', you: 1, them: 0 });
   expect(counts.find((row) => row.grade === 'mistake')).toEqual({ grade: 'mistake', name: 'Mistake', you: 0, them: 1 });
   expect(counts.find((row) => row.grade === 'blunder')).toEqual({ grade: 'blunder', name: 'Blunder', you: 0, them: 0 });
+});
+
+test('a mate missed or allowed is a grade of its own, counted under its label', () => {
+  const missed = move(1, 'Kf1', 'e1f1', START, 'you', { label: 'Good', mark: 'missed_mate', stop: true });
+  expect(gradeName(gradeOf(missed))).toBe('Missed mate');
+  expect(isMarked({ label: 'Good', mark: 'allowed_mate', stop: false })).toBe(true);
+  const counts = gradeCounts([missed]);
+  expect(counts).toHaveLength(8);
+  expect(counts.find((row) => row.grade === 'good')).toMatchObject({ you: 1, them: 0 });
+});
+
+test('there is another go at every stop of the player’s own that could be better', () => {
+  const stop = { by: 'you', stop: true, mark: null } as const;
+  expect(canRetry({ ...stop, label: 'Blunder' })).toBe(true);
+  expect(canRetry({ ...stop, label: 'Good' })).toBe(true);
+  expect(canRetry({ ...stop, label: 'Excellent', mark: 'missed_mate' })).toBe(true);
+  expect(canRetry({ ...stop, label: 'Best' })).toBe(false);
+  expect(canRetry({ ...stop, label: 'Good', mark: 'book' })).toBe(false);
+  expect(canRetry({ ...stop, label: 'Excellent', mark: 'brilliant' })).toBe(false);
+  expect(canRetry({ ...stop, label: 'Blunder', by: 'opponent' })).toBe(false);
+  expect(canRetry({ ...stop, label: 'Good', stop: false })).toBe(false);
 });
 
 test('the list marks the stops, the slips and the brilliant moves', () => {

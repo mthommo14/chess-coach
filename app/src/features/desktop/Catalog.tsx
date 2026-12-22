@@ -24,7 +24,7 @@ export function Catalog(props: {
         </div>
         {props.children}
       </section>
-      <section className="dock" aria-label={props.dockTitle}>
+      <section className="dock" aria-label={props.dockTitle} tabIndex={-1}>
         <DockHead title={props.dockTitle} level={2} />
         {props.dock}
       </section>

@@ -1,7 +1,7 @@
 // Reading a game review: which position a ply shows, what to say about a moment, and which moves to offer. Pure.
 import { Chess } from 'chess.js';
 
-import type { GameReview, Move, ReviewMove } from '@/api/types';
+import type { GameReview, Move, MoveMark, ReviewMove } from '@/api/types';
 
 import { plyName } from './format';
 
@@ -33,39 +33,54 @@ function after(move: ReviewMove): string {
 
 const uciMove = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci.length > 4 ? { promotion: uci[4]! } : {}) });
 
-export type Grade = 'brilliant' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'blunder';
+export type Grade = MoveMark | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
 
-/** Every grade from the best down, with its name. */
-export const GRADES: readonly { readonly grade: Grade; readonly name: string }[] = [
-  { grade: 'brilliant', name: 'Brilliant' },
-  { grade: 'best', name: 'Best' },
-  { grade: 'excellent', name: 'Excellent' },
-  { grade: 'good', name: 'Good' },
-  { grade: 'book', name: 'Book' },
-  { grade: 'inaccuracy', name: 'Inaccuracy' },
-  { grade: 'mistake', name: 'Mistake' },
-  { grade: 'blunder', name: 'Blunder' },
-];
+const NAMES: Record<Grade, string> = {
+  brilliant: 'Brilliant',
+  best: 'Best',
+  excellent: 'Excellent',
+  good: 'Good',
+  book: 'Book',
+  inaccuracy: 'Inaccuracy',
+  mistake: 'Mistake',
+  blunder: 'Blunder',
+  missed_mate: 'Missed mate',
+  allowed_mate: 'Allowed mate',
+};
+/** The rows of the report, from the best down. */
+const COUNTED: readonly Grade[] = ['brilliant', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder'];
+const MATES: ReadonlySet<Grade> = new Set(['missed_mate', 'allowed_mate']);
+const WORTH_MARKING: ReadonlySet<Grade> = new Set(['brilliant', 'inaccuracy', 'mistake', 'blunder', ...MATES]);
+const NOTHING_BETTER: ReadonlySet<Grade> = new Set(['brilliant', 'best', 'book']);
 
 export function gradeOf(move: Pick<ReviewMove, 'label' | 'mark'>): Grade {
   return move.mark ?? (move.label.toLowerCase() as Grade);
 }
 
 export function gradeName(grade: Grade): string {
-  return GRADES.find((one) => one.grade === grade)!.name;
+  return NAMES[grade];
+}
+
+/** Whether the player gets another go at a move: one of their own that the review stops at and that could be better. */
+export function canRetry(move: Pick<ReviewMove, 'label' | 'mark' | 'stop' | 'by'>): boolean {
+  return move.by === 'you' && move.stop && !NOTHING_BETTER.has(gradeOf(move));
 }
 
 /** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
 export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
-  return move.stop || ['brilliant', 'inaccuracy', 'mistake', 'blunder'].includes(gradeOf(move));
+  return move.stop || WORTH_MARKING.has(gradeOf(move));
 }
 
-/** How many moves of each grade each side made. */
+/** How many moves of each grade each side made. A mate missed or allowed counts under the move's own label. */
 export function gradeCounts(moves: readonly ReviewMove[]) {
-  return GRADES.map(({ grade, name }) => {
-    const all = moves.filter((move) => gradeOf(move) === grade);
+  const counted = (move: ReviewMove) => {
+    const grade = gradeOf(move);
+    return MATES.has(grade) ? move.label.toLowerCase() : grade;
+  };
+  return COUNTED.map((grade) => {
+    const all = moves.filter((move) => counted(move) === grade);
     const you = all.filter((move) => move.by === 'you').length;
-    return { grade, name, you, them: all.length - you };
+    return { grade, name: NAMES[grade], you, them: all.length - you };
   });
 }
 
