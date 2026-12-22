@@ -470,7 +470,7 @@
   margin-top: 56px;
 }
 .cc .chat .blank {
-  padding: 0 8px;
+  padding: 0 calc(var(--pad) - 16px);
 }
 .cc .skeleton {
   display: flex;
@@ -733,12 +733,6 @@
 }
 .cc .foot-spread .btn-primary {
   flex: 1 0 100%;
-}
-.cc .foot-row {
-  flex-wrap: nowrap;
-}
-.cc .foot-row .btn-primary {
-  flex: 1;
 }
 .cc .thirds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1961,6 +1955,13 @@
 }
 
 /* ---------- window sizes ---------- */
+
+/* Wide enough for all three buttons side by side. */
+@media (min-width: 1180px) {
+  .cc .foot-row .btn-primary {
+    flex: 1;
+  }
+}
 
 @media (min-width: 1660px) {
   .cc .rail {
