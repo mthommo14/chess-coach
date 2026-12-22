@@ -60,7 +60,7 @@ All runs used Claude Opus 5.6 unless the row says otherwise.
 How far to trust this:
 
 - The first two rows are the questions the coach was tuned on, so they flatter it. The held-out row is the fair one, and its gain is small enough to be partly luck.
-- The two sides of a row do not hold exactly the same questions: three moved between groups or doors along the way, and five checks that were too strict were loosened after the first run. The before rows over MCP were run again with those checks; the last three checks changed after every run in the table.
+- The two sides of a row do not hold exactly the same questions: three moved between groups or doors along the way, and five checks that were too strict were loosened after the first run. The before rows over MCP were run again with those checks; the last four checks changed after every run in the table.
 - Before was run once and after twice.
 - The checks catch invented moves and numbers, wrong counts, wrong tools and long answers. They do not say whether the advice is good; read the conversations for that.
 - Seconds are left out because other work shared the machine.
