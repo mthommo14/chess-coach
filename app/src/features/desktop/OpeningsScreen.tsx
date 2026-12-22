@@ -119,7 +119,7 @@ function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
 }
 
 function LearnOne({ name, setName }: { readonly name: string; readonly setName: (name: string) => void }) {
-  const askCoach = useAsk();
+  const { ask: askCoach } = useAsk();
   const field = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'White' | 'Black'>('White');
   const ask = () => {

@@ -5,8 +5,12 @@ import type { ProgressReport } from '@/api/types';
 import { formatPerthDate } from '@/lib/time';
 
 import { Catalog } from './Catalog';
+import { analysisTime, moreToAnalyse } from './coverage';
 import { clockText, plural } from './format';
+import { refreshGames, useNewestGames } from './games';
 import { Icon } from './Icon';
+import { useJobs } from './jobs';
+import { RefreshNote } from './RefreshNote';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
 import { usePractise } from './training';
@@ -43,7 +47,10 @@ export function ProgressScreen() {
       {data && data.analysed_games > 0 ? (
         <Mistakes report={data} />
       ) : data ? (
-        <Blank title="No analysed games yet" detail="Analyse a game or two and this page fills in." />
+        <>
+          <Blank title="No analysed games yet" detail="Analyse a game or two and this page fills in." />
+          <Coverage report={data} />
+        </>
       ) : error ? (
         <Blank alert title="Couldn’t load your progress" detail={error} action={retry} />
       ) : (
@@ -63,6 +70,33 @@ export function ProgressScreen() {
   );
 }
 
+/** Why the page rests on so few games, and the way to more. */
+function Coverage({ report }: { readonly report: ProgressReport }) {
+  const { data } = useNewestGames();
+  const [opened] = useState(Date.now);
+  const refresh = useJobs().find((job) => job.kind === 'refresh');
+  const [starting, setStarting] = useState(false);
+  const { analysed_games: analysed, games_needed: needed } = report;
+  const more = data && moreToAnalyse(data.games, analysed, needed, opened);
+  if (!refresh && !more) return null;
+  const start = (days: number) => {
+    setStarting(true);
+    void refreshGames(days).then(() => setStarting(false));
+  };
+  return (
+    <div className="coverage">
+      {refresh ? (
+        <RefreshNote job={refresh} />
+      ) : (
+        <Notice action={<Btn look="outline" icon="crosshair" busy={starting} onClick={() => start(more!.days)}>{`Analyse ${more!.games} more`}</Btn>}>
+          <p>{`${analysed.toLocaleString('en')} of your ${data!.total.toLocaleString('en')} rapid games are analysed, newest first, because each takes Stockfish about a minute.`}</p>
+          <small>{`${more!.days === 1 ? 'The last day' : `The last ${more!.days} days`} would take ${analysisTime(more!.games)}. You can carry on meanwhile.`}</small>
+        </Notice>
+      )}
+    </div>
+  );
+}
+
 /** What keeps going wrong, the most costly first. */
 function Mistakes({ report }: { readonly report: ProgressReport }) {
   const { making, practise } = usePractise();
@@ -75,6 +109,7 @@ function Mistakes({ report }: { readonly report: ProgressReport }) {
         <h2>Recurring mistakes</h2>
         <p>{(sample < report.games_needed && report.note) || 'The most costly first. A game can show more than one.'}</p>
       </div>
+      <Coverage report={report} />
       <small>Share of the winning chances you gave away</small>
       {mistakes.slice(0, all ? undefined : SHOWN).map((one) => (
         <div key={one.pattern} className="pattern">

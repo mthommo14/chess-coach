@@ -1,4 +1,4 @@
-// Taking a question to the coach from any screen. It waits in the text box; nothing is sent.
+// Taking a question to the coach from any screen.
 import type { Color } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
@@ -14,7 +14,8 @@ let written = '';
 export function useAsk() {
   const { draft, setDraft } = useChat();
   const practice = usePractice();
-  return (question: string, position?: { readonly fen: string; readonly orientation: Color; readonly label?: string }) => {
+  /** Leaves the question in the text box, to be sent or changed. */
+  const ask = (question: string, position?: { readonly fen: string; readonly orientation: Color; readonly label?: string }) => {
     // A question a button wrote is replaced; one the player has typed or changed is not.
     if (draft.trim() && draft !== written) {
       showToast('Send or clear your draft in Coach first.', 'error');
@@ -28,4 +29,12 @@ export function useAsk() {
     navigate({ view: 'coach' });
     focusComposer();
   };
+  /** Sends a question the player has already read on the button, about what is on the board. It waits like any other while the coach is busy or the player has words of their own in the box. */
+  const send = (question: string) => {
+    if ((draft.trim() && draft !== written) || !practice.sendMessage(question)) return ask(question);
+    setDraft('');
+    navigate({ view: 'coach' });
+    focusComposer();
+  };
+  return { ask, send };
 }

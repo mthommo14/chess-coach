@@ -1590,6 +1590,22 @@
   padding-inline: calc(var(--pad) - 12px) 12px;
 }
 
+.cc .coverage {
+  margin: 4px 0 20px;
+}
+.cc .coverage .notice {
+  min-height: 76px;
+}
+.cc .coverage p {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+.cc .played-out {
+  min-height: 72px;
+  padding-top: 12px;
+}
+
 /* ---------- the coach ---------- */
 
 .cc .board-note {

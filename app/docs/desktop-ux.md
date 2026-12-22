@@ -25,7 +25,7 @@ Below that the phone and tablet layout shows, with one line that says to widen t
 | Coach | `/` | The rail, and every “Ask” |
 | Games | `/?view=games` | The rail |
 | Game review | `/?view=review&game={id}&ply={n}` | A game, “Recent games” in the rail, a puzzle's source or the coach's opening moment |
-| AI games | `/?view=ai-games&ai={id}&ply={n}` | The rail |
+| AI vs AI | `/?view=ai-games&ai={id}&ply={n}` | The rail |
 | Play from here | `/?view=play&game={id}&ply={n}` or `/?view=play&fen={fen}` | A review, or the board in Coach |
 | Puzzles | `/?view=puzzles` | The rail, and `/sets` opens it too |
 | Solve | `/?view=solve&set={id}` | A set, or a review whose puzzles they are |
@@ -61,7 +61,7 @@ The rail can be folded to its icons at any width, and stays that way on this com
 The rail and the dock run the full height, with a thin line between each and the stage.
 The rows above and below the board are 52 high.
 Below 560 high the page scrolls.
-Keep 24 to the left of the board on every board screen for a 20-wide evaluation bar and a gap of 4, and draw the bar only in Review and AI games.
+Keep 24 to the left of the board on every board screen for a 20-wide evaluation bar and a gap of 4, and draw the bar only in Review and AI vs AI.
 For scale `s` from 0.70 through 1.00, use `cell = floor(min(stage - 2 * gap - 24, height - 104) * s / 8)` and `B = 8 * cell`.
 Centre the board and its bar in the stage, on whole pixels.
 The board, clocks and bar never shrink to fit an answer or a long move list.
@@ -73,8 +73,8 @@ The board, clocks and bar never shrink to fit an answer or a long move list.
 | 1440 × 900 | 276, 82, 736 | 1032, 408 |
 | 1920 × 1080 | 372, 52, 976 | 1440, 480 |
 
-Use those bounds for Coach, Review, AI games, Solve, Lesson, Play and Appearance at 100% board size.
-The note and the graph in Review and AI games have a fixed height at each size, so nothing under them moves from one move to the next.
+Use those bounds for Coach, Review, AI vs AI, Solve, Lesson, Play and Appearance at 100% board size.
+The note and the graph in Review and AI vs AI have a fixed height at each size, so nothing under them moves from one move to the next.
 Keep actions in a fixed footer and let the middle scroll.
 Only the feed scrolls behind the composer.
 Games is one full page, up to 1040 wide.
@@ -223,10 +223,14 @@ A row of buttons that takes the place of another ignores presses for its first 3
 Times are in Perth time.
 Stockfish and fixed rules in the engine work out every label, win chance and comment, and the app adds no chess claim of its own.
 A failure says what happened and offers “Try again”, and an empty screen has one line and one button.
+Three failures of a message to the coach say what to do as well: Claude is not signed in, ChessBrain is not answering, and another reply is still running.
+`turnError.ts` has the words, and the phone uses them too.
 A message that belongs to no place on the screen shows for 4.5 seconds at the foot of the dock, or of the page on Games.
 
 “Ask” and “Ask the coach” work the same on every screen.
-They open Coach with the position on its board and a question in the composer, and send nothing.
+They open Coach with the position on its board and a question in the composer, to be sent or changed.
+A button that is itself the question, such as “Why not O-O?”, sends it at once.
+It waits in the composer only while the coach is still answering.
 A question that a button wrote gives way to the next one.
 Words the player typed are never replaced: the button says “Send or clear your draft in Coach first.” and stays where it is.
 
@@ -238,6 +242,7 @@ Before the first message, Coach opens on a moment worth a second look, with that
 - With no blunder there, it takes the move that the newest game turned on.
 - The dock says what was played and what that did to the win chance, asks what the player would play, and never names the better move.
 - A move on that board goes to Stockfish, and the dock says “Checking your move” and then what it found: the grade, the move, its score and one sentence.
+- After the best move it also says what the move from the game had cost, in the review's own words.
 - Under the verdict are “Try again”, “Show the best move” and “Open the game here”, and a move after that is free play.
 - “Open the game here” goes to that move in the review.
 - “Or carry on with” has the mistake that costs the most, with “Practise”, and the newest lesson with lines left to drill.
@@ -297,6 +302,8 @@ The review goes through a game one move at a time: one note about the move on th
 - The note says what kind of move was better and names it only after “Best” is pressed.
 - “Retry” is there on every stop of the player's own that is not Best, Book or Brilliant.
   It puts back the position from before the move, and Stockfish judges what the player tries.
+  A try is searched on its own, so it can score a little above the best move.
+  The note then says “As good as the best move.” and both show the best move's score.
 - “Play on” starts a game against Stockfish from the board.
 - “Ask” takes the move to the coach.
 - After the last move the main button opens the puzzles made from the game's mistakes, or goes back to the games when there are none.
@@ -315,8 +322,9 @@ A larger dot with an upright line is the move on the board.
 Hovering the graph shows the move, its score and its grade there without changing the board, and each dot has the move and the grade as its name.
 Both clocks are the recorded ones after the move on the board.
 
-## AI games
+## AI vs AI
 
+The name says that two models play each other, because “AI games” reads as a game against the computer.
 One stored game between two models at a time, from `GET /api/ai-games`, opened at the move that decided it.
 The player's own review tools are left out, because it is nobody's game here.
 
@@ -329,7 +337,7 @@ The player's own review tools are left out, because it is nobody's game here.
 - Times are in whole seconds.
 - The foot has the result, and says once that one game does not show which model is stronger.
 - With more than one game stored, “Stored games” lists them by names, date, result and length.
-- With none it says “No AI games yet”.
+- With none it says “No games yet” and what will show here.
 
 ## Puzzles
 
@@ -358,9 +366,12 @@ A puzzle played from the opponent's side says so before the first move, above th
 The note says “Watch the last move” during the lead-in and “After {move}” when it is the player's turn.
 “Hint” marks the source and announces its square, “Solution” plays the verified line and “Skip” records a skip.
 After a wrong try the note says “Try again” and names the move.
-“Ask the coach” takes the puzzle to the chat, and a wrong try can be asked about with “Why not {move}?”, which writes “Why is {move} not good here?”.
+“Ask the coach” takes the puzzle to the chat, and a wrong try can be asked about with “Why not {move}?”, which sends “Why is {move} not good here?”.
+Asking is never help.
+Only “Hint” counts as a hint, and “solution shown” counts when “Solution” is pressed or a line from the coach plays a move still to be found.
 On completion use “Solved first try”, “Solved”, “Not solved” or “Skipped” with counts, explanation and “Next puzzle” or “See how you did”.
 Keep “See what {move} runs into”, “Back to the position” and “Ask the coach” when applicable.
+When the line stops, the move, its grade and the review's sentence on what it cost show under the button.
 The summary splits first try, with help, failed, skipped and earlier attempts and offers “Tell the coach” and “Play it again”.
 Hold the board while loading, then show “Couldn’t load this set” with “Try again”, or “This set is no longer available” with “All sets”.
 A result that cannot be sent waits and goes later, even when the browser will not store it.
@@ -415,6 +426,9 @@ Title “Progress”, with the number of analysed games and the last date.
 “Practise” makes a set of ten on that mistake and opens it.
 Order by share, show six and offer the rest.
 Below the number of games needed, the line under the heading says that this is a first hint.
+A band under it says how many of the rapid games are analysed and why, with “Analyse {n} more”.
+That starts the shortest refresh that reaches the number needed, or adds as many again after that, and says how many days and about how long.
+While a refresh runs the band shows how far it has got, as on Games.
 For no games show “No analysed games yet”, and for none with a mistake “No recurring mistakes”.
 Hold the rows while loading, keep the last answer on failure and show “Couldn’t update your progress.” with “Try again”.
 
@@ -460,8 +474,8 @@ Lists of moves, the choices and the board's squares each take one stop, and the 
 | Composer | Enter, Shift+Enter | Send, or start a new line |
 | Review | Left, Right, Home, End | Go through the moves, or through the line being shown |
 | Review | N, S, B, R, A | Next, show, best, retry, ask |
-| AI games | Space, N | Play or pause, go to the turning point |
-| AI games | Left, Right, Home, End | Go through the moves |
+| AI vs AI | Space, N | Play or pause, go to the turning point |
+| AI vs AI | Left, Right, Home, End | Go through the moves |
 | Review | Escape | Leave the line, or the other try |
 | Move list in Review | Arrow keys, Home, End | Go to a move, up and down by one row |
 | Graph | Left, Right, Home, End | Go to a move, with its score read out |

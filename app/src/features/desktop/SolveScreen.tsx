@@ -1,21 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { Puzzle } from '@/api/types';
-import { shownFen, type PuzzleSession } from '@/features/practice/practiceModel';
+import { replayLine, shownFen, type PuzzleSession } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { useLineAutoplay, usePuzzleClock } from '@/features/practice/practiceTimers';
 import { formatLine } from '@/features/puzzle/moveText';
-import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { isFinished, isFirstTry, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { type Feedback } from '@/features/puzzle/PuzzleParts';
 import { puzzlePrompt, puzzleSourceLabel, resumeIndex, summarise } from '@/features/puzzle/setProgress';
 
 import { useAsk } from './ask';
-import { PieceImage } from './DeskBoard';
+import { PieceImage, reducedMotion } from './DeskBoard';
 import { focusBoard } from './focus';
-import { plural, whenText } from './format';
+import { plural, plyName, whenText } from './format';
+import { useGame } from './games';
 import { invalidate } from './resource';
+import { gradeOf } from './reviewModel';
 import { navigate } from './route';
-import { Blank, Btn, DockHead, Foot, Say, Skeleton, Turn, Workspace } from './ui';
+import { Blank, Btn, DockHead, Foot, Moves, Say, Skeleton, Turn, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** The move of a review this puzzle was opened from. */
@@ -27,7 +29,7 @@ interface ReviewPlace {
 /** A puzzle set on the same board as the coach, with the puzzle's own panel in the dock. */
 export function SolveScreen({ set, from }: { readonly set: string; readonly from: ReviewPlace | null }) {
   const practice = usePractice();
-  const ask = useAsk();
+  const { ask, send } = useAsk();
   const { state, setLoad, hydrated } = practice;
   const { activity } = state;
   const session = activity.kind === 'puzzle' && activity.session.set.id === set ? activity.session : null;
@@ -49,7 +51,8 @@ export function SolveScreen({ set, from }: { readonly set: string; readonly from
   // The puzzle stays on the board beside the coach and goes with the question.
   const askCoach = () => {
     const last = puzzle?.wrongMoves.at(-1);
-    ask(last ? `Why is ${formatLine(last.fen, [last])} not good here?` : puzzle && isFinished(puzzle) ? 'What should I take from this puzzle?' : 'What should I look at first in this position?');
+    if (last) send(`Why is ${formatLine(last.fen, [last])} not good here?`);
+    else ask(puzzle && isFinished(puzzle) ? 'What should I take from this puzzle?' : 'What should I look at first in this position?');
   };
   const move = shownMoveName(state);
   return (
@@ -184,7 +187,7 @@ function noteOf(state: PuzzleState, feedback: Feedback): { readonly title: strin
     case 'revealing':
       return { title: 'The solution', text: 'Playing it on the board.' };
     case 'solved':
-      return { title: state.mistakes === 0 && state.hints === 0 ? 'Solved first try' : 'Solved', text: puzzle.explanation };
+      return { title: isFirstTry(state) ? 'Solved first try' : 'Solved', text: puzzle.explanation };
     case 'failed':
     case 'skipped':
       return { title: ENDED[state.phase], text: puzzle.explanation };
@@ -355,9 +358,34 @@ function Answer({ puzzle, session }: { readonly puzzle: Puzzle; readonly session
           {canPlayOut ? (
             <Btn look="outline" icon={replaying ? 'arrow-left' : 'play'} onClick={() => dispatch({ type: 'replay', on: !replaying })}>{replaying ? 'Back to the position' : `See what ${puzzle.played!.san} runs into`}</Btn>
           ) : null}
+          {replaying ? <PlayedOut game={game.id} ply={gamePly(puzzle)} done={session.replay! >= replayLine(session).length} /> : null}
         </section>
       ) : null}
     </>
+  );
+}
+
+/** What the move from the game had cost, once the line that shows it has stopped. The words are the review's own. */
+function PlayedOut({ game, ply, done }: { readonly game: string; readonly ply: number | undefined; readonly done: boolean }) {
+  const { data, error } = useGame(game);
+  const move = data?.moves[(ply ?? 0) - 1];
+  const root = useRef<HTMLDivElement>(null);
+  const said = done && move !== undefined;
+  useEffect(() => {
+    if (said) root.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [said]);
+  return (
+    <div ref={root} className="played-out">
+      {said ? (
+        <Say title={plyName(move.ply, move.san)} grade={gradeOf(move)} named quiet>
+          <p>
+            <Moves>{move.comment}</Moves>
+          </p>
+        </Say>
+      ) : (
+        <small>{!done ? 'Playing the line.' : error || data ? 'The review of this move could not be loaded.' : 'Reading the review.'}</small>
+      )}
+    </div>
   );
 }
 
@@ -369,7 +397,7 @@ function SummaryPanel({ session }: { readonly session: PuzzleSession }) {
   const [first, of] = here === 0 ? [set.solved_first_try, set.count] : [counts.firstTry, here];
   const rows = (
     [
-      ['Solved after a mistake or a hint', counts.solvedWithHelp],
+      ['Solved after a mistake or with help', counts.solvedWithHelp],
       ['Not solved', counts.failed],
       ['Skipped', counts.skipped],
       ['Done before', here === 0 ? 0 : counts.earlier],

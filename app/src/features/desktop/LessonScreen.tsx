@@ -67,7 +67,7 @@ function LessonBoard({ lesson }: { readonly lesson: Lesson }) {
   const at = useDesk();
   const practice = usePractice();
   const start = startHere(lesson);
-  const ask = useAsk();
+  const { ask } = useAsk();
   const [back] = useState(() => (left?.lesson === lesson.id ? left : null));
   const [lineId, setLineId] = useState(back?.line ?? openingLine(lesson).id);
   const [ply, setPly] = useState(back?.ply ?? 0);

@@ -1,5 +1,5 @@
 import { api } from '@/api/client';
-import type { GameReview, TriedMove } from '@/api/types';
+import type { GameReview } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 import { blunderIdea, gamesToRead, turningIdea, type Idea } from './idea';
 import { isGoing, useJobs } from './jobs';
 import { useResource } from './resource';
-import { gradeOf } from './reviewModel';
+import { gradeOf, whatItCost, type Tried } from './reviewModel';
 import { navigate } from './route';
 import { usePractise } from './training';
 import { Btn, Moves, Say, Skeleton } from './ui';
@@ -45,7 +45,7 @@ export function useStart(on: boolean): Start {
 export interface Answer {
   readonly uci: string;
   readonly status: 'checking' | 'judged' | 'failed';
-  readonly tried: TriedMove | null;
+  readonly tried: Tried | null;
   /** Why it could not be judged. */
   readonly problem: string | null;
 }
@@ -90,6 +90,12 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
     </Btn>
   );
   const move = idea.askPly === null ? undefined : start.review?.moves[idea.askPly - 1];
+  const gave = move ? whatItCost(move) : null;
+  const cost = gave ? (
+    <p>
+      <Moves>{gave}</Moves>
+    </p>
+  ) : null;
   const again = (look: 'primary' | 'plain') => (
     <Btn look={look} icon="rotate-ccw" onClick={onRetry}>
       Try again
@@ -102,6 +108,7 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
           <p>
             <Moves>{move.best_comment ?? 'Stockfish’s first choice here.'}</Moves>
           </p>
+          {cost}
         </Say>
         <div className="row acts">
           {open('primary')}
@@ -143,8 +150,10 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
       <Say title={plyName(move.ply, tried.san)} grade={gradeOf(tried)} named score={scoreText(tried.eval_cp)}>
         <p>
           {tried.played ? 'That is the move from the game. ' : ''}
+          {tried.level ? <strong>As good as the best move. </strong> : null}
           <Moves>{tried.comment}</Moves>
         </p>
+        {right && !tried.played ? cost : null}
       </Say>
       <div className="row acts">
         {right ? open('primary') : again('primary')}

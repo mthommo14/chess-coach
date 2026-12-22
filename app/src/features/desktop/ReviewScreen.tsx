@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import type { GameReview, ReviewMove, TriedMove } from '@/api/types';
+import type { GameReview, ReviewMove } from '@/api/types';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
 import { useAsk } from './ask';
@@ -17,7 +17,7 @@ import { material } from './material';
 import { GameMoves } from './MoveTable';
 import { Clock, Player } from './Player';
 import { reload, useResource } from './resource';
-import { canRetry, costlyMoves, gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START, type Grade } from './reviewModel';
+import { besideBest, canRetry, costlyMoves, gradeCounts, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START, whatItCost, type Grade, type Tried } from './reviewModel';
 import { navigate } from './route';
 import { showToast } from './toast';
 import { trainOn } from './training';
@@ -142,7 +142,7 @@ interface Playing {
 interface Trying {
   readonly ply: number;
   readonly sent: string | null;
-  readonly tried: TriedMove | null;
+  readonly tried: Tried | null;
 }
 
 function Review({ review, asked }: { readonly review: GameReview; readonly asked: number | undefined }) {
@@ -197,7 +197,7 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
     const mine = { ply, sent: uci, tried: null };
     setTrying(mine);
     api.tryMove(review.id, ply, uci).then(
-      (found) => setTrying((now) => (now === mine ? { ...mine, tried: found } : now)),
+      (found) => setTrying((now) => (now === mine ? { ...mine, tried: besideBest(review.moves, ply, found) } : now)),
       (failed: unknown) => {
         setTrying((now) => (now === mine ? { ply, sent: null, tried: null } : now));
         showToast(failed instanceof ApiError ? failed.message : 'That move could not be checked.', 'error');
@@ -380,7 +380,11 @@ function Note(props: {
       named={!found}
       score={scoreText(said.eval_cp)}
     >
-      <p><Moves>{said.comment}</Moves></p>
+      <p>
+        {trying?.tried?.level ? <strong>As good as the best move. </strong> : null}
+        <Moves>{said.comment}</Moves>
+        {found && !trying?.tried?.played ? <> <Moves>{whatItCost(move)}</Moves></> : null}
+      </p>
     </Say>
   );
 }
@@ -478,7 +482,7 @@ function Actions(props: {
   readonly onSeek: (ply: number) => void;
 }) {
   const { review, ply, fen, playing, trying } = props;
-  const askAbout = useAsk();
+  const { ask: askAbout } = useAsk();
   const practice = usePractice();
   const [making, setMaking] = useState(false);
   const move = review.moves[ply - 1] ?? null;

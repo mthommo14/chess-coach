@@ -1,6 +1,6 @@
-import type { GameReview, ReviewMove } from '@/api/types';
+import type { GameReview, ReviewMove, TriedMove } from '@/api/types';
 
-import { canRetry, costlyMoves, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START } from './reviewModel';
+import { besideBest, canRetry, costlyMoves, gradeCounts, gradeName, gradeOf, isMarked, lineSteps, nextStop, playPly, positionName, positions, START, whatItCost } from './reviewModel';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -97,4 +97,33 @@ test('the dots over the graph are the player’s own costly moves, as many of a 
   for (const grade of ['blunder', 'mistake', 'inaccuracy']) {
     expect(costlyMoves(moves).filter((one) => one.grade === grade)).toHaveLength(gradeCounts(moves).find((row) => row.grade === grade)!.you);
   }
+});
+
+describe('another try beside the best move', () => {
+  const moves = [
+    { ply: 1, by: 'them', label: 'Best', mark: null, san: 'e4', eval_cp: 130 },
+    { ply: 2, by: 'you', label: 'Blunder', mark: null, san: 'b4', eval_cp: 600, comment: 'Lets them win a pawn.' },
+    { ply: 3, by: 'them', label: 'Best', mark: null, san: 'd4', eval_cp: 130, comment: 'Takes back.' },
+  ] as unknown as ReviewMove[];
+  const tried = (eval_cp: number, label = 'Excellent', played = false) => ({ eval_cp, label, played }) as unknown as TriedMove;
+
+  it('is level, with one score for both, when its own search came out as good or better', () => {
+    expect(besideBest(moves, 3, tried(630))).toMatchObject({ level: true, eval_cp: 600 });
+    expect(besideBest(moves, 3, tried(600))).toMatchObject({ level: true, eval_cp: 600 });
+    // Black is better off with a lower score.
+    expect(besideBest(moves, 2, tried(100))).toMatchObject({ level: true, eval_cp: 130 });
+  });
+
+  it('keeps its own score when it is worse, is the best move, or has nothing to be measured by', () => {
+    expect(besideBest(moves, 3, tried(590))).toMatchObject({ level: false, eval_cp: 590 });
+    expect(besideBest(moves, 2, tried(160))).toMatchObject({ level: false, eval_cp: 160 });
+    expect(besideBest(moves, 3, tried(600, 'Best'))).toMatchObject({ level: false });
+    expect(besideBest(moves, 3, tried(700, 'Blunder', true))).toMatchObject({ level: false, eval_cp: 700 });
+    expect(besideBest(moves, 1, tried(40))).toMatchObject({ level: false, eval_cp: 40 });
+  });
+
+  it('says what the move from the game cost, and nothing when it was sound', () => {
+    expect(whatItCost(moves[1]!)).toBe('In the game you played 1...b4. Lets them win a pawn.');
+    expect(whatItCost(moves[2]!)).toBeNull();
+  });
 });

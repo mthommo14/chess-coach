@@ -22,4 +22,18 @@ export function useGame(id: string | null) {
   return useResource(id === null ? null : `game:${id}`, () => api.game(id!));
 }
 
-export const checkForGames = () => void startJob({ kind: 'refresh', days: 7 });
+/** The newest games in one page, enough to see how far back the analysis has got. */
+export function useNewestGames() {
+  return useResource<GamesPage>('games:newest', () => api.games({ limit: 100 }));
+}
+
+let lastDays = 7;
+
+/** Fetches the newest games and analyses the rapid ones of the last `days`. */
+export function refreshGames(days: number) {
+  lastDays = days;
+  return startJob({ kind: 'refresh', days });
+}
+export const checkForGames = () => void refreshGames(7);
+/** The same check once more, after it failed. */
+export const refreshAgain = () => void refreshGames(lastDays);

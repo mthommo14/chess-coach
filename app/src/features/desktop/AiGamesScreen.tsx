@@ -27,15 +27,15 @@ export function AiGamesScreen({ id, ply }: { readonly id: string | null; readonl
   const error = game.error ?? (wanted === null ? list.error : null);
   const none = list.data?.length === 0 && id === null;
   return (
-    <Workspace dockLabel="AI games" above={error || none ? null : <Skeleton lines={1} width="180px" />} below={null}>
-      <DockHead title="AI games">{stored}</DockHead>
+    <Workspace dockLabel="AI vs AI" above={error || none ? null : <Skeleton lines={1} width="180px" />} below={null}>
+      <DockHead title="AI vs AI">{stored}</DockHead>
       <div className="panel">
         {none ? (
-          <Blank title="No AI games yet" detail="When two models have played each other, their game shows here with what each said about its moves." />
+          <Blank title="No games yet" detail="When two models have played each other, their game shows here with what each said about its moves." />
         ) : error ? (
           <Blank
             alert
-            title={game.missing ? 'This game is not stored here' : 'Couldn’t load the AI games'}
+            title={game.missing ? 'This game is not stored here' : 'Couldn’t load these games'}
             detail={game.missing ? 'It may have been removed.' : error}
             action={
               game.missing ? (
@@ -147,7 +147,7 @@ function Replay({ game, asked, stored }: { readonly game: AiGame; readonly asked
 
   return (
     <Workspace
-      dockLabel="AI games"
+      dockLabel="AI vs AI"
       above={
         <>
           <Name color={top} player={game[top]} />
@@ -186,7 +186,7 @@ function Replay({ game, asked, stored }: { readonly game: AiGame; readonly asked
         </div>
       }
     >
-      <DockHead title="AI games">{stored}</DockHead>
+      <DockHead title="AI vs AI">{stored}</DockHead>
       {/* The model's own words, in quotation marks and in its own box, so nobody takes them for the engine's. */}
       <div className="quote">
         {move ? (

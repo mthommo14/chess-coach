@@ -46,7 +46,7 @@ export function useChosenScheme(): 'light' | 'dark' | null {
 }
 
 const TITLES: Record<View, string> = {
-  coach: 'Coach', games: 'Games', 'ai-games': 'AI games', review: 'Game review', play: 'Play from here', puzzles: 'Puzzles', solve: 'Puzzles',
+  coach: 'Coach', games: 'Games', 'ai-games': 'AI vs AI', review: 'Game review', play: 'Play from here', puzzles: 'Puzzles', solve: 'Puzzles',
   openings: 'Openings', lesson: 'Lesson', progress: 'Progress', appearance: 'Appearance',
 };
 

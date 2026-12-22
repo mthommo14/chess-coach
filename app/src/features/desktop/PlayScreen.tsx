@@ -96,7 +96,7 @@ interface PlayProps {
 function Play(props: PlayProps) {
   const at = useDesk();
   const { profile } = useChat();
-  const ask = useAsk();
+  const { ask } = useAsk();
   const [level, setLevelState] = useState(lastLevel);
   const [played, setPlayed] = useState<PracticeGame | null>(null);
   /** His move, shown at once while Stockfish thinks about it. */

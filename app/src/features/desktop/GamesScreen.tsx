@@ -10,6 +10,7 @@ import { checkForGames, PAGE, pageKey, useGame, useGames, type Filter } from './
 import { Icon, type IconName } from './Icon';
 import { isGoing, startJob, useJobs } from './jobs';
 import { reload, useResource } from './resource';
+import { RefreshNote } from './RefreshNote';
 import { positions } from './reviewModel';
 import { navigate } from './route';
 import { Bits, Blank, Btn, Busy, Choice, Meter, Moves, Notice, Skeleton, Stone } from './ui';
@@ -126,23 +127,6 @@ export function GamesScreen() {
 const KIND = { won: ['win', 'wins'], lost: ['loss', 'losses'], drew: ['draw', 'draws'] } as const;
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-
-function RefreshNote({ job }: { readonly job: Job }) {
-  if (job.status === 'failed') {
-    return (
-      <Notice tone="error" action={<Btn look="outline" icon="rotate-ccw" onClick={checkForGames}>Try again</Btn>}>
-        {job.error ?? 'Checking for new games did not finish.'}
-      </Notice>
-    );
-  }
-  return (
-    <Notice>
-      {job.step ?? 'Waiting to start'}
-      {job.total > 0 ? `, ${job.done} of ${job.total}` : ''}
-      {job.total > 0 ? <Meter value={job.done} of={job.total} label={`${job.done} of ${job.total} games`} /> : <Busy />}
-    </Notice>
-  );
-}
 
 const LATEST: Record<Filter, string> = { all: 'Latest game', won: 'Latest win', lost: 'Latest loss', drew: 'Latest draw' };
 

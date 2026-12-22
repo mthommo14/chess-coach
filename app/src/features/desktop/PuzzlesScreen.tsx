@@ -140,7 +140,7 @@ const HARDER = [
 
 function MakeSet() {
   const practice = usePractice();
-  const askCoach = useAsk();
+  const { ask: askCoach } = useAsk();
   const progress = useResource('progress', () => api.progress());
   const patterns = useResource('patterns', () => api.trainingPatterns());
   const mine = progress.data?.mistakes ?? [];

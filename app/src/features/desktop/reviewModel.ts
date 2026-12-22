@@ -1,7 +1,7 @@
 // Reading a game review: which position a ply shows, what to say about a moment, and which moves to offer. Pure.
 import { Chess } from 'chess.js';
 
-import type { GameReview, Move, MoveMark, ReviewMove } from '@/api/types';
+import type { GameReview, Move, MoveMark, ReviewMove, TriedMove } from '@/api/types';
 
 import { plyName } from './format';
 
@@ -100,6 +100,29 @@ export function costlyMoves(moves: readonly ReviewMove[]): Costly[] {
   return moves
     .filter((move) => move.by === 'you' && COSTLY.has(countedGrade(move)))
     .map((move) => ({ ply: move.ply, grade: countedGrade(move) }));
+}
+
+/** Another try at a move, as it is shown beside the best one. */
+export interface Tried extends TriedMove {
+  /** Stockfish rates it no lower than its own first choice. */
+  readonly level: boolean;
+}
+
+/**
+ * A try is searched on its own, so it can come out a little above the best move, which was searched with the game.
+ * The two are level then, and take the best move's score, so no two numbers on screen disagree.
+ */
+export function besideBest(moves: readonly ReviewMove[], ply: number, tried: TriedMove): Tried {
+  // The position before the move has the score of the best move in it.
+  const best = moves[ply - 2]?.eval_cp ?? null;
+  const sign = ply % 2 === 1 ? 1 : -1;
+  const level = tried.label !== 'Best' && !tried.played && best !== null && sign * (tried.eval_cp - best) >= 0;
+  return { ...tried, level, eval_cp: level ? best : tried.eval_cp };
+}
+
+/** What the player's own move had cost, for beside the better one. Null when it cost nothing. */
+export function whatItCost(move: ReviewMove): string | null {
+  return COSTLY.has(countedGrade(move)) ? `In the game you played ${plyName(move.ply, move.san)}. ${move.comment}` : null;
 }
 
 /** Where Next goes: the next move worth stopping at, or null after the last. */

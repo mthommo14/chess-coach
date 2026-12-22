@@ -7,6 +7,7 @@ import type { ReplyActions } from '@/features/chat/AssistantMessage';
 import { ChatPane } from '@/features/chat/ChatPane';
 import type { UserItem } from '@/features/chat/chatReducer';
 import { useChat } from '@/features/chat/ChatProvider';
+import { START_AGAIN } from '@/features/chat/turnError';
 import type { ComposerProps } from '@/features/chat/Composer';
 import { aboutBoard, atPoint, findSolved, isOnBoard, placeName, shownFen, shownNote, START_FEN } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
@@ -19,7 +20,7 @@ import { DeskComposer } from './DeskComposer';
 import { isIdea, type Idea } from './idea';
 import { material } from './material';
 import { Player } from './Player';
-import { gradeOf } from './reviewModel';
+import { besideBest, gradeOf } from './reviewModel';
 import { navigate } from './route';
 import { chatSubject, newSubject } from './subject';
 import { Blank, Btn, DockHead, Notice, Skeleton, Turn, useDesk, Workspace } from './ui';
@@ -69,7 +70,7 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
   const quiet = practice.hydrated && chat.hydrated && chat.state.items.length === 0 && chat.connection !== 'unreachable' && !asking;
   const start = useStart(visible && (own || (quiet && blank)));
   const { idea } = start;
-  const question = useAnswer(quiet && own && activity.id === idea?.id ? idea : null, start.review?.moves[(idea?.askPly ?? 0) - 1]?.best_line[0]?.uci ?? null);
+  const question = useAnswer(quiet && own && activity.id === idea?.id ? idea : null, start.review);
   // Moves left from the last visit have no verdict beside them, so the question is asked afresh.
   const place = quiet && idea !== null && (activity.id !== idea.id ? blank || (own && state.moves.length === 0) : question.stale);
   const { openPosition } = practice;
@@ -166,7 +167,8 @@ function Side({ review, mine, fen }: { readonly review: GameReview; readonly min
 const deskComposer = (props: ComposerProps) => <DeskComposer {...props} />;
 
 /** The answer to "What would you play instead?": a move from the idea's position is judged, and what is played after it is free. */
-function useAnswer(idea: Idea | null, bestUci: string | null) {
+function useAnswer(idea: Idea | null, review: GameReview | null) {
+  const bestUci = review?.moves[(idea?.askPly ?? 0) - 1]?.best_line[0]?.uci ?? null;
   const { state, dispatch, move } = usePractice();
   const [kept, setKept] = useState<(Answer & { readonly idea: string }) | null>(null);
   const [best, setBest] = useState(false);
@@ -176,12 +178,13 @@ function useAnswer(idea: Idea | null, bestUci: string | null) {
   const showing = idea !== null && best && first !== null && first === bestUci;
 
   const check = (uci: string) => {
-    if (!idea || idea.askPly === null) return;
+    if (!idea || idea.askPly === null || !review) return;
+    const { askPly } = idea;
     const mine = { idea: idea.id, uci, status: 'checking', tried: null, problem: null } as const;
     setKept(mine);
     const settle = (end: Partial<Answer>) => setKept((now) => (now === mine ? { ...mine, ...end } : now));
-    api.tryMove(idea.game, idea.askPly, uci).then(
-      (tried) => settle({ status: 'judged', tried }),
+    api.tryMove(idea.game, askPly, uci).then(
+      (tried) => settle({ status: 'judged', tried: besideBest(review.moves, askPly, tried) }),
       (failed: unknown) => settle({ status: 'failed', problem: failed instanceof ApiError ? failed.message : 'That move could not be checked.' }),
     );
   };
@@ -219,7 +222,7 @@ function Welcome({ asking, question }: { readonly asking: boolean; readonly ques
       <Blank
         alert
         title="Can’t reach the coach"
-        detail="Check that ChessBrain is running, then try again."
+        detail={`ChessBrain is not answering. ${START_AGAIN}, then try again.`}
         action={<Btn look="primary" icon="rotate-ccw" onClick={refreshConnection}>Try again</Btn>}
       />
     );

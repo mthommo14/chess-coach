@@ -6,7 +6,7 @@ It is a working prototype.
 
 - The backend analyses your games with Stockfish, names each kind of mistake and what happened in each game by fixed rules, and turns the mistakes into puzzles checked by the engine.
 - It also holds the 6.2 million puzzles of the Lichess library, an opening book and a small set of chess notes.
-- In a browser you review games, solve puzzles made from your own mistakes, play a position on against Stockfish, learn openings, replay games between AI models, and chat with a Claude coach that can use the board.
+- In a browser you review games, solve puzzles made from your own mistakes, play a position on against Stockfish, learn openings, replay AI vs AI games, and chat with a Claude coach that can use the board.
 - Any Claude can be the coach too, through the MCP server, with no app open.
 - The phone app has the chat, the board and the puzzles.
 
@@ -156,8 +156,9 @@ In the browser, "Check for new games" on the Games screen does the same for the 
 Puzzle sets and attempts are kept in a separate store, so a refresh never loses them.
 [engine/README.md](engine/README.md) describes every step and its options.
 
-## Watch two models play
+## AI vs AI
 
+The “AI vs AI” screen replays games that two models played against each other.
 `uv run chess-coach ai-game` in `engine/` lets two Claude models play each other and keeps the game in `ai-games/`, one JSON file per game.
 Opus 5.5 has White and Opus 5.6 has Black unless you say otherwise with `--white` and `--black`.
 The players get the position, the moves so far and the list of legal moves, and no engine.
