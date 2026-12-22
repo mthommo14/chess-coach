@@ -39,7 +39,7 @@ SOFTWARE.
 
 ## Chess pieces: Colin M.L. Burnett (Cburnett)
 
-The board's pieces are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from `https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces`.
+The phone's pieces, and the “Classic” set on the desktop, are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from `https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces`.
 The original files are kept unchanged in `app/assets/pieces/cburnett/` (`Chess_klt45.svg` and the other eleven), and `app/dev/build-pieces.mjs` converts them into `app/src/features/board/pieceSvgs.ts`, turning inline styles into attributes and changing nothing else.
 
 The licence was checked at the source on 2026-12-20.
@@ -79,8 +79,12 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Figtree
+## Source Sans 3 and Source Serif 4
 
-The desktop web app uses the Figtree typeface, copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree).
-It is licensed under the SIL Open Font License, Version 1.1.
-The font files and the full licence are in `public/fonts/`.
+The desktop web app uses two typefaces, each licensed under the SIL Open Font License, Version 1.1.
+
+- Source Sans 3, copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+- Source Serif 4, copyright 2014 The Source Serif 4 Project Authors (https://github.com/adobe-fonts/source-serif).
+
+The font files are the originals, compressed to WOFF2 and changed in no other way.
+They are in `public/fonts/` with the full licence of each.

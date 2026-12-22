@@ -73,7 +73,7 @@ All commands run from `app/`.
 | `npm run check` | Type check, lint and tests in one go. |
 | `npm run doctor` | Run `expo-doctor`. |
 | `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
-| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` from the piece SVGs in `assets/pieces/cburnett`. |
+| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/flatPieces.ts` from the piece SVGs in `assets/pieces/`. |
 | `npx expo export --platform ios` | Prove the iOS bundle builds (output in `dist/`). |
 | `npx expo export --platform web` | Build the web target (output in `dist/`). |
 
@@ -132,4 +132,4 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `dev/` | The mock backend, the `/api` proxy, the fixture and piece generators. |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the desktop workspace. |
-| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the Cburnett chess pieces and the Figtree typeface. |
+| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the Cburnett chess pieces and the Source typefaces. |
