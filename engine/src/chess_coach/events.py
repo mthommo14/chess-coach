@@ -180,8 +180,10 @@ def line_ucis(fen: str, san_line: str | None) -> list[str]:
         return []
     board = chess.Board(fen)
     out = []
-    for san in san_line.split():
-        if san[0].isdigit():  # move numbers such as "12." or "12..."
+    for word in san_line.split():
+        # A move number stands alone ("12.") or is joined to Black's first move ("12...Qg5").
+        san = re.sub(r"^\d+\.+", "", word)
+        if not san:
             continue
         try:
             move = board.parse_san(san)

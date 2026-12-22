@@ -155,6 +155,15 @@ def test_line_ucis():
     assert ev.line_ucis(chess.STARTING_FEN, None) == []
 
 
+def test_line_ucis_reads_a_line_that_starts_with_black():
+    """python-chess joins the number to Black's first move ("1...e5"), which used to empty the whole line."""
+    board = chess.Board()
+    board.push_san("e4")
+    line = [chess.Move.from_uci(uci) for uci in ("e7e5", "g1f3", "b8c6")]
+    assert board.variation_san(line) == "1...e5 2. Nf3 Nc6"
+    assert ev.line_ucis(board.fen(), board.variation_san(line)) == ["e7e5", "g1f3", "b8c6"]
+
+
 def test_theme_line():
     line = ["a", "b", "c", "d", "e"]
     assert ev.theme_line(line, mate=False) == ["a", "b", "c"]
