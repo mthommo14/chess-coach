@@ -1,5 +1,5 @@
 // How the desktop screens write scores, clocks, dates and results. Pure.
-import type { Color, GameOutcome, MoveLabel, ReviewMove } from '@/api/types';
+import type { Color, GameOutcome, ReviewMove } from '@/api/types';
 import { formatPerthDate, formatPerthTime } from '@/lib/time';
 
 const MATE = 10000;
@@ -136,15 +136,6 @@ export function verdictLine(verdict: string): { readonly head: string; readonly 
     move: found ? `${found[1]} · ${found[2] === 'your' ? 'Your' : 'Their'} chances ${found[3]}% → ${found[4]}%` : rest,
   };
 }
-
-export const LABEL_TONE: Record<MoveLabel, 'good' | 'muted' | 'warn' | 'bad'> = {
-  Best: 'good',
-  Excellent: 'good',
-  Good: 'muted',
-  Inaccuracy: 'warn',
-  Mistake: 'bad',
-  Blunder: 'bad',
-};
 
 /** What each side's clock showed after `ply` half-moves. */
 export function clocksAt(moves: readonly ReviewMove[], ply: number, base: number | null) {

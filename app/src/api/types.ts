@@ -328,6 +328,16 @@ export interface ReviewMove extends Move {
   readonly clock_s: number | null;
   readonly spent_s: number | null;
   readonly puzzles: readonly string[];
+  /** What the label does not say: still in the opening book, or a sound move that offers material. */
+  readonly mark: 'book' | 'brilliant' | null;
+  /** One sentence about the move, by fixed rules. */
+  readonly comment: string;
+  /** Stockfish's line from the position before the move; empty when the move was its choice. */
+  readonly best_line: readonly Move[];
+  /** Stockfish's line after the move. */
+  readonly reply_line: readonly Move[];
+  /** A move the review stops at. */
+  readonly stop: boolean;
 }
 
 export interface GameReview extends GameSummary {

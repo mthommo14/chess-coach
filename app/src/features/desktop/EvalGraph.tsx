@@ -2,8 +2,8 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import type { GameReview } from '@/api/types';
 
-import { barPercent, barText, graphY, scoreText } from './format';
-import { graphPoints, positionName } from './reviewModel';
+import { barPercent, barText, graphY, scoreText, secondsText } from './format';
+import { gradeOf, graphPoints, positionName } from './reviewModel';
 
 /** White's evaluation after every move. Click or drag to go to a move; the arrow keys step through it. */
 export function EvalGraph(props: {
@@ -37,13 +37,14 @@ export function EvalGraph(props: {
   };
 
   const dot = cpAt(ply);
+  const spent = review.moves[ply - 1]?.spent_s ?? null;
   return (
     <div>
       <div className="between small graph-head">
         <span>Evaluation · White</span>
         <b className="ink">
           {positionName(review, ply)}
-          {dot === null ? '' : ` · ${scoreText(dot)}`}
+          {spent === null ? '' : ` · ${secondsText(spent)} spent`}
         </b>
       </div>
       <div
@@ -75,13 +76,11 @@ export function EvalGraph(props: {
           <path className="graph-zero" d={`M0 ${height / 2}H${W}`} vectorEffect="non-scaling-stroke" />
           <polyline className="graph-line" points={line} vectorEffect="non-scaling-stroke" />
         </svg>
-        {review.moments.map((moment) => (
-          <i
-            key={moment.ply}
-            className={`graph-moment${moment.by === 'you' ? '' : ' graph-theirs'}`}
-            style={{ left: `${(100 * moment.ply) / total}%`, top: y(cpAt(moment.ply) ?? 0) }}
-          />
-        ))}
+        {review.moves
+          .filter((move) => move.stop && (move.mark === 'brilliant' || move.label === 'Mistake' || move.label === 'Blunder'))
+          .map((move) => (
+            <i key={move.ply} className={`graph-moment grade-${gradeOf(move)}`} style={{ left: `${(100 * move.ply) / total}%`, top: y(move.eval_cp) }} />
+          ))}
         {hover !== null && hover !== ply ? (
           <span className="graph-guide" style={{ left: `${(100 * hover) / total}%` }}>
             {/* Slides along with the guide and never past the graph's ends. */}

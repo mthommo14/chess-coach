@@ -216,7 +216,7 @@ function Play(props: PlayProps) {
       }
     >
       <DockHead title="Play from here">
-        <Btn look="link" onClick={() => navigate(props.game ? { view: 'review', game: props.game.id, ply: props.game.ply - 1 } : { view: 'coach' })}>
+        <Btn look="link" onClick={() => navigate(props.game ? { view: 'review', game: props.game.id, ply: props.game.ply } : { view: 'coach' })}>
           {props.game ? 'Back to review' : 'Back to the coach'}
         </Btn>
       </DockHead>

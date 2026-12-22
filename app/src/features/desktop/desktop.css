@@ -933,8 +933,7 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
-.cc-tight .graph-axis,
-.cc-tight .review-accuracy {
+.cc-tight .graph-axis {
   display: none;
 }
 .cc-short .dock-foot {
@@ -1281,13 +1280,9 @@
   height: 8px;
   margin: -4px;
   border-radius: 50%;
-  background: var(--bad);
+  background: var(--grade);
   box-shadow: 0 0 0 2px var(--alt);
   pointer-events: none;
-}
-.cc .graph-theirs {
-  background: var(--alt);
-  border: 2px solid var(--muted);
 }
 .cc .graph-guide {
   position: absolute;
@@ -1354,119 +1349,252 @@
   gap: 9px;
   padding: 12px 16px 0;
 }
-.cc .review-short .moment-chips .chip {
-  padding: 0 5px;
-}
 .cc .review > * {
   flex: none;
 }
-.cc .review-title .between {
-  margin-top: 6px;
+/* Grades: one colour each, the same on the board, in the bubble, on the graph and in the lists. */
+.cc .grade-brilliant { --grade: #0f8a9d; }
+.cc .grade-best { --grade: #2b8a5f; }
+.cc .grade-excellent { --grade: #4b8b74; }
+.cc .grade-good { --grade: #718a86; }
+.cc .grade-book { --grade: #97714c; }
+.cc .grade-inaccuracy { --grade: #b5800f; }
+.cc .grade-mistake { --grade: #c9612a; }
+.cc .grade-blunder { --grade: #b83240; }
+.cc .grade {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--grade);
+  color: #fff;
 }
-.cc .review-title [data-tip] {
-  position: relative;
+.cc .grade b {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.5px;
 }
-.cc .moments {
+.cc .grade svg {
+  width: 62%;
+  height: 62%;
+  stroke-width: 2.6;
+}
+.cc .sq-badge .grade {
+  position: absolute;
+  width: clamp(22px, 38%, 40px);
+  height: auto;
+  aspect-ratio: 1;
+  right: -14%;
+  top: -14%;
+  box-shadow: 0 1px 4px #00000059, 0 0 0 1.5px #ffffffd9;
+  animation: cc-badge 0.18s var(--ease) 0.12s backwards;
+}
+.cc .sq-badge .grade b {
+  font-size: calc(var(--cell) * 0.22);
+}
+.cc .sq-badge[data-corner$='in'] .grade {
+  right: 2%;
+}
+.cc .sq-badge[data-corner^='low'] .grade {
+  top: 2%;
+}
+@keyframes cc-badge {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+.cc .board-last[class*='grade-'] .sq-last {
+  background: color-mix(in srgb, var(--grade), transparent 45%);
+}
+
+.cc .says {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--alt);
+  align-items: flex-end;
+  gap: 14px;
 }
-.cc .moments h3 {
-  white-space: nowrap;
-}
-.cc .moment-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 -8px;
-}
-.cc .moment-chips .chip {
-  min-height: 30px;
-  padding: 0 8px;
-  background: transparent;
-}
-.cc .legend {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.cc .legend i:not(:first-child) {
-  margin-left: 8px;
-}
-.cc .moment-chips .chip:hover {
-  background: color-mix(in srgb, var(--alt), var(--ink) 8%);
-}
-.cc .moment-chips .chip-on,
-.cc .moment-chips .chip-on:hover {
+.cc .says-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
   background: var(--wash);
 }
-.cc .dot-mine,
-.cc .dot-theirs {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--bad);
+.cc .says-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* Two lines of text: the bubble keeps its size from one move to the next. */
+  min-height: 98px;
+  padding: 13px 14px 14px 16px;
+  border-radius: 14px;
+  background: var(--bubble);
+  color: var(--bubble-ink);
 }
-.cc .dot-theirs {
-  background: none;
-  border: 2px solid var(--muted);
+.cc .says-bubble::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  bottom: 19px;
+  border: solid transparent;
+  border-width: 7px 9px 7px 0;
+  border-right-color: var(--bubble);
 }
-.cc .moment-text {
-  min-height: 74px;
+.cc .says-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
 }
-.cc .review-short .moment-text {
-  min-height: 62px;
+.cc .says-title .grade {
+  width: 26px;
+  height: 26px;
 }
-.cc h4 {
-  margin: 0 0 3px;
+.cc .says h2 {
+  font-size: 17px;
+}
+.cc .says p {
+  margin-top: 7px;
+  font-size: 15px;
+  line-height: 21px;
+}
+.cc .says .muted {
+  color: color-mix(in srgb, var(--bubble-ink), var(--bubble) 42%);
+}
+.cc .says-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 4px;
+}
+.cc .says-line span {
+  padding: 0 4px;
+  margin: 0 -2px;
+  border-radius: 5px;
+  font-weight: 600;
+}
+.cc .says-line .says-now {
+  background: var(--bubble-ink);
+  color: var(--bubble);
+}
+.cc .score-chip {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #faf9f4;
+  color: #171b20;
+  box-shadow: 0 0 0 1px #0000001f;
   font-size: 13px;
   line-height: 17px;
+}
+.cc .score-black {
+  background: #252b36;
+  color: #fff;
+  box-shadow: none;
+}
+.cc .report-card {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.cc .grades {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.cc .grades :is(th, td) {
+  height: 34px;
+  padding: 0 4px;
+  border-top: 1px solid var(--line);
+  text-align: right;
   font-weight: 600;
+}
+.cc .grades thead th {
+  display: table-cell;
+  border: 0;
+  height: 26px;
+  font-size: 13px;
   color: var(--muted);
 }
-.cc .moment-row {
-  display: flex;
+.cc .grades th:first-child {
+  width: 44%;
+  text-align: left;
+}
+.cc .grades th .grade {
+  display: inline-grid;
+  vertical-align: middle;
+  margin-right: 9px;
+}
+.cc .grades-accuracy b {
+  font-size: 18px;
+}
+.cc .review-foot {
+  grid-template-columns: repeat(4, 1fr) minmax(0, 2.6fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 -6px;
+  gap: 4px;
 }
-.cc .moment-row .best-line {
-  margin-left: 6px;
-}
-.cc .best-line {
+.cc .tool {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  color: var(--ok);
+  justify-content: center;
+  gap: 4px;
+  height: 54px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.12s, color 0.12s;
 }
-.cc .best-line b {
-  font-size: 16px;
-}
-.cc .best-rest {
+.cc .tool:hover:enabled {
+  background: var(--alt);
   color: var(--ink);
 }
-.cc .best-rest span {
-  white-space: nowrap;
+.cc .tool:disabled {
+  opacity: 0.4;
 }
-.cc .best-rest span::after {
-  content: ' ';
-  white-space: normal;
-}
-.cc .move-row .move-next b {
-  box-shadow: 0 2px 0 var(--bad);
-}
-.cc .move-marked {
-  border-radius: 7px;
+.cc .tool-on,
+.cc .tool-on:hover:enabled {
   background: var(--wash);
   color: var(--accent);
 }
-.cc .moves-head {
-  margin-bottom: -6px;
+.cc .big-next {
+  min-height: 54px;
+  margin-left: 6px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+/* A narrow dock has no room for the score beside the title; the bar next to the board shows it too. */
+.cc-tight .says .score-chip {
+  display: none;
+}
+.cc-tight .says {
+  gap: 12px;
+}
+.cc-tight .says-face {
+  width: 44px;
+  height: 44px;
+}
+.cc-tight .says h2,
+.cc-tight .big-next {
+  font-size: 16px;
+}
+.cc-tight .says-bubble {
+  /* Three lines here. */
+  min-height: 119px;
+}
+.cc-tight .dock-foot .big-next {
+  padding: 0 6px;
 }
 .cc .review > .moves {
   flex: 1 1 104px;
@@ -1492,11 +1620,21 @@
   gap: 2px;
   align-items: center;
 }
+.cc .grade-quiet {
+  background: none;
+  color: var(--muted);
+}
+.cc .move-row .grade {
+  width: 20px;
+  height: 20px;
+}
+.cc .move-row .grade b {
+  font-size: 11.5px;
+}
 .cc .move-row button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  gap: 9px;
   min-height: 32px;
   padding: 0 8px;
   border-radius: 7px;
@@ -1509,28 +1647,6 @@
   background: var(--wash);
   color: var(--accent);
 }
-.cc .label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-}
-.cc .label i {
-  font-style: normal;
-  font-weight: 700;
-}
-.cc .label-good {
-  color: var(--ok);
-}
-.cc .label-warn {
-  color: var(--accent);
-}
-.cc .label-bad {
-  color: var(--bad);
-}
-
 /* ---------- pages ---------- */
 
 .cc .page {

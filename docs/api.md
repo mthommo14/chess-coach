@@ -443,7 +443,12 @@ A `GameSummary` plus everything the review screen shows.
       "best": "e4",
       "clock_s": 598.9,
       "spent_s": 1.1,
-      "puzzles": []
+      "puzzles": [],
+      "mark": "book",
+      "comment": "A book move: King's Pawn Game.",
+      "best_line": [],
+      "reply_line": [{ "uci": "c7c5", "san": "c5" }],
+      "stop": false
     }
   ],
   "depth": 18,
@@ -460,6 +465,10 @@ A `GameSummary` plus everything the review screen shows.
   A mate is stored as 10000 centipawns less the distance: `9998` is mate in 2 for White.
   `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
   `puzzles` lists the ids of the player's own puzzles made from that move.
+  `mark` is `book` while the game follows a named opening line, `brilliant` for a move within 2 points of Stockfish's best that leaves material to be taken while the game is open, and `null` otherwise.
+  `comment` is one or two sentences about the move, by fixed rules from the stored lines.
+  `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
+  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
 
 ### Job

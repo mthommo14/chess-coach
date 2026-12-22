@@ -4,7 +4,7 @@ import re
 
 import polars as pl
 
-from chess_coach import classify, db, queries, state
+from chess_coach import classify, commentary, db, queries, state
 from chess_coach.config import raw_dir
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
@@ -102,8 +102,8 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
         "moves": [
             {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"], "label": m["cls"],
              "by": "you" if m["mine"] else "opponent", "eval_cp": m["eval_after_cp"], "win": round(w, 1),
-             "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]}
-            for m, w in zip(moves, curve, strict=True)
+             "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]} | c
+            for m, w, c in zip(moves, curve, commentary.comments(moves), strict=True)
         ],
         "depth": min(m["depth"] for m in moves), "note": "One game is noise: use it to learn, not to judge progress.",
     }  # fmt: skip

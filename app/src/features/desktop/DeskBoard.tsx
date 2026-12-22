@@ -47,7 +47,9 @@ export interface DeskBoardProps {
   /** A move shown to try out only: pieces select, and nothing is played. */
   readonly onTry?: () => void;
   readonly hintSquare?: string | null;
-  readonly arrows?: readonly (BoardArrow & { readonly faded?: boolean })[];
+  /** A mark on the corner of a square, such as how good the move to it was. */
+  readonly badge?: { readonly square: string; readonly tone: string; readonly children: React.ReactNode } | null;
+  readonly arrows?: readonly BoardArrow[];
   readonly highlights?: readonly string[];
   /** Shakes the board each time this grows. */
   readonly shakeKey?: number;
@@ -64,6 +66,12 @@ interface Track {
   readonly moved: ReadonlySet<string>;
   /** Whether the change is one the eye can follow; anything bigger is shown at once. */
   readonly glide: boolean;
+}
+
+/** Which way the badge leans, so it stays on the board on the last file and the top rank. */
+function corner(square: string, orientation: Color): string {
+  const { col, row } = squareToCell(square, orientation);
+  return `${row === 0 ? 'low' : 'high'}-${col === 7 ? 'in' : 'out'}`;
 }
 
 const byId = (a: BoardPiece, b: BoardPiece) => (a.id < b.id ? -1 : 1);
@@ -294,7 +302,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const byHand = dropped !== null && dropped.fen === shown.from && shown.pieces.some((piece) => piece.square === dropped.to && shown.moved.has(piece.id));
   const last = look.highlights ? props.lastMove : null;
   const focusable = focus ?? cellToSquare(0, 7, orientation)!;
-  const arrows: (BoardArrow & { readonly faded?: boolean })[] = [...(props.arrows ?? []), ...mine.arrows];
+  const arrows = [...(props.arrows ?? []), ...mine.arrows];
   const glyph = Math.round(cell * 0.94);
   const inset = (cell - glyph) / 2;
 
@@ -314,7 +322,7 @@ export function DeskBoard(props: DeskBoardProps) {
     >
       <div className="board-squares" aria-hidden>
         {last ? (
-          <div className="board-last">
+          <div className={`board-last${props.badge ? ` grade-${props.badge.tone}` : ''}`}>
             <i className="sq-last" style={{ transform: place(last.from) }} />
             <i className="sq-last" style={{ transform: place(last.to) }} />
           </div>
@@ -358,6 +366,11 @@ export function DeskBoard(props: DeskBoardProps) {
               <i key={square} className={at.has(square) ? 'sq-capture' : 'sq-dot'} style={{ transform: place(square) }} />
             ))
           : null}
+        {props.badge ? (
+          <i key={`${fen}${props.badge.tone}`} className="sq-badge" style={{ transform: place(props.badge.square) }} data-corner={corner(props.badge.square, orientation)}>
+            <span className={`grade grade-${props.badge.tone}`}>{props.badge.children}</span>
+          </i>
+        ) : null}
         {over ? <i className="sq-over" style={{ transform: place(over) }} /> : null}
       </div>
 
@@ -368,7 +381,7 @@ export function DeskBoard(props: DeskBoardProps) {
             if (!shape) return null;
             const colour = TONES[arrow.tone];
             return (
-              <g key={`${arrow.from}${arrow.to}${arrow.tone}`} opacity={arrow.faded ? 0.35 : undefined}>
+              <g key={`${arrow.from}${arrow.to}${arrow.tone}`}>
                 <g stroke="#fff" fill="none" strokeLinejoin="round" strokeLinecap="round">
                   <path d={shape.shaft} strokeWidth={ARROW_WIDTH + 2 / cell} />
                   <path d={shape.head} strokeWidth={2 / cell} />

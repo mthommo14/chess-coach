@@ -182,6 +182,8 @@ export function cssVariables(scheme: Scheme, board: BoardColours): Record<`--${s
     '--bad': c.bad,
     '--badbg': c.badWash,
     '--backdrop': c.backdrop,
+    '--bubble': scheme === 'light' ? c.alt : '#F5F6F8',
+    '--bubble-ink': LIGHT.ink,
     '--shade': scheme === 'light' ? '#18243217' : '#00000055',
     '--sq-light': board.light,
     '--sq-dark': board.dark,

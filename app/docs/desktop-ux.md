@@ -345,6 +345,7 @@ Use “Couldn’t load your games” with “Try again” for a failed read.
 ### Game review
 
 Show “Game review”, “All games”, players, result, opening and time control.
+The part of this section on key moments and on the buttons under the list was replaced: see “The review, move by move” below.
 Enter at the position before the first key player decision, or at the start when none exists.
 A supplied legal ply overrides the default.
 Ply zero is the start and ply n shows the position after n half-moves.
@@ -599,9 +600,24 @@ The working app follows this design, with these differences.
 - Openings is a sixth destination: lessons built from the opening book and the player's games, each with drills on the board.
 - Play has four Stockfish strengths: Beginner, Gentle (the default), Balanced and Full.
 - Puzzles can be made directly by theme, rating and number, without asking the coach.
-- Review keeps the best move hidden until the player asks for it, and has a button for the next key moment.
+- Review was rebuilt around one move at a time, see below.
 - Play and Review show the captured pieces.
 - The desktop layout starts at 900 pixels instead of 1280, with a narrower rail and dock below 1100.
 - After an outside critique: a finished puzzle shows its result in place of the prompt, sparse docks sit at the height of the board's middle, and the evaluation of a hovered move floats under the graph while the header keeps the move on the board.
 - A lesson opens on the line with the move the player has left out in two or more games, and its first button steps to the next note.
 - A step of the coach's that failed on the way shows only when the list of steps is opened.
+
+### The review, move by move
+
+The owner asked for the flow of a phone game review: one coach, one sentence about the move on the board, one large **Next**.
+The colours, the marks and the coach's face are this project's own.
+
+- The review opens on a report: accuracy and the count of each kind of move for both sides.
+- The board shows the position after the move, with the mark of the move on the corner of its square.
+- The coach's bubble names the move, its mark and its score, then says one sentence worked out by fixed rules in `engine/src/chess_coach/commentary.py`.
+- **Next** goes to the next move worth stopping at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves and the last move.
+- The arrows, the move list and the graph still reach every move, and the quiet moves have a mark without a coloured disc.
+- **Show** plays out what Stockfish expects next, and **Best** plays out its better line from before the move.
+- The bubble says what kind of move was better and never names it: the player sees it only by pressing **Best**.
+- **Retry** opens the puzzle of that mistake, or a game from before it when there is no puzzle, and **Play on** starts from the board.
+- A brilliant move leaves at least two pawns' worth to be taken, costs less than 0.02 expected points, and is neither a capture nor played in a game already won.

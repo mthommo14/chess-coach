@@ -1,23 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import type { GameReview, ReviewMoment, ReviewMove } from '@/api/types';
+import type { GameReview, ReviewMove } from '@/api/types';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
 import { DeskBoard, PieceImage } from './DeskBoard';
 import { EvalBar, EvalGraph } from './EvalGraph';
+import { GradeMark } from './GradeMark';
 import { focusComposer } from './focus';
-import { baseSeconds, clocksAt, clockText, howText, LABEL_TONE, OUTCOME, plyName, resultText, scoreText, secondsText, timeControlText } from './format';
+import { baseSeconds, clocksAt, clockText, howText, OUTCOME, plyName, resultText, scoreText, timeControlText } from './format';
 import { startJob, useJobs, isGoing } from './jobs';
 import { material } from './material';
 import { reload, useResource } from './resource';
-import { lineAfter, momentPlace, momentText, nextMomentPly, openingPly, playPly, positionName, positions, sanSquares } from './reviewModel';
+import { gradeCounts, gradeOf, gradeSays, lineSteps, nextStop, playPly, positionName, positions } from './reviewModel';
 import { navigate } from './route';
 import { useScheme } from './scheme';
 import { showToast } from './toast';
-import { Blank, Btn, DockHead, Glyph, IconBtn, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
+import { Blank, Btn, DockHead, Glyph, IconBtn, Logo, Skeleton, Turn, useDesk, Workspace, type GlyphName } from './ui';
 
 export function ReviewScreen({ game, ply }: { readonly game: string; readonly ply: number | undefined }) {
   const key = `game:${game}`;
@@ -82,54 +83,84 @@ function NotAnalysed({ review }: { readonly review: GameReview }) {
   );
 }
 
+const STEP_MS = 850;
+
+/** A line being played out on the board: Stockfish's better move, or what comes after the move. */
+interface Playing {
+  readonly ply: number;
+  readonly kind: 'best' | 'show';
+  readonly at: number;
+}
+
 function Review({ review, asked }: { readonly review: GameReview; readonly asked: number | undefined }) {
   const at = useDesk();
   const total = review.moves.length;
-  const ply = Math.min(total, asked ?? openingPly(review));
+  const ply = Math.min(total, asked ?? 0);
   const [turned, setTurned] = useState(false);
-  const [shownBest, setShownBest] = useState<number | null>(null);
+  const [playing, setPlaying] = useState<Playing | null>(null);
   const all = positions(review.moves);
   const here = all[ply]!;
+  const { move } = here;
   const mine = review.color;
   const orientation = turned ? (mine === 'white' ? 'black' : 'white') : mine;
 
   const seek = (to: number) => {
     const next = Math.max(0, Math.min(total, to));
+    setPlaying(null);
     if (next !== ply) navigate({ view: 'review', game: review.id, ply: next }, { replace: true });
   };
   useKeys(ply, total, seek);
 
-  const moment = review.moments.find((one) => one.ply === ply + 1) ?? null;
-  const best = moment && shownBest === moment.ply ? sanSquares(moment.fen, moment.best_move) : null;
-  const next = review.moves[ply];
-  const arrows = moment && next ? [
-    { from: next.uci.slice(0, 2), to: next.uci.slice(2, 4), tone: 'bad' as const, faded: best !== null },
-    ...(best ? [{ ...best, tone: 'good' as const }] : []),
-  ] : [];
+  // A line belongs to one move, so it ends by itself when the review moves on.
+  const line = playing && playing.ply === ply && move ? playing : null;
+  const steps = line && move ? (line.kind === 'best' ? lineSteps(move.fen_before, move.best_line) : lineSteps(here.fen, move.reply_line)) : [];
+  const step = line && line.at > 0 ? steps[line.at - 1]! : null;
+  const more = line !== null && line.at < steps.length;
+  useEffect(() => {
+    if (!more) return undefined;
+    const timer = setTimeout(() => setPlaying((now) => (now ? { ...now, at: now.at + 1 } : now)), line?.at === 0 ? 350 : STEP_MS);
+    return () => clearTimeout(timer);
+  }, [more, line?.at]);
+  const toggle = (kind: Playing['kind']) => setPlaying(line?.kind === kind ? null : { ply, kind, at: 0 });
+
+  const shownFen = step ? step.fen : line?.kind === 'best' && move ? move.fen_before : here.fen;
+  const lastMove = step ? squares(step.move.uci) : line?.kind === 'best' ? (all[ply - 1]?.lastMove ?? null) : here.lastMove;
+  const grade = move ? gradeOf(move) : null;
+  const badge = step
+    ? line!.kind === 'best' && line!.at === 1
+      ? ('best' as const)
+      : null
+    : line?.kind === 'best'
+      ? null
+      : grade;
+
   const clocks = clocksAt(review.moves, ply, baseSeconds(review.time_control));
-  const taken = material(here.fen);
+  const taken = material(shownFen);
   const names = { [mine]: review.player, [mine === 'white' ? 'black' : 'white']: review.opponent } as Record<'white' | 'black', string>;
   const ratings = { [mine]: review.rating, [mine === 'white' ? 'black' : 'white']: review.opponent_rating } as Record<'white' | 'black', number | null>;
-  const turn = here.fen.split(' ')[1] === 'b' ? 'black' : 'white';
+  const turn = shownFen.split(' ')[1] === 'b' ? 'black' : 'white';
   const top = orientation === 'white' ? 'black' : 'white';
   const side = (color: 'white' | 'black') => (
-    <Player
-      name={names[color]}
-      rating={ratings[color]}
-      color={color}
-      clock={clocks[color]}
-      active={turn === color && ply < total}
-      taken={taken[color]}
-    />
+    <Player name={names[color]} rating={ratings[color]} color={color} clock={clocks[color]} active={turn === color && ply < total} taken={taken[color]} />
   );
-  const cp = here.move?.eval_cp ?? null;
+  // Stockfish's own line keeps the score it started from.
+  const cp = line?.kind === 'best' ? (review.moves[ply - 2]?.eval_cp ?? null) : (move?.eval_cp ?? null);
 
   return (
     <Workspace
       dockLabel="Game review"
       above={side(top)}
       bar={<EvalBar cp={cp} flipped={orientation === 'black'} />}
-      board={<DeskBoard fen={here.fen} orientation={orientation} size={at.board} lastMove={here.lastMove} interactive={false} arrows={arrows} />}
+      board={
+        <DeskBoard
+          fen={shownFen}
+          orientation={orientation}
+          size={at.board}
+          lastMove={lastMove}
+          interactive={false}
+          badge={badge && lastMove ? { square: lastMove.to, tone: badge, children: <GradeMark grade={badge} /> } : null}
+        />
+      }
       below={
         <>
           {side(orientation)}
@@ -148,47 +179,126 @@ function Review({ review, asked }: { readonly review: GameReview; readonly asked
         </Btn>
       </DockHead>
       <div className={`review${at.short ? ' review-short' : ''}`}>
-        <div className="review-title">
-          <h2 className="clip" title={review.opening ?? undefined}>
-            {review.opening ?? 'Unknown opening'}
-          </h2>
-          <div className="between">
-            <Tag tone={review.outcome === 'won' ? 'good' : review.outcome === 'lost' ? 'bad' : 'plain'}>
-              {`${OUTCOME[review.outcome]} ${howText(review.how)} · ${resultText(review.outcome, review.color)}`}
-            </Tag>
-            <span className="small">
-              {timeControlText(review.time_control)}
-              {review.accuracy === null ? null : <span className="review-accuracy">{` · Accuracy ${review.accuracy.toFixed(1)}%`}</span>}
-              {' · '}
-              <a href={review.url} target="_blank" rel="noreferrer">
-                Chess.com
-              </a>
-            </span>
-          </div>
-        </div>
-        <EvalGraph review={review} ply={ply} height={at.short ? 68 : 88} onSeek={seek} />
-        <Moments
-          review={review}
-          moment={moment}
-          best={shownBest}
-          onShowBest={(one) => setShownBest(one.ply)}
-          onSelect={(one) => seek(one.ply - 1)}
-          verdict={review.verdict}
-        />
-        <div className="between moves-head">
-          <h3>Moves</h3>
-          <span className="small">{here.move ? spentText(here.move) : 'Starting position'}</span>
-        </div>
-        <Moves moves={review.moves} ply={ply} next={moment ? moment.ply : null} onSeek={seek} />
+        <Coach review={review} move={move} line={line} steps={steps.map((one) => one.move.san)} cp={cp} />
+        <EvalGraph review={review} ply={ply} height={at.short ? 56 : 80} onSeek={seek} />
+        {ply === 0 ? <Report review={review} /> : <Moves moves={review.moves} ply={ply} onSeek={seek} />}
       </div>
-      <Actions review={review} ply={ply} fen={here.fen} onSeek={seek} />
+      <Actions review={review} ply={ply} fen={here.fen} playing={line?.kind ?? null} onPlay={toggle} onSeek={seek} />
     </Workspace>
   );
 }
 
-function spentText(move: ReviewMove): string {
-  const name = `${Math.ceil(move.ply / 2)}${move.ply % 2 === 1 ? '.' : '...'}${move.san}`;
-  return move.spent_s === null ? name : `${name} · ${secondsText(move.spent_s)} spent`;
+const squares = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+
+/** The coach's word on the move on the board, in the same place for every move. */
+function Coach(props: {
+  readonly review: GameReview;
+  readonly move: ReviewMove | null;
+  readonly line: Playing | null;
+  readonly steps: readonly string[];
+  readonly cp: number | null;
+}) {
+  const { review, move, line } = props;
+  const grade = move ? gradeOf(move) : null;
+  let title = `${OUTCOME[review.outcome]} ${howText(review.how)}`;
+  let text = review.verdict ?? '';
+  let mark = grade;
+  if (move && line?.kind === 'best') {
+    title = `${plyName(move.ply, props.steps[0] ?? '')} was best`;
+    mark = 'best';
+  } else if (move && line) title = 'What comes next';
+  else if (move) {
+    title = `${plyName(move.ply, move.san)} ${gradeSays(grade!)}`;
+    text = move.comment;
+  }
+  const first = move ? (line?.kind === 'best' ? move.ply : move.ply + 1) : 0;
+  return (
+    <div className="says">
+      <span className="says-face" aria-hidden>
+        <Logo />
+      </span>
+      <div className="says-bubble" role="status">
+        <div className="between">
+          <div className="says-title">
+            {mark && line?.kind !== 'show' ? (
+              <span className={`grade grade-${mark}`}>
+                <GradeMark grade={mark} />
+              </span>
+            ) : null}
+            <h2 className="clip">{title}</h2>
+          </div>
+          {props.cp === null ? null : <b className={`score-chip${props.cp < 0 ? ' score-black' : ''}`}>{scoreText(props.cp)}</b>}
+        </div>
+        {line ? (
+          <p className="says-line">
+            {props.steps.map((san, index) => {
+              const ply = first + index;
+              const name = ply % 2 === 1 || index === 0 ? plyName(ply, san) : san;
+              return (
+                <span key={index} className={index + 1 === line.at ? 'says-now' : index + 1 > line.at ? 'muted' : ''}>
+                  {name}
+                </span>
+              );
+            })}
+          </p>
+        ) : (
+          <p>{text}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** How both sides played, before the walk through the moves. */
+function Report({ review }: { readonly review: GameReview }) {
+  const percent = (value: number | null) => (value === null ? '–' : value.toFixed(1));
+  return (
+    <div className="report-card">
+      <h3 className="clip" title={review.opening ?? undefined}>
+        {review.opening ?? 'Unknown opening'}
+      </h3>
+      <p className="small">
+        {resultText(review.outcome, review.color)} · {timeControlText(review.time_control)} ·{' '}
+        <a href={review.url} target="_blank" rel="noreferrer">
+          Chess.com
+        </a>
+      </p>
+      <table className="grades">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">Kind of move</span>
+            </th>
+            <th scope="col" className="clip">{review.player}</th>
+            <th scope="col" className="clip">{review.opponent}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="grades-accuracy">
+            <th scope="row">Accuracy</th>
+            <td>
+              <b>{percent(review.accuracy)}</b>
+            </td>
+            <td>
+              <b>{percent(review.opponent_accuracy)}</b>
+            </td>
+          </tr>
+          {gradeCounts(review.moves).map((row) => (
+            <tr key={row.grade}>
+              <th scope="row">
+                <span className={`grade grade-${row.grade}`}>
+                  <GradeMark grade={row.grade} />
+                </span>
+                {row.name}
+              </th>
+              <td>{row.you}</td>
+              <td>{row.them}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 /** Left and right step through the game, Home and End go to its ends, wherever the focus is. */
@@ -250,117 +360,7 @@ export function Player(props: {
   );
 }
 
-function Moments(props: {
-  readonly review: GameReview;
-  readonly moment: ReviewMoment | null;
-  readonly verdict: string | null;
-  readonly best: number | null;
-  readonly onShowBest: (moment: ReviewMoment) => void;
-  readonly onSelect: (moment: ReviewMoment) => void;
-}) {
-  const { moments } = props.review;
-  const now = props.moment;
-  return (
-    <div className="moments">
-      <div className="between">
-        <h3>Key moments</h3>
-        <span className="small legend">
-          <i className="dot-mine" /> Yours <i className="dot-theirs" /> Theirs
-        </span>
-      </div>
-      <div>
-        <div className="moment-chips">
-          {moments.map((moment) => (
-            <button
-              key={moment.ply}
-              type="button"
-              className={`chip${moment.ply === now?.ply ? ' chip-on' : ''}`}
-              aria-current={moment.ply === now?.ply ? 'step' : undefined}
-              aria-label={`${moment.move}, ${moment.label}, ${moment.by === 'you' ? 'your move' : 'their move'}`}
-              onClick={() => props.onSelect(moment)}
-            >
-              <i className={moment.by === 'you' ? 'dot-mine' : 'dot-theirs'} />
-              {moment.move}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="moment-text">
-        {now ? (
-          <>
-            <h4>{momentPlace(now)}</h4>
-            <p>
-              {momentText(now, props.review.moves[now.ply - 2]?.eval_cp ?? null)} {now.pattern ? <span className="muted">{now.pattern}.</span> : null}
-            </p>
-            <div className="moment-row">
-              {now.best_move === null ? null : props.best === now.ply ? (
-                <p className="best-line grow">
-                  <Glyph name="star" size={14} fill />
-                  <b>{plyName(now.ply, now.best_move)}</b>
-                </p>
-              ) : (
-                <Btn look="link" icon="eye" onClick={() => props.onShowBest(now)}>
-                  Show the best move
-                </Btn>
-              )}
-              {props.review.moves[now.ply - 1]?.puzzles.length ? <Practise review={props.review} ply={now.ply} /> : null}
-            </div>
-            {props.best === now.ply && lineAfter(now).length > 0 ? (
-              <p className="best-rest">
-                {lineAfter(now).map((pair, index) => (
-                  <span key={index}>{pair} </span>
-                ))}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p>{moments.length === 0 ? 'No key moments found.' : (props.verdict ?? 'Choose a moment to see what happened.')}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The puzzle made from this move, as a set of its own. */
-function Practise({ review, ply }: { readonly review: GameReview; readonly ply: number }) {
-  const practice = usePractice();
-  const [making, setMaking] = useState(false);
-  const practise = () => {
-    setMaking(true);
-    api.makeTrainingSet({ game_id: review.id, ply }).then(
-      (set) => {
-        practice.openSet(set.id, { restart: true });
-        navigate({ view: 'solve', set: set.id });
-      },
-      (error: unknown) => {
-        setMaking(false);
-        showToast(error instanceof ApiError ? error.message : 'The puzzle could not be opened.', 'error');
-      },
-    );
-  };
-  return (
-    <Btn look="link" icon="puzzles" busy={making} onClick={practise}>
-      Practise it
-    </Btn>
-  );
-}
-
-const MARK = { Inaccuracy: '?!', Mistake: '?', Blunder: '??' } as const;
-const GLYPH = { Best: 'star', Excellent: 'thumb', Good: 'check' } as const;
-
-export function LabelMark({ label }: { readonly label: ReviewMove['label'] }) {
-  return (
-    <small className={`label label-${LABEL_TONE[label]}`}>
-      <i aria-hidden>
-        {label in GLYPH ? <Glyph name={GLYPH[label as keyof typeof GLYPH]} size={12} fill={label === 'Best'} /> : MARK[label as keyof typeof MARK]}
-      </i>
-      {label}
-    </small>
-  );
-}
-
-/** `next` is the move being talked about, which has not been played yet on the board. */
-function Moves({ moves, ply, next, onSeek }: { readonly moves: readonly ReviewMove[]; readonly ply: number; readonly next: number | null; readonly onSeek: (ply: number) => void }) {
+function Moves({ moves, ply, onSeek }: { readonly moves: readonly ReviewMove[]; readonly ply: number; readonly onSeek: (ply: number) => void }) {
   const list = useRef<HTMLDivElement>(null);
   // Keep the move on the board in view: centred when it would be out of sight, left alone otherwise.
   useLayoutEffect(() => {
@@ -387,9 +387,11 @@ function Moves({ moves, ply, next, onSeek }: { readonly moves: readonly ReviewMo
             if (!move) return <span key={half} />;
             const on = move.ply === ply;
             return (
-              <button key={half} type="button" className={move.ply === next ? 'move-next' : ''} aria-current={on ? 'step' : undefined} onClick={() => onSeek(move.ply)}>
+              <button key={half} type="button" aria-label={`${plyName(move.ply, move.san)}, ${gradeOf(move)}`} aria-current={on ? 'step' : undefined} onClick={() => onSeek(move.ply)}>
+                <span className={`grade grade-${gradeOf(move)}${move.stop ? '' : ' grade-quiet'}`}>
+                  <GradeMark grade={gradeOf(move)} />
+                </span>
                 <b>{move.san}</b>
-                <LabelMark label={move.label} />
               </button>
             );
           })}
@@ -399,11 +401,23 @@ function Moves({ moves, ply, next, onSeek }: { readonly moves: readonly ReviewMo
   );
 }
 
-function Actions({ review, ply, fen, onSeek }: { readonly review: GameReview; readonly ply: number; readonly fen: string; readonly onSeek: (ply: number) => void }) {
+function Actions(props: {
+  readonly review: GameReview;
+  readonly ply: number;
+  readonly fen: string;
+  readonly playing: Playing['kind'] | null;
+  readonly onPlay: (kind: Playing['kind']) => void;
+  readonly onSeek: (ply: number) => void;
+}) {
+  const { review, ply, fen, playing } = props;
   const chat = useChat();
   const practice = usePractice();
-  const playAt = playPly(review, ply);
-  const nextMoment = nextMomentPly(review, ply);
+  const [making, setMaking] = useState(false);
+  const move = review.moves[ply - 1] ?? null;
+  const next = nextStop(review.moves, ply);
+  const slipped = move !== null && move.by === 'you' && ['Inaccuracy', 'Mistake', 'Blunder'].includes(move.label);
+  // Trying again starts before the player's own mistake; anywhere else the game goes on from the board.
+  const playAt = slipped ? move.ply : playPly(review, ply);
 
   const ask = () => {
     if (chat.draft.trim()) {
@@ -412,28 +426,65 @@ function Actions({ review, ply, fen, onSeek }: { readonly review: GameReview; re
     }
     practice.openPosition(fen, review.color);
     chat.setDraft(
-      ply === 0
-        ? `What should I look for at the start of my game against ${review.opponent}?`
-        : `In my game against ${review.opponent}, what should I look for after ${positionName(review, ply)}?`,
+      move === null
+        ? `What should I learn from my game against ${review.opponent}?`
+        : slipped
+          ? `In my game against ${review.opponent}, why was ${positionName(review, ply)} ${move.label === 'Inaccuracy' ? 'an' : 'a'} ${move.label.toLowerCase()}?`
+          : `In my game against ${review.opponent}, what should I look for after ${positionName(review, ply)}?`,
     );
     navigate({ view: 'coach' });
     focusComposer();
   };
+  const retry = () => {
+    if (slipped && move.puzzles.length > 0) {
+      setMaking(true);
+      api.makeTrainingSet({ game_id: review.id, ply }).then(
+        (set) => {
+          practice.openSet(set.id, { restart: true });
+          navigate({ view: 'solve', set: set.id });
+        },
+        (error: unknown) => {
+          setMaking(false);
+          showToast(error instanceof ApiError ? error.message : 'The puzzle could not be opened.', 'error');
+        },
+      );
+    } else if (playAt !== null) navigate({ view: 'play', game: review.id, ply: playAt });
+  };
 
   return (
-    <div className="dock-foot">
-      <Btn look="primary" icon="coach" className="full" onClick={ask}>
-        Ask the coach about this
-      </Btn>
-      <Btn disabled={playAt === null} onClick={() => playAt !== null && navigate({ view: 'play', game: review.id, ply: playAt })}>
-        Play from here
-      </Btn>
-      <Btn iconEnd="next" disabled={nextMoment === null} onClick={() => nextMoment !== null && onSeek(nextMoment)}>
-        Next key moment
+    <div className="dock-foot review-foot">
+      <Tool icon="eye" label="Show" on={playing === 'show'} disabled={!move || move.reply_line.length === 0} hint="Play out what comes next" onClick={() => props.onPlay('show')} />
+      <Tool icon="star" label="Best" on={playing === 'best'} disabled={!move || move.best_line.length === 0} hint="Show Stockfish’s move" onClick={() => props.onPlay('best')} />
+      <Tool
+        icon={slipped ? 'undo' : 'play'}
+        label={slipped ? 'Retry' : 'Play on'}
+        disabled={making || playAt === null}
+        hint={slipped ? 'Try this move again' : 'Play on against Stockfish'}
+        onClick={retry}
+      />
+      <Tool icon="coach" label="Ask" hint="Ask the coach about this" onClick={ask} />
+      <Btn look="primary" className="big-next" onClick={() => (next === null ? navigate({ view: 'games' }) : props.onSeek(next))}>
+        {ply === 0 ? 'Start review' : next === null ? 'All games' : 'Next'}
       </Btn>
       <span className="sr-only">
         <Turn fen={fen} />
       </span>
     </div>
+  );
+}
+
+function Tool(props: {
+  readonly icon: GlyphName;
+  readonly label: string;
+  readonly hint: string;
+  readonly on?: boolean;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button type="button" className={`tool${props.on ? ' tool-on' : ''}`} disabled={props.disabled} aria-pressed={props.on} title={props.hint} onClick={props.onClick}>
+      <Glyph name={props.icon} size={21} />
+      {props.label}
+    </button>
   );
 }
