@@ -89,6 +89,8 @@ export type PracticeAction =
   | { readonly type: 'autoplay_step' }
   | { readonly type: 'stop_autoplay' }
   | { readonly type: 'clear'; readonly id: string }
+  /** Puts any position on the free board, for example one from a game review. */
+  | { readonly type: 'free_position'; readonly fen: string; readonly orientation: Color; readonly id: string }
   | { readonly type: 'board_event'; readonly event: BoardEvent; readonly id: string }
   | {
       readonly type: 'open_set';
@@ -400,6 +402,11 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'clear':
       return freeBoard(action.id, state.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);
+
+    case 'free_position': {
+      const cleared = freeBoard(action.id, action.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);
+      return { ...cleared, start: action.fen };
+    }
 
     case 'board_event':
       return fromEvent(state, action.event, action.id);

@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { ChatProvider } from '@/features/chat/ChatProvider';
+import { DesktopApp, useIsDesktop } from '@/features/desktop/DesktopApp';
 import { PracticeProvider } from '@/features/practice/PracticeProvider';
 import { WorkspaceProvider } from '@/features/workspace/WorkspaceProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -18,7 +19,7 @@ export default function RootLayout() {
           <ChatProvider>
             <PracticeProvider>
               <WorkspaceProvider>
-                <ThemedStack />
+                <Screens />
               </WorkspaceProvider>
             </PracticeProvider>
           </ChatProvider>
@@ -26,6 +27,11 @@ export default function RootLayout() {
       </KeyboardProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** A wide browser window gets the desktop workspace; everything else keeps the phone's screens. */
+function Screens() {
+  return useIsDesktop() ? <DesktopApp /> : <ThemedStack />;
 }
 
 function ThemedStack() {

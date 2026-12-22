@@ -51,6 +51,10 @@ export default function WorkspaceScreen() {
         openSet(set.id, { restart });
         select('practice');
       },
+      openSetById: (setId) => {
+        openSet(setId);
+        select('practice');
+      },
     }),
     [openEvent, openSet, select],
   );

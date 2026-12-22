@@ -121,6 +121,7 @@ export interface Health {
 export interface Profile {
   readonly player: {
     readonly username: string;
+    readonly name: string;
     readonly rapid_rating: number;
     readonly analysed_games: number;
     readonly analysed_from: IsoTimestamp;
@@ -216,6 +217,7 @@ export type ChatEvent =
       readonly data: { readonly id: string; readonly ok: boolean; readonly summary: string };
     }
   | { readonly event: 'puzzle_set'; readonly data: { readonly set: PuzzleSetSummary } }
+  | { readonly event: 'lesson'; readonly data: { readonly lesson: LessonSummary } }
   | { readonly event: 'board'; readonly data: BoardEvent }
   | {
       readonly event: 'error';
@@ -239,4 +241,272 @@ export interface AttemptRequest {
 
 export interface OkResponse {
   readonly ok: true;
+}
+
+// ---------- games, reviews and progress (the desktop screens) ----------
+
+export type GameOutcome = 'won' | 'lost' | 'drew';
+export type TimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily';
+/** Chess.com's bands of expected points lost. */
+export type MoveLabel = 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake' | 'Blunder';
+
+export interface GameSummary {
+  readonly id: string;
+  readonly url: string;
+  readonly ended_at: IsoTimestamp;
+  readonly time_class: TimeClass;
+  readonly time_control: string;
+  readonly color: Color;
+  readonly outcome: GameOutcome;
+  readonly how: string | null;
+  readonly rating: number | null;
+  readonly opponent: string;
+  readonly opponent_rating: number | null;
+  readonly opening: string | null;
+  readonly analysed: boolean;
+  readonly story: string | null;
+  readonly verdict: string | null;
+  readonly accuracy: number | null;
+  readonly opponent_accuracy: number | null;
+  readonly mistakes: number | null;
+  readonly blunders: number | null;
+  readonly patterns: readonly string[];
+}
+
+export interface GamesPage {
+  readonly games: readonly GameSummary[];
+  readonly total: number;
+  readonly player: string;
+  readonly newest_game: IsoTimestamp | null;
+  /** Rapid games newer than the newest analysed one. */
+  readonly waiting: number;
+  readonly fetched_at: IsoTimestamp | null;
+}
+
+export interface GameReport {
+  readonly accuracy_opening: number | null;
+  readonly accuracy_middlegame: number | null;
+  readonly accuracy_endgame: number | null;
+  readonly worst_phase: GamePhase | null;
+  readonly chances: number;
+  readonly chances_taken: number;
+  readonly best_win: number;
+  readonly worst_win: number;
+  readonly clock_move_20: number | null;
+  readonly under_a_minute_from: number | null;
+  readonly turning_ply: number | null;
+}
+
+export interface ReviewMoment {
+  readonly ply: number;
+  /** The move with its number, for example "7.Bxg8". */
+  readonly move: string;
+  readonly by: 'you' | 'opponent';
+  readonly label: MoveLabel;
+  readonly fen: string;
+  readonly their_last_move: string | null;
+  readonly win_before: number;
+  readonly win_after: number;
+  readonly best_move: string | null;
+  readonly best_line: string | null;
+  readonly clock_s: number | null;
+  readonly spent_s: number | null;
+  readonly pattern: string | null;
+  readonly contexts: readonly string[];
+}
+
+export interface ReviewMove extends Move {
+  readonly ply: number;
+  readonly fen_before: string;
+  readonly label: MoveLabel;
+  readonly by: 'you' | 'opponent';
+  /** White's evaluation after the move. */
+  readonly eval_cp: number;
+  /** The player's win chance after the move. */
+  readonly win: number;
+  readonly best: string | null;
+  readonly clock_s: number | null;
+  readonly spent_s: number | null;
+  readonly puzzles: readonly string[];
+}
+
+export interface GameReview extends GameSummary {
+  readonly report: GameReport | null;
+  readonly moments: readonly ReviewMoment[];
+  readonly moves: readonly ReviewMove[];
+  readonly depth: number | null;
+  readonly player: string;
+}
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+
+export interface Job {
+  readonly id: string;
+  readonly kind: 'refresh' | 'game';
+  readonly game_id: string | null;
+  readonly status: JobStatus;
+  readonly step: string | null;
+  readonly done: number;
+  readonly total: number;
+  readonly error: string | null;
+  readonly created_at: IsoTimestamp;
+  readonly updated_at: IsoTimestamp;
+}
+
+export type JobRequest =
+  | { readonly kind: 'refresh'; readonly days?: number }
+  | { readonly kind: 'game'; readonly game: string };
+
+export type TrainingSource = 'mix' | 'mine' | 'library';
+
+export type TrainingSetRequest =
+  | {
+      readonly count: number;
+      readonly pattern?: string;
+      readonly theme?: string;
+      readonly source: TrainingSource;
+      readonly harder?: number;
+    }
+  | { readonly game_id: string; readonly ply: number };
+
+export interface TrainingPattern {
+  readonly pattern: string;
+  readonly title: string;
+  readonly meaning: string;
+}
+
+export interface PracticeGame {
+  readonly id: string;
+  readonly game_id: string | null;
+  readonly ply: number | null;
+  readonly color: Color;
+  readonly level: number;
+  readonly start_fen: string;
+  readonly fen: string;
+  readonly moves: readonly Move[];
+  readonly line: string;
+  readonly your_turn: boolean;
+  readonly stockfish_played: string | null;
+  readonly result: string | null;
+}
+
+export type PracticeGameRequest =
+  | { readonly game_id: string; readonly ply: number; readonly level: number }
+  | { readonly fen: string; readonly color?: Color; readonly level: number };
+
+export interface PracticeComparison {
+  readonly id: string;
+  readonly result: string | null;
+  readonly moves_played: number;
+  readonly win_at_start: number;
+  readonly win_now: number;
+  readonly depth: number;
+  readonly game: {
+    readonly outcome: GameOutcome;
+    readonly opponent: string;
+    readonly win_at_same_move: number | null;
+  } | null;
+}
+
+export interface ProgressMistake extends TrainingPattern {
+  readonly count: number;
+  readonly games: number;
+  readonly points_lost: number;
+  readonly share_of_loss: number;
+  readonly often: readonly { readonly context: string; readonly count: number }[];
+}
+
+export interface TrendGroup {
+  readonly games: number;
+  readonly affected: number;
+}
+
+export interface CoachNote {
+  readonly id: string;
+  readonly kind: string;
+  readonly text: string;
+  readonly evidence: string | null;
+  readonly status: string;
+  readonly outcome: string | null;
+  readonly created_at: IsoTimestamp;
+  readonly updated_at: IsoTimestamp;
+}
+
+export interface ProgressReport {
+  readonly analysed_games: number;
+  readonly games_needed: number;
+  readonly through: IsoTimestamp | null;
+  readonly note: string | null;
+  readonly mistakes: readonly ProgressMistake[];
+  readonly stories: readonly { readonly story: string; readonly title: string; readonly games: number }[];
+  readonly trend: {
+    readonly pattern: string;
+    readonly title: string;
+    readonly games_needed: number;
+    readonly analysed: number;
+    readonly recent: TrendGroup | null;
+    readonly previous: TrendGroup | null;
+  } | null;
+  readonly clock: { readonly seconds: number; readonly move: number; readonly eligible: number; readonly met: number };
+  readonly goals: readonly CoachNote[];
+  readonly checks: readonly CoachNote[];
+}
+
+// ---------- opening lessons ----------
+
+export interface LessonMove extends Move {
+  readonly by: 'you' | 'opponent';
+  readonly note: string | null;
+  readonly win: number;
+  readonly popularity: number | null;
+  readonly games: number;
+  readonly source: 'book' | 'games' | 'engine';
+}
+
+export interface LessonLine {
+  readonly id: string;
+  readonly name: string;
+  readonly moves: readonly LessonMove[];
+  readonly drills: number;
+  readonly last_mistakes: number | null;
+}
+
+export interface LessonSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly opening: { readonly name: string; readonly eco: string };
+  readonly side: Color;
+  readonly line_count: number;
+  readonly drilled_lines: number;
+  readonly puzzle_set_id: string | null;
+  readonly created_at: IsoTimestamp;
+}
+
+export interface LessonLeave {
+  readonly fen: string;
+  readonly move: Move;
+  readonly by: 'you' | 'opponent';
+  readonly lesson_moves: readonly Move[];
+  readonly games: number;
+}
+
+export interface Lesson extends LessonSummary {
+  readonly intro: string;
+  readonly lines: readonly LessonLine[];
+  readonly your_record: {
+    readonly games: number;
+    readonly wins: number;
+    readonly draws: number;
+    readonly losses: number;
+    readonly last_played: IsoTimestamp | null;
+    readonly leaves: readonly LessonLeave[];
+  } | null;
+  readonly links: readonly { readonly label: string; readonly url: string }[];
+}
+
+export interface LessonProgressRequest {
+  readonly lesson_id: string;
+  readonly line_id: string;
+  readonly mistakes: number;
+  readonly completed: true;
 }

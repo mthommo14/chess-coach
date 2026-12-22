@@ -1,0 +1,155 @@
+// How the desktop screens write scores, clocks, dates and results. Pure.
+import type { Color, GameOutcome, MoveLabel, ReviewMove } from '@/api/types';
+import { formatPerthDate, formatPerthTime } from '@/lib/time';
+
+const MATE = 10000;
+/** Nobody evaluates to 90 pawns, so anything past this is a stored mate. */
+const MATE_FROM = 9000;
+
+/** Moves until mate, signed for the side that gives it; 0 when mate is on the board; null when there is none. */
+export function mateIn(cp: number): number | null {
+  if (Math.abs(cp) < MATE_FROM) return null;
+  return (MATE - Math.abs(cp)) * Math.sign(cp);
+}
+
+/** White's score: "+0.35", "-1.20", "+M3", or who mated. */
+export function scoreText(cp: number | null | undefined): string {
+  if (cp === null || cp === undefined) return 'No evaluation';
+  const mate = mateIn(cp);
+  if (mate === null) {
+    const pawns = cp / 100;
+    return `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`;
+  }
+  if (mate === 0) return cp > 0 ? 'White mates' : 'Black mates';
+  return `${mate > 0 ? '+' : '-'}M${Math.abs(mate)}`;
+}
+
+/** The short score for the evaluation bar: one decimal, or "M3". */
+export function barText(cp: number): string {
+  const mate = mateIn(cp);
+  if (mate !== null) return mate === 0 ? '#' : `M${Math.abs(mate)}`;
+  return Math.abs(cp / 100).toFixed(1);
+}
+
+/** How much of the bar is White's, in percent. */
+export function barPercent(cp: number): number {
+  if (mateIn(cp) !== null) return cp > 0 ? 100 : 0;
+  return Math.min(94, Math.max(6, 50 + (5 * cp) / 100));
+}
+
+/** Where a score sits on the graph, 0 at the top and 1 at the bottom. */
+export function graphY(cp: number): number {
+  if (mateIn(cp) !== null) return cp > 0 ? 0.04 : 0.96;
+  return 0.5 - (0.3977 * Math.max(-1000, Math.min(1000, cp))) / 1000;
+}
+
+/** "10 + 0" for "600", "15 + 10" for "900+10", "3 days" for a daily game. */
+export function timeControlText(control: string | null): string {
+  if (!control) return 'Unknown time control';
+  const daily = /^1\/(\d+)$/.exec(control);
+  if (daily) {
+    const days = Math.round(Number(daily[1]) / 86400);
+    return `${days} ${days === 1 ? 'day' : 'days'} a move`;
+  }
+  const live = /^(\d+)(?:\+(\d+))?$/.exec(control);
+  if (!live) return control;
+  const base = Number(live[1]);
+  const minutes = base % 60 === 0 ? String(base / 60) : base < 60 ? `${base}s` : (base / 60).toFixed(1);
+  return `${minutes} + ${live[2] ?? 0}`;
+}
+
+/** A clock as "9:52" or "1:02:03", whole seconds. */
+export function clockText(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return '–:––';
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
+
+export function secondsText(seconds: number): string {
+  const total = Math.round(seconds);
+  return total < 60 ? `${total}s` : `${Math.floor(total / 60)}m ${String(total % 60).padStart(2, '0')}s`;
+}
+
+/** "Today, 7:38 pm", "Yesterday, 6:12 pm", "21 Dec, 8:10 pm", in Perth time. */
+export function whenText(iso: string, now: Date = new Date()): string {
+  const day = formatPerthDate(iso);
+  if (!day) return '';
+  const time = formatPerthTime(iso);
+  const today = formatPerthDate(now.toISOString());
+  const yesterday = formatPerthDate(new Date(now.getTime() - 86_400_000).toISOString());
+  if (day === today) return `Today, ${time}`;
+  if (day === yesterday) return `Yesterday, ${time}`;
+  const thisYear = today.slice(-4);
+  return `${day.endsWith(thisYear) ? day.slice(0, -5) : day}, ${time}`;
+}
+
+export const OUTCOME: Record<GameOutcome, string> = { won: 'Win', lost: 'Loss', drew: 'Draw' };
+
+const HOW: Record<string, string> = {
+  resigned: 'by resignation',
+  checkmated: 'by checkmate',
+  timeout: 'on time',
+  abandoned: 'by abandonment',
+  repetition: 'by repetition',
+  stalemate: 'by stalemate',
+  insufficient: 'no mating material',
+  '50move': 'by the 50-move rule',
+  agreed: 'by agreement',
+  timevsinsufficient: 'on time, no mating material',
+};
+
+export function howText(how: string | null): string {
+  return how ? (HOW[how] ?? how) : '';
+}
+
+/** The game's score as printed in notation. */
+export function resultText(outcome: GameOutcome, color: Color): string {
+  if (outcome === 'drew') return '½-½';
+  return (outcome === 'won') === (color === 'white') ? '1-0' : '0-1';
+}
+
+/** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1. */
+export function plyName(ply: number, san: string): string {
+  return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}${san}`;
+}
+
+/** The verdict's headline and the sentence that backs it up. */
+export function splitVerdict(verdict: string): { readonly head: string; readonly rest: string } {
+  // Move numbers have dots too, so the break is a full stop followed by a space and a capital.
+  const at = verdict.search(/\. [A-Z]/);
+  if (at === -1) return { head: verdict.replace(/\.$/, ''), rest: '' };
+  return { head: verdict.slice(0, at), rest: verdict.slice(at + 2) };
+}
+
+export const LABEL_TONE: Record<MoveLabel, 'good' | 'muted' | 'warn' | 'bad'> = {
+  Best: 'good',
+  Excellent: 'good',
+  Good: 'muted',
+  Inaccuracy: 'warn',
+  Mistake: 'bad',
+  Blunder: 'bad',
+};
+
+/** What each side's clock showed after `ply` half-moves. */
+export function clocksAt(moves: readonly ReviewMove[], ply: number, base: number | null) {
+  const last = (parity: number) => {
+    for (let at = Math.min(ply, moves.length); at > 0; at -= 1) {
+      if (at % 2 === parity) return moves[at - 1]!.clock_s;
+    }
+    return base;
+  };
+  return { white: last(1), black: last(0) };
+}
+
+/** The clock each side started with, or null when the time control does not say. */
+export function baseSeconds(control: string | null): number | null {
+  const live = /^(\d+)(?:\+\d+)?$/.exec(control ?? '');
+  return live ? Number(live[1]) : null;
+}
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count.toLocaleString('en')} ${count === 1 ? one : many}`;
+}

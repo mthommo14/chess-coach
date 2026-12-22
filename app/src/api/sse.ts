@@ -95,6 +95,7 @@ const CHAT_EVENT_NAMES: ReadonlySet<ChatEventName> = new Set<ChatEventName>([
   'tool_start',
   'tool_end',
   'puzzle_set',
+  'lesson',
   'board',
   'error',
   'done',

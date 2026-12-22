@@ -11,7 +11,8 @@ export interface Theme {
 const LIGHT: Theme = { scheme: 'light', colors: lightColors };
 const DARK: Theme = { scheme: 'dark', colors: darkColors };
 
-const ThemeContext = createContext<Theme>(LIGHT);
+/** Lets one part of the app, such as the desktop workspace, use its own palette. */
+export const ThemeContext = createContext<Theme>(LIGHT);
 
 /** Follows the system light or dark setting. */
 export function ThemeProvider({ children }: { readonly children: ReactNode }) {

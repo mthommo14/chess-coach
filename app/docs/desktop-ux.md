@@ -85,7 +85,7 @@ The board, clocks and bar never shrink to fit an answer or a long move list.
 | --- | ---: | --- | --- | ---: | ---: | --- |
 | 1280 × 720 | 184 | 204, 620 | 250, 76, 560 | 70 | 218 | 844, 20, 416 × 680 |
 | 1440 × 900 | 200 | 224, 720 | 256, 102, 688 | 86 | 224 | 968, 24, 448 × 852 |
-| 1920 × 1080 | 224 | 272, 1016 | 348, 88, 896 | 112 | 316 | 1288, 32, 552 × 1016 |
+| 1920 × 1080 | 224 | 272, 1016 | 348, 88, 896 | 112 | 316 | 1320, 32, 552 × 1016 |
 
 Use those bounds for Coach, Review, Solve, Play and Appearance at 100% board size.
 Rail rows are 44 high with 5 between, 12 side inset, a 90-high wordmark area and 20 icons.

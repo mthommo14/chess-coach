@@ -1,0 +1,96 @@
+// Background work (fetching games, analysing one) followed from any screen and picked up again after a reload.
+import { useSyncExternalStore } from 'react';
+
+import { api, ApiError } from '@/api/client';
+import type { Job, JobRequest } from '@/api/types';
+
+import { invalidate } from './resource';
+import { showToast } from './toast';
+
+const POLL_MS = 1500;
+const SLOW_POLL_MS = 6000;
+
+/** Jobs still going, and failed ones until they are started again. */
+let jobs: readonly Job[] = [];
+let timer: ReturnType<typeof setTimeout> | null = null;
+let misses = 0;
+const names = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function set(next: readonly Job[]) {
+  jobs = next;
+  for (const listener of listeners) listener();
+}
+
+const going = (job: Job) => job.status === 'queued' || job.status === 'running';
+const sameWork = (a: Job, b: Job) => a.kind === b.kind && a.game_id === b.game_id;
+
+function put(job: Job) {
+  set([...jobs.filter((other) => other.id !== job.id && !sameWork(other, job)), job]);
+}
+
+function finished(job: Job) {
+  set(jobs.filter((other) => other.id !== job.id));
+  for (const prefix of ['games', 'progress', 'patterns']) invalidate(prefix);
+  if (job.game_id) invalidate(`game:${job.game_id}`);
+  if (job.kind === 'refresh') showToast('Your games are up to date');
+  else showToast(names.has(job.id) ? `Analysis ready · ${names.get(job.id)}` : 'Analysis ready');
+}
+
+async function poll() {
+  timer = null;
+  const active = jobs.filter(going);
+  if (active.length === 0) return;
+  const results = await Promise.allSettled(active.map((job) => api.job(job.id)));
+  let failed = false;
+  for (const result of results) {
+    if (result.status === 'rejected') failed = true;
+    else if (result.value.status === 'done') finished(result.value);
+    else put(result.value);
+  }
+  misses = failed ? misses + 1 : 0;
+  schedule();
+}
+
+function schedule() {
+  if (timer || !jobs.some(going)) return;
+  timer = setTimeout(() => void poll(), misses > 2 ? SLOW_POLL_MS : POLL_MS);
+}
+
+/** Picks up work that was already going, for example after a reload. */
+export function resumeJobs() {
+  api.jobs().then(
+    (found) => {
+      for (const job of found) put(job);
+      schedule();
+    },
+    () => undefined,
+  );
+}
+
+/** Starts a job. `name` is what its toast calls it. */
+export function startJob(request: JobRequest, name?: string) {
+  return api.startJob(request).then(
+    (job) => {
+      if (name) names.set(job.id, name);
+      put(job);
+      schedule();
+    },
+    (error: unknown) => {
+      showToast(error instanceof ApiError ? error.message : 'That could not be started.', 'error');
+    },
+  );
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useJobs(): readonly Job[] {
+  return useSyncExternalStore(subscribe, () => jobs, () => jobs);
+}
+
+export const isGoing = going;

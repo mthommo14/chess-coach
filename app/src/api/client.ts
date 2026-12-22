@@ -11,11 +11,25 @@ import type {
   ChatRequest,
   ErrorBody,
   ErrorCode,
+  GameOutcome,
+  GameReview,
+  GamesPage,
   Health,
+  Job,
+  JobRequest,
+  Lesson,
+  LessonProgressRequest,
+  LessonSummary,
   OkResponse,
+  PracticeComparison,
+  PracticeGame,
+  PracticeGameRequest,
   Profile,
+  ProgressReport,
   PuzzleSet,
   PuzzleSetSummary,
+  TrainingPattern,
+  TrainingSetRequest,
 } from './types';
 
 /** A failed API call, carrying the contract's error code and a message safe to show. */
@@ -135,6 +149,32 @@ export const api = {
       method: 'POST',
       body: {},
     }),
+  games: (query: { readonly outcome?: GameOutcome; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
+    requestJson<GamesPage>(
+      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}`,
+      { signal },
+    ),
+  game: (id: string, signal?: AbortSignal) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`, { signal }),
+  jobs: async (signal?: AbortSignal) => (await requestJson<{ jobs: Job[] }>('/jobs', { signal })).jobs,
+  job: (id: string, signal?: AbortSignal) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }),
+  startJob: (job: JobRequest) => requestJson<Job>('/jobs', { method: 'POST', body: job }),
+  progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
+  trainingPatterns: async (signal?: AbortSignal) =>
+    (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,
+  makeTrainingSet: (request: TrainingSetRequest) =>
+    requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
+  startPracticeGame: (request: PracticeGameRequest) =>
+    requestJson<PracticeGame>('/practice-games', { method: 'POST', body: request }),
+  practiceMove: (id: string, move: string) =>
+    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/moves`, { method: 'POST', body: { move } }),
+  practiceTakeBack: (id: string) =>
+    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/take-back`, { method: 'POST', body: {} }),
+  practiceComparison: (id: string, signal?: AbortSignal) =>
+    requestJson<PracticeComparison>(`/practice-games/${encodeURIComponent(id)}/comparison`, { signal }),
+  lessons: async (signal?: AbortSignal) => (await requestJson<{ lessons: LessonSummary[] }>('/lessons', { signal })).lessons,
+  lesson: (id: string, signal?: AbortSignal) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`, { signal }),
+  postLessonProgress: (body: LessonProgressRequest) =>
+    requestJson<OkResponse>('/lesson-progress', { method: 'POST', body }),
 };
 
 /**

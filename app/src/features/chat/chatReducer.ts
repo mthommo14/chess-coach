@@ -1,7 +1,7 @@
 // The chat transcript and turn state, driven by the API's server-sent events.
 // Pure, so it is unit tested without any UI.
 
-import type { BoardEvent, BoardState, ChatEvent, ErrorCode, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, BoardState, ChatEvent, ErrorCode, LessonSummary, PuzzleSetSummary } from '@/api/types';
 
 export type ToolStatus = 'running' | 'ok' | 'failed' | 'stopped';
 
@@ -17,6 +17,7 @@ export type AssistantPart =
       readonly summary: string | null;
     }
   | { readonly kind: 'puzzle_set'; readonly id: string; readonly set: PuzzleSetSummary }
+  | { readonly kind: 'lesson'; readonly id: string; readonly lesson: LessonSummary }
   | { readonly kind: 'board'; readonly id: string; readonly event: BoardEvent };
 
 /** His answer to a move the coach asked him to find, played on the board instead of typed. */
@@ -324,6 +325,15 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
         items: updateAssistant(state, (item) => ({
           ...item,
           parts: [...item.parts, { kind: 'puzzle_set', id: partId, set: event.data.set }],
+        })),
+      };
+
+    case 'lesson':
+      return {
+        ...state,
+        items: updateAssistant(state, (item) => ({
+          ...item,
+          parts: [...item.parts, { kind: 'lesson', id: partId, lesson: event.data.lesson }],
         })),
       };
 

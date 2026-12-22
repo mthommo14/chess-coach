@@ -1,0 +1,97 @@
+// Data for the desktop screens: fetched once, shared by every screen, and kept on show while a fresh copy loads.
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { ApiError } from '@/api/client';
+
+export interface Resource<T> {
+  readonly data: T | null;
+  readonly error: string | null;
+  /** The thing asked for does not exist, so trying again cannot help. */
+  readonly missing: boolean;
+  readonly loading: boolean;
+}
+
+interface Entry {
+  value: Resource<unknown>;
+  load: () => Promise<unknown>;
+  stale: boolean;
+  /** Counts loads, so an answer that was overtaken is dropped. */
+  run: number;
+  readonly listeners: Set<() => void>;
+}
+
+const EMPTY: Resource<never> = { data: null, error: null, missing: false, loading: true };
+const entries = new Map<string, Entry>();
+
+function publish(entry: Entry, value: Resource<unknown>) {
+  entry.value = value;
+  for (const listener of entry.listeners) listener();
+}
+
+function fetchEntry(entry: Entry) {
+  const run = ++entry.run;
+  entry.stale = false;
+  if (!entry.value.loading) publish(entry, { ...entry.value, loading: true });
+  entry.load().then(
+    (data) => {
+      if (run === entry.run) publish(entry, { data, error: null, missing: false, loading: false });
+    },
+    (error: unknown) => {
+      if (run !== entry.run) return;
+      publish(entry, {
+        ...entry.value,
+        error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.',
+        missing: error instanceof ApiError && error.code === 'not_found',
+        loading: false,
+      });
+    },
+  );
+}
+
+function ensure(key: string, load: () => Promise<unknown>): Entry {
+  let entry = entries.get(key);
+  if (!entry) {
+    entry = { value: EMPTY, load, stale: true, run: 0, listeners: new Set() };
+    entries.set(key, entry);
+  }
+  return entry;
+}
+
+/** Marks everything whose key starts with `prefix` as out of date, and refetches what is on screen. */
+export function invalidate(prefix: string) {
+  for (const [key, entry] of entries) {
+    if (!key.startsWith(prefix)) continue;
+    entry.stale = true;
+    if (entry.listeners.size > 0) fetchEntry(entry);
+  }
+}
+
+export function reload(key: string) {
+  const entry = entries.get(key);
+  if (entry) fetchEntry(entry);
+}
+
+/** The data behind `key`, loading it when it is missing or out of date. A null key loads nothing. */
+export function useResource<T>(key: string | null, load: () => Promise<T>): Resource<T> {
+  const value = useSyncExternalStore(
+    (listener) => {
+      if (key === null) return () => undefined;
+      const entry = ensure(key, load);
+      entry.listeners.add(listener);
+      return () => {
+        entry.listeners.delete(listener);
+      };
+    },
+    () => (key === null ? EMPTY : (entries.get(key)?.value ?? EMPTY)),
+    () => EMPTY,
+  );
+  useEffect(() => {
+    if (key === null) return;
+    const entry = ensure(key, load);
+    entry.load = load;
+    if (entry.stale) fetchEntry(entry);
+    // The key names everything `load` depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return value as Resource<T>;
+}

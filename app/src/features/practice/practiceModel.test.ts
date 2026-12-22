@@ -294,3 +294,16 @@ describe('a puzzle set on the board', () => {
     expect(state.orientation).toBe(SAFE.orientation);
   });
 });
+
+test('a position from a review starts the free board there and keeps an open set to go back to', () => {
+  let state = practiceReducer(INITIAL_PRACTICE, {
+    type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'a1', now: 0,
+  });
+  state = practiceReducer(state, { type: 'free_position', fen: AFTER_E4, orientation: 'black', id: 'f1' });
+  expect(state.activity).toEqual({ kind: 'free', id: 'f1' });
+  expect(shownFen(state)).toBe(AFTER_E4);
+  expect(state.orientation).toBe('black');
+  expect(state.moves).toEqual([]);
+  expect(state.suspended?.set.id).toBe('set_1');
+  expect(boardForCoach(state)).toMatchObject({ mode: 'free', event_id: null, start_fen: AFTER_E4, fen: AFTER_E4, moves: [] });
+});

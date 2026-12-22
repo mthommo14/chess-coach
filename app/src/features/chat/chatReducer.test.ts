@@ -123,6 +123,21 @@ describe('chatReducer', () => {
     expect(state.items[0]).toEqual(expect.objectContaining({ kind: 'user', board }));
   });
 
+  it('keeps a lesson card where it arrived', () => {
+    const lesson = {
+      id: 'lesson_1',
+      title: 'Vienna Gambit for White',
+      opening: { name: 'Vienna Game: Vienna Gambit', eco: 'C29' },
+      side: 'white' as const,
+      line_count: 4,
+      drilled_lines: 0,
+      puzzle_set_id: null,
+      created_at: NOW,
+    };
+    const state = run(start(), [event({ event: 'lesson', data: { lesson } }), event({ event: 'done', data: {} })]);
+    expect(assistant(state).parts).toEqual([expect.objectContaining({ kind: 'lesson', lesson })]);
+  });
+
   it('keeps a puzzle set card between text parts, in arrival order', () => {
     const state = run(start(), [
       event({ event: 'text_delta', data: { text: 'Here you go.' } }),

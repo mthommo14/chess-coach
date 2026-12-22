@@ -1,0 +1,80 @@
+// The live Practice board on the desktop: the same state, rules and timers as the phone's Practice pane.
+import { useState } from 'react';
+
+import { usePractice } from '@/features/practice/PracticeProvider';
+import { canMove, canReset, findSolved, replayBoard, showsEventMarks, shownFen, shownLastMove } from '@/features/practice/practiceModel';
+import { formatLine } from '@/features/puzzle/moveText';
+import { puzzleReducer } from '@/features/puzzle/puzzleMachine';
+import type { Feedback } from '@/features/puzzle/PuzzleParts';
+
+import { DeskBoard } from './DeskBoard';
+import { IconBtn, useDesk } from './ui';
+
+/** What the board says about the last try, which belongs to one puzzle. */
+export function usePuzzleFeedback() {
+  const { state } = usePractice();
+  const id = state.activity.id;
+  const [feedback, setFeedback] = useState<{ readonly id: string; readonly value: Feedback }>({ id, value: null });
+  return {
+    feedback: feedback.id === id ? feedback.value : null,
+    setFeedback: (value: Feedback) => setFeedback({ id, value }),
+  };
+}
+
+export function PracticeBoard({ setFeedback }: { readonly setFeedback: (value: Feedback) => void }) {
+  const practice = usePractice();
+  const { board } = useDesk();
+  const { state } = practice;
+  const { activity } = state;
+  const session = activity.kind === 'puzzle' ? activity.session : null;
+  const puzzle = session?.puzzle ?? null;
+  const replay = session ? replayBoard(session) : null;
+  const marks = showsEventMarks(state) && 'event' in activity ? activity.event : null;
+
+  const onMove = (uci: string) => {
+    if (puzzle?.phase === 'solving') {
+      const next = puzzleReducer(puzzle, { type: 'move', uci, now: Date.now() });
+      if (next.wrongCount > puzzle.wrongCount) setFeedback({ kind: 'wrong', key: next.wrongCount });
+      else setFeedback(next.phase === 'replying' ? { kind: 'correct', key: next.ply } : null);
+    }
+    practice.move(uci);
+  };
+
+  return (
+    <DeskBoard
+      fen={replay?.fen ?? shownFen(state)}
+      orientation={state.orientation}
+      size={board}
+      lastMove={replay ? replay.lastMove : shownLastMove(state)}
+      interactive={!replay && canMove(state)}
+      onMove={onMove}
+      hintSquare={puzzle && state.cursor === state.moves.length ? puzzle.hintSquare : null}
+      arrows={marks?.arrows}
+      highlights={marks?.highlights}
+      shakeKey={(puzzle?.wrongCount ?? 0) + (activity.kind === 'find_move' && !findSolved(state) ? activity.tries.length : 0)}
+    />
+  );
+}
+
+/** Reset, back, forward and flip. */
+export function PracticeControls() {
+  const { state, dispatch } = usePractice();
+  const replaying = state.activity.kind === 'puzzle' && state.activity.session.replay !== null;
+  return (
+    <div className="controls">
+      <IconBtn icon="reset" label="Reset the board" disabled={replaying || !canReset(state)} onClick={() => dispatch({ type: 'reset' })} />
+      <IconBtn icon="left" label="Back one move" disabled={replaying || state.cursor === 0} onClick={() => dispatch({ type: 'step', delta: -1 })} />
+      <IconBtn icon="right" label="Forward one move" disabled={replaying || state.cursor >= state.moves.length} onClick={() => dispatch({ type: 'step', delta: 1 })} />
+      <IconBtn icon="flip" label="Flip the board" onClick={() => dispatch({ type: 'flip' })} />
+    </div>
+  );
+}
+
+/** The move on screen, for the line under the board. */
+export function shownMoveName(state: ReturnType<typeof usePractice>['state']): string | null {
+  if (state.moves.length === 0) return null;
+  if (state.cursor === 0) return 'Start';
+  const move = state.moves[state.cursor - 1]!;
+  const before = state.cursor === 1 ? state.start : state.moves[state.cursor - 2]!.fen;
+  return formatLine(before, [move]);
+}

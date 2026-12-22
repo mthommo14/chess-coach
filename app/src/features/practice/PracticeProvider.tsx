@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import type { BoardEvent } from '@/api/types';
+import type { BoardEvent, Color } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { formatLine } from '@/features/puzzle/moveText';
@@ -46,6 +46,8 @@ interface PracticeContextValue {
   readonly puzzle: (action: PuzzleAction) => void;
   readonly openSet: (setId: string, options?: { readonly restart?: boolean }) => void;
   readonly openEvent: (event: BoardEvent) => void;
+  /** Starts the free board from a position, keeping a puzzle set that was open to go back to. */
+  readonly openPosition: (fen: string, orientation: Color) => void;
   readonly nextPuzzle: () => void;
   readonly playAgain: () => void;
   readonly resumeSet: () => void;
@@ -180,6 +182,10 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
       openEvent: (event) => {
         setSetLoad(null);
         dispatch({ type: 'board_event', event, id: localId('act') });
+      },
+      openPosition: (fen, orientation) => {
+        setSetLoad(null);
+        dispatch({ type: 'free_position', fen, orientation, id: localId('act') });
       },
       nextPuzzle: () => dispatch({ type: 'next_puzzle', id: localId('act'), now: Date.now() }),
       playAgain: () => dispatch({ type: 'play_again', id: localId('act'), now: Date.now() }),

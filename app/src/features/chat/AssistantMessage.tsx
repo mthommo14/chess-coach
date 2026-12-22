@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import type { BoardEvent, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import { BoardSnapshot } from '@/features/practice/BoardSnapshot';
 import { haptics } from '@/lib/haptics';
 import { formatPerthTime } from '@/lib/time';
@@ -14,7 +14,7 @@ import { Icon } from '@/ui/Icon';
 
 import type { AssistantItem } from './chatReducer';
 import { Markdown } from './Markdown';
-import { PuzzleSetCard } from './PuzzleSetCard';
+import { LessonCard, PuzzleSetCard } from './PuzzleSetCard';
 import { ThinkingRow } from './ThinkingRow';
 import { groupReplyParts } from './toolGroups';
 import { ToolGroup } from './ToolRow';
@@ -23,6 +23,9 @@ import { ToolGroup } from './ToolRow';
 export interface ReplyActions {
   readonly openBoardEvent: (event: BoardEvent) => void;
   readonly openSet: (set: PuzzleSetSummary, restart: boolean) => void;
+  readonly openSetById: (setId: string) => void;
+  /** Left out where there is no lesson screen. */
+  readonly openLesson?: (lesson: LessonSummary) => void;
 }
 
 export function AssistantMessage(props: { readonly item: AssistantItem; readonly fresh: boolean; readonly actions: ReplyActions }) {
@@ -50,6 +53,8 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
               <ToolGroup parts={block.parts} fresh={streaming} />
             ) : block.kind === 'board' ? (
               <BoardSnapshot event={block.event} fresh={streaming} onOpen={props.actions.openBoardEvent} />
+            ) : block.kind === 'lesson' ? (
+              <LessonCard lesson={block.lesson} fresh={streaming} onOpen={props.actions.openLesson} onPuzzles={props.actions.openSetById} />
             ) : (
               <PuzzleSetCard set={block.set} fresh={streaming} onOpen={props.actions.openSet} />
             )}

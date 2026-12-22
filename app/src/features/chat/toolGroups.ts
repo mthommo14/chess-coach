@@ -10,7 +10,7 @@ export type ReplyBlock =
   | { readonly kind: 'tools'; readonly id: string; readonly parts: readonly ToolPart[] }
   | Exclude<AssistantPart, { kind: 'tool' }>;
 
-/** Consecutive tool calls become one block; text, puzzle set cards and board snapshots stay as they are. */
+/** Consecutive tool calls become one block; text, cards and board snapshots stay as they are. */
 export function groupReplyParts(parts: readonly AssistantPart[]): ReplyBlock[] {
   const blocks: ReplyBlock[] = [];
   for (const part of parts) {
@@ -35,6 +35,23 @@ const DONE: Readonly<Record<string, string>> = {
   show_position: 'put a position on your board',
   show_line: 'played a line on your board',
   set_find_move: 'set you a position',
+  find_openings: 'looked in the opening book',
+  draft_opening_lesson: 'drafted the lesson',
+  create_opening_lesson: 'made the lesson',
+  list_games: 'looked at your games',
+  review_game: 'reviewed the game',
+  get_mistakes: 'looked for repeated mistakes',
+  refresh_games: 'fetched your new games',
+  analyse_game: 'analysed the game',
+  job_status: 'waited for Stockfish',
+  build_training_set: 'made a puzzle set',
+  search_knowledge: 'looked it up',
+  read_knowledge: 'read the notes',
+  get_memory: 'remembered where we were',
+  remember: 'made a note',
+  update_memory: 'updated the notes',
+  start_practice_game: 'set up a practice game',
+  play_practice_move: 'played the move',
 };
 
 /** "Read your profile, searched your games and made a puzzle set": one line for a finished run. */
