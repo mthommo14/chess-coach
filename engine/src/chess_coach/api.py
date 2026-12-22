@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, db, lessons, queries, state
+from chess_coach import __version__, db, desktop, lessons, queries, state
 
 log = logging.getLogger("chess_coach.api")
 
@@ -163,6 +163,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         state.record_drill(body.lesson_id, body.line_id, body.mistakes, body.completed)
         return {"ok": True}
 
+    api.include_router(desktop.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

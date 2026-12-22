@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import duckdb
 
 from chess_coach import catalog, db, state
-from chess_coach.config import COACHING_FOCUS, library_db, raw_dir, username
+from chess_coach.config import COACHING_FOCUS, library_db, player_name, raw_dir, username
 
 TOP_FEATURES_SHOWN = 5
 
@@ -123,6 +123,7 @@ def player() -> dict:
         ).fetchone()
     return {
         "username": username(),
+        "name": player_name(),
         "rapid_rating": rapid_rating(),
         "analysed_games": n,
         "analysed_from": iso(first),

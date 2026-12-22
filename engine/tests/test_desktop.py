@@ -1,0 +1,129 @@
+"""The desktop API: games, reviews, jobs, training sets, practice games and progress."""
+
+import polars as pl
+import pytest
+from fastapi.testclient import TestClient
+
+from chess_coach import analyse, api, classify, config, desktop, jobs, play, schemas, web
+from tests import games, world
+
+
+@pytest.fixture
+def client(built, monkeypatch):
+    """The small world plus one whole analysed game, 900001."""
+    g = games.game()
+    path = config.games_parquet()
+    pl.concat([pl.read_parquet(path), pl.DataFrame([g], schema=analyse.GAMES_SCHEMA)]).write_parquet(path)
+    path = config.moves_parquet()
+    pl.concat([pl.read_parquet(path), pl.DataFrame(games.rows(g), schema=analyse.MOVES_SCHEMA)]).write_parquet(path)
+    event = world.event(event_id="900001:7", game_id="900001", ply=7, clock_band="over_3m", spent_band="normal")
+    events = config.parquet_dir() / "events.parquet"
+    pl.concat([pl.read_parquet(events), pl.DataFrame([event], schema=schemas.EVENTS)]).write_parquet(events)
+    classify.run()
+    monkeypatch.setattr(jobs, "_spawn", lambda job_id: None)
+    monkeypatch.setattr(play, "_reply", lambda b, level: min(b.legal_moves, key=lambda m: m.uci()))
+    monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
+    with TestClient(api.create_app()) as c:
+        yield c
+
+
+def _error(resp, status: int, code: str) -> str:
+    assert resp.status_code == status, resp.text
+    assert resp.json()["error"]["code"] == code
+    return resp.json()["error"]["message"]
+
+
+def test_the_games_list(client):
+    out = client.get("/api/games").json()
+    assert out["total"] == 3 and out["player"] == "Alex" and out["games"][0]["id"] == "900001"
+    first = out["games"][0]
+    assert first["analysed"] and first["outcome"] == "lost" and first["verdict"]
+    assert [g["id"] for g in client.get("/api/games?outcome=lost").json()["games"]] == ["900001"]
+    assert client.get("/api/games?time_class=blitz").json()["total"] == 0
+    _error(client.get("/api/games?limit=0"), 400, "bad_request")
+    _error(client.get("/api/games?outcome=resigned"), 400, "bad_request")
+
+
+def test_a_review_has_every_move_and_its_puzzles(client):
+    out = client.get("/api/games/900001").json()
+    assert len(out["moves"]) == 14 and out["moves"][6]["san"] == "Nxe5"
+    assert out["moves"][6]["puzzles"] == [] and out["moments"]
+    waiting = client.get("/api/games/2").json()
+    assert not waiting["analysed"] and waiting["moves"] == []
+    _error(client.get("/api/games/77"), 404, "not_found")
+
+
+def test_jobs_start_once_and_report(client):
+    first = client.post("/api/jobs", json={"kind": "refresh"}).json()
+    assert first["status"] == "queued" and "result" not in first
+    assert client.post("/api/jobs", json={"kind": "refresh"}).json()["id"] == first["id"]
+    one = client.post("/api/jobs", json={"kind": "game", "game": "https://www.chess.com/game/live/900001"}).json()
+    assert one["game_id"] == "900001"
+    assert {j["id"] for j in client.get("/api/jobs").json()["jobs"]} == {first["id"], one["id"]}
+    assert client.get(f"/api/jobs/{one['id']}").json()["kind"] == "game"
+    _error(client.get("/api/jobs/job_x"), 404, "not_found")
+    _error(client.post("/api/jobs", json={"kind": "game"}), 400, "bad_request")
+    _error(client.post("/api/jobs", json={"kind": "refresh", "days": 0}), 400, "bad_request")
+
+
+def test_training_sets_are_built_without_the_coach(client):
+    out = client.post("/api/training-sets", json={"theme": "mateIn1", "count": 2, "harder": -1}).json()
+    assert out["count"] == 2 and out["attempted"] == 0
+    assert client.get(f"/api/puzzle-sets/{out['id']}").json()["puzzles"]
+    _error(client.post("/api/training-sets", json={"pattern": "nonsense"}), 400, "bad_request")
+    _error(client.post("/api/training-sets", json={"count": 99}), 400, "bad_request")
+
+
+def test_practise_this_opens_the_same_set_each_time(client):
+    first = client.post("/api/training-sets", json={"game_id": "1", "ply": 7}).json()
+    assert first["title"] == "Move 4 against opp1"
+    assert client.post("/api/training-sets", json={"game_id": "1", "ply": 7}).json()["id"] == first["id"]
+    _error(client.post("/api/training-sets", json={"game_id": "1", "ply": 9}), 404, "not_found")
+    _error(client.post("/api/training-sets", json={"game_id": "1"}), 400, "bad_request")
+
+
+def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
+    sim = client.post("/api/practice-games", json={"game_id": "900001", "ply": 7}).json()
+    assert sim["color"] == "white" and sim["your_turn"]
+    path = f"/api/practice-games/{sim['id']}"
+    after = client.post(f"{path}/moves", json={"move": "Nxd4"}).json()
+    assert after["moves"][0]["san"] == "Nxd4" and len(after["moves"]) == 2
+    _error(client.post(f"{path}/moves", json={"move": "Qh9"}), 400, "bad_request")
+    monkeypatch.setattr(play, "_win", lambda b, color: 70.0)
+    compared = client.get(f"{path}/comparison").json()
+    assert compared["win_now"] == 70.0 and compared["game"]["outcome"] == "lost"
+    assert client.post(f"{path}/take-back").json()["moves"] == []
+    _error(client.post(f"{path}/take-back"), 400, "bad_request")
+    _error(client.get("/api/practice-games/sim_x"), 404, "not_found")
+
+
+def test_progress_says_what_the_sample_can_support(client):
+    out = client.get("/api/progress").json()
+    assert out["analysed_games"] == 2 and out["games_needed"] == 20
+    assert out["trend"]["recent"] is None and out["trend"]["previous"] is None
+    assert out["clock"]["eligible"] == 0
+    assert out["mistakes"][0]["games"] >= 1
+
+
+def test_a_trend_needs_two_whole_groups(client, monkeypatch):
+    monkeypatch.setattr(desktop, "GROUP", 1)
+    trend = client.get("/api/progress").json()["trend"]
+    assert trend["recent"]["games"] == 1 and trend["previous"]["games"] == 1
+
+
+def test_the_built_app_is_served_beside_the_api(built, tmp_path, monkeypatch):
+    root = tmp_path / "dist"
+    (root / "_expo").mkdir(parents=True)
+    (root / "index.html").write_text("<html>app</html>")
+    (root / "_expo" / "main-abc.js").write_text("1")
+    (tmp_path / "secret.txt").write_text("no")
+    monkeypatch.setenv("CHESS_COACH_WEB_DIR", str(root))
+    app = api.create_app()
+    assert web.mount(app)
+    with TestClient(app) as c:
+        assert "app" in c.get("/").text and "app" in c.get("/sets").text
+        assert "immutable" in c.get("/_expo/main-abc.js").headers["cache-control"]
+        assert c.get("/_expo/gone.js").status_code == 404
+        assert c.get("/..%2Fsecret.txt").text != "no"
+        _error(c.get("/api/nothing"), 404, "not_found")
+        assert c.get("/api/health").status_code == 200

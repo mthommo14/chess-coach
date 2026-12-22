@@ -25,6 +25,10 @@ class JobError(ValueError):
     """A job that cannot be started, in words the player or the coach can read."""
 
 
+class UnknownJobError(JobError):
+    """No job has that id."""
+
+
 # ---------- starting and reading ----------
 
 
@@ -104,7 +108,7 @@ def _checked(job: dict) -> dict:
 def get(job_id: str) -> dict:
     job = state.get_job(job_id)
     if job is None:
-        raise JobError(f"There is no job {job_id}.")
+        raise UnknownJobError(f"There is no job {job_id}.")
     return _checked(job)
 
 

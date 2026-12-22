@@ -84,9 +84,21 @@ def import_csv(force: bool = False) -> dict:
     return meta
 
 
+def import_memory_mb() -> int:
+    """A quarter of the machine's memory, between 800 MB and 4 GB."""
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 1_000_000
+    except (AttributeError, ValueError, OSError):  # Windows has no sysconf
+        return 2000
+    return max(800, min(4000, total // 4))
+
+
 def _import_into(tmp, path, size: str) -> tuple[int, dict]:
     con = duckdb.connect(str(tmp))
     try:
+        # DuckDB takes most of the memory by default, which makes a small machine swap for hours. Sorting six
+        # million rows spills to disk well before that.
+        con.execute(f"SET memory_limit = '{import_memory_mb()}MB'")
         con.execute(
             """
             CREATE TABLE puzzles AS

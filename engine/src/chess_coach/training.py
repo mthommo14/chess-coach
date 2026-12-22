@@ -96,6 +96,19 @@ def build(
     return summary | {"from_your_games": mine, "asked_for": count}
 
 
+def from_move(game_id: str, puzzle_ids: list[str]) -> dict:
+    """The set of the puzzles made from one move of one game: the same one each time it is asked for."""
+    puzzles = list(queries.get_puzzles(puzzle_ids).values())
+    if not puzzles:
+        raise TrainingError("There is no puzzle for that move.")
+    first = puzzles[0]["game"]
+    title = f"Move {first['move_no']} against {first['opponent']}"[:80]
+    for old in state.list_sets():
+        if old["title"] == title and {p["id"] for p in state.get_set_items(old["id"])} == set(puzzle_ids):
+            return old
+    return state.create_set(title, "From the move you were looking at in your own game.", puzzles)
+
+
 # ---------- playing a set in text ----------
 
 

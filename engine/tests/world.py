@@ -99,7 +99,10 @@ def build(data_dir) -> None:
     pl.DataFrame(games, schema=analyse.GAMES_SCHEMA).write_parquet(config.games_parquet())
     moves = [
         {c: None for c in analyse.MOVES_SCHEMA}
-        | {"game_id": "1", "ply": p, "mine": p % 2 == 1, "cls": "Best", "loss": 0.0, "accuracy": 100.0,
+        | {"game_id": "1", "ply": p, "mine": p % 2 == 1, "color": "w" if p % 2 else "b", "move_no": 1,
+           "cls": "Best", "loss": 0.0,
+           "mover_win_before": 50.0, "mover_win_after": 50.0, "non_pawn": 62, "depth": 18, "eval_after_cp": 0,
+           "accuracy": 100.0,
            "san": san, "uci": uci, "best_san": san, "best_uci": uci, "clock_s": 300.0, "spent_s": 5.0,
            "fen_before": fen}
         for p, san, uci, fen in ((1, "e4", "e2e4", START), (2, "e5", "e7e5", AFTER_E4))

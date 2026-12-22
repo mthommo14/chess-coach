@@ -1,12 +1,13 @@
 # Chess Coach API contract
 
-This is the interface between the backend (`engine/`) and the phone app (`app/`).
+This is the interface between the backend (`engine/`) and the app (`app/`), on the phone and on the web.
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
 ## Transport
 
 - The backend listens on `127.0.0.1:8000` only.
+- When the web app has been built, the backend also serves it at `/`, so the page and the API share one address.
 - The phone never talks to port 8000 directly.
   The Expo dev server proxies every path under `/api` to the backend, so the phone uses one origin for the app bundle and the API.
 - All request and response bodies are JSON (`application/json`), UTF-8, except the chat stream.
@@ -358,6 +359,159 @@ A `LessonSummary` plus:
   It is worked out from his games each time the lesson is read, so it keeps up with new games.
 - `links` are pages about the opening, each `{ "label", "url" }`.
 
+### GameSummary
+
+One of the player's games in a list.
+
+```json
+{
+  "id": "143211223344",
+  "url": "https://www.chess.com/game/live/143211223344",
+  "ended_at": "2026-12-20T03:15:00Z",
+  "time_class": "rapid",
+  "time_control": "600",
+  "color": "white",
+  "outcome": "lost",
+  "how": "resigned",
+  "rating": 1134,
+  "opponent": "someone",
+  "opponent_rating": 1150,
+  "opening": "Philidor Defense",
+  "analysed": true,
+  "story": "lost_from_winning",
+  "verdict": "Winning, then lost it. The turn came when you played 7.Bxg8: your win chance went from 97% to 38%.",
+  "accuracy": 74.2,
+  "opponent_accuracy": 81.0,
+  "mistakes": 1,
+  "blunders": 2,
+  "patterns": ["missed_mate"]
+}
+```
+
+- `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`.
+- `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
+- `story` and `patterns` are fixed labels worked out by rule from Stockfish's evaluations, never by a language model; `engine/README.md` lists them.
+- `verdict` is one or two sentences built only from stored numbers.
+
+### GameReview
+
+A `GameSummary` plus everything the review screen shows.
+
+```json
+{
+  "report": {
+    "accuracy_opening": 88.0,
+    "accuracy_middlegame": 61.5,
+    "accuracy_endgame": null,
+    "worst_phase": "middlegame",
+    "chances": 3,
+    "chances_taken": 1,
+    "best_win": 97.0,
+    "worst_win": 4.0,
+    "clock_move_20": 401.2,
+    "under_a_minute_from": null,
+    "turning_ply": 13
+  },
+  "moments": [
+    {
+      "ply": 13,
+      "move": "7.Bxg8",
+      "by": "you",
+      "label": "Blunder",
+      "fen": "rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQ - 2 7",
+      "their_last_move": "6...Ke7",
+      "win_before": 100.0,
+      "win_after": 38.0,
+      "best_move": "Nd5#",
+      "best_line": "Nd5#",
+      "clock_s": 521.0,
+      "spent_s": 12.0,
+      "pattern": "Missed a forced mate",
+      "contexts": ["opening", "while_ahead"]
+    }
+  ],
+  "moves": [
+    {
+      "ply": 1,
+      "san": "e4",
+      "uci": "e2e4",
+      "fen_before": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "label": "Best",
+      "by": "you",
+      "eval_cp": 30,
+      "win": 52.8,
+      "best": "e4",
+      "clock_s": 598.9,
+      "spent_s": 1.1,
+      "puzzles": []
+    }
+  ],
+  "depth": 18,
+  "note": "One game is noise: use it to learn, not to judge progress.",
+  "player": "Alex"
+}
+```
+
+- `moments` are up to 5 moves by either side that lost the most expected points while the game was still open, in game order.
+  `fen` is the position before the move, and `win_before` and `win_after` are the mover's win chance.
+  `pattern` is the title of the kind of mistake and is `null` for the opponent's moves.
+- `moves` has every move.
+  `label` is the Chess.com-style band, `eval_cp` is White's evaluation after the move in centipawns, `win` is the player's win chance after the move, and `best` is Stockfish's move in that position.
+  A mate is stored as 10000 centipawns less the distance: `9998` is mate in 2 for White.
+  `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
+  `puzzles` lists the ids of the player's own puzzles made from that move.
+- For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
+
+### Job
+
+Long work in the background.
+
+```json
+{
+  "id": "job_01JFZ3M0XK",
+  "kind": "game",
+  "game_id": "143211223344",
+  "status": "running",
+  "step": "Analysing it in full",
+  "done": 0,
+  "total": 0,
+  "error": null,
+  "created_at": "2026-12-20T03:15:00Z",
+  "updated_at": "2026-12-20T03:16:10Z"
+}
+```
+
+- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones) or `game` (analyse one game).
+- `status` is `queued`, `running`, `done` or `failed`.
+- `step` says what is happening in words for the player, and `done` of `total` counts games when there is something to count; `total` is 0 otherwise.
+- `error` is a sentence that is safe to show, only when `status` is `failed`.
+
+### PracticeGame
+
+A game played on against Stockfish from one position.
+
+```json
+{
+  "id": "sim_01JFZ3M0XK",
+  "game_id": "143211223344",
+  "ply": 13,
+  "color": "white",
+  "level": 3,
+  "start_fen": "rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQ - 2 7",
+  "fen": "rn1q1bnr/ppp1kB1p/3p2p1/3NN3/4P3/8/PPPP1PPP/R1BbK2R b KQ - 3 7",
+  "moves": [{ "uci": "c3d5", "san": "Nd5#" }],
+  "line": "7.Nd5#",
+  "your_turn": false,
+  "stockfish_played": null,
+  "result": "1-0"
+}
+```
+
+- `game_id` and `ply` say which move of which game it started before, and are `null` for a bare position.
+- `level` is 1 to 8.
+  The levels are steps in strength, not ratings, and the app must not show a rating for them.
+- `result` is `null` while the game goes on.
+
 ## Endpoints
 
 ### GET /api/health
@@ -391,6 +545,7 @@ Returns `200`:
 {
   "player": {
     "username": "example_player",
+    "name": "Alex",
     "rapid_rating": 1134,
     "analysed_games": 230,
     "analysed_from": "2026-10-01T01:10:30Z",
@@ -406,6 +561,7 @@ Returns `200`:
 }
 ```
 
+- `player.name` is what the coach calls the player, or `null` when no name is set.
 - `clusters` is a list of `Cluster`, largest `share_of_loss` first.
 - `suggestions` is 3 or 4 starter prompts for the empty chat screen, worded the way the player would ask, built from his most played opening and his clusters.
 
@@ -522,6 +678,130 @@ Returns `200 { "ok": true }`.
 
 - An unknown `lesson_id` gets `404` with `not_found`, and a `line_id` that is not in the lesson gets `400` with `bad_request`.
 - The app queues results it could not post and sends them later, dropping one the backend refused with `404` or `400`, as for attempts.
+
+### GET /api/games
+
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (default `rapid`), `limit` (1 to 100, default 20) and `offset`.
+Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
+`waiting` is how many rapid games are newer than the newest analysed one, and `fetched_at` is when Chess.com was last asked.
+
+### GET /api/games/{id}
+
+Returns the `GameReview`, or `404` when it is not one of the player's games.
+
+### GET /api/jobs
+
+Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
+
+### POST /api/jobs
+
+Request: `{ "kind": "refresh", "days": 7 }` or `{ "kind": "game", "game": "https://www.chess.com/game/live/143211223344" }`.
+`game` is an address or an id.
+Returns the `Job` at once.
+Asking for work that is already queued or running returns the same job.
+
+### GET /api/jobs/{id}
+
+Returns the `Job`.
+
+### POST /api/training-sets
+
+Builds a puzzle set by rule, without the coach, and returns its `PuzzleSetSummary`.
+Request, every field optional:
+
+```json
+{ "count": 10, "pattern": "missed_mate", "theme": null, "source": "mix", "harder": 0 }
+```
+
+- `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
+- `source` is `mix` (up to half from the player's games), `mine` or `library`.
+- `harder` moves the library rating band by 200 points a step, from -2 to 2.
+- A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
+- `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, or returns the one made before.
+
+### GET /api/training-options
+
+Returns `{ "patterns": [{ "pattern": "missed_mate", "title": "Missed a forced mate", "meaning": "..." }, ...] }`.
+
+### POST /api/practice-games
+
+Request: `{ "game_id": "143211223344", "ply": 13, "level": 3 }` for the position before that move, or `{ "fen": "...", "color": "white", "level": 3 }`.
+`color` is optional and defaults to the player's side, or the side to move for a FEN.
+Returns the `PracticeGame`, with Stockfish's first move already played when it is its turn.
+
+### GET /api/practice-games/{id}
+
+Returns the `PracticeGame`.
+
+### POST /api/practice-games/{id}/moves
+
+Request: `{ "move": "c3d5" }`, in UCI or SAN.
+Returns the `PracticeGame` after Stockfish's reply.
+A move that is not legal gets `400`, and `409` means the game changed while Stockfish was thinking.
+
+### POST /api/practice-games/{id}/take-back
+
+Undoes the player's last move and the reply to it, and returns the `PracticeGame`.
+
+### GET /api/practice-games/{id}/comparison
+
+How the practice game went next to the real one.
+
+```json
+{
+  "id": "sim_01JFZ3M0XK",
+  "result": "1-0",
+  "moves_played": 1,
+  "win_at_start": 100.0,
+  "win_now": 100.0,
+  "depth": 14,
+  "game": { "outcome": "lost", "opponent": "someone", "win_at_same_move": 38.0 }
+}
+```
+
+`game` is `null` when the practice game did not start from one of the player's games.
+Win chances are the player's, and those of the practice game come from a fresh search at `depth`.
+
+### GET /api/progress
+
+```json
+{
+  "analysed_games": 12,
+  "games_needed": 20,
+  "through": "2026-12-20T03:15:00Z",
+  "note": "Only 12 analysed games. About 20 are needed, so this is a first hint, not a settled pattern.",
+  "mistakes": [
+    {
+      "pattern": "missed_mate",
+      "title": "Missed a forced mate",
+      "meaning": "Stockfish had a forced mate for you.",
+      "count": 3,
+      "games": 2,
+      "points_lost": 1.4,
+      "share_of_loss": 0.21,
+      "often": [{ "context": "while_ahead", "count": 2 }]
+    }
+  ],
+  "stories": [{ "story": "comeback", "title": "Came back from a losing position", "games": 2 }],
+  "trend": {
+    "pattern": "missed_mate",
+    "title": "Missed a forced mate",
+    "games_needed": 20,
+    "analysed": 12,
+    "recent": null,
+    "previous": null
+  },
+  "clock": { "seconds": 360, "move": 20, "eligible": 7, "met": 4 },
+  "goals": [],
+  "checks": []
+}
+```
+
+- `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
+- `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
+  The app must not claim a change from one group.
+- `clock` counts 10-minute games without increment that reached move 20 with a recorded clock, and how many still had `seconds` left.
+- `goals` and `checks` are what the coach wrote down with the player, newest first, each `{ "id", "kind", "text", "evidence", "status", "outcome", "created_at", "updated_at" }`.
 
 ## Running the backend
 

@@ -1,4 +1,4 @@
-"""`chess-coach serve`: the API with the coach, on 127.0.0.1:8000."""
+"""`chess-coach serve`: the API with the coach, and the desktop web app when it is built, on 127.0.0.1:8000."""
 
 import asyncio
 import contextlib
@@ -7,10 +7,12 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 
-from chess_coach import api, db
+from chess_coach import api, db, web
 from chess_coach.coach import engine
 from chess_coach.coach.chat import ChatManager
 from chess_coach.coach.router import chat_router
+
+log = logging.getLogger("chess_coach.server")
 
 HOST = "127.0.0.1"
 PORT = 8000
@@ -32,6 +34,8 @@ def create_app(probe: bool = True) -> FastAPI:
 
     app = api.create_app(claude_status=lambda: manager.status, chat_router=chat_router(manager), lifespan=lifespan)
     app.state.chat = manager
+    if not web.mount(app):
+        log.info("The desktop web app is not built, so only the API is served.")
     return app
 
 

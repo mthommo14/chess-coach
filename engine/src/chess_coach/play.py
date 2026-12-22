@@ -23,6 +23,10 @@ class PlayError(ValueError):
     """Something the player or the coach asked for that cannot be done, in words they can read."""
 
 
+class UnknownPracticeGameError(PlayError):
+    """No practice game has that id."""
+
+
 class PlayConflict(PlayError):
     """The game changed while this move was being worked out."""
 
@@ -30,7 +34,7 @@ class PlayConflict(PlayError):
 def _load(sim_id: str) -> tuple[dict, chess.Board]:
     sim = state.get_simulation(sim_id)
     if sim is None:
-        raise PlayError(f"There is no practice game {sim_id}.")
+        raise UnknownPracticeGameError(f"There is no practice game {sim_id}.")
     b = chess.Board(sim["start_fen"])
     for uci in sim["moves"]:
         b.push_uci(uci)
