@@ -5,13 +5,16 @@ Everything here is searched or counted, never written by a model: the label uses
 the line is Stockfish's own, and what is won or lost is counted along that line.
 """
 
+from functools import lru_cache
+
 import chess
 import chess.engine
 
-from chess_coach import commentary, events, exchange, tagger, words
+from chess_coach import commentary, db, events, exchange, queries, tagger, words
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
+from chess_coach.config import coach_db
 from chess_coach.stockfish import MATE_CP, win_pct
 
 DEPTH = 18
@@ -22,8 +25,31 @@ MAX_AHEAD = 7  # with the move itself this still fits on the board (practice.MAX
 MATE_FROM = MATE_CP - 1000
 
 
-def _search(b: chess.Board, depth: int, **kw) -> dict:
-    return engine.analyse(b, chess.engine.Limit(depth=depth, time=SECONDS), **kw)
+@lru_cache(maxsize=512)
+def _searched(fen: str, depth: int) -> dict:
+    return engine.analyse(chess.Board(fen), chess.engine.Limit(depth=depth, time=SECONDS))
+
+
+def _search(b: chess.Board, depth: int) -> dict:
+    """Stockfish on a position. Kept, because a second search can differ by a few points and the player sees both."""
+    return _searched(b.fen(), depth)
+
+
+def _reviewed(b: chess.Board) -> dict | None:
+    """The game review's own row for this position, so the coach quotes the numbers the review shows."""
+    if not coach_db().exists():
+        return None
+    with db.connect() as con:
+        rows = queries.fetch_dicts(
+            con.execute(
+                "SELECT m.*, n.best_line AS reply_line FROM moves m "
+                "LEFT JOIN moves n ON n.game_id = m.game_id AND n.ply = m.ply + 1 "
+                "WHERE m.fen_before = ? AND m.best_uci IS NOT NULL AND m.eval_before_cp IS NOT NULL "
+                "ORDER BY m.game_id DESC LIMIT 1",
+                [b.fen()],
+            )
+        )
+    return rows[0] if rows else None
 
 
 def _line(b: chess.Board, pv: list[chess.Move], plies: int) -> list[str]:
@@ -102,15 +128,26 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     after = start.copy(stack=False)
     after.push(move)
 
-    before = _search(start, DEPTH)
-    best = move if after.is_checkmate() else before["pv"][0]  # no move is better than mate
-    cp_before = before["score"].pov(mover).score(mate_score=MATE_CP)
+    sign = 1 if mover == chess.WHITE else -1
+    stored = _reviewed(start)
+    if stored:
+        pv = [chess.Move.from_uci(u) for u in events.line_ucis(start.fen(), stored["best_line"])]
+        pv = pv or [chess.Move.from_uci(stored["best_uci"])]
+        cp_before = sign * stored["eval_before_cp"]
+    else:
+        before = _search(start, DEPTH)
+        pv, cp_before = list(before["pv"]), before["score"].pov(mover).score(mate_score=MATE_CP)
+    best = move if after.is_checkmate() else pv[0]  # no move is better than mate
     if after.is_game_over():
         cp_after = MATE_CP if after.is_checkmate() else 0
         reply: list[str] = []
     elif move == best:
         cp_after = cp_before
-        reply = _line(after, list(before["pv"][1:]), 2 * ahead)
+        reply = _line(after, pv[1:], 2 * ahead)
+    elif stored and move.uci() == stored["uci"]:
+        cp_after = sign * stored["eval_after_cp"]
+        line = events.line_ucis(after.fen(), stored["reply_line"]) if stored["reply_line"] else []
+        reply = _line(after, [chess.Move.from_uci(u) for u in line], 2 * ahead)
     else:
         found = _search(after, DEPTH)
         cp_after = found["score"].pov(mover).score(mate_score=MATE_CP)
@@ -135,7 +172,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         b = line_boards[-1].copy(stack=False)
         b.push_uci(uci)
         line_boards.append(b)
-    best_line = _line(start, list(before["pv"]), min(len(before["pv"]), 2 * ahead))
+    best_line = _line(start, pv, min(len(pv), 2 * ahead))
     b = start.copy(stack=False)
     best_boards = [b.copy(stack=False)]
     for uci in best_line:
@@ -143,7 +180,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         best_boards.append(b.copy(stack=False))
     practice.remember(session_id, [*line_boards, *best_boards])
 
-    sign = 1 if mover == chess.WHITE else -1
+    result = exchange.swing(start, played, mover)
     out = {
         "position": start.fen(),
         "move": san,
@@ -156,7 +193,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "step_by_step": [{"move": f["move"], "does": f["does"]} for f in facts],
         "material_before": exchange.material(start),
         "material_at_the_end": exchange.material(line_boards[-1]),
-        "over_the_line": f"{practice.side(start)} {_balance(exchange.swing(start, played, mover).last)}",
+        "over_the_line": f"{practice.side(start)} {_balance(result.last)}",
         "how_it_ends": _end(line_boards[-1], sign * cp_after),
         "allows": idea,
         "best": None if move == best else {
@@ -169,13 +206,15 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "summary": f"Checked {san}",
     }  # fmt: skip
     if show:
-        out["board"] = _show(start, default, args, session_id, san, label, facts, line_boards)
+        out["board"] = _show(start, default, args, session_id, san, label, facts, line_boards, result.ply)
         out["summary"] = f"Played out {san} on the board"
     return out
 
 
-def _show(start, default, args, session_id, san, label, facts, boards) -> dict:
-    """The line on the player's board: their move marked, and a note wherever something is taken, checked or mated."""
+def _show(start, default, args, session_id, san, label, facts, boards, point) -> dict:
+    """The line on the player's board: their move marked, and a note wherever something is taken, checked or mated.
+
+    `point` is how many moves it takes to show what the move wins or loses; the board stops there first."""
     verdict = {"Best": "the best move", "Excellent": "a good move", "Good": "a good move"}.get(
         label, f"{'an' if label == 'Inaccuracy' else 'a'} {label.lower()}"
     )
@@ -190,7 +229,7 @@ def _show(start, default, args, session_id, san, label, facts, boards) -> dict:
     event = practice._event(
         "line", start, practice._orientation(args, default), f"{san} is {verdict}. This is what comes next.",
         [{"from": chess.square_name(first.from_square), "to": chess.square_name(first.to_square), "tone": tone}], [],
-        moves=moves,
+        moves=moves, point=point or None,
     )  # fmt: skip
     practice._store(event, session_id, boards)
     return event

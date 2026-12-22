@@ -187,7 +187,8 @@ Something the coach put on the Practice board, sent as the chat event `board`.
   "moves": [],
   "prompt": "Find the move that wins material.",
   "answers": [{ "uci": "d4c6", "san": "Nxc6", "win": 81.2 }],
-  "answer_kind": "best"
+  "answer_kind": "best",
+  "point": null
 }
 ```
 
@@ -199,6 +200,8 @@ Something the coach put on the Practice board, sent as the chat event `board`.
   `highlights` is a list of squares to tint, such as `"d4"`.
   Both belong to the starting position and are empty when not used.
 - `moves` is filled for `line` only: the line from `fen`, 1 to 16 moves, each `{ "uci", "san", "note" }` with `note` a short comment on that move or `null`.
+- `point` is filled for a `line` from `explain_move` that wins or loses something: how many of its moves it takes to show that.
+  The app plays that far and stops, and the player can step on to the rest; `null` means play the whole line.
 - `prompt`, `answers` and `answer_kind` are filled for `find_move` only, and are `null`, empty and `null` otherwise.
   - `prompt` is one line from the coach saying what to look for; the app puts the side to move before it.
   - `answers` lists every accepted move, best first, as `{ "uci", "san", "win" }` with `win` the mover's win chance from 0 to 100 after the move.
@@ -695,6 +698,38 @@ Returns `200 { "ok": true }`.
 
 - An unknown `lesson_id` gets `404` with `not_found`, and a `line_id` that is not in the lesson gets `400` with `bad_request`.
 - The app queues results it could not post and sends them later, dropping one the backend refused with `404` or `400`, as for attempts.
+
+### GET /api/ai-games
+
+Games two models played against each other, from `ai-games/` in the repository.
+Returns `{ "games": [AiGame, ...] }`, newest first, each without `moves` and `pgn` and with `plies`.
+
+### GET /api/ai-games/{id}
+
+Returns one `AiGame`, or `404`.
+
+```json
+{
+  "id": "2026-12-22-opus-5-5-vs-opus-5-6",
+  "white": { "model": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 95.6, "labels": { "Best": 29, "Blunder": 1 } },
+  "black": { "model": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 97.3, "labels": { "Best": 37, "Mistake": 1 } },
+  "effort": "medium",
+  "started_at": "2026-12-22T14:16:44Z",
+  "result": "0-1",
+  "ended_by": "checkmate",
+  "turning_ply": 67,
+  "analysis": { "engine": "stockfish@19.0.1 lite-single", "depth": 18 },
+  "moves": [
+    { "ply": 67, "san": "g3", "uci": "g2g3", "said": "I break up Black's f4 and h4 pawns.", "seconds": 16.0, "refused": [],
+      "label": "Blunder", "eval_cp": -605, "best": "Kg1", "comment": "Lets Black win a pawn." }
+  ],
+  "pgn": "..."
+}
+```
+
+- `said` is the model's own reason, written before Stockfish saw the move, so it can be wrong; `label`, `eval_cp` (White's view), `best` and `comment` are Stockfish's.
+- `refused` holds the illegal moves the model tried first.
+- `turning_ply` is the loser's costliest move, and `null` in a draw.
 
 ### GET /api/games
 

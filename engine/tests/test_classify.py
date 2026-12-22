@@ -64,7 +64,8 @@ def test_contexts_say_when_it_happened():
     [
         ("L", "timeout", "win", [50] * 30, "lost_on_time"),
         ("L", "resigned", "win", [50] * 10 + [85] * 6 + [40, 10, 5], "lost_from_winning"),
-        ("L", "resigned", "win", [50] * 10 + [20] * 20, "lost_in_opening"),
+        ("L", "resigned", "win", [50] * 10 + [20] * 20, "early_blunder"),
+        ("L", "resigned", "win", [50] * 10 + [38] * 2 + [20] * 20, "lost_in_opening"),
         ("L", "resigned", "win", [50] * 30 + [20, 18, 15], "one_blunder"),
         ("L", "resigned", "win", [50] * 24 + [45, 45, 38, 38, 30, 30, 22, 22, 14, 14], "outplayed"),
         ("W", "win", "timeout", [50] * 30, "won_on_time"),

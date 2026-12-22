@@ -520,6 +520,7 @@ def _event(kind: str, board: chess.Board, orientation: str, caption: str, arrows
         "prompt": rest.get("prompt"),
         "answers": rest.get("answers", []),
         "answer_kind": rest.get("answer_kind"),
+        "point": rest.get("point"),
     }
 
 

@@ -38,25 +38,28 @@ PATTERNS: dict[str, tuple[str, str, list[str]]] = {
     "missed_mate": ("Missed a forced mate", "Stockfish had a forced mate for you.", ["mateIn2", "mateIn1"]),
     "walked_into_mate": ("Walked into mate", "Your move let the opponent force mate.", ["defensiveMove", "mateIn2"]),
     "hung_moved_piece": ("Moved a piece to a losing square", "The piece you moved could be taken at a loss.",
-                         ["hangingPiece"]),
-    "left_piece_hanging": ("Left a piece hanging", "Another of your pieces could be won.", ["hangingPiece"]),
+                         ["defensiveMove", "hangingPiece"]),
+    "left_piece_hanging": ("Left a piece hanging", "Another of your pieces could be won.",
+                           ["defensiveMove", "hangingPiece"]),
     "missed_free_material": ("Missed a winning capture", "The best move was a capture and you played something else.",
                              ["hangingPiece"]),
     "missed_tactic": ("Missed a tactic", "You had a tactical shot such as a fork or a pin.", ["fork", "pin"]),
     "allowed_tactic": ("Allowed a tactic", "Your move gave the opponent a tactical shot.",
-                       ["fork", "pin", "skewer", "hangingPiece", "trappedPiece"]),
-    "lost_material": ("Lost material by force", "Your move let the opponent win material over the next few moves.",
-                      ["hangingPiece", "fork", "pin", "skewer", "trappedPiece"]),
+                       ["defensiveMove", "fork", "pin"]),
+    "lost_material": ("Let them win material", "Your move let the opponent win a piece or a pawn soon after.",
+                      ["defensiveMove", "hangingPiece"]),
     "missed_check": ("Missed a strong check", "The best move was a check.", ["exposedKing"]),
     "opening_slip": ("Slipped in the opening", "A costly quiet mistake in the first ten moves.", ["opening"]),
     "endgame_slip": ("Slipped in the endgame", "A costly mistake with few pieces left.", ["endgame"]),
-    "quiet_mistake": ("Missed the best quiet move", "No capture, check or named tactic explains it.", ["quietMove"]),
+    "quiet_mistake": ("Slipped in the middlegame", "A costly mistake with no capture, check or tactic behind it.",
+                      ["quietMove"]),
 }  # fmt: skip
 
 STORIES: dict[str, str] = {
     "lost_on_time": "Lost on time in a playable position",
     "lost_from_winning": "Winning, then lost it",
     "lost_in_opening": "In trouble from the opening",
+    "early_blunder": "One early blunder decided it",
     "one_blunder": "One blunder decided it",
     "outplayed": "Slipped away over several moves",
     "comeback": "Came back from a losing position",
@@ -165,7 +168,10 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict]) -> s
         if was_winning:
             return "lost_from_winning"
         if early <= EARLY_BAD:
-            return "lost_in_opening"
+            # Fine until one move threw it away is not the same as drifting into a bad position.
+            slips = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
+            thrown = [m for m in slips if m["loss"] >= SWING and m["mover_win_before"] >= 40]
+            return "early_blunder" if len(slips) == 1 and thrown else "lost_in_opening"
         if any(m["mine"] and m["loss"] >= SWING and m["mover_win_before"] >= 40 for m in moves):
             return "one_blunder" if sum(m["mine"] and m["loss"] >= 0.10 for m in moves) <= 2 else "outplayed"
         return "outplayed"

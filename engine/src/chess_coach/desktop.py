@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import classify, db, jobs, play, retry, review, state, training
+from chess_coach import aigame, classify, db, jobs, play, retry, review, state, training
 from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
@@ -136,6 +136,17 @@ def router() -> APIRouter:
             raise ApiError(404, "not_found", str(err)) from err
         except (jobs.JobError, play.PlayError, retry.RetryError, training.TrainingError) as err:
             raise ApiError(400, "bad_request", str(err)) from err
+
+    @r.get("/ai-games")
+    def ai_games() -> dict:
+        return {"games": aigame.stored()}
+
+    @r.get("/ai-games/{game_id}")
+    def ai_game(game_id: str) -> dict:
+        found = aigame.load(game_id)
+        if found is None:
+            raise ApiError(404, "not_found", "There is no such game.")
+        return found
 
     @r.get("/games")
     def games(

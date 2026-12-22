@@ -133,10 +133,10 @@ The tagger is vendored, unmodified, in `third_party/lichess-puzzler-tagger/` (AG
 `chess-coach classify` (`src/chess_coach/classify.py`) turns the stored analysis into names, so no model has to work out what went wrong.
 The same game always gets the same names.
 
-Every error event gets one of twelve patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, lost material by force, missed a strong check, slipped in the opening, slipped in the endgame, or missed the best quiet move.
+Every error event gets one of twelve patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, let them win material, missed a strong check, slipped in the opening, slipped in the endgame, or slipped in the middlegame.
 Each also gets its circumstances, such as short of time, played at once or while winning.
 
-Every analysed game gets one of twelve stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+Every analysed game gets one of thirteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
 
 `get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.
 Below 20 analysed games they say the ranking is a first hint.

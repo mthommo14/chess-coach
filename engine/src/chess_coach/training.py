@@ -5,6 +5,7 @@ library puzzles on the themes that train it, near the player's level, easier fir
 """
 
 import re
+from collections import Counter
 
 import chess
 
@@ -45,6 +46,7 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
             if p["game"]["id"] + str(p["game"]["move_no"]) not in seen and validate.is_valid(p):
                 seen.add(p["game"]["id"] + str(p["game"]["move_no"]))  # one puzzle per mistake
                 own.append(p)
+    own = _spread(own)
     library: list[dict] = []
     if source != "mine":
         low, high = rating_band(harder)
@@ -74,8 +76,28 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
         raise TrainingError("No puzzles match that. Try a wider theme.")
     out: list[dict] = []
     for i in range(max(len(own), len(library))):
-        out += library[i : i + 1] + own[i : i + 1]
+        out += own[i : i + 1] + library[i : i + 1]
     return out
+
+
+def _spread(puzzles: list[dict]) -> list[dict]:
+    """The same puzzles with one from each game first, then a second from each, and so on."""
+    turn: Counter[str] = Counter()
+    placed = []
+    for p in puzzles:
+        placed.append((turn[p["game"]["id"]], p))
+        turn[p["game"]["id"]] += 1
+    return [p for _, p in sorted(placed, key=lambda x: x[0])]
+
+
+def _unused(title: str) -> str:
+    """`title`, numbered when there is already a set of that name, so that two can be told apart."""
+    taken = {s["title"] for s in state.list_sets()}
+    n, name = 1, title[:80]
+    while name in taken:
+        n += 1
+        name = f"{title[:74]} ({n})"
+    return name
 
 
 def theme_name(theme: str) -> str:
@@ -105,7 +127,7 @@ def build(
         parts.append(f"{len(rated)} from Lichess, rated {min(rated)} to {max(rated)}")
     text = " and ".join(parts)
     summary = state.create_set(
-        (title or f"{subject[0].upper()}{subject[1:]}")[:80], f"{text[0].upper()}{text[1:]}.", puzzles, session_id
+        _unused(title or f"{subject[0].upper()}{subject[1:]}"), f"{text[0].upper()}{text[1:]}.", puzzles, session_id
     )
     return summary | {"from_your_games": mine, "asked_for": count}
 

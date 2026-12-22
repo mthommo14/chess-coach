@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from chess_coach import state
+from chess_coach import db, state
 from chess_coach.coach import board, engine, explain, tools
 from chess_coach.coach.sse import Translator
 from tests import world
@@ -120,3 +120,23 @@ def test_a_line_that_stops_before_the_mate_says_so():
     b = chess.Board("6k1/8/8/8/8/8/8/RR4K1 w - - 0 1")
     assert "the mate comes later" in explain._end(b, explain.MATE_CP - 3)
     assert "mate" not in explain._end(b, 900)
+
+
+def test_the_board_stops_where_the_move_has_cost_what_it_costs(built):
+    event = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1", show=True)["board"]
+    assert event["point"] == 2  # the queen is taken on the reply; the rest is there to step through
+
+
+def test_the_coach_quotes_the_numbers_of_the_review(built):
+    with db.connect() as con:
+        cur = con.execute("SELECT * FROM moves ORDER BY ply LIMIT 1")
+        row = dict(zip([c[0] for c in cur.description], cur.fetchone(), strict=True))
+    out = explain.explain_move({"game_id": row["game_id"], "ply": row["ply"], "move": row["san"]}, "s1")
+    assert out["win_chance_before"] == round(row["mover_win_before"])
+    assert out["win_chance_after"] == round(row["mover_win_after"])
+    assert out["label"] == row["cls"]
+
+
+def test_a_note_is_written_to_the_player(built):
+    with pytest.raises(tools.ToolError, match="as \"you\""):
+        tools.remember({"kind": "goal", "text": "Wants to reach 1300. Feels he loses good games."})

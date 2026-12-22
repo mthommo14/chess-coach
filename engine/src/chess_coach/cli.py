@@ -42,6 +42,12 @@ def _kpis(args: argparse.Namespace) -> None:
     kpis.run(since=args.since, time_class=args.time_class)
 
 
+def _ai_game(args: argparse.Namespace) -> None:
+    from chess_coach import aigame
+
+    aigame.run(args.white, args.black, args.effort, args.day)
+
+
 @_locked
 def _build_db(args: argparse.Namespace) -> None:
     from chess_coach import db
@@ -242,6 +248,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
     p.add_argument("id")
     p.set_defaults(func=_job)
+
+    p = sub.add_parser("ai-game", help="let two Claude models play each other and keep the game in ai-games/")
+    p.add_argument("--white", default="claude-opus-5-5")
+    p.add_argument("--black", default="claude-opus-5-6")
+    p.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
+    p.add_argument("--day", help="YYYY-MM-DD in the file's name; name an unfinished game's day to carry it on")
+    p.set_defaults(func=_ai_game)
 
     p = sub.add_parser("build-db", help="rebuild coach.duckdb from the parquet files (each step also does this)")
     p.set_defaults(func=_build_db)

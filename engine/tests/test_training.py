@@ -89,3 +89,13 @@ def test_a_mix_is_filled_from_own_games_when_the_library_is_missing(ready, monke
     mine = training.pick(3, source="mine")
     monkeypatch.setattr(training.queries, "search_library", lambda **_: ([], 0))
     assert [p["id"] for p in training.pick(3)] == [p["id"] for p in mine]
+
+
+def test_puzzles_from_one_game_do_not_come_in_a_row():
+    puzzles = [{"id": i, "game": {"id": g}} for i, g in enumerate("aaabbc")]
+    assert [p["game"]["id"] for p in training._spread(puzzles)] == list("abcaba")
+
+
+def test_two_sets_on_the_same_thing_have_different_names(ready):
+    names = [training.build(count=1, themes=["mateIn1"], source="mine")["title"] for _ in range(3)]
+    assert names == ["Mate in 1", "Mate in 1 (2)", "Mate in 1 (3)"]

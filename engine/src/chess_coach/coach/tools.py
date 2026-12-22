@@ -561,12 +561,23 @@ def get_memory(args: dict) -> dict:
     return {"memory": [_memory_text(m) for m in found], "summary": f"{len(found)} notes from earlier sessions"}
 
 
+_ABOUT = re.compile(r"\b(he|she|him|his|her|hers|the player)\b", re.IGNORECASE)
+
+
+def _to_the_player(text: str | None) -> None:
+    """The app shows notes to the player, so they speak to them and not about them."""
+    if text and (found := _ABOUT.search(text)):
+        raise ToolError(f'The player reads this note. Write it to them as "you", without "{found[0]}".')
+
+
 def remember(args: dict) -> dict:
+    _to_the_player(args["text"])
     made = state.add_memory(args["kind"], " ".join(args["text"].split()), args.get("evidence"))
     return {"memory": _memory_text(made), "summary": "Noted"}
 
 
 def update_memory(args: dict) -> dict:
+    _to_the_player(args.get("text"))
     changed = state.update_memory(args["id"], args.get("text"), args.get("status"), args.get("outcome"))
     if changed is None:
         raise ToolError(f"There is no note {args['id']}.")
@@ -1104,8 +1115,9 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "remember",
-        "Note something for later sessions. goal: what the player wants. session: what you worked on. check: what to "
-        "look at next time. preference: how the player likes to work.",
+        "Note something for later sessions, written to the player as you, because the app shows it. goal: what the "
+        "player says is their goal. session: what you worked on. check: what to look at next time. preference: how "
+        "the player likes to work.",
         {
             "type": "object",
             "properties": {
