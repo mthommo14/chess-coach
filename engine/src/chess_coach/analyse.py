@@ -220,7 +220,7 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
                 "mover_win_before": round(mb, 2),
                 "mover_win_after": round(ma, 2),
                 "loss": round(loss, 4),
-                "cls": classify(loss, best == node.move),
+                "cls": classify(loss, best == node.move or node.board().is_checkmate()),
                 "accuracy": accuracy(mb, ma),
                 "clock_s": clock,
                 "spent_s": spent,

@@ -1,7 +1,7 @@
 ---
 title: Defending a worse position
 keywords: swindle, resist, losing
-patterns: allowed_tactic, quiet_mistake
+patterns: allowed_tactic, lost_material, quiet_mistake
 themes: defensiveMove
 ---
 

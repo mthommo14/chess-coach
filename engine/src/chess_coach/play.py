@@ -16,7 +16,7 @@ from chess_coach.words import numbered
 # level -> (Stockfish's Skill Level 0-20, search depth)
 LEVELS = {1: (0, 1), 2: (0, 3), 3: (2, 5), 4: (5, 6), 5: (8, 8), 6: (12, 10), 7: (16, 13), 8: (20, 16)}
 DEFAULT_LEVEL = 3
-SCORE_DEPTH = 14
+SCORE_DEPTH = 18  # as deep as the game review, so the two can be compared
 
 
 class PlayError(ValueError):
@@ -161,26 +161,44 @@ def _win(b: chess.Board, color: str) -> float:
                  100 - win_pct(info["score"].pov(chess.WHITE).score(mate_score=MATE_CP)), 1)  # fmt: skip
 
 
+def _stored_start(sim: dict) -> float | None:
+    """The player's win chance at the start as the review of that game already gives it, or None."""
+    if not (sim["game_id"] and sim["ply"]):
+        return None
+    with db.connect() as con:
+        row = con.execute(
+            "SELECT mover_win_before, fen_before FROM moves WHERE game_id = ? AND ply = ?", [sim["game_id"], sim["ply"]]
+        ).fetchone()
+    if row is None or row[1] != sim["start_fen"]:
+        return None
+    mover = "white" if chess.Board(row[1]).turn else "black"
+    return round(row[0] if mover == sim["color"] else 100 - row[0], 1)
+
+
 def compare(sim_id: str) -> dict:
     """How the practice game went next to the real one: the win chance at the start and now, and what happened in
     the game from the same position."""
     sim, b = _load(sim_id)
+    stored = _stored_start(sim)
+    at_start = stored if stored is not None else _win(chess.Board(sim["start_fen"]), sim["color"])
     out = {
         "id": sim_id, "result": sim["result"], "moves_played": len(sim["moves"]),
-        "win_at_start": _win(chess.Board(sim["start_fen"]), sim["color"]), "win_now": _win(b, sim["color"]),
+        "win_at_start": at_start, "win_now": _win(b, sim["color"]) if sim["moves"] else at_start,
         "depth": SCORE_DEPTH, "game": None,
     }  # fmt: skip
     if sim["game_id"] and sim["ply"]:
         with db.connect() as con:
             row = con.execute(
-                "SELECT g.outcome, g.opp_username, m.mine, m.mover_win_after FROM games g JOIN moves m USING (game_id) "
+                "SELECT g.outcome, g.opp_username, m.mine, m.mover_win_before, m.mover_win_after "
+                "FROM games g JOIN moves m USING (game_id) "
                 "WHERE g.game_id = ? ORDER BY abs(m.ply - ?) LIMIT 1",
                 [sim["game_id"], sim["ply"] + max(len(sim["moves"]) - 1, 0)],
             ).fetchone()
         if row:
-            outcome, opponent, mine, after = row
+            outcome, opponent, mine, before, after = row
+            then = after if sim["moves"] else before
             out["game"] = {
                 "outcome": {"W": "won", "L": "lost", "D": "drew"}[outcome], "opponent": opponent,
-                "win_at_same_move": round(after if mine else 100 - after, 1),
+                "win_at_same_move": round(then if mine else 100 - then, 1),
             }  # fmt: skip
     return out

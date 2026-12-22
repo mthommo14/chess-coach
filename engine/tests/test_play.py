@@ -1,7 +1,12 @@
+import os
+import signal
+
 import chess
+import chess.engine
 import pytest
 
 from chess_coach import play, state
+from chess_coach.coach import engine
 
 MATE_IN_1 = "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"
 
@@ -62,3 +67,14 @@ def test_a_move_made_while_stockfish_was_thinking_wins(monkeypatch):
     with pytest.raises(play.PlayConflict):
         play.move(sim["id"], "e4")
     assert [m["uci"] for m in play.get(sim["id"])["moves"]] == ["d2d4", "d7d5"]
+
+
+def test_a_stockfish_that_died_is_replaced():
+    board = chess.Board()
+    limit = chess.engine.Limit(depth=4)
+    engine.analyse(board, limit)
+    os.kill(engine._engine.transport.get_pid(), signal.SIGKILL)
+    assert engine.analyse(board, limit)["pv"]
+    os.kill(engine._engine.transport.get_pid(), signal.SIGKILL)
+    assert engine.play(board, limit, {"Skill Level": 0}) in board.legal_moves
+    engine.close()

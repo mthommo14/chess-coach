@@ -33,7 +33,7 @@ from chess_coach import (
     training,
     validate,
 )
-from chess_coach.coach import board, engine
+from chess_coach.coach import board, engine, explain
 from chess_coach.stockfish import MATE_CP, win_pct
 
 log = logging.getLogger("chess_coach.tools")
@@ -50,6 +50,7 @@ LABELS = {
     "create_puzzle_set": "Creating a puzzle set",
     "get_training_history": "Checking your training history",
     "analyse_position": "Asking Stockfish",
+    "explain_move": "Checking the move",
     "query_data": "Querying your data",
     "show_position": "Setting up the board",
     "show_line": "Playing a line on the board",
@@ -73,7 +74,7 @@ LABELS = {
     "play_practice_move": "Playing the move",
 }
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
-BOARD_TOOLS = ("show_position", "show_line", "set_find_move")
+BOARD_TOOLS = ("show_position", "show_line", "set_find_move", "explain_move")
 
 
 class ToolError(Exception):
@@ -504,8 +505,9 @@ def _wait_for_news(job_id: str) -> None:
 
 def job_status(args: dict) -> dict:
     try:
-        if args.get("wait") and args.get("job_id"):
-            _wait_for_news(args["job_id"])
+        running = [args["job_id"]] if args.get("job_id") else [j["id"] for j in jobs.active()][:1]
+        if args.get("wait") and running:
+            _wait_for_news(running[0])
         found = (
             [jobs.get(args["job_id"])] if args.get("job_id") else [jobs.get(j["id"]) for j in state.list_jobs(limit=3)]
         )
@@ -703,6 +705,18 @@ POSITION_SOURCE = {
     "highlights": _STR_LIST | {"description": "squares to tint on the starting position", "maxItems": 8},
 }  # fmt: skip
 
+EXPLAIN = (
+    "Why a move is good or bad. Stockfish's verdict on one move the player asks about, played or only thought of: its "
+    "label, their win chance before and after, the line that follows move by move with what each move takes, what is "
+    "won or lost along it, and the better move with its line. Name the position in exactly one way: fen, game_id with "
+    "ply, or puzzle_id, with `moves` for anything played after it."
+)
+_EXPLAIN_ARGS = {k: POSITION_SOURCE[k] for k in ("fen", "game_id", "ply", "puzzle_id", "moves")} | {
+    "move": {"type": "string", "description": "the move to explain, SAN or UCI, for the side to move there"},
+    "ahead": {"type": "integer", "minimum": 1, "maximum": explain.MAX_AHEAD,
+              "description": f"how many moves by each side to look ahead, default {explain.AHEAD}"},
+}  # fmt: skip
+
 SPECS: list[Spec] = [
     Spec(
         "get_profile",
@@ -800,6 +814,27 @@ SPECS: list[Spec] = [
         },
         annotations=READ_ONLY,
         run=analyse_position,
+    ),
+    Spec(
+        "explain_move",
+        EXPLAIN + " It also plays the line out on the Practice board, unless show is false.",
+        {
+            "type": "object",
+            "properties": _EXPLAIN_ARGS
+            | {"show": {"type": "boolean", "description": "default true; false to check the move without showing it"}},
+            "required": ["move"],
+        },
+        annotations=WRITES,
+        run=lambda args, session: explain.explain_move(args, session, show=args.get("show", True)),
+        where="app",
+    ),
+    Spec(
+        "explain_move",
+        EXPLAIN,
+        {"type": "object", "properties": _EXPLAIN_ARGS, "required": ["move"]},
+        annotations=READ_ONLY,
+        run=lambda args, session: explain.explain_move(args, session),
+        where="mcp",
     ),
     Spec(
         "query_data",

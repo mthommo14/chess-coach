@@ -615,7 +615,7 @@ The colours, the marks and the coach's face are this project's own.
 - The review opens on a report: accuracy and the count of each kind of move for both sides.
 - The board shows the position after the move, with the mark of the move on the corner of its square.
 - The coach's bubble names the move, its mark and its score, then says one sentence worked out by fixed rules in `engine/src/chess_coach/commentary.py`.
-- **Next** goes to the next move worth stopping at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves and the last move.
+- **Next** goes to the next move worth stopping at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, and the last move.
 - The arrows, the move list and the graph still reach every move, and the quiet moves have a mark without a coloured disc.
 - **Show** plays out what Stockfish expects next, and **Best** plays out its better line from before the move.
 - The bubble says what kind of move was better and never names it: the player sees it only by pressing **Best**.

@@ -1,4 +1,7 @@
+import { Chess } from 'chess.js';
+
 import type { BoardEvent, Puzzle, PuzzleSet } from '@/api/types';
+import { expectedMove } from '@/features/puzzle/puzzleMachine';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../dev/fixtures/puzzles.json';
@@ -212,6 +215,27 @@ describe('what the coach puts on the board', () => {
     state = practiceReducer(state, { type: 'resume_set', id: 'p2', now: 5 });
     expect(state.activity.kind).toBe('puzzle');
     expect(state.suspended).toBeNull();
+  });
+
+  it('keeps a half-solved puzzle as it was while the coach uses the board, and counts the help', () => {
+    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
+    const puzzleOf = (of: PracticeState) => (of.activity.kind === 'puzzle' ? of.activity.session.puzzle! : of.suspended!.puzzle!);
+    if (puzzleOf(state).phase === 'intro') state = practiceReducer(state, { type: 'puzzle', action: { type: 'lead_in_played', now: 1 } });
+    const right = expectedMove(puzzleOf(state))!.uci;
+    const wrong = new Chess(shownFen(state)).moves({ verbose: true }).find((one) => one.lan !== right && !one.san.endsWith('#'))!.lan;
+    state = practiceReducer(state, { type: 'move', uci: wrong, now: 2 });
+    const before = puzzleOf(state);
+    expect(before.wrongMoves).toHaveLength(1);
+
+    const elsewhere = practiceReducer(state, { type: 'board_event', event: event({}), id: 'a1' });
+    expect(puzzleOf(practiceReducer(elsewhere, { type: 'resume_set', id: 'p2', now: 5 }))).toEqual(before);
+
+    const shown = practiceReducer(state, { type: 'board_event', event: event({ fen: before.fen }), id: 'a1' });
+    const back = practiceReducer(shown, { type: 'resume_set', id: 'p2', now: 5 });
+    expect(puzzleOf(back)).toEqual({ ...before, hints: before.hints + 1 });
+    expect(shownFen(back)).toBe(before.fen);
+    expect(back.moves).toEqual(before.played);
+    expect(canMove(back)).toBe(true);
   });
 
   it('flips the board and clears back to a free board', () => {

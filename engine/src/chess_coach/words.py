@@ -58,7 +58,10 @@ IDEAS = {
 # The tactical motifs among those: what a line does to the pieces, as opposed to its style (quiet, defensive, a
 # sacrifice) or the board (an exposed king). Tags found in the engine's line after a puzzle's solution only count when
 # they are motifs, because the opponent's best defence there can make a plain move look quiet or a sacrifice.
-MOTIFS = frozenset(IDEAS) - {"quietMove", "defensiveMove", "sacrifice", "exposedKing", "advancedPawn"}
+# Clearing and cutting lines and luring pieces are left out too: over the first analysed games those tags sat on lines
+# that won nothing.
+MOTIFS = frozenset(IDEAS) - {"quietMove", "defensiveMove", "sacrifice", "exposedKing", "advancedPawn",
+                               "clearance", "interference", "attraction"}
 
 
 def ideas(themes: list[str], limit: int = 2, motifs_only: bool = False) -> str | None:

@@ -14,6 +14,7 @@ import { focusComposer } from './focus';
 import { plural, whenText } from './format';
 import { invalidate } from './resource';
 import { navigate } from './route';
+import { showToast } from './toast';
 import { Blank, Btn, DockHead, Glyph, Skeleton, Tag, Turn, useDesk, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
@@ -44,6 +45,11 @@ export function SolveScreen({ set }: { readonly set: string }) {
   const askCoach = () => {
     navigate({ view: 'coach' });
     focusComposer();
+  };
+  /** Asks about the last wrong try. The board goes with the message, so the coach knows the puzzle and the move. */
+  const askWhy = (san: string) => {
+    if (practice.sendMessage(`Why is ${san} not good here?`)) navigate({ view: 'coach' });
+    else showToast('The coach is still answering. Ask again in a moment.', 'error');
   };
   const move = shownMoveName(state);
   return (
@@ -92,7 +98,7 @@ export function SolveScreen({ set }: { readonly set: string }) {
       ) : null}
       {session ? (
         puzzle ? (
-          <PuzzlePanel puzzle={puzzle} session={session} feedback={feedback} setFeedback={setFeedback} askCoach={askCoach} />
+          <PuzzlePanel puzzle={puzzle} session={session} feedback={feedback} setFeedback={setFeedback} askCoach={askCoach} askWhy={askWhy} />
         ) : (
           <SummaryPanel session={session} />
         )
@@ -161,6 +167,7 @@ function PuzzlePanel(props: {
   readonly feedback: Feedback;
   readonly setFeedback: (value: Feedback) => void;
   readonly askCoach: () => void;
+  readonly askWhy: (san: string) => void;
 }) {
   const practice = usePractice();
   const { puzzle: state, session } = props;
@@ -173,6 +180,7 @@ function PuzzlePanel(props: {
     state.hints > 0 ? plural(state.hints, 'hint') : null,
     state.revealed ? 'solution shown' : null,
   ].filter(Boolean);
+  const lastTry = state.wrongMoves.at(-1);
   const [side, task] = puzzlePrompt(puzzle).split(/(?<=to move\.) /) as [string, string];
   if (over) {
     return (
@@ -218,6 +226,16 @@ function PuzzlePanel(props: {
           {status.text}
           {counts.length > 0 ? <small>{counts.join(' · ')}</small> : null}
         </p>
+        {/* Always there, so the panel does not jump when the first wrong move changes what it offers. */}
+        {lastTry ? (
+          <Btn look="outline" icon="coach" disabled={!solving || practice.chatBusy} onClick={() => props.askWhy(lastTry.san)}>
+            Why not {lastTry.san}?
+          </Btn>
+        ) : (
+          <Btn look="outline" icon="coach" onClick={props.askCoach}>
+            Ask the coach
+          </Btn>
+        )}
       </div>
       <div className="dock-foot thirds">
         <Btn

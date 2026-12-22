@@ -33,8 +33,24 @@ def event(**changes) -> dict:
     ],
 )
 def test_every_mistake_gets_the_first_kind_that_fits(changes, expected):
-    assert classify.pattern(event(**changes)) == expected
+    # Stockfish's line wins a piece and the line played wins nothing, except where the opponent gets the tactic.
+    gains = (0, -3) if "allowed_themes" in changes else (3, 0)
+    assert classify.pattern(event(**changes), *gains) == expected
     assert expected in classify.PATTERNS
+
+
+@pytest.mark.parametrize(
+    ("changes", "gains", "expected"),
+    [
+        ({"missed_themes": ["fork"]}, (0, 0), "quiet_mistake"),  # a fork that wins nothing
+        ({"missed_themes": ["clearance"]}, (3, 0), "quiet_mistake"),  # not a tactic a player would name
+        ({"best_is_capture": True}, (-1, -2), "lost_material"),  # the capture only limits the damage
+        ({"left_piece_hanging": True}, (-3, -3), "quiet_mistake"),  # the piece was lost whatever was played
+        ({"phase": "endgame"}, (0, -5), "lost_material"),  # a rook lost to two checks is not a slip
+    ],
+)
+def test_a_name_needs_material_behind_it(changes, gains, expected):
+    assert classify.pattern(event(**changes), *gains) == expected
 
 
 def test_contexts_say_when_it_happened():

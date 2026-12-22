@@ -221,12 +221,26 @@ function eventLine(event: BoardEvent): PlayedMove[] {
   return line;
 }
 
+/** Piece placement and side to move: what makes two positions the same one. */
+const samePlace = (a: string, b: string) => a.split(' ', 2).join(' ') === b.split(' ', 2).join(' ');
+
+/**
+ * The puzzle he leaves when something else takes the board. Seeing one of its own positions
+ * explained before it is solved is help, so it counts as a hint.
+ */
+function interrupt(session: PuzzleSession, shown: string | null): PuzzleSession {
+  const { puzzle } = session;
+  if (!puzzle || isFinished(puzzle) || shown === null) return session;
+  const own = [puzzle.puzzle.fen, puzzle.startFen, ...puzzle.played.map((move) => move.fen)];
+  return own.some((fen) => samePlace(fen, shown)) ? { ...session, puzzle: { ...puzzle, hints: puzzle.hints + 1 } } : session;
+}
+
 /** The coach knows what it put on the board, so the event's own moves count as seen. */
 function fromEvent(state: PracticeState, event: BoardEvent, id: string): PracticeState {
   const line = eventLine(event);
   const activity: Activity =
     event.kind === 'find_move' ? { kind: 'find_move', id, event, tries: [] } : { kind: event.kind, id, event };
-  const interrupted = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
+  const interrupted = state.activity.kind === 'puzzle' ? interrupt(state.activity.session, event.fen) : state.suspended;
   return {
     ...state,
     activity,
@@ -454,7 +468,17 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'resume_set': {
       if (!state.suspended) return state;
-      return puzzleBoard(state, state.suspended, action.id, action.now);
+      const left = state.suspended;
+      const board = puzzleBoard(state, left, action.id, action.now);
+      // Back to the puzzle as he left it, with his tries, unless it was already over.
+      if (!left.puzzle || isFinished(left.puzzle)) return board;
+      return {
+        ...withSession(board, { ...left, replay: null }),
+        orientation: left.puzzle.puzzle.orientation,
+        start: left.puzzle.startFen,
+        moves: left.puzzle.played,
+        cursor: left.puzzle.played.length,
+      };
     }
 
     case 'mark_seen':

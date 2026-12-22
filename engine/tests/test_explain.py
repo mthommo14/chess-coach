@@ -1,0 +1,105 @@
+"""Why a move is good or bad, with the real Stockfish, as the coach asks for it."""
+
+import chess
+import pytest
+
+from chess_coach import state
+from chess_coach.coach import board, engine, explain, tools
+from chess_coach.coach.sse import Translator
+from tests import world
+from tests.chat_fakes import tool_call
+
+# White's queen can take a pawn that a knight guards.
+HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+
+
+@pytest.fixture(autouse=True)
+def fresh_memory():
+    board.forget_all()
+    yield
+    board.forget_all()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def stop_engine():
+    yield
+    engine.close()
+
+
+def known(fen: str) -> str:
+    board.remember("s1", [chess.Board(fen)])
+    return fen
+
+
+def test_a_bad_move_comes_with_what_it_loses(built):
+    out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1", show=True)
+    assert out["move"] == "3.Qxe5+" and out["played_by"] == "White" and out["label"] == "Blunder"
+    assert out["win_chance_after"] < out["win_chance_before"] - 20
+    assert out["step_by_step"][0]["does"] == "takes the pawn, check"
+    assert out["step_by_step"][1] == {"move": "3...Nxe5", "does": "takes the queen"}
+    assert out["over_the_line"].startswith("White loses")
+    assert out["best"]["move"] != out["move"]
+
+
+def test_the_line_goes_on_the_board_five_moves_ahead(built):
+    out = explain.explain_move({"fen": known(HANGS), "move": "h5e5"}, "s1", show=True)
+    event = out["board"]
+    assert event == state.get_board_event(event["id"])
+    assert event["kind"] == "line" and event["fen"] == HANGS and len(event["moves"]) == 1 + 2 * explain.AHEAD
+    assert event["moves"][1]["note"] == "Black takes the queen."
+    assert event["arrows"] == [{"from": "h5", "to": "e5", "tone": "bad"}]
+    assert event["caption"].startswith("3.Qxe5+ is a blunder.")
+    # The answer is for the coach to give or keep: nothing on the board names it.
+    assert out["best"]["move"] not in event["caption"]
+    b = chess.Board(HANGS)
+    for m in event["moves"]:
+        assert b.san(chess.Move.from_uci(m["uci"])) == m["san"]
+        b.push_uci(m["uci"])
+    assert board.is_known("s1", b)
+
+
+@pytest.mark.parametrize("ahead, plies", [(1, 3), (99, 15)])
+def test_how_far_to_look_is_the_players_choice(built, ahead, plies):
+    out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+", "ahead": ahead}, "s1")
+    assert len(out["step_by_step"]) == plies
+
+
+def test_a_good_move_is_not_talked_down(built):
+    out = explain.explain_move({"fen": known(world.FEN), "move": "Qxf7#"}, "s1", show=True)
+    assert out["label"] == "Best" and out["best"] is None and out["win_chance_after"] == 100
+    assert out["step_by_step"] == [{"move": "4.Qxf7#", "does": "takes the pawn, checkmate"}]
+    assert out["board"]["arrows"][0]["tone"] == "good"
+
+
+def test_black_to_move_is_told_from_blacks_side(built):
+    # 1.e4 e5 2.Qh5 Ke7: the king walks into Qxe5 mate.
+    fen = known("rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2")
+    out = explain.explain_move({"fen": fen, "move": "Ke7"}, "s1", show=True)
+    assert out["played_by"] == "Black" and out["label"] == "Blunder" and out["win_chance_after"] == 0
+    assert out["what_happens"] == "2...Ke7 3.Qxe5#" and out["eval_after"] == "White mates in 1"
+    assert out["board"]["orientation"] == "black"
+    assert out["board"]["moves"][-1]["note"] == "White takes the pawn, checkmate."
+
+
+def test_a_move_that_is_not_there_is_refused_and_not_guessed(built):
+    spec = next(s for s in tools.specs("app") if s.name == "explain_move")
+    out, ok = tools.call(spec, {"fen": known(HANGS), "move": "Nd5"}, "s1")
+    assert not ok and "Nd5 is not legal" in out["error"] and "White is to move" in out["error"]
+    out, ok = tools.call(spec, {"fen": "8/8/8/8/8/2k5/8/K6R w - - 0 1", "move": "Rh3+"}, "s1")
+    assert not ok and "did not come from" in out["error"]
+
+
+def test_only_the_app_gets_a_board(built):
+    app, mcp = (next(s for s in tools.specs(w) if s.name == "explain_move") for w in ("app", "mcp"))
+    args = {"fen": known(HANGS), "move": "Qxe5+", "ahead": 1}
+    assert "board" in tools.call(app, args, "s1")[0]
+    assert "board" not in tools.call(app, args | {"show": False}, "s1")[0]
+    assert "board" not in tools.call(mcp, args, "s1")[0]
+    assert len(tools.tool_names()) == len(set(tools.tool_names()))
+
+
+def test_the_stream_sends_its_board_to_the_app():
+    event = {"id": "board_1", "kind": "line", "fen": HANGS}
+    tr = Translator()
+    out = [e for m in tool_call("t1", "explain_move", {"board": event, "summary": "x"}) for e in tr.feed(m)]
+    assert [name for name, _ in out] == ["tool_start", "tool_end", "board"]

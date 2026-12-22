@@ -17,6 +17,7 @@ from chess_coach import state
 from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet
 
 MAX_DAYS = 365
+REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise
 STALE = timedelta(minutes=2)  # a queued job whose process never reported in
 WAIT_FOR_LOCK = 6 * 3600.0
 
@@ -35,7 +36,7 @@ class UnknownJobError(JobError):
 def start(kind: str, args: dict) -> dict:
     """Queue a job and start its process, or return the same job when it is already waiting or running."""
     if kind == "refresh":
-        days = int(args.get("days") or 7)
+        days = int(args.get("days") or REFRESH_DAYS)
         if not 1 <= days <= MAX_DAYS:
             raise JobError(f"Choose 1 to {MAX_DAYS} days.")
         args = {"days": days}
@@ -46,8 +47,9 @@ def start(kind: str, args: dict) -> dict:
     for job in active():
         if job["kind"] == kind and job["args"] == args:
             return job
-    job = state.add_job(kind, args)
-    _spawn(job["id"])
+    job, added = state.add_job(kind, args)
+    if added:
+        _spawn(job["id"])
     return job
 
 
@@ -64,7 +66,7 @@ def _spawn(job_id: str) -> None:
     state.update_job(job_id, pid=proc.pid)
 
 
-def _alive(pid: int | None) -> bool:
+def _alive(pid: int | None, job_id: str) -> bool:
     if pid is None:
         return False
     if os.name == "nt":
@@ -81,8 +83,10 @@ def _alive(pid: int | None) -> bool:
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True
-    return True
+        return False  # another user's process: the number has been given out again
+    # So can our own user's: the job's id is on its command line.
+    found = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, check=False)
+    return found.returncode != 0 or job_id in found.stdout
 
 
 def _checked(job: dict) -> dict:
@@ -93,7 +97,7 @@ def _checked(job: dict) -> dict:
         updated = datetime.strptime(job["updated_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
         gone = datetime.now(UTC) - updated > STALE
     else:
-        gone = not _alive(job["pid"])
+        gone = not _alive(job["pid"], job["id"])
     if not gone:
         return job
     latest = state.get_job(job["id"])  # it may have finished between the two looks

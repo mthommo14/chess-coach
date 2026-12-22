@@ -1,7 +1,7 @@
 ---
 title: The check before every move
 keywords: routine, habit, thinking process, safety check
-patterns: hung_moved_piece, left_piece_hanging, allowed_tactic, walked_into_mate
+patterns: hung_moved_piece, left_piece_hanging, allowed_tactic, walked_into_mate, lost_material
 themes: hangingPiece, defensiveMove
 ---
 

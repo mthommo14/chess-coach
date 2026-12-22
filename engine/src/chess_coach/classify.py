@@ -11,12 +11,13 @@ the first game, always mean the same thing, and can be compared from week to wee
 from collections import Counter
 from itertools import pairwise
 
+import chess
 import polars as pl
 
-from chess_coach import db
+from chess_coach import db, exchange
 from chess_coach.analyse import write_parquet
 from chess_coach.config import games_parquet, moves_parquet, parquet_dir
-from chess_coach.events import phase
+from chess_coach.events import line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
 from chess_coach.schemas import GAME_REPORTS, MISTAKES
 
@@ -30,8 +31,7 @@ SWING = 0.20  # expected points lost by one move: Chess.com's Blunder band
 KEY_MOMENTS = 5
 
 TACTICS = ("fork", "pin", "skewer", "discoveredAttack", "doubleCheck", "trappedPiece", "deflection", "attraction",
-           "intermezzo", "xRayAttack", "interference", "clearance", "sacrifice", "backRankMate", "exposedKing",
-           "promotion", "advancedPawn", "capturingDefender")  # fmt: skip
+           "intermezzo", "xRayAttack", "backRankMate", "promotion", "capturingDefender")  # fmt: skip
 
 # pattern -> (short name, what it means, Lichess themes that train it)
 PATTERNS: dict[str, tuple[str, str, list[str]]] = {
@@ -44,6 +44,8 @@ PATTERNS: dict[str, tuple[str, str, list[str]]] = {
                              ["hangingPiece"]),
     "missed_tactic": ("Missed a tactic", "You had a tactical shot such as a fork or a pin.", ["fork", "pin"]),
     "allowed_tactic": ("Allowed a tactic", "Your move gave the opponent a tactical shot.", ["defensiveMove"]),
+    "lost_material": ("Lost material by force", "Your move let the opponent win material over the next few moves.",
+                      ["defensiveMove"]),
     "missed_check": ("Missed a strong check", "The best move was a check.", ["exposedKing"]),
     "opening_slip": ("Slipped in the opening", "A costly quiet mistake in the first ten moves.", ["opening"]),
     "endgame_slip": ("Slipped in the endgame", "A costly mistake with few pieces left.", ["endgame"]),
@@ -69,26 +71,42 @@ STORIES: dict[str, str] = {
 # ---------- one mistake ----------
 
 
-def pattern(event: dict) -> str:
-    """The one kind of mistake this event was. The order of the rules is the order of what a coach would say first."""
+def gains(event: dict) -> tuple[int, int]:
+    """Material the player would have won with Stockfish's line, and what the line after the move played wins them."""
+    board = chess.Board(event["fen_before"])
+    best = line_ucis(event["fen_before"], event["best_line"])
+    after = board.copy(stack=False)
+    after.push_uci(event["uci"])
+    played = [event["uci"], *line_ucis(after.fen(), event["punish_line"])]
+    return exchange.swing(board, best, board.turn).last, exchange.swing(board, played, board.turn).last
+
+
+def pattern(event: dict, best_gain: int, played_gain: int) -> str:
+    """The one kind of mistake this event was. The order of the rules is the order of what a coach would say first.
+
+    A tactic or a capture is only named when its line wins something (`gains`), and a piece only counts as left hanging
+    when the better move would have kept it."""
     missed = set(event["missed_themes"] or [])
     allowed = set(event["allowed_themes"] or [])
+    wins = best_gain >= 1 and best_gain > played_gain
     if event["best_is_mate"]:
         return "missed_mate"
     if event["walked_into_mate"]:
         return "walked_into_mate"
     if event["hung_moved_piece"]:
         return "hung_moved_piece"
-    if event["left_piece_hanging"]:
+    if event["left_piece_hanging"] and best_gain > played_gain:
         return "left_piece_hanging"
-    if event["kind"] == "missed_chance" and event["best_is_capture"]:
+    if event["kind"] == "missed_chance" and event["best_is_capture"] and wins:
         return "missed_free_material"
-    if missed & set(TACTICS):
+    if missed & set(TACTICS) and wins:
         return "missed_tactic"
-    if allowed & set(TACTICS):
+    if allowed & set(TACTICS) and played_gain <= -1:
         return "allowed_tactic"
-    if event["best_is_capture"]:
+    if event["best_is_capture"] and wins:
         return "missed_free_material"
+    if played_gain <= -1 and played_gain < best_gain:
+        return "lost_material"
     if event["best_is_check"]:
         return "missed_check"
     if event["phase"] == "opening":
@@ -173,7 +191,9 @@ def turning_point(outcome: str, moves: list[dict]) -> dict | None:
         crossed = before >= EVEN > curve[i] if lost else before <= EVEN < curve[i]
         # The mover must be the side that gave it away, and by enough to matter.
         if crossed and m["mine"] == lost and m["loss"] >= 0.05:
-            return m
+            # The same side may have thrown more away right beside the crossing; that is the move to talk about.
+            near = [x for x in moves[max(0, i - 2) : i + 3] if x["mine"] == lost]
+            return max(near, key=lambda x: (x["loss"], x is m))
     return None
 
 
@@ -298,7 +318,7 @@ def compute(games: pl.DataFrame, moves: pl.DataFrame, events: pl.DataFrame) -> t
     rows = []
     for e in events.iter_rows(named=True):
         rows.append({k: e[k] for k in ("event_id", "game_id", "ply", "end_time", "loss")}
-                    | {"pattern": pattern(e), "contexts": contexts(e)})  # fmt: skip
+                    | {"pattern": pattern(e, *gains(e)), "contexts": contexts(e)})  # fmt: skip
     by_game: dict[str, list[dict]] = {}
     for r in rows:
         by_game.setdefault(r["game_id"], []).append(r)

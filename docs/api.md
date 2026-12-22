@@ -34,7 +34,7 @@ Every non-2xx response has this body:
 `code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
 
-- Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) and a method that is not allowed get `400` with `bad_request`.
+- Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 
@@ -257,6 +257,7 @@ The Practice board as the app sends it with a chat message.
   `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
+- When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was, counts one hint, and offers the way back to it.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
 - `orientation` is the side at the bottom of the board.
 - `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.
@@ -468,7 +469,7 @@ A `GameSummary` plus everything the review screen shows.
   `mark` is `book` while the game follows a named opening line, `brilliant` for a move within 2 points of Stockfish's best that leaves material to be taken while the game is open, and `null` otherwise.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
-  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves and the last move.
+  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
 
 ### Job
@@ -616,7 +617,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
-A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line` or `set_find_move`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set` or `build_training_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move` or `explain_move`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set` or `build_training_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
@@ -692,7 +693,7 @@ Returns `200 { "ok": true }`.
 
 Query: `outcome` (`won`, `lost`, `drew`), `time_class` (default `rapid`), `limit` (1 to 100, default 20) and `offset`.
 Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
-`waiting` is how many rapid games are newer than the newest analysed one, and `fetched_at` is when Chess.com was last asked.
+`waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when Chess.com was last asked.
 
 ### GET /api/games/{id}
 
@@ -763,7 +764,7 @@ How the practice game went next to the real one.
   "moves_played": 1,
   "win_at_start": 100.0,
   "win_now": 100.0,
-  "depth": 14,
+  "depth": 18,
   "game": { "outcome": "lost", "opponent": "someone", "win_at_same_move": 38.0 }
 }
 ```

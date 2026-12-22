@@ -132,8 +132,8 @@ def router() -> APIRouter:
         limit: int = 20,
         offset: int = 0,
     ) -> dict:
-        if not (1 <= limit <= 100 and offset >= 0):
-            raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 or more.")
+        if not (1 <= limit <= 100 and 0 <= offset <= 1_000_000):
+            raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 to 1,000,000.")
         found, total = review.list_games(limit, offset, time_class, None, outcome)
         fresh = review.freshness()
         return {"games": found, "total": total, "player": player_name(), "newest_game": fresh["newest_game"],

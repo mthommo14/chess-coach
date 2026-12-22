@@ -444,10 +444,20 @@ def _job(row: sqlite3.Row) -> dict:
     return job
 
 
-def add_job(kind: str, args: dict) -> dict:
+def add_job(kind: str, args: dict) -> tuple[dict, bool]:
+    """A new job, or the same one when it is already waiting or running, and whether it is new.
+
+    Looking and adding are one step, so two callers at the same moment get one job."""
     ts = now_iso()
     job_id = new_id("job")
     with connect() as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute(
+            "SELECT * FROM jobs WHERE kind = ? AND args_json = ? AND status IN ('queued', 'running')",
+            (kind, json.dumps(args, sort_keys=True)),
+        ).fetchone()
+        if row:
+            return _job(row), False
         con.execute(
             "INSERT INTO jobs (id, kind, args_json, status, step, created_at, updated_at) "
             "VALUES (?, ?, ?, 'queued', 'Waiting to start', ?, ?)",
@@ -455,7 +465,7 @@ def add_job(kind: str, args: dict) -> dict:
         )
     found = get_job(job_id)
     assert found is not None
-    return found
+    return found, True
 
 
 def get_job(job_id: str) -> dict | None:

@@ -3,9 +3,10 @@
 import os
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from starlette.exceptions import HTTPException
+from starlette.routing import Match
 
 from chess_coach.config import ENGINE_ROOT
 
@@ -22,8 +23,11 @@ def mount(app: FastAPI) -> bool:
         return False
 
     @app.get("/{path:path}", include_in_schema=False)
-    def page(path: str) -> FileResponse:
+    def page(path: str, request: Request) -> FileResponse:
         if path == "api" or path.startswith("api/"):
+            other_method = any(route.matches(request.scope)[0] is Match.PARTIAL for route in app.router.routes)
+            raise HTTPException(405 if other_method else 404)
+        if "\0" in path:
             raise HTTPException(404)
         file = (root / path).resolve()
         if path and file.is_file() and file.is_relative_to(root):

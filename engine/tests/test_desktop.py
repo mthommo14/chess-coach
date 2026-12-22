@@ -86,6 +86,9 @@ def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
     sim = client.post("/api/practice-games", json={"game_id": "900001", "ply": 7}).json()
     assert sim["color"] == "white" and sim["your_turn"]
     path = f"/api/practice-games/{sim['id']}"
+    # Before a move is played both sides of the comparison are the position the review already scored.
+    fresh = client.get(f"{path}/comparison").json()
+    assert fresh["win_at_start"] == fresh["win_now"] == fresh["game"]["win_at_same_move"]
     after = client.post(f"{path}/moves", json={"move": "Nxd4"}).json()
     assert after["moves"][0]["san"] == "Nxd4" and len(after["moves"]) == 2
     _error(client.post(f"{path}/moves", json={"move": "Qh9"}), 400, "bad_request")
@@ -126,4 +129,7 @@ def test_the_built_app_is_served_beside_the_api(built, tmp_path, monkeypatch):
         assert c.get("/_expo/gone.js").status_code == 404
         assert c.get("/..%2Fsecret.txt").text != "no"
         _error(c.get("/api/nothing"), 404, "not_found")
+        _error(c.get("/api/training-sets"), 405, "bad_request")
+        assert c.get("/%00").status_code == 404
+        _error(c.get("/api/games?offset=99999999999999999999999"), 400, "bad_request")
         assert c.get("/api/health").status_code == 200

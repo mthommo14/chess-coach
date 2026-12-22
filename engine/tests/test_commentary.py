@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from chess_coach import commentary
+from chess_coach import commentary, exchange
 from chess_coach.stockfish import MATE_CP, win_pct
 
 
@@ -43,9 +43,11 @@ def after(r: dict, best: str) -> dict:
 
 
 def say(r: dict, prev: dict | None = None, nxt: dict | None = None) -> dict:
-    return commentary.comment(r, prev, nxt, None)
+    rows = [x for x in (prev, r, nxt) if x]
+    return commentary.comment(rows, 1 if prev else 0)
 
 
+DEFENDED = "4k3/8/4p3/3p4/8/2N5/8/4K3 w - - 0 1"
 HANGS = "4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1"  # Nxd5 wins a pawn; Ne4 loses the knight to the pawn
 
 
@@ -53,7 +55,8 @@ def test_a_capture_counts_only_when_nothing_takes_back():
     r = row(HANGS, "c3d5", 300, 300, "Nxd5 Kd7 Kd2")
     assert say(r, None, after(r, "Kd7 Kd2"))["comment"] == "Wins a pawn."
     board = chess.Board(HANGS)
-    assert commentary.gain(board, ["c3d5"], chess.WHITE) == 0  # the line stops before anyone could answer
+    assert exchange.swing(board, ["c3d5"], chess.WHITE).last == 1  # nothing can take back
+    assert exchange.swing(chess.Board(DEFENDED), ["c3d5"], chess.WHITE).ply == 0  # the line stops mid-trade
 
 
 def test_a_bad_move_says_what_it_allows_and_stops_the_review():
@@ -82,7 +85,7 @@ def test_a_quiet_queen_move_that_lets_a_rook_go_is_brilliant():
     r = row(fen, "h4g3", 390, 375, "Qg5 d4 Rg8", ply=50)
     out = say(r, None, after(r, "Rc1 Qe3+ Kf1"))
     assert out["mark"] == "brilliant" and out["stop"]
-    assert "leave material" in out["comment"]
+    assert out["comment"] == "You leave the rook to be taken, and taking it does not help."
     assert say(row(fen, "h4g3", 390, 150, "Qg5 d4 Rg8", ply=50), None, None)["mark"] is None  # not a sound one
 
 
@@ -98,3 +101,45 @@ def test_book_moves_are_named_until_the_game_leaves_it(monkeypatch):
     book = openings.Book([openings.Opening("C25", "Vienna Game", tuple(ucis), tuple(sans))])
     monkeypatch.setattr(openings, "book", lambda: book)
     assert commentary.book_names(["e2e4", "e7e5", "b1c3", "a7a6"]) == [None, None, "Vienna Game", None]
+
+
+TRADE = "4k3/8/8/3p4/4n3/2N5/1P6/4K3 b - - 0 1"  # Black takes the knight on c3, and White can take back
+AFTER_TRADE = "4k3/8/8/3p4/8/2n5/1P6/4K3 w - - 0 2"
+
+
+def test_finishing_a_trade_is_not_winning_material():
+    took = row(TRADE, "e4c3", 0, 0, "Nxc3 bxc3", mine=False)
+    r = row(AFTER_TRADE, "b2c3", 0, 0, "bxc3 Kd7", ply=22)
+    assert say(r, took, after(r, "Kd7 Kd2"))["comment"] == "Takes back."
+
+
+def test_not_taking_back_is_named():
+    took = row(TRADE, "e4c3", 0, 0, "Nxc3 bxc3", mine=False)
+    r = row(AFTER_TRADE, "b2b4", 0, -400, "bxc3 Kd7", ply=22)
+    text = say(r, took, after(r, "Nb5 Kd2"))["comment"]
+    assert text.startswith("Your opponent took on c3, and you did not take back.")
+
+
+def test_a_mate_the_move_allowed_is_not_called_unavoidable():
+    fen = "6k1/8/8/P6P/8/6q1/r7/5K2 w - - 0 1"
+    allowed = row(fen, "a5a6", -900, -(MATE_CP - 1), "", cls="Good")
+    out = say(allowed, None, after(allowed, "Qf2#"))
+    assert out["comment"] == "Allows mate in 1, starting with 1...Qf2#." and out["stop"]
+    already = row(fen, "a5a6", -(MATE_CP - 1), -(MATE_CP - 1), "", cls="Excellent")
+    assert say(already, None, after(already, "Qf2#"))["comment"] == "Mate in 1 was already on the board."
+
+
+def test_a_missed_mate_in_one_is_said_even_when_the_game_is_still_won():
+    r = row("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "a1a7", MATE_CP - 1, MATE_CP - 4, "Ra8#")
+    out = say(r, None, after(r, "Kf8 Kd2"))
+    assert out["comment"] == "Misses mate in 1." and out["stop"]
+
+
+def test_a_fork_is_called_a_fork():
+    r = row("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7", 500, 500, "Nc7+ Kd7 Nxa8 Kc6")
+    assert say(r, None, after(r, "Kd7 Nxa8 Kc6 Kd2"))["comment"].startswith("Forks the king and the rook")
+
+
+def test_the_last_move_says_how_the_game_ended():
+    r = row(HANGS, "e1d2", 0, 0, "Kd2 Kd7")
+    assert commentary.comments([r], "You ran out of time here.")[-1]["comment"].endswith("You ran out of time here.")

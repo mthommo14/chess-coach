@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -48,7 +49,7 @@ def test_bad_jobs_are_refused(data_dir, no_process):
 
 
 def test_a_job_whose_process_died_is_not_running_for_ever(data_dir):
-    job = state.add_job("refresh", {"days": 7})
+    job, _ = state.add_job("refresh", {"days": 7})
     gone = subprocess.Popen([sys.executable, "-c", ""])
     gone.wait()
     state.update_job(job["id"], status="running", pid=gone.pid)
@@ -57,8 +58,22 @@ def test_a_job_whose_process_died_is_not_running_for_ever(data_dir):
     assert jobs.active() == []
 
 
+def test_a_job_whose_number_went_to_another_program_is_not_running(data_dir):
+    job, _ = state.add_job("refresh", {"days": 7})
+    state.update_job(job["id"], status="running", pid=os.getpid())  # alive, but not that job
+    assert jobs.get(job["id"])["status"] == "failed"
+
+
+def test_many_askers_at_once_get_one_job(data_dir, monkeypatch):
+    spawned = []
+    monkeypatch.setattr(jobs, "_spawn", spawned.append)
+    with ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(lambda _: jobs.start("refresh", {"days": 7})["id"], range(8)))
+    assert len(set(found)) == 1 and spawned == [found[0]]
+
+
 def test_a_job_records_what_it_did(data_dir, monkeypatch):
-    job = state.add_job("refresh", {"days": 3})
+    job, _ = state.add_job("refresh", {"days": 3})
     monkeypatch.setattr(jobs, "_refresh", lambda job_id, days: {"new_games": days})
     jobs.run(job["id"])
     done = jobs.get(job["id"])
@@ -66,7 +81,7 @@ def test_a_job_records_what_it_did(data_dir, monkeypatch):
 
 
 def test_a_failed_job_says_why_in_plain_words(data_dir, monkeypatch):
-    job = state.add_job("game", {"game_id": "5"})
+    job, _ = state.add_job("game", {"game_id": "5"})
 
     def fail(job_id, args):
         raise jobs.JobError("That game is a variant.")
@@ -97,7 +112,8 @@ def test_the_quick_look_searches_only_what_the_triage_flags(monkeypatch):
 def test_waiting_for_a_job_ends_when_there_is_news(data_dir, monkeypatch):
     from chess_coach.coach import tools
 
-    job = state.add_job("game", {"game_id": "5"})
+    job, _ = state.add_job("game", {"game_id": "5"})
+    monkeypatch.setattr(jobs, "_alive", lambda *_: True)
     state.update_job(job["id"], status="running", pid=os.getpid())
     naps = []
 

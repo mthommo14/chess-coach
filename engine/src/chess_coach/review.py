@@ -4,7 +4,7 @@ import re
 
 import polars as pl
 
-from chess_coach import classify, commentary, db, queries, state
+from chess_coach import classify, commentary, db, jobs, queries, state
 from chess_coach.config import raw_dir
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
@@ -89,6 +89,18 @@ def moment(m: dict, before: dict | None, label: dict | None) -> dict:
     }  # fmt: skip
 
 
+def _ending(summary: dict) -> str | None:
+    """How a game ended when the board does not show it."""
+    how, lost = summary["how"], summary["outcome"] == "lost"
+    if summary["outcome"] == "drew":
+        return {"agreed": "You agreed a draw here.", "repetition": "The game was drawn by repetition here."}.get(how)
+    return {
+        "timeout": "You ran out of time here." if lost else "Your opponent ran out of time here.",
+        "resigned": "You resigned here." if lost else "Your opponent resigned here.",
+        "abandoned": "You left the game here." if lost else "Your opponent left the game here.",
+    }.get(how)
+
+
 def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) -> dict:
     """The review of one game from its rows, whether they are stored or fresh from a quick scan."""
     by_ply = {m["ply"]: m for m in moves}
@@ -100,10 +112,11 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
                                           "under_a_minute_from", "turning_ply")},
         "moments": [moment(by_ply[p], by_ply.get(p - 1), labels.get(p)) for p in classify.key_moments(moves)],
         "moves": [
-            {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"], "label": m["cls"],
+            {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"],
+             "label": "Best" if m["san"].endswith("#") else m["cls"],
              "by": "you" if m["mine"] else "opponent", "eval_cp": m["eval_after_cp"], "win": round(w, 1),
              "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]} | c
-            for m, w, c in zip(moves, curve, commentary.comments(moves), strict=True)
+            for m, w, c in zip(moves, curve, commentary.comments(moves, _ending(summary)), strict=True)
         ],
         "depth": min(m["depth"] for m in moves), "note": "One game is noise: use it to learn, not to judge progress.",
     }  # fmt: skip
@@ -128,7 +141,9 @@ def quick_review(game: dict, moves: list[dict]) -> dict:
 
     games = pl.DataFrame([game], schema_overrides={"end_time": pl.Datetime("us", "UTC")})
     found = events.compute(pl.DataFrame(moves, infer_schema_length=None), games).to_dicts()
-    labels = {e["ply"]: {"pattern": classify.pattern(e), "contexts": classify.contexts(e)} for e in found}
+    labels = {
+        e["ply"]: {"pattern": classify.pattern(e, *classify.gains(e)), "contexts": classify.contexts(e)} for e in found
+    }
     return build(game, moves, labels, classify.game_report(game, moves, list(labels.values())))
 
 
@@ -159,8 +174,10 @@ def freshness() -> dict:
             "SELECT (SELECT max(end_time) FROM games), (SELECT max(end_time) FROM game_reports)"
         ).fetchone()
         waiting = con.execute(
-            "SELECT count(*) FROM games g WHERE g.rules = 'chess' AND g.time_class = 'rapid' AND g.end_time > "
-            "coalesce((SELECT max(end_time) FROM game_reports), TIMESTAMPTZ '1970-01-01') "
+            "SELECT count(*) FROM games g WHERE g.rules = 'chess' AND g.time_class = 'rapid' "
+            "AND g.game_id NOT IN (SELECT game_id FROM game_reports) AND (g.end_time > coalesce("
+            "(SELECT max(r.end_time) FROM game_reports r JOIN games a USING (game_id) WHERE a.time_class = 'rapid'), "
+            f"TIMESTAMPTZ '1970-01-01') OR g.end_time >= now() - INTERVAL {jobs.REFRESH_DAYS} DAY)"
         ).fetchone()[0]
     stats = raw_dir() / "stats.json"
     fetched = queries.iso_from_seconds(stats.stat().st_mtime) if stats.exists() else None
