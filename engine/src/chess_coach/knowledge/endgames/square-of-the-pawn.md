@@ -1,0 +1,20 @@
+---
+title: The square of the pawn
+keywords: passed pawn, pawn race, king chase
+patterns: endgame_slip
+themes: pawnEndgame, promotion
+---
+
+To see whether a king can catch a passed pawn, draw a square from the pawn to the promotion rank.
+If the king can step into that square on its move, it catches the pawn.
+A pawn on its starting square can go two squares, so count from one square further up.
+Pieces and pawns in the king's way can break the rule, so check the path.
+
+## Position
+
+- `7k/8/8/P7/8/8/8/K7 w - - 0 1` | win | Black's king is outside the square and never catches the a-pawn.
+- `8/8/4k3/P7/8/8/8/6K1 b - - 0 1` | draw | Black steps into the square and catches the pawn.
+
+## Practise
+
+In every pawn race, count moves for both sides before you push.

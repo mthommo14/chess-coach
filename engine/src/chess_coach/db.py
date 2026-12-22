@@ -47,6 +47,8 @@ def _tables() -> list[Table]:
         Table("games", "games.parquet", lambda: analyse.GAMES_SCHEMA, "One row per Chess.com game."),
         Table("moves", "moves.parquet", lambda: analyse.MOVES_SCHEMA, "One row per engine-analysed move."),
         Table("events", "events.parquet", lambda: schemas.EVENTS, "One row per error event, with features."),
+        Table("mistakes", "mistakes.parquet", lambda: schemas.MISTAKES, "The kind of mistake each error event was."),
+        Table("game_reports", "game_reports.parquet", lambda: schemas.GAME_REPORTS, "One row per analysed game."),
         Table("clusters", "clusters.parquet", lambda: schemas.CLUSTERS, "One row per error cluster."),
         Table(
             "cluster_features",

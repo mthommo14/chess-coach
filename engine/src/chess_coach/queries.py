@@ -23,8 +23,12 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def _iso(ts: datetime | None) -> str | None:
+def iso(ts: datetime | None) -> str | None:
     return ts.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else None
+
+
+def iso_from_seconds(seconds: float) -> str:
+    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @contextlib.contextmanager
@@ -40,7 +44,7 @@ def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
         con.close()
 
 
-def _rows(cur: duckdb.DuckDBPyConnection) -> list[dict]:
+def fetch_dicts(cur: duckdb.DuckDBPyConnection) -> list[dict]:
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
 
@@ -70,7 +74,7 @@ def cluster_titles() -> dict[int, str]:
 def clusters() -> list[dict]:
     """Listed clusters in the API's Cluster shape, largest share of loss first."""
     with db.connect() as con:
-        rows = _rows(
+        rows = fetch_dicts(
             con.execute(
                 """
                 SELECT c.*, (SELECT count(*) FROM puzzles p WHERE p.cluster_id = c.cluster_id) AS puzzle_count
@@ -78,7 +82,7 @@ def clusters() -> list[dict]:
                 """
             )
         )
-        feats = _rows(con.execute("SELECT * FROM cluster_features ORDER BY cluster_id, rank"))
+        feats = fetch_dicts(con.execute("SELECT * FROM cluster_features ORDER BY cluster_id, rank"))
     out = []
     for r in rows:
         top = [f for f in feats if f["cluster_id"] == r["cluster_id"]][:TOP_FEATURES_SHOWN]
@@ -121,8 +125,8 @@ def player() -> dict:
         "username": username(),
         "rapid_rating": rapid_rating(),
         "analysed_games": n,
-        "analysed_from": _iso(first),
-        "analysed_to": _iso(last),
+        "analysed_from": iso(first),
+        "analysed_to": iso(last),
     }
 
 
@@ -206,12 +210,12 @@ def get_puzzles(ids: list[str]) -> dict[str, dict]:
     if mine:
         with db.connect() as con:
             titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
-            for row in _rows(con.execute("SELECT * FROM puzzles WHERE list_contains(?, id)", [mine])):
+            for row in fetch_dicts(con.execute("SELECT * FROM puzzles WHERE list_contains(?, id)", [mine])):
                 out[row["id"]] = catalog.mine_to_api(row, titles)
     if lich:
         with library() as lib:
             if lib is not None:
-                for row in _rows(lib.execute("SELECT * FROM puzzles WHERE list_contains(?, puzzle_id)", [lich])):
+                for row in fetch_dicts(lib.execute("SELECT * FROM puzzles WHERE list_contains(?, puzzle_id)", [lich])):
                     p = catalog.library_to_api(row)
                     out[p["id"]] = p
     return out
@@ -232,6 +236,7 @@ def search_my_puzzles(
     exclude_solved: bool = True,
     limit: int = 10,
     order: str = "recent",
+    pattern: str | None = None,
 ) -> list[dict]:
     """His puzzles matching the filters, each as {"puzzle": Puzzle, "safe_moves": n, "legal_moves": n}.
 
@@ -259,6 +264,9 @@ def search_my_puzzles(
     if flavour:
         where.append("flavour = ?")
         params.append(flavour)
+    if pattern:
+        where.append("event_id IN (SELECT event_id FROM mistakes WHERE pattern = ?)")
+        params.append(pattern)
     if exclude_solved:
         solved = sorted(state.solved_ids())
         if solved:
@@ -267,7 +275,7 @@ def search_my_puzzles(
     params.append(max(1, min(limit, 100)))
     with db.connect() as con:
         titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
-        rows = _rows(
+        rows = fetch_dicts(
             con.execute(
                 f"SELECT * FROM puzzles WHERE {' AND '.join(where)} ORDER BY {ORDERS[order]} LIMIT ?",
                 params,
@@ -318,7 +326,7 @@ def search_library(
         if lib is None:
             return [], 0
         total = lib.execute(f"SELECT count(*) FROM puzzles WHERE {cond}", params).fetchone()[0]
-        rows = _rows(
+        rows = fetch_dicts(
             lib.execute(
                 f"SELECT * FROM puzzles WHERE {cond} ORDER BY hash(puzzle_id || ?) LIMIT ?",
                 [*params, salt or secrets.token_hex(8), max(1, min(limit, 100))],
@@ -338,7 +346,7 @@ def library_by_tags(
     with library() as lib:
         if lib is None:
             return []
-        rows = _rows(
+        rows = fetch_dicts(
             lib.execute(
                 "SELECT * FROM puzzles WHERE list_has_any(opening_tags, ?) AND split_part(fen, ' ', 2) = ? "
                 "AND rating BETWEEN ? AND ? AND popularity >= ? AND NOT list_contains(?, puzzle_id) "
@@ -355,7 +363,7 @@ def my_puzzles_in_games(game_ids: list[str], limit: int) -> list[dict]:
         return []
     with db.connect() as con:
         titles = dict(con.execute("SELECT cluster_id, title FROM clusters").fetchall())
-        rows = _rows(
+        rows = fetch_dicts(
             con.execute(
                 "SELECT * FROM puzzles WHERE list_contains(?, game_id) ORDER BY ended_at DESC, id LIMIT ?",
                 [game_ids, max(1, min(limit, 100))],
@@ -368,7 +376,7 @@ def list_openings(query: str, limit: int = 15) -> dict:
     """Opening names matching `query` in his games and in the library, with counts."""
     pattern = f"%{_norm(query)}%"
     with db.connect() as con:
-        mine = _rows(
+        mine = fetch_dicts(
             con.execute(
                 """
                 SELECT opening, count(*) AS games,
@@ -380,7 +388,7 @@ def list_openings(query: str, limit: int = 15) -> dict:
                 [pattern, limit],
             )
         )
-        puzzles = _rows(
+        puzzles = fetch_dicts(
             con.execute(
                 """
                 SELECT opening_family, count(*) AS puzzles FROM puzzles
@@ -393,7 +401,7 @@ def list_openings(query: str, limit: int = 15) -> dict:
     lib_rows: list[dict] = []
     with library() as lib:
         if lib is not None:
-            lib_rows = _rows(
+            lib_rows = fetch_dicts(
                 lib.execute(
                     "SELECT tag, puzzles FROM openings WHERE regexp_replace(lower(tag), '[^a-z0-9]', '', 'g') LIKE ? "
                     "ORDER BY puzzles DESC LIMIT ?",

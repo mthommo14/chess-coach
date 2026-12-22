@@ -427,7 +427,7 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
             )
         orientation = "white" if board.turn else "black"
     elif args.get("game_id"):
-        board, orientation = _game_position(str(args["game_id"]), args.get("ply"))
+        board, orientation = game_position(str(args["game_id"]), args.get("ply"))
     else:
         found = queries.get_puzzles([str(args["puzzle_id"])]).get(str(args["puzzle_id"]))
         if found is None:
@@ -442,7 +442,7 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
     return board, orientation, puzzle
 
 
-def _game_position(game_id: str, ply) -> tuple[chess.Board, str]:
+def game_position(game_id: str, ply) -> tuple[chess.Board, str]:
     if not isinstance(ply, int) or ply < 1:
         raise Refused("With game_id, give ply: 1 is White's first move, and the position is the one before it.")
     with db.connect() as con:

@@ -113,7 +113,7 @@ def test_options_isolate_the_coach(data_dir, monkeypatch):
     o = chat.options("0b4d7a1e-5d55-4bb1-9c3f-5a9e7d3a1f00", resume=False, mcp_server={"type": "sdk"})
     assert o.tools == [] and o.setting_sources == [] and o.skills == [] and o.strict_mcp_config is True
     assert o.permission_mode == "dontAsk" and o.model == "claude-opus-5-5"
-    assert sorted(o.allowed_tools) == sorted(f"mcp__coach__{n}" for n in tools.LABELS)
+    assert sorted(o.allowed_tools) == sorted(f"mcp__coach__{n}" for n in tools.tool_names())
     assert {"mcp__coach__show_position", "mcp__coach__show_line", "mcp__coach__set_find_move"} <= set(o.allowed_tools)
     assert o.cwd == str(data_dir / "coach_workdir") and not any((data_dir / "coach_workdir").iterdir())
     assert o.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1" and o.env["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"

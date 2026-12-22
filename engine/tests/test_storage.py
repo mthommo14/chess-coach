@@ -38,6 +38,8 @@ def test_build_without_parquet_creates_empty_tables(data_dir):
         "cluster_selection",
         "puzzles",
         "opening_moves",
+        "mistakes",
+        "game_reports",
     }
     assert set(counts.values()) == {0}
     with db.connect() as con:
@@ -200,7 +202,7 @@ def _fill_state() -> None:
 def test_reset_state_empties_every_table_and_backs_up_first(data_dir, tmp_path):
     _fill_state()
     filled = {"puzzle_sets": 1, "puzzle_set_items": 2, "attempts": 2, "chat_sessions": 1, "board_events": 1}
-    filled |= {"lessons": 0, "lesson_drills": 0}
+    filled = dict.fromkeys(state.STATE_TABLES, 0) | filled
     assert state.counts() == filled
     copy = state.backup(tmp_path / "backups")
     assert state.reset() == filled

@@ -20,6 +20,18 @@ def analyse(board: chess.Board, limit: chess.engine.Limit, **kwargs):
         return _engine.analyse(board, limit, **kwargs)
 
 
+def play(board: chess.Board, limit: chess.engine.Limit, options: dict) -> chess.Move:
+    """The move Stockfish plays with these options, such as a lower Skill Level. python-chess restores the options
+    before the next search, so analysis stays at full strength."""
+    global _engine
+    with _lock:
+        if _engine is None:
+            _engine = stockfish.open_engine()
+        move = _engine.play(board, limit, options=options).move
+    assert move is not None
+    return move
+
+
 def close() -> None:
     global _engine
     with _lock:

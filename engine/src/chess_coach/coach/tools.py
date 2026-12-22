@@ -5,17 +5,34 @@ wraps them as in-process MCP tools for the Claude Agent SDK.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import chess
 import chess.engine
+import jsonschema
 from claude_agent_sdk import ToolAnnotations, create_sdk_mcp_server, tool
 
-from chess_coach import db, lessons, openings, queries, state, validate
+from chess_coach import (
+    classify,
+    db,
+    jobs,
+    knowledge,
+    lessons,
+    openings,
+    play,
+    queries,
+    review,
+    state,
+    training,
+    validate,
+)
 from chess_coach.coach import board, engine
 from chess_coach.stockfish import MATE_CP, win_pct
 
@@ -40,6 +57,20 @@ LABELS = {
     "find_openings": "Looking up the opening",
     "draft_opening_lesson": "Drafting the lesson",
     "create_opening_lesson": "Creating the lesson",
+    "list_games": "Looking at your games",
+    "review_game": "Reviewing the game",
+    "get_mistakes": "Looking for repeated mistakes",
+    "refresh_games": "Fetching your new games",
+    "analyse_game": "Analysing the game",
+    "job_status": "Checking the analysis",
+    "build_training_set": "Building your puzzles",
+    "search_knowledge": "Looking it up",
+    "read_knowledge": "Reading the notes",
+    "get_memory": "Remembering where we were",
+    "remember": "Making a note",
+    "update_memory": "Updating the notes",
+    "start_practice_game": "Setting up a practice game",
+    "play_practice_move": "Playing the move",
 }
 BOARD_TOOLS = ("show_position", "show_line", "set_find_move")
 
@@ -95,6 +126,7 @@ def search_my_puzzles(args: dict) -> dict:
         exclude_solved=args.get("exclude_solved", True),
         limit=limit,
         order=args.get("order") or "recent",
+        pattern=args.get("pattern") or None,
     )
     return {"puzzles": [_compact_mine(p) for p in found], "summary": f"Found {len(found)} of your puzzles"}
 
@@ -352,51 +384,316 @@ def query_summary(sql: str) -> str:
     return "Checked your games"
 
 
-# ---------- SDK wrapping ----------
+# ---------- games, mistakes and jobs ----------
+
+SYMBOLS = {"Inaccuracy": "?!", "Mistake": "?", "Blunder": "??"}
 
 
-def _result(payload: dict) -> dict[str, Any]:
-    return {"content": [{"type": "text", "text": json.dumps(payload, default=str, separators=(",", ":"))}]}
+def list_games(args: dict) -> dict:
+    found, total = review.list_games(
+        limit=args.get("limit", 10), time_class=args.get("time_class"), analysed=args.get("analysed"),
+        outcome=args.get("outcome"),
+    )  # fmt: skip
+    keep = ("id", "ended_at", "time_class", "color", "outcome", "how", "opponent", "opponent_rating", "opening",
+            "analysed", "verdict", "accuracy")  # fmt: skip
+    return {"games": [{k: g[k] for k in keep} for g in found], "matches": total, "freshness": review.freshness(),
+            "summary": f"Looked at {len(found)} of your games"}  # fmt: skip
 
 
-def _error(message: str) -> dict[str, Any]:
-    return {"content": [{"type": "text", "text": json.dumps({"error": message, "summary": message})}], "is_error": True}
+def _game_text(moves: list[dict]) -> str:
+    """The whole game on one line with ?!, ? and ?? where Chess.com would put them."""
+    out = []
+    for m in moves:
+        number = f"{(m['ply'] + 1) // 2}." if m["ply"] % 2 else ""
+        out.append(f"{number}{m['san']}{SYMBOLS.get(m['label'], '')}")
+    return " ".join(out)
 
 
-async def _call(fn, *args) -> dict[str, Any]:
-    started = time.monotonic()
+def _compact_review(found: dict) -> dict:
+    return {k: v for k, v in found.items() if k != "moves"} | {"game": _game_text(found["moves"])}
+
+
+def review_game(args: dict) -> dict:
     try:
-        return _result(await asyncio.to_thread(fn, *args))
-    except (ToolError, board.Refused) as err:
-        log.info("%s refused: %s", fn.__name__, err)
-        return _error(str(err))
+        if args.get("game"):
+            game_id = review.game_id_from(args["game"])
+        else:
+            newest, _ = review.list_games(limit=1, time_class=args.get("time_class"))
+            if not newest:
+                raise ToolError("There are no games yet. Start refresh_games.")
+            game_id = newest[0]["id"]
+        found = review.review(game_id)
+    except review.UnknownGameError as err:
+        raise ToolError(str(err)) from err
+    if not found["analysed"]:
+        return {
+            "analysed": False, "game_id": game_id, "opponent": found["opponent"], "ended_at": found["ended_at"],
+            "next": "Call analyse_game with this game_id. A first look is ready in about a minute.",
+            "summary": "That game is not analysed yet",
+        }  # fmt: skip
+    return _compact_review(found) | {
+        "freshness": review.freshness(),
+        "summary": f"Reviewed your game against {found['opponent']}",
+    }
+
+
+def get_mistakes(args: dict) -> dict:
+    found = review.mistakes(args.get("days"), args.get("time_class") or "rapid")
+    if found["patterns"]:
+        found["patterns"] = found["patterns"][: args.get("limit", 5)]
+        summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
+    else:
+        summary = "No mistakes on record yet"
+    return found | {"summary": summary}
+
+
+def _job_text(job: dict) -> dict:
+    out = {k: job[k] for k in ("id", "kind", "status", "step", "error")}
+    if job["total"]:
+        out["progress"] = f"{job['done']} of {job['total']} games"
+    result = dict(job["result"] or {})
+    if quick := result.pop("quick_review", None):
+        result["first_look"] = _compact_review(quick) | {
+            "caution": "From a fast scan with depth 18 only at the critical moves. The full analysis replaces it."
+        }
+    if result:
+        out["result"] = result
+    if job["status"] in ("queued", "running"):
+        out["next"] = "It runs in the background. Carry on, and check again in a minute or when the player asks."
+    return out
+
+
+def refresh_games(args: dict) -> dict:
+    try:
+        job = jobs.start("refresh", {"days": args.get("days", 7)})
+    except jobs.JobError as err:
+        raise ToolError(str(err)) from err
+    return {"job": _job_text(job), "summary": "Started fetching your new games"}
+
+
+def analyse_game(args: dict) -> dict:
+    try:
+        game_id = review.game_id_from(args["game"])
+        with contextlib.suppress(review.UnknownGameError, db.DatabaseMissingError):
+            if review.review(game_id)["analysed"]:
+                return {"analysed": True, "game_id": game_id, "next": "Call review_game.",
+                        "summary": "That game is already analysed"}  # fmt: skip
+        job = jobs.start("game", {"game_id": game_id})
+    except (review.UnknownGameError, jobs.JobError) as err:
+        raise ToolError(str(err)) from err
+    return {"job": _job_text(job), "summary": "Started analysing the game"}
+
+
+def job_status(args: dict) -> dict:
+    try:
+        found = (
+            [jobs.get(args["job_id"])] if args.get("job_id") else [jobs.get(j["id"]) for j in state.list_jobs(limit=3)]
+        )
+    except jobs.JobError as err:
+        raise ToolError(str(err)) from err
+    return {"jobs": [_job_text(j) for j in found], "summary": found[0]["step"] if found else "Nothing is running"}
+
+
+def build_training_set(args: dict, session_id: str | None) -> dict:
+    made = training.build(
+        count=args.get("count", 10), pattern=args.get("pattern"), themes=args.get("themes"),
+        opening=args.get("opening"), source=args.get("source", "mix"), harder=args.get("harder", 0),
+        title=args.get("title"), session_id=session_id,
+    )  # fmt: skip
+    out = {"set": made, "summary": f'Built "{made["title"]}" with {made["count"]} puzzles'}
+    if made["count"] < made["asked_for"]:
+        out["caution"] = f"Only {made['count']} puzzles match, not {made['asked_for']}. Tell the player."
+    return out
+
+
+# ---------- knowledge and memory ----------
+
+
+def search_knowledge(args: dict) -> dict:
+    found = knowledge.search(args.get("query", ""), args.get("topic"), args.get("pattern"), args.get("limit", 5))
+    out = {"notes": [{"id": n.id, "title": n.title, "about": n.first_line} for n in found]}
+    if not found:
+        out["topics"] = knowledge.index()
+    return out | {"summary": f"Found {len(found)} notes" if found else "No note on that"}
+
+
+def read_knowledge(args: dict) -> dict:
+    note = knowledge.notes().get(args["id"])
+    if note is None:
+        raise ToolError(f"There is no note {args['id']}. Use an id from search_knowledge.")
+    return {"id": note.id, "title": note.title, "text": note.body, "train_themes": list(note.themes),
+            "summary": f"Read the note on {note.title.lower()}"}  # fmt: skip
+
+
+def _memory_text(m: dict) -> dict:
+    return {k: m[k] for k in ("id", "kind", "text", "evidence", "status", "outcome", "created_at") if m[k] is not None}
+
+
+def get_memory(args: dict) -> dict:
+    found = state.list_memory(args.get("kind"), args.get("include_closed", False), args.get("limit", 20))
+    return {"memory": [_memory_text(m) for m in found], "summary": f"{len(found)} notes from earlier sessions"}
+
+
+def remember(args: dict) -> dict:
+    made = state.add_memory(args["kind"], " ".join(args["text"].split()), args.get("evidence"))
+    return {"memory": _memory_text(made), "summary": "Noted"}
+
+
+def update_memory(args: dict) -> dict:
+    changed = state.update_memory(args["id"], args.get("text"), args.get("status"), args.get("outcome"))
+    if changed is None:
+        raise ToolError(f"There is no note {args['id']}.")
+    return {"memory": _memory_text(changed), "summary": "Updated the note"}
+
+
+# ---------- practice games ----------
+
+
+def _practice(found: dict) -> dict:
+    keep = ("id", "color", "level", "fen", "line", "your_turn", "stockfish_played", "result")
+    out = {k: found[k] for k in keep} | {"board_text": training.text_board(found["fen"], found["color"])}
+    if found["result"]:
+        out["comparison"] = play.compare(found["id"])
+    return out
+
+
+def start_practice_game(args: dict) -> dict:
+    found = play.start(args.get("fen"), args.get("game_id"), args.get("ply"), args.get("color"),
+                       args.get("level", play.DEFAULT_LEVEL))  # fmt: skip
+    return _practice(found) | {"summary": "Set up a practice game"}
+
+
+def play_practice_move(args: dict) -> dict:
+    if args.get("take_back"):
+        return _practice(play.take_back(args["id"])) | {"summary": "Took the move back"}
+    if not args.get("move"):
+        return _practice(play.get(args["id"])) | {"summary": "Looked at the practice game"}
+    found = play.move(args["id"], args["move"])
+    reply = found["stockfish_played"]
+    return _practice(found) | {"summary": f"Stockfish played {reply}" if reply else "The practice game is over"}
+
+
+# ---------- the board in text ----------
+
+
+def show_board(args: dict, session_id: str | None) -> dict:
+    """What the app's board tools do, for a chat with no board: any position they accept, drawn in letters."""
+    event = board.show_position(args | {"caption": args.get("caption") or "Position"}, session_id)
+    shown, engine_view = event["board"], event["stockfish"]
+    return {
+        "board": training.text_board(shown["fen"], shown["orientation"]), "fen": shown["fen"],
+        "view_from": shown["orientation"], "stockfish": engine_view,
+        "link": "https://lichess.org/analysis/" + shown["fen"].replace(" ", "_"), "summary": "Drew the position",
+    }  # fmt: skip
+
+
+def next_puzzle(args: dict) -> dict:
+    found = training.next_puzzle(args["set_id"])
+    if found["puzzle"] is None:
+        return found | {"summary": f"Set finished: {found['solved_first_try']} of {found['count']} first try"}
+    return found | {"summary": f"Puzzle {found['puzzle']['number']} of {found['puzzle']['of']}"}
+
+
+def answer_puzzle(args: dict) -> dict:
+    if args.get("give_up"):
+        return training.give_up(args["set_id"], args["puzzle_id"]) | {"summary": "Showed the solution"}
+    found = training.answer(args["set_id"], args["puzzle_id"], args.get("moves") or [])
+    return found | {"summary": "Right" if found["correct"] else "Not that one"}
+
+
+def start_session(args: dict) -> dict:
+    from chess_coach.coach import prompts
+
+    out: dict[str, Any] = {"how_to_coach": prompts.rules_for_text_chat()}
+    memory = state.list_memory(limit=30)
+    out["memory"] = {k: [_memory_text(m) for m in memory if m["kind"] == k][:5] for k in state.MEMORY_KINDS}
+    try:
+        out["player"] = queries.player()
+        out["freshness"] = review.freshness()
+        found = review.mistakes()
+        out["mistakes"] = {k: found[k] for k in ("analysed_games", "enough_games", "note")} | {
+            "top": [
+                {k: r[k] for k in ("pattern", "title", "count", "games", "share_of_loss")}
+                for r in found["patterns"][:3]
+            ]
+        }
+        newest, _ = review.list_games(limit=1)
+        if newest:
+            out["last_game"] = {
+                k: newest[0][k] for k in ("id", "ended_at", "opponent", "outcome", "analysed", "verdict")
+            }
     except db.DatabaseMissingError:
-        return _error("The data is not ready yet: the pipeline has not been run.")
-    finally:
-        log.info("%s took %.1f s", fn.__name__, time.monotonic() - started)
+        out["player"] = None
+        out["next"] = "No games are analysed yet. Call refresh_games, then talk about goals while it runs."
+    return out | {"summary": "Ready to coach"}
+
+
+# What a tool may refuse with a message the model can act on.
+REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError)
+
+
+# ---------- the registry ----------
+
+
+@dataclass(frozen=True)
+class Spec:
+    """One tool: what a model reads about it, and the function behind it. The app's chat and the MCP server are both
+    built from this list, so a tool is described and implemented once."""
+
+    name: str
+    description: str
+    schema: dict
+    annotations: ToolAnnotations
+    run: Callable[[dict, str | None], dict]  # (arguments, session id)
+    where: str = "both"  # both | app (needs the app's board) | mcp (stands in for the board in a text chat)
 
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 WRITES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+FETCHES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True)
 
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
 
+POSITION_SOURCE = {
+    "fen": {"type": "string", "description": "a FEN a tool gave you, or the one on his board"},
+    "game_id": {"type": "string", "description": "one of his games; give ply with it"},
+    "ply": {"type": "integer", "minimum": 1, "description": "as in the moves and events tables; the position "
+            "is the one before that move (1 is White's first move)"},
+    "puzzle_id": {"type": "string", "description": "a puzzle from the search tools or a set"},
+    "moves": _STR_LIST | {"description": "moves (SAN or UCI) to play from that position first"},
+    "orientation": {"type": "string", "enum": ["white", "black"],
+                    "description": "the side at the bottom; default his colour, or the side to move"},
+    "caption": {"type": "string", "description": "one line, at most 120 characters"},
+    "arrows": {
+        "type": "array",
+        "maxItems": board.MAX_ARROWS,
+        "items": {
+            "type": "object",
+            "properties": {"from": {"type": "string"}, "to": {"type": "string"},
+                           "tone": {"type": "string", "enum": list(board.TONES)}},
+            "required": ["from", "to"],
+        },
+        "description": "arrows on the starting position",
+    },
+    "highlights": _STR_LIST | {"description": "squares to tint on the starting position", "maxItems": 8},
+}  # fmt: skip
 
-def build_server(session_id: str | None):
-    """An in-process MCP server with the coach's tools; `session_id` is recorded on sets it creates."""
-
-    @tool("get_profile", "The player's rating, KPI summary, coaching focus, analysed span, error clusters and most "
-          "played openings.", {"type": "object", "properties": {}}, annotations=READ_ONLY)  # fmt: skip
-    async def t_profile(args):
-        return await _call(get_profile)
-
-    @tool(
+SPECS: list[Spec] = [
+    Spec(
+        "get_profile",
+        "The player's rating, KPI summary, coaching focus, analysed span, error clusters and most played openings.",
+        {"type": "object", "properties": {}},
+        annotations=READ_ONLY,
+        run=lambda args, _: get_profile(),
+    ),
+    Spec(
         "search_my_puzzles",
         "Search verified puzzles from the player's own games. All filters are optional and combine with AND; "
         "themes must all be present.",
         {
             "type": "object",
             "properties": {
+                "pattern": {"type": "string", "enum": list(classify.PATTERNS), "description": "from get_mistakes"},
                 "cluster": {"type": "integer", "description": "error cluster id from get_profile"},
                 "themes": _STR_LIST | {"description": "Lichess theme names, all required"},
                 "opening": {"type": "string", "description": "opening name or part of it"},
@@ -412,11 +709,9 @@ def build_server(session_id: str | None):
             },
         },
         annotations=READ_ONLY,
-    )
-    async def t_search_mine(args):
-        return await _call(search_my_puzzles, args)
-
-    @tool(
+        run=lambda args, _: search_my_puzzles(args),
+    ),
+    Spec(
         "search_library_puzzles",
         "Random Lichess library puzzles within the filters (a new random pick on every call). Themes must all be "
         "present. Returns how many puzzles match in total.",
@@ -433,17 +728,16 @@ def build_server(session_id: str | None):
             },
         },
         annotations=READ_ONLY,
-    )
-    async def t_search_library(args):
-        return await _call(search_library_puzzles, args)
-
-    @tool("list_openings", "Find opening names in the player's games and in the library from a search string.",
-          {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
-          annotations=READ_ONLY)  # fmt: skip
-    async def t_openings(args):
-        return await _call(list_openings, args)
-
-    @tool(
+        run=lambda args, _: search_library_puzzles(args),
+    ),
+    Spec(
+        "list_openings",
+        "Find opening names in the player's games and in the library from a search string.",
+        {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        annotations=READ_ONLY,
+        run=lambda args, _: list_openings(args),
+    ),
+    Spec(
         "create_puzzle_set",
         "Store a puzzle set for the player to play. Ids must come from the search tools. Returns the set summary.",
         {
@@ -456,17 +750,16 @@ def build_server(session_id: str | None):
             "required": ["title", "rationale", "puzzle_ids"],
         },
         annotations=WRITES,
-    )
-    async def t_create(args):
-        return await _call(create_puzzle_set, args, session_id)
-
-    @tool("get_training_history", "The player's puzzle attempts and first-try success rate by theme, cluster and day.",
-          {"type": "object", "properties": {"days": {"type": "integer", "description": "default 30"}}},
-          annotations=READ_ONLY)  # fmt: skip
-    async def t_history(args):
-        return await _call(get_training_history, args)
-
-    @tool(
+        run=create_puzzle_set,
+    ),
+    Spec(
+        "get_training_history",
+        "The player's puzzle attempts and first-try success rate by theme, cluster and day.",
+        {"type": "object", "properties": {"days": {"type": "integer", "description": "default 30"}}},
+        annotations=READ_ONLY,
+        run=lambda args, _: get_training_history(args),
+    ),
+    Spec(
         "analyse_position",
         "Stockfish evaluation and best lines for a FEN, optionally after some moves (SAN or UCI). Read this instead "
         "of calculating.",
@@ -481,11 +774,9 @@ def build_server(session_id: str | None):
             "required": ["fen"],
         },
         annotations=READ_ONLY,
-    )
-    async def t_analyse(args):
-        return await _call(analyse_position, args, session_id)
-
-    @tool(
+        run=analyse_position,
+    ),
+    Spec(
         "query_data",
         "Run one read-only SQL SELECT (DuckDB) over the analytics, library and state databases described in the "
         "system prompt. Row limit 200, timeout 10 seconds.",
@@ -495,51 +786,24 @@ def build_server(session_id: str | None):
             "required": ["sql"],
         },
         annotations=READ_ONLY,
-    )
-    async def t_query(args):
-        return await _call(query_data, args)
-
-    position_source = {
-        "fen": {"type": "string", "description": "a FEN a tool gave you, or the one on his board"},
-        "game_id": {"type": "string", "description": "one of his games; give ply with it"},
-        "ply": {"type": "integer", "minimum": 1, "description": "as in the moves and events tables; the position "
-                "is the one before that move (1 is White's first move)"},
-        "puzzle_id": {"type": "string", "description": "a puzzle from the search tools or a set"},
-        "moves": _STR_LIST | {"description": "moves (SAN or UCI) to play from that position first"},
-        "orientation": {"type": "string", "enum": ["white", "black"],
-                        "description": "the side at the bottom; default his colour, or the side to move"},
-        "caption": {"type": "string", "description": "one line, at most 120 characters"},
-        "arrows": {
-            "type": "array",
-            "maxItems": board.MAX_ARROWS,
-            "items": {
-                "type": "object",
-                "properties": {"from": {"type": "string"}, "to": {"type": "string"},
-                               "tone": {"type": "string", "enum": list(board.TONES)}},
-                "required": ["from", "to"],
-            },
-            "description": "arrows on the starting position",
-        },
-        "highlights": _STR_LIST | {"description": "squares to tint on the starting position", "maxItems": 8},
-    }  # fmt: skip
-
-    @tool(
+        run=lambda args, _: query_data(args),
+    ),
+    Spec(
         "show_position",
         "Put a position on his Practice board, with optional arrows and highlighted squares and a one-line caption. "
         "Name the position in exactly one way: fen, game_id with ply, or puzzle_id.",
-        {"type": "object", "properties": position_source, "required": ["caption"]},
+        {"type": "object", "properties": POSITION_SOURCE, "required": ["caption"]},
         annotations=WRITES,
-    )
-    async def t_show_position(args):
-        return await _call(board.show_position, args, session_id)
-
-    @tool(
+        run=board.show_position,
+        where="app",
+    ),
+    Spec(
         "show_line",
         "Play a line on his Practice board move by move from a position, with an optional short note per move. "
         "The line must come from Stockfish (analyse_position) or one of his games. Returns each move's label.",
         {
             "type": "object",
-            "properties": position_source
+            "properties": POSITION_SOURCE
             | {
                 "line": _STR_LIST | {"description": "1 to 16 moves, SAN or UCI", "minItems": 1, "maxItems": 16},
                 "notes": {
@@ -551,18 +815,17 @@ def build_server(session_id: str | None):
             "required": ["line", "caption"],
         },
         annotations=WRITES,
-    )
-    async def t_show_line(args):
-        return await _call(board.show_line, args, session_id)
-
-    @tool(
+        run=board.show_line,
+        where="app",
+    ),
+    Spec(
         "set_find_move",
         "Set him a move to find on his Practice board. Stockfish picks the accepted answers by the puzzle rules "
         "(one clearly best move, or the few moves close to the best); a position from a puzzle keeps its answers. "
         "His answer comes back to you by itself.",
         {
             "type": "object",
-            "properties": position_source
+            "properties": POSITION_SOURCE
             | {
                 "prompt": {
                     "type": "string",
@@ -573,11 +836,10 @@ def build_server(session_id: str | None):
             "required": ["prompt", "caption"],
         },
         annotations=WRITES,
-    )
-    async def t_set_find_move(args):
-        return await _call(board.set_find_move, args, session_id)
-
-    @tool(
+        run=board.set_find_move,
+        where="app",
+    ),
+    Spec(
         "find_openings",
         "Search the Lichess opening dataset by name. Returns each match's exact name, ECO, moves and the player's "
         "record in it as White and as Black. exact is false when nothing has that name and the list holds the "
@@ -592,11 +854,9 @@ def build_server(session_id: str | None):
             "required": ["query"],
         },
         annotations=READ_ONLY,
-    )
-    async def t_find_openings(args):
-        return await _call(find_openings, args)
-
-    @tool(
+        run=lambda args, _: find_openings(args),
+    ),
+    Spec(
         "draft_opening_lesson",
         "Draft an opening lesson: 3 to 6 lines from the opening's own moves, each move from the book, his games or "
         "Stockfish, with his win chance after it, how often his games played it, and his record and where his games "
@@ -611,11 +871,9 @@ def build_server(session_id: str | None):
             "required": ["opening", "side"],
         },
         annotations=READ_ONLY,
-    )
-    async def t_draft_lesson(args):
-        return await _call(draft_opening_lesson, args, session_id)
-
-    @tool(
+        run=draft_opening_lesson,
+    ),
+    Spec(
         "create_opening_lesson",
         "Store a lesson from a draft, with its puzzle set, and show it to him as a card. Every move named in the "
         "intro or a note must be in the draft's lines.",
@@ -648,15 +906,309 @@ def build_server(session_id: str | None):
             "required": ["draft_id", "title", "intro", "notes"],
         },
         annotations=WRITES,
-    )
-    async def t_create_lesson(args):
-        return await _call(create_opening_lesson, args, session_id)
+        run=create_opening_lesson,
+    ),
+    Spec(
+        "list_games",
+        "The player's newest games with result, opening and, when analysed, a one-line verdict. Also says how fresh "
+        "the data is and whether games are waiting to be analysed.",
+        {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 30, "description": "default 10"},
+                "time_class": {"type": "string", "enum": ["rapid", "blitz", "bullet", "daily"]},
+                "analysed": {"type": "boolean"},
+                "outcome": {"type": "string", "enum": ["won", "lost", "drew"]},
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: list_games(args),
+    ),
+    Spec(
+        "review_game",
+        "One game in full: verdict, the moves with ?!, ? and ??, the key moments with Stockfish's better move and "
+        "line, and clock use. Leave game out for the newest one.",
+        {
+            "type": "object",
+            "properties": {
+                "game": {"type": "string", "description": "a Chess.com game address or a game id"},
+                "time_class": {
+                    "type": "string",
+                    "enum": ["rapid", "blitz", "bullet", "daily"],
+                    "description": "with game left out: the newest game of this kind",
+                },
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: review_game(args),
+    ),
+    Spec(
+        "get_mistakes",
+        "The mistakes the player repeats, ranked by points lost, each with a count, how many games, when it happens "
+        "and the themes that train it. Read note: it says when the sample is too small.",
+        {
+            "type": "object",
+            "properties": {
+                "days": {"type": "integer", "minimum": 1, "maximum": 3650, "description": "default: every game"},
+                "time_class": {"type": "string", "enum": ["rapid", "blitz", "bullet", "daily"]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 11, "description": "default 5"},
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: get_mistakes(args),
+    ),
+    Spec(
+        "refresh_games",
+        "Fetch the player's newest Chess.com games and analyse the new rapid ones with Stockfish. Starts a background "
+        "job and returns at once; follow it with job_status.",
+        {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": jobs.MAX_DAYS,
+                    "description": "how far back to analyse, default 7",
+                }
+            },
+        },
+        annotations=FETCHES,
+        run=lambda args, _: refresh_games(args),
+    ),
+    Spec(
+        "analyse_game",
+        "Analyse one of the player's own games by Chess.com address or id. Starts a background job; job_status gives a "
+        "first look within about a minute and the full analysis later.",
+        {"type": "object", "properties": {"game": {"type": "string"}}, "required": ["game"]},
+        annotations=FETCHES,
+        run=lambda args, _: analyse_game(args),
+    ),
+    Spec(
+        "job_status",
+        "How a background job is going, with its result. Leave job_id out for the latest jobs.",
+        {"type": "object", "properties": {"job_id": {"type": "string"}}},
+        annotations=READ_ONLY,
+        run=lambda args, _: job_status(args),
+    ),
+    Spec(
+        "build_training_set",
+        "Build and store a puzzle set in one step: the player's own positions first, then library puzzles at the right "
+        "level. Prefer this to searching by hand. Give a pattern from get_mistakes, or themes, or an opening.",
+        {
+            "type": "object",
+            "properties": {
+                "count": {"type": "integer", "minimum": 1, "maximum": MAX_SET, "description": "default 10"},
+                "pattern": {"type": "string", "enum": list(classify.PATTERNS)},
+                "themes": _STR_LIST | {"description": "Lichess theme names, all required"},
+                "opening": {"type": "string"},
+                "source": {"type": "string", "enum": ["mix", "mine", "library"], "description": "default mix"},
+                "harder": {"type": "integer", "minimum": -2, "maximum": 4, "description": "each step is 200 points"},
+                "title": {"type": "string", "description": "a few words"},
+            },
+        },
+        annotations=WRITES,
+        run=build_training_set,
+    ),
+    Spec(
+        "search_knowledge",
+        "Find chess teaching notes by question, topic or mistake pattern. Returns titles; read the one you need.",
+        {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "topic": {"type": "string", "enum": list(knowledge.TOPICS)},
+                "pattern": {"type": "string", "enum": list(classify.PATTERNS)},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "default 5"},
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: search_knowledge(args),
+    ),
+    Spec(
+        "read_knowledge",
+        "Read one teaching note by its id.",
+        {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
+        annotations=READ_ONLY,
+        run=lambda args, _: read_knowledge(args),
+    ),
+    Spec(
+        "get_memory",
+        "What you noted in earlier sessions: goals, sessions, checks for next time, preferences. Newest first.",
+        {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": list(state.MEMORY_KINDS)},
+                "include_closed": {"type": "boolean", "description": "default false"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "default 20"},
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: get_memory(args),
+    ),
+    Spec(
+        "remember",
+        "Note something for later sessions. goal: what the player wants. session: what you worked on. check: what to "
+        "look at next time. preference: how the player likes to work.",
+        {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": list(state.MEMORY_KINDS)},
+                "text": {"type": "string", "minLength": 3, "maxLength": 400, "description": "one or two sentences"},
+                "evidence": {"type": "string", "maxLength": 300, "description": "the numbers or game ids behind it"},
+            },
+            "required": ["kind", "text"],
+        },
+        annotations=WRITES,
+        run=lambda args, _: remember(args),
+    ),
+    Spec(
+        "update_memory",
+        "Correct a note, or close it: done with what came of it, or dropped.",
+        {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "text": {"type": "string", "minLength": 3, "maxLength": 400},
+                "status": {"type": "string", "enum": ["open", "done", "dropped"]},
+                "outcome": {"type": "string", "maxLength": 300},
+            },
+            "required": ["id"],
+        },
+        annotations=WRITES,
+        run=lambda args, _: update_memory(args),
+    ),
+    Spec(
+        "start_practice_game",
+        "Let the player play on against Stockfish from a position: game_id with ply for one of their games, or a FEN.",
+        {
+            "type": "object",
+            "properties": {
+                "game_id": {"type": "string"},
+                "ply": {"type": "integer", "minimum": 1, "description": "the position before this move"},
+                "fen": {"type": "string", "description": "a FEN from a tool"},
+                "color": {"type": "string", "enum": ["white", "black"], "description": "default the player's side"},
+                "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": max(play.LEVELS),
+                    "description": "1 is weakest, default 3. Levels are not ratings.",
+                },
+            },
+        },
+        annotations=WRITES,
+        run=lambda args, _: start_practice_game(args),
+    ),
+    Spec(
+        "play_practice_move",
+        "Play the player's move in a practice game and get Stockfish's reply, or take the last move back. With only an "
+        "id it shows the game.",
+        {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "move": {"type": "string", "description": "the player's own move, SAN or UCI"},
+                "take_back": {"type": "boolean"},
+            },
+            "required": ["id"],
+        },
+        annotations=WRITES,
+        run=lambda args, _: play_practice_move(args),
+    ),
+    Spec(
+        "start_session",
+        "Call this first in every coaching conversation. Returns how to coach this player, what you agreed before, "
+        "their biggest mistakes and how fresh the data is.",
+        {"type": "object", "properties": {}},
+        annotations=READ_ONLY,
+        run=lambda args, _: start_session(args),
+        where="mcp",
+    ),
+    Spec(
+        "show_board",
+        "Draw a position in text, with Stockfish's score and best line and a link to open it on a board. Name the "
+        "position in exactly one way: fen, game_id with ply, or puzzle_id.",
+        {
+            "type": "object",
+            "properties": {
+                k: POSITION_SOURCE[k] for k in ("fen", "game_id", "ply", "puzzle_id", "moves", "orientation")
+            },
+        },
+        annotations=READ_ONLY,
+        run=show_board,
+        where="mcp",
+    ),
+    Spec(
+        "next_puzzle",
+        "The next unsolved puzzle of a set, drawn in text, without its answer. Show the board exactly as given.",
+        {"type": "object", "properties": {"set_id": {"type": "string"}}, "required": ["set_id"]},
+        annotations=READ_ONLY,
+        run=lambda args, _: next_puzzle(args),
+        where="mcp",
+    ),
+    Spec(
+        "answer_puzzle",
+        "Grade the player's answer and record the result. Send every move the player has made in this puzzle, only "
+        "theirs. Never answer for them. give_up shows the solution.",
+        {
+            "type": "object",
+            "properties": {
+                "set_id": {"type": "string"},
+                "puzzle_id": {"type": "string"},
+                "moves": _STR_LIST | {"description": "SAN or UCI", "maxItems": 10},
+                "give_up": {"type": "boolean"},
+            },
+            "required": ["set_id", "puzzle_id"],
+        },
+        annotations=WRITES,
+        run=lambda args, _: answer_puzzle(args),
+        where="mcp",
+    ),
+]
 
-    tools = [t_profile, t_search_mine, t_search_library, t_openings, t_create, t_history, t_analyse, t_query,
-             t_show_position, t_show_line, t_set_find_move, t_find_openings, t_draft_lesson,
-             t_create_lesson]  # fmt: skip
-    return create_sdk_mcp_server(name=SERVER, version="1.0.0", tools=tools)
+
+def specs(where: str) -> list[Spec]:
+    return [s for s in SPECS if s.where in ("both", where)]
+
+
+def call(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
+    """Run a tool. Returns (payload, ok); a problem the model can fix comes back as a message, not an exception."""
+    started = time.monotonic()
+    try:
+        # A misspelt argument must be an error the model can fix, not a tool that quietly does something else.
+        jsonschema.validate(args, spec.schema | {"additionalProperties": False})
+        return spec.run(args, session_id), True
+    except jsonschema.ValidationError as err:
+        where = ".".join(str(p) for p in err.absolute_path)
+        message = f"{where}: {err.message}" if where else err.message
+    except REFUSALS as err:
+        log.info("%s refused: %s", spec.name, err)
+        message = str(err)
+    except db.DatabaseMissingError:
+        message = "There is no analysed data yet. Start a refresh to fetch and analyse the player's games."
+    finally:
+        log.info("%s took %.1f s", spec.name, time.monotonic() - started)
+    return {"error": message, "summary": message}, False
+
+
+def as_text(payload: dict) -> str:
+    return json.dumps(payload, default=str, ensure_ascii=False, separators=(",", ":"))
+
+
+# ---------- SDK wrapping ----------
+
+
+def build_server(session_id: str | None):
+    """An in-process MCP server with the coach's tools; `session_id` is recorded on sets it creates."""
+
+    def wrap(spec: Spec):
+        async def run(args: dict) -> dict[str, Any]:
+            payload, ok = await asyncio.to_thread(call, spec, args, session_id)
+            return {"content": [{"type": "text", "text": as_text(payload)}]} | ({} if ok else {"is_error": True})
+
+        return tool(spec.name, spec.description, spec.schema, annotations=spec.annotations)(run)
+
+    return create_sdk_mcp_server(name=SERVER, version="1.0.0", tools=[wrap(s) for s in specs("app")])
 
 
 def tool_names() -> list[str]:
-    return list(LABELS)
+    return [s.name for s in specs("app")]

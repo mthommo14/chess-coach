@@ -1,0 +1,69 @@
+import pytest
+
+from chess_coach import state, training
+
+MISSED = "mine:1:7:missed_chance"
+
+
+@pytest.fixture
+def ready(built):
+    state.init()
+    return built
+
+
+def test_a_set_mixes_own_and_library_puzzles_and_stores_it(ready):
+    out = training.build(count=3, themes=["mateIn1"], harder=-1)
+    stored = state.get_set_items(out["id"])
+    assert {p["source"] for p in stored} == {"mine", "lichess"}
+
+
+def test_nothing_that_fits_is_said_and_not_faked(ready):
+    with pytest.raises(training.TrainingError):
+        training.build(themes=["zugzwang"], source="library")
+
+
+def _set(*ids: str) -> str:
+    from chess_coach import queries
+
+    return state.create_set("Test", "Because.", list(queries.get_puzzles(list(ids)).values()))["id"]
+
+
+def test_a_puzzle_is_asked_without_its_answer(ready):
+    out = training.next_puzzle(_set(MISSED))["puzzle"]
+    assert out["puzzle_id"] == MISSED and out["ask"].startswith("White to move")
+    assert "solution" not in str(out) and "Qxf7" not in str(out)
+
+
+def test_grading_a_wrong_try_then_the_right_move(ready):
+    sid = _set(MISSED)
+    wrong = training.answer(sid, MISSED, ["Qf3"])
+    assert not wrong["correct"] and "solution" not in wrong
+    right = training.answer(sid, MISSED, ["Qxf7#"])
+    assert right["correct"] and right["finished"] and not right["first_try"]
+    assert state.attempts()[0]["mistakes"] == 1
+    with pytest.raises(training.TrainingError):
+        training.answer(sid, MISSED, ["Qxf7#"])
+    assert training.next_puzzle(sid)["finished"]
+
+
+def test_giving_up_shows_the_solution_and_counts_as_failed(ready):
+    sid = _set(MISSED)
+    out = training.give_up(sid, MISSED)
+    assert out["result"] == "failed" and "Qxf7#" in out["solution"]
+    assert state.attempts()[0]["result"] == "failed"
+
+
+def test_illegal_and_empty_answers_are_not_mistakes(ready):
+    sid = _set(MISSED)
+    for moves in ([], ["Ke5"]):
+        with pytest.raises(training.TrainingError):
+            training.answer(sid, MISSED, moves)
+    training.answer(sid, MISSED, ["Qxf7"])
+    assert state.attempts()[0]["first_try"]
+
+
+def test_the_text_board_is_drawn_from_the_players_side():
+    white = training.text_board("8/8/8/8/8/8/8/K6k w - - 0 1", "white").splitlines()
+    assert white[7] == "1  K . . . . . . k" and white[8] == "   a b c d e f g h"
+    black = training.text_board("8/8/8/8/8/8/8/K6k w - - 0 1", "black").splitlines()
+    assert black[0] == "1  k . . . . . . K" and black[8] == "   h g f e d c b a"

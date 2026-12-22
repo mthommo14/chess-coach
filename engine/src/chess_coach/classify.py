@@ -1,0 +1,325 @@
+"""Deterministic labels for mistakes and whole games, from the stored Stockfish analysis. No model and no engine time.
+
+- `pattern`: what kind of mistake an error event was. Exactly one per event, by the first rule that fits.
+- `contexts`: the circumstances (clock, thinking time, standing, phase). Any number per event.
+- `story`: how a whole game went, from the player's win chance after every move.
+
+Unlike the clusters, which are found by unsupervised learning and need a few hundred mistakes, these labels work from
+the first game, always mean the same thing, and can be compared from week to week.
+"""
+
+from collections import Counter
+from itertools import pairwise
+
+import polars as pl
+
+from chess_coach import db
+from chess_coach.analyse import write_parquet
+from chess_coach.config import games_parquet, moves_parquet, parquet_dir
+from chess_coach.events import phase
+from chess_coach.kpis import MIN_GAMES
+from chess_coach.schemas import GAME_REPORTS, MISTAKES
+
+WINNING = 80.0  # win chance that counts as a winning position
+LOSING = 20.0
+HELD_PLIES = 2  # a winning or losing position counts once it lasted this many plies in a row
+EARLY_PLY = 24  # the position after move 12
+EARLY_BAD = 25.0
+EVEN = 50.0
+SWING = 0.20  # expected points lost by one move: Chess.com's Blunder band
+KEY_MOMENTS = 5
+
+TACTICS = ("fork", "pin", "skewer", "discoveredAttack", "doubleCheck", "trappedPiece", "deflection", "attraction",
+           "intermezzo", "xRayAttack", "interference", "clearance", "sacrifice", "backRankMate", "exposedKing",
+           "promotion", "advancedPawn", "capturingDefender")  # fmt: skip
+
+# pattern -> (short name, what it means, Lichess themes that train it)
+PATTERNS: dict[str, tuple[str, str, list[str]]] = {
+    "missed_mate": ("Missed a forced mate", "Stockfish had a forced mate for you.", ["mateIn2", "mateIn1"]),
+    "walked_into_mate": ("Walked into mate", "Your move let the opponent force mate.", ["defensiveMove", "mateIn2"]),
+    "hung_moved_piece": ("Moved a piece to a losing square", "The piece you moved could be taken at a loss.",
+                         ["hangingPiece"]),
+    "left_piece_hanging": ("Left a piece hanging", "Another of your pieces could be won.", ["hangingPiece"]),
+    "missed_free_material": ("Missed a winning capture", "The best move was a capture and you played something else.",
+                             ["hangingPiece"]),
+    "missed_tactic": ("Missed a tactic", "You had a tactical shot such as a fork or a pin.", ["fork", "pin"]),
+    "allowed_tactic": ("Allowed a tactic", "Your move gave the opponent a tactical shot.", ["defensiveMove"]),
+    "missed_check": ("Missed a strong check", "The best move was a check.", ["exposedKing"]),
+    "opening_slip": ("Slipped in the opening", "A costly quiet mistake in the first ten moves.", ["opening"]),
+    "endgame_slip": ("Slipped in the endgame", "A costly mistake with few pieces left.", ["endgame"]),
+    "quiet_mistake": ("Missed the best quiet move", "No capture, check or named tactic explains it.", ["quietMove"]),
+}  # fmt: skip
+
+STORIES: dict[str, str] = {
+    "lost_on_time": "Lost on time in a playable position",
+    "lost_from_winning": "Winning, then lost it",
+    "lost_in_opening": "In trouble from the opening",
+    "one_blunder": "One blunder decided it",
+    "outplayed": "Slipped away over several moves",
+    "comeback": "Came back from a losing position",
+    "won_on_time": "Won on time without a winning position",
+    "controlled_win": "In control throughout",
+    "hard_fought_win": "Won after a real fight",
+    "drew_from_winning": "Winning, then only drew",
+    "saved_draw": "Saved a losing position",
+    "level_draw": "Level draw",
+}
+
+
+# ---------- one mistake ----------
+
+
+def pattern(event: dict) -> str:
+    """The one kind of mistake this event was. The order of the rules is the order of what a coach would say first."""
+    missed = set(event["missed_themes"] or [])
+    allowed = set(event["allowed_themes"] or [])
+    if event["best_is_mate"]:
+        return "missed_mate"
+    if event["walked_into_mate"]:
+        return "walked_into_mate"
+    if event["hung_moved_piece"]:
+        return "hung_moved_piece"
+    if event["left_piece_hanging"]:
+        return "left_piece_hanging"
+    if event["kind"] == "missed_chance" and event["best_is_capture"]:
+        return "missed_free_material"
+    if missed & set(TACTICS):
+        return "missed_tactic"
+    if allowed & set(TACTICS):
+        return "allowed_tactic"
+    if event["best_is_capture"]:
+        return "missed_free_material"
+    if event["best_is_check"]:
+        return "missed_check"
+    if event["phase"] == "opening":
+        return "opening_slip"
+    if event["phase"] == "endgame":
+        return "endgame_slip"
+    return "quiet_mistake"
+
+
+def contexts(event: dict) -> list[str]:
+    out = [event["phase"]]
+    if event["clock_band"] == "under_1m":
+        out.append("under_a_minute")
+    if event["spent_band"] == "instant":
+        out.append("played_instantly")
+    if event["spent_band"] == "long":
+        out.append("after_a_long_think")
+    if event["standing"] in ("winning", "clearly_won"):
+        out.append("while_ahead")
+    if event["standing"] == "losing":
+        out.append("while_behind")
+    if event["prev_loss"] is not None and event["kind"] == "missed_chance":
+        out.append("right_after_their_mistake")
+    return out
+
+
+# ---------- one game ----------
+
+
+def win_curve(moves: list[dict]) -> list[float]:
+    """The player's win chance after every ply."""
+    return [m["mover_win_after"] if m["mine"] else 100 - m["mover_win_after"] for m in moves]
+
+
+def held(curve: list[float], test) -> bool:
+    """Whether `test` was true for HELD_PLIES plies in a row, so a one-ply spike the next move takes back is not it."""
+    run = 0
+    for w in curve:
+        run = run + 1 if test(w) else 0
+        if run >= HELD_PLIES:
+            return True
+    return False
+
+
+def story(outcome: str, my_result: str, opp_result: str, moves: list[dict]) -> str:
+    curve = win_curve(moves)
+    # The final ply can be the mate itself, which says who won and not how the game went.
+    body = curve[:-1] or curve
+    was_winning = held(body, lambda w: w >= WINNING)
+    was_losing = held(body, lambda w: w <= LOSING)
+    early = curve[min(EARLY_PLY, len(curve)) - 1]
+    if outcome == "L":
+        if my_result == "timeout" and curve[-1] >= 40:
+            return "lost_on_time"
+        if was_winning:
+            return "lost_from_winning"
+        if early <= EARLY_BAD:
+            return "lost_in_opening"
+        if any(m["mine"] and m["loss"] >= SWING and m["mover_win_before"] >= 40 for m in moves):
+            return "one_blunder" if sum(m["mine"] and m["loss"] >= 0.10 for m in moves) <= 2 else "outplayed"
+        return "outplayed"
+    if outcome == "W":
+        if opp_result == "timeout" and curve[-1] <= 60:
+            return "won_on_time"
+        if was_losing:
+            return "comeback"
+        return "controlled_win" if min(body) >= 40 else "hard_fought_win"
+    if was_winning:
+        return "drew_from_winning"
+    return "saved_draw" if was_losing else "level_draw"
+
+
+def turning_point(outcome: str, moves: list[dict]) -> dict | None:
+    """The move after which the loser was never level again; None in a draw or when nobody's move crossed the line."""
+    if outcome not in ("W", "L"):
+        return None
+    curve = win_curve(moves)
+    lost = outcome == "L"
+    for i in range(len(moves) - 1, -1, -1):
+        m = moves[i]
+        before = m["mover_win_before"] if m["mine"] else 100 - m["mover_win_before"]
+        crossed = before >= EVEN > curve[i] if lost else before <= EVEN < curve[i]
+        # The mover must be the side that gave it away, and by enough to matter.
+        if crossed and m["mine"] == lost and m["loss"] >= 0.05:
+            return m
+    return None
+
+
+def numbered(m: dict) -> str:
+    return f"{m['move_no']}{'.' if m['color'] == 'w' else '...'}{m['san']}"
+
+
+def verdict(name: str, outcome: str, moves: list[dict]) -> str:
+    """One plain line about the game, built only from stored numbers."""
+    text = STORIES[name]
+    turn = turning_point(outcome, moves)
+    if turn is None:
+        return f"{text}."
+    who = "you played" if turn["mine"] else "they played"
+    before, after = round(turn["mover_win_before"]), round(turn["mover_win_after"])
+    side = "your" if turn["mine"] else "their"
+    return f"{text}. The turn came when {who} {numbered(turn)}: {side} win chance went from {before}% to {after}%."
+
+
+def _mean(values) -> float | None:
+    values = [v for v in values if v is not None]
+    return round(sum(values) / len(values), 1) if values else None
+
+
+def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
+    name = story(game["outcome"], game["my_result"], game["opp_result"], moves)
+    turn = turning_point(game["outcome"], moves)
+    mine = [m for m in moves if m["mine"]]
+    theirs = [m for m in moves if not m["mine"]]
+    by_phase = {p: [m for m in mine if phase(m["move_no"], m["non_pawn"]) == p]
+                for p in ("opening", "middlegame", "endgame")}  # fmt: skip
+    lost = {p: round(sum(m["loss"] for m in ms), 3) for p, ms in by_phase.items()}
+    chances = punished = 0
+    for before, reply in pairwise(moves):
+        if not before["mine"] and reply["mine"] and before["loss"] >= 0.10:
+            chances += 1
+            punished += reply["loss"] < 0.05
+    low = next((m["move_no"] for m in mine if m["clock_s"] is not None and m["clock_s"] < 60), None)
+    counts = Counter(m["pattern"] for m in mistakes)
+    return {
+        "game_id": game["game_id"],
+        "end_time": game["end_time"],
+        "time_class": game["time_class"],
+        "story": name,
+        "verdict": verdict(name, game["outcome"], moves),
+        "turning_ply": turn["ply"] if turn else None,
+        "accuracy": _mean(m["accuracy"] for m in mine),
+        "opp_accuracy": _mean(m["accuracy"] for m in theirs),
+        "accuracy_opening": _mean(m["accuracy"] for m in by_phase["opening"]),
+        "accuracy_middlegame": _mean(m["accuracy"] for m in by_phase["middlegame"]),
+        "accuracy_endgame": _mean(m["accuracy"] for m in by_phase["endgame"]),
+        "worst_phase": max(lost, key=lambda p: lost[p]) if sum(lost.values()) > 0 else None,
+        "mistakes": sum(m["cls"] == "Mistake" for m in mine),
+        "blunders": sum(m["cls"] == "Blunder" for m in mine),
+        "chances": chances,
+        "chances_taken": punished,
+        "best_win": round(max(win_curve(moves)), 1),
+        "worst_win": round(min(win_curve(moves)), 1),
+        "clock_move_20": next((m["clock_s"] for m in mine if m["move_no"] >= 20), None),
+        "under_a_minute_from": low,
+        "top_pattern": min(counts, key=lambda p: (-counts[p], p)) if counts else None,
+        "patterns": sorted(counts, key=lambda p: (-counts[p], p)),
+    }
+
+
+def key_moments(moves: list[dict], limit: int = KEY_MOMENTS) -> list[int]:
+    """Plies worth looking at: the largest expected-point losses by either side, in game order.
+
+    Losses in a position that was already decided are left out, as they are for the error events.
+    """
+    live = [m for m in moves if m["loss"] >= 0.10 and m["mover_win_before"] >= 15 and m["mover_win_after"] <= 85]
+    top = sorted(live, key=lambda m: (-m["loss"], m["ply"]))[:limit]
+    return sorted(m["ply"] for m in top)
+
+
+# ---------- across games ----------
+
+
+def recurring(mistakes: list[dict], analysed_games: int) -> dict:
+    """The mistake patterns ranked by expected points lost, with the sample size and what it can support."""
+    total = sum(m["loss"] for m in mistakes)
+    rows = []
+    for name, (title, meaning, themes) in PATTERNS.items():
+        ms = [m for m in mistakes if m["pattern"] == name]
+        if not ms:
+            continue
+        games = {m["game_id"] for m in ms}
+        around = Counter(c for m in ms for c in m["contexts"])
+        rows.append({
+            "pattern": name, "title": title, "meaning": meaning, "train_themes": themes,
+            "count": len(ms), "games": len(games),
+            "share_of_games": round(len(games) / analysed_games, 2) if analysed_games else None,
+            "points_lost": round(sum(m["loss"] for m in ms), 2),
+            "share_of_loss": round(sum(m["loss"] for m in ms) / total, 3) if total else 0.0,
+            "often": [{"context": c, "count": n} for c, n in around.most_common(4)],
+            "examples": [m["event_id"] for m in sorted(ms, key=lambda m: -m["loss"])[:3]],
+        })  # fmt: skip
+    rows.sort(key=lambda r: (-r["points_lost"], r["pattern"]))
+    enough = analysed_games >= MIN_GAMES
+    return {
+        "analysed_games": analysed_games,
+        "mistakes": len(mistakes),
+        "enough_games": enough,
+        "note": (
+            f"Based on {analysed_games} games."
+            if enough
+            else f"Only {analysed_games} analysed games. About {MIN_GAMES} are needed, so this is a first hint, "
+            "not a settled pattern."
+        ),
+        "patterns": rows,
+    }
+
+
+# ---------- the step ----------
+
+
+def compute(games: pl.DataFrame, moves: pl.DataFrame, events: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """(mistakes, game reports) for every analysed game."""
+    rows = []
+    for e in events.iter_rows(named=True):
+        rows.append({k: e[k] for k in ("event_id", "game_id", "ply", "end_time", "loss")}
+                    | {"pattern": pattern(e), "contexts": contexts(e)})  # fmt: skip
+    by_game: dict[str, list[dict]] = {}
+    for r in rows:
+        by_game.setdefault(r["game_id"], []).append(r)
+    info = {g["game_id"]: g for g in games.iter_rows(named=True)}
+    reports = []
+    for (game_id,), part in moves.sort("game_id", "ply").group_by("game_id", maintain_order=True):
+        if game_id in info:
+            reports.append(game_report(info[game_id], part.to_dicts(), by_game.get(game_id, [])))
+    return (
+        pl.DataFrame(rows, schema=MISTAKES).sort("end_time", "ply"),
+        pl.DataFrame(reports, schema=GAME_REPORTS).sort("end_time"),
+    )
+
+
+def run() -> None:
+    out = parquet_dir()
+    events = pl.read_parquet(out / "events.parquet")
+    mistakes, reports = compute(pl.read_parquet(games_parquet()), pl.read_parquet(moves_parquet()), events)
+    write_parquet(mistakes, out / "mistakes.parquet")
+    write_parquet(reports, out / "game_reports.parquet")
+    db.build()
+    found = recurring(mistakes.to_dicts(), reports.height)
+    print(f"{reports.height} games and {mistakes.height} mistakes classified. {found['note']}")
+    for name, n in reports.group_by("story").len().sort("len", "story", descending=[True, False]).iter_rows():
+        print(f"  {STORIES[name]:42s} {n}")
+    for r in found["patterns"]:
+        print(f"  {r['title']:36s} {r['count']:4d} in {r['games']:3d} games, {r['share_of_loss']:.0%} of points lost")

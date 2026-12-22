@@ -1,0 +1,93 @@
+"""Background jobs, the pipeline lock and the fast first look at a game."""
+
+import subprocess
+import sys
+
+import pytest
+
+from chess_coach import jobs, lock, quick, state, triage
+from tests import games
+
+
+def test_only_one_pipeline_at_a_time(data_dir):
+    with lock.pipeline(), pytest.raises(lock.PipelineBusyError), lock.pipeline():
+        pass
+    with lock.pipeline():  # free again
+        pass
+
+
+def test_a_pipeline_step_says_so_when_another_is_running(data_dir, capsys):
+    from chess_coach import cli
+
+    with lock.pipeline(), pytest.raises(SystemExit) as stopped:
+        cli.main(["build-db"])
+    assert "already being refreshed" in str(stopped.value)
+
+
+@pytest.fixture
+def no_process(monkeypatch):
+    spawned = []
+    monkeypatch.setattr(jobs, "_spawn", spawned.append)
+    return spawned
+
+
+def test_asking_twice_starts_one_job(data_dir, no_process):
+    first = jobs.start("refresh", {"days": 7})
+    assert jobs.start("refresh", {})["id"] == first["id"]
+    assert jobs.start("refresh", {"days": 14})["id"] != first["id"]
+    assert len(no_process) == 2 and len(jobs.active()) == 2
+
+
+def test_bad_jobs_are_refused(data_dir, no_process):
+    for kind, args in (("refresh", {"days": 4000}), ("format-disk", {})):
+        with pytest.raises(jobs.JobError):
+            jobs.start(kind, args)
+    with pytest.raises(jobs.JobError):
+        jobs.get("job_none")
+
+
+def test_a_job_whose_process_died_is_not_running_for_ever(data_dir):
+    job = state.add_job("refresh", {"days": 7})
+    gone = subprocess.Popen([sys.executable, "-c", ""])
+    gone.wait()
+    state.update_job(job["id"], status="running", pid=gone.pid)
+    found = jobs.get(job["id"])
+    assert found["status"] == "failed" and "Start it again" in found["error"]
+    assert jobs.active() == []
+
+
+def test_a_job_records_what_it_did(data_dir, monkeypatch):
+    job = state.add_job("refresh", {"days": 3})
+    monkeypatch.setattr(jobs, "_refresh", lambda job_id, days: {"new_games": days})
+    jobs.run(job["id"])
+    done = jobs.get(job["id"])
+    assert done["status"] == "done" and done["result"] == {"new_games": 3}
+
+
+def test_a_failed_job_says_why_in_plain_words(data_dir, monkeypatch):
+    job = state.add_job("game", {"game_id": "5"})
+
+    def fail(job_id, args):
+        raise jobs.JobError("That game is a variant.")
+
+    monkeypatch.setattr(jobs, "_game", fail)
+    with pytest.raises(jobs.JobError):
+        jobs.run(job["id"])
+    assert jobs.get(job["id"])["error"] == "That game is a variant."
+
+
+def test_the_quick_look_searches_only_what_the_triage_flags(monkeypatch):
+    g = games.game()
+    seen = []
+
+    def evaluate(engine, board, depth, game_id):
+        ply = board.ply()
+        seen.append((depth, ply))
+        return games.EVALS[ply], None, []
+
+    monkeypatch.setattr(quick.analyse, "evaluate", evaluate)
+    rows = quick.analyse_game(None, g)
+    deep = [ply for depth, ply in seen if depth == quick.DEEP_DEPTH]
+    assert deep == quick.positions_to_search(rows) and 0 < len(deep) < len(games.EVALS)
+    assert rows[6]["depth"] == quick.DEEP_DEPTH and rows[0]["depth"] == quick.SCAN_DEPTH
+    assert 6 in triage.flagged(rows)

@@ -1,0 +1,19 @@
+---
+title: Drawing rook endgames: the Philidor defence
+keywords: rook endgame, defence, third rank
+patterns: endgame_slip
+themes: rookEndgame, defensiveMove
+---
+
+A pawn down in a rook endgame is often a draw when your king stands in front of the pawn.
+Keep your rook on the third rank from your side, so the enemy king cannot cross it.
+When the pawn steps onto that rank, take the rook to the far end of the board and check from behind.
+The attacking king then has no shelter.
+
+## Position
+
+- `3k4/7R/r7/3PK3/8/8/8/8 b - - 0 1` | draw | Black's rook holds the sixth rank until the pawn moves up.
+
+## Practise
+
+Defend this against Stockfish and wait for the pawn to advance before leaving the rank.

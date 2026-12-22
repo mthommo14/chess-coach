@@ -21,13 +21,13 @@ from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ResultMessage
 
 from chess_coach import state
 from chess_coach.coach import board, tools
+from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
-from chess_coach.config import data_dir, player_name, username
+from chess_coach.config import data_dir
 
 log = logging.getLogger("chess_coach.chat")
 
 DEFAULT_MODEL = "claude-opus-5-5"
-PROMPT_FILE = Path(__file__).with_name("system_prompt.md")
 PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
 MAX_TURNS = 30
 TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to wind down
@@ -42,16 +42,6 @@ def workdir() -> Path:
     path = data_dir() / "coach_workdir"
     path.mkdir(parents=True, exist_ok=True)
     return path
-
-
-def system_prompt() -> str:
-    name = player_name()
-    if name:
-        rule = f"When you use his name it is {name}, but you do not need it in every reply."
-    else:
-        rule = "You have not been told his name, so do not address him by one."
-    text = PROMPT_FILE.read_text(encoding="utf-8")
-    return text.replace("{{USERNAME}}", username()).replace("{{NAME_RULE}}", rule)
 
 
 def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = True) -> ClaudeAgentOptions:

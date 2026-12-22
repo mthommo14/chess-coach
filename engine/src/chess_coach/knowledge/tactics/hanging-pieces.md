@@ -1,0 +1,15 @@
+---
+title: Loose and hanging pieces
+keywords: undefended, en prise, free piece, hung
+patterns: hung_moved_piece, left_piece_hanging, missed_free_material
+themes: hangingPiece
+---
+
+A piece is hanging when it can be taken for nothing, or for less than it is worth.
+A piece is loose when nothing defends it, and loose pieces are what most tactics are aimed at.
+Count attackers and defenders on the square you are moving to, and include the piece that defends through another one.
+Then check what the moving piece was defending, because leaving a job is as costly as landing on a bad square.
+
+## Practise
+
+After choosing a move, ask two questions: is the square safe, and what did this piece stop defending?

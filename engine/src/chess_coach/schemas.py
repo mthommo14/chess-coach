@@ -1,4 +1,4 @@
-"""Polars schemas of the pipeline tables after `moves`: events, clusters and puzzles."""
+"""Polars schemas of the pipeline tables after `moves`: events, their labels, game reports, clusters and puzzles."""
 
 import polars as pl
 
@@ -55,6 +55,41 @@ EVENTS = {
     "opening_family": pl.String,
     "features": pl.List(pl.String),  # every yes/no feature that is true, as flat names used for clustering
     "cluster_id": pl.Int32,  # filled by `cluster`; 0 is the unlisted "other" group
+}
+
+MISTAKES = {
+    "event_id": pl.String,  # one row per row of events
+    "game_id": pl.String,
+    "ply": pl.Int32,
+    "end_time": pl.Datetime("us", "UTC"),
+    "loss": pl.Float64,
+    "pattern": pl.String,  # one of classify.PATTERNS
+    "contexts": pl.List(pl.String),
+}
+
+GAME_REPORTS = {
+    "game_id": pl.String,  # one row per analysed game
+    "end_time": pl.Datetime("us", "UTC"),
+    "time_class": pl.String,
+    "story": pl.String,  # one of classify.STORIES
+    "verdict": pl.String,
+    "turning_ply": pl.Int32,
+    "accuracy": pl.Float64,  # mean of the per-move accuracies
+    "opp_accuracy": pl.Float64,
+    "accuracy_opening": pl.Float64,
+    "accuracy_middlegame": pl.Float64,
+    "accuracy_endgame": pl.Float64,
+    "worst_phase": pl.String,  # where the most expected points were lost
+    "mistakes": pl.Int32,
+    "blunders": pl.Int32,
+    "chances": pl.Int32,  # opponent moves that lost 0.10 or more
+    "chances_taken": pl.Int32,  # of those, how many he answered losing under 0.05
+    "best_win": pl.Float64,  # his highest and lowest win chance in the game
+    "worst_win": pl.Float64,
+    "clock_move_20": pl.Float64,
+    "under_a_minute_from": pl.Int32,  # the move number where his clock first showed under a minute
+    "top_pattern": pl.String,
+    "patterns": pl.List(pl.String),
 }
 
 CLUSTERS = {

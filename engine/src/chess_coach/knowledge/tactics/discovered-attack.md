@@ -1,0 +1,19 @@
+---
+title: Discovered attacks
+keywords: discovered check, double check, unmasking
+patterns: missed_tactic, allowed_tactic
+themes: discoveredAttack, doubleCheck
+---
+
+Moving one piece can open a line for another behind it.
+The moving piece is then free to do damage of its own, because the opponent has to answer the piece behind.
+A discovered check is stronger still, and against a double check the king has to move.
+When an enemy rook, bishop or queen is lined up with your king or queen, treat the piece in between as if it could jump anywhere.
+
+## Position
+
+- `4k3/8/8/2q5/4N3/8/8/4R1K1 w - - 0 1` | best Nxc5+ | The knight takes the queen and opens the e-file for a check at the same time.
+
+## Practise
+
+List the lines your own pieces are blocking, and what the blocker could hit if it left.

@@ -483,6 +483,14 @@ def run(force: bool = False) -> None:
         print("No games yet, so no opening moves: run `chess-coach collect` and `chess-coach analyse` first.")
 
 
+def refresh() -> None:
+    """The `refresh` step: the book the first time, and the opening moves of any new games."""
+    if book_parquet().exists():
+        refresh_games()
+    else:
+        run()
+
+
 def refresh_games() -> None:
     """Rebuild the opening moves of his games and coach.duckdb (the `refresh` step)."""
     covered = build_opening_moves()

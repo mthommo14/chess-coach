@@ -1,0 +1,210 @@
+"""Long work in the background: fetching and analysing games, with a status anyone can read.
+
+A job is a row in state.sqlite and a separate process (`chess-coach job <id>`), so a tool call returns at once and the
+work carries on when the app, the chat or the MCP client goes away. Jobs run one at a time under the pipeline lock.
+
+No job asks Claude for anything: cluster titles written by a model stay a separate, explicit step (`label`).
+"""
+
+import os
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+
+import polars as pl
+
+from chess_coach import state
+from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet
+
+MAX_DAYS = 365
+STALE = timedelta(minutes=2)  # a queued job whose process never reported in
+WAIT_FOR_LOCK = 6 * 3600.0
+
+
+class JobError(ValueError):
+    """A job that cannot be started, in words the player or the coach can read."""
+
+
+# ---------- starting and reading ----------
+
+
+def start(kind: str, args: dict) -> dict:
+    """Queue a job and start its process, or return the same job when it is already waiting or running."""
+    if kind == "refresh":
+        days = int(args.get("days") or 7)
+        if not 1 <= days <= MAX_DAYS:
+            raise JobError(f"Choose 1 to {MAX_DAYS} days.")
+        args = {"days": days}
+    elif kind == "game":
+        args = {"game_id": str(args["game_id"])}
+    else:
+        raise JobError(f"There is no job called {kind}.")
+    for job in active():
+        if job["kind"] == kind and job["args"] == args:
+            return job
+    job = state.add_job(kind, args)
+    _spawn(job["id"])
+    return job
+
+
+def _spawn(job_id: str) -> None:
+    logs = data_dir() / "job_logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    with (logs / f"{job_id}.log").open("wb") as log:
+        # stdin and stdout are never inherited: under the MCP server they carry the protocol.
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "chess_coach.cli", "job", job_id],
+            cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **detach,
+        )  # fmt: skip
+    state.update_job(job_id, pid=proc.pid)
+
+
+def _alive(pid: int | None) -> bool:
+    if pid is None:
+        return False
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=False)
+        return str(pid) in out.stdout
+    try:
+        done, _ = os.waitpid(pid, os.WNOHANG)  # reap it when it is our own child, or it looks alive for ever
+        if done == pid:
+            return False
+    except ChildProcessError:
+        pass
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _checked(job: dict) -> dict:
+    """The job, marked failed when its process is gone (a restart, or it was killed)."""
+    if job["status"] not in ("queued", "running"):
+        return job
+    if job["pid"] is None:
+        updated = datetime.strptime(job["updated_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+        gone = datetime.now(UTC) - updated > STALE
+    else:
+        gone = not _alive(job["pid"])
+    if not gone:
+        return job
+    latest = state.get_job(job["id"])  # it may have finished between the two looks
+    assert latest is not None
+    if latest["status"] in ("queued", "running"):
+        state.update_job(job["id"], status="failed", error="The job stopped before it finished. Start it again.")
+        latest = state.get_job(job["id"])
+        assert latest is not None
+    return latest
+
+
+def get(job_id: str) -> dict:
+    job = state.get_job(job_id)
+    if job is None:
+        raise JobError(f"There is no job {job_id}.")
+    return _checked(job)
+
+
+def active() -> list[dict]:
+    return [j for j in map(_checked, state.list_jobs(active_only=True)) if j["status"] in ("queued", "running")]
+
+
+# ---------- the process ----------
+
+
+def run(job_id: str) -> None:
+    """The body of a job's process."""
+    from chess_coach import lock
+
+    job = state.get_job(job_id)
+    if job is None:
+        raise SystemExit(f"There is no job {job_id}.")
+    if hasattr(os, "nice"):
+        os.nice(10)  # the player may be using the machine
+    try:
+        state.update_job(job_id, pid=os.getpid(), step="Waiting for another refresh to finish")
+        with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
+            state.update_job(job_id, status="running", step="Fetching your games from Chess.com")
+            result = _refresh(job_id, job["args"]["days"]) if job["kind"] == "refresh" else _game(job_id, job["args"])
+        state.update_job(job_id, result=result, status="done", step="Finished")
+    except BaseException as err:
+        state.update_job(job_id, status="failed", error=_plain(err))
+        raise
+
+
+def _plain(err: BaseException) -> str:
+    from chess_coach.review import UnknownGameError
+
+    if isinstance(err, UnknownGameError | JobError):
+        return str(err)
+    if isinstance(err, OSError):
+        return "Chess.com could not be reached, or a file could not be written. Try again in a minute."
+    return f"It stopped with an error ({type(err).__name__}). The details are in the job log."
+
+
+def _after_analysis(job_id: str) -> None:
+    """Labels first, so a review can be read while the puzzles are still being checked."""
+    from chess_coach import classify, cluster, events, openings, puzzles
+
+    state.update_job(job_id, step="Working out what went wrong", done=0, total=0)
+    openings.refresh_games()
+    events.run()
+    classify.run()
+    cluster.run()
+    state.update_job(job_id, step="Checking new puzzles from your games")
+    puzzles.run()
+
+
+def _progress(job_id: str, step: str):
+    def report(done: int, total: int) -> None:
+        state.update_job(job_id, step=step, done=done, total=total)
+
+    return report
+
+
+def _refresh(job_id: str, days: int) -> dict:
+    from chess_coach import analyse, collect
+
+    collect.run()
+    step = "Analysing your new rapid games"
+    state.update_job(job_id, step=step)
+    new = analyse.run(days=days, on_progress=_progress(job_id, step))
+    _after_analysis(job_id)
+    return {"new_games": new}
+
+
+def _find(game_id: str) -> dict:
+    from chess_coach.review import UnknownGameError
+
+    found = pl.read_parquet(games_parquet()).filter(pl.col("game_id") == game_id).to_dicts()
+    if not found:
+        raise UnknownGameError(
+            f"Game {game_id} is not among your games on Chess.com. Only your own games can be reviewed, and a new "
+            "game can take a few minutes to appear."
+        )
+    if found[0]["rules"] != "chess":
+        raise UnknownGameError("Only standard chess can be reviewed, and that game is a variant.")
+    return found[0]
+
+
+def _game(job_id: str, args: dict) -> dict:
+    """A quick review within a minute or so, stored on the job, then the full analysis."""
+    from chess_coach import analyse, collect, quick, review, stockfish
+
+    game_id = args["game_id"]
+    collect.run()
+    analyse.build_games()
+    game = _find(game_id)
+    state.update_job(job_id, step="Taking a first quick look")
+    engine = stockfish.open_engine()
+    try:
+        first = review.quick_review(game, quick.analyse_game(engine, game))
+    finally:
+        engine.quit()
+    state.update_job(job_id, result={"game_id": game_id, "quick_review": first}, step="Analysing it in full")
+    new = analyse.run(game_ids=[game_id], workers=1)
+    _after_analysis(job_id)
+    return {"game_id": game_id, "new_games": new}

@@ -1,0 +1,170 @@
+"""The player's games as the app and the coach read them: a list with one-line verdicts, and one game in full."""
+
+import re
+
+import polars as pl
+
+from chess_coach import classify, db, queries, state
+from chess_coach.config import raw_dir
+
+GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
+OUTCOMES = {"W": "won", "L": "lost", "D": "drew"}
+
+
+class UnknownGameError(ValueError):
+    """No game of the player's has that id or address."""
+
+
+def game_id_from(text: str) -> str:
+    """The game id from a Chess.com address, or from the id itself."""
+    text = text.strip()
+    if text.isdigit():
+        return text
+    found = GAME_URL.search(text)
+    if not found:
+        raise UnknownGameError(
+            "That is not the address of a Chess.com game, such as https://www.chess.com/game/live/123."
+        )
+    return found.group(1)
+
+
+def _summary(r: dict) -> dict:
+    return {
+        "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "time_class": r["time_class"],
+        "time_control": r["time_control"], "color": "white" if r["my_color"] == "w" else "black",
+        "outcome": OUTCOMES[r["outcome"]], "how": r["my_result"] if r["outcome"] == "L" else r["opp_result"],
+        "rating": r["my_rating"], "opponent": r["opp_username"], "opponent_rating": r["opp_rating"],
+        "opening": r["opening"], "analysed": r["story"] is not None, "story": r["story"], "verdict": r["verdict"],
+        "accuracy": r["accuracy"], "opponent_accuracy": r["opp_accuracy"], "mistakes": r["mistakes"],
+        "blunders": r["blunders"], "patterns": r["patterns"] or [],
+    }  # fmt: skip
+
+
+_LIST_SQL = """
+    SELECT g.* EXCLUDE (pgn), r.* EXCLUDE (game_id, end_time, time_class)
+    FROM games g LEFT JOIN game_reports r USING (game_id) WHERE g.rules = 'chess'
+"""
+
+
+def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, analysed: bool | None = None,
+               outcome: str | None = None) -> tuple[list[dict], int]:  # fmt: skip
+    """Newest first. Returns (games, how many match)."""
+    where, params = "", []
+    if time_class:
+        where += " AND g.time_class = ?"
+        params.append(time_class)
+    if analysed is not None:
+        where += f" AND r.story IS {'NOT ' if analysed else ''}NULL"
+    if outcome:
+        where += " AND g.outcome = ?"
+        params.append({v: k for k, v in OUTCOMES.items()}[outcome])
+    with db.connect() as con:
+        total = con.execute(f"SELECT count(*) FROM ({_LIST_SQL}{where})", params).fetchone()[0]
+        page = f"{_LIST_SQL}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
+        rows = queries.fetch_dicts(con.execute(page, [*params, limit, offset]))
+    return [_summary(r) for r in rows], total
+
+
+def find_game(game_id: str) -> dict:
+    with db.connect() as con:
+        found = queries.fetch_dicts(con.execute(f"{_LIST_SQL} AND g.game_id = ?", [game_id]))
+    if not found:
+        raise UnknownGameError(
+            f"Game {game_id} is not among the player's downloaded games. Only the player's own standard games on "
+            "Chess.com can be reviewed; fetch the newest games first if it was just played."
+        )
+    return found[0]
+
+
+def moment(m: dict, before: dict | None, label: dict | None) -> dict:
+    """One move worth looking at, with everything the coach may say about it."""
+    return {
+        "ply": m["ply"], "move": classify.numbered(m), "by": "you" if m["mine"] else "opponent", "label": m["cls"],
+        "fen": m["fen_before"], "their_last_move": classify.numbered(before) if before else None,
+        "win_before": round(m["mover_win_before"], 1), "win_after": round(m["mover_win_after"], 1),
+        "best_move": m["best_san"], "best_line": m["best_line"], "clock_s": m["clock_s"], "spent_s": m["spent_s"],
+        "pattern": classify.PATTERNS[label["pattern"]][0] if label else None,
+        "contexts": label["contexts"] if label else [],
+    }  # fmt: skip
+
+
+def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) -> dict:
+    """The review of one game from its rows, whether they are stored or fresh from a quick scan."""
+    by_ply = {m["ply"]: m for m in moves}
+    curve = classify.win_curve(moves)
+    summary = _summary(game | report)
+    return summary | {
+        "report": {k: report[k] for k in ("accuracy_opening", "accuracy_middlegame", "accuracy_endgame", "worst_phase",
+                                          "chances", "chances_taken", "best_win", "worst_win", "clock_move_20",
+                                          "under_a_minute_from", "turning_ply")},
+        "moments": [moment(by_ply[p], by_ply.get(p - 1), labels.get(p)) for p in classify.key_moments(moves)],
+        "moves": [
+            {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"], "label": m["cls"],
+             "by": "you" if m["mine"] else "opponent", "eval_cp": m["eval_after_cp"], "win": round(w, 1),
+             "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]}
+            for m, w in zip(moves, curve, strict=True)
+        ],
+        "depth": min(m["depth"] for m in moves), "note": "One game is noise: use it to learn, not to judge progress.",
+    }  # fmt: skip
+
+
+def review(game_id: str) -> dict:
+    """A stored, fully analysed game. Raises UnknownGameError; `analysed` is false when there is nothing to review."""
+    game = find_game(game_id)
+    if game["story"] is None:
+        return _summary(game) | {"moments": [], "moves": [], "report": None, "depth": None}
+    with db.connect() as con:
+        moves = queries.fetch_dicts(con.execute("SELECT * FROM moves WHERE game_id = ? ORDER BY ply", [game_id]))
+        labels = {
+            r["ply"]: r for r in queries.fetch_dicts(con.execute("SELECT * FROM mistakes WHERE game_id = ?", [game_id]))
+        }
+    return build(game, moves, labels, game)
+
+
+def quick_review(game: dict, moves: list[dict]) -> dict:
+    """The same review from rows that are not stored (`quick.analyse_game`)."""
+    from chess_coach import events
+
+    games = pl.DataFrame([game], schema_overrides={"end_time": pl.Datetime("us", "UTC")})
+    found = events.compute(pl.DataFrame(moves, infer_schema_length=None), games).to_dicts()
+    labels = {e["ply"]: {"pattern": classify.pattern(e), "contexts": classify.contexts(e)} for e in found}
+    return build(game, moves, labels, classify.game_report(game, moves, list(labels.values())))
+
+
+def mistakes(days: int | None = None, time_class: str = "rapid") -> dict:
+    """The recurring mistake patterns over the analysed games, newest `days` only when given."""
+    recent = f" AND g.end_time >= now() - INTERVAL {int(days)} DAY" if days else ""
+    with db.connect() as con:
+        rows = queries.fetch_dicts(
+            con.execute(
+                f"SELECT m.* FROM mistakes m JOIN games g USING (game_id) WHERE g.time_class = ?{recent}", [time_class]
+            )
+        )
+        reports = f"FROM game_reports r JOIN games g USING (game_id) WHERE g.time_class = ?{recent}"
+        n = con.execute(f"SELECT count(*) {reports}", [time_class]).fetchone()[0]
+        stories = con.execute(
+            f"SELECT r.story, count(*) {reports} GROUP BY r.story ORDER BY count(*) DESC, r.story", [time_class]
+        ).fetchall()
+    return classify.recurring(rows, n) | {
+        "stories": [{"story": s, "title": classify.STORIES[s], "games": c} for s, c in stories],
+        "time_class": time_class, "days": days,
+    }  # fmt: skip
+
+
+def freshness() -> dict:
+    """How current the data is, so the coach knows when to fetch games before talking about "the last game"."""
+    with db.connect() as con:
+        newest, analysed = con.execute(
+            "SELECT (SELECT max(end_time) FROM games), (SELECT max(end_time) FROM game_reports)"
+        ).fetchone()
+        waiting = con.execute(
+            "SELECT count(*) FROM games g WHERE g.rules = 'chess' AND g.time_class = 'rapid' AND g.end_time > "
+            "coalesce((SELECT max(end_time) FROM game_reports), TIMESTAMPTZ '1970-01-01') "
+        ).fetchone()[0]
+    stats = raw_dir() / "stats.json"
+    fetched = queries.iso_from_seconds(stats.stat().st_mtime) if stats.exists() else None
+    return {
+        "newest_game": queries.iso(newest), "newest_analysed_game": queries.iso(analysed),
+        "rapid_games_waiting": waiting, "fetched_at": fetched,
+        "running_jobs": [{k: j[k] for k in ("id", "step", "done", "total")} for j in state.list_jobs(active_only=True)],
+    }  # fmt: skip

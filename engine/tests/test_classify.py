@@ -1,0 +1,127 @@
+import polars as pl
+import pytest
+
+from chess_coach import classify, review
+from tests import games
+
+
+def event(**changes) -> dict:
+    base = {
+        "missed_themes": [], "allowed_themes": [], "best_is_mate": False, "walked_into_mate": False,
+        "hung_moved_piece": False, "left_piece_hanging": False, "kind": "error", "best_is_capture": False,
+        "best_is_check": False, "phase": "middlegame", "clock_band": "over_3m", "spent_band": "normal",
+        "standing": "equal", "prev_loss": None,
+    }  # fmt: skip
+    return base | changes
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"best_is_mate": True, "hung_moved_piece": True}, "missed_mate"),
+        ({"walked_into_mate": True, "best_is_capture": True}, "walked_into_mate"),
+        ({"hung_moved_piece": True, "missed_themes": ["fork"]}, "hung_moved_piece"),
+        ({"left_piece_hanging": True}, "left_piece_hanging"),
+        ({"kind": "missed_chance", "best_is_capture": True, "missed_themes": ["fork"]}, "missed_free_material"),
+        ({"missed_themes": ["fork"]}, "missed_tactic"),
+        ({"allowed_themes": ["pin"]}, "allowed_tactic"),
+        ({"missed_themes": ["middlegame", "short"]}, "quiet_mistake"),
+        ({"best_is_check": True}, "missed_check"),
+        ({"phase": "opening"}, "opening_slip"),
+        ({"phase": "endgame"}, "endgame_slip"),
+        ({}, "quiet_mistake"),
+    ],
+)
+def test_every_mistake_gets_the_first_kind_that_fits(changes, expected):
+    assert classify.pattern(event(**changes)) == expected
+    assert expected in classify.PATTERNS
+
+
+def test_contexts_say_when_it_happened():
+    found = classify.contexts(event(clock_band="under_1m", spent_band="instant", standing="clearly_won"))
+    assert found == ["middlegame", "under_a_minute", "played_instantly", "while_ahead"]
+    assert "right_after_their_mistake" in classify.contexts(event(kind="missed_chance", prev_loss=0.3))
+
+
+@pytest.mark.parametrize(
+    ("outcome", "mine", "theirs", "wins", "expected"),
+    [
+        ("L", "timeout", "win", [50] * 30, "lost_on_time"),
+        ("L", "resigned", "win", [50] * 10 + [85] * 6 + [40, 10, 5], "lost_from_winning"),
+        ("L", "resigned", "win", [50] * 10 + [20] * 20, "lost_in_opening"),
+        ("L", "resigned", "win", [50] * 30 + [20, 18, 15], "one_blunder"),
+        ("L", "resigned", "win", [50] * 24 + [45, 45, 38, 38, 30, 30, 22, 22, 14, 14], "outplayed"),
+        ("W", "win", "timeout", [50] * 30, "won_on_time"),
+        ("W", "win", "resigned", [50] * 10 + [10] * 4 + [90, 95, 99], "comeback"),
+        ("W", "win", "checkmated", [55] * 20 + [80, 90, 100], "controlled_win"),
+        ("W", "win", "checkmated", [55] * 20 + [30, 60, 90, 100], "hard_fought_win"),
+        ("D", "agreed", "agreed", [55] * 20 + [90, 90, 50, 50], "drew_from_winning"),
+        ("D", "agreed", "agreed", [55] * 20 + [10, 10, 50, 50], "saved_draw"),
+        ("D", "agreed", "agreed", [55] * 20, "level_draw"),
+    ],
+)
+def test_every_story(outcome, mine, theirs, wins, expected):
+    assert classify.story(outcome, mine, theirs, games.curve(*wins)) == expected
+
+
+def test_a_spike_the_next_move_takes_back_is_not_a_winning_position():
+    wins = [50] * 25 + [95, 50] + [15] * 6
+    assert classify.story("L", "resigned", "win", games.curve(*wins)) != "lost_from_winning"
+
+
+def test_the_verdict_names_the_move_the_game_turned_on():
+    g = games.game()
+    report = classify.game_report(g, games.rows(g), [])
+    assert report["story"] == "lost_in_opening"
+    assert report["turning_ply"] == 7
+    assert report["verdict"].startswith(
+        "In trouble from the opening. The turn came when you played 4.Nxe5: your win chance "
+    )
+    assert classify.game_report(g, games.rows(g), []) == report  # the same game always reads the same
+
+
+def test_a_draw_and_a_game_without_a_turn_have_no_turning_point():
+    assert classify.turning_point("D", games.curve(50, 90, 50)) is None
+    assert classify.turning_point("L", games.curve(50, 48, 47)) is None
+
+
+def test_recurring_ranks_by_points_lost_and_is_honest_about_the_sample():
+    mistakes = [
+        {"event_id": f"{g}:1", "game_id": g, "loss": loss, "pattern": p, "contexts": ["opening"]}
+        for g, loss, p in (("1", 0.6, "missed_mate"), ("1", 0.2, "missed_tactic"), ("2", 0.2, "missed_tactic"))
+    ]
+    few = classify.recurring(mistakes, 2)
+    assert [r["pattern"] for r in few["patterns"]] == ["missed_mate", "missed_tactic"]
+    assert few["patterns"][1]["games"] == 2 and few["patterns"][0]["share_of_loss"] == 0.6
+    assert not few["enough_games"] and "Only 2 analysed games" in few["note"]
+    assert classify.recurring(mistakes, 20)["enough_games"]
+    assert classify.recurring([], 0)["patterns"] == []
+
+
+def test_the_quick_review_needs_nothing_stored():
+    g = games.game()
+    out = review.quick_review(g, games.rows(g, depth=10))
+    assert out["depth"] == 10 and out["story"] == "lost_in_opening" and len(out["moves"]) == 14
+    turn = next(m for m in out["moments"] if m["ply"] == 7)
+    assert turn["by"] == "you" and turn["move"] == "4.Nxe5" and turn["pattern"]
+
+
+def test_game_addresses():
+    for text in ("https://www.chess.com/game/live/123456789", "https://www.chess.com/live/game/123456789?move=4",
+                 "chess.com/analysis/game/live/123456789", "123456789"):  # fmt: skip
+        assert review.game_id_from(text) == "123456789"
+    with pytest.raises(review.UnknownGameError):
+        review.game_id_from("https://lichess.org/abcdefgh")
+
+
+def test_the_tables_hold_one_label_per_event():
+    g = games.game()
+    moves = pl.DataFrame(games.rows(g), infer_schema_length=None)
+    from chess_coach import analyse, events
+
+    frame = pl.DataFrame([g], schema=analyse.GAMES_SCHEMA)
+    found = events.compute(moves, frame)
+    mistakes, reports = classify.compute(frame, moves, found)
+    assert mistakes.height == found.height > 0
+    assert set(mistakes["pattern"]) <= set(classify.PATTERNS)
+    assert reports.height == 1 and reports["story"][0] in classify.STORIES

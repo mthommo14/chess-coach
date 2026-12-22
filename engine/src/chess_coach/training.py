@@ -1,0 +1,205 @@
+"""Training sets built by rule, and puzzles played in text.
+
+`build` answers "give me 10 puzzles on that" in one step: the player's own positions with that mistake first, then
+library puzzles on the themes that train it, near the player's level, easier first, exactly the number asked for.
+"""
+
+import chess
+
+from chess_coach import queries, state, validate
+from chess_coach.classify import PATTERNS
+from chess_coach.words import numbered
+
+MAX_SET = 30
+RATING_BELOW, RATING_ABOVE = 50, 350  # Lichess puzzle ratings run higher than Chess.com rapid ratings
+DEFAULT_RATING = 1100
+MIN_POPULARITY = 80
+
+
+class TrainingError(ValueError):
+    """A request that cannot be met, in words the player or the coach can read."""
+
+
+def rating_band(harder: int = 0) -> tuple[int, int]:
+    """The library ratings to train at: a little under the rapid rating to well over it; `harder` moves it in 200s."""
+    base = (queries.rapid_rating() or DEFAULT_RATING) + 200 * harder
+    return max(400, base - RATING_BELOW), max(700, base + RATING_ABOVE)
+
+
+def pick(count: int, pattern: str | None = None, themes: list[str] | None = None, opening: str | None = None,
+         source: str = "mix", harder: int = 0) -> list[dict]:  # fmt: skip
+    """`count` puzzles. A mix takes up to half from the player's games and fills the rest from the library."""
+    if pattern and pattern not in PATTERNS:
+        raise TrainingError(f"There is no mistake pattern {pattern}. Use one of: {', '.join(PATTERNS)}.")
+    if not 1 <= count <= MAX_SET:
+        raise TrainingError(f"A set has 1 to {MAX_SET} puzzles.")
+    own: list[dict] = []
+    if source != "library":
+        want = count if source == "mine" else count // 2
+        seen: set[str] = set()
+        for found in queries.search_my_puzzles(themes=themes, opening=opening, pattern=pattern, limit=100):
+            p = found["puzzle"]
+            if p["game"]["id"] + str(p["game"]["move_no"]) not in seen and validate.is_valid(p):
+                seen.add(p["game"]["id"] + str(p["game"]["move_no"]))  # one puzzle per mistake
+                own.append(p)
+        own = own[:want]
+    library: list[dict] = []
+    if source != "mine":
+        low, high = rating_band(harder)
+        # A pattern trains with any of its themes, in turn; themes the player named must all be present.
+        wanted = [themes] if themes else [[t] for t in PATTERNS[pattern][2]] if pattern else [None]
+        wanted = wanted or [None]
+        need = count - len(own)
+        for i, group in enumerate(wanted):
+            share = -(-(need - len(library)) // (len(wanted) - i))
+            found, _ = queries.search_library(
+                themes=group,
+                opening=opening,
+                rating_min=low,
+                rating_max=high,
+                min_popularity=MIN_POPULARITY,
+                limit=min(100, share + len(library)),
+            )
+            have = {p["id"] for p in library}
+            library += [p for p in found if p["id"] not in have and validate.is_valid(p)][:share]
+        library.sort(key=lambda p: (p["rating"], p["id"]))
+    if not own and not library:
+        raise TrainingError("No puzzles match that. Try a wider theme, or import the Lichess library first.")
+    out: list[dict] = []
+    for i in range(max(len(own), len(library))):
+        out += library[i : i + 1] + own[i : i + 1]
+    return out
+
+
+def build(
+    count: int = 10,
+    pattern: str | None = None,
+    themes: list[str] | None = None,
+    opening: str | None = None,
+    source: str = "mix",
+    harder: int = 0,
+    title: str | None = None,
+    session_id: str | None = None,
+) -> dict:
+    """Pick and store a set. Returns its summary with how many puzzles came from where."""
+    puzzles = pick(count, pattern, themes, opening, source, harder)
+    mine = sum(p["source"] == "mine" for p in puzzles)
+    subject = PATTERNS[pattern][0] if pattern else (opening or (", ".join(themes) if themes else "Mixed puzzles"))
+    rated = [p["rating"] for p in puzzles if p["rating"]]
+    parts = [f"{mine} from your own games"] if mine else []
+    if rated:
+        parts.append(f"{len(rated)} from Lichess, rated {min(rated)} to {max(rated)}")
+    text = " and ".join(parts)
+    summary = state.create_set(
+        (title or f"Training: {subject}")[:80], f"{text[0].upper()}{text[1:]}.", puzzles, session_id
+    )
+    return summary | {"from_your_games": mine, "asked_for": count}
+
+
+# ---------- playing a set in text ----------
+
+
+def text_board(fen: str, orientation: str) -> str:
+    """The position as eight ranks of letters with coordinates: capitals are White, dots are empty squares."""
+    board = chess.Board(fen)
+    ranks, files = (range(7, -1, -1), range(8)) if orientation == "white" else (range(8), range(7, -1, -1))
+    lines = []
+    for r in ranks:
+        cells = [(p.symbol() if (p := board.piece_at(chess.square(f, r))) else ".") for f in files]
+        lines.append(f"{r + 1}  {' '.join(cells)}")
+    lines.append(f"   {' '.join(chess.FILE_NAMES[f] for f in files)}")
+    return "\n".join(lines)
+
+
+def _find(set_id: str, puzzle_id: str | None = None) -> tuple[dict, list[dict]]:
+    found = queries.puzzle_set(set_id)
+    if found is None:
+        raise TrainingError(f"There is no puzzle set {set_id}.")
+    if puzzle_id and puzzle_id not in {p["id"] for p in found["puzzles"]}:
+        raise TrainingError(f"Puzzle {puzzle_id} is not in that set.")
+    return found, found["puzzles"]
+
+
+def _question(p: dict, number: int, count: int) -> dict:
+    """A puzzle without its answer, so it cannot be given away by accident."""
+    side = "White" if p["orientation"] == "white" else "Black"
+    ask = "Find the best move." if p["kind"] == "tactic" else "Find a move that keeps the position."
+    return {
+        "puzzle_id": p["id"], "number": number, "of": count, "ask": f"{side} to move. {ask}", "fen": p["fen"],
+        "board": text_board(p["fen"], p["orientation"]),
+        "their_last_move": numbered(p["fen_before_lead_in"], [p["lead_in"]["uci"]]) if p["lead_in"] else None,
+        "from": f"your game against {p['game']['opponent']}, move {p['game']['move_no']}" if p["game"]
+                else f"Lichess, rated {p['rating']}",
+    }  # fmt: skip
+
+
+def next_puzzle(set_id: str) -> dict:
+    """The first puzzle of the set not attempted yet, or the finished set's score."""
+    found, puzzles = _find(set_id)
+    done = {a["puzzle_id"] for a in state.attempts() if a["set_id"] == set_id}
+    for n, p in enumerate(puzzles, 1):
+        if p["id"] not in done:
+            return {"title": found["title"], "puzzle": _question(p, n, len(puzzles))}
+    return {"title": found["title"], "puzzle": None, "finished": True, "count": found["count"],
+            "solved_first_try": found["solved_first_try"]}  # fmt: skip
+
+
+def _finish(set_id: str, p: dict, result: str) -> dict:
+    mistakes = state.puzzle_mistakes(set_id, p["id"])
+    first_try = result == "solved" and mistakes == 0
+    state.record_attempt(p["id"], result, first_try, mistakes, 0, 0, set_id)
+    solution = numbered(p["fen"], [m["uci"] for m in p["solution"]]) if p["solution"] else None
+    accepted = [m["san"] for m in p["acceptable"]] or None
+    return {"finished": True, "result": result, "first_try": first_try, "solution": solution,
+            "accepted_moves": accepted, "explanation": p["explanation"]}  # fmt: skip
+
+
+def answer(set_id: str, puzzle_id: str, moves: list[str]) -> dict:
+    """Grade the player's moves so far in one puzzle (only theirs, from the first), the way the app does.
+
+    A right but unfinished answer returns the opponent's reply and the new position. A wrong move is counted and can
+    be tried again. A finished puzzle is recorded as an attempt.
+    """
+    from chess_coach.coach.board import parse_move
+
+    _, puzzles = _find(set_id, puzzle_id)
+    p = next(x for x in puzzles if x["id"] == puzzle_id)
+    if any(a["set_id"] == set_id and a["puzzle_id"] == puzzle_id for a in state.attempts()):
+        raise TrainingError("That puzzle is already finished. Take the next one.")
+    if not moves:
+        raise TrainingError("Give the player's move.")
+    board = chess.Board(p["fen"])
+    replies = []
+    for i, text in enumerate(moves):
+        try:
+            move = parse_move(board, text)
+        except ValueError as err:
+            raise TrainingError(f"{text} is not a legal move here.") from err
+        san = board.san(move)
+        after = board.copy(stack=False)
+        after.push(move)
+        if p["kind"] == "safe_move":
+            right = move.uci() in {m["uci"] for m in p["acceptable"]}
+        else:
+            right = move.uci() == p["solution"][2 * i]["uci"] or after.is_checkmate()
+        if not right:
+            state.add_puzzle_mistake(set_id, puzzle_id)
+            return {"correct": False, "move": san, "finished": False, "fen": board.fen(),
+                    "note": "Not the move. The player can try again, or ask to see the solution."}  # fmt: skip
+        board = after
+        if p["kind"] == "safe_move" or after.is_checkmate() or 2 * i + 1 >= len(p["solution"]):
+            return {"correct": True, "move": san} | _finish(set_id, p, "solved")
+        reply = chess.Move.from_uci(p["solution"][2 * i + 1]["uci"])
+        replies.append(board.san(reply))
+        board.push(reply)
+    return {"correct": True, "finished": False, "opponent_replies": replies[-1], "fen": board.fen(),
+            "board": text_board(board.fen(), p["orientation"]),
+            "note": "Right so far. The player moves again."}  # fmt: skip
+
+
+def give_up(set_id: str, puzzle_id: str) -> dict:
+    """Show the solution and record the puzzle as failed."""
+    _, puzzles = _find(set_id, puzzle_id)
+    if any(a["set_id"] == set_id and a["puzzle_id"] == puzzle_id for a in state.attempts()):
+        raise TrainingError("That puzzle is already finished. Take the next one.")
+    return _finish(set_id, next(x for x in puzzles if x["id"] == puzzle_id), "failed")

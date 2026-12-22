@@ -1,16 +1,35 @@
-"""The `chess-coach` command: one subcommand per pipeline step, plus `serve` for the API."""
+"""The `chess-coach` command: one subcommand per pipeline step, plus `serve` for the API and `mcp` for MCP clients."""
 
 import argparse
+import functools
 import os
 import sys
 
 
+def _locked(step):
+    """Run a pipeline step while holding the pipeline lock, so two refreshes cannot overwrite each other's work."""
+
+    @functools.wraps(step)
+    def run(args: argparse.Namespace) -> None:
+        from chess_coach import lock
+
+        try:
+            with lock.pipeline():
+                step(args)
+        except lock.PipelineBusyError as err:
+            raise SystemExit(f"{err} Wait for it to finish, then run this again.") from err
+
+    return run
+
+
+@_locked
 def _analyse(args: argparse.Namespace) -> None:
     from chess_coach import analyse
 
     analyse.run(days=args.days, since=args.since, time_class=args.time_class, depth=args.depth, workers=args.workers)
 
 
+@_locked
 def _collect(args: argparse.Namespace) -> None:
     from chess_coach import collect
 
@@ -23,6 +42,7 @@ def _kpis(args: argparse.Namespace) -> None:
     kpis.run(since=args.since, time_class=args.time_class)
 
 
+@_locked
 def _build_db(args: argparse.Namespace) -> None:
     from chess_coach import db
 
@@ -30,18 +50,28 @@ def _build_db(args: argparse.Namespace) -> None:
     print("coach.duckdb rebuilt: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
 
 
+@_locked
 def _events(args: argparse.Namespace) -> None:
     from chess_coach import events
 
     events.run()
 
 
+@_locked
+def _classify(args: argparse.Namespace) -> None:
+    from chess_coach import classify
+
+    classify.run()
+
+
+@_locked
 def _cluster(args: argparse.Namespace) -> None:
     from chess_coach import cluster
 
     cluster.run()
 
 
+@_locked
 def _puzzles(args: argparse.Namespace) -> None:
     from chess_coach import puzzles
 
@@ -54,6 +84,7 @@ def _library(args: argparse.Namespace) -> None:
     library.run(force=args.force)
 
 
+@_locked
 def _openings(args: argparse.Namespace) -> None:
     from chess_coach import openings
 
@@ -66,20 +97,23 @@ def _serve(args: argparse.Namespace) -> None:
     server.run()
 
 
+@_locked
 def _label(args: argparse.Namespace) -> None:
     from chess_coach import label
 
     label.run()
 
 
+@_locked
 def _refresh(args: argparse.Namespace) -> None:
-    from chess_coach import analyse, cluster, collect, events, label, openings, puzzles
+    from chess_coach import analyse, classify, cluster, collect, events, label, openings, puzzles
 
     steps = [
         ("collect", lambda: collect.run()),
         ("analyse", lambda: analyse.run(days=args.days, since=args.since, workers=args.workers)),
-        ("openings", openings.refresh_games),
+        ("openings", openings.refresh),
         ("events", events.run),
+        ("classify", classify.run),
         ("cluster", cluster.run),
         ("puzzles", lambda: puzzles.run(workers=args.workers)),
         ("label", label.run),
@@ -87,6 +121,24 @@ def _refresh(args: argparse.Namespace) -> None:
     for name, step in steps:
         print(f"\n=== {name} ===", flush=True)
         step()
+
+
+def _job(args: argparse.Namespace) -> None:
+    from chess_coach import jobs
+
+    jobs.run(args.id)
+
+
+def _knowledge(args: argparse.Namespace) -> None:
+    from chess_coach import knowledge
+
+    knowledge.run()
+
+
+def _mcp(args: argparse.Namespace) -> None:
+    from chess_coach import mcp_server
+
+    mcp_server.run()
 
 
 def _reset_state(args: argparse.Namespace) -> None:
@@ -106,9 +158,7 @@ def _reset_state(args: argparse.Namespace) -> None:
         print("It is already empty.")
         return
     if not args.yes:
-        answer = input(
-            "Delete all puzzle sets, attempts, chat sessions, board events, lessons and drills? Type yes to confirm: "
-        )
+        answer = input("Delete all of this, including the coach's memory? Type yes to confirm: ")
         if answer.strip().lower() != "yes":
             print("Nothing deleted.")
             return
@@ -116,7 +166,7 @@ def _reset_state(args: argparse.Namespace) -> None:
     print(f"Backed up to {copy}")
     state.reset()
     print(
-        "Deleted. The puzzle sets, attempts, chat sessions, board events, lessons and drills are gone; "
+        "Deleted. The puzzle sets, attempts, chats, lessons, practice games and the coach's memory are gone; "
         "the analysed games are kept."
     )
 
@@ -148,6 +198,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("events", help="find error events in the analysed games and compute their features")
     p.set_defaults(func=_events)
 
+    p = sub.add_parser("classify", help="name the kind of each mistake and the story of each game, by fixed rules")
+    p.set_defaults(func=_classify)
+
     p = sub.add_parser("cluster", help="group the error events into clusters, chosen by quality and stability")
     p.set_defaults(func=_cluster)
 
@@ -168,7 +221,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("label", help="ask Claude for cluster titles, summaries and advice (fallback titles otherwise)")
     p.set_defaults(func=_label)
 
-    p = sub.add_parser("refresh", help="run collect, analyse, openings, events, cluster, puzzles and label in order")
+    p = sub.add_parser(
+        "refresh", help="run collect, analyse, openings, events, classify, cluster, puzzles and label in order"
+    )
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games from the last N days (default 30)")
     when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
@@ -178,12 +233,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("serve", help="serve the API and the coach on 127.0.0.1:8000")
     p.set_defaults(func=_serve)
 
+    p = sub.add_parser("mcp", help="serve the coach's tools to an MCP client such as Claude Code, over stdio")
+    p.set_defaults(func=_mcp)
+
+    p = sub.add_parser("knowledge", help="check the coach's chess notes, with Stockfish for every position in them")
+    p.set_defaults(func=_knowledge)
+
+    p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
+    p.add_argument("id")
+    p.set_defaults(func=_job)
+
     p = sub.add_parser("build-db", help="rebuild coach.duckdb from the parquet files (each step also does this)")
     p.set_defaults(func=_build_db)
 
     p = sub.add_parser(
         "reset-state",
-        help="delete every puzzle set, attempt, chat session, board event and lesson, after a backup (asks first)",
+        help="delete every puzzle set, attempt, chat, lesson, practice game and memory, after a backup",
     )
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     p.add_argument("--backup-dir", help="where the backup goes (default <data>/backups/)")

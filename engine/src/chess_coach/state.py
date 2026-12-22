@@ -1,5 +1,5 @@
-"""App state owned by the API: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills,
-in SQLite at <data>/state.sqlite.
+"""App state: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills, the coach's
+memory, background jobs and practice games against Stockfish, in SQLite at <data>/state.sqlite.
 
 It is kept apart from the analytics database so a pipeline rebuild never loses it.
 A set stores a JSON snapshot of each puzzle when it is created, so a set still opens even if a later pipeline run
@@ -80,6 +80,48 @@ CREATE TABLE IF NOT EXISTS lesson_drills (
     created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS lesson_drills_lesson ON lesson_drills(lesson_id);
+CREATE TABLE IF NOT EXISTS coach_memory (
+    id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL CHECK (kind IN ('goal', 'session', 'check', 'preference')),
+    text        TEXT NOT NULL,
+    evidence    TEXT,                     -- the numbers or games behind it, as the coach wrote them
+    status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'dropped')),
+    outcome     TEXT,                     -- what came of it, written when it is closed
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS jobs (
+    id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL,            -- refresh | game
+    args_json   TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    step        TEXT NOT NULL,            -- one plain line on what it is doing
+    done        INTEGER NOT NULL DEFAULT 0,
+    total       INTEGER NOT NULL DEFAULT 0,
+    result_json TEXT,
+    error       TEXT,
+    pid         INTEGER,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS puzzle_mistakes (  -- wrong moves in a puzzle played in text, until it is finished
+    set_id      TEXT NOT NULL,
+    puzzle_id   TEXT NOT NULL,
+    mistakes    INTEGER NOT NULL,
+    PRIMARY KEY (set_id, puzzle_id)
+);
+CREATE TABLE IF NOT EXISTS simulations (
+    id          TEXT PRIMARY KEY,
+    game_id     TEXT,                     -- the game the position came from, if any
+    ply         INTEGER,                  -- the position is the one before this ply of that game
+    start_fen   TEXT NOT NULL,
+    color       TEXT NOT NULL CHECK (color IN ('white', 'black')),
+    level       INTEGER NOT NULL,
+    moves_json  TEXT NOT NULL,            -- UCI moves played from start_fen
+    result      TEXT,                     -- 1-0, 0-1, 1/2-1/2, or null while it goes on
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
 """
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -186,6 +228,22 @@ def record_attempt(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso()),
         )
+
+
+def add_puzzle_mistake(set_id: str, puzzle_id: str) -> None:
+    with connect() as con:
+        con.execute(
+            "INSERT INTO puzzle_mistakes VALUES (?, ?, 1) "
+            "ON CONFLICT(set_id, puzzle_id) DO UPDATE SET mistakes = mistakes + 1",
+            (set_id, puzzle_id),
+        )
+
+
+def puzzle_mistakes(set_id: str, puzzle_id: str) -> int:
+    with connect() as con:
+        row = con.execute("SELECT mistakes FROM puzzle_mistakes WHERE set_id = ? AND puzzle_id = ?",
+                          (set_id, puzzle_id)).fetchone()  # fmt: skip
+    return row[0] if row else 0
 
 
 def attempted_ids() -> set[str]:
@@ -324,10 +382,153 @@ def lesson_drills() -> list[dict]:
         return [dict(r) for r in con.execute("SELECT * FROM lesson_drills ORDER BY id")]
 
 
+# ---------- the coach's memory ----------
+
+MEMORY_KINDS = ("goal", "session", "check", "preference")
+
+
+def add_memory(kind: str, text: str, evidence: str | None = None) -> dict:
+    ts = now_iso()
+    memory_id = new_id("mem")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO coach_memory (id, kind, text, evidence, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (memory_id, kind, text, evidence, ts, ts),
+        )
+    found = get_memory(memory_id)
+    assert found is not None
+    return found
+
+
+def get_memory(memory_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM coach_memory WHERE id = ?", (memory_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_memory(kind: str | None = None, include_closed: bool = False, limit: int = 50) -> list[dict]:
+    """Newest first."""
+    where, params = ["1 = 1"], []
+    if kind:
+        where.append("kind = ?")
+        params.append(kind)
+    if not include_closed:
+        where.append("status = 'open'")
+    with connect() as con:
+        rows = con.execute(
+            f"SELECT * FROM coach_memory WHERE {' AND '.join(where)} ORDER BY created_at DESC, id DESC LIMIT ?",
+            (*params, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def update_memory(memory_id: str, text: str | None, status: str | None, outcome: str | None) -> dict | None:
+    """Change what is given and leave the rest; None when there is no such memory."""
+    with connect() as con:
+        con.execute(
+            "UPDATE coach_memory SET text = coalesce(?, text), status = coalesce(?, status), "
+            "outcome = coalesce(?, outcome), updated_at = ? WHERE id = ?",
+            (text, status, outcome, now_iso(), memory_id),
+        )
+    return get_memory(memory_id)
+
+
+# ---------- jobs ----------
+
+
+def _job(row: sqlite3.Row) -> dict:
+    job = dict(row)
+    job["args"] = json.loads(job.pop("args_json"))
+    result = job.pop("result_json")
+    job["result"] = json.loads(result) if result else None
+    return job
+
+
+def add_job(kind: str, args: dict) -> dict:
+    ts = now_iso()
+    job_id = new_id("job")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO jobs (id, kind, args_json, status, step, created_at, updated_at) "
+            "VALUES (?, ?, ?, 'queued', 'Waiting to start', ?, ?)",
+            (job_id, kind, json.dumps(args, sort_keys=True), ts, ts),
+        )
+    found = get_job(job_id)
+    assert found is not None
+    return found
+
+
+def get_job(job_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return _job(row) if row else None
+
+
+def list_jobs(active_only: bool = False, limit: int = 10) -> list[dict]:
+    where = "WHERE status IN ('queued', 'running')" if active_only else ""
+    with connect() as con:
+        rows = con.execute(f"SELECT * FROM jobs {where} ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+    return [_job(r) for r in rows]
+
+
+_JOB_FIELDS = {"status", "step", "done", "total", "error", "pid"}
+
+
+def update_job(job_id: str, result: dict | None = None, **fields) -> None:
+    unknown = set(fields) - _JOB_FIELDS
+    if unknown:
+        raise ValueError(f"unknown job fields: {', '.join(sorted(unknown))}")
+    values = dict(fields) | {"updated_at": now_iso()}
+    if result is not None:
+        values["result_json"] = json.dumps(result)
+    with connect() as con:
+        con.execute(f"UPDATE jobs SET {', '.join(f'{k} = ?' for k in values)} WHERE id = ?", (*values.values(), job_id))
+
+
+# ---------- practice games against Stockfish ----------
+
+
+def _simulation(row: sqlite3.Row) -> dict:
+    sim = dict(row)
+    sim["moves"] = json.loads(sim.pop("moves_json"))
+    return sim
+
+
+def add_simulation(start_fen: str, color: str, level: int, game_id: str | None, ply: int | None) -> dict:
+    ts = now_iso()
+    sim_id = new_id("sim")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO simulations (id, game_id, ply, start_fen, color, level, moves_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)",
+            (sim_id, game_id, ply, start_fen, color, level, ts, ts),
+        )
+    found = get_simulation(sim_id)
+    assert found is not None
+    return found
+
+
+def get_simulation(sim_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM simulations WHERE id = ?", (sim_id,)).fetchone()
+    return _simulation(row) if row else None
+
+
+def save_simulation(sim_id: str, moves: list[str], result: str | None, expected: list[str]) -> bool:
+    """Store the moves if the game still stands at `expected`; False when another request changed it first."""
+    with connect() as con:
+        cur = con.execute(
+            "UPDATE simulations SET moves_json = ?, result = ?, updated_at = ? WHERE id = ? AND moves_json = ?",
+            (json.dumps(moves), result, now_iso(), sim_id, json.dumps(expected)),
+        )
+    return cur.rowcount == 1
+
+
 # ---------- reset ----------
 
 STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "board_events", "lessons",
-                "lesson_drills")  # fmt: skip
+                "lesson_drills", "coach_memory", "jobs", "simulations",
+                 "puzzle_mistakes")  # fmt: skip
 
 
 def counts() -> dict[str, int]:
@@ -351,8 +552,8 @@ def backup(to_dir: Path | None = None) -> Path:
 
 
 def reset() -> dict[str, int]:
-    """Delete every puzzle set, set item, attempt, chat session, board event, lesson and lesson drill; returns how
-    many rows each had.
+    """Delete every puzzle set, set item, attempt, chat session, board event, lesson, lesson drill, memory, job and
+    practice game; returns how many rows each had.
 
     The analytics and the library are untouched. Claude Code keeps its own copy of each conversation under
     ~/.claude/projects/, which nothing reaches once its chat session row is gone.
@@ -361,7 +562,8 @@ def reset() -> dict[str, int]:
         before = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
         # Children before their parents.
         order = ("puzzle_set_items", "attempts", "lesson_drills", "lessons", "puzzle_sets", "chat_sessions",
-                 "board_events")  # fmt: skip
+                 "board_events", "coach_memory", "jobs", "simulations",
+                 "puzzle_mistakes")  # fmt: skip
         for table in order:
             con.execute(f"DELETE FROM {table}")
         con.execute("DELETE FROM sqlite_sequence WHERE name IN ('attempts', 'lesson_drills')")

@@ -1,0 +1,85 @@
+"""The MCP server as a client sees it, in memory and as the real process."""
+
+import json
+import os
+import sys
+
+import pytest
+from mcp import Client, StdioServerParameters, stdio_client
+
+from chess_coach import mcp_server, state
+from chess_coach.config import ENGINE_ROOT
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+def ready(built):
+    state.init()
+    return built
+
+
+async def call(client: Client, name: str, args: dict | None = None) -> tuple[dict, bool]:
+    out = await client.call_tool(name, args or {})
+    return json.loads(out.content[0].text), bool(out.is_error)
+
+
+async def test_tools_prompts_and_notes_are_listed(ready):
+    async with Client(mcp_server.build()) as c:
+        names = {t.name for t in (await c.list_tools()).tools}
+        assert {"start_session", "review_game", "get_mistakes", "build_training_set", "refresh_games"} <= names
+        assert not names & {"show_position", "show_line", "set_find_move"}  # these need the app
+        assert {p.name for p in (await c.list_prompts()).prompts} == set(mcp_server.PROMPTS)
+        notes = (await c.list_resources()).resources
+        text = (await c.read_resource(notes[0].uri)).contents[0].text
+        assert text.startswith("# ")
+
+
+async def test_the_rules_come_with_the_session_and_the_prompt(ready):
+    async with Client(mcp_server.build()) as c:
+        start, failed = await call(c, "start_session")
+        assert not failed and "Stockfish" in start["how_to_coach"]
+        prompt = (await c.get_prompt("review-last-game")).messages[0].content.text
+        assert "Review my last game" in prompt and "{" not in prompt.split("# What I want now")[1]
+
+
+async def test_bad_arguments_and_unknown_tools_are_readable_errors(ready):
+    async with Client(mcp_server.build()) as c:
+        for name, args in (("get_mistakes", {"days": "seven"}), ("no_such_tool", {}), ("job_status", {"id": "job_x"})):
+            out, failed = await call(c, name, args)
+            assert failed and out["error"]
+
+
+async def test_a_training_set_from_request_to_result(ready):
+    async with Client(mcp_server.build()) as c:
+        built, failed = await call(c, "build_training_set", {"themes": ["mateIn1"], "count": 1, "source": "mine"})
+        assert not failed
+        sid = built["set"]["id"]
+        asked, _ = await call(c, "next_puzzle", {"set_id": sid})
+        puzzle = asked["puzzle"]
+        out, _ = await call(c, "answer_puzzle", {"set_id": sid, "puzzle_id": puzzle["puzzle_id"], "moves": ["Qxf7#"]})
+        assert out["correct"] and out["finished"]
+
+
+async def test_what_the_coach_remembers_outlives_the_conversation(ready):
+    async with Client(mcp_server.build()) as c:
+        saved, failed = await call(c, "remember", {"kind": "goal", "text": "Check every capture before moving."})
+        assert not failed, saved
+    async with Client(mcp_server.build()) as c:
+        start, _ = await call(c, "start_session")
+        assert "Check every capture before moving." in json.dumps(start)
+
+
+async def test_the_real_process_speaks_only_the_protocol(ready):
+    env = os.environ | {"CHESS_COACH_DATA_DIR": str(ready)}
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "chess_coach.cli", "mcp"], env=env, cwd=ENGINE_ROOT
+    )
+    async with Client(stdio_client(params)) as c:
+        start, failed = await call(c, "start_session")
+        assert not failed and start["how_to_coach"]

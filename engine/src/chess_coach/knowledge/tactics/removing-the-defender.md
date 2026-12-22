@@ -1,0 +1,14 @@
+---
+title: Removing the defender
+keywords: deflection, overload, overworked, capture the defender
+patterns: missed_tactic, missed_free_material
+themes: capturingDefender, deflection
+---
+
+When a target is defended once, attack the defender instead.
+You can take it, chase it away, or give it a second job it cannot do at the same time.
+A piece doing two jobs is overworked, and forcing it to do one leaves the other undone.
+
+## Practise
+
+For every defended target, ask what defends it, and what happens if that piece disappears.
