@@ -13,6 +13,7 @@ board event of the same conversation. The databases answer for the first two; `r
 
 import contextlib
 import json
+import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
@@ -522,7 +523,36 @@ def _event(kind: str, board: chess.Board, orientation: str, caption: str, arrows
     }
 
 
+_PIECE_ON = re.compile(
+    r"\b(?:(your|their|his|her|white's|black's|white|black) )?(king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])\b",
+    re.IGNORECASE,
+)
+
+
+def _check_words(event: dict, boards: list[chess.Board]) -> None:
+    """Refuses text that names a piece on a square where the boards it goes with never have one.
+
+    The coach writes these words, and they stay on the player's board, so the ones that can be checked are."""
+    you = chess.WHITE if event["orientation"] == "white" else chess.BLACK
+    owners = {"your": you, "white": chess.WHITE, "white's": chess.WHITE, "black": chess.BLACK, "black's": chess.BLACK}
+    texts = [event["caption"], event["prompt"], *(m.get("note") for m in event["moves"])]
+    for whose, piece, square in _PIECE_ON.findall(" ".join(t for t in texts if t)):
+        color = owners.get(whose.lower(), (not you) if whose else None)
+        kind = chess.PIECE_NAMES.index(piece.lower())
+        at = chess.parse_square(square.lower())
+        found = [p for b in boards if (p := b.piece_at(at))]
+        if not any(p.piece_type == kind and color in (None, p.color) for p in found):
+            there = sorted({f"{'White' if p.color else 'Black'}'s {chess.piece_name(p.piece_type)}" for p in found})
+            raise Refused(
+                f'The text says "{" ".join(w for w in (whose, piece, "on", square) if w)}", but {square.lower()} has '
+                f"{' or '.join(there) if there else 'no piece'} there. The player is {'White' if you else 'Black'}. "
+                "Correct the words."
+            )
+
+
 def _store(event: dict, session_id: str | None, boards) -> None:
+    boards = list(boards)
+    _check_words(event, boards)
     state.save_board_event(event, session_id)
     remember(session_id, boards)
 

@@ -323,3 +323,15 @@ def test_his_answer_is_graded_by_the_backend(chat_client):
         assert (
             "Mode: the move you asked him to find with set_find_move" in prompt and "Accepted (best): Qxf7#" in prompt
         )
+
+
+def test_words_on_the_board_must_match_the_pieces():
+    b = chess.Board("6k1/8/8/7q/6N1/7Q/8/6K1 w - - 0 1")
+    event = {"orientation": "white", "caption": "Their queen on h5 is loose.", "prompt": None, "moves": []}
+    board._check_words(event, [b])
+    for wrong in ("Their queen on h3 was never safe.", "Your knight on f6 forks.", "Black's queen on h3."):
+        with pytest.raises(board.Refused, match="The player is White"):
+            board._check_words(event | {"moves": [{"note": wrong}]}, [b])
+    after = b.copy()
+    after.push_san("Nf6+")
+    board._check_words(event | {"moves": [{"note": "Your knight on f6 forks."}]}, [b, after])

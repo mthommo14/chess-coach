@@ -32,9 +32,7 @@ class TrainingSetIn(Body):
     theme: str | None = Field(None, max_length=60)
     source: Literal["mix", "mine", "library"] = "mix"
     harder: int = Field(0, ge=-2, le=2)
-    game_id: str | None = Field(
-        None, max_length=40
-    )  # that game's puzzles, or with `ply` that move's
+    game_id: str | None = Field(None, max_length=40)  # that game's puzzles, or with `ply` that move's
     ply: int | None = Field(None, ge=1, le=1000)
 
 
