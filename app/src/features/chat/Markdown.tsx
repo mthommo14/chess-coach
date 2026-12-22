@@ -151,7 +151,7 @@ function renderTable(table: Tokens.Table, colors: ThemeColors, body: TextStyle, 
   );
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View style={[styles.table, { borderColor: colors.border }]}>
+      <View testID="reply-table" style={[styles.table, { borderColor: colors.border }]}>
         <View style={styles.row}>{table.header.map((value, column) => cell(value, column, true, `${key}.h${column}`))}</View>
         {table.rows.map((row, rowIndex) => (
           <View key={`${key}.r${rowIndex}`} style={[styles.row, styles.bodyRow, { borderColor: colors.border }]}>

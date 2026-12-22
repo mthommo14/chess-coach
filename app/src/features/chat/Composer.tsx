@@ -73,6 +73,7 @@ export function Composer(props: ComposerProps) {
   return (
     <View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
+      testID="composer"
       style={[styles.root, { paddingBottom: props.bottomInset + BOTTOM_GUTTER }]}
     >
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>

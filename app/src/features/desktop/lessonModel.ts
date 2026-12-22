@@ -40,6 +40,20 @@ export function openingLine(lesson: Lesson): LessonLine {
   return lesson.lines.find((line) => line.drills === 0) ?? lesson.lines[0]!;
 }
 
+/** The position every line of the lesson goes through, which is what the opening looks like, and the move that reached it. */
+export function openingPosition(lesson: Lesson): { readonly fen: string; readonly lastMove: { readonly from: string; readonly to: string } | null } {
+  const [first, ...others] = lesson.lines;
+  let fen = START;
+  let lastMove = null;
+  for (const [index, move] of (first?.moves ?? []).entries()) {
+    const after = others.every((line) => line.moves[index]?.uci === move.uci) ? playUci(fen, move.uci) : null;
+    if (!after) break;
+    fen = after.fen;
+    lastMove = { from: move.uci.slice(0, 2), to: move.uci.slice(2, 4) };
+  }
+  return { fen, lastMove };
+}
+
 /** The next move after `ply` that has something written about it, or null when there is none. */
 export function firstNote(line: LessonLine, ply: number): number | null {
   const index = line.moves.findIndex((move, at) => at >= ply && move.note !== null);

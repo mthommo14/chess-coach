@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import {
   StyleSheet,
   View,
@@ -39,6 +39,8 @@ export interface ChatFeedProps {
   readonly actions: ReplyActions;
   /** The width the feed has: the window on a phone, the chat column beside the board. */
   readonly width: number;
+  /** Shown before the first message; the welcome when left out. */
+  readonly empty?: ReactNode;
 }
 
 /**
@@ -157,7 +159,7 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
       testID="chat-feed"
     >
       {empty ? (
-        <ChatEmptyState />
+        (props.empty ?? <ChatEmptyState />)
       ) : (
         <View style={[styles.column, { width: contentWidth }]}>
           {props.items.map((item) =>

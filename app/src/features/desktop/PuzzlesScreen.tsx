@@ -7,15 +7,16 @@ import { usePractice } from '@/features/practice/PracticeProvider';
 import { setProgressText, setStatus, useSetProgress } from '@/features/puzzle/setProgress';
 import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 
+import { Catalog, Diagram } from './Catalog';
 import { focusComposer } from './focus';
 import { plural, whenText } from './format';
 import { invalidate, reload, useResource } from './resource';
 import { navigate } from './route';
 import { THEMES } from './themes';
 import { showToast } from './toast';
-import { Blank, Btn, Choice, Meter, PageHead, Skeleton } from './ui';
+import { Blank, Btn, Choice, Skeleton } from './ui';
 
-const SETS_SHOWN = 12;
+const SETS_SHOWN = 8;
 
 export function PuzzlesScreen() {
   const sets = useResource('sets', () =>
@@ -25,80 +26,102 @@ export function PuzzlesScreen() {
     }),
   );
   const [all, setAll] = useState(false);
-  const list = sets.data ?? [];
+  const list = sets.data;
+  const [latest, ...older] = list ?? [];
   return (
-    <div className="page">
-      <PageHead title="Puzzles" detail="Pick up a set, or make one from your own mistakes." />
-      <div className="split">
-        <div className="box">
-          <div className="box-head">
-            <h2>Puzzle sets</h2>
-            {sets.data ? <span className="small">{plural(list.length, 'set')}</span> : null}
-          </div>
-          {sets.error && !sets.data ? (
-            <Blank
-              alert
-              title="Couldn’t load your sets"
-              detail={sets.error}
-              action={<Btn look="primary" onClick={() => reload('sets')}>Try again</Btn>}
-            />
-          ) : !sets.data ? (
-            [0, 1, 2].map((row) => (
-              <div key={row} className="list-row">
-                <Skeleton lines={3} width="70%" />
-              </div>
-            ))
-          ) : list.length === 0 ? (
-            <Blank title="No puzzle sets yet" detail="Choose what to work on and make the first one." />
-          ) : (
-            <>
-              {list.slice(0, all ? undefined : SETS_SHOWN).map((set) => (
-                <SetRow key={set.id} set={set} />
-              ))}
-              {!all && list.length > SETS_SHOWN ? (
-                <div className="list-row row centre">
-                  <Btn look="link" onClick={() => setAll(true)}>
-                    Show all {list.length}
-                  </Btn>
-                </div>
-              ) : null}
-            </>
-          )}
-        </div>
-        <MakeSet />
+    <Catalog title="Puzzle sets" detail={list ? plural(list.length, 'set') : null} dockTitle="Make a set" dock={<MakeSet />}>
+      {sets.error && !list ? (
+        <Blank alert title="Couldn’t load your sets" detail={sets.error} action={<Btn look="primary" onClick={() => reload('sets')}>Try again</Btn>} />
+      ) : !list ? (
+        <LoadingSets />
+      ) : latest ? (
+        <>
+          <LatestSet set={latest} />
+          {older.slice(0, all ? undefined : SETS_SHOWN).map((set) => (
+            <SetRow key={set.id} set={set} />
+          ))}
+          {!all && older.length > SETS_SHOWN ? (
+            <Btn look="link" onClick={() => setAll(true)}>
+              Show all {list.length}
+            </Btn>
+          ) : null}
+        </>
+      ) : (
+        <Blank title="No puzzle sets yet" detail="Choose what to work on and make the first one." />
+      )}
+    </Catalog>
+  );
+}
+
+/** How far the set has got, what its button does and where it goes. */
+function useSet(set: PuzzleSetSummary) {
+  const practice = usePractice();
+  const status = setStatus(set, useSetProgress(set.id));
+  return {
+    action: { new: 'Start', in_progress: 'Resume', done: 'Play again' }[status.kind],
+    progress: status.kind === 'new' ? null : setProgressText(status),
+    open: () => {
+      practice.openSet(set.id, { restart: status.kind === 'done' });
+      navigate({ view: 'solve', set: set.id });
+    },
+  };
+}
+
+function LatestSet({ set }: { readonly set: PuzzleSetSummary }) {
+  const { action, progress, open } = useSet(set);
+  return (
+    <div className="feature">
+      <Diagram fen={set.first_fen} orientation={set.orientation} />
+      <div>
+        <small className="bits">
+          <span>Latest set</span>
+          <span>{whenText(set.created_at)}</span>
+        </small>
+        <h2>{set.title}</h2>
+        <p className="muted">{set.rationale}</p>
+        <h3>{plural(set.count, 'puzzle')}</h3>
+        {progress ? <small>{progress}</small> : null}
+        <Btn onClick={open}>{action}</Btn>
       </div>
     </div>
   );
 }
 
 function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
-  const practice = usePractice();
-  const status = setStatus(set, useSetProgress(set.id));
-  const done = status.kind === 'done';
-  const open = () => {
-    practice.openSet(set.id, { restart: done });
-    navigate({ view: 'solve', set: set.id });
-  };
+  const { action, progress, open } = useSet(set);
   return (
-    <div className="list-row set-row">
-      <div className="grow">
-        <h3 className="clip">{set.title}</h3>
-        <p className="clamp-2 muted">{set.rationale}</p>
-        <div className="set-status">
-          <Meter value={status.kind === 'new' ? 0 : status.done} of={status.total} label={setProgressText(status)} />
-          <small className={done ? 'good' : ''}>
-            {status.kind === 'new' ? plural(set.count, 'puzzle') : setProgressText(status)} · {whenText(set.created_at)}
-          </small>
-        </div>
-      </div>
-      <Btn onClick={open} aria-label={`${action(status.kind)}: ${set.title}`}>
-        {action(status.kind)}
-      </Btn>
-    </div>
+    <button type="button" className="set-row" onClick={open}>
+      <Diagram fen={set.first_fen} orientation={set.orientation} />
+      <span className="set-text">
+        <b>{set.title}</b>
+        <span className="clamp-2">{set.rationale}</span>
+        <small className="bits">
+          <span>{plural(set.count, 'puzzle')}</span>
+          <span>{whenText(set.created_at)}</span>
+        </small>
+        {progress ? <small>{progress}</small> : null}
+      </span>
+      <b className="set-action">{action}</b>
+    </button>
   );
 }
 
-const action = (kind: 'new' | 'in_progress' | 'done') => (kind === 'new' ? 'Start' : kind === 'done' ? 'Play again' : 'Continue');
+function LoadingSets() {
+  return (
+    <div role="status" aria-label="Loading your sets">
+      <div className="feature">
+        <Diagram />
+        <Skeleton lines={4} width="70%" />
+      </div>
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="set-row">
+          <Diagram />
+          <Skeleton lines={3} width="60%" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const SOURCES = [
   { value: 'mix', label: 'Both' },
@@ -162,74 +185,69 @@ function MakeSet() {
 
   return (
     <form
-      className="box make-set"
+      className="dock-body stack"
       onSubmit={(event) => {
         event.preventDefault();
         make();
       }}
     >
-      <div className="box-head">
-        <h2>Make a set</h2>
-      </div>
-      <div className="pad stack">
-        <div className="field">
-          <label htmlFor="focus">Work on</label>
-          <div className="select">
-            <select id="focus" value={focus} onChange={(event) => setPicked(event.target.value)}>
-              {mine.length > 0 ? (
-                <optgroup label="From your games">
-                  {mine.map((one) => (
-                    <option key={one.pattern} value={`p:${one.pattern}`}>
-                      {one.title} ({one.count})
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-              <optgroup label="Tactics and endings">
-                {THEMES.map((one) => (
-                  <option key={one.theme} value={`t:${one.theme}`}>
+      <div className="field">
+        <label htmlFor="focus">Work on</label>
+        <div className="select">
+          <select id="focus" value={focus} onChange={(event) => setPicked(event.target.value)}>
+            {mine.length > 0 ? (
+              <optgroup label="From your games">
+                {mine.map((one) => (
+                  <option key={one.pattern} value={`p:${one.pattern}`}>
+                    {one.title} ({one.count})
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            <optgroup label="Tactics and endings">
+              {THEMES.map((one) => (
+                <option key={one.theme} value={`t:${one.theme}`}>
+                  {one.title}
+                </option>
+              ))}
+            </optgroup>
+            {others.length > 0 ? (
+              <optgroup label="Other mistakes">
+                {others.map((one) => (
+                  <option key={one.pattern} value={`p:${one.pattern}`}>
                     {one.title}
                   </option>
                 ))}
               </optgroup>
-              {others.length > 0 ? (
-                <optgroup label="Other mistakes">
-                  {others.map((one) => (
-                    <option key={one.pattern} value={`p:${one.pattern}`}>
-                      {one.title}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-              <option value="any">Anything</option>
-            </select>
-          </div>
-          {meaning ? <small>{meaning}</small> : null}
+            ) : null}
+            <option value="any">Anything</option>
+          </select>
         </div>
-        <div className="field">
-          <span className="field-label">From</span>
-          <Choice label="From" value={source} options={SOURCES} onChange={setSource} />
-        </div>
-        <div className="field">
-          <span className="field-label">Puzzles</span>
-          <Choice label="Puzzles" value={count} options={COUNTS} onChange={setCount} />
-        </div>
-        <div className="field">
-          <span className="field-label">Difficulty</span>
-          <Choice label="Difficulty" value={harder} options={HARDER} onChange={setHarder} disabled={source === 'mine'} />
-        </div>
-        {error ? (
-          <p className="bad" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <Btn look="primary" type="submit" busy={making}>
-          Make the set
-        </Btn>
-        <Btn look="link" onClick={ask}>
-          Or ask the coach to choose
-        </Btn>
+        {meaning ? <small>{meaning}</small> : null}
       </div>
+      <div className="field">
+        <span className="field-label">From</span>
+        <Choice label="From" value={source} options={SOURCES} onChange={setSource} />
+      </div>
+      <div className="field">
+        <span className="field-label">Puzzles</span>
+        <Choice label="Puzzles" value={count} options={COUNTS} onChange={setCount} />
+      </div>
+      <div className="field">
+        <span className="field-label">Difficulty</span>
+        <Choice label="Difficulty" value={harder} options={HARDER} onChange={setHarder} disabled={source === 'mine'} />
+      </div>
+      {error ? (
+        <p className="bad" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <Btn look="primary" type="submit" busy={making}>
+        Make the set
+      </Btn>
+      <Btn look="link" onClick={ask}>
+        Ask the coach to choose
+      </Btn>
     </form>
   );
 }

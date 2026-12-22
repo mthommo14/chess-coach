@@ -46,7 +46,7 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
     >
       <View style={styles.parts}>
         {groupReplyParts(item.parts).map((block, index) => (
-          <View key={block.id} style={{ marginTop: index === 0 ? 0 : space(2) }}>
+          <View key={block.id} testID={`reply-${block.kind}`} style={{ marginTop: index === 0 ? 0 : space(2) }}>
             {block.kind === 'text' ? (
               <Markdown text={block.text} />
             ) : block.kind === 'tools' ? (

@@ -80,6 +80,9 @@ export interface PuzzleSetSummary {
   readonly count: number;
   readonly attempted: number;
   readonly solved_first_try: number;
+  /** The set's first position, for a small board beside it. An older backend leaves both out. */
+  readonly first_fen?: string | null;
+  readonly orientation?: Color | null;
 }
 
 export interface PuzzleSet extends PuzzleSetSummary {

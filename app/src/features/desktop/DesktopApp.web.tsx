@@ -101,6 +101,9 @@ export function DesktopApp() {
   );
 }
 
+/** What scrolls on the screen showing: the list beside a dock, or else the whole page. */
+const scroller = (main: HTMLElement) => main.querySelector<HTMLElement>('.screen:not([inert]) .catalog') ?? main;
+
 function Main({ route }: { readonly route: Route }) {
   const main = useRef<HTMLElement>(null);
   const onCoach = route.view === 'coach';
@@ -110,19 +113,23 @@ function Main({ route }: { readonly route: Route }) {
   const offsets = useRef(new Map<string, number>());
   useLayoutEffect(() => {
     const box = main.current!;
-    const kept = offsets.current;
-    box.scrollTop = kept.get(place) ?? 0;
+    scroller(box).scrollTop = offsets.current.get(place) ?? 0;
     if (!first.current && route.view !== 'coach') box.querySelector<HTMLElement>('.screen:not([inert]) h1')?.focus({ preventScroll: true });
     first.current = false;
-    return () => {
-      kept.set(place, box.scrollTop);
-    };
     // Only a change of place moves the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place]);
 
   return (
-    <main id="main" ref={main} tabIndex={-1}>
+    <main
+      id="main"
+      ref={main}
+      tabIndex={-1}
+      onScrollCapture={(event) => {
+        const box = event.target as HTMLElement;
+        if (box === scroller(event.currentTarget)) offsets.current.set(place, box.scrollTop);
+      }}
+    >
       <div className={`screen${onCoach ? '' : ' screen-away'}`} inert={!onCoach}>
         <CoachScreen visible={onCoach} />
       </div>

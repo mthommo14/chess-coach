@@ -114,6 +114,9 @@
   align-items: stretch;
   gap: 24px;
 }
+.cc .stack .between + p {
+  margin-top: 8px;
+}
 .cc .stack h2 + p {
   margin-top: 4px;
 }
@@ -178,7 +181,7 @@
   top: 12px;
 }
 /* Anything that scrolls has a thin bar and no reserved gutter. */
-.cc :is(main, .dock-body, .review, .review > .moves, .report-card, .review .bubble) {
+.cc :is(main, .catalog, .dock-body, .review, .review > .moves, .report-card, .review .bubble) {
   scrollbar-width: thin;
   scrollbar-color: var(--field) transparent;
 }
@@ -814,6 +817,15 @@
 }
 .cc .dock-foot .btn {
   padding: 0 8px;
+}
+/* The main button on its own row, then the others at either end of the next. */
+.cc .foot-spread {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cc .foot-spread .btn-primary {
+  flex: 1 0 100%;
 }
 .cc .thirds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1488,16 +1500,52 @@
 
 /* ---------- the coach ---------- */
 
-/* The chat comes from the phone app; here its cards and buttons take the desktop's shapes. */
-.cc .chat :is([data-testid='puzzle-set-card'], [data-testid='lesson-card'], [data-testid^='board-snapshot']) {
-  /* The cards animate in, so their own radius is set inline. */
-  border-radius: 0 !important;
+.cc .board-note {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px var(--pad);
+  background: var(--current);
 }
-.cc .chat :is([data-testid='puzzle-set-start'], [data-testid='lesson-open'], [data-testid='lesson-puzzles']) {
-  border-radius: 5px;
-  min-height: 40px;
-  padding: 0 14px;
+.cc .board-note .between {
+  width: 100%;
+  min-height: 46px;
 }
+.cc .welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 36px 14px 24px;
+}
+.cc .welcome > .mark {
+  width: 72px;
+  margin-bottom: 18px;
+}
+.cc .welcome > h2 {
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.cc .welcome > p {
+  margin: 14px 0 25px;
+  font-size: 18px;
+  line-height: 25px;
+}
+.cc .welcome > .btn {
+  font-size: 18px;
+  font-weight: 550;
+  text-align: left;
+}
+.cc .welcome > .btn .btn-text {
+  white-space: normal;
+}
+
+/* The chat comes from the phone app and brings its own sizes, some of them inline; here it takes the desktop's.
+   Anything that animates in has its own styles inline too. The coach's words go in the note beside the pair, and his own are plain text on the right. */
 .cc .chat {
   position: relative;
   flex: 1;
@@ -1507,16 +1555,187 @@
 .cc .chat > * {
   flex: 1;
 }
-.cc .board-note {
-  flex: none;
+.cc .chat [data-testid='chat-feed'] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--field) transparent;
+}
+.cc .chat button {
+  border-radius: 5px;
+}
+.cc .chat [data-testid='user-message'] {
+  margin: 8px 0 20px;
+}
+.cc .chat [data-testid='user-message'] > :first-child {
+  padding: 0;
+}
+.cc .chat :is([data-testid='user-message'] > :first-child, [data-testid='reply-text']) [dir='auto'] {
+  font-size: 18px !important;
+  line-height: 24px !important;
+}
+.cc .chat [data-testid^='assistant-message'] {
+  padding: 0 0 0 52px !important;
+}
+.cc .chat [data-testid^='assistant-message']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 13px;
+  width: 40px;
+  height: 40px;
+  background: var(--action);
+  mask: var(--mark) center / contain no-repeat;
+}
+/* Steps that come before the first words sit level with the pair. */
+.cc .chat [data-testid^='assistant-message'] > :first-child > :first-child:not([data-testid='reply-text']) {
+  padding-top: 19px;
+}
+.cc .chat [data-testid='reply-text'] {
+  padding: 16px;
+  border-radius: 0 14px 14px;
+  background: var(--note);
+}
+.cc .chat [data-testid='reply-text'] [role='heading'] {
+  font: 650 22px/28px var(--cc-serif) !important;
+  letter-spacing: -0.025em;
+}
+.cc .chat [data-testid='reply-table'] [dir='auto'] {
+  font-size: 14px !important;
+  line-height: 19px !important;
+}
+.cc .chat :is([data-testid='puzzle-set-card'], [data-testid='lesson-card'], [data-testid^='board-snapshot']) {
+  border-width: 0 !important;
+  border-radius: 0 !important;
+}
+.cc .chat [data-testid^='board-snapshot'] {
+  padding: 0;
+  background: none !important;
+}
+.cc .chat [data-testid^='board-snapshot'] * {
+  border-radius: 0 !important;
+}
+.cc .chat [data-testid^='board-snapshot']:hover {
+  background: var(--wash) !important;
+}
+.cc .chat :is([data-testid^='working-control'], [data-testid^='composer-error'], [data-testid='scroll-to-end']) {
+  border-radius: 5px !important;
+}
+.cc .chat [data-testid='composer'] {
+  padding: 6px var(--pad) 24px !important;
+  background: linear-gradient(transparent, var(--panel) 40px);
+}
+.cc .chat [data-testid='composer'] > :last-child > :first-child {
+  border-width: 1px !important;
+  border-radius: 5px;
+  padding: 0;
+}
+.cc .chat [data-testid='composer-input'] {
+  min-height: 65px;
+  padding: 10px 4px 10px 12px;
+}
+.cc .chat [data-testid='composer-input']::placeholder {
+  color: var(--muted);
+}
+.cc .chat [data-testid='composer']:focus-within > :last-child > :first-child {
+  outline: 2px solid var(--action);
+  outline-offset: -1px;
+}
+.cc .chat :is([data-testid='composer-send'], [data-testid='composer-stop']) {
+  margin: 0 5px 5px 0;
+  width: 40px;
+  height: 40px;
+}
+.cc .chat :is([data-testid='composer-send'], [data-testid='composer-stop']) > * {
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
+}
+.cc .chat [data-testid='composer-send']:disabled > * {
+  background: none !important;
+}
+
+/* ---------- something to open, beside the dock that makes one ---------- */
+
+.cc .catalog {
+  min-height: 0;
+  padding: 0 40px 32px;
+  overflow: auto;
+}
+.cc .page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 112px;
+}
+.cc .page-head h1 {
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: -0.03em;
+}
+.cc .bits {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 9px;
+}
+.cc .diagram {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--sq-light);
+}
+.cc .diagram path {
+  fill: var(--sq-dark);
+}
+.cc .diagram :is(path, rect) {
+  shape-rendering: crispEdges;
+}
+.cc .diagram rect {
+  fill: color-mix(in srgb, var(--hint) 54%, transparent);
+}
+.cc .feature {
+  display: grid;
+  grid-template-columns: min(42%, 320px) 1fr;
+  align-items: center;
+  gap: 32px;
+  margin-bottom: 32px;
+}
+.cc .feature > div {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  padding: 0 var(--pad) 12px;
+  gap: 10px;
 }
-.cc .board-note .between {
+.cc .feature .btn {
+  margin-top: 8px;
+  padding: 0 26px;
+}
+.cc .set-row {
+  display: grid;
+  grid-template-columns: clamp(132px, 22%, 200px) 1fr auto;
+  align-items: center;
+  gap: 24px;
   width: 100%;
+  margin-bottom: 16px;
+  padding-right: 16px;
+  border-radius: 5px;
+  text-align: left;
+  transition: background-color 0.1s ease-out;
+}
+.cc button.set-row:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.cc .set-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cc .set-text > b {
+  font-size: 18px;
+  line-height: 24px;
+}
+.cc .set-action {
+  color: var(--action);
 }
 
 /* ---------- pages ---------- */
@@ -1529,70 +1748,11 @@
   flex-direction: column;
   gap: 24px;
 }
-.cc .page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 112px;
-  margin-bottom: -12px;
-}
-.cc .page-head h1 {
-  font-size: 40px;
-  line-height: 46px;
-  letter-spacing: -0.03em;
-}
-.cc .page-head p {
-  margin-top: 4px;
-  color: var(--muted);
-}
-.cc .box {
-  background: var(--panel);
-  overflow: clip;
-}
-.cc .box-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 72px;
-  padding: 0 20px;
-}
-.cc .box > .blank {
-  padding: 32px 20px;
-}
-.cc .make-set > .pad {
-  padding-top: 0;
-}
 .cc .split {
   display: grid;
   grid-template-columns: 3fr 2fr;
   gap: 24px;
   align-items: start;
-}
-.cc .list-row {
-  padding: 16px 20px;
-}
-.cc .set-row {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-.cc .set-row p {
-  margin-top: 3px;
-}
-.cc .set-status {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-}
-.cc .set-status .meter {
-  width: 96px;
-  flex: none;
-}
-.cc .make-set {
-  position: sticky;
-  top: 0;
 }
 
 .cc .games {
@@ -1685,110 +1845,106 @@
   text-align: right;
 }
 
-/* ---------- lessons ---------- */
+/* ---------- openings and lessons ---------- */
 
-.cc .pips {
-  display: flex;
-  gap: 4px;
+.cc .opening {
+  grid-template-columns: 1fr 1fr;
+  margin: 24px 0 56px;
 }
-.cc .pip {
-  flex: 1;
-  height: 6px;
-  background: var(--line);
-  transition: background-color 0.2s;
+.cc .opening h2 {
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
-.cc .pip-first {
-  background: var(--best);
+.cc .opening .btn {
+  align-self: stretch;
 }
-.cc .pip-slip {
-  background: var(--inaccuracy);
+.cc .lesson-row {
+  grid-template-columns: 1fr auto;
+  margin-bottom: 8px;
+  padding: 12px 16px;
 }
-.cc .pip-now {
-  outline: 2px solid var(--action);
-  outline-offset: 2px;
+.cc .ideas-title {
+  margin-bottom: 16px;
 }
-.cc .solve-status {
-  min-height: 46px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  background: var(--wash);
-  font-weight: 600;
+.cc .ideas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
 }
-.cc .solve-good {
-  background: var(--good-wash);
-  color: var(--best);
-}
-.cc .solve-bad {
-  background: var(--bad-wash);
-  color: var(--blunder);
-}
-.cc .explain {
-  font-size: 18px;
-  line-height: 24px;
-}
-.cc .lines {
-  display: flex;
-  flex-direction: column;
-}
-.cc .line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 10px;
-  border-radius: 5px;
-  font-weight: 600;
+.cc .ideas button {
+  align-self: start;
   text-align: left;
-  transition: background-color 0.1s ease-out;
 }
-.cc .line small {
-  flex: none;
-}
-.cc .line:hover {
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
-}
-.cc .line-on,
-.cc .line-on:hover {
-  background: var(--current);
+.cc .ideas button:hover b,
+.cc .ideas button[aria-pressed='true'] b {
   color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cc .ideas b {
+  display: block;
+  margin-top: 8px;
+}
+/* Tall enough for most notes, so the line under it stays put from move to move. */
+.cc .lesson .bubble {
+  min-height: 160px;
+}
+.cc .bubble small {
+  margin-top: 8px;
 }
 .cc .line-moves {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  margin: 0 -7px;
 }
-.cc .token {
+.cc .line-moves button {
   min-height: 34px;
   padding: 0 7px;
   border-radius: 5px;
   font-size: 18px;
   font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
 }
-.cc .token:hover {
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
-}
-.cc .token-note {
+.cc .line-moves .noted {
   text-decoration: underline dotted;
   text-underline-offset: 5px;
 }
-.cc .token-on,
-.cc .token-on:hover {
+.cc :is(.line-moves button, .line):hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.cc .line-moves button[aria-current],
+.cc .line[aria-pressed='true'] {
   background: var(--current);
   color: var(--action);
 }
-.cc .slips li {
-  padding: 3px 0;
+.cc summary {
+  color: var(--action);
+  font-weight: 600;
+  cursor: pointer;
 }
-.cc .move-note {
+.cc details p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.cc .line {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 92px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-weight: 600;
+  text-align: left;
+}
+.cc .line small {
+  flex: none;
+}
+.cc .move-marked {
+  color: var(--inaccuracy);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* ---------- progress ---------- */
@@ -2032,6 +2188,12 @@
   .cc .say .mark {
     width: 32px;
   }
+  .cc .chat [data-testid^='assistant-message'] {
+    padding-left: 40px !important;
+  }
+  .cc .chat [data-testid^='assistant-message']::before {
+    width: 32px;
+  }
   .cc .review .bubble {
     padding: 13px;
   }
@@ -2045,7 +2207,7 @@
   .cc .review-foot .btn {
     padding: 0 5px;
   }
-  .cc .page {
+  .cc :is(.page, .catalog) {
     padding: 0 24px 28px;
   }
 }
@@ -2145,6 +2307,14 @@
   .cc .choice button {
     padding: 0 6px;
   }
+  .cc .opening h2 {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .cc .feature,
+  .cc .set-row {
+    gap: 18px;
+  }
   .cc .games :is(col, th, td):nth-child(5) {
     display: none;
   }
@@ -2153,6 +2323,22 @@
 @media (max-height: 810px) {
   .cc .dock-head {
     height: 58px;
+  }
+  .cc .page-head {
+    min-height: 84px;
+  }
+  .cc .opening {
+    margin: 8px 0 28px;
+  }
+  .cc :is(.move-row button, .move-cell) {
+    min-height: 34px;
+  }
+  .cc .welcome {
+    padding: 0 14px 8px;
+  }
+  .cc .welcome > .mark {
+    width: 56px;
+    margin-bottom: 4px;
   }
   .cc .dock-foot {
     padding-top: 10px;

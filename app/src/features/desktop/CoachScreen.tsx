@@ -10,8 +10,9 @@ import { usePractice } from '@/features/practice/PracticeProvider';
 import { useArrowKeys, useLineAutoplay, usePuzzleClock } from '@/features/practice/practiceTimers';
 import { formatLine } from '@/features/puzzle/moveText';
 
+import { Mark, MARK_MASK } from './Brand';
 import { navigate } from './route';
-import { Btn, DockHead, IconBtn, Tag, Turn, useDesk, Workspace } from './ui';
+import { Blank, Btn, DockHead, Tag, Turn, useDesk, Workspace } from './ui';
 import { PracticeBoard, PracticeControls, shownMoveName, usePuzzleFeedback } from './usePracticeBoard';
 
 /** The board the coach shares, beside the conversation. Stays mounted while other screens show. */
@@ -65,20 +66,65 @@ export function CoachScreen({ visible }: { readonly visible: boolean }) {
         </Btn>
       </DockHead>
       <BoardNote />
-      <div className="chat">
+      <div className="chat" style={{ ['--mark' as string]: MARK_MASK }}>
         <DockTheme>
-          <ChatPane width={at.dock} actions={actions} visible={visible} />
+          {/* The feed keeps 16 at each side; the dock's own inset is wider. */}
+          <ChatPane width={at.dock - 2 * at.pad + 32} actions={actions} visible={visible} empty={<Welcome />} />
         </DockTheme>
       </div>
     </Workspace>
   );
 }
 
-/** The chat fades into the surface behind it, which in the dock is the card and not the page. */
-export function DockTheme({ children }: { readonly children: React.ReactNode }) {
+/** The chat sits on the dock and not on the page, and his own messages are plain text. */
+function DockTheme({ children }: { readonly children: React.ReactNode }) {
   const theme = useTheme();
-  const value = useMemo(() => ({ ...theme, colors: { ...theme.colors, screen: theme.colors.card, card: theme.colors.cardAlt } }), [theme]);
+  const value = useMemo(
+    () => ({ ...theme, colors: { ...theme.colors, screen: theme.colors.card, card: theme.colors.cardAlt, userBubble: 'transparent' } }),
+    [theme],
+  );
   return <ThemeContext value={value}>{children}</ThemeContext>;
+}
+
+/** Before the first message: what to ask, a question brought here from another screen, or why nothing can be asked. */
+function Welcome() {
+  const { connection, profile, refreshConnection, draft } = useChat();
+  const { sendMessage, state: board } = usePractice();
+  if (connection === 'checking' && !profile) return null;
+  if (connection === 'unreachable') {
+    return (
+      <div className="welcome">
+        <Blank
+          alert
+          title="Can’t reach the coach"
+          detail="Check that Chess Coach is running, then try again."
+          action={<Btn look="primary" onClick={refreshConnection}>Try again</Btn>}
+        />
+      </div>
+    );
+  }
+  if (draft.trim() && board.activity.kind === 'free' && board.start !== START_FEN) {
+    const side = board.start.split(' ')[1] === 'b' ? 'Black' : 'White';
+    return (
+      <div className="welcome">
+        <Blank title="Ask about this position" detail={`${side} to move. Check your question before you send it.`} />
+      </div>
+    );
+  }
+  return (
+    <div className="welcome">
+      <Mark />
+      <h2>What should we practise?</h2>
+      <p>
+        {profile ? `I’ve looked at ${profile.player.analysed_games} of your games. ` : ''}Ask about a move, or try one of these.
+      </p>
+      {(profile?.suggestions ?? []).map((suggestion) => (
+        <Btn key={suggestion} look="link" onClick={() => sendMessage(suggestion)}>
+          {suggestion}
+        </Btn>
+      ))}
+    </div>
+  );
 }
 
 function Above() {
@@ -104,12 +150,12 @@ function Above() {
   const over = new Chess(fen).isGameOver();
   const playOn = (
     <Btn
-      look="link"
+      look="plain"
       disabled={over}
       onClick={() => navigate({ view: 'play', fen })}
       title={over ? 'The game is over in this position' : 'Play on from this position against Stockfish'}
     >
-      Play it out
+      Play on
     </Btn>
   );
   if (activity.kind === 'free') {
@@ -129,17 +175,23 @@ function Above() {
         {activity.kind === 'find_move' ? (
           <>
             <b className="clip">{`${side} to move. ${activity.event.prompt ?? ''}`}</b>
-            <span className="clip muted">{activity.event.caption}</span>
+            <small className="clip">{activity.event.caption}</small>
+          </>
+        ) : activity.kind === 'line' && state.cursor > 0 ? (
+          <>
+            <b className="clip">{activity.event.caption}</b>
+            <small className="clip">The line starts from {startName(activity.event.fen)}</small>
           </>
         ) : (
-          <>
-            <span className="clamp-2">{activity.event.caption}</span>
-            {activity.kind === 'line' && state.cursor > 0 ? <small>The line starts from {startName(activity.event.fen)}</small> : null}
-          </>
+          <b className="clamp-2">{activity.event.caption}</b>
         )}
       </div>
-      {activity.kind === 'find_move' ? null : playOn}
-      <IconBtn icon="close" label="Clear the board" onClick={practice.clear} />
+      <div className="controls">
+        {activity.kind === 'find_move' ? null : playOn}
+        <Btn look="plain" onClick={practice.clear}>
+          Clear board
+        </Btn>
+      </div>
     </>
   );
 }

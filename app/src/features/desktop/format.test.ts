@@ -1,4 +1,4 @@
-import { barPercent, barText, clocksAt, clockText, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, timeControlText, verdictLine, whenText } from './format';
+import { barPercent, barText, clocksAt, clockText, firstSentences, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, timeControlText, verdictLine, whenText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -71,4 +71,9 @@ test('each side keeps its last known clock', () => {
   expect(clocksAt(moves, 0, 600)).toEqual({ white: 600, black: 600 });
   expect(clocksAt(moves, 1, 600)).toEqual({ white: 598, black: 600 });
   expect(clocksAt(moves, 3, 600)).toEqual({ white: 590, black: 597 });
+});
+
+test('the first sentences of a text are not cut at a move number', () => {
+  expect(firstSentences('The Vienna Gambit plays 3.f4 early. It wins space. Learn it first.', 2)).toBe('The Vienna Gambit plays 3.f4 early. It wins space.');
+  expect(firstSentences('One sentence.', 2)).toBe('One sentence.');
 });

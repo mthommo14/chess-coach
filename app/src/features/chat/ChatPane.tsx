@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,13 @@ import { CONTROL_OVERLAY_OFFSET, WorkingControl } from './WorkingControl';
 import type { WorkingStatus } from './workingStatus';
 
 /** The conversation with the coach and the composer under it. */
-export function ChatPane(props: { readonly width: number; readonly actions: ReplyActions; readonly visible: boolean }) {
+export function ChatPane(props: {
+  readonly width: number;
+  readonly actions: ReplyActions;
+  readonly visible: boolean;
+  /** Shown before the first message instead of the phone's own welcome. */
+  readonly empty?: ReactNode;
+}) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const chat = useChat();
@@ -63,6 +69,7 @@ export function ChatPane(props: { readonly width: number; readonly actions: Repl
           onShowJumpChange={onShowJumpChange}
           actions={props.actions}
           width={props.width}
+          empty={props.empty}
         />
       ) : (
         <View style={styles.root} />

@@ -119,6 +119,12 @@ export function plyName(ply: number, san: string): string {
   return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}${san}`;
 }
 
+/** The first few sentences of a text. */
+export function firstSentences(text: string, count: number): string {
+  // Move numbers have dots too, so a sentence ends where a space and a capital follow.
+  return text.split(/(?<=[.!?]) (?=[A-Z])/).slice(0, count).join(' ');
+}
+
 /** The verdict's headline and the sentence that backs it up. */
 export function splitVerdict(verdict: string): { readonly head: string; readonly rest: string } {
   // Move numbers have dots too, so the break is a full stop followed by a space and a capital.

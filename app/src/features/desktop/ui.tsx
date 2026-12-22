@@ -177,11 +177,11 @@ export function Workspace(props: {
   );
 }
 
-export function DockHead({ title, children }: { readonly title: string; readonly children?: ReactNode }) {
+export function DockHead(props: { readonly title: string; readonly level?: 1 | 2; readonly children?: ReactNode }) {
   return (
     <div className="dock-head">
-      <h1 tabIndex={-1}>{title}</h1>
-      <div className="row">{children}</div>
+      {props.level === 2 ? <h2>{props.title}</h2> : <h1 tabIndex={-1}>{props.title}</h1>}
+      <div className="row">{props.children}</div>
     </div>
   );
 }

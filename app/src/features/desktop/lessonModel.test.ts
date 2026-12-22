@@ -1,6 +1,6 @@
 import type { Lesson, LessonLeave, LessonMove } from '@/api/types';
 
-import { firstNote, openingLine, startHere } from './lessonModel';
+import { firstNote, openingLine, openingPosition, startHere } from './lessonModel';
 
 const move = (uci: string, san: string, by: 'you' | 'opponent', note: string | null = null): LessonMove => ({
   uci, san, by, note, win: 50, popularity: null, games: 0, source: 'book',
@@ -39,4 +39,11 @@ test('the notes are visited in order', () => {
   expect(firstNote(lines[1]!, 0)).toBe(3);
   expect(firstNote(lines[1]!, 3)).toBeNull();
   expect(firstNote(lines[0]!, 0)).toBeNull();
+});
+
+test('an opening is shown at the last position all its lines share', () => {
+  expect(openingPosition(lesson())).toEqual({
+    fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+    lastMove: { from: 'e7', to: 'e5' },
+  });
 });

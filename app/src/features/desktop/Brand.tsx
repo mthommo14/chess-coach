@@ -14,6 +14,9 @@ export function Mark() {
   );
 }
 
+/** The pair as a mask, for the chat's messages, which are not drawn here. */
+export const MARK_MASK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path fill-rule='evenodd' d='${PAIR}'/></svg>`)}")`;
+
 /** The pair with the name beside it. */
 export function Signature() {
   return (
