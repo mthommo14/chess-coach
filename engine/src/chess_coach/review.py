@@ -29,6 +29,14 @@ def game_id_from(text: str) -> str:
     return found.group(1)
 
 
+def games_against(opponent: str) -> list[str]:
+    """The ids of the player's games against `opponent`, newest first."""
+    with db.connect() as con:
+        found = con.execute("SELECT game_id FROM games WHERE rules = 'chess' AND lower(opp_username) = lower(?) "
+                            "ORDER BY end_time DESC", [opponent.strip().lstrip("@")]).fetchall()  # fmt: skip
+    return [r[0] for r in found]
+
+
 def _summary(r: dict) -> dict:
     return {
         "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "time_class": r["time_class"],

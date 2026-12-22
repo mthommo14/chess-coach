@@ -23,6 +23,7 @@ from claude_agent_sdk import (
     UserMessage,
 )
 
+from chess_coach import db
 from chess_coach.config import ENGINE_ROOT
 
 PLAN_SOURCES = ("none", None)  # what the CLI reports as its key source when it runs on the Claude login
@@ -64,6 +65,7 @@ class Talk:
     turns: list[Turn] = field(default_factory=list)
     calls: list[Call] = field(default_factory=list)
     model: str = ""
+    door: str = "mcp"
     usage: dict = field(default_factory=dict)
 
     @property
@@ -114,8 +116,9 @@ def _with_board(asked: str, shown: dict | None, session: str) -> str:
 async def talk(turns: list, door: str, model: str, effort: str | None = None, shown: dict | None = None) -> Talk:
     """One conversation. A turn is the player's words, or a function of the talk so far that returns them.
     `shown` is the board on the player's screen, for the app."""
-    out = Talk(model=model)
+    out = Talk(model=model, door=door)
     session = str(uuid.uuid4())
+    db.install_extensions()  # as both servers do when they start
     async with ClaudeSDKClient(options=_options(door, model, effort, session)) as client:
         for turn in turns:
             asked = turn(out) if callable(turn) else turn

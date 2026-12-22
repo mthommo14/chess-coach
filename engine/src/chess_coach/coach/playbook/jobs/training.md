@@ -1,5 +1,5 @@
 ---
-tools: build_training_set, search_my_puzzles, search_library_puzzles, create_puzzle_set, next_puzzle, answer_puzzle
+tools: build_training_set, open_puzzle_set, search_my_puzzles, search_library_puzzles, create_puzzle_set, next_puzzle, answer_puzzle
 ---
 # Puzzles
 
@@ -11,7 +11,8 @@ Reads: a `pattern` from `get_mistakes`, or the themes or opening the player name
    Lichess ratings run higher than Chess.com's: start around 1200 to 1500, and add 200 to 300 for harder.
    Own puzzles have no rating. More `solution_moves` is harder, and so are fewer `safe_moves`: `order` `fewest_safe_moves` gives the hardest first.
 3. Themes use Lichess's names, such as `fork`, `pin`, `hangingPiece`, `mateIn2`, `backRankMate`, `quietMove`, `defensiveMove`, `rookEndgame`.
-4. Never describe a set you have not created.
+4. A set they already have ("play my set", "carry on with my puzzles"): `open_puzzle_set`. In the app its card opens it on the board, so say no more than that.
+5. Never describe a set you have not created.
 
 The answer holds: what to watch for, or why this set and not another. Do not list the puzzles.
 

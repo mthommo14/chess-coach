@@ -33,6 +33,9 @@ def _tool_payload(content: Any) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+SET_TOOLS = ("create_puzzle_set", "build_training_set", "open_puzzle_set")  # the app shows a card for their set
+
+
 class Translator:
     """Feed SDK messages in order; get (event, data) pairs out. One instance per turn."""
 
@@ -93,7 +96,7 @@ class Translator:
                 # What a failed call says is written for the coach, which reads it and tries again.
                 summary = str(payload.get("summary") or "Done")[:160] if ok else "That did not work"
                 out.append(("tool_end", {"id": block.tool_use_id, "ok": ok, "summary": summary}))
-                if ok and name in ("create_puzzle_set", "build_training_set") and isinstance(payload.get("set"), dict):
+                if ok and name in SET_TOOLS and isinstance(payload.get("set"), dict):
                     out.append(("puzzle_set", {"set": payload["set"]}))
                 if ok and name == "create_opening_lesson" and isinstance(payload.get("lesson"), dict):
                     out.append(("lesson", {"lesson": payload["lesson"]}))

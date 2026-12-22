@@ -51,6 +51,7 @@ LABELS = {
     "search_library_puzzles": "Searching the Lichess library",
     "list_openings": "Looking up openings",
     "create_puzzle_set": "Creating a puzzle set",
+    "open_puzzle_set": "Finding your puzzle set",
     "get_training_history": "Checking your training history",
     "analyse_position": "Asking Stockfish",
     "explain_move": "Checking the move",
@@ -453,9 +454,18 @@ def _compact_review(found: dict) -> dict:
 
 
 def review_game(args: dict) -> dict:
+    others: list[str] = []
     try:
         if args.get("game"):
-            game_id = review.game_id_from(args["game"])
+            try:
+                game_id = review.game_id_from(args["game"])
+            except review.UnknownGameError as err:
+                against = review.games_against(args["game"])
+                if not against:
+                    raise ToolError(
+                        f"The player has no game against {args['game']}, and no game has it as its address."
+                    ) from (err)
+                game_id, *others = against
         else:
             newest, _ = review.list_games(limit=1, time_class=args.get("time_class"))
             if not newest:
@@ -470,10 +480,15 @@ def review_game(args: dict) -> dict:
             "next": "Call analyse_game with this game_id. A first look is ready in about a minute.",
             "summary": "That game is not analysed yet",
         }  # fmt: skip
-    return _compact_review(found) | {
-        "freshness": review.freshness(),
-        "summary": f"Reviewed your game against {found['opponent']}",
-    }
+    more = {"older_games_against_them": others[:5]} if others else {}
+    return (
+        _compact_review(found)
+        | more
+        | {
+            "freshness": review.freshness(),
+            "summary": f"Reviewed your game against {found['opponent']}",
+        }
+    )
 
 
 def get_mistakes(args: dict) -> dict:
@@ -483,6 +498,8 @@ def get_mistakes(args: dict) -> dict:
         summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
     else:
         summary = "No mistakes on record yet"
+    if checks := state.list_memory("check", limit=3):
+        found["open_checks"] = [_memory_text(m) for m in checks]
     return found | {"summary": summary}
 
 
@@ -669,6 +686,15 @@ def show_board(args: dict, session_id: str | None) -> dict:
         "view_from": shown["orientation"], "stockfish": engine_view,
         "link": "https://lichess.org/analysis/" + shown["fen"].replace(" ", "_"), "summary": "Drew the position",
     }  # fmt: skip
+
+
+def open_puzzle_set(args: dict) -> dict:
+    found = training.find_set(args.get("title"))
+    if found is None:
+        titles = [s["title"] for s in state.list_sets()[:10]]
+        raise ToolError(f"There is no set like that. The player's sets: {'; '.join(titles)}." if titles
+                        else "The player has no puzzle sets yet.")  # fmt: skip
+    return {"set": found, "summary": f'Found "{found["title"]}"'}
 
 
 def next_puzzle(args: dict) -> dict:
@@ -1043,7 +1069,11 @@ SPECS: list[Spec] = [
         {
             "type": "object",
             "properties": {
-                "game": {"type": "string", "description": "a Chess.com game address or a game id"},
+                "game": {
+                    "type": "string",
+                    "description": "a Chess.com game address, a game id, "
+                    "or the opponent's name for the newest game against them",
+                },
                 "time_class": {
                     "type": "string",
                     "enum": ["rapid", "blitz", "bullet", "daily"],
@@ -1251,6 +1281,14 @@ SPECS: list[Spec] = [
         annotations=READ_ONLY,
         run=show_board,
         where="mcp",
+    ),
+    Spec(
+        "open_puzzle_set",
+        "Find a puzzle set the player already has, by its title or a part of it; leave the title out for the newest. "
+        "In the app the player gets a card that opens it. In a text chat, go on with next_puzzle and its id.",
+        {"type": "object", "properties": {"title": {"type": "string"}}},
+        annotations=READ_ONLY,
+        run=lambda args, _: open_puzzle_set(args),
     ),
     Spec(
         "next_puzzle",

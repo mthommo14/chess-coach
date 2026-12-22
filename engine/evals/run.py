@@ -21,6 +21,7 @@ from chess_coach.config import ENGINE_ROOT
 from evals import client, world
 from evals.cases import CASES, Case
 from evals.checks import EVERY, MCP_ONLY
+from evals.held_out import HELD_OUT
 
 OUT = ENGINE_ROOT.parent / ".scratch_evals"
 
@@ -93,6 +94,7 @@ async def main() -> None:
     ap.add_argument("--model", default="claude-opus-5-6")
     ap.add_argument("--effort", choices=["low", "medium", "high"])
     ap.add_argument("--only", nargs="*", default=[], help="case names or jobs")
+    ap.add_argument("--held-out", action="store_true", help="the questions kept apart from tuning")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--name", default=time.strftime("%m%d-%H%M"))
     args = ap.parse_args()
@@ -100,7 +102,7 @@ async def main() -> None:
     template = OUT / "world"
     if not (template / "coach.duckdb").exists():
         world.build(template)
-    chosen = [c for c in CASES if c.door in ("both", args.door)
+    chosen = [c for c in (HELD_OUT if args.held_out else CASES) if c.door in ("both", args.door)
               and (not args.only or c.name in args.only or c.job in args.only)]  # fmt: skip
     folder = OUT / args.name
     folder.mkdir(parents=True, exist_ok=True)

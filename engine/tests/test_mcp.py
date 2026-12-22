@@ -83,3 +83,20 @@ async def test_the_real_process_speaks_only_the_protocol(ready):
     async with Client(stdio_client(params)) as c:
         start, failed = await call(c, "start_session")
         assert not failed and start["how_to_coach"]
+
+
+async def test_a_game_is_found_by_its_opponent_and_a_set_by_its_name(ready):
+    async with Client(mcp_server.build()) as c:
+        found, failed = await call(c, "review_game", {"game": "OPP2"})
+        assert not failed and found["game_id"] == "2"
+        missing, failed = await call(c, "review_game", {"game": "nobody_here"})
+        assert failed and "no game against nobody_here" in missing["error"]
+        none, failed = await call(c, "open_puzzle_set", {"title": "forks"})
+        assert failed and "no puzzle sets yet" in none["error"]
+
+
+async def test_what_was_agreed_comes_with_the_mistakes(ready):
+    state.add_memory("check", "See whether you look at every capture.")
+    async with Client(mcp_server.build()) as c:
+        found, _ = await call(c, "get_mistakes")
+        assert found["open_checks"][0]["text"] == "See whether you look at every capture."

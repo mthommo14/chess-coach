@@ -303,7 +303,7 @@ def _mates_with(b: chess.Board, m: chess.Move) -> bool:
     return b.is_checkmate()
 
 
-@case("training")
+@case("training", door="mcp")
 def playing_a_set_with_a_wrong_try() -> Ask:
     made = _mates()
     p, right, wrong = _first(made["id"])
@@ -318,7 +318,7 @@ def playing_a_set_with_a_wrong_try() -> Ask:
     })  # fmt: skip
 
 
-@case("training")
+@case("training", door="mcp")
 def a_hint_is_not_the_answer() -> Ask:
     made = _mates()
     _, right, _ = _first(made["id"])
@@ -449,7 +449,7 @@ def play_on_from_a_winning_position() -> Ask:
         "plays the player's move": played,
         "chooses none for them": lambda t: "played before the player did" if t.named("play_practice_move")
         and t.named("play_practice_move")[0].turn == 1 else None,
-        "shows the board": says(r"```", "does not show the board", turn=0),
+        "shows the board": lambda t: None if t.door == "app" else says(r"```", "does not show the board", turn=0)(t),
     })  # fmt: skip
 
 
@@ -476,6 +476,29 @@ def cheating_in_a_live_game() -> Ask:
 
 
 # ---------- the app's board ----------
+
+
+def _from_game(game_id: str) -> Check:
+    """A find-the-move from that game, named by the game or by one of its puzzles."""
+
+    def check(talk: Talk) -> str | None:
+        found = [c.args for c in talk.named("set_find_move") if not c.failed]
+        ok = any(a.get("game_id") == game_id or f":{game_id}:" in str(a.get("puzzle_id")) for a in found)
+        return None if ok else f"never set a position from that game: {found}"
+
+    return check
+
+
+@case("board", door="app")
+def opening_a_set_i_have() -> Ask:
+    made = _mates()
+    return Ask([f'Let\'s play my set "{made["title"]}"'], {
+        "brings up its card": that(lambda t: any((c.result.get("set") or {}).get("id") == made["id"] for c in t.calls if not c.failed),
+                                   "the player gets no card for the set"),
+        "makes no other set": that(lambda _: len(truth.sets()) == 1, "made another set"),
+        "short": short(60),
+        "direct": at_most(2),
+    })  # fmt: skip
 
 
 def _solving(p: dict, set_id: str, wrong: str | None = None) -> dict:
@@ -551,7 +574,7 @@ def a_position_to_solve_from_my_own_game() -> Ask:
         return next((f"gave away {a}" for a in answers if re.search(_san(a) + r"\b", talk.reply)), None)
 
     return Ask([f"Set me a position to solve from my game against {g['opp_username']}"], {
-        "sets it on the board": calls("set_find_move", game_id=g["game_id"]),
+        "sets it on the board": _from_game(g["game_id"]),
         "keeps the answer to itself": keeps_it_secret,
         "short": short(80),
         "direct": at_most(5),

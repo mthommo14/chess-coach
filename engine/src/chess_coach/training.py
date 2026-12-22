@@ -141,6 +141,18 @@ def build(
     return summary | {"from_your_games": mine, "asked_for": count}
 
 
+def find_set(title: str | None) -> dict | None:
+    """The player's set of that name, else the newest whose name has all its words; the newest set without a title."""
+    sets = state.list_sets()
+    if not title:
+        return sets[0] if sets else None
+    asked = title.casefold().strip(' "')
+    words = asked.split()
+    return next((s for s in sets if s["title"].casefold() == asked), None) or next(
+        (s for s in sets if words and all(w in s["title"].casefold() for w in words)), None
+    )
+
+
 def from_game(puzzle_ids: list[str], whole: bool) -> dict:
     """The set of the puzzles made from one move, or from a whole game: the same one each time it is asked for."""
     puzzles = list(queries.get_puzzles(puzzle_ids).values())

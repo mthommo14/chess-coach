@@ -110,3 +110,10 @@ def test_a_trick_by_name_never_brings_a_position_where_it_must_be_avoided(ready,
         training.pick(1, themes=["mateIn2"], source="mine")
     assert training.pick(1, themes=["defensiveMove"], source="mine") == [safe["puzzle"]]
     assert training.pick(1, themes=["rookEndgame"], source="mine") == [safe["puzzle"]]
+
+
+def test_a_set_is_found_by_name_or_part_of_it(ready):
+    assert training.find_set(None) is None and training.find_set("mates") is None
+    made = training.build(1, themes=["mateIn1"], source="mine", title="Mates in one")
+    assert training.find_set("mates IN one")["id"] == training.find_set("mates")["id"] == made["id"]
+    assert training.find_set(None)["id"] == made["id"] and training.find_set("forks") is None

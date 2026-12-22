@@ -619,7 +619,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. |
 | `tool_start` | `{ "id": "...", "name": "search_my_puzzles", "label": "Searching your games" }` | A tool call began. `label` is short, present tense, and readable. |
 | `tool_end` | `{ "id": "...", "ok": true, "summary": "Found 23 of your puzzles" }` | The matching tool call finished. `summary` is a short result line in plain words, such as "Checked your mistakes", never a row count. A failed call says only that it did not work. |
-| `puzzle_set` | `{ "set": PuzzleSetSummary }` | The coach created a puzzle set. The app shows a card that opens it. |
+| `puzzle_set` | `{ "set": PuzzleSetSummary }` | The coach created a puzzle set, or found one the player asked for. The app shows a card that opens it. |
 | `board` | `BoardEvent` | The coach put something on the Practice board: a position, a line or a move to find. The app shows it on the board and a small snapshot of it at this point in the reply; tapping the snapshot puts it back on the board. |
 | `lesson` | `{ "lesson": LessonSummary }` | The coach created an opening lesson. The app shows a card that opens it. |
 | `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. |
@@ -628,7 +628,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
-A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move` or `explain_move`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set` or `build_training_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move` or `explain_move`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
