@@ -92,7 +92,7 @@ def build(data_dir) -> None:
             "outcome": "W",
             "eco": "C20",
             "opening": "Kings Pawn Opening Wayward Queen Attack",
-            "pgn": "x",
+            "pgn": "1. e4 e5 *",
         }
         for gid in ("1", "2")
     ]

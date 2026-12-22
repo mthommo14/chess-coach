@@ -6,7 +6,7 @@ tools: build_training_set, search_my_puzzles, search_library_puzzles, create_puz
 Reads: a `pattern` from `get_mistakes`, or the themes or opening the player named.
 
 1. One call to `build_training_set` does it: the pattern, the themes or the opening, the exact number asked for, and `source` when they want only their own games (`mine`) or only Lichess (`library`). Otherwise leave the mix.
-   A set holds at most 30. If they asked for more, or fewer were found (`caution`), say how many it really has.
+   A set holds at most 50. If they asked for more, or fewer were found (`caution`), say how many it really has.
 2. Choose by hand (`search_my_puzzles`, `search_library_puzzles`, `create_puzzle_set`) only for something that call cannot express. Then put easier ones first, never two from one game in a row, and prefer `min_popularity` 80.
    Lichess ratings run higher than Chess.com's: start around 1200 to 1500, and add 200 to 300 for harder.
    Own puzzles have no rating. More `solution_moves` is harder, and so are fewer `safe_moves`: `order` `fewest_safe_moves` gives the hardest first.

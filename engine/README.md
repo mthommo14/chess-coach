@@ -245,7 +245,9 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 
 - Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), and the three board tools described under "The shared board".
   For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
-- The system prompt is `src/chess_coach/coach/system_prompt.md`, including the rules (never invent a position, move or evaluation; every puzzle from a tool; every chess claim from engine data; mix own and library puzzles; honest about small samples; short phone-friendly replies; no em dashes), how to use the shared board (prefer showing to describing, keep the text short when the board explains, never put a position or move on the board that did not come from a tool, his games, a puzzle or his board) and the schema for `query_data`.
+- What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
+  The system prompt holds who the coach is, the rules that always hold and which tool each question starts with.
+  How to do one job (review a game, build puzzles, teach an opening) comes with the first result of that job's tools, once in a conversation.
 - Isolation: no built-in tools (`tools=[]`), no user, project or local settings, `CLAUDE.md` files or plugins (`setting_sources=[]` plus `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`), no skills (`skills=[]`), no other MCP servers or claude.ai connectors (`strict_mcp_config=True`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`), no auto memory (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`), `permission_mode="dontAsk"` so anything not pre-approved is denied, and a dedicated empty working directory, `<data>/coach_workdir/`.
   Claude Code still lists its bundled skill names and built-in plugins in the session metadata, but without the Skill or Agent tools the coach cannot use them.
 - Sessions: a conversation's first turn creates an Agent SDK session whose id is the `session_id` the app sees; later turns resume it.
@@ -328,10 +330,18 @@ Three need the app's board, so they are left out and others take their place:
 |---|---|
 | `show_position`, `show_line` | `show_board`: the position drawn in text, with a link that opens it on Lichess |
 | `set_find_move`, and playing a set on the board | `next_puzzle` and `answer_puzzle`: one puzzle at a time, graded by the backend |
-| The system prompt | `start_session`: how to coach this player, what was agreed before, and how fresh the data is |
+| The system prompt | `start_session`: the same rules, what was agreed before, and how fresh the data is |
 
 It also offers three prompts (`coach`, `review-last-game` and `weekly-check`) and the chess notes as resources.
 `remember`, `get_memory` and `update_memory` keep goals, sessions and things to check next time in `state.sqlite`, so the app and every connected Claude share them.
+
+The server follows the same playbook as the app, so a question about last night's game does not load the notes on opening lessons.
+
+## Evals
+
+`uv run python -m evals.run` asks the coach what a player would ask and checks the answers by code, over MCP or through the app's chat.
+It uses a made-up player whose data is known, and never the real one.
+[evals/README.md](evals/README.md) says what is checked and how to use a failure.
 
 ## Chess notes
 

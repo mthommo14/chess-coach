@@ -186,7 +186,7 @@ def _text(m: _Move, book: str | None, brilliant: bool) -> tuple[str, str | None]
     won = _won(m, mine, their)
     if won:
         return won, None
-    does = _does(board, m.move) if row["cls"] in ("Best", "Excellent") else None
+    does = what_it_does(board, m.move) if row["cls"] in ("Best", "Excellent") else None
     if prev is not None and prev["loss"] >= 0.10 and row["cls"] == "Best":
         answer = f"The right answer to {their} {prev['cls'].lower()}"
         return (f"{answer}: it {does}." if does else f"{answer}."), None
@@ -202,7 +202,7 @@ def _text(m: _Move, book: str | None, brilliant: bool) -> tuple[str, str | None]
     if events.phase(row["move_no"], row["non_pawn"]) == "opening" and _develops(board, m.move):
         return f"Develops the {PIECES[board.piece_type_at(m.move.from_square)]}.", None
     if row["cls"] == "Good":
-        return "A sound move, though there was a slightly better one.", None
+        return f"Fine, though Stockfish prefers {words.numbered(board.fen(), [row['best_uci']])}.", None
     if win >= 60:
         return f"{who} {keeps} the advantage.", None
     if win >= 40:
@@ -211,7 +211,7 @@ def _text(m: _Move, book: str | None, brilliant: bool) -> tuple[str, str | None]
     return ("The best there is in a difficult position." if best else "Holds on in a difficult position."), None
 
 
-def _does(board: chess.Board, move: chess.Move) -> str | None:
+def what_it_does(board: chess.Board, move: chess.Move) -> str | None:
     """What a move does that anyone can see on the board: a threat it makes, or a piece it brings to safety."""
     if exchange.threatens_mate(board, move):
         return "threatens mate"
@@ -314,7 +314,7 @@ def _bad(m: _Move) -> str:
         return f"{whose} {attacked} was under attack. {change}"
     if m.reply and (threat := _new_threat(m)):
         return f"{threat} {change}"
-    if (idea := _does(board, best)) and not idea.startswith("moves"):
+    if (idea := what_it_does(board, best)) and not idea.startswith("moves"):
         verb, rest = idea.split(" ", 1)
         return f"There was a move that {PAST[verb]} {rest}. {change}"
     traits = events.move_traits(board, best)
@@ -338,14 +338,14 @@ def _lets(m: _Move, their: str, verb: str) -> str:
 def _new_threat(m: _Move) -> str | None:
     """The reply the move allows, when the reply attacks something and would not have done so without the move."""
     reply = chess.Move.from_uci(m.reply[0])
-    does = _does(m.after, reply)
+    does = what_it_does(m.after, reply)
     if does is None or not does.startswith(("attacks", "threatens")) or m.board.is_check():
         return None
     without = m.board.copy(stack=False)
     without.turn = not m.me
     without.ep_square = None
     name = words.numbered(m.after.fen(), m.reply[:1])
-    allowed = reply not in without.legal_moves or _does(without, reply) != does
+    allowed = reply not in without.legal_moves or what_it_does(without, reply) != does
     return f"{'Allows' if allowed else 'Does nothing about'} {name}, which {does}."
 
 

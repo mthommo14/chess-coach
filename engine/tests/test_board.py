@@ -6,8 +6,8 @@ The find-the-move answers and the line labels come from the real Stockfish, as t
 import chess
 import pytest
 
-from chess_coach import state
-from chess_coach.coach import board, engine
+from chess_coach import knowledge, state
+from chess_coach.coach import board, engine, tools
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -191,7 +191,7 @@ def test_a_position_must_come_from_somewhere_he_or_a_tool_gave(built):
         ({"puzzle_id": "mine:1:7:missed_chance", "game_id": "1", "ply": 1, "caption": "x"}, "exactly one way"),
         ({"puzzle_id": "lichess:nope", "caption": "x"}, "no puzzle"),
         ({"game_id": "1", "caption": "x"}, "give ply"),
-        ({"game_id": "1", "ply": 9, "caption": "x"}, "no analysed move"),
+        ({"game_id": "1", "ply": 9, "caption": "x"}, "ends after|no game"),
         ({"puzzle_id": "mine:1:7:missed_chance"}, "caption"),
         ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x" * 121}, "121 characters"),
         ({"puzzle_id": "mine:1:7:missed_chance", "caption": "x", "moves": ["Ke3"]}, "not legal"),
@@ -205,6 +205,22 @@ def test_a_position_must_come_from_somewhere_he_or_a_tool_gave(built):
 def test_show_position_refuses_what_it_cannot_check(built, args, match):
     with pytest.raises(board.Refused, match=match):
         board.show_position(args, "s1")
+
+
+def test_a_game_waiting_for_its_analysis_has_positions_too(built):
+    """The coach talks about a new game from its first look, before the full analysis is stored."""
+    seen = board.show_position({"game_id": "2", "ply": 2, "caption": "After 1.e4."}, "s1")["board"]
+    assert seen["fen"] == world.AFTER_E4 and seen["orientation"] == "white"
+
+
+def test_a_position_from_a_note_can_go_on_the_board(built):
+    note = next(n for n in knowledge.notes().values() if n.positions)
+    fen = note.positions[0][0]
+    args = {"fen": fen, "caption": "From the note."}
+    with pytest.raises(board.Refused):
+        board.show_position(args, "s1")
+    tools.read_knowledge({"id": note.id}, "s1")
+    assert board.show_position(args, "s1")["board"]["fen"] == fen
 
 
 def test_show_line_checks_every_move_and_labels_it(built):

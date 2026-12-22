@@ -159,6 +159,6 @@ def test_apply_text_shares_a_note_between_lines_and_refuses_bad_ones(book, data_
     assert all(line["moves"][4]["note"] == note["note"] for line in lesson["lines"])
     assert lesson["lines"][0]["name"] == "The main line"
     assert found["lines"][0]["moves"][4]["note"] is None
-    for bad in ({"line_id": "l9"}, {"ply": 99}, {"note": "One. Two. Three."}, {"note": "x" * 200}):
+    for bad in ({"line_id": "l9"}, {"ply": 99}, {"note": "One. Two. Three. Four."}, {"note": "x" * 200}):
         with pytest.raises(lessons.LessonError):
             lessons.apply_text(found, "Vienna Gambit", "White attacks early.", [note | bad], {})

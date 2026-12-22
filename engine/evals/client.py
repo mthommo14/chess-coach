@@ -1,0 +1,155 @@
+"""Puts a question to the coach the way a player would, and writes down everything that happened.
+
+Two ways in, the same as in real use: `mcp` starts the real `chess-coach mcp` process and connects Claude Code to it;
+`app` uses the app's own chat settings and prompt. The model runs on this machine's Claude login, never on an API key.
+"""
+
+import json
+import os
+import sys
+import time
+import uuid
+from dataclasses import dataclass, field
+
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    ClaudeSDKClient,
+    ResultMessage,
+    SystemMessage,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+)
+
+from chess_coach.config import ENGINE_ROOT
+
+PLAN_SOURCES = ("none", None)  # what the CLI reports as its key source when it runs on the Claude login
+KEPT_ENV = ("CHESS_COACH_DATA_DIR", "CHESS_COACH_USERNAME", "CHESS_COACH_PLAYER_NAME", "CHESS_COACH_OFFLINE")
+
+
+class Billed(RuntimeError):
+    """The model would run on something other than the Claude login."""
+
+
+@dataclass
+class Call:
+    name: str
+    args: dict
+    turn: int
+    result: dict = field(default_factory=dict)
+    failed: bool = False
+    text: str = ""
+
+    @property
+    def facts(self) -> str:
+        """What the tool said about chess and the player, without the coaching notes and their made-up examples."""
+        if not self.result:
+            return self.text
+        return json.dumps({k: v for k, v in self.result.items() if k not in ("how_to", "how_to_coach")})
+
+
+@dataclass
+class Turn:
+    asked: str
+    sent: str = ""  # the same with the board the app describes before it
+    said: str = ""  # everything the player reads in this turn
+    last: str = ""  # the text after the last tool call: the answer itself
+    seconds: float = 0.0
+
+
+@dataclass
+class Talk:
+    turns: list[Turn] = field(default_factory=list)
+    calls: list[Call] = field(default_factory=list)
+    model: str = ""
+    usage: dict = field(default_factory=dict)
+
+    @property
+    def reply(self) -> str:
+        return self.turns[-1].said
+
+    def named(self, *names: str) -> list[Call]:
+        return [c for c in self.calls if c.name in names]
+
+
+def _options(door: str, model: str, effort: str | None, session: str) -> ClaudeAgentOptions:
+    from chess_coach.coach import chat, tools
+
+    kept = {k: os.environ[k] for k in KEPT_ENV if k in os.environ}
+    if door == "app":
+        out = chat.options(session, False, tools.build_server(session))
+        out.model = model
+    else:
+        out = ClaudeAgentOptions(
+            model=model, tools=[], permission_mode="dontAsk", setting_sources=[], strict_mcp_config=True,
+            system_prompt={"type": "preset", "preset": "claude_code"}, cwd=str(chat.workdir()), max_turns=40,
+            allowed_tools=["mcp__chess-coach"],
+            mcp_servers={"chess-coach": {
+                "command": sys.executable, "args": ["-m", "chess_coach.cli", "mcp"],
+                "env": kept | {"PYTHONPATH": str(ENGINE_ROOT / "src")},
+            }},
+            env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+                 "ENABLE_CLAUDEAI_MCP_SERVERS": "false"},
+        )  # fmt: skip
+    if effort:
+        out.effort = effort
+    return out
+
+
+def _result_text(block: ToolResultBlock) -> str:
+    if isinstance(block.content, str):
+        return block.content
+    return "\n".join(part.get("text", "") for part in block.content or [])
+
+
+def _with_board(asked: str, shown: dict | None, session: str) -> str:
+    """What the app sends: the board as the backend describes it to the coach, then the player's words."""
+    from chess_coach.coach import board, chat
+
+    return chat._prompt(asked, board.parse_state(shown), session) if shown else asked
+
+
+async def talk(turns: list, door: str, model: str, effort: str | None = None, shown: dict | None = None) -> Talk:
+    """One conversation. A turn is the player's words, or a function of the talk so far that returns them.
+    `shown` is the board on the player's screen, for the app."""
+    out = Talk(model=model)
+    session = str(uuid.uuid4())
+    async with ClaudeSDKClient(options=_options(door, model, effort, session)) as client:
+        for turn in turns:
+            asked = turn(out) if callable(turn) else turn
+            now = Turn(asked, _with_board(asked, shown, session))
+            out.turns.append(now)
+            waiting: dict[str, Call] = {}
+            started = time.monotonic()
+            await client.query(now.sent)
+            async for msg in client.receive_response():
+                if isinstance(msg, SystemMessage) and msg.subtype == "init":
+                    if msg.data.get("apiKeySource") not in PLAN_SOURCES:
+                        raise Billed("The model would not run on the Claude login. Stopped before it answered.")
+                elif isinstance(msg, AssistantMessage):
+                    for block in msg.content:
+                        if isinstance(block, TextBlock):
+                            now.said += ("\n\n" if now.said else "") + block.text
+                            now.last += ("\n\n" if now.last else "") + block.text
+                        elif isinstance(block, ToolUseBlock):
+                            call = Call(block.name.rsplit("__", 1)[-1], dict(block.input), len(out.turns))
+                            waiting[block.id] = call
+                            out.calls.append(call)
+                            now.last = ""
+                elif isinstance(msg, UserMessage) and isinstance(msg.content, list):
+                    for block in msg.content:
+                        if isinstance(block, ToolResultBlock) and block.tool_use_id in waiting:
+                            call = waiting.pop(block.tool_use_id)
+                            call.text, call.failed = _result_text(block), bool(block.is_error)
+                            try:
+                                call.result = json.loads(call.text)
+                            except ValueError:
+                                call.result = {}
+                elif isinstance(msg, ResultMessage):
+                    for k, v in (msg.usage or {}).items():
+                        if isinstance(v, int):
+                            out.usage[k] = out.usage.get(k, 0) + v
+            now.seconds = round(time.monotonic() - started, 1)
+    return out

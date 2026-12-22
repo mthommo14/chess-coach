@@ -22,6 +22,7 @@ from claude_agent_sdk import ToolAnnotations, create_sdk_mcp_server, tool
 
 from chess_coach import (
     classify,
+    commentary,
     db,
     jobs,
     knowledge,
@@ -40,7 +41,7 @@ from chess_coach.stockfish import MATE_CP, win_pct
 log = logging.getLogger("chess_coach.tools")
 
 SERVER = "coach"
-MAX_SET = 30
+MAX_SET = training.MAX_SET
 MAX_LIMIT = 50
 
 LABELS = {
@@ -235,10 +236,14 @@ def find_openings(args: dict) -> dict:
 
 def _line_text(line: dict) -> dict:
     moves = []
+    pos = chess.Board()
     for i, m in enumerate(line["moves"]):
+        move = chess.Move.from_uci(m["uci"])
+        does = commentary.what_it_does(pos, move)
+        pos.push(move)
         seen = f"{round(m['popularity'] * m['games'])} of {m['games']} of your games" if m["games"] else "no games"
         moves.append(f"ply {i + 1}: {openings.move_number(i, m['san'])} ({m['by']}, {m['source']}, {seen}, "
-                     f"win {m['win']:.0f})")  # fmt: skip
+                     f"win {m['win']:.0f})" + (f" {does}" if does else ""))  # fmt: skip
     return {"id": line["id"], "name": line["name"], "moves": moves}
 
 
@@ -461,7 +466,12 @@ def _job_text(job: dict) -> dict:
         }
     if result:
         out["result"] = result
-    if job["status"] in ("queued", "running"):
+    if job["status"] in ("queued", "running") and quick:
+        out["next"] = (
+            "Answer the player now, from the first look, and say it is one. Do not wait for the full analysis: "
+            "`review_game` has it in a few minutes, for when they ask more."
+        )
+    elif job["status"] in ("queued", "running"):
         out["next"] = (
             "Still running. If the player is waiting for this, call job_status again with its job_id and wait true. "
             "Otherwise carry on, and check when they ask."
@@ -545,11 +555,15 @@ def search_knowledge(args: dict) -> dict:
     return out | {"summary": f"Found {len(found)} notes" if found else "No note on that"}
 
 
-def read_knowledge(args: dict) -> dict:
+def read_knowledge(args: dict, session_id: str | None) -> dict:
     note = knowledge.notes().get(args["id"])
     if note is None:
         raise ToolError(f"There is no note {args['id']}. Use an id from search_knowledge.")
+    # So that the coach can put them on the board.
+    board.remember(session_id, [chess.Board(fen) for fen, _, _ in note.positions])
     return {"id": note.id, "title": note.title, "text": note.body, "train_themes": list(note.themes),
+            # An opening's own record comes with `find_openings`.
+            "in_your_games": review.examples(note.themes, note.patterns) if note.topic != "openings" else None,
             "summary": f"Read the note on {note.title.lower()}"}  # fmt: skip
 
 
@@ -1098,7 +1112,7 @@ SPECS: list[Spec] = [
         "Read one teaching note by its id.",
         {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
         annotations=READ_ONLY,
-        run=lambda args, _: read_knowledge(args),
+        run=read_knowledge,
     ),
     Spec(
         "get_memory",

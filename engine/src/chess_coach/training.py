@@ -13,10 +13,13 @@ from chess_coach import queries, state, validate
 from chess_coach.classify import DRILLS, PATTERNS
 from chess_coach.words import numbered
 
-MAX_SET = 30
+MAX_SET = 50
 RATING_BELOW, RATING_ABOVE = 50, 350  # Lichess puzzle ratings run higher than Chess.com rapid ratings
 DEFAULT_RATING = 1100
 MIN_POPULARITY = 80
+# Themes that say where a position comes from or what it asks for. The rest name a trick, and a safe-move puzzle carries
+# the trick to avoid: "mate in 2" must not turn into a position where the player is about to be mated.
+SITUATIONS = {"opening", "middlegame", "endgame", "defensiveMove", "quietMove", "equality", "advantage", "crushing"}
 
 
 class TrainingError(ValueError):
@@ -43,6 +46,8 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
         seen: set[str] = set()
         for found in queries.search_my_puzzles(themes=themes, opening=opening, pattern=pattern, limit=100):
             p = found["puzzle"]
+            if p["kind"] == "safe_move" and any(not _situation(t) for t in themes or ()):
+                continue
             if p["game"]["id"] + str(p["game"]["move_no"]) not in seen and validate.is_valid(p):
                 seen.add(p["game"]["id"] + str(p["game"]["move_no"]))  # one puzzle per mistake
                 own.append(p)
@@ -78,6 +83,10 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
     for i in range(max(len(own), len(library))):
         out += own[i : i + 1] + library[i : i + 1]
     return out
+
+
+def _situation(theme: str) -> bool:
+    return theme in SITUATIONS or theme.endswith("Endgame")
 
 
 def _spread(puzzles: list[dict]) -> list[dict]:

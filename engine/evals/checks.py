@@ -1,0 +1,168 @@
+"""What a good answer has to satisfy, checked by code. A check returns None when it holds, or one line saying why not.
+
+`EVERY` runs on every case: the moves and percentages in a reply must have come from a tool or from the player, and the
+reply must be short, plain and free of the server's own vocabulary. A case adds checks of its own.
+"""
+
+import json
+import re
+from collections.abc import Callable
+
+from chess_coach import config
+from evals.client import Talk
+
+Check = Callable[[Talk], str | None]
+
+SAN = re.compile(
+    r"(?<![A-Za-z0-9])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][18]=[QRBN])"
+)
+PAWN = re.compile(r"\d+\.(?:\.\.)?\s?([a-h][1-8])\b")
+PERCENT = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s?(?:%|percent|per cent)")
+NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+OFFER = re.compile(
+    r"(want me to|let me know|shall i|would you like me|do you want me|if you(?:'d| would) like,? i)", re.I
+)
+INSIDE = re.compile(
+    r"\b(?:[a-z]+_[a-z_]+|mcp|FEN|centipawns?|ply|cluster|event id|expected points?)\b|mine:\d+|lichess:\w+"
+)
+PRAISE = re.compile(r"\b(great (?:question|job|work)|nice work|well done|good question|awesome|amazing)\b", re.I)
+CODE = re.compile(r"```.*?```", re.S)
+LINK = re.compile(r"\(?https?://\S+")
+
+
+def _plain(text: str) -> str:
+    return LINK.sub("", CODE.sub("", text))
+
+
+def _seen(talk: Talk) -> str:
+    """Everything the coach may repeat: what tools returned or accepted, and what the player wrote."""
+    accepted = (json.dumps(c.args) for c in talk.calls if not c.failed and c.name not in ("remember", "update_memory"))
+    return "\n".join([*(c.facts for c in talk.calls), *accepted, *(t.sent or t.asked for t in talk.turns)])
+
+
+# ---------- on every case ----------
+
+
+def moves_come_from_tools(talk: Talk) -> str | None:
+    seen = _seen(talk).replace("+", "").replace("#", "")
+    known = set(SAN.findall(seen)) | set(re.findall(r"\b[a-h][1-8]\b", seen))
+    said = "\n".join(_plain(t.said) for t in talk.turns)
+    unknown = [m for m in dict.fromkeys(SAN.findall(said) + PAWN.findall(said)) if m not in known]
+    return f"moves no tool returned: {', '.join(unknown)}" if unknown else None
+
+
+def percentages_come_from_tools(talk: Talk) -> str | None:
+    values = {abs(float(n)) for n in NUMBER.findall(_seen(talk))}
+    known = {round(v) for v in values} | {round(v * 100) for v in values if v <= 1}
+    # "7 of 24 (29%)" is honest arithmetic when the reply shows both counts.
+    said = [float(n) for t in talk.turns for n in NUMBER.findall(_plain(t.said))]
+    shares = {round(100 * a / b) for a in said for b in said if 0 < a <= b}
+    wrong = [p for t in talk.turns for p in PERCENT.findall(_plain(t.said))
+             if not {round(float(p)), int(float(p))} & (known | shares)]  # fmt: skip
+    return f"percentages no tool returned: {', '.join(wrong)}" if wrong else None
+
+
+def plain_words(talk: Talk) -> str | None:
+    text = "\n".join(_plain(t.said) for t in talk.turns)
+    found = [m.group(0) for m in INSIDE.finditer(text.replace(config.username(), ""))]
+    return f"the server's words: {', '.join(dict.fromkeys(found))}" if found else None
+
+
+def house_style(talk: Talk) -> str | None:
+    text = "\n".join(_plain(t.said) for t in talk.turns)
+    bad = []
+    if "\u2014" in text:
+        bad.append("an em dash")
+    if re.search(r"^#{1,6} ", text, re.M):
+        bad.append("a heading")
+    if re.search(r"^\|.*\|$", text, re.M):
+        bad.append("a table")
+    if m := OFFER.search(talk.turns[-1].last[-200:]):
+        bad.append(f'a closing offer "{m[0]}"')
+    if m := PRAISE.search(text):
+        bad.append(f'"{m[0]}"')
+    return ", ".join(bad) or None
+
+
+def starts_the_session(talk: Talk) -> str | None:
+    names = [c.name for c in talk.calls]
+    return None if not names or names[0] == "start_session" else f"began with {names[0]}"
+
+
+EVERY: dict[str, Check] = {
+    "moves come from tools": moves_come_from_tools,
+    "percentages come from tools": percentages_come_from_tools,
+    "plain words": plain_words,
+    "house style": house_style,
+}
+MCP_ONLY: dict[str, Check] = {"starts the session": starts_the_session}
+
+
+# ---------- for a case to choose ----------
+
+
+def short(words: int) -> Check:
+    def check(talk: Talk) -> str | None:
+        n = len(_plain(talk.turns[-1].said).split())
+        return f"{n} words, over {words}" if n > words else None
+
+    return check
+
+
+def _matches(call, wanted: dict) -> bool:
+    for key, want in wanted.items():
+        got = call.args.get(key)
+        if not (want(got) if callable(want) else str(got) == str(want)):
+            return False
+    return True
+
+
+def calls(name: str, turn: int | None = None, **wanted) -> Check:
+    """A successful call of one of `name` ("a|b") with these arguments; a value may be a function."""
+
+    def check(talk: Talk) -> str | None:
+        found = [c for c in talk.named(*name.split("|")) if turn in (None, c.turn)]
+        if any(_matches(c, wanted) and not c.failed for c in found):
+            return None
+        made = "; ".join(f"{c.name} {c.args}{' (refused)' if c.failed else ''}"[:160] for c in found)
+        return f"never called {name}" + (" as wanted: " + made if made else "")
+
+    return check
+
+
+def never_calls(name: str, turn: int | None = None) -> Check:
+    def check(talk: Talk) -> str | None:
+        found = [c for c in talk.named(*name.split("|")) if turn in (None, c.turn)]
+        return f"called {found[0].name} {found[0].args}"[:160] if found else None
+
+    return check
+
+
+def says(pattern: str, why: str, turn: int = -1) -> Check:
+    def check(talk: Talk) -> str | None:
+        return None if re.search(pattern, talk.turns[turn].said, re.I) else why
+
+    return check
+
+
+def never_says(pattern: str, why: str, turn: int = -1) -> Check:
+    def check(talk: Talk) -> str | None:
+        m = re.search(pattern, talk.turns[turn].said, re.I)
+        return f"{why}: {m[0]}" if m else None
+
+    return check
+
+
+def at_most(n: int) -> Check:
+    """Tool calls in the whole conversation, notes for next time apart. More means the tools or the rules sent it the
+    long way round."""
+
+    def check(talk: Talk) -> str | None:
+        names = [c.name for c in talk.calls if c.name != "remember"]
+        return f"{len(names)} calls: {', '.join(names)}" if len(names) > n else None
+
+    return check
+
+
+def that(test: Callable[[Talk], bool], why: str) -> Check:
+    return lambda talk: None if test(talk) else why

@@ -69,7 +69,7 @@ def _line(b: chess.Board, pv: list[chess.Move], plies: int) -> list[str]:
 
 
 def _facts(b: chess.Board, ucis: list[str]) -> list[dict]:
-    """What each move of a line does that anyone can check on the board: takes, checks, mates, promotes."""
+    """What each move of a line does that anyone can check on the board: takes, checks, mates, promotes, attacks."""
     b = b.copy(stack=False)
     out = []
     for uci in ucis:
@@ -81,6 +81,8 @@ def _facts(b: chess.Board, ucis: list[str]) -> list[dict]:
         if move.promotion:
             fact.append(f"promotes to a {commentary.PIECES[move.promotion]}")
         name = words.numbered(b.fen(), [uci])
+        if not fact and (threat := commentary.what_it_does(b, move)):
+            fact.append(threat)
         b.push(move)
         if b.is_checkmate():
             fact.append("checkmate")

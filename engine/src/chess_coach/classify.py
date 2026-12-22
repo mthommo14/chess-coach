@@ -80,7 +80,7 @@ STORIES: dict[str, str] = {
     "outplayed": "Slipped away over several moves",
     "comeback": "Came back from a losing position",
     "won_on_time": "Won on time without a winning position",
-    "controlled_win": "Never in trouble",
+    "controlled_win": "Level or better all game",
     "hard_fought_win": "Won after a real fight",
     "drew_from_winning": "Winning, then only drew",
     "saved_draw": "Saved a losing position",

@@ -160,3 +160,14 @@ def test_a_game_says_how_many_moves_are_done(monkeypatch):
     monkeypatch.setattr(analyse, "evaluate", lambda engine, board, depth, game_id: (games.EVALS[board.ply()], None, []))
     analyse.analyse_game(None, g, 18, lambda done, total: told.append((done, total)))
     assert told == [(n, 14) for n in range(1, 15)]
+
+
+def test_a_first_look_is_answered_at_once():
+    """Waiting for the full analysis kept a player waiting four minutes for one reply."""
+    from chess_coach.coach import tools
+
+    job = {"id": "j", "kind": "game", "status": "running", "step": "Analysing it in full", "error": None, "total": 0,
+           "done": 0, "result": {"game_id": "1", "quick_review": {"moves": [], "opponent": "opp1"}}}  # fmt: skip
+    text = tools._job_text(job)
+    assert text["result"]["first_look"]["opponent"] == "opp1"
+    assert "now" in text["next"] and "wait true" not in text["next"]

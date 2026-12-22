@@ -1,6 +1,6 @@
 import pytest
 
-from chess_coach import state, training
+from chess_coach import queries, state, training
 
 MISSED = "mine:1:7:missed_chance"
 
@@ -99,3 +99,14 @@ def test_puzzles_from_one_game_do_not_come_in_a_row():
 def test_two_sets_on_the_same_thing_have_different_names(ready):
     names = [training.build(count=1, themes=["mateIn1"], source="mine")["title"] for _ in range(3)]
     assert names == ["Mate in 1", "Mate in 1 (2)", "Mate in 1 (3)"]
+
+
+def test_a_trick_by_name_never_brings_a_position_where_it_must_be_avoided(ready, monkeypatch):
+    """A set of mates in two began with the player's own position in which they were about to be mated in two."""
+    own = queries.search_my_puzzles(limit=100)
+    safe = next(found for found in own if found["puzzle"]["kind"] == "safe_move")
+    monkeypatch.setattr(training.queries, "search_my_puzzles", lambda **_: [safe])
+    with pytest.raises(training.TrainingError):
+        training.pick(1, themes=["mateIn2"], source="mine")
+    assert training.pick(1, themes=["defensiveMove"], source="mine") == [safe["puzzle"]]
+    assert training.pick(1, themes=["rookEndgame"], source="mine") == [safe["puzzle"]]

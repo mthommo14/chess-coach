@@ -43,6 +43,7 @@ MAX_LEAVES = 3
 MAX_TITLE = 60
 MAX_INTRO = 900
 MAX_NOTE = 160
+MAX_SENTENCES = 3  # in a note; the coach is asked for two
 MAX_LINE_NAME = 60
 
 # The library puzzles of a lesson's set, rated for a player of about 1130 on Chess.com (Lichess runs higher).
@@ -618,6 +619,7 @@ def apply_text(found: dict, title: str, intro: str, notes: list[dict], names: di
             raise LessonError(f"A line name is at most {MAX_LINE_NAME} characters.")
         by_id[line_id]["name"] = name
     problems_found = []
+    too_long = []
     for n in notes or []:
         line = by_id.get(str(n.get("line_id")))
         ply = n.get("ply")
@@ -628,8 +630,8 @@ def apply_text(found: dict, title: str, intro: str, notes: list[dict], names: di
             raise LessonError(f"Line {line['id']} has plies 1 to {len(line['moves'])}; ply {ply} is not one of them.")
         if not text or len(text) > MAX_NOTE:
             raise LessonError(f"A note is one or two short sentences, at most {MAX_NOTE} characters.")
-        if sentences(text) > 2:
-            raise LessonError(f"The note on {line['id']} ply {ply} has more than two sentences.")
+        if sentences(text) > MAX_SENTENCES:
+            too_long.append(f"{line['id']} ply {ply}")
         prefix = [m["uci"] for m in line["moves"][:ply]]
         for other in lines:  # a move shared by several lines carries the same note in each
             if [m["uci"] for m in other["moves"][:ply]] == prefix:
@@ -641,6 +643,9 @@ def apply_text(found: dict, title: str, intro: str, notes: list[dict], names: di
         bad = unknown_mentions(text, lines)
         if bad:
             problems_found.append(f"the {where} names {', '.join(bad)}")
+    if too_long:
+        long = f"These notes have more than {MAX_SENTENCES} sentences: {', '.join(too_long)}."
+        raise LessonError(long + (f" Also, {'; '.join(problems_found)}, not in the draft." if problems_found else ""))
     if problems_found:
         raise LessonError("Every move you name must be in the draft's lines, with its move number if you give one: "
                           + "; ".join(dict.fromkeys(problems_found)) + ".")  # fmt: skip

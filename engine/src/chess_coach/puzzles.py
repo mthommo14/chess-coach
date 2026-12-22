@@ -422,7 +422,7 @@ def _purpose(fen: str, line: list[str], lead: Lead) -> str | None:
     won = _gain(fen, line, board.turn, lead)
     if won and won != "material":
         return f"wins {won}"
-    if (does := commentary._does(board, best)) is not None:
+    if (does := commentary.what_it_does(board, best)) is not None:
         return does
     if board.is_capture(best):
         taken = board.piece_type_at(best.to_square) or chess.PAWN  # None: taken in passing

@@ -21,7 +21,7 @@ import chess
 import chess.engine
 
 from chess_coach import db, queries, state
-from chess_coach.analyse import classify
+from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine
 from chess_coach.puzzles import (
     MAX_SAFE_SHARE,
@@ -466,8 +466,20 @@ def game_position(game_id: str, ply) -> tuple[chess.Board, str]:
         board.push_uci(by_ply[ply - 1][2])
         color = by_ply[ply - 1][3]
     else:
-        raise Refused(f"Game {game_id} has no analysed move at ply {ply}.")
+        return _unanalysed_position(game_id, ply)
     return board, "black" if color in ("b", "black") else "white"
+
+
+def _unanalysed_position(game_id: str, ply: int) -> tuple[chess.Board, str]:
+    """From the game as it was played, for a game whose analysis is not stored yet."""
+    with db.connect() as con:
+        row = con.execute("SELECT pgn, my_color FROM games WHERE game_id = ?", [game_id]).fetchone()
+    if row is None:
+        raise Refused(f"There is no game {game_id} among the player's games.")
+    nodes, boards = read_positions({"pgn": row[0]})
+    if ply > len(boards):
+        raise Refused(f"Game {game_id} ends after ply {len(nodes)}.")
+    return boards[ply - 1], "black" if row[1] in ("b", "black") else "white"
 
 
 def _squares(values, what: str) -> list[str]:

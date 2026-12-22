@@ -72,8 +72,8 @@ def find_game(game_id: str) -> dict:
         found = queries.fetch_dicts(con.execute(f"{_LIST_SQL} AND g.game_id = ?", [game_id]))
     if not found:
         raise UnknownGameError(
-            f"Game {game_id} is not among the player's downloaded games. Only the player's own standard games on "
-            "Chess.com can be reviewed; fetch the newest games first if it was just played."
+            f"Game {game_id} is not one of the player's games. Only the player's own standard games on "
+            "Chess.com can be reviewed; unless they say they have just played it, tell them so and look no further."
         )
     return found[0]
 
@@ -173,6 +173,30 @@ def mistakes(days: int | None = None, time_class: str = "rapid") -> dict:
     return classify.recurring(rows, n) | {
         "stories": [{"story": s, "title": classify.STORIES[s], "games": c} for s, c in stories],
         "time_class": time_class, "days": days,
+    }  # fmt: skip
+
+
+def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2) -> dict:
+    """The player's costliest mistakes on what a note teaches: by its themes, or by its patterns when it names none."""
+    named = [t for t in themes if t not in ("opening", "endgame", "advantage")]
+    fits = "list_has_any(list_concat(e.missed_themes, e.allowed_themes), $names)" if named else "m.pattern IN $names"
+    try:
+        with db.connect() as con:
+            rows = queries.fetch_dicts(con.execute(
+                "SELECT e.game_id, e.ply, e.move_no, e.san, e.best_san, e.win_before, e.win_after, "
+                "g.opp_username FROM events e LEFT JOIN mistakes m USING (event_id) JOIN games g ON g.game_id = e.game_id "
+                f"WHERE {fits} ORDER BY e.loss DESC, e.event_id", {"names": named or list(patterns)},
+            ))  # fmt: skip
+            analysed = con.execute("SELECT count(*) FROM game_reports").fetchone()[0]
+    except db.DatabaseMissingError:
+        return {"count": 0}
+    return {
+        "count": len(rows), "games": len({r["game_id"] for r in rows}), "of_analysed_games": analysed,
+        "costliest": [
+            {"game_id": r["game_id"], "ply": r["ply"], "opponent": r["opp_username"], "you_played":
+             f"{r['move_no']}{'.' if r['ply'] % 2 else '...'}{r['san']}", "better": r["best_san"],
+             "win_chance": f"{r['win_before']:.0f} to {r['win_after']:.0f}"} for r in rows[:limit]
+        ],
     }  # fmt: skip
 
 

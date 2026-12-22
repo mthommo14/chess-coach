@@ -16,6 +16,7 @@ To teach one:
    - The intro is three to five sentences on what the opening is for and the plan, in Markdown without headings. Say honestly how often they have played it, from `your_record`, and where their games leave the lines.
    - Six to ten notes, on the moves to remember and the opponent's moves that change the plan: what the move threatens, prepares or watches for.
      On top of those, the last move of every line gets a note on the plan from there, taken from the draft's own moves.
+     The draft says what a move attacks, saves or threatens. It is enough: write the notes from it without looking up single moves.
    - A note on a move that lines share shows in all of them, so write it once.
    - Every move, number or evaluation comes from the draft, written as the draft numbers it (3.f4, 3...d5) or by its piece move (Nf3, exf4).
    - Use win chances only to say a line is level or one side is clearly better. Never call a move "the main line" or "the most popular" beyond what the draft's counts say.
