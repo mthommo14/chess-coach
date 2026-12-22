@@ -15,7 +15,7 @@ It includes or uses the work below.
 | Chess pieces by Colin M.L. Burnett | BSD (3-clause option) | In `app/assets/pieces/cburnett/`. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | [T3 Code](https://github.com/pingdotgg/t3code) | MIT | The design of the chat and of the desktop's controls was adapted from it. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | [Inter](https://github.com/rsms/inter) by the Inter Project Authors | SIL Open Font License 1.1 | The desktop web app's typeface, a Latin subset in `app/public/fonts/` with its licence. |
-| [Kanit](https://github.com/cadsondemak/kanit) by the Kanit Project Authors | SIL Open Font License 1.1 | The letters of the ChessBrain wordmark, as outlines in `Brand.tsx`. The font file is not in this repository. |
+| [Kanit](https://github.com/cadsondemak/kanit) by the Kanit Project Authors | SIL Open Font License 1.1 | The letters of the ChessBrain wordmark, as outlines in `Brand.tsx`, and the desktop web app's page headlines, in a Latin subset of Kanit Medium in `app/public/fonts/` with its licence. |
 | [Lucide](https://lucide.dev) by Lucide Contributors | ISC, and MIT for the parts from Feather | The desktop web app's icons, copied into `app/src/features/desktop/icons.ts`. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | MIT | A Python dependency. Not in this repository. |
 | [Interpretable Context Methodology](https://github.com/RinDig/Interpretable-Context-Methodology) by Jake Van Clief | MIT | The idea of layered context behind `engine/src/chess_coach/coach/playbook/`. The files themselves were written for this project. |
