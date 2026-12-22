@@ -2072,6 +2072,10 @@
 }
 
 @media (max-width: 1359px) {
+  /* Late in a game the pieces stand closer, so the name stays whole. */
+  .cc .taken:has(> :nth-child(11)) .piece-art {
+    margin-right: -12px;
+  }
   .cc .rail {
     padding-left: 14px;
   }
