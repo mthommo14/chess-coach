@@ -22,7 +22,7 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
 - Never push to `main`, and never add a co-author or an agent's name to a commit message.
   The owner reviews before anything is pushed.
 - Temporary files go in a `.scratch_<name>/` folder at the top of the repository, which git ignores.
-- Leave no server running when you finish: run `scripts\stop.ps1`.
+- Leave no server running when you finish: run `scripts/stop.sh`, or `scripts\stop.ps1` on Windows.
 
 ## The contract
 
@@ -54,6 +54,9 @@ These come from the original analysis the project grew out of and must stay the 
 - `coach.duckdb` is rebuilt whole by the pipeline and swapped in atomically; `state.sqlite` holds puzzle sets, attempts and chat sessions and is never touched by a rebuild.
 - The coach has only its own in-process tools and loads none of this machine's Claude settings, `CLAUDE.md` files, skills or MCP servers.
   Keep it that way.
+- `chess-coach mcp` is the other way in, for any Claude the owner connects.
+  It shares the tools in `coach/tools.py`, never copies them, and never calls a model.
+- What can be computed is computed: labels, patterns, stories and rankings come from fixed rules, and the model only explains them.
 
 ## App conventions
 
@@ -63,6 +66,8 @@ These come from the original analysis the project grew out of and must stay the 
 - Add an app package with `npx expo install <package>`, which picks the version that fits the SDK.
 - Every screen must also work on the web target, because that is how it is tested on this PC.
   Drive it with `puppeteer-core` and the installed Chrome at 390 by 844 and 320 by 568, in light and dark.
+- The desktop workspace in `src/features/desktop/` is web only: plain DOM, one stylesheet, no React Native views of its own.
+  Test it at 960, 1280, 1440 and 1920 wide, in light and dark; `docs/desktop-ux.md` is the design.
 - React Compiler is on.
   A hook that reads an outside store must return what `useSyncExternalStore` gives it, or the compiler memoises a stale value.
 - The look and behaviour of the chat follow T3 Code's mobile app; `app/docs/t3-port-notes.md` maps what was taken from where.
@@ -73,6 +78,6 @@ These come from the original analysis the project grew out of and must stay the 
 - Hosting anywhere but the owner's own machine, sign-in, and other users.
   The setup is for a trusted home network, as the README's security section says.
 - New features or redesigns, and changes to the puzzle thresholds or the clustering, unless a brief asks for them.
-- A native Stockfish binary, an on-device engine, game replay, spaced repetition, and ratings for his own puzzles.
+- A native Stockfish binary, an on-device engine, spaced repetition, and ratings for his own puzzles.
 - Changing Windows Firewall or any other machine setting, and installing global tools.
   If something is missing, report it.

@@ -29,6 +29,8 @@ No code assumes any other location.
   coach.duckdb         analytics database, rebuilt by the pipeline from parquet/
   state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
   lichess/             the Lichess puzzle download and library.duckdb
+  openings/            the Lichess opening book, as downloaded
+  job_logs/            one log per background job
   duckdb_extensions/   DuckDB's sqlite extension, used to read state.sqlite from DuckDB
 ```
 
@@ -77,12 +79,17 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a Perth date. Progress is saved every 10 games. |
 | `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since (default: since the benchmark ended). |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
+| `openings` | Downloads the Lichess opening book into `<data>/openings/` and indexes the opening moves of every game. |
+| `classify` | Names the kind of each mistake and the story of each game by fixed rules (see "Naming mistakes and games"). |
 | `cluster` | Groups the error events into clusters (model and number of clusters chosen by measurement), writes `cluster_id` onto every event, the `clusters`, `cluster_features` and `cluster_selection` tables, and rebuilds `coach.duckdb`. Prints the selection table and the clusters. |
 | `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
 | `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
-| `refresh [--days N \| --since YYYY-MM-DD] [--workers N]` | Runs `collect`, `analyse`, `events`, `cluster`, `puzzles` and `label` in order. |
-| `serve` | Serves the API and the coach on `127.0.0.1:8000` (see below). |
+| `refresh [--days N \| --since YYYY-MM-DD] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. |
+| `serve` | Serves the API, the coach and the built web app on `127.0.0.1:8000` (see below). |
+| `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
+| `knowledge` | Checks the chess notes: their format, and with Stockfish every position in them. |
+| `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes every puzzle set, set item, attempt, chat session and board event from `state.sqlite`, after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -116,6 +123,36 @@ The tagger's length tags (`oneMove`, `short`, `long`, `veryLong`) are dropped fo
 The flat `features` column lists every true yes/no feature by name (for example `phase_endgame`, `best_is_capture`, `missed_fork`, `allowed_mateIn2`); it feeds the clustering, which leaves out the tagger's `equality`, `advantage` and `crushing` tags because they only restate the size of the swing.
 
 The tagger is vendored, unmodified, in `third_party/lichess-puzzler-tagger/` (AGPL-3.0) and called through `src/chess_coach/tagger.py`; see `third_party/README.md`.
+
+## Naming mistakes and games
+
+`chess-coach classify` (`src/chess_coach/classify.py`) turns the stored analysis into names, so no model has to work out what went wrong.
+The same game always gets the same names.
+
+Every error event gets one of eleven patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, missed a strong check, slipped in the opening, slipped in the endgame, or missed the best quiet move.
+Each also gets its circumstances, such as short of time, played at once or while winning.
+
+Every analysed game gets one of twelve stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+
+`get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.
+Below 20 analysed games they say the ranking is a first hint.
+
+The clusters below are a second, unsupervised view.
+They need far more games: with a week of them there are none, and the names above carry the coaching.
+
+### Choosing what to search deeply
+
+A full depth-18 analysis of one game takes minutes on a small machine, so a single game first gets a quick look: a depth-10 scan of every position, then depth 18 where the scan cannot be trusted.
+`experiments/triage.py` compared three ways to choose those moves, on 300 open Lichess games that none of the models had seen.
+
+| Rule | Moves searched again to catch 95% of the mistakes (95% interval) |
+|---|---|
+| Plain threshold on the scan's loss | 24.1% (21.4 to 27.4) |
+| Logistic regression, 17 features | 23.2% (21.3 to 26.3) |
+| Boosted trees, 17 features | 22.5% (20.5 to 25.8) |
+
+The trained models save one or two moves in a hundred, which is inside the noise, so the threshold ships and there is no model to maintain.
+The full analysis follows in the background and replaces the quick look.
 
 ## Error clusters
 
@@ -254,6 +291,47 @@ ANTHROPIC_API_KEY=sk-ant-... uv run chess-coach serve
 
 Claude Code's authentication precedence ranks `ANTHROPIC_API_KEY` above the subscription login, and the Agent SDK runs Claude Code non-interactively, where a present key is always used, so nothing else changes.
 Anthropic does not allow a claude.ai login to power a product offered to others, which is why the login is for local testing only.
+
+### Background jobs
+
+Fetching games and analysing them take minutes, so both run as jobs in a process of their own (`src/chess_coach/jobs.py`).
+The app, the coach and the MCP server start the same jobs and read the same rows in `state.sqlite`; asking twice for the same thing returns the job that is already running.
+Only one job changes the data at a time.
+`job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
+
+### Opening lessons
+
+`draft_opening_lesson` builds three to six lines from the opening book, the player's own games and Stockfish.
+The coach writes only the words, and `create_opening_lesson` refuses a note that names a move outside the lines.
+
+## The MCP server
+
+`uv run chess-coach mcp` serves the coach's tools over stdio to any MCP client (`src/chess_coach/mcp_server.py`).
+The connected Claude does the talking.
+The server never calls a model and opens no port.
+
+```
+claude mcp add --scope user chess-coach -- uv --directory /path/to/chess-coach/engine run chess-coach mcp
+```
+
+The tools are the same functions the app's chat uses, from `src/chess_coach/coach/tools.py`.
+Three need the app's board, so they are left out and others take their place:
+
+| In the app | Over MCP |
+|---|---|
+| `show_position`, `show_line` | `show_board`: the position drawn in text, with a link that opens it on Lichess |
+| `set_find_move`, and playing a set on the board | `next_puzzle` and `answer_puzzle`: one puzzle at a time, graded by the backend |
+| The system prompt | `start_session`: how to coach this player, what was agreed before, and how fresh the data is |
+
+It also offers a `coach` prompt and the chess notes as resources.
+`remember`, `get_memory` and `update_memory` keep goals, sessions and things to check next time in `state.sqlite`, so the app and every connected Claude share them.
+
+## Chess notes
+
+`src/chess_coach/knowledge/` holds short original notes, one idea each, in Markdown.
+Each says which mistake patterns and puzzle themes it belongs to, which is how the coach finds it.
+Every position in a note has its best move checked by Stockfish (`chess-coach knowledge`).
+Do not copy a book or a paid course into them.
 
 ## Conventions
 

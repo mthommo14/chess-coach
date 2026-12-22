@@ -1,6 +1,8 @@
 # Chess Coach app
 
-The phone app for Chess Coach: a chat with the coach and, beside it, a Practice board that he and the coach share.
+The app for Chess Coach, in two layouts.
+In a browser window 900 pixels or wider it is the desktop workspace described next.
+Anywhere else it is the phone app: a chat with the coach and, beside it, a Practice board that he and the coach share.
 The coach puts positions, lines and moves to find on the board; he moves pieces, and the coach sees what he did with his next message.
 Puzzle sets play on the same board.
 It runs in Expo Go on iPhone with no custom native build, and on the web for testing.
@@ -9,9 +11,20 @@ It runs in Expo Go on iPhone with no custom native build, and on the web for tes
 - Package manager: npm (Node 24, npm 11).
 - The API it talks to is `docs/api.md` at the repo root.
 
-## The two panes
+## The desktop workspace
 
-- On a screen 768 points or wider, such as the web build on a laptop, Chat is on the left and Practice on the right, with a divider that can be dragged.
+`src/features/desktop/` is plain DOM and one stylesheet, scoped under `.cc`, and the phone never loads it (`DesktopApp.tsx` is an empty stand-in for native).
+[docs/desktop-ux.md](docs/desktop-ux.md) is its design.
+
+- One rail, one board and one dock on every working screen, so the board stays where it is from Coach to Review to Puzzles.
+- The address says where you are: `/?view=review&game=<id>&ply=<n>`, and Back works.
+- The chat, the shared board, the puzzle rules and the API client are the phone app's own code, so the two behave the same.
+- The board's colours, coordinates, highlights, dots and size are the player's choice, kept in the browser.
+- `npm run build:web` writes `dist/`, which the backend serves at `http://localhost:8000`.
+
+## The two panes on a phone or a narrow window
+
+- On a screen 768 points or wider, such as a tablet, Chat is on the left and Practice on the right, with a divider that can be dragged.
   The board pane keeps at least 360 points, the chat keeps at least 360, and the board pane takes at most 70% of the width, as in T3 Code's web app.
   The width is remembered.
 - A phone shows one pane at a time, switched with the Chat and Practice control in the header.
@@ -51,6 +64,7 @@ All commands run from `app/`.
 |---|---|
 | `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
 | `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --web` or `-- --tunnel`. |
+| `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
 | `npm run typecheck` | Type check with `tsc --noEmit`. |
@@ -86,7 +100,7 @@ Responses are piped through unbuffered, so the chat's server-sent events stream 
 
 ## The mock backend
 
-`dev/mock-api.mjs` implements every endpoint in the contract with in-memory state and the fixture puzzles in `dev/fixtures/puzzles.json` (real, legal chess, checked by `dev/fixtures.test.ts`).
+`dev/mock-api.mjs` implements the endpoints the phone app uses with in-memory state and the fixture puzzles in `dev/fixtures/puzzles.json` (real, legal chess, checked by `dev/fixtures.test.ts`).
 What the chat does depends on the message:
 
 - an answer to a find-the-move (`board.answer`) gets a reply saying whether it was right;
@@ -110,10 +124,12 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
 | `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
 | `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |
+| `src/features/desktop/` | The desktop workspace: shell, board, screens, palette, geometry and stylesheet. |
 | `src/features/workspace/` | How the panes share the screen: the rules (`paneRules.ts`), the provider (pane on screen, dots, divider width) and the divider. |
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
 | `dev/` | The mock backend, the `/api` proxy, the fixture and piece generators. |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
-| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design and the Cburnett chess pieces. |
+| `docs/desktop-ux.md` | The design of the desktop workspace. |
+| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the Cburnett chess pieces and the Figtree typeface. |

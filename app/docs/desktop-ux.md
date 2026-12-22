@@ -591,3 +591,14 @@ Use the free-board handoff until the contract provides richer game context.
 Keep unavailable actions out of the working slice and never ship the mock's sample statistics, hard-coded replies, timed job or strength choices as live results.
 Agree on payloads, error cases and job ownership with the backend and change the contract alongside implementation.
 This design changes no endpoint.
+
+## What was built differently
+
+The working app follows this design, with these differences.
+
+- Openings is a sixth destination: lessons built from the opening book and the player's games, each with drills on the board.
+- Play has four Stockfish strengths: Beginner, Gentle (the default), Balanced and Full.
+- Puzzles can be made directly by theme, rating and number, without asking the coach.
+- Review keeps the best move hidden until the player asks for it, and has a button for the next key moment.
+- Play and Review show the captured pieces.
+- The desktop layout starts at 900 pixels instead of 1280, with a narrower rail and dock below 1100.

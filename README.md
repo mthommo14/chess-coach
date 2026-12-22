@@ -1,37 +1,39 @@
 # Chess Coach
 
-Chess Coach studies your Chess.com games and coaches you, in a browser or on your phone.
-It is a working prototype: opening lessons exist in the backend but have no screen in the app yet.
-The backend analyses every move with Stockfish, groups your mistakes into clusters, and turns them into puzzles checked by the engine.
-It also holds the 6.2 million puzzles of the Lichess library.
-You chat with a Claude coach that reads this data, shows positions on a board next to the chat, and builds puzzle sets you play there.
-Stockfish decides every chess fact, and Claude picks, groups and explains.
+Chess Coach studies your Chess.com games and coaches you.
+It is a working prototype.
 
+- The backend analyses your games with Stockfish, names each kind of mistake and what happened in each game by fixed rules, and turns the mistakes into puzzles checked by the engine.
+- It also holds the 6.2 million puzzles of the Lichess library, an opening book and a small set of chess notes.
+- In a browser you review games, solve puzzles made from your own mistakes, play a position on against Stockfish, learn openings, and chat with a Claude coach that can use the board.
+- Any Claude can be the coach too, through the MCP server, with no app open.
+- The phone app has the chat, the board and the puzzles.
+
+Stockfish decides every chess fact, and Claude picks and explains.
 Everything runs on your own computer.
-The iPhone opens the app in Expo Go over the home Wi-Fi.
 
 ## What is where
 
 | Path | What it holds |
 |---|---|
 | `engine/` | The Python backend: data pipeline, puzzles, HTTP API and the coach. See [engine/README.md](engine/README.md). |
-| `app/` | The Expo app for the phone. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
-| `scripts/` | `start.ps1` and `stop.ps1`, which host both on a Windows PC. |
+| `app/` | The Expo app: the desktop web app and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
+| `scripts/` | `start.sh` and `stop.sh` for a browser on Linux or macOS, `start.ps1` and `stop.ps1` for Windows and the phone. |
 | `docs/api.md` | The contract between the backend and the app. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
-| `logs/` | Made by `start.ps1`. One log per service, the process ids and the QR code. Not committed. |
+| `logs/` | Made by the start scripts. One log per service, the process ids and the QR code. Not committed. |
 | `.local/` | Your player settings, and the access token `start.ps1` makes on its first run. Not committed. |
 
 ## First-time setup
 
 This needs Node.js 24, Python 3.13 and uv.
-The start and stop scripts are for Windows 11; on Linux or macOS start the two servers by hand, as shown below.
+The commands are the same in PowerShell and in a Linux or macOS shell.
 
 ```powershell
 cd engine
 uv sync
 npm ci
-cd ..\app
+cd ../app
 npm ci
 ```
 
@@ -44,12 +46,58 @@ Then say who you are, in `.local/player.json` at the top of the repository:
 `name` is optional.
 The environment variables `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME` do the same and win over the file.
 
-The analysed data lives in `engine\data\`, which is not committed.
-If it is missing, build it once with `uv run chess-coach refresh` in `engine\`, as described under "Refresh the data" below.
+Then fetch and analyse your last week of games, and import the puzzle library:
 
-The coach signs in with the Claude Code login on this PC, so Claude Code must be signed in.
+```
+cd engine
+uv run chess-coach refresh --days 7
+uv run chess-coach library
+```
 
-## Start and stop
+Allow three to six minutes a game on a small two-core computer.
+The library is a 300 MB download and takes a few minutes more.
+Everything lands in `engine/data/`, which is not committed.
+
+The coach signs in with the Claude Code login on this computer, so Claude Code must be signed in.
+
+## Use it in a browser
+
+```bash
+./scripts/start.sh
+```
+
+Open http://localhost:8000.
+The script builds the web app when it has changed, starts the backend, and says when it is ready.
+`./scripts/stop.sh` stops it.
+
+If it runs on another machine, forward the port and open the same address on your own computer:
+
+```bash
+ssh -L 8000:localhost:8000 <that machine>
+```
+
+The desktop layout shows from a window 900 pixels wide.
+A narrower window gets the phone layout.
+
+## Use it from Claude, with no app
+
+The MCP server gives any connected Claude the same tools the app's coach has.
+It runs over stdio, opens no port and never calls a model itself.
+
+```bash
+claude mcp add --scope user chess-coach -- uv --directory /path/to/chess-coach/engine run chess-coach mcp
+```
+
+Then start Claude Code anywhere and ask, for example:
+
+- "Review my last game."
+- "What do I keep getting wrong?"
+- "Give me 10 puzzles on that."
+- "Teach me the Vienna Gambit."
+
+[engine/README.md](engine/README.md#the-mcp-server) lists the tools and says how they differ from the app's.
+
+## Start and stop on Windows, for the phone
 
 Open PowerShell in the repository and run:
 
@@ -71,7 +119,7 @@ To stop both and free ports 8000 and 8081:
 `start.ps1` also checks that Windows Firewall lets the phone in, and that the PC's address has not changed since the last start.
 If something needs your attention, it says what and which command to run.
 
-On Linux or macOS, run each server in its own terminal:
+To work on the app on Linux or macOS, run each server in its own terminal:
 
 ```bash
 cd engine && uv run chess-coach serve
@@ -103,6 +151,7 @@ uv run chess-coach refresh --days 14
 `refresh` downloads the new games from Chess.com, analyses the new rapid games with Stockfish, and rebuilds the mistakes, clusters, puzzles and cluster titles.
 Analysis takes about a second per position per worker, so keep `--days` to the games you have not analysed yet.
 The next request in the app sees the new data, so nothing needs a restart.
+In the browser, "Check for new games" on the Games screen does the same for the last week, and "Analyse" does one game.
 Puzzle sets and attempts are kept in a separate store, so a refresh never loses them.
 [engine/README.md](engine/README.md) describes every step and its options.
 
@@ -164,7 +213,8 @@ If it says that running scripts is disabled, run `powershell -ExecutionPolicy By
 
 ## Security
 
-This setup is for a trusted home network and for testing.
+In the browser setup the backend listens on `127.0.0.1` only, so nothing else on the network can reach it.
+The phone setup is for a trusted home network and for testing.
 The dev server and its `/api` proxy answer anyone on the same network as this PC, and in tunnel mode anyone who has the tunnel link while it runs.
 The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
 The coach runs on your own Claude Code login, for local testing by you only.

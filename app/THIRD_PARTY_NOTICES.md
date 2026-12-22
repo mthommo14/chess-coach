@@ -78,3 +78,9 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Figtree
+
+The desktop web app uses the Figtree typeface, copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree).
+It is licensed under the SIL Open Font License, Version 1.1.
+The font files and the full licence are in `public/fonts/`.
