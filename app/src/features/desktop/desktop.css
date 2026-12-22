@@ -74,12 +74,12 @@
   outline: 2px solid var(--action);
   outline-offset: 2px;
 }
-.cc :where(h1, main):focus,
-.cc :where(h1, main):focus-visible {
+.cc :where(h1, main, .dock):focus,
+.cc :where(h1, main, .dock):focus-visible {
   outline: none;
 }
 /* The largest type: a page's title, and the figure or question it turns on. */
-.cc :is(.page-head h1, .welcome > h2, .opening h2, .pattern strong, .big, .tally) {
+.cc :is(.page-head h1, .latest h2, .opening h2, .pattern strong, .big, .tally) {
   font: 650 40px/46px var(--cc-serif);
   letter-spacing: -0.03em;
   text-wrap: balance;
@@ -113,7 +113,7 @@
 .cc .between > small {
   flex: none;
 }
-.cc :is(.blank, .board-note, .welcome, .feature > div) {
+.cc :is(.blank, .board-note, .feature > div) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -191,10 +191,10 @@
   border-radius: 5px;
   transition: background-color 0.1s ease-out, color 0.1s ease-out;
 }
-.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button):hover:enabled {
+.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button):hover:enabled:not(:where([aria-disabled])) {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
-.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button):active:enabled {
+.cc :where(.btn, .icon-btn, .dest, .choice button, .set-row, .move-row button, .line, .line-moves button, .swatches button):active:enabled:not(:where([aria-disabled])) {
   background: color-mix(in srgb, var(--ink) 16%, transparent);
 }
 
@@ -286,16 +286,19 @@
   height: 40px;
   flex: none;
 }
-.cc .icon-btn:disabled {
+.cc .icon-btn[aria-disabled] {
+  cursor: default;
   color: var(--muted);
 }
-.cc .icon-btn:disabled .icon {
+.cc .icon-btn[aria-disabled] .icon {
   opacity: 0.6;
 }
 .cc .controls {
   display: flex;
   flex: none;
   gap: 2px;
+  /* What is drawn in the last button ends where the board does. */
+  margin-right: -8px;
 }
 
 /* A tip after a short wait, for anything shown as an icon alone. */
@@ -456,6 +459,7 @@
   margin-bottom: 16px;
 }
 .cc .blank p {
+  text-wrap: pretty;
   color: var(--muted);
 }
 .cc .blank .row {
@@ -510,14 +514,14 @@
   align-items: center;
   align-self: flex-start;
   height: 80px;
-  margin-bottom: 32px;
+  margin: 0 0 32px 4px;
   border-radius: 5px;
   color: var(--ink);
 }
 .cc .signature-art {
   display: block;
   width: calc(var(--rail) - 32px);
-  max-width: 154px;
+  max-width: 150px;
 }
 .cc .signature-pair {
   color: var(--action);
@@ -734,6 +738,14 @@
 .cc .foot-spread .btn-primary {
   flex: 1 0 100%;
 }
+/* The words at either end line up with the rest of the dock; the hover fill hangs outside. */
+.cc :is(.foot-spread, .review-foot) .btn-plain:first-child,
+.cc .foot-spread .btn-primary + .btn-plain {
+  margin-left: -8px;
+}
+.cc .foot-spread .btn-plain:last-child {
+  margin-right: -8px;
+}
 .cc .thirds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
@@ -817,7 +829,7 @@
 .cc .grade-book { --grade: var(--book); }
 .cc .grade-inaccuracy { --grade: var(--inaccuracy); }
 .cc .grade-mistake { --grade: var(--mistake); }
-.cc .grade-blunder { --grade: var(--blunder); }
+.cc :is(.grade-blunder, .grade-missed_mate, .grade-allowed_mate) { --grade: var(--blunder); }
 .cc .grade {
   display: inline-grid;
   place-items: center;
@@ -867,9 +879,6 @@
 }
 .cc .sq-last {
   background: color-mix(in srgb, var(--grade, var(--hint)) 54%, transparent);
-}
-.cc[data-theme='light'] .sq-last {
-  background: color-mix(in srgb, var(--grade, var(--hint)) 32%, transparent);
 }
 .cc .sq-from::before {
   content: '';
@@ -1201,7 +1210,12 @@
 /* The note keeps its size from one move to the next. */
 .cc .review .bubble {
   height: 146px;
+  min-height: 146px;
   overflow: auto;
+}
+/* On the report nothing under it has to stay put, so the whole verdict shows. */
+.cc .review:has(.report-card) .bubble {
+  height: auto;
 }
 .cc .review .bubble p {
   line-height: 23px;
@@ -1210,10 +1224,6 @@
   margin: 25px 0;
   height: 80px;
   background: var(--ebony);
-}
-.cc .facts > small {
-  display: flex;
-  gap: 9px;
 }
 .cc .facts + .blank {
   margin-top: 40px;
@@ -1307,8 +1317,18 @@
 .cc .move-row button small {
   margin-left: auto;
 }
+/* A move of a line still to be found. */
+.cc .move-place {
+  width: 40px;
+  height: 2px;
+  background: var(--field);
+}
+.cc .move-place-now {
+  background: var(--action);
+}
 .cc .review-foot {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding-top: 12px;
 }
@@ -1316,7 +1336,7 @@
   padding: 0 8px;
 }
 .cc .review-foot .btn-primary {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 94px;
 }
 .cc .review-foot-open {
@@ -1380,6 +1400,14 @@
   padding-top: 2px;
   margin-bottom: 21px;
 }
+.cc .task-piece {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  background: var(--sq-light);
+}
 .cc .task h2 + p {
   margin-top: 9px;
 }
@@ -1409,25 +1437,38 @@
   width: 100%;
   min-height: 46px;
 }
-.cc .welcome {
-  gap: 6px;
-  padding: 36px 14px 24px;
+.cc .start {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  /* The feed keeps 12 above its first message. */
+  margin-top: -12px;
+  padding: 0 calc(var(--pad) - 16px);
 }
-.cc .welcome > .mark {
-  width: 72px;
-  margin-bottom: 18px;
+/* The button under it stays put from one game to the next. */
+.cc .start .bubble {
+  min-height: 142px;
 }
-.cc .welcome > p {
-  margin: 14px 0 25px;
-  font-size: 18px;
-  line-height: 25px;
+.cc .start .say + .btn {
+  margin-top: -8px;
 }
-.cc .welcome > .btn {
-  font-size: 18px;
+.cc .carry {
+  min-height: 58px;
+}
+.cc .carry small {
+  display: block;
+}
+.cc .asks {
+  display: grid;
+  justify-items: start;
+}
+.cc .asks .btn {
+  min-height: 34px;
   font-weight: 550;
   text-align: left;
 }
-.cc .welcome > .btn .btn-text {
+.cc .asks .btn-text {
   white-space: normal;
 }
 
@@ -1590,8 +1631,9 @@
   grid-template-columns: clamp(132px, 22%, 200px) 1fr auto;
   align-items: center;
   gap: 24px;
-  width: 100%;
-  margin-bottom: 16px;
+  /* The fill under the pointer reaches past the word at the end. */
+  width: calc(100% + 16px);
+  margin: 0 -16px 16px 0;
   padding-right: 16px;
   text-align: left;
 }
@@ -1632,14 +1674,63 @@
 .cc .filters .choice {
   width: 320px;
 }
+.cc .latest {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 32px;
+  margin-bottom: 40px;
+}
+.cc .latest-text {
+  max-width: 600px;
+}
+.cc .latest-text h2 {
+  margin: 12px 0 8px;
+}
+.cc .latest-text p {
+  font-size: 18px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+.cc .latest-text .btn {
+  margin-top: 18px;
+  padding: 0 26px;
+}
+.cc .latest-accuracy {
+  display: grid;
+  justify-items: end;
+}
+.cc .latest-accuracy .big {
+  margin: 4px 0;
+}
+/* The day in the margin, then its games. */
+.cc .day {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  margin-bottom: 14px;
+}
+.cc .day-name {
+  padding-top: 10px;
+}
+.cc .day-games {
+  margin-right: -8px;
+}
+.cc .day-name h3 {
+  font: 650 18px/24px var(--cc-serif);
+  letter-spacing: -0.015em;
+}
+.cc .day-name small {
+  display: block;
+}
 .cc .game-row {
   display: grid;
-  grid-template-columns: 1.15fr 0.8fr 1.5fr 2.25fr 0.6fr;
+  grid-template-columns: 44px minmax(0, 1fr) 210px 170px 72px;
   align-items: center;
   gap: 20px;
   width: 100%;
-  min-height: 78px;
-  padding: 9px 16px;
+  min-height: 64px;
+  padding: 10px 8px;
+  border-radius: 5px;
   text-align: left;
 }
 .cc .game-row > * {
@@ -1649,22 +1740,12 @@
   justify-self: end;
 }
 .cc .game-row small {
-  margin-top: 3px;
-}
-.cc .game-row small:not(.bits) {
   display: block;
 }
-.cc .game-labels {
-  min-height: 44px;
-  color: var(--muted);
-}
-.cc .game-list .game-row:nth-child(odd) {
-  background: color-mix(in srgb, var(--wash) 52%, var(--panel));
-}
-.cc .game-list button.game-row:hover {
+.cc button.game-row:hover {
   background: color-mix(in srgb, var(--ink) 10%, var(--panel));
 }
-.cc .game-list button.game-row:focus-visible {
+.cc button.game-row:focus-visible {
   outline-offset: -2px;
 }
 .cc .game-name {
@@ -1673,29 +1754,20 @@
   gap: 8px;
 }
 .cc .game-verdict {
-  font: 650 18px/23px var(--cc-serif);
+  display: block;
+  font: 650 18px/24px var(--cc-serif);
   letter-spacing: -0.015em;
+  text-wrap: pretty;
 }
-/* The deciding move: what was left of the win chance, then what it gave away. */
-.cc .turn-bar {
-  display: flex;
-  width: 160px;
-  height: 6px;
-  margin: 6px 0 5px;
-  background: var(--line);
-}
-.cc .turn-bar :first-child {
-  background: var(--action);
-}
-.cc .turn-bar :last-child {
-  background: var(--best);
-}
-.cc .turn-mine :last-child {
-  background: var(--blunder);
+.cc .game-accuracy {
+  text-align: right;
 }
 .cc .game-row .meter {
   max-width: 260px;
   margin-top: 9px;
+}
+.cc .more {
+  padding-left: 136px;
 }
 
 /* ---------- play ---------- */
@@ -1720,7 +1792,8 @@
 }
 .cc .lesson-row {
   grid-template-columns: 1fr auto;
-  margin-bottom: 8px;
+  width: calc(100% + 32px);
+  margin: 0 -16px 8px;
   padding: 12px 16px;
 }
 .cc .ideas-title {
@@ -1747,12 +1820,21 @@
 }
 /* Tall enough for most notes, so the line under it stays put from move to move. */
 .cc .lesson .bubble {
-  min-height: 160px;
+  min-height: 164px;
+}
+.cc .drill .bubble {
+  min-height: 118px;
+}
+.cc .stack .ask {
+  align-self: flex-start;
+  min-height: 24px;
+  margin-top: -8px;
 }
 .cc .bubble small {
   margin-top: 8px;
 }
 .cc .line-moves {
+  margin-left: -7px;
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -1785,8 +1867,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
+  width: calc(100% + 20px);
   min-height: 40px;
+  margin: 0 -10px;
   padding: 6px 10px;
   font-weight: 600;
   text-align: left;
@@ -1922,17 +2005,21 @@
 
 /* ---------- toast ---------- */
 
-/* Over the board or the list, clear of the dock and its buttons. */
+/* In the dock, clear of its buttons and of everything round the board. */
 .cc .toaster {
   position: absolute;
   z-index: 15;
-  left: var(--rail);
-  right: var(--dock);
-  bottom: 26px;
-  display: flex;
-  justify-content: center;
-  padding: 0 24px;
+  right: 0;
+  bottom: 146px;
+  width: var(--dock);
+  padding: 0 var(--pad);
   pointer-events: none;
+}
+.cc .toaster-wide {
+  right: 50%;
+  bottom: 26px;
+  width: 480px;
+  transform: translateX(calc(50% + var(--rail) / 2));
 }
 .cc .toast {
   padding: 11px 18px;
@@ -2003,10 +2090,10 @@
   .cc .chat [data-testid^='assistant-message']::before {
     width: 32px;
   }
-  .cc .review .bubble {
+  .cc :is(.review, .lesson) .bubble {
     padding: 13px;
   }
-  .cc .review .bubble h2 {
+  .cc :is(.review, .lesson) .bubble h2 {
     font-size: 18px;
     line-height: 26px;
   }
@@ -2016,8 +2103,21 @@
   .cc .review-foot .btn {
     padding: 0 5px;
   }
+  .cc .review-foot .btn-plain:first-child {
+    margin-left: -5px;
+  }
   .cc :is(.page, .catalog) {
     padding: 0 24px 28px;
+  }
+  .cc .day {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+  .cc .game-row {
+    grid-template-columns: 36px minmax(0, 1fr) 196px 150px 56px;
+    gap: 16px;
+  }
+  .cc .more {
+    padding-left: 120px;
   }
 }
 
@@ -2074,14 +2174,12 @@
   .cc .review .say .mark {
     width: 28px;
   }
-  .cc .review .bubble {
+  .cc :is(.review, .lesson) .bubble {
     padding: 12px;
   }
-  .cc .review .bubble p {
+  .cc :is(.review, .lesson) .bubble p {
     font-size: 16px;
-  }
-  .cc .facts h3 {
-    font-size: 16px;
+    line-height: 22px;
   }
   .cc .grades :is(.row, .grades-player) {
     gap: 5px;
@@ -2120,9 +2218,25 @@
   .cc .pattern {
     grid-template-columns: 84px 1fr auto;
   }
+  .cc .day {
+    grid-template-columns: 1fr;
+    margin-bottom: 20px;
+  }
+  .cc .day-name {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 0;
+  }
+  .cc .day-games {
+    margin-left: -8px;
+  }
   .cc .game-row {
-    gap: 14px;
-    padding: 9px 12px;
+    grid-template-columns: 36px minmax(0, 1fr) 176px 130px 52px;
+    gap: 12px;
+  }
+  .cc .more {
+    padding-left: 0;
   }
 }
 
@@ -2139,12 +2253,39 @@
   .cc :is(.move-row button, .move-cell) {
     min-height: 34px;
   }
-  .cc .welcome {
-    padding: 0 14px 8px;
+  .cc .start {
+    gap: 14px;
   }
-  .cc .welcome > .mark {
-    width: 56px;
-    margin-bottom: 4px;
+  .cc .start .bubble {
+    min-height: 124px;
+    padding: 12px;
+  }
+  .cc .start .bubble h2 {
+    font-size: 22px;
+    line-height: 26px;
+  }
+  .cc .start .say + .btn {
+    margin-top: -6px;
+    min-height: 46px;
+  }
+  .cc .carry {
+    min-height: 48px;
+  }
+  .cc .asks .btn {
+    min-height: 30px;
+  }
+  .cc .latest {
+    grid-template-columns: 200px minmax(0, 1fr) auto;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  .cc .latest-text h2 {
+    margin: 6px 0;
+    font-size: 32px;
+    line-height: 36px;
+  }
+  .cc .latest-text .btn {
+    margin-top: 12px;
   }
   .cc .dock-foot {
     padding-top: 10px;
@@ -2158,12 +2299,26 @@
   }
   .cc .review .bubble {
     height: 124px;
+    min-height: 124px;
     padding: 10px 12px;
   }
-  .cc .review .bubble p {
+  .cc :is(.review, .lesson, .start) .bubble p {
     margin-top: 6px;
     font-size: 16px;
     line-height: 20px;
+  }
+  .cc .lesson .bubble {
+    min-height: 144px;
+  }
+  .cc .drill .bubble {
+    min-height: 98px;
+  }
+  .cc .line {
+    min-height: 34px;
+    padding-block: 3px;
+  }
+  .cc .line-moves button {
+    min-height: 30px;
   }
   .cc .graph-group {
     height: 80px;
@@ -2210,17 +2365,6 @@
   }
   .cc .task {
     margin-bottom: 0;
-  }
-}
-
-/* Too low for every part of the review: they scroll as one between the heading and the buttons. */
-@media (max-height: 560px) {
-  .cc .review {
-    overflow: auto;
-  }
-  .cc .review > :is(.report-card, .moves) {
-    flex: none;
-    overflow: visible;
   }
 }
 

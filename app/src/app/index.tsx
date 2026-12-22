@@ -1,6 +1,6 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ReplyActions } from '@/features/chat/AssistantMessage';
@@ -64,7 +64,7 @@ export default function WorkspaceScreen() {
     chat.connection === 'unreachable'
       ? "Can't reach the coach"
       : chat.profile
-        ? `${chat.profile.player.username} · ${chat.profile.player.rapid_rating} rapid`
+        ? [chat.profile.player.username, chat.profile.player.rapid_rating && `${chat.profile.player.rapid_rating} rapid`].filter(Boolean).join(' · ')
         : null;
 
   const setsButton = (
@@ -110,7 +110,7 @@ export default function WorkspaceScreen() {
   const practiceVisible = split || panes.active === 'practice';
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.screen }]} onLayout={onLayout}>
+    <View style={[styles.root, { backgroundColor: colors.screen }]}>
       <Stack.Screen
         options={
           split
@@ -145,37 +145,44 @@ export default function WorkspaceScreen() {
               }
         }
       />
-      {area ? (
-        <View style={styles.row}>
-          <View style={[split ? { width: chatWidth } : styles.fill, !chatVisible && styles.hidden]}>
-            <ChatPane width={chatWidth} actions={actions} visible={chatVisible} />
-          </View>
-          {split ? (
-            <PaneDivider
-              practiceWidth={practiceWidth}
-              onResizeStart={() => {
-                dragStart.current = practiceWidth;
-              }}
-              onResizeBy={(delta) => setDragWidth(clampPracticeWidth(dragStart.current + delta, total))}
-              onResizeEnd={() => {
-                setDragWidth((current) => {
-                  if (current !== null) workspace.setPracticeWidth(current);
-                  return null;
-                });
-              }}
-            />
-          ) : null}
-          <View style={[split ? { width: practiceWidth } : styles.fill, !practiceVisible && styles.hidden]}>
-            <PracticePane
-              width={practiceWidth}
-              height={area.height}
-              visible={practiceVisible}
-              bottomInset={insets.bottom}
-              onAskCoach={split ? null : () => select('chat')}
-            />
-          </View>
-        </View>
+      {Platform.OS === 'web' ? (
+        <AppText textRole="caption" color={colors.foregroundSecondary} style={styles.hint}>
+          To see your game reviews, widen the window or zoom out.
+        </AppText>
       ) : null}
+      <View style={styles.row} onLayout={onLayout}>
+        {area ? (
+          <>
+            <View style={[split ? { width: chatWidth } : styles.fill, !chatVisible && styles.hidden]}>
+              <ChatPane width={chatWidth} actions={actions} visible={chatVisible} />
+            </View>
+            {split ? (
+              <PaneDivider
+                practiceWidth={practiceWidth}
+                onResizeStart={() => {
+                  dragStart.current = practiceWidth;
+                }}
+                onResizeBy={(delta) => setDragWidth(clampPracticeWidth(dragStart.current + delta, total))}
+                onResizeEnd={() => {
+                  setDragWidth((current) => {
+                    if (current !== null) workspace.setPracticeWidth(current);
+                    return null;
+                  });
+                }}
+              />
+            ) : null}
+            <View style={[split ? { width: practiceWidth } : styles.fill, !practiceVisible && styles.hidden]}>
+              <PracticePane
+                width={practiceWidth}
+                height={area.height}
+                visible={practiceVisible}
+                bottomInset={insets.bottom}
+                onAskCoach={split ? null : () => select('chat')}
+              />
+            </View>
+          </>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -204,6 +211,7 @@ function HeaderTitle(props: { readonly subtitle: string | null; readonly alert: 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  hint: { textAlign: 'center', paddingHorizontal: 12, paddingBottom: 4 },
   row: { flex: 1, flexDirection: 'row' },
   fill: { flex: 1 },
   hidden: { display: 'none' },

@@ -2,13 +2,12 @@ import { useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import type { PuzzleSetSummary, TrainingSource } from '@/api/types';
-import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { setProgressText, setStatus, useSetProgress } from '@/features/puzzle/setProgress';
 import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 
+import { useAsk } from './ask';
 import { Catalog, Diagram } from './Catalog';
-import { focusComposer } from './focus';
 import { plural, whenText } from './format';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
@@ -71,7 +70,7 @@ function useSet(set: PuzzleSetSummary) {
 function LatestSet({ set }: { readonly set: PuzzleSetSummary }) {
   const { action, progress, open } = useSet(set);
   return (
-    <div className="feature">
+    <div className="feature opening">
       <Diagram fen={set.first_fen} orientation={set.orientation} />
       <div>
         <small className="bits">
@@ -82,7 +81,9 @@ function LatestSet({ set }: { readonly set: PuzzleSetSummary }) {
         <p className="muted">{set.rationale}</p>
         <h3>{plural(set.count, 'puzzle')}</h3>
         {progress ? <small>{progress}</small> : null}
-        <Btn onClick={open}>{action}</Btn>
+        <Btn look="primary" onClick={open}>
+          {action}
+        </Btn>
       </div>
     </div>
   );
@@ -110,7 +111,7 @@ function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
 function LoadingSets() {
   return (
     <div role="status" aria-label="Loading your sets">
-      <div className="feature">
+      <div className="feature opening">
         <Diagram />
         <Skeleton lines={4} width="70%" />
       </div>
@@ -138,7 +139,7 @@ const HARDER = [
 
 function MakeSet() {
   const practice = usePractice();
-  const chat = useChat();
+  const askCoach = useAsk();
   const progress = useResource('progress', () => api.progress());
   const patterns = useResource('patterns', () => api.trainingPatterns());
   const mine = progress.data?.mistakes ?? [];
@@ -169,17 +170,11 @@ function MakeSet() {
     );
   };
   const ask = () => {
-    if (chat.draft.trim()) {
-      showToast('Send or clear your draft in Coach first.', 'error');
-      return;
-    }
     const title =
       [...mine, ...(patterns.data ?? [])].find((one) => `p:${one.pattern}` === focus)?.title ??
       THEMES.find((one) => `t:${one.theme}` === focus)?.title;
     const from = source === 'mine' ? 'my games' : source === 'library' ? 'the library' : 'my games and the library';
-    chat.setDraft(`Make me ${count} puzzles${title ? ` on "${title.toLowerCase()}"` : ''} from ${from}.`);
-    navigate({ view: 'coach' });
-    focusComposer();
+    askCoach(`Make me ${count} puzzles${title ? ` on "${title.toLowerCase()}"` : ''} from ${from}.`);
   };
 
   return (
@@ -241,7 +236,7 @@ function MakeSet() {
           {error}
         </p>
       ) : null}
-      <Btn look="primary" type="submit" busy={making}>
+      <Btn type="submit" busy={making}>
         Make the set
       </Btn>
       <Btn look="link" onClick={ask}>

@@ -3,15 +3,13 @@ import { useRef, useState } from 'react';
 
 import { api } from '@/api/client';
 import type { LessonSummary } from '@/api/types';
-import { useChat } from '@/features/chat/ChatProvider';
 
+import { useAsk } from './ask';
 import { Catalog, Diagram } from './Catalog';
-import { focusComposer } from './focus';
 import { firstSentences, plural, whenText } from './format';
 import { openingPosition } from './lessonModel';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
-import { showToast } from './toast';
 import { Blank, Btn, Choice, Skeleton } from './ui';
 
 const SIDES = [
@@ -113,17 +111,11 @@ function LessonRow({ lesson }: { readonly lesson: LessonSummary }) {
 }
 
 function LearnOne({ name, setName }: { readonly name: string; readonly setName: (name: string) => void }) {
-  const chat = useChat();
+  const askCoach = useAsk();
   const field = useRef<HTMLInputElement>(null);
   const [side, setSide] = useState<'White' | 'Black'>('White');
   const ask = () => {
-    if (chat.draft.trim()) {
-      showToast('Send or clear your draft in Coach first.', 'error');
-      return;
-    }
-    chat.setDraft(`Teach me the ${name.trim().replace(/^the /i, '')} as ${side}.`);
-    navigate({ view: 'coach' });
-    focusComposer();
+    askCoach(`Teach me the ${name.trim().replace(/^the /i, '')} as ${side}.`);
   };
   return (
     <form

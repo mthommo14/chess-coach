@@ -1,4 +1,4 @@
-import { barPercent, barText, clocksAt, clockText, firstSentences, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, timeControlText, verdictLine, whenText } from './format';
+import { barPercent, barText, clocksAt, clockText, dayText, familyOf, firstSentences, graphY, plyName, resultText, scoreText, secondsText, splitVerdict, tallyText, timeControlText, whenText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -53,19 +53,19 @@ test('moves, results and verdicts', () => {
   expect(splitVerdict('Level draw.')).toEqual({ head: 'Level draw', rest: '' });
 });
 
-test('a verdict for the table is a headline and the deciding move', () => {
-  expect(verdictLine('In trouble from the opening, then missed one way back. The turn came when you played 42...Qe4: your win chance went from 100% to 2%.')).toEqual({
-    head: 'In trouble from the opening, then missed one way back',
-    text: 'You played 42...Qe4. Your chance went from 100% to 2%.',
-    turn: { mine: true, from: 100, to: 2 },
-  });
-  expect(verdictLine('Winning, then lost it. The turn came when they played 7.Bxg8: their win chance went from 97% to 38%.')).toEqual({
-    head: 'Winning, then lost it',
-    text: 'They played 7.Bxg8. Their chance went from 97% to 38%.',
-    turn: { mine: false, from: 97, to: 38 },
-  });
-  expect(verdictLine('Winning, then only drew.').head).toBe('Winning, then only drew');
-  expect(verdictLine('Level draw.')).toEqual({ head: 'Level draw', text: '', turn: null });
+test('games are grouped by day, and the day says how it went', () => {
+  const now = new Date('2026-12-22T04:00:00Z');
+  expect(dayText('2026-12-22T01:00:00Z', now)).toBe('Today');
+  expect(dayText('2026-12-20T17:00:00Z', now)).toBe('Yesterday');
+  expect(dayText('2026-12-16T10:00:00Z', now)).toBe('16 December');
+  expect(dayText('2025-05-03T10:00:00Z', now)).toBe('3 May 2025');
+  expect(tallyText([{ outcome: 'lost' }, { outcome: 'won' }, { outcome: 'lost' }])).toBe('1 win, 2 losses');
+  expect(tallyText([{ outcome: 'drew' }])).toBe('1 draw');
+});
+
+test('an opening is shortened to its family', () => {
+  expect(familyOf('French Defense: Normal Variation')).toBe('French Defense');
+  expect(familyOf('Philidor Defense')).toBe('Philidor Defense');
 });
 
 test('each side keeps its last known clock', () => {

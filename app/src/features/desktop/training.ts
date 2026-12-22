@@ -1,6 +1,9 @@
 // Making a puzzle set and going to it, from any screen.
-import { api } from '@/api/client';
+import { useState } from 'react';
+
+import { api, ApiError } from '@/api/client';
 import type { PuzzleSetSummary, TrainingSetRequest } from '@/api/types';
+import { usePractice } from '@/features/practice/PracticeProvider';
 
 import { invalidate } from './resource';
 import { navigate, type Route } from './route';
@@ -21,4 +24,21 @@ export async function trainOn(
     navigate({ view: 'solve', set: set.id, ...from });
   } else showToast(`${set.title} is ready in Puzzles`);
   return { set, opened };
+}
+
+/** Ten puzzles on one kind of mistake. `making` is the one being made. */
+export function usePractise() {
+  const { openSet } = usePractice();
+  const [making, setMaking] = useState<string | null>(null);
+  const practise = (pattern: string) => {
+    setMaking(pattern);
+    trainOn({ count: 10, pattern, source: 'mix' }, openSet).then(
+      () => setMaking(null),
+      (caught: unknown) => {
+        setMaking(null);
+        showToast(caught instanceof ApiError ? caught.message : 'The set could not be made.', 'error');
+      },
+    );
+  };
+  return { making, practise };
 }

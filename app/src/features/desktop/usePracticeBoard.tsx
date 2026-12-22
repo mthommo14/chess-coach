@@ -6,6 +6,7 @@ import { canMove, canReset, findSolved, replayBoard, replayLine, showsEventMarks
 import { formatLine } from '@/features/puzzle/moveText';
 import { playUci, puzzleReducer } from '@/features/puzzle/puzzleMachine';
 import type { Feedback } from '@/features/puzzle/PuzzleParts';
+import type { LastMove } from '@/features/puzzle/puzzleMachine';
 
 import { DeskBoard } from './DeskBoard';
 import { IconBtn, useDesk } from './ui';
@@ -21,7 +22,11 @@ export function usePuzzleFeedback() {
   };
 }
 
-export function PracticeBoard({ setFeedback }: { readonly setFeedback: (value: Feedback) => void }) {
+export function PracticeBoard({ setFeedback, cameFrom = null }: {
+  readonly setFeedback: (value: Feedback) => void;
+  /** The move that led to the position the board starts from, when it is known. */
+  readonly cameFrom?: LastMove | null;
+}) {
   const practice = usePractice();
   const { board } = useDesk();
   const { state } = practice;
@@ -45,7 +50,7 @@ export function PracticeBoard({ setFeedback }: { readonly setFeedback: (value: F
       fen={replay?.fen ?? shownFen(state)}
       orientation={state.orientation}
       size={board}
-      lastMove={replay ? replay.lastMove : shownLastMove(state)}
+      lastMove={replay ? replay.lastMove : state.cursor === 0 ? cameFrom : shownLastMove(state)}
       interactive={!replay && canMove(state)}
       onMove={onMove}
       hintSquare={puzzle && state.cursor === state.moves.length ? puzzle.hintSquare : null}

@@ -22,6 +22,8 @@ export function ChatPane(props: {
   readonly visible: boolean;
   /** Shown before the first message instead of the phone's own welcome. */
   readonly empty?: ReactNode;
+  /** What the text box says while it is empty. */
+  readonly placeholder?: string;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -86,6 +88,7 @@ export function ChatPane(props: {
           running={running}
           stopping={stopping}
           bottomInset={bottomInset}
+          placeholder={props.placeholder}
           onHeightChange={setComposerHeight}
           accessory={
             <>

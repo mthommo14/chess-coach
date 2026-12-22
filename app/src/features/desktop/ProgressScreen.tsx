@@ -1,16 +1,14 @@
 import { useState } from 'react';
 
-import { api, ApiError } from '@/api/client';
+import { api } from '@/api/client';
 import type { ProgressReport } from '@/api/types';
-import { usePractice } from '@/features/practice/PracticeProvider';
 import { formatPerthDate } from '@/lib/time';
 
 import { Catalog } from './Catalog';
 import { clockText, plural } from './format';
 import { reload, useResource } from './resource';
 import { navigate } from './route';
-import { showToast } from './toast';
-import { trainOn } from './training';
+import { usePractise } from './training';
 import { Blank, Btn, Meter, Skeleton } from './ui';
 
 const SHOWN = 6;
@@ -65,20 +63,9 @@ export function ProgressScreen() {
 
 /** What keeps going wrong, the most costly first. */
 function Mistakes({ report }: { readonly report: ProgressReport }) {
-  const practice = usePractice();
-  const [making, setMaking] = useState<string | null>(null);
+  const { making, practise } = usePractise();
   const [all, setAll] = useState(false);
   const { mistakes, analysed_games: sample } = report;
-  const practise = (pattern: string) => {
-    setMaking(pattern);
-    trainOn({ count: 10, pattern, source: 'mix' }, practice.openSet).then(
-      () => setMaking(null),
-      (caught: unknown) => {
-        setMaking(null);
-        showToast(caught instanceof ApiError ? caught.message : 'The set could not be made.', 'error');
-      },
-    );
-  };
   if (mistakes.length === 0) return <Blank title="No recurring mistakes" detail={`None found in ${plural(sample, 'game')}.`} />;
   return (
     <>

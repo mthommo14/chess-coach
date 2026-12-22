@@ -76,18 +76,49 @@ export function secondsText(seconds: number): string {
   return total < 60 ? `${total}s` : `${Math.floor(total / 60)}m ${String(total % 60).padStart(2, '0')}s`;
 }
 
+const MONTHS: Record<string, string> = {
+  Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June',
+  Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December',
+};
+
+/** "Today", "Yesterday" or "21 Dec", with the year when it is not this one, in Perth time. */
+function shortDay(iso: string, now: Date): string {
+  const day = formatPerthDate(iso);
+  const today = formatPerthDate(now.toISOString());
+  if (day === today) return 'Today';
+  if (day === formatPerthDate(new Date(now.getTime() - 86_400_000).toISOString())) return 'Yesterday';
+  return day.endsWith(today.slice(-4)) ? day.slice(0, -5) : day;
+}
+
 /** "Today, 7:38 pm", "Yesterday, 6:12 pm", "21 Dec, 8:10 pm", in Perth time. */
 export function whenText(iso: string, now: Date = new Date()): string {
-  const day = formatPerthDate(iso);
-  if (!day) return '';
-  const time = formatPerthTime(iso);
-  const today = formatPerthDate(now.toISOString());
-  const yesterday = formatPerthDate(new Date(now.getTime() - 86_400_000).toISOString());
-  if (day === today) return `Today, ${time}`;
-  if (day === yesterday) return `Yesterday, ${time}`;
-  const thisYear = today.slice(-4);
-  return `${day.endsWith(thisYear) ? day.slice(0, -5) : day}, ${time}`;
+  const day = shortDay(iso, now);
+  return day && `${day}, ${formatPerthTime(iso)}`;
 }
+
+/** The day alone, with the month in full: "21 December". */
+export function dayText(iso: string, now: Date = new Date()): string {
+  return shortDay(iso, now).replace(/[A-Z][a-z]{2}(?= |$)/, (month) => MONTHS[month] ?? month);
+}
+
+/** "2 wins, 1 loss" for the games of a day. */
+export function tallyText(games: readonly { readonly outcome: GameOutcome }[]): string {
+  const count = (outcome: GameOutcome) => games.filter((game) => game.outcome === outcome).length;
+  return [
+    [count('won'), 'win', 'wins'],
+    [count('drew'), 'draw', 'draws'],
+    [count('lost'), 'loss', 'losses'],
+  ]
+    .filter(([games]) => games !== 0)
+    .map(([games, one, many]) => `${games} ${games === 1 ? one : many}`)
+    .join(', ');
+}
+
+/** Keeps "f-pawn" and "h-file" on one line. */
+export const unbroken = (text: string) => text.replace(/\b([a-h])-(?=pawn|file|rook)/g, '$1\u2011');
+
+/** The opening without its variation: "French Defense" for "French Defense: Normal Variation". */
+export const familyOf = (opening: string) => opening.split(':')[0]!;
 
 export const OUTCOME: Record<GameOutcome, string> = { won: 'Win', lost: 'Loss', drew: 'Draw' };
 
@@ -131,27 +162,6 @@ export function splitVerdict(verdict: string): { readonly head: string; readonly
   const at = verdict.search(/\. [A-Z]/);
   if (at === -1) return { head: verdict.replace(/\.$/, ''), rest: '' };
   return { head: verdict.slice(0, at), rest: verdict.slice(at + 2) };
-}
-
-export interface Verdict {
-  readonly head: string;
-  readonly text: string;
-  /** What the deciding move did to the win chance of whoever played it, in percent. */
-  readonly turn: { readonly mine: boolean; readonly from: number; readonly to: number } | null;
-}
-
-/** The verdict for the list of games: the headline, "You played 42...Qe4. Your chance went from 100% to 2%.", and those numbers. */
-export function verdictLine(verdict: string): Verdict {
-  const { head, rest } = splitVerdict(verdict);
-  const found = /(you|they) played (\S+): (?:your|their) win chance went from (\d+)% to (\d+)%/.exec(rest);
-  if (!found) return { head, text: rest, turn: null };
-  const [, who, move, from, to] = found;
-  const mine = who === 'you';
-  return {
-    head,
-    text: `${mine ? 'You' : 'They'} played ${move}. ${mine ? 'Your' : 'Their'} chance went from ${from}% to ${to}%.`,
-    turn: { mine, from: Number(from), to: Number(to) },
-  };
 }
 
 /** What each side's clock showed after `ply` half-moves. */

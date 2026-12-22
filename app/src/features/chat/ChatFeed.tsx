@@ -49,6 +49,7 @@ export interface ChatFeedProps {
  */
 export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatFeed(props, ref) {
   const { width } = props;
+  const empty = props.items.length === 0;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const following = useRef(true);
   const metrics = useRef({ content: 0, viewport: 0, offset: 0, inset: 0 });
@@ -72,12 +73,12 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
   // composer. That does not always report a content size change, so follow the end here as well.
   const { bottomPadding } = props;
   useEffect(() => {
-    if (!following.current) return;
+    if (!following.current || empty) return;
     const frame = requestAnimationFrame(() => {
       if (following.current) scrollRef.current?.scrollToEnd({ animated: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [bottomPadding]);
+  }, [bottomPadding, empty]);
 
   // Sending a message always brings the end into view.
   const lastItem = props.items[props.items.length - 1];
@@ -122,16 +123,16 @@ export const ChatFeed = forwardRef<ChatFeedHandle, ChatFeedProps>(function ChatF
 
   const onContentSizeChange = (_: number, height: number) => {
     metrics.current = { ...metrics.current, content: height };
+    // What stands in for a conversation is read from its top.
+    if (empty) return;
     if (following.current) followEnd();
     else measure();
   };
 
   const onLayout = (event: LayoutChangeEvent) => {
     metrics.current = { ...metrics.current, viewport: event.nativeEvent.layout.height };
-    if (following.current) followEnd();
+    if (following.current && !empty) followEnd();
   };
-
-  const empty = props.items.length === 0;
 
   return (
     <KeyboardChatScrollView
