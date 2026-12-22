@@ -36,6 +36,19 @@ describe('attempt queue', () => {
     expect(await queued()).toEqual([]);
   });
 
+  it('sends an attempt the device could not keep', async () => {
+    const setItem = jest.mocked(AsyncStorage.setItem);
+    const keep = setItem.getMockImplementation()!;
+    setItem.mockRejectedValue(new Error('Storage is full.'));
+    postAttempt.mockRejectedValueOnce(new ApiError('unavailable', 'Down.', null)).mockResolvedValue({ ok: true });
+    await submitAttempt(attempt('p1'));
+    await submitAttempt(attempt('p2'));
+    setItem.mockImplementation(keep);
+    expect(postAttempt.mock.calls.map(([sent]) => sent.puzzle_id)).toEqual(['p1', 'p1', 'p2']);
+    await flushAttempts();
+    expect(postAttempt).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps attempts while the backend is unreachable and sends them later', async () => {
     postAttempt.mockRejectedValue(new ApiError('unavailable', 'Down.', null));
     await submitAttempt(attempt('p1'));

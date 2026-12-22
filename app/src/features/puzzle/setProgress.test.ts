@@ -7,7 +7,8 @@ import {
   EMPTY_PROGRESS,
   puzzlePrompt,
   puzzleSourceLabel,
-  RESTARTED_PROGRESS,
+  mergeProgress,
+  restartedProgress,
   resumeIndex,
   setProgressText,
   setStatus,
@@ -43,9 +44,9 @@ describe('set progress', () => {
     // The server still counts the first round, so it must not skip the replay to the end.
     const finished = { ...SET, attempted: 3 };
     expect(resumeIndex(finished, EMPTY_PROGRESS)).toBe(3);
-    expect(resumeIndex(finished, RESTARTED_PROGRESS)).toBe(0);
+    expect(resumeIndex(finished, restartedProgress(1))).toBe(0);
     const oneIn: SetProgress = {
-      ...RESTARTED_PROGRESS,
+      ...restartedProgress(1),
       results: { [PUZZLES[0]!.id]: { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } },
     };
     expect(resumeIndex(finished, oneIn)).toBe(1);
@@ -78,8 +79,8 @@ describe('set progress', () => {
       firstTry: 2,
     });
     // Played again: only this device's new round counts.
-    expect(setStatus({ ...SET, attempted: 3, solved_first_try: 2 }, RESTARTED_PROGRESS)).toEqual({ kind: 'new', total: 3 });
-    const replay: SetProgress = { ...RESTARTED_PROGRESS, results: { [PUZZLES[0]!.id]: helped } };
+    expect(setStatus({ ...SET, attempted: 3, solved_first_try: 2 }, restartedProgress(1))).toEqual({ kind: 'new', total: 3 });
+    const replay: SetProgress = { ...restartedProgress(1), results: { [PUZZLES[0]!.id]: helped } };
     expect(setStatus({ ...SET, attempted: 3, solved_first_try: 2 }, replay)).toEqual({
       kind: 'in_progress',
       done: 1,
@@ -151,5 +152,25 @@ describe('set progress', () => {
       'White to move. Find the best move.',
       'Black to move. Find the best move.',
     ]);
+  });
+});
+
+describe('two records of one set', () => {
+  const first = PUZZLES[0]!.id;
+  const second = PUZZLES[1]!.id;
+  const solved = { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } as const;
+  const failed = { result: 'failed', firstTry: false, mistakes: 1, hints: 0 } as const;
+
+  it('keeps what another tab finished', () => {
+    const merged = mergeProgress({ version: 1, results: { [first]: solved, [second]: solved } }, { version: 1, results: { [first]: failed } });
+    expect(merged.results).toEqual({ [first]: failed, [second]: solved });
+  });
+
+  it('starts over when the set is played again, and an older tab cannot bring the old round back', () => {
+    const old: SetProgress = { version: 1, results: { [first]: solved } };
+    const again = restartedProgress(5);
+    expect(mergeProgress(old, again)).toBe(again);
+    expect(mergeProgress(again, old)).toBe(again);
+    expect(mergeProgress(again, restartedProgress(9)).round).toBe(9);
   });
 });

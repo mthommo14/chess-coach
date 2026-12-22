@@ -20,7 +20,7 @@ import {
   type PuzzleAction,
   type PuzzleState,
 } from '@/features/puzzle/puzzleMachine';
-import { RESTARTED_PROGRESS, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
+import { restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -442,7 +442,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
       return fromEvent(state, action.event, action.id);
 
     case 'open_set': {
-      const progress = action.restart ? RESTARTED_PROGRESS : action.progress;
+      const progress = action.restart ? restartedProgress(action.now) : action.progress;
       const index = resumeIndex(action.set, progress);
       return puzzleBoard(state, { set: action.set, index, progress }, action.id, action.now);
     }
@@ -468,7 +468,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
     case 'play_again': {
       if (state.activity.kind !== 'puzzle') return state;
       const { session } = state.activity;
-      return puzzleBoard(state, { ...session, index: 0, progress: RESTARTED_PROGRESS }, action.id, action.now);
+      return puzzleBoard(state, { ...session, index: 0, progress: restartedProgress(action.now) }, action.id, action.now);
     }
 
     case 'attempt_saved': {

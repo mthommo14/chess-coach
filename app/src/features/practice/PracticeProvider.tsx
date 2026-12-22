@@ -17,7 +17,7 @@ import { useChat } from '@/features/chat/ChatProvider';
 import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { formatLine } from '@/features/puzzle/moveText';
 import type { PuzzleAction } from '@/features/puzzle/puzzleMachine';
-import { coachSummaryMessage, loadProgress, saveProgress } from '@/features/puzzle/setProgress';
+import { coachSummaryMessage, loadProgress, mergeProgress, saveProgress } from '@/features/puzzle/setProgress';
 import { localId } from '@/lib/ids';
 import { readJson, writeJson } from '@/lib/storage';
 
@@ -47,7 +47,7 @@ interface PracticeContextValue {
   readonly openSet: (setId: string, options?: { readonly restart?: boolean }) => void;
   readonly openEvent: (event: BoardEvent) => void;
   /** Starts the free board from a position, keeping a puzzle set that was open to go back to. */
-  readonly openPosition: (fen: string, orientation: Color) => void;
+  readonly openPosition: (fen: string, orientation: Color, id?: string) => void;
   readonly nextPuzzle: () => void;
   readonly openPuzzle: (index: number) => void;
   readonly playAgain: () => void;
@@ -60,6 +60,17 @@ interface PracticeContextValue {
 }
 
 const Context = createContext<PracticeContextValue | null>(null);
+
+/** The board from the last run. Its puzzle set may have got further in another tab since. */
+async function readBoard(): Promise<PracticeState | null> {
+  const stored = await readJson<PracticeState>(STORAGE_KEY);
+  if (stored?.version !== 1 || !stored.activity) return null;
+  const { activity, suspended } = stored;
+  const session = activity.kind === 'puzzle' ? activity.session : suspended;
+  if (!session) return stored;
+  const current = { ...session, progress: mergeProgress(await loadProgress(session.set.id), session.progress) };
+  return activity.kind === 'puzzle' ? { ...stored, activity: { ...activity, session: current } } : { ...stored, suspended: current };
+}
 
 export function PracticeProvider({ children }: { readonly children: ReactNode }) {
   const chat = useChat();
@@ -74,9 +85,9 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
   // Restore the board from the last run.
   useEffect(() => {
     let cancelled = false;
-    void readJson<PracticeState>(STORAGE_KEY).then((stored) => {
+    void readBoard().then((stored) => {
       if (cancelled) return;
-      if (stored?.version === 1 && stored.activity) dispatch({ type: 'hydrate', state: stored, now: Date.now() });
+      if (stored) dispatch({ type: 'hydrate', state: stored, now: Date.now() });
       setHydrated(true);
     });
     return () => {
@@ -184,9 +195,9 @@ export function PracticeProvider({ children }: { readonly children: ReactNode })
         setSetLoad(null);
         dispatch({ type: 'board_event', event, id: localId('act') });
       },
-      openPosition: (fen, orientation) => {
+      openPosition: (fen, orientation, id = localId('act')) => {
         setSetLoad(null);
-        dispatch({ type: 'free_position', fen, orientation, id: localId('act') });
+        dispatch({ type: 'free_position', fen, orientation, id });
       },
       nextPuzzle: () => dispatch({ type: 'next_puzzle', id: localId('act'), now: Date.now() }),
       openPuzzle: (index) => dispatch({ type: 'open_puzzle', index, id: localId('act'), now: Date.now() }),

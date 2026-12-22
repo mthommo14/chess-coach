@@ -31,12 +31,14 @@ export interface SetProgress {
    * from then on only the results on this device say how far the set has got.
    */
   readonly restarted?: boolean;
+  /** When this round began, for a set played again: a later round replaces an earlier one. */
+  readonly round?: number;
 }
 
 const key = (setId: string) => `chess-coach.set.${setId}.v1`;
 
 export const EMPTY_PROGRESS: SetProgress = { version: 1, results: {} };
-export const RESTARTED_PROGRESS: SetProgress = { version: 1, results: {}, restarted: true };
+export const restartedProgress = (now: number): SetProgress => ({ version: 1, results: {}, restarted: true, round: now });
 
 // Progress already read from storage, shared by every screen that shows a set.
 const cache = new Map<string, SetProgress>();
@@ -54,9 +56,20 @@ export async function loadProgress(setId: string): Promise<SetProgress> {
   return progress;
 }
 
-export function saveProgress(setId: string, progress: SetProgress): Promise<void> {
+/** Keeps what is known on the device and adds this: the same set can be open in another tab. */
+export async function saveProgress(setId: string, progress: SetProgress): Promise<void> {
   remember(setId, progress);
-  return writeJson(key(setId), progress);
+  const stored = await readJson<SetProgress>(key(setId));
+  const both = stored?.version === 1 && stored.results ? mergeProgress(stored, progress) : progress;
+  remember(setId, both);
+  await writeJson(key(setId), both);
+}
+
+/** Two records of one set. The later round stands alone; within a round every result counts, `mine` first. */
+export function mergeProgress(stored: SetProgress, mine: SetProgress): SetProgress {
+  const [before, now] = [stored.round ?? 0, mine.round ?? 0];
+  if (before !== now) return before > now ? stored : mine;
+  return { ...mine, results: { ...stored.results, ...mine.results } };
 }
 
 function subscribe(listener: () => void) {

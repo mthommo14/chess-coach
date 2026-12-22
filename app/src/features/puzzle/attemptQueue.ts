@@ -1,5 +1,5 @@
-// Attempts are posted once per puzzle, and drill results once per finished line. If the backend cannot be reached, they wait here and
-// are sent the next time a puzzle screen opens or another attempt goes out.
+// Attempts are posted once per puzzle, and drill results once per finished line. If the backend cannot be reached, they wait on the
+// device and are sent the next time a puzzle screen opens or another attempt goes out.
 import { api, ApiError } from '@/api/client';
 import type { AttemptRequest, LessonProgressRequest } from '@/api/types';
 import { localId } from '@/lib/ids';
@@ -13,13 +13,15 @@ interface QueuedAttempt {
   readonly drill?: LessonProgressRequest;
 }
 
+/** Results the device would not keep, because its storage is full or blocked. They last until the app closes. */
+let unkept: readonly QueuedAttempt[] = [];
 let flushing: Promise<void> | null = null;
 
 function isPermanent(error: unknown): boolean {
   return error instanceof ApiError && (error.code === 'not_found' || error.code === 'bad_request');
 }
 
-async function pending(): Promise<QueuedAttempt[]> {
+async function kept(): Promise<QueuedAttempt[]> {
   return (await readJson<QueuedAttempt[]>(KEY)) ?? [];
 }
 
@@ -27,7 +29,9 @@ export const submitAttempt = (attempt: AttemptRequest): Promise<void> => submit(
 export const submitDrill = (drill: LessonProgressRequest): Promise<void> => submit({ drill });
 
 async function submit(result: Omit<QueuedAttempt, 'id'>): Promise<void> {
-  await writeJson(KEY, [...(await pending()), { id: localId('att'), ...result }]);
+  const queued = { id: localId('att'), ...result };
+  await writeJson(KEY, [...(await kept()), queued]);
+  if (!(await kept()).some((one) => one.id === queued.id)) unkept = [...unkept, queued];
   // A flush already running may have read the queue before this attempt joined it.
   if (flushing) await flushing;
   await flushAttempts();
@@ -37,7 +41,7 @@ export function flushAttempts(): Promise<void> {
   flushing ??= (async () => {
     try {
       const sent = new Set<string>();
-      for (const queued of await pending()) {
+      for (const queued of [...(await kept()), ...unkept]) {
         try {
           if (queued.attempt) await api.postAttempt(queued.attempt);
           if (queued.drill) await api.postLessonProgress(queued.drill);
@@ -49,7 +53,9 @@ export function flushAttempts(): Promise<void> {
         }
       }
       // Re-read so attempts queued while this flush ran are kept.
-      await writeJson(KEY, (await pending()).filter((queued) => !sent.has(queued.id)));
+      const waiting = (queued: QueuedAttempt) => !sent.has(queued.id);
+      unkept = unkept.filter(waiting);
+      await writeJson(KEY, (await kept()).filter(waiting));
     } finally {
       flushing = null;
     }
