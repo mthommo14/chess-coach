@@ -67,6 +67,13 @@ describe('a game', () => {
     expect(words(toldOf(board({ ...subject, toSee: [] }), { ...NOTHING, review: growing, job }))).toEqual([doing, '1...c6 gives their advantage away.']);
   });
 
+  test('says no moment that is in the review and not yet known to the board', () => {
+    const verdict = ['Slipped away over several moves.'];
+    expect(words(toldOf(board({ ...subject, moments: null, toSee: null }), { ...NOTHING, review }))).toEqual(verdict);
+    expect(words(toldOf(board({ ...subject, moments: [2], toSee: [2] }), { ...NOTHING, review }))).toEqual(verdict);
+    expect(words(toldOf(board({ ...subject, moments: [2], toSee: [] }), { ...NOTHING, review }))).toEqual([...verdict, '1...c6 gives their advantage away.']);
+  });
+
   test('says how another try at a move did, for as long as it is on the board', () => {
     const judged = { san: 'Nf3', comment: 'Keeps the game level.', played: false };
     const trial = { line: { start: LINE.moves[1]!.fen, moves: [], cursor: 0 }, before: null, retryOf: 3, judged: judged as never, find: null, lead: 0 };

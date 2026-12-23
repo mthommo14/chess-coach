@@ -64,8 +64,9 @@ const NOT_YET = 'I have not looked at this game yet. Go through it on the board,
 
 function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): readonly Told[] {
   if (!subject.ready) return [];
-  const waiting = new Set(subject.toSee ?? []);
-  const seen = (review ? momentsOf(review) : []).filter((ply) => !waiting.has(ply) && board.line.moves[ply - 1]);
+  const { moments: known, toSee } = subject;
+  // A review can be here a moment before the board knows of it, and what the board does not know of was not seen.
+  const seen = (review && toSee ? momentsOf(review) : []).filter((ply) => !toSee!.includes(ply) && (known?.includes(ply) ?? true) && board.line.moves[ply - 1]);
   const moments = seen.map((ply): Told => ({
     id: `move ${ply}`,
     spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip: board.side === 'black' },
