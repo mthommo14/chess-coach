@@ -20,7 +20,7 @@ If you want it from anywhere, you can also put a private copy online for one per
 |---|---|
 | `engine/` | The Python backend: data pipeline, puzzles, HTTP API and the coach. See [engine/README.md](engine/README.md). |
 | `app/` | The Expo app: the web workspace and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
-| `scripts/` | `start.sh` and `stop.sh` for a browser on Linux or macOS, `start.ps1` and `stop.ps1` for Windows and the phone. |
+| `scripts/` | `start.sh` and `stop.sh` for a browser on Linux, macOS or Git Bash, `start.ps1` and `stop.ps1` for Windows and the phone. |
 | `hosting/` | What the private copy on Vercel needs besides the code. `scripts/deploy.sh` puts it there. |
 | `docs/api.md` | The contract between the backend and the app. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
@@ -76,6 +76,16 @@ The coach signs in with the Claude Code login on this computer, so Claude Code m
 Open http://localhost:8000.
 The script builds the web app when it has changed, starts the backend, and says when it is ready.
 `./scripts/stop.sh` stops it.
+Both work in Git Bash on Windows too.
+
+In PowerShell on Windows, the same is:
+
+```powershell
+.\scripts\start.ps1 -Browser
+.\scripts\stop.ps1
+```
+
+It opens nothing to the network: only this computer can reach the app, and no Expo dev server runs.
 
 If it runs on another machine, forward the port and open the same address on your own computer:
 

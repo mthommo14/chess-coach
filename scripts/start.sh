@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts Chess Coach in the background on Linux or macOS, for a browser on this computer.
+# Starts Chess Coach in the background on Linux, macOS or Git Bash on Windows, for a browser on this computer.
 # Running it again while it runs changes nothing. scripts/stop.sh stops it.
 #   --build   build the web app again even if it looks up to date
 set -euo pipefail
@@ -20,6 +20,9 @@ command -v curl >/dev/null || fail "curl was not found."
 [ -d "$root/engine/node_modules/stockfish" ] || fail "Stockfish is missing. Run 'npm ci' in $root/engine."
 
 if curl -fsS "$url/api/health" >/dev/null 2>&1; then
+  # The phone's backend asks for a token, which the page in a browser does not have.
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/jobs")" != 401 ] ||
+    fail "Chess Coach is already running for the phone. Stop it with scripts/stop.ps1 in PowerShell, then start again."
   echo "Chess Coach is already running: $url"
   exit 0
 fi
