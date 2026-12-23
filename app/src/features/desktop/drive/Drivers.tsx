@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { onServerBack } from '@/api/server';
 import type { Strength } from '@/api/types';
 import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
+import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
 import { useAppearance } from '../appearance';
@@ -193,6 +194,15 @@ function usePuzzle(board: Board) {
     const timer = setTimeout(() => change((now) => actOnPuzzle(now, { type, now: Date.now() }), id), wait);
     return () => clearTimeout(timer);
   }, [wait, phase, ply, busy, id]);
+
+  // What the coach offered was about the puzzle as it stood. "Why does it work?" would give the next one away.
+  const stands = puzzle ? `${puzzle.puzzle.id} ${isFinished(puzzle)}` : null;
+  const stood = useRef({ id, stands });
+  useEffect(() => {
+    const before = stood.current;
+    stood.current = { id, stands };
+    if (before.id === id && before.stands !== null && before.stands !== stands) workspace.changeThread((thread) => (thread.choices ? { ...thread, choices: null } : thread));
+  }, [id, stands]);
 
   // Results are kept in this browser first and sent when the server can be reached.
   const progress = session?.progress;

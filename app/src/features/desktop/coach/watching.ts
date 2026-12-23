@@ -23,7 +23,8 @@ export function watchedAt(board: Board): string | null {
   const session = sessionOf(board);
   if (!session) return null;
   const { set, puzzle } = session;
-  if (!puzzle) return `${set.id} over`;
+  // Practice without an end is never over: its next puzzle is on its way.
+  if (!puzzle) return set.endless ? null : `${set.id} over`;
   const at = `${set.id} ${puzzle.puzzle.id}`;
   if (isFinished(puzzle)) return puzzle.phase === 'skipped' ? null : `${at} ${puzzle.phase}`;
   return puzzle.phase === 'solving' ? `${at} ${puzzle.played.length} ${puzzle.wrongMoves.length}` : null;

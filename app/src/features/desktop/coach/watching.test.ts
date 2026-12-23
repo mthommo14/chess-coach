@@ -21,6 +21,12 @@ test('there is something new to look at after each try, at the end of a puzzle a
   expect(seen[5]).toBe('s over');
 });
 
+test('practice without an end has no end to speak about', () => {
+  const endless = { ...set, endless: true } as PuzzleSet;
+  const waits = newBoard('b', { kind: 'puzzles', id: 's', title: null, count: 0, done: 0, resume: null, waits: null, session: sessionAt({ set: endless, progress: { version: 1, results: {} } as never }, 2, 0) });
+  expect(watchedAt(waits)).toBeNull();
+});
+
 test('a hint or a drawn arrow is nothing to ask about, and neither is a puzzle that was passed over', () => {
   const fresh = act(at(0), { type: 'lead_in_played', now: 0 });
   expect(watchedAt(act(fresh, { type: 'hint' }))).toBe(watchedAt(fresh));
