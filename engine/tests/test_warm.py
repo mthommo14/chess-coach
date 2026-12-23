@@ -36,9 +36,10 @@ def test_a_second_run_searches_nothing_and_the_coach_does_not_wait(few):
     assert len(few) == 4
 
 
-def test_it_stops_when_its_time_is_up(few):
+def test_it_stops_when_its_time_is_up_and_says_so(few, capsys):
     warm.run(minutes=0)
     assert few == []
+    assert "0 of 2 positions are ready" in capsys.readouterr().out
 
 
 def test_the_main_openings_come_first_and_then_the_notes(monkeypatch):

@@ -135,7 +135,10 @@ def _open() -> Iterator[sqlite3.Connection | None]:
         path.parent.mkdir(parents=True, exist_ok=True)
         con = sqlite3.connect(path, timeout=2, isolation_level=None)
         if new:
-            con.execute("PRAGMA journal_mode = WAL")  # readers do not wait for a writer
+            # Then readers do not wait for a writer. SQLite refuses at once, without waiting, when someone else is
+            # making the file just now, and they set it.
+            with contextlib.suppress(sqlite3.OperationalError):
+                con.execute("PRAGMA journal_mode = WAL")
         con.execute("PRAGMA synchronous = NORMAL")  # losing the last few searches to a power cut costs nothing
         con.execute(_TABLE)
     except (sqlite3.Error, OSError) as err:

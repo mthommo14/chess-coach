@@ -3,6 +3,8 @@
 import sqlite3
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import chess
 import pytest
@@ -179,3 +181,24 @@ def test_a_full_file_drops_what_was_unused_the_longest(data_dir, monkeypatch):
         assert 50 < con.execute("SELECT count(*) FROM searches").fetchone()[0] < 250
     con.close()
     assert cache.find(asked[-1]) and not cache.find(asked[1])
+
+
+def test_several_threads_that_need_the_new_file_at_once_all_keep_theirs(data_dir, caplog):
+    cache.use()
+    board = chess.Board()
+    score = chess.engine.PovScore(chess.engine.Cp(20), chess.WHITE)
+    info = {"score": score, "pv": [chess.Move.from_uci("e2e4")], "depth": 12, "seldepth": 14, "nodes": 1}
+    for again in range(20):
+        asked = [cache.question(f"engine {n}", board, DEPTH) for n in range(8)]
+        together = threading.Barrier(len(asked))
+
+        def keep(one, together=together):
+            together.wait()
+            cache.keep(one, DEPTH, [info])
+
+        with ThreadPoolExecutor(len(asked)) as pool:
+            list(pool.map(keep, asked))
+        assert all(cache.find(one) for one in asked), again
+        for file in cache.file().parent.glob("stockfish.sqlite*"):
+            file.unlink()
+    assert not caplog.records

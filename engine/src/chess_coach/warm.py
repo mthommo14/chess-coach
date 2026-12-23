@@ -5,7 +5,6 @@ are taught from. Each gets the questions that the coach's tools ask. The answers
 and what is there already is not searched again, so a run that was stopped carries on where it was.
 """
 
-import logging
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -16,8 +15,6 @@ import chess.engine
 from chess_coach import cache, knowledge, openings, puzzles, stockfish
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
-
-log = logging.getLogger("chess_coach.warm")
 
 COMMON = 10  # an opening position that this many named lines go through is one that people reach
 
@@ -74,7 +71,7 @@ def run(minutes: float) -> None:
     wanted = positions()
     began = time.monotonic()
     until = began + minutes * 60
-    log.info("%d positions, %d at a time, for at most %g minutes.", len(wanted), engine.PROCESSES, minutes)
+    print(f"{len(wanted)} positions, {engine.PROCESSES} at a time, for at most {minutes:g} minutes", flush=True)
     done = searched = 0
     try:
         with ThreadPoolExecutor(engine.PROCESSES) as pool:
@@ -84,10 +81,9 @@ def run(minutes: float) -> None:
                 done += 1
                 searched += found
                 if done % 100 == 0:
-                    log.info(
-                        "%d of %d positions, %d searches, %.0f s", done, len(wanted), searched, time.monotonic() - began
-                    )
+                    print(f"  {done} positions, {searched} searches, {time.monotonic() - began:.0f} s", flush=True)
     finally:
         engine.close()
-    log.info("%d of %d positions are ready, after %d searches in %.0f s.%s", done, len(wanted), searched,
-             time.monotonic() - began, "" if done == len(wanted) else " Run it again to carry on.")  # fmt: skip
+    print(f"{done} of {len(wanted)} positions are ready, after {searched} searches")
+    if done < len(wanted):
+        print("Run it again to carry on.")
