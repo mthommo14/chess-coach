@@ -7,7 +7,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 
-from chess_coach import api, web
+from chess_coach import api, cache, web
 from chess_coach.coach import engine
 from chess_coach.coach.chat import ChatManager
 from chess_coach.coach.router import chat_router
@@ -19,6 +19,7 @@ PORT = 8000
 
 
 def create_app(probe: bool = True) -> FastAPI:
+    cache.use()
     manager = ChatManager()
 
     @contextlib.asynccontextmanager

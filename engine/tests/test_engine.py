@@ -1,9 +1,11 @@
 """A Stockfish that hangs, dies or never starts is killed and replaced, and the search is done again."""
 
-import os
+import logging
+import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import Future
 from pathlib import Path
 
 import chess
@@ -21,7 +23,9 @@ def program(tmp_path, monkeypatch):
     """Say how each start of the program behaves, and get back the process numbers it has had."""
     monkeypatch.setattr(stockfish, "command", lambda: [sys.executable, FAKE, str(tmp_path)])
     monkeypatch.setattr(stockfish, "GRACE", 5.0)
-    monkeypatch.setattr(engine, "_engine", stockfish.Engine(deadline=2.0))
+    monkeypatch.setattr(engine, "SILENCE", 2.0)
+    monkeypatch.setattr(engine, "PROCESSES", 1)
+    monkeypatch.setattr(engine, "_shared", engine._Shared())
 
     def starts(*ways: str):
         (tmp_path / "ways").write_text("\n".join(ways))
@@ -31,13 +35,22 @@ def program(tmp_path, monkeypatch):
     engine.close()
 
 
+def listed(pid: int) -> bool:
+    if sys.platform == "win32":
+        found = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=True)
+        return str(pid) in found.stdout
+    found = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False)
+    return found.stdout.strip()[:1] not in ("", "Z")
+
+
 def running(pid: int) -> bool:
-    for _ in range(50):
-        stat = Path(f"/proc/{pid}/stat")
-        if not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z":
-            return False
+    """Whether it still runs after it has had a moment to end."""
+    until = time.monotonic() + 5
+    while listed(pid):
+        if time.monotonic() > until:
+            return True
         time.sleep(0.05)
-    return True
+    return False
 
 
 @pytest.mark.parametrize("limit", LIMITS, ids=["depth", "time"])
@@ -49,7 +62,7 @@ def test_a_search_is_done_again_on_a_new_process(program, way, limit):
     assert not running(first)
     assert engine.play(chess.Board(), limit, {"Skill Level": 3}).uci() == "e2e4"
     assert pids() == [first, second]  # and it is kept
-    os.kill(second, 0)
+    assert listed(second)
 
 
 def test_one_that_goes_wrong_twice_says_so_and_the_next_search_starts_afresh(program):
@@ -81,20 +94,62 @@ def test_a_search_that_hangs_does_not_block_the_others_for_ever(program):
 def test_a_mistake_of_ours_is_not_tried_again(program):
     pids = program()
     with pytest.raises(ZeroDivisionError):
-        engine._engine._search(lambda process: process.ping() or 1 / 0)
+        engine._shared.engines[0]._search(lambda process, _: process.ping() or 1 / 0, LIMITS[0])
     assert len(pids()) == 1
     assert engine.analyse(chess.Board(), LIMITS[0])["pv"]
 
 
-def test_letting_go_kills_one_that_hangs(program):
-    pids = program("deaf", "well")
+def test_a_slow_search_that_keeps_talking_is_left_to_finish(program):
+    """It takes twice as long as Stockfish may be silent here. A busy computer is not a broken engine."""
+    pids = program("slow")
+    assert engine.analyse(chess.Board(), LIMITS[0])["depth"] == 8
+    assert len(pids()) == 1
+
+
+def test_the_log_and_the_player_are_told_whether_it_was_slow_or_died(program, caplog):
+    program("hang", "hang", "die", "die")
+    with pytest.raises(stockfish.EngineFailedError, match="too slow"):
+        engine.analyse(chess.Board(), LIMITS[0])
+    assert [
+        r.message for r in caplog.records if "said nothing for 2 seconds" in r.message
+    ] and "ended" not in caplog.text
+    caplog.clear()
+    with pytest.raises(stockfish.EngineFailedError, match="did not answer"):
+        engine.analyse(chess.Board(), LIMITS[0])
+    assert "ended by itself" in caplog.text and "said nothing" not in caplog.text
+
+
+def test_people_share_a_few_processes_and_wait_for_one_that_is_free(program, monkeypatch):
+    monkeypatch.setattr(engine, "SILENCE", 10.0)
+    monkeypatch.setattr(engine, "PROCESSES", 2)
+    monkeypatch.setattr(engine, "_shared", engine._Shared())
+    pids, found = program("slow", "slow"), []
+    threads = [
+        threading.Thread(target=lambda: found.append(engine.analyse(chess.Board(), LIMITS[0]))) for _ in range(4)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(60)
+    assert len(found) == 4 and len(pids()) == 2
+
+
+def test_who_waits_too_long_for_a_free_one_is_told(program, monkeypatch):
+    program("well")
+    monkeypatch.setattr(engine, "WAIT", 0.1)
+    with engine._shared.one(), pytest.raises(stockfish.EngineFailedError, match="busy with other questions"):
+        engine.analyse(chess.Board(), LIMITS[0])
+    assert engine.analyse(chess.Board(), LIMITS[0])["pv"]
+
+
+def test_letting_go_kills_one_that_hangs(program, monkeypatch):
+    pids = program("deaf", "stubborn")
     engine.analyse(chess.Board(), LIMITS[0])
-    os.kill(pids()[1], 19)  # stopped: it cannot answer `quit`
     engine.close()
     assert not running(pids()[1])
 
 
-def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path):
+def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path, caplog):
     """A worker of the pipeline may still be searching when the pipeline stops."""
     pids = program("hang")
     one, found = stockfish.Engine(), []
@@ -112,6 +167,29 @@ def test_letting_go_ends_a_search_and_starts_nothing_new(program, tmp_path):
     one.quit()
     worker.join(30)
     assert len(found) == 1 and len(pids()) == 1
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]  # nothing went wrong
+
+
+def after(*found) -> list[Future]:
+    """Searches that have ended, each with what it found or the error it failed with."""
+    out = []
+    for one in found:
+        search = Future()
+        search.set_exception(one) if isinstance(one, Exception) else search.set_result(one)
+        out.append(search)
+    return out
+
+
+def test_a_long_run_leaves_out_what_failed_and_stops_when_nothing_works():
+    failed = stockfish.EngineFailedError()
+    assert sorted(stockfish.finished(after(1, failed, 2, failed))) == [1, 2]
+    assert list(stockfish.finished([])) == []
+    with pytest.raises(stockfish.EngineFailedError):
+        list(stockfish.finished(after(failed)))  # such as the one game somebody asked for
+    with pytest.raises(stockfish.EngineFailedError):
+        list(stockfish.finished(after(1, *[failed] * (2 * stockfish.GIVE_UP))))  # in any order, that many in a row
+    with pytest.raises(ZeroDivisionError):
+        list(stockfish.finished(after(1, ZeroDivisionError())))
 
 
 def test_the_player_is_told_in_words(client, monkeypatch):

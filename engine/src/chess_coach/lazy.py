@@ -5,6 +5,7 @@ reviews needs neither. The hosted copy leaves both out, which keeps it about 500
 """
 
 import importlib
+from types import ModuleType
 
 
 class Lazy:
@@ -13,8 +14,11 @@ class Lazy:
     def __init__(self, name: str):
         self._name = name
 
+    def load(self) -> ModuleType:
+        return importlib.import_module(self._name)
+
     def __getattr__(self, item: str):
-        return getattr(importlib.import_module(self._name), item)
+        return getattr(self.load(), item)
 
 
 pl = Lazy("polars")

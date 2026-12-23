@@ -5,6 +5,8 @@ import functools
 import os
 import sys
 
+from chess_coach import fullspeed
+
 
 def _locked(step):
     """Run a pipeline step while holding the pipeline lock, so two refreshes cannot overwrite each other's work."""
@@ -335,6 +337,10 @@ def main(argv: list[str] | None = None) -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
+    fullspeed.ask()  # before the packages load
+    from chess_coach import cache
+
+    cache.use()
     args.func(args)
 
 

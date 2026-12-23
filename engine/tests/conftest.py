@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import config
+from chess_coach import cache, config
 from tests import world
 from tests.chat_fakes import FakeClient
 
@@ -20,11 +20,28 @@ def player(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def every_search_is_a_search(monkeypatch):
+    """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
+    monkeypatch.setattr(cache, "_on", False)
+
+
 @pytest.fixture
 def data_dir(tmp_path, monkeypatch):
     """An empty, isolated data directory for the test."""
     monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path))
     return tmp_path
+
+
+@pytest.fixture
+def sites(data_dir, monkeypatch):
+    """Stand-ins for Chess.com and Lichess, at the last step before the network."""
+    from chess_coach import endpoints
+    from tests.sites_fake import Sites
+
+    fake = Sites()
+    monkeypatch.setattr(endpoints.urllib.request, "urlopen", fake)
+    return fake
 
 
 @pytest.fixture
@@ -55,7 +72,7 @@ def chat_client(built, monkeypatch):
     from chess_coach.coach import chat
 
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
-    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     FakeClient.instances = []
     with TestClient(server.create_app(probe=False)) as c:
         yield c

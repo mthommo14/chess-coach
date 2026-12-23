@@ -198,7 +198,7 @@ def test_a_new_question_ends_the_answer_nobody_is_reading(client):
 
 
 def test_another_copy_can_end_the_answer_nobody_is_reading(shared, data_dir, monkeypatch):
-    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     monkeypatch.setattr(turns, "BEAT_SECONDS", 0.05)
     FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 40, result()]
 

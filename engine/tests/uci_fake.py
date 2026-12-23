@@ -1,6 +1,7 @@
 """A chess program that behaves as badly as it is told to. Its first argument is a folder: every start adds a line to
-`starts` there with the process number, and `ways` has one line for each start: well, hang, die or deaf (it does not
-even answer when it is started). After the last one it goes on well."""
+`starts` there with the process number, and `ways` has one line for each start: well, hang, die, deaf (it does not
+even answer when it is started), slow (it takes its time and says so) or stubborn (it does not quit). After the last
+one it goes on well."""
 
 import os
 import sys
@@ -28,7 +29,14 @@ for line in sys.stdin:
         time.sleep(600)
     elif word == "go" and way == "die":
         sys.exit(1)
+    elif word == "go" and way == "slow":
+        for depth in range(1, 9):
+            time.sleep(0.5)
+            print(f"info depth {depth} score cp 31 pv e2e4", flush=True)
+        print("bestmove e2e4", flush=True)
     elif word == "go":
         print("info depth 5 score cp 31 pv e2e4\nbestmove e2e4", flush=True)
+    elif word == "quit" and way == "stubborn":
+        time.sleep(600)
     elif word == "quit":
         break

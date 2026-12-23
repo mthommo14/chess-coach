@@ -36,7 +36,7 @@ import queue
 import threading
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import chess
@@ -69,6 +69,7 @@ FIRST_PASS_KEEP_WITHIN = (
     10.0  # a move the depth-14 search accepted stays accepted unless depth 18 puts it this far behind
 )
 LINE_PLIES = 6  # how much of the engine's line an explanation quotes
+LEFT = "left_for_the_next_run"  # Stockfish gave no answer
 REFINE_VERSION = 1  # bump to invalidate parquet/puzzle_refine.parquet
 
 
@@ -277,8 +278,7 @@ def run_refine(
     pool = ThreadPoolExecutor(len(started))
     try:
         futures = [pool.submit(task, c) for c in todo]
-        for n, fut in enumerate(as_completed(futures), 1):
-            c, res = fut.result()
+        for n, (c, res) in enumerate(stockfish.finished(futures), 1):
             with lock:
                 cache[f"{c.id}|{c.fen}"] = res
                 results[c.id] = res
@@ -347,8 +347,7 @@ def run_checks(cands: list[Candidate], workers: int, on_progress: Progress | Non
     pool = ThreadPoolExecutor(len(started))
     try:
         futures = [pool.submit(task, c) for c in todo]
-        for n, fut in enumerate(as_completed(futures), 1):
-            c, res = fut.result()
+        for n, (c, res) in enumerate(stockfish.finished(futures), 1):
             with lock:
                 cache[f"{c.id}|{c.fen}"] = res
                 new[c.id] = res
@@ -656,7 +655,7 @@ def compute(workers: int, on_progress: Progress | None = None) -> tuple[pl.DataF
     rejected, kept = Counter(), Counter()
     passed = []
     for c in cands:
-        reason = rejection(c, results[c.id])
+        reason = rejection(c, results[c.id]) if c.id in results else LEFT
         if reason:
             rejected[(c.flavour, reason)] += 1
         else:
@@ -664,8 +663,8 @@ def compute(workers: int, on_progress: Progress | None = None) -> tuple[pl.DataF
     refined = run_refine(passed, results, workers, on_progress)
     rows = []
     for c in passed:
-        res = results[c.id] | refined[c.id]
-        reason = rejection(c, res)
+        res = results[c.id] | refined.get(c.id, {})
+        reason = rejection(c, res) if c.id in refined else LEFT
         if reason:
             rejected[(c.flavour, reason)] += 1
             continue

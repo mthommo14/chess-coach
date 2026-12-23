@@ -25,11 +25,7 @@ from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
 from chess_coach.config import Player, data_dir, player, playing_as, shared_state
-
-try:
-    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
-except ImportError:  # the hosted copy leaves the SDK out: its coach is an OpenRouter model
-    ClaudeAgentOptions = ClaudeSDKClient = None
+from chess_coach.lazy import sdk
 
 log = logging.getLogger("chess_coach.chat")
 
@@ -51,9 +47,9 @@ def workdir() -> Path:
     return path
 
 
-def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = True) -> ClaudeAgentOptions:
+def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = True) -> sdk.ClaudeAgentOptions:
     allowed = [f"mcp__{tools.SERVER}__{name}" for name in tools.tool_names()] if with_tools else []
-    return ClaudeAgentOptions(
+    return sdk.ClaudeAgentOptions(
         model=model(),
         system_prompt=system_prompt(),
         tools=[],  # no built-in tools at all
@@ -96,7 +92,7 @@ def new_client(session_id: str, resume: bool):
     """Who does the talking: Claude on this machine's login, or a model from OpenRouter where that is turned on."""
     if openrouter.enabled():
         return openrouter.OpenRouterClient(session_id, system_prompt())
-    return ClaudeSDKClient(options=options(session_id, resume, tools.build_server(session_id)))
+    return sdk.ClaudeSDKClient(options=options(session_id, resume, tools.build_server(session_id)))
 
 
 class TurnTakenError(RuntimeError):
@@ -108,7 +104,7 @@ class Turn:
         self.session_id = session_id
         self.player: Player | None = player()  # whose conversation it is
         self.token = uuid.uuid4().hex  # which request this is, for the other copies of a hosted app
-        self.client: ClaudeSDKClient | openrouter.OpenRouterClient | None = None
+        self.client: sdk.ClaudeSDKClient | openrouter.OpenRouterClient | None = None
         self.interrupt_requested = False
         # Set when the app went away mid-turn (closed, reloaded, lost the network). The answer is still finished and
         # kept, unless the player comes back with another question.
@@ -357,7 +353,8 @@ class ChatManager:
             self.status = "ready" if os.environ.get("OPENROUTER_API_KEY") else "unavailable"
             return self.status
         try:
-            client = ClaudeSDKClient(options=options(str(uuid.uuid4()), False, None, with_tools=False))
+            await asyncio.to_thread(sdk.load)  # takes a second or more, in which the app can already be used
+            client = sdk.ClaudeSDKClient(options=options(str(uuid.uuid4()), False, None, with_tools=False))
             await client.connect()
             try:
                 await client.query("Reply with the single word: ready")

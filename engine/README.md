@@ -30,6 +30,7 @@ No code assumes any other location.
   state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
   lichess/             the Lichess puzzle download and library.duckdb
   openings/            the Lichess opening book, as downloaded
+  stockfish.sqlite     what Stockfish has found, so the same question is not searched twice; safe to delete
   job_logs/            one log per background job
 ```
 
@@ -106,6 +107,26 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs and practice games), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+
+## What Stockfish has already found
+
+`src/chess_coach/cache.py` keeps every finished search from depth 12 up in `stockfish.sqlite`, for the coach, the lessons, the puzzles and the pipeline together.
+A position that was searched when a game was analysed is then known at once when the coach is asked about it.
+
+- Only the very same question is answered from it: the same Stockfish build, position, depth, number of lines and choice of moves.
+  A deeper result never answers a shallower question, because the numbers before and after a move must come from the same depth.
+- A search that its time limit cut short is not kept.
+- Positions belong to nobody, so all players share the file, in `config.shared_dir()`.
+- It holds at most 100 MB, and the searches unused for the longest go first.
+- The server and the command line turn it on.
+  Tests and experiments do not, so there a search is a search.
+
+## Speed on Windows
+
+Windows keeps a process without a window on the slow cores of the processor, even when the fast ones are idle.
+On the laptop this was measured on, a depth-18 search took 19 seconds like that and 0.7 seconds otherwise.
+So the server, every command and each Stockfish process ask for full speed for themselves when they start (`fullspeed.py`).
+That changes no Windows setting, and Linux and macOS need nothing.
 
 ## Error events
 
@@ -317,8 +338,10 @@ Claude gets the same facts and picks its own tools.
 ### The shared board
 
 The app's Practice pane holds a board that he and the coach share (`BoardState` and `BoardEvent` in `docs/api.md`).
-The code is in `src/chess_coach/coach/board.py`; the tools share one Stockfish process (`coach/engine.py`).
-A search that takes over a minute, or whose process dies, is done again on a new process (`stockfish.Engine`, which the pipeline uses as well, with five minutes).
+The code is in `src/chess_coach/coach/board.py`; the tools share up to three Stockfish processes (`coach/engine.py`), and a fourth search waits for one to be free.
+A process that says nothing for a minute, or dies, is replaced and the search is done again (`stockfish.Engine`, which the pipeline uses as well, with five minutes).
+How long a search takes is no reason to stop it, because a busy computer is not a broken engine.
+In the pipeline a position that fails twice is left for the next run, and the run goes on.
 
 From the app to the coach:
 

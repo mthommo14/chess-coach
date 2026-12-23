@@ -17,7 +17,7 @@ import os
 import queue
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -250,8 +250,7 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
     t0 = time.time()
     try:
         futures = [pool.submit(task, g) for g in todo]
-        for n, fut in enumerate(as_completed(futures), 1):
-            game, rows = fut.result()
+        for n, (game, rows) in enumerate(stockfish.finished(futures), 1):
             pending.extend(rows)
             eta = (time.time() - t0) / n * (len(todo) - n) / 60
             print(f"[{n}/{len(todo)}] {game['game_id']} {len(rows)} plies, ~{eta:.0f} min left", flush=True)

@@ -74,7 +74,7 @@ def test_a_stockfish_that_died_is_replaced():
     limit = chess.engine.Limit(depth=4)
 
     def kill() -> None:
-        os.kill(engine._engine._process.transport.get_pid(), signal.SIGKILL)
+        os.kill(engine._shared.engines[0]._process.transport.get_pid(), signal.SIGTERM)
 
     engine.analyse(board, limit)
     kill()

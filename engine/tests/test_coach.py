@@ -317,7 +317,7 @@ def test_a_turn_whose_app_went_away_gives_way_to_a_new_one(built, monkeypatch):
     """Reopening the app mid-reply and tapping Retry used to get 409 for the turn being wound down."""
     import asyncio
 
-    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     FakeClient.instances = []
     FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, result()]
 
@@ -344,7 +344,7 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
     round 1 by reloading mid-reply). It ends by itself, and its answer is kept."""
     import anyio
 
-    monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     FakeClient.instances = []
     FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 4, *text_block_events("it over."), result()]
 

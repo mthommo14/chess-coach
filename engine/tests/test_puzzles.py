@@ -5,7 +5,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import catalog, exchange, puzzles, validate
+from chess_coach import catalog, exchange, puzzles, stockfish, validate
 
 # Scholar's mate pattern: Black's ...Nf6?? lets White play Qxf7#.
 BEFORE = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
@@ -443,3 +443,28 @@ def test_a_win_the_score_does_not_bear_out_is_not_claimed():
     line = ["c3d5", "e8d7", "e1e2"]
     assert puzzles._purpose(fen, line, None, 400) == "wins a bishop"
     assert puzzles._purpose(fen, line, None, 50) == "takes the bishop on d5"
+
+
+def test_a_position_stockfish_fails_on_is_left_for_the_next_run(data_dir, monkeypatch, capsys):
+    import polars as pl
+
+    events = pl.DataFrame([_event(game_id="1"), _event(game_id="2", event_id="2:7")])
+    (data_dir / "parquet").mkdir()
+    events.write_parquet(data_dir / "parquet" / "events.parquet")
+    pl.DataFrame([GAME | {"game_id": g} for g in "12"]).write_parquet(data_dir / "parquet" / "games.parquet")
+    searched = []
+    monkeypatch.setattr(puzzles, "candidates", lambda e, real=puzzles.candidates: real(e)[::3])  # the missed chances
+    monkeypatch.setattr(puzzles, "check_tactic", lambda *_: {"ok": True, "reason": "", "cp": 9999, "second_cp": 0,
+                                                             "line": ["h5f7"]})  # fmt: skip
+
+    def refine(engine, fen, first):
+        searched.append(fen)
+        if len(searched) == 1:
+            raise stockfish.EngineFailedError(stockfish.TOO_SLOW)
+        return {"ok": True, "reason": "", "continuation": []}
+
+    monkeypatch.setattr(puzzles, "refine_tactic", refine)
+    df, kept, rejected = puzzles.compute(1)
+    assert df.height == 1 and sum(kept.values()) == 1 and rejected == {("missed_chance", puzzles.LEFT): 1}
+    df, _, rejected = puzzles.compute(1)
+    assert df.height == 2 and not rejected and len(searched) == 3  # only the one that was left
