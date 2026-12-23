@@ -201,6 +201,23 @@ def test_a_second_clue_says_more_and_needs_no_coach(stockfish):
     assert clues[1][0]["says"].startswith("The piece to move is") and "The piece to move is" not in clues[0][0]["says"]
 
 
+def test_a_clue_is_about_the_move_looked_for_now_and_not_an_earlier_miss(stockfish, monkeypatch):
+    start = "2b2rk1/1p1nbppp/2p1pn2/8/2P4N/2B2QP1/2qN1P1P/3R1BK1 w - - 14 21"
+    now = "2b2rk1/1p1nbppp/2p1pn2/8/2P4N/2qB1QP1/3N1P1P/3R2K1 w - - 0 22"
+    steps = [("f1d3", "Bd3"), ("c2c3", "Qxc3"), ("d3h7", "Bxh7+"), ("f6h7", "Nxh7"), ("f3c3", "Qxc3")]
+    puzzle = state_puzzles(PUZZLE)[0] | {"fen": start, "solution": [{"uci": uci, "san": san} for uci, san in steps]}
+    monkeypatch.setattr(board, "stored_puzzle", lambda _: puzzle)
+    missed = {"fen": start, "uci": "f3h5", "san": "Qh5"}
+    solving = {"set_id": None, "puzzle_id": PUZZLE, "index": 0, "status": "solving", "wrong_moves": [missed]}
+    first = board.parse_state(board_json(mode="puzzle", puzzle=solving, start_fen=start, fen=start))
+    assert board.clue(first).startswith("It is not a check or a capture.")
+    second = board.parse_state(board_json(mode="puzzle", puzzle=solving, start_fen=start, fen=now))
+    assert board.clue(second) == "You have a check. Look where it leads."
+    # And what must not be told is the move of this position too.
+    board.describe(second, "s1")
+    assert board.is_solving("s1", second.screen) and not board.is_solving("s1", first.screen)
+
+
 def test_next_in_a_puzzle_is_not_about_the_lesson_that_waits(stockfish):
     waiting = puzzle_board() | {"walk": {"id": start()["id"]}}
     assert found("next", waiting) is None

@@ -352,7 +352,7 @@ def clue(parsed: BoardState, *, more: bool = False) -> str | None:
     puzzle = stored_puzzle(p)
     if puzzle is None:
         return None
-    b, at = chess.Board(puzzle["fen"]), key(parsed.wrong[-1][0] if parsed.wrong else parsed.screen)
+    b, at = chess.Board(puzzle["fen"]), key(parsed.screen)  # a wrong try never stays on it
     for m in puzzle["solution"] or puzzle["acceptable"][:1]:
         if key(b) == at:
             return facts.clue(b, chess.Move.from_uci(m["uci"]), more=more)
@@ -599,8 +599,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     you = parsed.orientation == "white"  # the app keeps the board on the player's side
     voice = facts.Voice(you, by_number=level.reads_scores())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
-    looking = (parsed.wrong[-1][0] if parsed.wrong else parsed.screen) if asks_for_a_move(parsed) else None
-    sit(session_id, you, looking)
+    sit(session_id, you, parsed.screen if asks_for_a_move(parsed) else None)
     lines = [
         "[The Practice board, as the app sent it with this message. "
         "All of it was worked out by the app, so it is true.",
