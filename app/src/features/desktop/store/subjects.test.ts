@@ -47,6 +47,12 @@ test('a board says that it is loading until there is something on it', () => {
   for (const board of [reviewed(), opened(), learning()]) expect(isLoading(board)).toBe(false);
 });
 
+test('a game that is missing is gone when it was looked at before, and else it can be too new', () => {
+  const { subject, ...board } = reviewed();
+  expect(isGone({ ...board, subject }, true)).toBe(true);
+  expect(isGone({ ...board, subject: { ...subject, moments: null } as typeof subject }, true)).toBe(false);
+});
+
 describe('a finished game', () => {
   test('opens at its first moment, whoever played it, and keeps its place after that', () => {
     const board = reviewed();

@@ -65,9 +65,10 @@ const GONE = { game: 'This game is no longer here', puzzles: 'These puzzles are 
 
 /**
  * What the board is for cannot come any more: the server does not have it. A game with its moves on the board can still be
- * too new for the server, and a board of its own or of a note needs nothing from it.
+ * too new for the server, unless it was looked at before. A board of its own or of a note needs nothing from it.
  */
-export const isGone = (board: Board, missing: boolean): boolean => missing && board.subject.kind in GONE && (board.subject.kind !== 'game' || isLoading(board));
+export const isGone = (board: Board, missing: boolean): boolean =>
+  missing && board.subject.kind in GONE && (board.subject.kind !== 'game' || board.subject.moments !== null || isLoading(board));
 
 const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', time: 'Time is up', resigned: 'You gave up' } as const;
 /** The themes that say that the answer wins. */

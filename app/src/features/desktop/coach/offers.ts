@@ -168,7 +168,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
   const fen = fenAt(line);
   switch (subject.kind) {
     case 'game':
-      if (!subject.ready) return null;
+      if (!subject.ready || known.gone) return null;
       return review && review.moves.length > 0 ? afterMoment(subject, review, ideas, line.cursor, fen, items) : beforeAnalysis(subject, known, line.cursor);
     case 'puzzles':
       return runsInto(board, miss) ? only(HAPPENS) : afterPuzzle(subject, fen, items);
