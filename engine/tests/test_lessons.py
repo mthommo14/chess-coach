@@ -191,3 +191,16 @@ def test_the_puzzles_of_a_lesson_are_at_the_players_level(book, data_dir, monkey
     assert asked == {training.rating_band()}
     [(low, high)] = asked
     assert low <= config.level().rating < high
+
+
+def test_of_two_places_for_another_line_the_one_in_the_earlier_line_is_taken(book):
+    d = lessons.Drafter(book, None, lessons.Evaluator(FakeEngine()), book.by_name("Vienna Game: Vienna Gambit"), "white")
+    asked = []
+    d._engine_top = lambda board: asked.append(board.fen()) or []
+    replies = ["d7d5", "e5f4", "d7d6", "b8c6", "f8c5", "f8b4", "a7a6"]
+    assert d.engine_alternative([(*d.root, reply, "g1f3", "h7h6") for reply in replies]) is None
+
+    def after(reply):
+        return lessons.board_after((*d.root, reply, "g1f3")).fen()
+
+    assert asked == [lessons.board_after(d.root).fen(), *map(after, replies)]

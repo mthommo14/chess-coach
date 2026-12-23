@@ -296,7 +296,8 @@ class Drafter:
     def engine_alternative(self, lines: list[tuple[str, ...]]) -> tuple[tuple[str, ...], str] | None:
         """Stockfish's next choice for the opponent, at the earliest opponent move after the opening that has one
         not yet in the lesson, for a lesson that would otherwise have too few lines."""
-        prefixes = sorted({line[:i] for line in lines for i in range(len(self.root), len(line))}, key=len)
+        # Of two equally early, the one in the line that came first, or the same lesson would differ from run to run.
+        prefixes = sorted(dict.fromkeys(line[:i] for line in lines for i in range(len(self.root), len(line))), key=len)
         for prefix in prefixes:
             if board_after(prefix).turn == self.color:
                 continue
