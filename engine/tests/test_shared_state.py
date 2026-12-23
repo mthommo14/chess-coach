@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import psycopg
 import pytest
 
-from chess_coach import db, postgres, state, turns
+from chess_coach import config, db, postgres, state, turns
 from chess_coach.coach import chat, openrouter
 from tests.chat_fakes import parse_stream
 
@@ -93,6 +93,27 @@ def test_the_ceiling_holds_when_calls_arrive_together(shared):
         got = list(pool.map(lambda _: state.reserve_spend(0.01, 0.055), range(24)))
     assert sum(g is not None for g in got) == 5
     assert state.spent_today() == pytest.approx(0.05)
+
+
+@pytest.mark.parametrize("kept_in", ["sqlite", "postgres"])
+def test_one_player_cannot_use_up_the_others_day(friend, request, kept_in):
+    if kept_in == "postgres":
+        request.getfixturevalue("shared")
+
+    def ask(who) -> bool:
+        with config.playing_as(who):
+            return state.reserve_spend(0.1, 1.0) is not None
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(lambda _: ask(friend), range(12))) == 6  # 60 cents of the dollar
+    assert [ask(None) for _ in range(6)] == [True] * 4 + [False] * 2  # the rest of it, and the dollar holds for both
+    assert state.spent_today() == pytest.approx(1.0)
+    with config.playing_as(friend):
+        assert state.counts()["model_spend"] == 0  # it is all in one place
+
+
+def test_a_player_alone_has_the_whole_day(data_dir):
+    assert [state.reserve_spend(0.25, 1.0) is not None for _ in range(5)] == [True] * 4 + [False]
 
 
 def test_starting_twice_at_once_makes_the_tables_once(shared):

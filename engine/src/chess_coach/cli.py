@@ -160,20 +160,20 @@ def _invite(args: argparse.Namespace) -> None:
     from datetime import UTC, datetime
 
     from chess_coach import signin
-    from chess_coach.config import PERTH, shared_state
+    from chess_coach.config import shared_state, time_zone
 
     if not shared_state():
         raise SystemExit("Invites are for the hosted copy, so this needs CHESS_COACH_STATE=postgres and its settings.")
 
     def day(at: float) -> str:
-        return f"{datetime.fromtimestamp(at, UTC).astimezone(PERTH):%Y-%m-%d %H:%M} AWST"
+        return f"{datetime.fromtimestamp(at, UTC).astimezone(time_zone()):%Y-%m-%d %H:%M %Z}"
 
     if args.what == "make":
         if not (args.name or "").startswith("https://"):
             raise SystemExit("Say which site the link is for: chess-coach invite make https://chess.example.com")
         invite_id, secret = signin.invite()
         print(f"{args.name.rstrip('/')}/join#{secret}")
-        print(f"This is shown once. It lets anyone who has it in for {signin.DAYS} days. "
+        print(f"This is shown once. It works for {signin.DAYS} days, for the one person who opens it first. "
               f"End it with: chess-coach invite end {invite_id}")  # fmt: skip
     elif args.what == "end":
         ended = signin.end_invite(args.name or "")
@@ -181,9 +181,12 @@ def _invite(args: argparse.Namespace) -> None:
             raise SystemExit("There is no such invite. `chess-coach invite list` names them.")
         print(f"Ended, and {ended} browser{'' if ended == 1 else 's'} signed out.")
     else:
-        for one in signin.invites():
-            print(f"{one['id']}  made {day(one['created_at'])}, works until {day(one['expires_at'])}, "
-                  f"in use by: {', '.join(one['guests']) or 'nobody'}")  # fmt: skip
+        for one, verdict, browsers in signin.invites():
+            until = {"open": f"works until {day(one.expires_at)}", "expired": f"ran out {day(one.expires_at)}",
+                     "revoked": f"ended {day(one.revoked_at or 0)}"}[verdict]  # fmt: skip
+            who = f"opened by {one.used_by}" if one.used_by else "not opened yet"
+            print(f"{one.id}  made {day(one.created_at)}, {until}, {who}, "
+                  f"{browsers} browser{'' if browsers == 1 else 's'} signed in")  # fmt: skip
 
 
 def _reset_state(args: argparse.Namespace) -> None:
@@ -229,15 +232,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("analyse", help="rebuild games.parquet and engine-analyse new games into moves.parquet")
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games that ended in the last N days (default 30)")
-    when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
+    when.add_argument("--since", help="analyse games that ended on or after this day, YYYY-MM-DD")
     p.add_argument("--time-class", default="rapid", help="rapid, blitz, bullet, daily, or all (default rapid)")
     p.add_argument("--depth", type=int, default=18, help="engine search depth (default 18, the benchmark depth)")
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_analyse)
 
-    p = sub.add_parser("kpis", help="print the KPI report: the October benchmark against games since")
+    p = sub.add_parser("kpis", help="print the KPI report: the games before coaching began against those since")
     p.add_argument(
-        "--since", help="compare games that ended on or after this Perth date (default: after the benchmark)"
+        "--since", help="compare games from this day on, YYYY-MM-DD (default: since coaching began, or the last 20)"
     )
     p.add_argument("--time-class", default="rapid")
     p.set_defaults(func=_kpis)
@@ -273,7 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games from the last N days (default 30)")
-    when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
+    when.add_argument("--since", help="analyse games that ended on or after this day, YYYY-MM-DD")
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_refresh)
 

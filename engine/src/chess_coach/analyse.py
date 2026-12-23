@@ -27,7 +27,7 @@ import chess.engine
 import chess.pgn
 
 from chess_coach import stockfish
-from chess_coach.config import PERTH, games_parquet, moves_parquet, parquet_dir, raw_dir, username
+from chess_coach.config import games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
 
@@ -288,7 +288,7 @@ def run(
     print(f"games.parquet: {games.height} games")
 
     if since:
-        start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC)
+        start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=time_zone()).astimezone(UTC)
     else:
         start = datetime.now(UTC) - timedelta(days=days if days is not None else 30)
     path = moves_parquet()
@@ -303,7 +303,7 @@ def run(
     if game_ids is not None:
         print(f"engine analysis: {len(todo)} of {len(game_ids)} chosen games are new")
     else:
-        since_text = f"{start.astimezone(PERTH):%Y-%m-%d %H:%M} AWST"
+        since_text = f"{start.astimezone(time_zone()):%Y-%m-%d %H:%M %Z}"
         print(f"engine analysis: {len(todo)} new {time_class} games since {since_text}")
     if todo:
         n_workers = workers if workers else max(1, (os.cpu_count() or 2) - 1)

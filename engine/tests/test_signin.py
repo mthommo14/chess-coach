@@ -5,6 +5,8 @@ import json
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -104,7 +106,7 @@ def test_a_code_signs_in_and_signing_out_ends_it(site, supabase, resend):
     assert "Domain" not in cookie and "theirs" not in str(reply.headers) + reply.text
     assert site.get("/api/games").json()["games"] and site.get("/api/health").json()["counts"]["library_puzzles"] == 3
     token = site.cookies[signin.COOKIE]
-    with state.connect() as con:
+    with state.common() as con:
         assert token not in str(con.execute("SELECT * FROM sign_ins").fetchall())
     assert site.post("/api/sign-out").status_code == 200
     assert site.get("/api/games").status_code == 401
@@ -230,7 +232,7 @@ def test_tries_are_limited_for_each_network(site, supabase):
 
 
 def _age_tries(seconds: int) -> None:
-    with state.connect() as con:
+    with state.common() as con:
         con.execute("UPDATE sign_in_tries SET at = at - ?", (seconds,))
 
 
@@ -260,7 +262,7 @@ def test_the_owner_gets_ten_emails_a_day_at_most(site, resend, monkeypatch):
 
 
 def test_guesses_from_many_networks_are_limited_without_saying_so(site, monkeypatch):
-    monkeypatch.setitem(signin.OWNER_LIMITS, "check", ((3, 3600),))
+    monkeypatch.setitem(signin.ADDRESS_LIMITS, "check", ((3, 3600),))
     for n in range(4):
         body = {"email": OWNER, "code": CODE if n == 3 else "000000"}
         reply = site.post("/api/sign-in", json=body, headers={"x-real-ip": f"203.0.113.{n}"})
@@ -287,7 +289,7 @@ def test_an_old_session_and_one_for_another_owner_are_over(site, monkeypatch):
     assert site.get("/api/games").status_code == 401
     monkeypatch.setenv("ALLOWED_EMAIL", OWNER)
     assert site.get("/api/games").status_code == 200
-    with state.connect() as con:
+    with state.common() as con:
         con.execute("UPDATE sign_ins SET expires_at = ?", (time.time() - 1,))
     assert site.get("/api/games").status_code == 401
 
@@ -310,7 +312,32 @@ def join(site, secret: str, email: str = "Sam@example.com", network: str = "203.
     return site.post("/api/join", json={"secret": secret, "email": email}, headers={"x-real-ip": network})
 
 
-NO_LINK = {"error": {"code": "bad_request", "message": "This link does not work any more. Ask for a new one."}}
+def refused(verdict: str) -> dict:
+    return {"error": {"code": "bad_request", "message": signin.REFUSED[verdict]}}
+
+
+NOW = 1_800_000_000.0
+
+
+@pytest.mark.parametrize(("changed", "email", "verdict"), [
+    ({}, "sam@example.com", "open"),
+    ({"used_by": "sam@example.com"}, "sam@example.com", "open"),  # again, in a new browser
+    ({"used_by": "sam@example.com"}, " Sam@Example.com ", "open"),
+    ({"used_by": "sam@example.com"}, "pat@example.com", "used"),
+    ({"used_by": "sam@example.com"}, None, "open"),  # what the list says of it
+    ({"expires_at": NOW}, "sam@example.com", "expired"),
+    ({"expires_at": NOW + 1}, "sam@example.com", "open"),
+    ({"revoked_at": NOW - 1}, "sam@example.com", "revoked"),
+    ({"revoked_at": NOW - 1, "expires_at": NOW - 2, "used_by": "pat@example.com"}, "sam@example.com", "revoked"),
+    ({"expires_at": NOW - 2, "used_by": "pat@example.com"}, "sam@example.com", "expired"),
+])  # fmt: skip
+def test_what_a_link_is_worth(changed, email, verdict):
+    fresh = signin.Invite("invite_1", NOW - 5, NOW + 5, None, None)
+    assert signin.decide(replace(fresh, **changed), email, NOW) == verdict
+
+
+def test_a_secret_nobody_was_given_is_worth_nothing():
+    assert signin.decide(None, "sam@example.com", NOW) == "unknown"
 
 
 def test_an_invite_lets_a_guest_in_and_ending_it_puts_them_out(site, resend, supabase):
@@ -331,16 +358,65 @@ def test_an_invite_lets_a_guest_in_and_ending_it_puts_them_out(site, resend, sup
     with state.common() as con:
         kept = str([con.execute(f"SELECT * FROM {t}").fetchall() for t in ("invites", "guest_sign_ins")])
     assert not [s for s in (secret, other, *guests) if s in kept]
-    assert [(i["id"], i["guests"]) for i in signin.invites()] == [
-        (invite_id, ["Sam@example.com"] * 2), (other_id, ["Sam@example.com"]),
-    ]  # fmt: skip
+    listed = [(one.id, one.used_by, verdict, browsers) for one, verdict, browsers in signin.invites()]
+    assert listed == [(invite_id, "sam@example.com", "open", 2), (other_id, "sam@example.com", "open", 1)]
 
-    assert signin.end_invite(invite_id) == 2 and signin.end_invite(invite_id) is None
+    assert signin.end_invite(invite_id) == 2 and signin.end_invite(invite_id) == 0
+    assert signin.end_invite("invite_0") is None
     inside = [
         site.get("/api/games", headers={"cookie": f"{signin.COOKIE}={token}"}).status_code for token in (*guests, owner)
     ]
     assert inside == [401, 401, 200, 200]
-    assert join(site, secret).status_code == 400
+    assert join(site, secret).json() == refused("revoked")
+    assert [verdict for _, verdict, _ in signin.invites()] == ["revoked", "open"]
+
+
+def test_a_link_belongs_to_who_opened_it_first(site):
+    _, secret = signin.invite()
+    assert join(site, secret).status_code == 200
+    site.cookies.clear()
+    assert join(site, secret, "pat@example.com").json() == refused("used") and not site.cookies
+    assert join(site, secret, " sam@EXAMPLE.com").status_code == 200
+
+
+def test_of_two_who_open_a_new_link_at_once_one_is_first(site):
+    for _ in range(5):
+        _, secret = signin.invite()
+        with ThreadPoolExecutor(6) as pool:
+            got = list(pool.map(signin._join, [secret] * 6, [f"guest{n % 3}@example.com" for n in range(6)]))
+        first = signin.invites()[-1][0].used_by
+        assert [token is not None for _, token in got] == [f"guest{n % 3}@example.com" == first for n in range(6)]
+
+
+def test_ending_a_link_while_it_is_opened_leaves_nobody_in(site):
+    for _ in range(5):
+        invite_id, secret = signin.invite()
+        with ThreadPoolExecutor(5) as pool:
+            tokens = [pool.submit(signin._join, secret, "sam@example.com") for _ in range(4)]
+            pool.submit(signin.end_invite, invite_id).result()
+        assert not [t for t in tokens if signin.signed_in(t.result()[1])]
+
+
+def test_a_guest_who_asks_for_codes_uses_up_none_of_the_owners(site, resend):
+    """They may be in one house, and the sign-in page is easily taken for the invite's."""
+    for _ in range(5):
+        guest = site.post("/api/sign-in/code", json={"email": "sam@example.com"})
+        enter(site, "sam@example.com", "000000")
+    assert guest.status_code == 429 and enter(site, "sam@example.com").status_code == 429 and resend.sent == []
+    assert site.post("/api/sign-in/code", json={"email": OWNER}).status_code == 200 and len(resend.sent) == 1
+    assert enter(site).status_code == 200
+
+
+def test_the_counts_of_codes_are_kept_for_each_address(site, resend, monkeypatch):
+    monkeypatch.setattr(signin, "EMAIL_GAP_SECONDS", 0)
+    monkeypatch.setitem(signin.LIMITS, "code", ((100, 900),))
+    for _ in range(6):
+        site.post("/api/sign-in/code", json={"email": OWNER})
+    assert len(resend.sent) == 5 and signin._last_email()[0] == "sent"
+    monkeypatch.setenv("ALLOWED_EMAIL", "pat@example.com")
+    assert signin._last_email()[1] == float("inf")
+    site.post("/api/sign-in/code", json={"email": "pat@example.com"})
+    assert len(resend.sent) == 6
 
 
 def test_a_guest_can_sign_out(site):
@@ -356,7 +432,7 @@ def test_a_link_and_a_guests_session_are_over_after_their_days(site):
     join(site, secret)
     with state.common() as con:
         con.execute("UPDATE invites SET expires_at = ?", (time.time() - 1,))
-    assert join(site, secret).json() == NO_LINK
+    assert join(site, secret).json() == refused("expired")
     assert site.get("/api/games").status_code == 200
     with state.common() as con:
         con.execute("UPDATE guest_sign_ins SET expires_at = ?", (time.time() - 1,))
@@ -367,7 +443,7 @@ def test_a_link_and_a_guests_session_are_over_after_their_days(site):
 def test_a_wrong_link_lets_nobody_in(site, secret):
     signin.invite()
     started = time.monotonic()
-    assert join(site, secret).json() == NO_LINK
+    assert join(site, secret).json() == refused("unknown")
     assert time.monotonic() - started >= signin.WRONG_REPLY_SECONDS and signin.COOKIE not in site.cookies
     assert site.get("/api/games").status_code == 401
 
@@ -376,7 +452,7 @@ def test_the_stored_hash_is_no_key(site):
     signin.invite()
     with state.common() as con:
         stored = con.execute("SELECT secret_hash FROM invites").fetchone()[0]
-    assert join(site, stored).json() == NO_LINK
+    assert join(site, stored).json() == refused("unknown")
 
 
 def test_tries_at_a_link_are_limited(site, monkeypatch):
@@ -422,10 +498,10 @@ def test_the_command_prints_a_link_once(shared, monkeypatch, capsys):
     made = run("make", SITE + "/")
     link, note = made.splitlines()[0], made.splitlines()[-1]
     secret, invite_id = link.removeprefix(f"{SITE}/join#"), note.split()[-1]
-    assert len(secret) == 43 and signin._join(secret, "sam@example.com")
+    assert len(secret) == 43 and "not opened yet" in run("list") and signin._join(secret, "sam@example.com")[1]
     listed = run("list")
-    assert invite_id in listed and "in use by: sam@example.com" in listed and secret not in listed
-    assert "1 browser signed out" in run("end", invite_id) and run("list") == ""
+    assert invite_id in listed and "opened by sam@example.com, 1 browser signed in" in listed and secret not in listed
+    assert "1 browser signed out" in run("end", invite_id) and "ended 2" in run("list")
     for wrong in (("make",), ("make", "chess.example"), ("end", "invite_1")):
         with pytest.raises(SystemExit):
             run(*wrong)
@@ -442,7 +518,8 @@ def test_jobs_say_where_games_are_fetched(site):
         jobs.start("game", {"game_id": "1"})
     from chess_coach.coach import prompts
 
-    assert "on the internet" in prompts.app_prompt()
+    with config.playing_as(None):
+        assert "on the internet" in prompts.app_prompt()
 
 
 def test_this_computer_needs_no_sign_in(chat_client):

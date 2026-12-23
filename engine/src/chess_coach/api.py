@@ -65,6 +65,13 @@ class LessonProgressIn(BaseModel):
 def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespan=None) -> FastAPI:
     """Build the app. `claude_status` returns "ready" or "unavailable"; `chat_router` adds the chat endpoints."""
     token = os.environ.get("CHESS_COACH_TOKEN") or None
+    hosted = config.hosted()
+    if hosted:
+        from chess_coach import signin
+
+        signin.check_settings()
+    else:
+        config.coaching()  # a wrong setting stops the start and says what is wrong
     app = FastAPI(
         title="Chess Coach", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
@@ -113,11 +120,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
 
     players.more()  # a list that cannot be read stops the start, not each request
     app.add_middleware(players.Choose)
-    hosted = config.hosted()
     if hosted:
-        from chess_coach import signin
-
-        signin.check_settings()
         app.add_middleware(signin.Gate)
         app.include_router(signin.router(), prefix="/api")
 

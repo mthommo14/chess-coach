@@ -12,7 +12,7 @@ If either side needs a change, change this file in the same commit and say so in
   The Expo dev server proxies every path under `/api` to the backend, so the phone uses one origin for the app bundle and the API.
 - All request and response bodies are JSON (`application/json`), UTF-8, except the chat stream.
 - Timestamps are ISO 8601 in UTC, for example `2026-12-20T03:15:00Z`.
-  The app converts to Perth time (AWST) for display.
+  The app shows them in the `time_zone` of the player it is about (`players` in `GET /api/health`), which is Perth's (AWST) unless set.
 - Moves are always given as `{ "uci": "e2e4", "san": "e4" }`.
   UCI promotion moves carry the piece letter, for example `e7e8q`.
 
@@ -37,6 +37,7 @@ An id that nobody has gets `404` with `not_found`.
 - Each player has their own games, profile, puzzle sets, attempts, chats, lessons, notes and practice games.
   An id from one player's data means nothing in a request about another.
 - The Lichess library, the opening book and the coach's daily spending limit are shared.
+  With more than one player, what is spent on one of them can be at most 60% of the limit, so that nobody's day is used up by another.
 - Everyone who is signed in can choose any player.
 - `GET /api/health`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
 - The app keeps the choice in the browser and sends the header with every request.
@@ -571,8 +572,8 @@ Returns `200`:
   "hosted": false,
   "signed_in": true,
   "players": [
-    { "id": "main", "username": "example_player", "name": "Alex" },
-    { "id": "friend", "username": "example_friend", "name": null }
+    { "id": "main", "username": "example_player", "name": "Alex", "time_zone": "Australia/Perth" },
+    { "id": "friend", "username": "example_friend", "name": null, "time_zone": "Australia/Perth" }
   ],
   "counts": {
     "games": 3590,
@@ -591,6 +592,7 @@ This endpoint needs no auth so the dev script can poll it.
 `signed_in` is always `true` when `hosted` is `false`.
 On the hosted copy it says whether this browser has a session, and until it does `counts` is `null` and `players` is empty.
 `players` lists whose games are here, the usual player first; the app offers a switch when there is more than one.
+`time_zone` is the IANA name of the zone their days and times are shown in.
 `counts` is about the usual player.
 
 ### POST /api/sign-in/code
@@ -599,7 +601,7 @@ Only on the hosted copy, like the three below.
 Request: `{ "email": "alex@example.com" }`.
 Asks for an email with a sign-in code.
 Returns `200` with `{ "ok": true }` for every address, after the same time, whether or not an email was sent.
-`429` with `too_many` after three requests in 15 minutes or five in a day from one network address.
+`429` with `too_many` after three requests in 15 minutes or five in a day from one network for one email address.
 The owner's address gets at most five emails an hour and ten a day; past that the answer is the same and no email is sent.
 A second request within a minute of an email sends no other, because a new code would end the one on its way.
 `503` with `unavailable` when the last email could not be sent, for every address for an hour or until one is sent again.
@@ -610,7 +612,7 @@ The app says for every address that the email can take a minute, and offers to s
 Request: `{ "email": "alex@example.com", "code": "123456" }`, with a code of 6 to 10 digits.
 Returns `200` with `{ "ok": true }` and sets the session cookie.
 Anything that is not the right code for the right address gets the same `400` with `bad_request`.
-`429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
+`429` with `too_many` after five tries in 15 minutes or ten in a day from one network for one email address.
 Past ten tries an hour or twenty a day for the owner's address, from everywhere together, even the right code gets that `400`.
 
 ### POST /api/join
@@ -618,12 +620,13 @@ Past ten tries an hour or twenty a day for the owner's address, from everywhere 
 Signs a guest in with an invite link, `https://<the site>/join#<secret>`.
 The secret is after the `#`, so a browser does not send it when it loads the page, and opening the link uses nothing up.
 Request: `{ "secret": "<what follows the #>", "email": "sam@example.com" }`.
-The address can be any; it is only kept to tell the guests apart, and nothing is sent to it.
+Nothing is sent to the address, and nobody checks it; the link belongs to the one it is first opened with.
 Returns `200` with `{ "ok": true }` and sets the same cookie as `POST /api/sign-in`, for 30 days.
-A link that is wrong, has expired or was ended gets the same `400` with `bad_request`.
+A link that opens nothing gets `400` with `bad_request` and a `message` that says why: it is not right, was ended, has run out, or was first opened with another address.
 `429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
 
-A link works for 30 days, for as many browsers as open it.
+A link is a guest's only way in, because no code is ever sent to them.
+It works for 30 days, in every browser of the person it belongs to, and the page says so.
 Ending it also ends every session it made; a link that only expires leaves them their own 30 days.
 
 ### POST /api/sign-out

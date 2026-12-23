@@ -47,6 +47,7 @@ Then say who you are, in `.local/player.json` at the top of the repository:
 ```
 
 `name` is optional.
+The file can also say when coaching began, what you agreed to work on and your time zone: see [engine/README.md](engine/README.md#what-coaching-goes-by).
 The environment variables `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME` do the same and win over the file.
 
 Then fetch and analyse your last week of games, and import the puzzle library:
@@ -204,8 +205,9 @@ To let someone else in, make them a link:
 cd engine && CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite make https://<your site>
 ```
 
-It is printed once, works for 30 days, and signs in every browser that opens it, for 30 days each.
-Whoever has it sees everything on the site, can add to it and can spend from the coach's daily limit.
+It is printed once and works for 30 days, for one person: the email address it is first opened with has to be given again in another browser.
+Nobody checks that address, so send the link to that person alone.
+Each browser stays signed in for 30 days, sees everything on the site, can add to it and can spend from the coach's daily limit.
 `invite list` shows the links, and `invite end <id>` ends one and signs out everyone who came in with it.
 
 The site can also hold the games of a second player, with a switch between the two.

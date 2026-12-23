@@ -1,6 +1,6 @@
 import '@/features/desktop/desktop.css';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import { choosePlayer, chosenPlayer } from '@/api/player';
@@ -10,6 +10,8 @@ import { Lockup } from '@/features/desktop/Brand';
 import { cssVariables } from '@/features/desktop/palette';
 import { useScheme } from '@/features/desktop/scheme';
 import { Blank, Btn, Notice } from '@/features/desktop/ui';
+import { playersOf } from '@/features/players/usePlayers';
+import { setTimeZone, timeZone } from '@/lib/time';
 
 import { AGAIN_SECONDS, cleanCode, inviteSecret, sendAgainText } from './signInText';
 
@@ -18,6 +20,7 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   const { access } = useSite();
   const [invite] = useState(() => inviteSecret(window.location.pathname, window.location.hash));
   const [failed, setFailed] = useState<string | null>(null);
+  const [zone, setZone] = useState(timeZone);
   const check = useCallback(
     () =>
       api.health().then(
@@ -28,6 +31,11 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
           if (health.signed_in && chosen && !health.players.some((player) => player.id === chosen)) return choosePlayer(null);
           // Someone who is in already has no use for an invite.
           if (health.signed_in && invite !== null) return window.location.replace('/');
+          const { loaded } = playersOf(health.players, chosen);
+          if (loaded) {
+            setTimeZone(loaded.time_zone);
+            setZone(timeZone());
+          }
           setSite({ hosted: health.hosted, access: health.signed_in ? 'in' : 'out', players: health.players });
         },
         // An app that is already open says for itself that the server is away.
@@ -38,7 +46,8 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     void check();
   }, [check]);
-  if (access === 'in') return children;
+  // Where the app is open before the server has answered, times already drawn for another zone are drawn again.
+  if (access === 'in') return <Fragment key={zone}>{children}</Fragment>;
   if (access === 'out') return <Page>{invite === null ? <SignIn /> : <Join secret={invite} />}</Page>;
   return (
     <Page>
@@ -126,7 +135,7 @@ function Join({ secret }: { readonly secret: string }) {
       <Lockup />
       <div>
         <h1>You are invited</h1>
-        <p>ChessBrain goes through your Chess.com games with you. Your email address only shows who used this link. Nothing is sent to it.</p>
+        <p>ChessBrain goes through your Chess.com games with you. Your email address only shows who uses this link. Nothing is sent to it.</p>
       </div>
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       <div>
@@ -134,6 +143,7 @@ function Join({ secret }: { readonly secret: string }) {
         <input id="join-email" type="email" name="email" autoComplete="email" autoFocus required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
       </div>
       <Btn type="submit" look="primary" busy={busy}>Open ChessBrain</Btn>
+      <p className="help">Keep this link: with the same email it also opens ChessBrain in your other browsers, until it is ended or 30 days old.</p>
     </form>
   );
 }
@@ -229,6 +239,7 @@ function SignIn() {
       <Btn type="submit" look="primary" busy={busy}>
         {step === 'email' ? 'Email me the code' : 'Sign in'}
       </Btn>
+      {step === 'email' ? <p className="help">If you were invited, open your invite link again instead.</p> : null}
       {step === 'code' ? (
         <div className="between">
           <Btn icon="arrow-left" onClick={back}>Other address</Btn>

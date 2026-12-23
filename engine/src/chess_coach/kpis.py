@@ -1,18 +1,20 @@
-"""The player's KPIs from the analysed games: the October benchmark against games played since.
+"""The player's KPIs from the analysed games, before and after.
 
-Benchmark: the rapid games that ended in the 30 days up to 2026-11-01 11:45 AWST, the point coaching started.
+A player whose coaching began on a known day (`config.Coaching`) has a benchmark, the games that ended in the 30 days
+before it, and it is set against the games since. For anyone else it is their last 20 games against the ones before.
 Run `chess-coach analyse` first so the games are engine-analysed.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import groupby
 from statistics import fmean, median
 
 from chess_coach import db
-from chess_coach.config import BENCH_END, BENCH_START, PERTH
+from chess_coach.config import coaching, time_zone
 
 MIN_GAMES = 20  # below this, a shift in the KPIs is indistinguishable from game-to-game noise
+BENCHMARK = timedelta(days=30)
 
 
 def _known(values) -> list:
@@ -99,10 +101,11 @@ def better_than(bench: list, value, higher_is_better: bool) -> str:
 
 @dataclass
 class Report:
-    bench: list[dict]  # the benchmark games with their KPIs
-    recent: list[dict]  # the games since `since` with theirs
-    expected_bench: int  # benchmark games that exist, analysed or not
-    since: datetime
+    before: list[dict]  # the games to compare with, with their KPIs: the benchmark when there is one
+    recent: list[dict]  # the games after them, with theirs
+    benchmark: tuple[datetime, datetime] | None  # when it began and ended
+    missing: int  # benchmark games that are not analysed
+    since: datetime | None  # when `recent` begins, if a time decides it and not their number
 
 
 def compute(since: str | None = None, time_class: str = "rapid") -> Report:
@@ -119,46 +122,54 @@ def compute(since: str | None = None, time_class: str = "rapid") -> Report:
         )
     found = per_game(moves)
     kpi = [found[g["game_id"]] | g for g in games if g["game_id"] in found]
-    start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC) if since else BENCH_END
-    return Report(
-        bench=[g for g in kpi if BENCH_START <= g["end_time"] <= BENCH_END],
-        recent=[g for g in kpi if g["end_time"] >= start],
-        expected_bench=sum(BENCH_START <= g["end_time"] <= BENCH_END and g["rules"] == "chess" for g in games),
-        since=start,
-    )
+    began, zone = coaching().start, time_zone()
+    since_at = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=zone).astimezone(UTC) if since else began
+    if began:
+        first = began - BENCHMARK
+        before = [g for g in kpi if first <= g["end_time"] <= began]
+        expected = sum(first <= g["end_time"] <= began and g["rules"] == "chess" for g in games)
+        recent = [g for g in kpi if g["end_time"] >= since_at]
+        return Report(before, recent, (first, began), max(0, expected - len(before)), since_at)
+    if since_at:
+        before = [g for g in kpi if g["end_time"] < since_at]
+        return Report(before, kpi[len(before) :], None, 0, since_at)
+    return Report(kpi[:-MIN_GAMES], kpi[-MIN_GAMES:], None, 0, None)
 
 
 def run(since: str | None = None, time_class: str = "rapid") -> None:
-    rep = compute(since, time_class)
-    bench, recent = rep.bench, rep.recent
-    if len(bench) < rep.expected_bench:
+    rep, zone = compute(since, time_class), time_zone()
+    before, recent = rep.before, rep.recent
+    if rep.missing:
         print(
-            f"Warning: only {len(bench)}/{rep.expected_bench} benchmark games are analysed; "
-            "run chess-coach analyse --since 2026-10-02"
+            f"Warning: {rep.missing} of the {rep.missing + len(before)} benchmark games are not analysed; "
+            f"run chess-coach analyse --since {rep.benchmark[0].astimezone(zone):%Y-%m-%d}"
         )
     if not recent:
-        print(f"No analysed {time_class} games since {rep.since.astimezone(PERTH):%Y-%m-%d %H:%M} AWST.")
+        after = f" since {rep.since.astimezone(zone):%Y-%m-%d %H:%M %Z}" if rep.since else ""
+        print(f"No analysed {time_class} games{after}.")
         return
 
     r = summary(recent)
-    b = summary(bench) if bench else dict.fromkeys(r, "-")  # a player who began after the benchmark has none
-    first = f"{BENCH_START.astimezone(PERTH):%d %b} - {BENCH_END.astimezone(PERTH):%d %b %Y}"
-    head = f"Benchmark ({len(bench)}, {first})"
-    print(f"\n{'KPI':40s} {head:34s} Since ({len(recent)})")
+    b = summary(before) if before else dict.fromkeys(r, "-")
+    head = f"Before ({len(before)})"
+    if rep.benchmark:
+        first, last = (at.astimezone(zone) for at in rep.benchmark)
+        head = f"Benchmark ({len(before)}, {first:%d %b} - {last:%d %b %Y})"
+    print(f"\n{'KPI':40s} {head:34s} {'Since' if rep.since else 'Last'} ({len(recent)})")
     for k in b:
         print(f"{k:40s} {b[k]:34s} {r[k]}")
 
+    ended = f"Games ({recent[-1]['end_time'].astimezone(zone):%Z})"
     print(
-        "\nGames since (AWST)    Col Opponent              Res Mistakes  Acc   Clock@20 Punished Hung  "
-        "Mistake rate better than"
+        f"\n{ended:21s} Col Opponent              Res Mistakes  Acc   Clock@20 Punished Hung  Mistake rate better than"
     )
     for g in recent:
-        when = g["end_time"].astimezone(PERTH).strftime("%a %d %b %H:%M")
+        when = g["end_time"].astimezone(zone).strftime("%a %d %b %H:%M")
         opp = f"{g['opp_username'][:14]} ({g['opp_rating']})"
         print(
             f"{when:21s} {g['my_color']:3s} {opp:21s} {g['outcome']:3s} {100 * g['err_rate']:5.1f}%   "
             f"{g['accuracy']:5.1f} {clock(g['clock20']):>8s} {g['punished']}/{g['chances']:<6} {g['hung']:<5} "
-            f"{better_than([b['err_rate'] for b in bench], g['err_rate'], False)} of benchmark games"
+            f"{better_than([b['err_rate'] for b in before], g['err_rate'], False)} of the games before"
         )
     if len(recent) < MIN_GAMES:
-        print(f"\nOnly {len(recent)} games since: too few to call a real change (about {MIN_GAMES} needed).")
+        print(f"\nOnly {len(recent)} games to compare: too few to call a real change (about {MIN_GAMES} needed).")

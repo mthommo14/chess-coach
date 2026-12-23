@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import duckdb
 
 from chess_coach import catalog, db, published, state
-from chess_coach.config import COACHING_FOCUS, hosted, library_db, player_name, raw_dir, username
+from chess_coach.config import coaching, hosted, library_db, player_name, raw_dir, time_zone, username
 
 fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
@@ -214,11 +214,15 @@ def kpi_summary() -> dict:
     from chess_coach import kpis
 
     rep = kpis.compute()
+    earlier, later = ("benchmark", "since_benchmark") if rep.benchmark else ("games_before", "last_games")
+    note = f"About {kpis.MIN_GAMES} games are needed before calling a change; a single game is noise."
+    if not rep.benchmark:
+        note += f" This player has no benchmark: last_games are the last {kpis.MIN_GAMES}, games_before all the others."
     return {
-        "benchmark": {"games": len(rep.bench), **kpis.summary(rep.bench)} if rep.bench else None,
-        "since_benchmark": {"games": len(rep.recent), **kpis.summary(rep.recent)} if rep.recent else None,
-        "note": f"About {kpis.MIN_GAMES} games are needed before calling a change; a single game is noise.",
-        "coaching_focus": COACHING_FOCUS,
+        earlier: {"games": len(rep.before), **kpis.summary(rep.before)} if rep.before else None,
+        later: {"games": len(rep.recent), **kpis.summary(rep.recent)} if rep.recent else None,
+        "note": note,
+        "coaching_focus": coaching().focus,
     }
 
 
@@ -474,10 +478,8 @@ def puzzle_set(set_id: str) -> dict | None:
 
 
 def training_history(days: int = 30) -> dict:
-    """Attempts and first-try success rate by theme, cluster and Perth day."""
-    from chess_coach.config import PERTH
-
-    rows = state.attempts()
+    """Attempts and first-try success rate by theme, cluster and day."""
+    rows, zone = state.attempts(), time_zone()
     lesson_part = lesson_history()
     if not rows:
         return {"attempts": 0, "lessons": lesson_part, "summary": "No puzzle attempts recorded yet."}
@@ -499,7 +501,7 @@ def training_history(days: int = 30) -> dict:
     by_source: dict[str, dict] = {}
     for r in rows:
         p = known.get(r["puzzle_id"], {})
-        day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(PERTH)
+        day = datetime.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone(zone)
         keys = [
             *((by_theme, t) for t in p.get("themes", [])),
             (by_cluster, p["cluster"]["title"] if p.get("cluster") else "none"),
@@ -524,7 +526,8 @@ def training_history(days: int = 30) -> dict:
         "by_source": finish(by_source),
         "by_cluster": finish(by_cluster),
         "by_theme": finish(by_theme, 15),
-        "by_day_awst": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
+        "by_day": sorted(finish(by_day), key=lambda d: d["key"])[-days:],
+        "time_zone": zone.key,
         "lessons": lesson_part,
         "summary": f"{total} attempts, {first} solved first try",
     }

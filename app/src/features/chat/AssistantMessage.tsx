@@ -6,7 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import { BoardSnapshot } from '@/features/practice/BoardSnapshot';
 import { haptics } from '@/lib/haptics';
-import { formatPerthTime } from '@/lib/time';
+import { formatTime } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -82,7 +82,7 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
             </AppText>
           ) : null}
           <AppText textRole="label" weight="medium" color={colors.foregroundSecondary} tabular>
-            {formatPerthTime(item.createdAt)}
+            {formatTime(item.createdAt)}
           </AppText>
         </View>
       ) : null}

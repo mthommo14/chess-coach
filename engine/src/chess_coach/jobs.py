@@ -84,6 +84,7 @@ def _environment() -> dict[str, str]:
         "CHESS_COACH_USERNAME": chosen.username,
         "CHESS_COACH_PLAYER_NAME": chosen.name or chosen.username,
         "CHESS_COACH_DATA_DIR": str(chosen.data),
+        **{config.COACHING_VARIABLES[key]: value or "" for key, value in chosen.coaching.settings().items()},
     }
 
 

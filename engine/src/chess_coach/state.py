@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from chess_coach.config import data_dir, playing_as, shared_state, state_db
+from chess_coach.config import Player, data_dir, player, playing_as, shared_state, state_db
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS puzzle_sets (
@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS model_spend (    -- what each paid model call cost, f
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     usd         REAL NOT NULL,
     created_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS model_spend_by ( -- for which player a call was made, unless it was the usual one
+    spend_id    INTEGER PRIMARY KEY,      -- the id in model_spend
+    player      TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS board_events (
     id          TEXT PRIMARY KEY,         -- the BoardEvent id the app sends back while the board shows it
@@ -341,22 +345,37 @@ def add_chat_messages(session_id: str, messages: list[dict]) -> None:
         )
 
 
+ONE_PLAYERS_PART = 0.6  # of the day's limit, so that with two players neither can leave the other nothing
+
+
 def add_spend(usd: float) -> None:
+    who = player()
     with common() as con:
-        con.execute("INSERT INTO model_spend (usd, created_at) VALUES (?, ?)", (usd, now_iso()))
+        _add_spend(con, usd, who)
+
+
+def _add_spend(con, usd: float, who: Player | None) -> int:
+    sql = "INSERT INTO model_spend (usd, created_at) VALUES (?, ?) RETURNING id"
+    spend_id = con.execute(sql, (usd, now_iso())).fetchone()[0]
+    if who:
+        con.execute("INSERT INTO model_spend_by (spend_id, player) VALUES (?, ?)", (spend_id, who.id))
+    return spend_id
 
 
 def reserve_spend(usd: float, limit: float) -> int | None:
-    """Set `usd` aside for a call about to be made, or None when that would take the day over `limit`.
+    """Set `usd` aside for a call about to be made for the chosen player, or None when that would take the day over
+    `limit`, or this player over their part of it when there are more of them.
 
     Looking and writing are one step, so calls made at the same moment cannot pass the limit together."""
+    from chess_coach import players
+
+    who = player()
+    part = limit * ONE_PLAYERS_PART if players.more() else limit
     with common() as con:
         con.begin_exclusive()
-        if _spent(con) + usd > limit:
+        if _spent(con) + usd > limit or _spent_by(con, who) + usd > part:
             return None
-        return con.execute(
-            "INSERT INTO model_spend (usd, created_at) VALUES (?, ?) RETURNING id", (usd, now_iso())
-        ).fetchone()[0]
+        return _add_spend(con, usd, who)
 
 
 def settle_spend(spend_id: int, usd: float) -> None:
@@ -369,6 +388,13 @@ def _spent(con) -> float:
     return con.execute(
         "SELECT coalesce(sum(usd), 0) FROM model_spend WHERE created_at >= ?", (now_iso()[:10],)
     ).fetchone()[0]
+
+
+def _spent_by(con, who: Player | None) -> float:
+    return con.execute(
+        "SELECT coalesce(sum(s.usd), 0) FROM model_spend s LEFT JOIN model_spend_by b ON b.spend_id = s.id "
+        "WHERE s.created_at >= ? AND coalesce(b.player, '') = ?", (now_iso()[:10], who.id if who else ""),
+    ).fetchone()[0]  # fmt: skip
 
 
 def spent_today() -> float:
@@ -632,9 +658,8 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
 # ---------- reset ----------
 
 STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "model_spend",
-                "board_events", "lessons",
-                "lesson_drills", "coach_memory", "jobs", "simulations",
-                 "puzzle_mistakes")  # fmt: skip
+                "model_spend_by", "board_events", "lessons", "lesson_drills", "coach_memory", "jobs", "simulations",
+                "puzzle_mistakes")  # fmt: skip
 
 
 def counts() -> dict[str, int]:

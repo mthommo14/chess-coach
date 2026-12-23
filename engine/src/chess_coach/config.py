@@ -10,25 +10,56 @@ import os
 from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ENGINE_ROOT = Path(__file__).resolve().parents[2]  # the engine/ folder: code, package.json, node_modules
-PERTH = ZoneInfo("Australia/Perth")
 USER_AGENT = "chess-coach (personal use)"
 
-# Coaching benchmark: the rapid games that ended in the 30 days up to 2026-11-01 11:45 AWST.
-BENCH_END = datetime(2026, 11, 1, 3, 45, tzinfo=UTC)
-BENCH_START = BENCH_END - timedelta(days=30)
-COACHING_FOCUS = (
-    "A per-move check (what did their move change, what checks and captures do I have, is my destination square safe), "
-    "reaching move 20 with 6:00 or more on the clock, and simplifying when winning."
-)
+DEFAULT_TIME_ZONE = ZoneInfo("Australia/Perth")
 
 
 class PlayerNotSetError(RuntimeError):
     """No Chess.com username is configured."""
+
+
+class NobodyChosenError(RuntimeError):
+    """The hosted copy was about to read or write a player's data without anyone having said whose."""
+
+
+@dataclass(frozen=True)
+class Coaching:
+    """What the coaching of one player goes by. All of it can be left out."""
+
+    start: datetime | None = None  # when it began: the games of the 30 days before it are their benchmark
+    focus: str | None = None  # what they agreed to work on
+    time_zone: ZoneInfo = DEFAULT_TIME_ZONE  # the days and times they are shown
+
+    @classmethod
+    def read(cls, given: dict) -> "Coaching":
+        """From the settings `coaching_start`, `coaching_focus` and `time_zone`. Raises ValueError for a wrong one."""
+        name = str(given.get("time_zone") or "").strip() or DEFAULT_TIME_ZONE.key
+        try:
+            zone = ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError, OSError) as err:
+            raise ValueError(f"{name} is no time zone. Write one such as {DEFAULT_TIME_ZONE.key}.") from err
+        text = str(given.get("coaching_start") or "").strip()
+        try:
+            start = datetime.fromisoformat(text) if text else None
+        except ValueError as err:
+            raise ValueError("coaching_start must be a date and time such as 2026-11-01T11:45.") from err
+        if start:
+            start = (start if start.tzinfo else start.replace(tzinfo=zone)).astimezone(UTC)
+        return cls(start, str(given.get("coaching_focus") or "").strip() or None, zone)
+
+    def settings(self) -> dict:
+        """The same as `read` takes, for the published manifest."""
+        return {
+            "coaching_start": self.start.isoformat() if self.start else None,
+            "coaching_focus": self.focus,
+            "time_zone": self.time_zone.key,
+        }
 
 
 @dataclass(frozen=True)
@@ -39,14 +70,24 @@ class Player:
     username: str
     name: str | None
     data: Path
+    coaching: Coaching = Coaching()
 
 
-_playing: ContextVar[Player | None] = ContextVar("playing", default=None)
+_UNDECIDED = object()
+_playing: ContextVar[Player | object | None] = ContextVar("playing", default=_UNDECIDED)
 
 
 def player() -> Player | None:
-    """The player the work at hand is about, or None for the usual one."""
-    return _playing.get()
+    """The player the work at hand is about, or None for the usual one.
+
+    On this computer that is also who is meant when nobody was chosen. The hosted copy never guesses: there it is an
+    error, so that a way in which forgets to choose cannot show one player's data to another."""
+    who = _playing.get()
+    if who is _UNDECIDED:
+        if hosted():
+            raise NobodyChosenError("Nothing said whose data this is about. `players.Choose` does, for each request.")
+        return None
+    return who
 
 
 @contextlib.contextmanager
@@ -60,15 +101,21 @@ def playing_as(who: Player | None) -> Iterator[None]:
 
 
 def player_file() -> Path:
-    """Local, git-ignored player settings: {"username": "...", "name": "..."}."""
+    """Local, git-ignored settings of the player: `username`, `name` and what `Coaching.read` takes."""
     return ENGINE_ROOT.parent / ".local" / "player.json"
 
 
 def _player_setting(variable: str, key: str) -> str:
-    value = os.environ.get(variable, "").strip()
-    if not value and player_file().exists():
-        value = str(json.loads(player_file().read_text(encoding="utf-8-sig")).get(key) or "").strip()
-    return value
+    return os.environ.get(variable, "").strip() or str(_from_file().get(key) or "").strip()
+
+
+def _from_file() -> dict:
+    """What the file says, unless the environment names somebody else than it is about."""
+    if not player_file().exists():
+        return {}
+    found = json.loads(player_file().read_text(encoding="utf-8-sig"))
+    named = os.environ.get("CHESS_COACH_USERNAME", "").strip().lower()
+    return {} if named and named != str(found.get("username") or named).strip().lower() else found
 
 
 def username() -> str:
@@ -89,6 +136,29 @@ def player_name() -> str | None:
     if chosen := player():
         return chosen.name
     return _player_setting("CHESS_COACH_PLAYER_NAME", "name") or None
+
+
+def coaching() -> Coaching:
+    """What the player's coaching goes by. The hosted copy has it from what was published."""
+    chosen = player()
+    if hosted():
+        from chess_coach import published
+
+        return published.coaching()
+    if chosen:
+        return chosen.coaching
+    return Coaching.read({key: _player_setting(variable, key) for key, variable in COACHING_VARIABLES.items()})
+
+
+COACHING_VARIABLES = {
+    "coaching_start": "CHESS_COACH_COACHING_START",
+    "coaching_focus": "CHESS_COACH_COACHING_FOCUS",
+    "time_zone": "CHESS_COACH_TIME_ZONE",
+}
+
+
+def time_zone() -> ZoneInfo:
+    return coaching().time_zone
 
 
 def data_dir() -> Path:

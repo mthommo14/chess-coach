@@ -3,7 +3,8 @@
 `chess-coach publish` uploads what the API reads. Each player has a shelf in the bucket, a prefix with their id, for
 their analysed games and rating, and `shared/` holds what is the same for everyone: the opening book and a part of the
 Lichess library. Each file is stored compressed under a name that carries a hash of its contents, and the shelf's
-`manifest.json`, written last, says which files belong together, so a reader never sees half of a new version.
+`manifest.json`, written last, says which files belong together, so a reader never sees half of a new version. The
+shared manifest also has each player's coaching settings, because the app needs their time zone before their games.
 
 The hosted copy fetches the files into its temporary folder when the first signed-in request arrives, and looks for a
 newer manifest once a minute. The library is fetched only when something needs it, because it is the largest file
@@ -120,12 +121,22 @@ def _publish(shelf: str, with_library: bool = False) -> dict:
     if with_library and library_db().exists():
         part = _publish_library(part, there)
     manifest = {"published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "files": files, "library": part}
+    if shelf == SHARED:
+        manifest["players"] = _coaching_settings()
     body = json.dumps(manifest, indent=1).encode()
     supabase.upload(f"{shelf}/{MANIFEST}", body, "application/json", cache_seconds=0)
     # The version before stays, for a copy that has just read the old manifest.
     current = {f"{shelf}/{MANIFEST}", *_objects(manifest), *_objects(before)}
     supabase.delete(sorted(n for n in there if n not in current))
     return manifest
+
+
+def _coaching_settings() -> dict[str, dict]:
+    out = {}
+    for who in players.everyone():
+        with config.playing_as(who):
+            out[_own_shelf()] = config.coaching().settings()
+    return out
 
 
 def _publish_library(part: dict | None, there: set[str]) -> dict:
@@ -259,8 +270,15 @@ def _shelf(name: str) -> _Shelf:
 
 def ensure() -> None:
     """Have the published data of the chosen player here, and what all players share."""
-    _shelf(SHARED).ensure()
-    _shelf(_own_shelf()).ensure()
+    own = _own_shelf()
+    for name in (SHARED, own):
+        _shelf(name).ensure()
+
+
+def coaching() -> config.Coaching:
+    """The published coaching settings of the chosen player: none of them before anything was published."""
+    named = (_shelf(SHARED).manifest or {}).get("players", {})
+    return config.Coaching.read(named.get(_own_shelf(), {}))
 
 
 def _library_part() -> dict | None:

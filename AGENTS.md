@@ -41,10 +41,10 @@ These come from the original analysis the project grew out of and must stay the 
 - Per-move accuracy uses Lichess's formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's side.
   It will not match Chess.com's accuracy exactly.
 - Move labels use Chess.com's expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
-- The benchmark is the 98 rapid games that ended in the 30 days before 2026-11-01 11:45 AWST, when coaching started.
-- The coaching focus is a per-move check (what did their move change, what checks and captures do I have, is my destination square safe), reaching move 20 with 6:00 or more on the clock, and simplifying when winning.
+- When coaching began, the coaching focus and the time zone are settings of each player (`config.coaching()`), never constants.
+  The benchmark is the rapid games of the 30 days before coaching began; a player without that setting has none.
 - A single game is noise; about 20 games are needed before calling a change.
-- Timestamps are stored in UTC and shown to the player in Perth time (AWST, UTC+8).
+- Timestamps are stored in UTC and shown in the player's time zone, Perth's (AWST, UTC+8) unless set.
 - Stockfish is the source of truth for every chess fact.
   The coach chooses, groups and explains, and never invents a position, a move or an evaluation.
 

@@ -6,7 +6,8 @@ server and every request that names nobody. More players are a setting: CHESS_CO
 
     [{"id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data"}]
 
-`data` is their data directory, relative to the repository; without it they have a folder under the usual one.
+`data` is their data directory, relative to the repository; without it they have a folder under the usual one. An
+entry can also have what `config.Coaching.read` takes, which the usual player has in `.local/player.json`.
 `Choose` reads which player a request names and has `config.playing_as` carry it, so everything the request does, in
 whatever thread or task, reads and writes that player's games and saved work.
 """
@@ -22,7 +23,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from chess_coach import config
-from chess_coach.config import ENGINE_ROOT, Player
+from chess_coach.config import ENGINE_ROOT, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
 
@@ -62,7 +63,8 @@ def more() -> list[Player]:
 def _player(one: dict) -> Player:
     folder = one.get("data")
     data = (ENGINE_ROOT.parent / folder).resolve() if folder else config.shared_dir() / "players" / one["id"]
-    return Player(one["id"], one["username"].strip().lower(), (one.get("name") or "").strip() or None, data)
+    name = (one.get("name") or "").strip() or None
+    return Player(one["id"], one["username"].strip().lower(), name, data, Coaching.read(one))
 
 
 def everyone() -> list[Player | None]:
@@ -86,7 +88,10 @@ def listed() -> list[dict]:
                 name = config.username()
             except config.PlayerNotSetError:  # the app still opens, and says so where it matters
                 name = ""
-            out.append({"id": player.id if player else USUAL, "username": name, "name": config.player_name()})
+            out.append({
+                "id": player.id if player else USUAL, "username": name, "name": config.player_name(),
+                "time_zone": config.time_zone().key,
+            })  # fmt: skip
     return out
 
 
