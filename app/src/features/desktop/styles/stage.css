@@ -699,34 +699,34 @@
 .line .num:first-child {
   margin-left: 0;
 }
-.line .ply {
+:is(.line, .moves) .ply {
   flex: none;
   padding: 3px 6px;
   border-radius: 6px;
   color: var(--ink);
 }
-.line .ply:hover {
+:is(.line, .moves) .ply:hover {
   background: var(--press);
 }
-.line .ply.later {
+:is(.line, .moves) .ply.later {
   color: var(--ink-3);
 }
-.line .ply em {
+:is(.line, .moves) .ply em {
   margin-left: 2px;
   color: var(--g);
   font-weight: 700;
 }
-.line .ply.on {
+:is(.line, .moves) .ply.on {
   background: var(--accent);
   color: var(--on-accent);
 }
-.line .ply.on em {
+:is(.line, .moves) .ply.on em {
   color: inherit;
 }
-.line .ply:focus-visible {
+:is(.line, .moves) .ply:focus-visible {
   outline-offset: -2px;
 }
-.line .ply.on:focus-visible {
+:is(.line, .moves) .ply.on:focus-visible {
   outline-color: var(--on-accent);
   outline-offset: -4px;
 }

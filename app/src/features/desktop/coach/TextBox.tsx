@@ -26,7 +26,9 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
   const field = useRef<HTMLTextAreaElement>(null);
   const empty = value.trim() === '';
   const send = () => {
-    if (state === 'ready' && !empty) onSend();
+    if (state !== 'ready') return;
+    if (empty) field.current!.focus();
+    else onSend();
   };
   // As tall as what is in it, up to a few lines.
   useLayoutEffect(() => {
@@ -70,7 +72,7 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
           />
           {/* The focus stays in the text, and on a phone the keyboard stays up. */}
           {state === 'ready' ? (
-            <button key="send" type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" aria-disabled={empty || undefined} onPointerDown={(event) => event.preventDefault()}>
+            <button key="send" type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
               <Icon name="arrow-up" size={18} />
             </button>
           ) : (

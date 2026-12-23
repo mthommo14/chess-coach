@@ -49,10 +49,10 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
   const said = useSaid(chat, choices);
   return (
     <>
-      <div ref={scroller} className="scroll">
+      <div ref={scroller} className="scroll" tabIndex={-1}>
         <ol ref={list} className="talk" aria-label="The talk" {...keys}>
           {entries.map((entry, index) => {
-            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts {...around} />;
+            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, around.onBoard)} lines={around.lines} hands={around.hands} />;
             const { item } = entry;
             if (item.kind === 'notice') return <li key={item.id} className="aside" data-starts>{item.text}</li>;
             if (item.kind === 'user') return <Mine key={item.id} item={item} />;
@@ -76,6 +76,15 @@ function useSaid(chat: ChatState, choices: Choices | null): string {
   return done && done.id !== before ? spokenAnswer(done, choices) : '';
 }
 
+/** Where the newest part starts: at the question, or at its answer where the question would take the room of the answer. */
+function readFrom(list: HTMLElement, height: number): number {
+  const starts = [...list.querySelectorAll<HTMLElement>('[data-starts]')].at(-1);
+  if (!starts) return 0;
+  const answer = starts.matches('.me') ? (starts.nextElementSibling as HTMLElement | null) : null;
+  const from = answer && answer.offsetTop - starts.offsetTop > height / 4 ? answer : starts;
+  return from.offsetTop - list.offsetTop - 16;
+}
+
 /**
  * Keeps the end in view while words arrive, for somebody who is at the end. It stops when the place where the newest part
  * starts is at the top, so that a long answer is read from its beginning. What the player says goes to the end always.
@@ -84,32 +93,42 @@ function useFollow(mine: string | null) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [away, setAway] = useState(false);
-  const near = useRef(true);
+  /** Whether it goes along with what is new, and how far it went by itself: any other place was chosen by the player. */
+  const along = useRef(true);
+  const went = useRef(0);
+  const go = (top: number) => {
+    scroller.current!.scrollTop = top;
+    went.current = scroller.current!.scrollTop;
+  };
   useLayoutEffect(() => {
-    const box = scroller.current!;
-    near.current = true;
-    box.scrollTop = box.scrollHeight;
+    along.current = true;
+    go(scroller.current!.scrollHeight);
   }, [mine]);
   useEffect(() => {
     const box = scroller.current!;
-    const look = () => {
-      near.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
-      setAway(!near.current);
+    const left = () => box.scrollHeight - box.scrollTop - box.clientHeight;
+    const onScroll = () => {
+      if (Math.abs(box.scrollTop - went.current) > 1) {
+        along.current = left() < NEAR_END;
+        went.current = NaN;
+      }
+      setAway(left() >= NEAR_END);
     };
     const observer = new ResizeObserver(() => {
-      if (near.current) {
-        const starts = [...list.current!.querySelectorAll<HTMLElement>('[data-starts]')].at(-1);
-        const top = starts ? starts.offsetTop - list.current!.offsetTop - 16 : 0;
-        box.scrollTop = Math.max(box.scrollTop, Math.min(box.scrollHeight - box.clientHeight, top));
+      if (along.current) {
+        const start = readFrom(list.current!, box.clientHeight);
+        // Somebody who has gone on from there reads at the end, and stays there.
+        const stop = box.scrollTop > start + 1 ? Infinity : start;
+        go(Math.max(box.scrollTop, Math.min(box.scrollHeight - box.clientHeight, stop)));
       }
-      look();
+      setAway(left() >= NEAR_END);
     });
     observer.observe(box);
     observer.observe(list.current!);
-    box.addEventListener('scroll', look, { passive: true });
+    box.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       observer.disconnect();
-      box.removeEventListener('scroll', look);
+      box.removeEventListener('scroll', onScroll);
     };
   }, []);
   const last = useRef<{ now: Element | null; count: number }>(null);
@@ -174,14 +193,14 @@ function useTalkKeys(list: RefObject<HTMLOListElement | null>) {
   };
 }
 
-/** A message of the player's own this long, such as a pasted game, is cut until all of it is asked for. */
-const LONG = 600;
+/** A message of the player's own longer than this, such as a pasted game, is cut until all of it is asked for. */
+const isLong = (text: string) => text.length > 500 || text.split('\n').length > 10;
 
 function Mine({ item }: { readonly item: UserItem }) {
   const [all, setAll] = useState(false);
   const { text, answer } = item;
   const [, number = '', san = ''] = /^(\d+\.(?:\.\.)?)(.+)$/.exec(answer?.move ?? '') ?? [];
-  const cut = text.length > LONG && !all;
+  const cut = isLong(text) && !all;
   return (
     <li className="me" data-starts>
       {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
@@ -190,8 +209,10 @@ function Mine({ item }: { readonly item: UserItem }) {
   );
 }
 
+const isNow = ({ spot }: Row, onBoard: Around['onBoard']) => spot !== null && onBoard(spot);
+
 /** An answer: a row for each board in it. */
-function Said({ item, starts, stopping, ...rest }: Around & {
+function Said({ item, starts, stopping, fen, lines, onBoard, hands }: Around & {
   readonly item: AssistantItem;
   readonly starts: boolean;
   readonly stopping: boolean;
@@ -210,13 +231,19 @@ function Said({ item, starts, stopping, ...rest }: Around & {
       writing={item.status === 'streaming'}
       over={index === 0 && row.parts.length > 0 && looked.length > 0 ? <Looked at={looked} /> : null}
       under={index === drawn.length - 1 ? end : null}
-      {...rest}
+      now={isNow(row, onBoard)}
+      fen={fen}
+      lines={lines}
+      hands={hands}
     />
   ));
 }
 
-function Line({ row, starts = false, writing = false, fen = null, over, under, lines, onBoard, hands }: Around & {
+/** One row. It is drawn again only when something of its own changes, however long the talk is. */
+function Line({ row, now, starts = false, writing = false, fen = null, over, under, lines, hands }: Omit<Around, 'onBoard'> & {
   readonly row: Told;
+  /** Whether what it is about is on the board. */
+  readonly now: boolean;
   /** Where somebody starts to read, so it stays in view. */
   readonly starts?: boolean;
   readonly writing?: boolean;
@@ -225,7 +252,6 @@ function Line({ row, starts = false, writing = false, fen = null, over, under, l
   readonly under?: ReactNode;
 }) {
   const { spot, speaker, parts, note } = row;
-  const now = spot !== null && onBoard(spot);
   // The lines the words were about when they were said: the board goes on, and they do not.
   const [known] = useState(() => ({ lines: [...(spot?.kind === 'event' ? linesOf(spot.event) : []), ...lines], at: whereOf(spot, fen) }));
   const moves = { ...known, onMove: hands.play };

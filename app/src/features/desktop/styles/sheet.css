@@ -22,8 +22,8 @@
 .sheet > header > div {
   display: flex;
   flex: 1;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 .sheet > header small {
@@ -164,6 +164,9 @@
 
 .words > * + * {
   margin-top: 10px;
+}
+.words > .speaker + * {
+  margin-top: 0;
 }
 .words > h3 {
   margin-top: 18px;
@@ -337,6 +340,10 @@
   line-height: 22px;
   resize: none;
 }
+/* The box around it shows the focus. */
+.type textarea:focus-visible {
+  outline: 0;
+}
 .type > .ib {
   border-radius: 50%;
 }
@@ -350,14 +357,9 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-  transition:
-    opacity var(--quick),
-    transform var(--quick) var(--out);
+  transition: transform var(--quick) var(--out);
 }
-.send[aria-disabled='true'] {
-  opacity: 0.4;
-}
-.send:not([aria-disabled='true']):active {
+.send:active {
   transform: scale(0.94);
 }
 .send i {
@@ -396,7 +398,7 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
-.moves > .branch .ply {
+.moves > .branch .ply:not(.on) {
   color: inherit;
 }
 .moves > .branch .num {
@@ -479,6 +481,15 @@
   .ask {
     padding: 8px 8px 4px;
   }
+  /* Four answers or more stand two beside each other, so that the coach's last words can still be read. */
+  .ask:has(.opt:nth-of-type(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4px;
+  }
+  .ask > h3 {
+    grid-column: 1 / -1;
+  }
   .opt {
     min-height: 44px;
   }
@@ -498,7 +509,7 @@
     width: 44px;
   }
 }
-/* Two answers beside each other, so that the coach's last words can still be read. */
+/* Here three do as well. */
 @media (max-width: 900px) and (max-height: 640px) {
   .foot {
     display: flex;
@@ -522,7 +533,6 @@
     overflow-y: auto;
   }
   .ask > h3 {
-    grid-column: 1 / -1;
     padding-bottom: 0;
   }
   .opt {
