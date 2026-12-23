@@ -461,6 +461,9 @@ dialog.drawer[data-leaving]::backdrop {
 
 /* ---------- the first two stops of the Tab key ---------- */
 
+.skips {
+  position: absolute;
+}
 .skips a {
   position: fixed;
   z-index: 70;
