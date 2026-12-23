@@ -169,12 +169,18 @@ describe('something over the page', () => {
 });
 
 describe('an address', () => {
-  test('opens its page, and one that leads nowhere goes on where the player was', () => {
+  test('opens its page, that of the app alone goes on where the player was, and one that leads nowhere to the start page', () => {
     open('/lessons/step:rules');
     expect(page.run(({ workspace }) => workspace.get())).toMatchObject({ library: 'lessons', at: 'step:rules' });
     page.close();
-    open('/thread/gone');
+    open('/');
     expect(url()).toBe('/lessons/step:rules');
+    for (const nowhere of ['/thread/gone', '/about/us']) {
+      page.close();
+      open(nowhere);
+      expect(url()).toBe('/');
+      expect(page.run(({ workspace }) => workspace.get())).toMatchObject({ library: null, at: null });
+    }
   });
 });
 

@@ -66,16 +66,19 @@ export function addressOf({ thread, fresh, library, at }: Spot): string {
   return `/${[library, ...(at === null || at.startsWith('?') ? [] : at.split('/'))].map(encode).join('/')}`;
 }
 
-/** The place at an address, or null when it names none: then the page goes on where it was. */
+export const START: Spot = { thread: '', fresh: true, library: null, at: null };
+
+/** The place at an address, or null for the address of the app alone: then the page goes on where it was. */
 export function readAddress(path: string): Spot | null {
   let parts: string[];
   try {
     parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   } catch {
-    return null;
+    return START;
   }
   const [first, ...rest] = parts;
-  if (first === THREAD) return rest[0] ? { thread: rest[0], fresh: false, library: null, at: null } : null;
+  if (first === undefined) return null;
+  if (first === THREAD) return rest[0] ? { thread: rest[0], fresh: false, library: null, at: null } : START;
   const library = LIBRARIES.find((view) => view === first);
-  return library ? { thread: '', fresh: false, library, at: rest.join('/') || null } : null;
+  return library ? { thread: '', fresh: false, library, at: rest.join('/') || null } : START;
 }

@@ -4,7 +4,7 @@
 import { localId } from '@/lib/ids';
 
 import { over } from '../over';
-import { addressOf, goTo, isSame, readAddress, spotOf, stepTo, type Spot } from '../store/address';
+import { addressOf, goTo, isSame, readAddress, spotOf, START, stepTo, type Spot } from '../store/address';
 import { newId, workspace } from '../store/workspace';
 
 interface Entry {
@@ -145,7 +145,7 @@ if (typeof window !== 'undefined' && window.history) {
 export function follow(): () => void {
   const wanted = here.spot ?? readAddress(window.location.pathname);
   following = true;
-  if (wanted) workspace.update((space) => goTo(space, wanted, fresh(), Date.now()) ?? space);
+  if (wanted) workspace.update((space) => goTo(space, wanted, fresh(), Date.now()) ?? goTo(space, START, fresh(), Date.now()) ?? space);
   settlePlace();
   settleSoon();
   const leave = workspace.subscribe(settlePlace);

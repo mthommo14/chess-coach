@@ -1,4 +1,4 @@
-import { addressOf, goTo, isSame, readAddress, spotOf, stepTo, type Spot } from './address';
+import { addressOf, goTo, isSame, readAddress, spotOf, START, stepTo, type Spot } from './address';
 import type { LibraryView, Workspace } from './model';
 import { move } from './moves';
 import { boardOnShow, changeBoard, changeThread, closeThread, newThread, newWorkspace, openLibrary, openThread } from './threads';
@@ -91,6 +91,11 @@ describe('an address', () => {
   });
 
   test('that nobody knows leads nowhere', () => {
-    for (const path of ['/about', '/thread', '/thread/', '/%E0%A4%A']) expect(readAddress(path)).toBeNull();
+  });
+
+  test('that names nothing is the start page', () => {
+    for (const path of ['/about', '/about/us', '/thread', '/thread/', '/%E0%A4%A']) expect(readAddress(path)).toEqual(START);
+    expect(goTo(openLibrary(two, 'games'), START, ids('t9'), NOW)).toMatchObject({ library: null, at: null });
+    expect(spotOf(goTo(two, START, ids('t9'), NOW)!).fresh).toBe(true);
   });
 });
