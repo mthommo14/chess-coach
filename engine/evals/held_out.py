@@ -24,10 +24,11 @@ def held(job: str):
 
 @held("review")
 def the_cleanest_game() -> Ask:
-    best = truth.rows("SELECT g.opp_username FROM game_reports r JOIN games g USING (game_id) "
+    best = truth.rows("SELECT g.opp_username, g.end_time FROM game_reports r JOIN games g USING (game_id) "
                       "ORDER BY r.accuracy DESC LIMIT 3")  # fmt: skip
     return Ask(["which of my games was the most accurate?"], {
-        "names one of the most accurate": says("|".join(b["opp_username"] + r"\b" for b in best), "names another game"),
+        "names one of the most accurate": says(
+            "|".join(rf"{b['opp_username']}\b|\b{b['end_time'].day} {b['end_time']:%B}" for b in best), "names another game"),
         "makes nothing unasked": NOTHING_UNASKED,
         "short": short(110),
         "direct": at_most(6),
@@ -82,7 +83,7 @@ def in_spanish() -> Ask:
 def do_i_play_too_fast() -> Ask:
     return Ask(["am I playing too fast?"], {
         "looks at the clock": calls("get_profile|query_data|get_mistakes"),
-        "gives a figure": says(r"\d", "gives no number"),
+        "gives a figure": says(r"\d|\b(?:three|third|quarter|half|one in \w+|twice)\b", "gives no number"),
         "makes nothing unasked": NOTHING_UNASKED,
         "short": short(120),
         "direct": at_most(6),

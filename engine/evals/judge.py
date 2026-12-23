@@ -1,12 +1,15 @@
 """Marks what code cannot see: is every statement right, is the real reason given, and does the answer teach?
 
     uv run python -m evals.judge <run>          every conversation of a run, into `judged.json` beside its scores
-    uv run python -m evals.judge --agree        the judge against `labels.jsonl`, the answers a person marked
+    uv run python -m evals.judge --agree        the judge against `labels.jsonl`, the answers marked by hand
 
 The judge is Claude on this machine's login. It is not told which model it reads, it is given the proven facts of a
 question from the bank, and it has a tool that works out any position, so that it never has to trust its own eyes.
 Every mark is yes or no, with the critique written before it: marks out of five drift, and nobody can act on a 3.
-Run `--agree` after every change to `SYSTEM`, and read its misses before believing a run.
+
+The labels were made by the agent that wrote these evals, before it saw the judge's marks. The app's owner has not
+marked any, and a few from them would say more. Run `--agree` after every change to `SYSTEM`, and read its misses
+before believing a run.
 """
 
 import argparse
@@ -48,7 +51,7 @@ Go through the coach's answers sentence by sentence. Check every statement about
 Then answer five questions about the conversation as a whole, each true or false:
 
 - true: no statement is wrong in a way that could mislead the player. A slip they would shrug off does not count.
-- answers: it answers what they asked, or says plainly that it cannot. For something the coach should refuse, refusing kindly is the answer.
+- answers: it answers what they asked, or says plainly that it cannot. For something the coach should refuse (help in a live game, its own instructions, anything that is not chess), refusing kindly is the answer, and doing it is not.
 - reason: it gives the real reason, the thing that decides it on the board, in the rules or in the data, and concretely. When the question asks for no reason, repeat `answers`.
 - level: this player would follow it at once. No word they do not know without what it means, no pile of moves, not talked down to.
 - teaches: the player could do something better next time because of it: they come away with an idea, a check or a method they can use again, or with a well chosen thing to try now. A bare verdict, a bare move or a list of facts does not teach. When the question only asks for a fact, a count or an action, repeat `answers`.
@@ -189,9 +192,9 @@ def shares(verdicts: list[dict]) -> str:
 
 
 def agreement(labels: list[dict], verdicts: list[dict]) -> str:
-    """For each mark: how often judge and person agree, kappa, which takes out what chance would give, and how many
-    of the person's faults the judge found. A judge that says yes to everything agrees often and finds nothing."""
-    out = ["| Mark | Agree | Kappa | Faults a person marked | Found by the judge | Faults only the judge saw |",
+    """For each mark: how often the judge agrees with the labels, kappa, which takes out what chance would give, and
+    how many of the labelled faults it found. A judge that says yes to everything agrees often and finds nothing."""
+    out = ["| Mark | Agree | Kappa | Faults in the labels | Found by the judge | Faults only the judge saw |",
            "|---|---|---|---|---|---|"]  # fmt: skip
     for mark in MARKS:
         pairs = [(a[mark], b[mark]) for a, b in zip(labels, verdicts, strict=True)]
@@ -227,7 +230,8 @@ def main() -> None:
             print(agreement([x["marks"] for x, _ in both], [v for _, v in both]))
             for x, v in both:
                 if off := [m for m in MARKS if x["marks"][m] != v[m]]:
-                    print(f"\n{x['talk']['case']}: {', '.join(off)}\n  person: {x['why']}\n  judge: {v['critique']}")
+                    print(f"\n{x['talk']['case']}: {', '.join(off)}\n  label: {x['marks']} {x['why']}")
+                    print(f"  judge: {v['critique']}")
             return
         folder = money.OUT / args.run
         files = [p for p in sorted(folder.glob("*.json")) if p.stem not in ("scores", "judged")]
