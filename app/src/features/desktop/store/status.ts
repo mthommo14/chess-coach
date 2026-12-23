@@ -9,7 +9,7 @@ import { drillTurn } from '../drill';
 import { isAsked, isLeading } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
 import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView } from './model';
-import { AGAINST, hasBegun, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
+import { AGAINST, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
 
@@ -268,7 +268,7 @@ function isFinding(board: Board): boolean {
 /** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
 export const conceals = (board: Board): boolean =>
   // What the coach shows of a wrong try begins with the puzzle itself, whose score would tell what to look for.
-  !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || (isGame(board) && (isTwo(board) || hasBegun(board))))))));
+  !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || isGame(board))))));
 
 /**
  * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so who is winning

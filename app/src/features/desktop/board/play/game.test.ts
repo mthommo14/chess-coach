@@ -145,6 +145,11 @@ describe('the clock', () => {
   });
 });
 
+test('the evaluation is hidden from the start of a game against Stockfish, as the words over the board say, and not on a board nobody touched', () => {
+  expect(stripOf(against())).toMatchObject({ right: { says: 'Evaluation hidden while you play' } });
+  expect([conceals(against()), conceals(plays(against(), 'e2e4')), conceals(freeBoard('b1'))]).toEqual([true, true, false]);
+});
+
 describe('two people at one board', () => {
   test('both sides move, Stockfish does not, and nothing is said of who is better', () => {
     expect(conceals(two())).toBe(true);
