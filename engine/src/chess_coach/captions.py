@@ -89,21 +89,23 @@ def _sum(start: chess.Board, s: _Step) -> str | None:
     if abs(net) < WORTH_COUNTING or s.after.is_check() or exchange.offered(s.after) > 0:
         return None
     winner = you if net > 0 else not you
-    won, paid = _gone(start, s.after, not winner), _gone(start, s.after, winner)
-    both = [piece for piece in won if piece in paid]  # an even trade is no news
-    for piece in both:
-        won.remove(piece)
-        paid.remove(piece)
+    won, paid = _traded(start, s.after, winner)
     if not won or len(won) > 2 or len(paid) > 2:
         return None
     price = f" for {_list(paid)}" if paid else ""
     return f"{'You' if net > 0 else 'They'} have won {_list(won)}{price}."
 
 
-def _gone(start: chess.Board, end: chess.Board, color: chess.Color) -> list[chess.PieceType]:
-    """The pieces `color` has lost, dearest first. Pawns are left out: the board shows them, and pieces decide."""
-    kinds = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT)
-    return [k for k in kinds for _ in range(len(start.pieces(k, color)) - len(end.pieces(k, color)))]
+def _traded(start: chess.Board, end: chess.Board, color: chess.Color) -> tuple[list, list]:
+    """The pieces `color` has won and has paid, dearest first, without the even trades, which are no news. Pawns are
+    left out: the board shows them, and pieces decide."""
+    won, paid = [], []
+    for kind in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
+        theirs, ours = (len(start.pieces(kind, c)) - len(end.pieces(kind, c)) for c in (not color, color))
+        net = max(0, theirs) - max(0, ours)  # below 0 when a pawn became one
+        won += [kind] * net
+        paid += [kind] * -net
+    return won, paid
 
 
 def _list(kinds: list[chess.PieceType]) -> str:

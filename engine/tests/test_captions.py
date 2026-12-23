@@ -54,3 +54,12 @@ def test_every_move_has_a_sentence_and_none_is_long():
         out = says(chess.STARTING_FEN, you, *sans)
         assert len(out) == len(sans) and all(text and text.endswith(".") and len(text) < 90 for text in out)
         assert out[4].endswith("pawn on d6.")
+
+
+def test_two_knights_for_one_are_one_knight_and_not_an_error():
+    """An even trade is left out one piece at a time. Leaving out both knights for the one stopped the review of the
+    whole game from opening."""
+    start = "r2qkb1r/pp1N1ppp/2p1b3/3n4/2B5/5Q2/PPPP1PPP/RNB2RK1 b kq - 0 8"
+    line = ["b1c3", "f8c5", "c3d5", "c6d5", "c4b3"]
+    told = captions("r3kb1r/pp1q1ppp/2p1b3/3n4/2B5/5Q2/PPPP1PPP/RNB2RK1 w kq - 0 9", line, chess.BLACK, start)
+    assert told[-1]["says"] == "You have won a knight."
