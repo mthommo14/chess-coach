@@ -8,6 +8,7 @@ export type ErrorCode =
   | 'bad_request'
   | 'conflict'
   | 'moved_on'
+  | 'too_many'
   | 'unavailable'
   | 'signed_out'
   | 'internal';
@@ -113,6 +114,11 @@ export interface Health {
   readonly ok: boolean;
   readonly version: string;
   readonly claude: 'ready' | 'unavailable';
+  /** The copy on the internet, which cannot fetch or analyse games. */
+  readonly hosted: boolean;
+  /** Always true when it is not hosted. */
+  readonly signed_in: boolean;
+  /** Null until this browser has signed in. */
   readonly counts: {
     readonly games: number;
     readonly analysed_games: number;
@@ -120,7 +126,7 @@ export interface Health {
     readonly clusters: number;
     readonly my_puzzles: number;
     readonly library_puzzles: number;
-  };
+  } | null;
 }
 
 export interface Profile {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/api/client';
+import { useSite } from '@/api/site';
 import type { GameSpeed, GameSummary, Job } from '@/api/types';
 import { formatPerthTime } from '@/lib/time';
 
@@ -58,12 +59,13 @@ export function GamesScreen() {
     setSpeedState(next);
     setPages(1);
   };
+  const { hosted } = useSite();
   const { data, error } = useGames(filter, 0, speed);
   const jobs = useJobs();
   const refresh = jobs.find((job) => job.kind === 'refresh');
   const checking = refresh !== undefined && isGoing(refresh);
   const empty = data?.total === 0 && filter === 'all' && speed === 'rapid';
-  const check = (
+  const check = hosted ? null : (
     <Btn look={empty ? 'primary' : 'outline'} icon="refresh-cw" busy={checking} onClick={checkForGames}>
       {checking ? 'Checking' : 'Check for new games'}
     </Btn>
@@ -84,7 +86,7 @@ export function GamesScreen() {
         <header className="header">
           <h1 tabIndex={-1}>Games</h1>
           {data && !empty ? <small>{plural(data.total, filter === 'all' ? `${speed === 'all' ? '' : `${speed} `}game` : KIND[filter][0], filter === 'all' ? undefined : KIND[filter][1])}</small> : null}
-          {empty ? null : <span className="push">{check}</span>}
+          {empty ? null : <span className="push">{check ?? <small>New games arrive from your computer</small>}</span>}
         </header>
         {refresh ? <RefreshNote job={refresh} /> : null}
         {empty ? null : (
@@ -105,7 +107,7 @@ export function GamesScreen() {
         {error && !data ? (
           <Blank alert title="Couldn’t load your games" detail={error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, 0, speed))}>Try again</Btn>} />
         ) : empty ? (
-          <Blank title="No games yet" detail="Check for games played in the last seven days." action={check} />
+          <Blank title="No games yet" detail={hosted ? 'They appear here after they are published from your computer.' : 'Check for games played in the last seven days.'} action={check} />
         ) : data?.total === 0 ? (
           <Blank title="No games match" detail="Nothing with that result and speed yet." action={<Btn look="outline" onClick={() => {
             setFilter('all');
@@ -247,6 +249,7 @@ const PLAIN_STORIES: readonly (string | null)[] = ['controlled_win', 'hard_fough
 /** One game. An analysed one opens its review from anywhere on the row; any other has a button to analyse it. */
 function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job | null }) {
   const kinds = useKinds(game.patterns);
+  const { hosted } = useSite();
   const result = (
     <span>
       <span className={`result ${game.outcome} ${RESULT[game.outcome].tone}`}>
@@ -298,15 +301,17 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
       {result}
       {about}
       {job ? <JobLine job={job} /> : <span className="muted">Not analysed yet</span>}
-      <Btn
-        className="small"
-        look="outline"
-        disabled={going}
-        onClick={() => void startJob({ kind: 'game', game: game.id }, game.opponent)}
-        aria-label={`Analyse the game against ${game.opponent}`}
-      >
-        {job?.status === 'queued' ? 'Queued' : going ? 'Analysing' : job ? 'Try again' : 'Analyse'}
-      </Btn>
+      {hosted ? null : (
+        <Btn
+          className="small"
+          look="outline"
+          disabled={going}
+          onClick={() => void startJob({ kind: 'game', game: game.id }, game.opponent)}
+          aria-label={`Analyse the game against ${game.opponent}`}
+        >
+          {job?.status === 'queued' ? 'Queued' : going ? 'Analysing' : job ? 'Try again' : 'Analyse'}
+        </Btn>
+      )}
     </div>
   );
 }

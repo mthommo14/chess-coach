@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
+import { useSite } from '@/api/site';
 import type { GameReview, ReviewMove } from '@/api/types';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
@@ -87,6 +88,7 @@ function players(review: GameReview) {
 
 function NotAnalysed({ review }: { readonly review: GameReview }) {
   const at = useDesk();
+  const { hosted } = useSite();
   const job = useJobs().find((one) => one.game_id === review.id);
   const going = job ? isGoing(job) : false;
   const both = players(review);
@@ -114,8 +116,8 @@ function NotAnalysed({ review }: { readonly review: GameReview }) {
           <Blank
             alert={job !== undefined}
             title={job ? 'The analysis did not finish' : 'Not analysed yet'}
-            detail={job ? job.error : 'Stockfish looks at every move first. A game takes about three minutes.'}
-            action={
+            detail={job ? job.error : hosted ? 'Games are analysed on your computer. This one appears here once it is analysed and published from there.' : 'Stockfish looks at every move first. A game takes about three minutes.'}
+            action={hosted ? null :
               <Btn look="primary" icon={job ? 'rotate-ccw' : 'crosshair'} onClick={() => void startJob({ kind: 'game', game: review.id }, review.opponent)}>
                 {job ? 'Try again' : 'Analyse this game'}
               </Btn>

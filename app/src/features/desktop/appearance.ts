@@ -22,7 +22,7 @@ export interface Appearance {
   readonly folded: boolean;
 }
 
-const KEY = 'chess-coach.desktop-appearance.v1';
+export const KEY = 'chess-coach.desktop-appearance.v1';
 /** Settings saved from this version on carry it. Before it every save wrote the pieces down, picked or not, as Flat. */
 const PIECES_ARE_PICKED = 2;
 

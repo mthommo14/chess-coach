@@ -7,7 +7,7 @@ import type { ReplyActions } from '@/features/chat/AssistantMessage';
 import { ChatPane } from '@/features/chat/ChatPane';
 import type { UserItem } from '@/features/chat/chatReducer';
 import { useChat } from '@/features/chat/ChatProvider';
-import { START_AGAIN } from '@/features/chat/turnError';
+import { startAgain } from '@/features/chat/turnError';
 import type { ComposerProps } from '@/features/chat/Composer';
 import { aboutBoard, atPoint, findSolved, isOnBoard, placeName, shownFen, shownNote, START_FEN } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
@@ -231,7 +231,7 @@ function Welcome({ asking, question }: { readonly asking: boolean; readonly ques
       <Blank
         alert
         title="Can’t reach the coach"
-        detail={`ChessBrain is not answering. ${START_AGAIN}, then try again.`}
+        detail={`ChessBrain is not answering. ${startAgain()}, then try again.`}
         action={<Btn look="primary" icon="rotate-ccw" onClick={refreshConnection}>Try again</Btn>}
       />
     );

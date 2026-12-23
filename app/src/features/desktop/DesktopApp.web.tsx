@@ -3,6 +3,7 @@ import './desktop.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
+import { useSite } from '@/api/site';
 import { PieceSetContext } from '@/features/board/Board';
 import { useChat } from '@/features/chat/ChatProvider';
 import { ThemeContext } from '@/theme/ThemeProvider';
@@ -18,6 +19,7 @@ import { GamesScreen } from './GamesScreen';
 import { deskLayout, DESKTOP_MIN_WIDTH } from './geometry';
 import { Icon } from './Icon';
 import { resumeJobs } from './jobs';
+import { leave } from './leave';
 import { invalidate } from './resource';
 import { LessonScreen } from './LessonScreen';
 import { OpeningsScreen } from './OpeningsScreen';
@@ -55,6 +57,7 @@ export function DesktopApp() {
   const look = useAppearance();
   const scheme = useScheme();
   const route = useRoute();
+  const { hosted } = useSite();
   const layout = useMemo(() => deskLayout(width, height, look.size / 100, look.folded), [width, height, look.size, look.folded]);
   const theme = useMemo(() => ({ scheme, colors: desktopColors(scheme, look.board) }), [scheme, look.board]);
   const variables = useMemo(() => cssVariables(scheme, look.board), [scheme, look.board]);
@@ -67,6 +70,7 @@ export function DesktopApp() {
     { name: scheme === 'dark' ? 'Light theme' : 'Dark theme', icon: scheme === 'dark' ? 'sun' : 'moon', key: 'T', run: () => setAppearance({ theme: scheme === 'dark' ? 'light' : 'dark' }) },
     { name: 'Search', icon: 'search', key: 'Ctrl K', run: () => setSearching(true) },
     { name: look.folded ? 'Show the sidebar' : 'Hide the sidebar', icon: 'panel-left', key: 'Ctrl B', run: () => setAppearance({ folded: !look.folded }) },
+    ...(hosted ? [{ name: 'Sign out', icon: 'log-out', run: leave } as const] : []),
   ]);
 
   useEffect(resumeJobs, []);

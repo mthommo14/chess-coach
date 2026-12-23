@@ -6,8 +6,8 @@ import type { IconName } from './icons';
 export interface Command {
   readonly name: string;
   readonly icon: IconName;
-  /** As it is written on a key: "F", "Space", "←", "Ctrl K". */
-  readonly key: string;
+  /** As it is written on a key: "F", "Space", "←", "Ctrl K". Without one it is only in the search box. */
+  readonly key?: string;
   readonly run: () => void;
   /** Nothing to do just now. */
   readonly off?: boolean;
@@ -34,7 +34,7 @@ export const commandsNow = () => [...screens].flatMap((screen) => screen.current
 
 /** Keys that move about say nothing in a list of things to do. */
 const MOVES: ReadonlySet<string> = new Set(['←', '→', 'Home', 'End', 'Esc']);
-export const isListed = (command: Command) => !MOVES.has(command.key);
+export const isListed = (command: Command) => !MOVES.has(command.key ?? '');
 
 const WRITTEN: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ' ': 'Space', Escape: 'Esc' };
 

@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import { useSite } from '@/api/site';
 import type { GameReview } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
@@ -171,12 +172,20 @@ function Moment({ idea, start, answer, best, onRetry, onCheckAgain, onShowBest }
 }
 
 function Opening({ none }: { readonly none: boolean }) {
+  const { hosted } = useSite();
   const refresh = useJobs().find((job) => job.kind === 'refresh');
   const checking = refresh !== undefined && isGoing(refresh);
   if (!none) {
     return (
       <Say title="What should we practise?">
         <p>Ask about a move, or pick something below.</p>
+      </Say>
+    );
+  }
+  if (hosted) {
+    return (
+      <Say title="No games here yet">
+        <p>Fetch and analyse them on your computer, then publish them from there.</p>
       </Say>
     );
   }

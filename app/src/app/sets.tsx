@@ -4,10 +4,12 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/api/client';
+import { useSite } from '@/api/site';
 import type { PuzzleSetSummary } from '@/api/types';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { setProgressText, setStatus, useSetProgress } from '@/features/puzzle/setProgress';
 import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
+import { signOut } from '@/features/signin/SignInGate';
 import { useWorkspace } from '@/features/workspace/WorkspaceProvider';
 import { haptics } from '@/lib/haptics';
 import { formatPerthDateTime } from '@/lib/time';
@@ -26,6 +28,10 @@ export default function SetsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const loaded = useRef(false);
+  const { hosted } = useSite();
+  const leave = () => {
+    signOut().catch(() => setError('You are still signed in. Try again.'));
+  };
 
   const load = useCallback((manual: boolean) => {
     if (manual) setRefreshing(true);
@@ -54,7 +60,7 @@ export default function SetsScreen() {
         <EmptyState
           title="Couldn't load your sets"
           detail={error}
-          action={<Button label="Try again" icon="retry" tone="primary" onPress={() => load(true)} />}
+          action={<Button centered label="Try again" icon="retry" tone="primary" onPress={() => load(true)} />}
         />
       </View>
     );
@@ -87,9 +93,16 @@ export default function SetsScreen() {
           <EmptyState
             title="No puzzle sets yet"
             detail="Ask the coach for some puzzles and they will show up here."
-            action={<Button label="Back to the chat" icon="bubble" tone="primary" onPress={() => router.back()} />}
+            action={<Button centered label="Back to the chat" icon="bubble" tone="primary" onPress={() => router.back()} />}
           />
         </View>
+      }
+      ListFooterComponent={
+        hosted ? (
+          <View style={styles.signOut}>
+            <Button centered label="Sign out" tone="text" size="compact" onPress={leave} testID="sign-out" />
+          </View>
+        ) : undefined
       }
       renderItem={({ item }) => <SetRow set={item} />}
       testID="sets-list"
@@ -143,6 +156,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   grow: { flexGrow: 1 },
   list: { paddingHorizontal: space(4) },
+  signOut: { paddingTop: space(6) },
   inlineError: { marginVertical: space(2) },
   row: {
     flexDirection: 'row',

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
+import { useSite } from '@/api/site';
 import type { ProgressReport } from '@/api/types';
 import { formatPerthDate } from '@/lib/time';
 
@@ -67,6 +68,7 @@ export function ProgressScreen() {
 /** What the page rests on, said by `children`, and the way to more games. */
 function Coverage({ report, children }: { readonly report: ProgressReport; readonly children?: ReactNode }) {
   const { data } = useNewestGames();
+  const { hosted } = useSite();
   const [opened] = useState(Date.now);
   const refresh = useJobs().find((job) => job.kind === 'refresh');
   const [starting, setStarting] = useState(false);
@@ -80,7 +82,7 @@ function Coverage({ report, children }: { readonly report: ProgressReport; reado
     <>
       <div className="coverage">
         {children}
-        {more && !refresh ? (
+        {more && !refresh && !hosted ? (
           <div className="row">
             <small>{analysisTime(more.games).replace(/^a/, 'A')}</small>
             <Btn look="outline" icon="crosshair" busy={starting} tip="Your mistakes update first. New puzzles follow, which takes about as long again." onClick={() => start(more.days)}>

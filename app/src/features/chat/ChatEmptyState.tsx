@@ -1,6 +1,7 @@
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { useSite } from '@/api/site';
 import { START_FEN } from '@/features/practice/practiceModel';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { haptics } from '@/lib/haptics';
@@ -16,6 +17,7 @@ import { useChat } from './ChatProvider';
 export function ChatEmptyState() {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
+  const { hosted } = useSite();
   const { connection, profile, refreshConnection, draft } = useChat();
   const { sendMessage, state: board } = usePractice();
 
@@ -32,8 +34,12 @@ export function ChatEmptyState() {
       <Animated.View entering={FadeIn.duration(200)} style={styles.center} testID="chat-unreachable">
         <EmptyState
           title="Can't reach the coach"
-          detail="Check that your PC is on, ChessBrain is running on it, and the phone is on the same Wi-Fi."
-          action={<Button label="Try again" icon="retry" tone="primary" onPress={refreshConnection} />}
+          detail={
+            hosted
+              ? 'Check your internet connection, then try again.'
+              : 'Check that your PC is on, ChessBrain is running on it, and the phone is on the same Wi-Fi.'
+          }
+          action={<Button centered label="Try again" icon="retry" tone="primary" onPress={refreshConnection} />}
         />
       </Animated.View>
     );

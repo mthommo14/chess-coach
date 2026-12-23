@@ -15,6 +15,8 @@ export interface ButtonProps {
   readonly disabled?: boolean;
   readonly loading?: boolean;
   readonly fullWidth?: boolean;
+  /** In the middle of its row, where it stands alone under centred text. */
+  readonly centered?: boolean;
   readonly size?: 'default' | 'compact';
   readonly accessibilityLabel?: string;
   readonly testID?: string;
@@ -49,7 +51,7 @@ export function Button(props: ButtonProps) {
       style={({ pressed }) => [
         styles.base,
         props.size === 'compact' ? styles.compact : styles.regular,
-        props.fullWidth ? styles.full : styles.self,
+        props.fullWidth ? styles.full : props.centered ? styles.centered : styles.self,
         {
           backgroundColor: disabled && tone !== 'text' ? colors.subtleStrong : background,
           borderColor: tone === 'secondary' ? colors.border : 'transparent',
@@ -85,6 +87,7 @@ const styles = StyleSheet.create({
   compact: { minHeight: 35, paddingHorizontal: space(5) },
   full: { alignSelf: 'stretch' },
   self: { alignSelf: 'flex-start' },
+  centered: { alignSelf: 'center' },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.7 },
   label: { flexShrink: 1, textAlign: 'center' },

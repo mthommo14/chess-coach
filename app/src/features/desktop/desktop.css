@@ -437,7 +437,7 @@
   animation: cc-sweep 1.4s ease-in-out infinite;
 }
 
-.cc :is(input[type='text'], select) {
+.cc :is(input[type='text'], input[type='email'], select) {
   width: 100%;
   height: 32px;
   padding: 0 10px;
@@ -711,6 +711,43 @@
   margin-top: 12px;
 }
 
+/* ---------- signing in ---------- */
+
+.cc .sign-in {
+  inset: 0;
+  display: grid;
+  padding: 24px 16px;
+}
+.cc .sign-in-card {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 344px;
+  margin: auto;
+}
+.cc .sign-in > .empty {
+  margin: auto;
+}
+.cc .sign-in-card .lockup {
+  margin-bottom: 12px;
+}
+.cc .sign-in-card p {
+  margin-top: 6px;
+}
+.cc .sign-in-card :is(input, .btn.primary) {
+  height: 40px;
+}
+/* Smaller than this and a phone zooms the page in when the field takes the focus. */
+.cc .sign-in-card input {
+  font-size: 16px;
+}
+.cc .sign-in-card .code {
+  letter-spacing: 0.24em;
+}
+.cc .sign-in-card .between {
+  margin: -8px -11px 0;
+}
+
 /* ---------- rail ---------- */
 
 .cc .rail {
@@ -823,8 +860,11 @@
 .cc .profile {
   padding: 12px 10px 6px;
 }
-.cc .profile .btn {
+.cc .profile .btn:last-child {
   margin-right: -10px;
+}
+.cc .profile .btn + .btn {
+  margin-left: -8px;
 }
 /* Icons alone. */
 .cc[data-narrow] .navlink {
@@ -840,9 +880,10 @@
   padding: 0;
 }
 .cc[data-narrow] .profile {
+  flex-direction: column;
   padding: 4px;
 }
-.cc[data-narrow] .profile .btn {
+.cc[data-narrow] .profile .btn.btn {
   margin: 0;
 }
 

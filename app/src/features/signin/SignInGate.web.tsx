@@ -1,0 +1,177 @@
+import '@/features/desktop/desktop.css';
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+
+import { api, ApiError } from '@/api/client';
+import { setSite, useSite } from '@/api/site';
+import { KEY as APPEARANCE_KEY, useAppearance } from '@/features/desktop/appearance';
+import { Lockup } from '@/features/desktop/Brand';
+import { cssVariables } from '@/features/desktop/palette';
+import { useScheme } from '@/features/desktop/scheme';
+import { Blank, Btn, Notice } from '@/features/desktop/ui';
+
+import { cleanCode, linkProblem, withoutLinkProblem } from './signInText';
+
+/** Shows the app to a browser that may use it. On the player's own computer that is every browser. */
+export function SignInGate({ children }: { readonly children: ReactNode }) {
+  const { access } = useSite();
+  const [failed, setFailed] = useState<string | null>(null);
+  const check = useCallback(
+    () =>
+      api.health().then(
+        (health) => {
+          setFailed(null);
+          setSite({ hosted: health.hosted, access: health.signed_in ? 'in' : 'out' });
+        },
+        // An app that is already open says for itself that the server is away.
+        (error: unknown) => setFailed(error instanceof ApiError ? error.message : 'Something went wrong.'),
+      ),
+    [],
+  );
+  useEffect(() => {
+    void check();
+  }, [check]);
+  if (access === 'in') return children;
+  if (access === 'out') return <Page><SignIn /></Page>;
+  return (
+    <Page>
+      {failed ? <Blank alert title="ChessBrain is not answering" detail={failed} action={<Btn look="primary" icon="rotate-ccw" onClick={() => void check()}>Try again</Btn>} /> : null}
+    </Page>
+  );
+}
+
+/** Ends the session and forgets what this browser kept of the player's, except how the app looks. */
+export async function signOut(): Promise<void> {
+  try {
+    await api.signOut();
+  } catch (error) {
+    // Already signed out is as good. Anything else, and the session would live on behind a sign-in screen.
+    if (!(error instanceof ApiError && error.code === 'unauthorized')) throw error;
+  }
+  try {
+    for (const key of Object.keys(window.localStorage)) if (key !== APPEARANCE_KEY) window.localStorage.removeItem(key);
+  } catch {
+    // No storage, so nothing was kept.
+  }
+  window.location.replace('/');
+}
+
+function Page({ children }: { readonly children: ReactNode }) {
+  const { board } = useAppearance();
+  const scheme = useScheme();
+  const variables = useMemo(() => cssVariables(scheme, board), [scheme, board]);
+  useLayoutEffect(() => {
+    document.title = 'Sign in | ChessBrain';
+    document.body.style.backgroundColor = variables['--ground']!;
+    document.documentElement.style.colorScheme = scheme;
+    return () => {
+      document.body.style.backgroundColor = '';
+      document.documentElement.style.colorScheme = '';
+    };
+  }, [variables, scheme]);
+  return (
+    <div className="cc" data-theme={scheme} style={variables}>
+      <main className="sign-in">{children}</main>
+    </div>
+  );
+}
+
+/** Two short steps: where to send the email, then the code that is in it. */
+function SignIn() {
+  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(() => linkProblem(window.location.search));
+  const [again, setAgain] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    field.current?.focus();
+  }, [step]);
+
+  const ask = async (what: () => Promise<unknown>, then: () => void) => {
+    setBusy(true);
+    setProblem(null);
+    setAgain(false);
+    try {
+      await what();
+      then();
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : 'Something went wrong. Try again.');
+      field.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sendCode = () => api.askForCode(email.trim());
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (step === 'email') {
+      void ask(sendCode, () => setStep('code'));
+    } else {
+      // A fresh page: nothing that failed while signed out is kept.
+      void ask(() => api.signIn(email.trim(), cleanCode(code)), () => window.location.replace(withoutLinkProblem(window.location)));
+    }
+  };
+  const back = () => {
+    setStep('email');
+    setCode('');
+    setProblem(null);
+    setAgain(false);
+  };
+
+  return (
+    <form className="sign-in-card" onSubmit={submit}>
+      <Lockup />
+      <div>
+        <h1>{step === 'email' ? 'Sign in' : 'Check your email'}</h1>
+        <p>
+          {step === 'email' ? (
+            'You will get an email to sign in with.'
+          ) : (
+            <>
+              If <strong>{email.trim()}</strong> can sign in here, an email is on its way. Enter the code from it, or open its link in this browser.
+            </>
+          )}
+        </p>
+      </div>
+      {problem ? <Notice tone="error">{problem}</Notice> : again ? <Notice>Sent again. Only the newest email works.</Notice> : null}
+      {step === 'email' ? (
+        <div>
+          <label className="field-label" htmlFor="sign-in-email">Email</label>
+          <input ref={field} id="sign-in-email" key="email" type="email" name="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+        </div>
+      ) : (
+        <div>
+          <label className="field-label" htmlFor="sign-in-code">Code</label>
+          <input
+            ref={field}
+            id="sign-in-code"
+            key="code"
+            className="code"
+            type="text"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            pattern="\s*(\d\s*){6,10}"
+            title="The digits from the email"
+            maxLength={20}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+        </div>
+      )}
+      <Btn type="submit" look="primary" busy={busy}>
+        {step === 'email' ? 'Email me' : 'Sign in'}
+      </Btn>
+      {step === 'code' ? (
+        <div className="between">
+          <Btn icon="arrow-left" onClick={back}>Other address</Btn>
+          <Btn disabled={busy} onClick={() => void ask(sendCode, () => setAgain(true))}>Send again</Btn>
+        </div>
+      ) : null}
+    </form>
+  );
+}

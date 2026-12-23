@@ -1,0 +1,39 @@
+// Whether this is the hosted copy, and whether this browser may use it. The answer comes from GET /api/health.
+import { useSyncExternalStore } from 'react';
+
+export interface Site {
+  /** On the internet, behind a sign-in, with no computer of its own to fetch and analyse games on. */
+  readonly hosted: boolean;
+  /** `checking` is only for a build made for hosting, which shows nothing until it knows. */
+  readonly access: 'checking' | 'in' | 'out';
+}
+
+// Set by scripts/deploy.sh. Without it the app opens at once, as it always has on the player's own computer.
+const FOR_HOSTING = process.env.EXPO_PUBLIC_CHESS_COACH_HOSTED === '1';
+
+let site: Site = { hosted: FOR_HOSTING, access: FOR_HOSTING ? 'checking' : 'in' };
+const listeners = new Set<() => void>();
+
+export function setSite(next: Site) {
+  if (next.hosted === site.hosted && next.access === site.access) return;
+  site = next;
+  for (const listener of listeners) listener();
+}
+
+/** A request was refused for want of a session: it ran out, or it was ended in another tab. */
+export function sessionEnded() {
+  if (site.hosted) setSite({ hosted: true, access: 'out' });
+}
+
+export const isHosted = () => site.hosted;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useSite(): Site {
+  return useSyncExternalStore(subscribe, () => site, () => site);
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { useSite } from '@/api/site';
 import { useChat } from '@/features/chat/ChatProvider';
 
 import { setAppearance, useAppearance } from './appearance';
@@ -8,6 +9,7 @@ import { agoText, familyOf, OUTCOME } from './format';
 import { RESULT, useGames } from './games';
 import { WIDE_RAIL_FROM } from './geometry';
 import { Icon } from './Icon';
+import { leave } from './leave';
 import { PLACES, type Place } from './places';
 import { navigate, type Route } from './route';
 import { useScheme } from './scheme';
@@ -20,6 +22,7 @@ let recentOpen = true;
 
 export function Rail({ route, onSearch }: { readonly route: Route; readonly onSearch: () => void }) {
   const { profile, state, connection } = useChat();
+  const { hosted } = useSite();
   const { narrow } = useDesk();
   const { folded } = useAppearance();
   const scheme = useScheme();
@@ -78,6 +81,7 @@ export function Rail({ route, onSearch }: { readonly route: Route; readonly onSe
               ) : null}</small>
             </span>
           )}
+          {hosted ? <IconBtn icon="log-out" label="Sign out" onClick={leave} /> : null}
           <IconBtn icon={other === 'dark' ? 'moon' : 'sun'} label={other === 'dark' ? 'Dark theme' : 'Light theme'} hotkey="T" onClick={() => setAppearance({ theme: other })} />
         </div>
       </div>

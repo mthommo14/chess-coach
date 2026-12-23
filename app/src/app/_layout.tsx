@@ -7,6 +7,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ChatProvider } from '@/features/chat/ChatProvider';
 import { DesktopApp, useChosenScheme, useIsDesktop } from '@/features/desktop/DesktopApp';
 import { PracticeProvider } from '@/features/practice/PracticeProvider';
+import { SignInGate } from '@/features/signin/SignInGate';
 import { WorkspaceProvider } from '@/features/workspace/WorkspaceProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { FONT_FAMILY } from '@/theme/typography';
@@ -16,13 +17,15 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
         <ThemeProvider chosen={useChosenScheme()}>
-          <ChatProvider>
-            <PracticeProvider>
-              <WorkspaceProvider>
-                <Screens />
-              </WorkspaceProvider>
-            </PracticeProvider>
-          </ChatProvider>
+          <SignInGate>
+            <ChatProvider>
+              <PracticeProvider>
+                <WorkspaceProvider>
+                  <Screens />
+                </WorkspaceProvider>
+              </PracticeProvider>
+            </ChatProvider>
+          </SignInGate>
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

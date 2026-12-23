@@ -4,6 +4,7 @@
 import { fetch as streamingFetch } from 'expo/fetch';
 
 import { apiOrigin } from './origin';
+import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
   AiGame,
@@ -48,8 +49,10 @@ export class ApiError extends Error {
   }
 }
 
-export const UNREACHABLE_MESSAGE =
-  "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.";
+const unreachableMessage = () =>
+  isHosted()
+    ? "Can't reach the coach. Check your internet connection, then try again."
+    : "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.";
 
 function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;
@@ -66,6 +69,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set([
   'bad_request',
   'conflict',
   'moved_on',
+  'too_many',
   'unavailable',
   'signed_out',
   'internal',
@@ -87,6 +91,7 @@ async function errorFromResponse(response: {
   status: number;
   text(): Promise<string>;
 }): Promise<ApiError> {
+  if (response.status === 401) sessionEnded();
   let body: unknown = null;
   try {
     body = JSON.parse(await response.text());
@@ -107,7 +112,7 @@ async function errorFromResponse(response: {
   return new ApiError(
     code,
     code === 'unavailable'
-      ? UNREACHABLE_MESSAGE
+      ? unreachableMessage()
       : `The coach answered with an unexpected error (HTTP ${response.status}).`,
     response.status,
   );
@@ -135,7 +140,7 @@ async function requestJson<T>(
     });
   } catch (error) {
     if (isAbort(error)) throw error;
-    throw new ApiError('unavailable', UNREACHABLE_MESSAGE, null);
+    throw new ApiError('unavailable', unreachableMessage(), null);
   }
   if (!response.ok) throw await errorFromResponse(response);
   return (await response.json()) as T;
@@ -143,6 +148,10 @@ async function requestJson<T>(
 
 export const api = {
   health: (signal?: AbortSignal) => requestJson<Health>('/health', { signal }),
+  /** The hosted copy's sign-in. The session is a cookie the browser keeps, so nothing comes back to hold on to. */
+  askForCode: (email: string) => requestJson<OkResponse>('/sign-in/code', { method: 'POST', body: { email } }),
+  signIn: (email: string, code: string) => requestJson<OkResponse>('/sign-in', { method: 'POST', body: { email, code } }),
+  signOut: () => requestJson<OkResponse>('/sign-out', { method: 'POST' }),
   profile: (signal?: AbortSignal) => requestJson<Profile>('/profile', { signal }),
   puzzleSets: async (signal?: AbortSignal) =>
     (await requestJson<{ sets: PuzzleSetSummary[] }>('/puzzle-sets', { signal })).sets,
@@ -215,7 +224,7 @@ export async function streamChat(
     });
   } catch (error) {
     if (isAbort(error)) throw error;
-    throw new ApiError('unavailable', UNREACHABLE_MESSAGE, null);
+    throw new ApiError('unavailable', unreachableMessage(), null);
   }
   if (!response.ok) throw await errorFromResponse(response);
   if (!response.body) {
