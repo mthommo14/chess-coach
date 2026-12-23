@@ -45,7 +45,7 @@ export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_ne
   const kind = speedName(report.time_class, site);
   const mistake = mistakes.find(({ pattern }) => pattern === trend?.pattern) ?? mistakes[0] ?? null;
   if (seen === 0) {
-    if (all === 0) return { lead: 'No games yet.', about: 'Play one, or bring yours. Then I show here what costs you most.', does: 'begin', mistake: null };
+    if (all === 0) return { lead: 'No games to count yet.', about: 'I show here what costs you most, once your own games are here. Those against Stockfish do not count.', does: 'begin', mistake: null };
     if (here === 0) return { lead: `There are no ${kind} games here yet.`, about: 'This page counts one kind of game, and you can say which.', does: 'kind', mistake: null };
     return { lead: `I have not looked at your ${looked > 0 ? `${kind} ` : ''}${here === 1 ? 'game' : 'games'} yet.`, about: `It takes ${needed} of them to see a pattern.`, does: 'look', mistake: null };
   }

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useSite } from '@/api/site';
 import type { GameReview, GameSummary, Job } from '@/api/types';
 
-import { lookAt, openGame, playStockfish } from '../drive/actions';
+import { goThroughIt, lookAt, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
 import { useGame, usePlayer } from '../drive/data';
 import { listKey, moreGames, refreshGames, useGameList, useGames, useOthers, type Asked, type Filter as Kind, type GameList } from '../games';
 import { Icon } from '../Icon';
@@ -19,6 +19,7 @@ import { newId, useWorkspace, workspace } from '../store/workspace';
 import type { ThreadColor } from '../threads';
 import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Skeleton, type MenuItem } from '../ui';
 import { AddGame } from './games/AddGame';
+import { endHere, gamesHere, inWords, isStockfish, leadHere, rowHere, type GameHere } from './games/here';
 import { didTurn, filterName, FILTERS, jobWords, leadOf, rowOf, sectionsOf, timeLeft, type Mark, type Section as Part } from './games/words';
 import { Filter, Page, Rows, Section } from './Page';
 import { useThreadColors } from './sight';
@@ -40,18 +41,22 @@ function boardFor(game: GameSummary, review: GameReview | null): Board {
 }
 
 /** Shows the first game until another is pointed at. */
-function useBoardOf(first: GameSummary | null) {
-  const [pointed, setPointed] = useState<GameSummary | null>(null);
-  const game = pointed ?? first;
+function useBoardOf(first: GameSummary | GameHere | null) {
+  const [pointed, setPointed] = useState<GameSummary | GameHere | null>(null);
+  const shown = pointed ?? first;
+  const here = shown && 'thread' in shown ? shown : null;
+  const game = shown && !('thread' in shown) ? shown : null;
+  const id = here?.board.id ?? game?.id ?? null;
   const { data: review } = useGame(game?.id ?? null);
   const empty = useWorkspace().look === null;
   // Before anything is drawn, so that the board of the thread is not seen for a moment.
   useLayoutEffect(() => {
-    if (game) lookAt([boardFor(game, review)]);
+    if (here) lookAt([endHere(here, newId())]);
+    else if (game) lookAt([boardFor(game, review)]);
     // Only another game, or its moves, change what is on show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.id, review, empty]);
-  return { shown: game?.id ?? null, onPoint: setPointed };
+  }, [id, review, empty]);
+  return { shown: id, onPoint: setPointed };
 }
 
 // ---------- the page ----------
@@ -65,32 +70,43 @@ const keepFilter = (filter: Kind) => {
 export function Games() {
   const { data, error } = useGames();
   const { hosted } = useSite();
-  const username = usePlayer().data?.username;
+  const player = usePlayer().data;
   const jobs = useJobs();
   const [adding, setAdding] = useState(false);
   const newest = data?.games[0] ?? null;
   const other = useOthers(data !== null && newest === null).data?.games[0] ?? null;
-  const board = useBoardOf(newest ?? other);
+  const here = gamesHere(useWorkspace().threads);
+  // Who has no games of their own yet has their last one against Stockfish at the top.
+  const last = newest ? null : (here[0] ?? null);
+  const board = useBoardOf(newest ?? last ?? other);
 
   if (!data) return <Page lead="Your games">{error ? <Failed onRetry={() => reload('games:first')}>{error}</Failed> : <Skeleton label="Loading your games" rows={6} />}</Page>;
 
   const fetching = jobs.find(({ kind }) => kind !== 'game') ?? null;
-  const looking = newest !== null && jobs.some((job) => job.game_id === newest.id && isGoing(job));
   const ways: MenuItem[] = [
-    ...(username ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : []),
+    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: () => visit('you', 'change') } as const]),
     { id: 'paste', label: 'Paste a game', icon: 'clipboard-paste', run: () => setAdding(true) },
   ];
-  const { lead, about } = newest ? leadOf(newest) : { lead: 'No games yet.', about: hosted ? 'Play one, and we go through it together.' : 'Play one, or bring yours.' };
+  // One of those that was gone through is with the games that count for nothing, and still the last one that was played.
+  const top = newest ?? (!last && other && isStockfish(other) ? other : null);
+  const { lead, about } = top
+    ? leadOf({ ...top, opponent: inWords(top.opponent) })
+    : last
+      ? leadHere(last)
+      : { lead: other ? 'No games of yours yet.' : 'No games yet.', about: hosted ? 'Play one, and we go through it together.' : 'Play one, or bring yours.' };
   const lookNow = (game: GameSummary) => {
     void startJob({ kind: 'game', game: game.id }, rowOf(game).title);
     openGame(game);
   };
-  const main = !newest ? (
+  const looking = top !== null && jobs.some((job) => job.game_id === top.id && isGoing(job));
+  const main = last ? (
+    <Btn look="ink" onClick={() => goThrough(last)}>Go through it</Btn>
+  ) : !top ? (
     <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>
-  ) : newest.analysed || looking || hosted ? (
-    <Btn look="ink" onClick={() => openGame(newest)}>Go through it</Btn>
+  ) : top.analysed || looking || hosted ? (
+    <Btn look="ink" onClick={() => openGame(top)}>Go through it</Btn>
   ) : (
-    <Btn look="ink" onClick={() => lookNow(newest)}>Look at it now</Btn>
+    <Btn look="ink" onClick={() => lookNow(top)}>Look at it now</Btn>
   );
   return (
     <>
@@ -111,12 +127,53 @@ export function Games() {
         }
       >
         {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
+        {here.length > 0 ? <Here games={here} {...board} /> : null}
         {newest || other ? <List jobs={jobs} first={newest ? lastFilter : 'others'} {...board} /> : null}
       </Page>
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>
   );
 }
+
+// ---------- against Stockfish ----------
+
+/** On the board it was played on, in its thread. */
+function openHere({ thread, board }: GameHere) {
+  openThread(thread);
+  showBoard(board.id);
+}
+function goThrough(game: GameHere) {
+  openHere(game);
+  void goThroughIt();
+}
+
+/** As many as are worth a look at once. */
+const FEW = 3;
+
+/** The games that nobody has gone through yet. */
+function Here({ games, shown, onPoint }: { readonly games: readonly GameHere[]; readonly shown: string | null; readonly onPoint: (game: GameHere) => void }) {
+  const [all, setAll] = useState(false);
+  return (
+    <Section title="Against Stockfish" about="These do not count in your progress.">
+      <Rows
+        label="Against Stockfish"
+        rows={(all ? games : games.slice(0, FEW)).map((game) => ({
+          id: game.board.id,
+          fen: game.board.line.moves.at(-1)!.fen,
+          flip: game.board.side === 'black',
+          color: game.color,
+          ...rowHere(game),
+          current: game.board.id === shown,
+          onClick: () => openHere(game),
+        }))}
+        onPoint={(id) => onPoint(games.find(({ board }) => board.id === id)!)}
+      />
+      {games.length > FEW && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${games.length}`}</Btn> : null}
+    </Section>
+  );
+}
+
+// ---------- what goes on ----------
 
 /** What is being fetched or analysed. How long it takes is only said once this computer has shown it. */
 function Fetching({ job }: { readonly job: Job }) {

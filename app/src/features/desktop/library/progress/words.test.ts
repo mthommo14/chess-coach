@@ -70,7 +70,7 @@ describe('the first sentence', () => {
 
   test('without games it says how to begin', () => {
     const none = report({ analysed_games: 0, mistakes: [], trend: null });
-    expect(leadOf(none, 0, 0, 0, null)).toEqual({ lead: 'No games yet.', about: 'Play one, or bring yours. Then I show here what costs you most.', does: 'begin', mistake: null });
+    expect(leadOf(none, 0, 0, 0, null)).toEqual({ lead: 'No games to count yet.', about: 'I show here what costs you most, once your own games are here. Those against Stockfish do not count.', does: 'begin', mistake: null });
     expect(leadOf(none, 5, 5, 0, 'chess.com')).toMatchObject({ lead: 'I have not looked at your games yet.', does: 'look' });
     expect(leadOf(none, 1, 1, 0, 'chess.com').lead).toBe('I have not looked at your game yet.');
     expect(leadOf(none, 5, 40, 12, 'chess.com').lead).toBe('I have not looked at your rapid games yet.');

@@ -5,18 +5,17 @@ import '../styles/progress.css';
 import { useRef, useState } from 'react';
 
 import { useSite } from '@/api/site';
-import type { GamesPage, PlayerDetails, ProgressReport } from '@/api/types';
+import type { GamesPage, PlayerDetails, PlayerSite, ProgressReport } from '@/api/types';
 
 import { moreToAnalyse } from '../coverage';
 import { playStockfish, visit } from '../drive/actions';
 import { usePlayer, useProgress, useStarts } from '../drive/data';
 import { plural } from '../format';
 import { refreshGames, useNewestGames } from '../games';
-import { Icon } from '../Icon';
 import { isGoing, useJobs } from '../jobs';
 import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
-import { Btn, Dots, Failed, MenuBtn, Notice, Skeleton } from '../ui';
+import { Btn, Dots, Failed, Notice, Skeleton } from '../ui';
 import { useArrival } from './arrive';
 import { AddGame } from './games/AddGame';
 import { jobWords } from './games/words';
@@ -128,7 +127,6 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
 }) {
   const { hosted } = useSite();
   const [opened] = useState(Date.now);
-  const [adding, setAdding] = useState(false);
   const going = useJobs().some((job) => job.kind !== 'game' && isGoing(job));
   const how = mistake ? <Btn onClick={() => visit('progress', mistake.pattern)}>How do you know?</Btn> : null;
   const play = <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>;
@@ -144,7 +142,7 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
       return <Btn look="ink" onClick={() => visit('you', 'change')}>Count another kind</Btn>;
     case 'look': {
       // Only their own computer can fetch and analyse, and only for who has an account.
-      if (hosted || !player?.site) return <>{play}{how}</>;
+      if (hosted || !player?.site) return <>{hosted ? play : <Bring site={null} />}{how}</>;
       const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
       return (
         <>
@@ -156,6 +154,8 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
     case 'begin':
       return hosted ? play : <Bring site={player?.site ?? null} />;
   }
+}
+
 /** The ways to have more games of one's own here. */
 function Bring({ site }: { readonly site: PlayerSite | null }) {
   const [adding, setAdding] = useState(false);
@@ -166,8 +166,6 @@ function Bring({ site }: { readonly site: PlayerSite | null }) {
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>
   );
-}
-
 }
 
 /** Games that are being fetched or looked at change this page when they are done. */
