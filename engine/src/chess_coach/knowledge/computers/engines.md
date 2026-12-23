@@ -1,7 +1,7 @@
 ---
 title: Stockfish and other engines
 level: everyone
-keywords: what is stockfish, chess engine, how strong is the computer, leela, can a human beat a computer, depth, neural network, how strong is stockfish, can a human beat a computer, best chess engine
+keywords: what is stockfish, chess engine, how strong is the computer, leela, can a human beat a computer, depth, neural network, how strong is stockfish, best chess engine
 related: games/deep-blue-kasparov, computers/evaluation, training/using-an-engine
 ---
 

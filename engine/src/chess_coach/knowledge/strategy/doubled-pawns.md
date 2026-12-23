@@ -1,7 +1,7 @@
 ---
 title: Doubled pawns
 level: improver
-keywords: are doubled pawns bad, two pawns on the same file, tripled pawns, ruined pawn structure, two pawns on the same file
+keywords: are doubled pawns bad, two pawns on the same file, tripled pawns, ruined pawn structure
 patterns: quiet_mistake
 themes: middlegame
 related: strategy/pawn-structure, endgames/pawn-majority, openings/ruy-lopez

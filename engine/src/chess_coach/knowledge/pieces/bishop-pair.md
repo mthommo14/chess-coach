@@ -1,7 +1,7 @@
 ---
 title: The bishop pair
 level: club
-keywords: two bishops, both bishops, advantage of the two bishops, why give up a bishop, two bishops, both bishops, why two bishops are strong
+keywords: two bishops, both bishops, advantage of the two bishops, why give up a bishop, why two bishops are strong
 patterns: quiet_mistake
 themes: middlegame
 related: pieces/bishop-or-knight, endgames/two-bishops-mate, strategy/open-and-closed

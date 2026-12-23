@@ -1,7 +1,7 @@
 ---
 title: The bishop
 level: beginner
-keywords: how does the bishop move, diagonal, light-squared, dark-squared, pointy one, what are bishops good at, how does the bishop move, what is a bishop for, diagonals
+keywords: how does the bishop move, diagonal, light-squared, dark-squared, pointy one, what are bishops good at, what is a bishop for, diagonals
 related: strategy/good-and-bad-bishops, pieces/bishop-pair, pieces/bishop-or-knight
 ---
 

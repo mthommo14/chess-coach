@@ -1,7 +1,7 @@
 ---
 title: The rook
 level: beginner
-keywords: how does the rook move, castle piece, tower, how do I use my rooks, connect rooks, get rooks into the game, how to use rooks, where to put rooks, how does the rook move, how many points is a rook, connecting rooks
+keywords: how does the rook move, castle piece, tower, how do I use my rooks, connect rooks, get rooks into the game, how to use rooks, where to put rooks, how many points is a rook, connecting rooks
 patterns: quiet_mistake
 related: strategy/open-files, strategy/seventh-rank, endgames/rook-activity
 ---

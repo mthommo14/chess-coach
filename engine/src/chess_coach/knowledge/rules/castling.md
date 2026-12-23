@@ -1,7 +1,7 @@
 ---
 title: Castling
 level: beginner
-keywords: castle kingside, castle queenside, O-O, O-O-O, king and rook move together, why can't I castle, castle out of check, castle through check, rook attacked, why am I not allowed to castle, when can I castle, castle through check, castle out of check, castle after the king moved, king and rook move together
+keywords: castle kingside, castle queenside, O-O, O-O-O, king and rook move together, why can't I castle, castle out of check, castle through check, rook attacked, why am I not allowed to castle, when can I castle, castle after the king moved
 patterns: opening_slip
 themes: castling
 related: strategy/king-safety, openings/principles

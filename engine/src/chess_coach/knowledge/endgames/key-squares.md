@@ -1,7 +1,7 @@
 ---
 title: Key squares of a pawn
 level: improver
-keywords: critical squares, king and pawn against king, king in front of the pawn, how to win with one extra pawn, king and pawn against king, get the king in front of the pawn
+keywords: critical squares, king and pawn against king, king in front of the pawn, how to win with one extra pawn, get the king in front of the pawn
 patterns: endgame_slip
 themes: pawnEndgame
 related: endgames/opposition, endgames/rook-pawn, endgames/square-of-the-pawn

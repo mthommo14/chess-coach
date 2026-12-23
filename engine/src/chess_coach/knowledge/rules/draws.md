@@ -1,7 +1,7 @@
 ---
 title: The ways a game is drawn
 level: beginner
-keywords: draw, tie, half a point, how can a game be a draw, nobody wins, why was it a draw, ways to draw, how can a game be drawn, tie
+keywords: draw, tie, half a point, how can a game be a draw, nobody wins, why was it a draw, ways to draw, how can a game be drawn
 related: rules/stalemate, rules/threefold, rules/fifty-moves, rules/not-enough-material, tournaments/draw-offers, tactics/perpetual-check
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Your first months
 level: beginner
-keywords: I just learned the rules what next, new to chess, where do I start, beginner plan, how to improve as a beginner, first steps, how do I get better at chess, how many hours a day, where do I start, new to chess, just learned the rules, half an hour a day, 30 minutes a day training plan
+keywords: I just learned the rules what next, new to chess, where do I start, beginner plan, how to improve as a beginner, first steps, how do I get better at chess, how many hours a day, just learned the rules, half an hour a day, 30 minutes a day training plan
 related: training/blunder-check, endgames/queen-mate, mates/ladder-mate, openings/principles, training/puzzle-habits
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: The king
 level: beginner
-keywords: how does the king move, king one square, can a king take a piece, can kings touch, how does the king move, can the king capture
+keywords: how does the king move, king one square, can a king take a piece, can kings touch, can the king capture
 related: rules/check-and-mate, strategy/king-safety, endgames/king-activity
 ---
 

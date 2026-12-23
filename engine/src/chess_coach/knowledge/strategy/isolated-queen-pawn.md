@@ -1,7 +1,7 @@
 ---
 title: The isolated queen's pawn
 level: club
-keywords: IQP, isolated d pawn, isolani, isolated pawn, lonely pawn, isolated pawn, pawn with no neighbours
+keywords: IQP, isolated d pawn, isolani, isolated pawn, lonely pawn, pawn with no neighbours
 patterns: quiet_mistake
 themes: middlegame
 related: strategy/pawn-structure, strategy/blockade, openings/queens-gambit-accepted, openings/caro-kann

@@ -1,7 +1,7 @@
 ---
 title: Promoting to something else
 level: improver
-keywords: underpromotion, promote to a knight, promote to a rook, why not a queen, promote to a knight, promote to a rook instead of a queen, promoting to a knight, queening to a knight
+keywords: underpromotion, promote to a knight, promote to a rook, why not a queen, promote to a rook instead of a queen, promoting to a knight, queening to a knight
 patterns: endgame_slip, missed_tactic
 themes: underPromotion
 related: rules/promotion, rules/stalemate

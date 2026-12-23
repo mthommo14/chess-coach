@@ -1,7 +1,7 @@
 ---
 title: Time controls
 level: beginner
-keywords: what does 15+10 mean, 10 minute game, increment, delay, bullet blitz rapid classical, 3+2, 90+30, 5+0, how long is a chess game, what does 10+5 mean, 3+2, increment
+keywords: what does 15+10 mean, 10 minute game, increment, delay, bullet blitz rapid classical, 3+2, 90+30, 5+0, how long is a chess game, what does 10+5 mean
 related: time/clock-budget, rules/flag-fall, training/blitz-or-rapid
 ---
 

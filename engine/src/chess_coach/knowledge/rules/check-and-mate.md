@@ -1,7 +1,7 @@
 ---
 title: Check and checkmate
 level: beginner
-keywords: goal of the game, how do you win, get out of check, escape check, block, capture the king, say check out loud, announce check, have to say check out loud, announce check, can the king take a protected piece, kings next to each other, how do you win at chess, how does the game end, difference between check and checkmate
+keywords: goal of the game, how do you win, get out of check, escape check, block, capture the king, say check out loud, announce check, have to say check out loud, can the king take a protected piece, kings next to each other, how do you win at chess, how does the game end, difference between check and checkmate
 patterns: missed_mate, walked_into_mate
 themes: mateIn1
 related: rules/stalemate, mates/scholars-mate, rules/castling

@@ -1,7 +1,7 @@
 ---
 title: Reading and writing moves
 level: beginner
-keywords: chess notation, algebraic notation, what does Nf3 mean, what does O-O mean, what does x mean, plus sign, hash sign, exclamation mark, question mark, coordinates, files and ranks, letters, what does Nf3 mean, letters and numbers, O-O, symbols
+keywords: chess notation, algebraic notation, what does Nf3 mean, what does O-O mean, what does x mean, plus sign, hash sign, exclamation mark, question mark, coordinates, files and ranks, letters, letters and numbers, O-O, symbols
 related: tournaments/writing-moves-down, computers/pgn-and-fen
 ---
 

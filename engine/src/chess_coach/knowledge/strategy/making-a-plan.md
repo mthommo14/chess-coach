@@ -1,7 +1,7 @@
 ---
 title: How to make a plan
 level: improver
-keywords: what to do in the middlegame, I don't know what to do, no ideas, what should I do after the opening, planning, quiet position, no plan, what to do in the middlegame, no idea what to do, run out of ideas, no plan, nothing to do, what is my plan, quiet position, how to think
+keywords: what to do in the middlegame, I don't know what to do, no ideas, what should I do after the opening, planning, quiet position, no plan, no idea what to do, run out of ideas, nothing to do, what is my plan, how to think
 patterns: quiet_mistake
 themes: middlegame, quietMove
 related: strategy/piece-activity, strategy/pawn-breaks, training/blunder-check

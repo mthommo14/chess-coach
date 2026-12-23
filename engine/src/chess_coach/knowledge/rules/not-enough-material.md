@@ -1,7 +1,7 @@
 ---
 title: Not enough pieces to give mate
 level: beginner
-keywords: insufficient material, dead position, just a king left, bishop and king against king, knight and king against king, can you win with a bishop, only kings, win with only a bishop and king, win with only a knight, only kings left, insufficient material, not enough pieces to mate, bare king, only a king left
+keywords: insufficient material, dead position, just a king left, bishop and king against king, knight and king against king, can you win with a bishop, only kings, win with only a bishop and king, win with only a knight, only kings left, not enough pieces to mate, bare king, only a king left
 related: rules/draws, endgames/two-knights, rules/flag-fall
 ---
 

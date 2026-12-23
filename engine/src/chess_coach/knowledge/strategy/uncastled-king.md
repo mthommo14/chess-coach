@@ -1,7 +1,7 @@
 ---
 title: Attacking a king stuck in the centre
 level: improver
-keywords: opponent hasn't castled, king in the middle, punish not castling, open the e-file, king stuck in the middle, opponent did not castle, punish not castling
+keywords: opponent hasn't castled, king in the middle, punish not castling, open the e-file, king stuck in the middle, opponent did not castle
 patterns: missed_tactic, missed_mate
 themes: exposedKing
 related: games/opera-game, openings/principles, strategy/king-safety

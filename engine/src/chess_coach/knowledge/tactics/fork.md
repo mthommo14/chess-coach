@@ -1,7 +1,7 @@
 ---
 title: Forks
 level: beginner
-keywords: double attack, knight fork, royal fork, attack two pieces at once, double attack, two threats in one move, knight attacks two pieces
+keywords: double attack, knight fork, royal fork, attack two pieces at once, two threats in one move, knight attacks two pieces
 patterns: missed_tactic, allowed_tactic
 themes: fork
 related: pieces/knight, tactics/skewer

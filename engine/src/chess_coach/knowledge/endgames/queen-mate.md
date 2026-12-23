@@ -1,7 +1,7 @@
 ---
 title: Mate with king and queen
 level: beginner
-keywords: checkmate with a queen, king and queen against king, KQK, queen and king mate, how to finish with a queen, mate with the queen, king and queen against king, avoid stalemate with the queen
+keywords: checkmate with a queen, king and queen against king, KQK, queen and king mate, how to finish with a queen, mate with the queen, avoid stalemate with the queen
 patterns: endgame_slip, missed_mate
 themes: queenEndgame
 related: rules/stalemate, endgames/rook-mate, mates/ladder-mate

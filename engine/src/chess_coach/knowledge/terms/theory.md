@@ -1,7 +1,7 @@
 ---
 title: Theory, book moves and novelties
 level: improver
-keywords: what is theory, book move, out of book, novelty, prepared line, opening book, what is theory, book moves
+keywords: what is theory, book move, out of book, novelty, prepared line, opening book, book moves
 related: openings/learning, terms/transposition
 ---
 

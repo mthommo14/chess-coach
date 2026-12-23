@@ -1,7 +1,7 @@
 ---
 title: Tablebases
 level: club
-keywords: what is a tablebase, syzygy, seven pieces, solved endgames, perfect endgame play, is chess solved, perfect endgame play, solved endgames, is chess solved
+keywords: what is a tablebase, syzygy, seven pieces, solved endgames, perfect endgame play, is chess solved
 related: computers/engines, endgames/fortress
 ---
 

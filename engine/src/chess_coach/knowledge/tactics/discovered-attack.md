@@ -1,7 +1,7 @@
 ---
 title: Discovered attacks
 level: improver
-keywords: discovered check, double check, unmasking, move one piece and the one behind attacks, discovered check
+keywords: discovered check, double check, unmasking, move one piece and the one behind attacks
 patterns: missed_tactic, allowed_tactic
 themes: discoveredAttack, doubleCheck
 related: tactics/windmill, tactics/pin

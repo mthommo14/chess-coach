@@ -1,7 +1,7 @@
 ---
 title: The queen against other pieces
 level: club
-keywords: three pieces better than a queen, two rooks for a queen, queen for rook and bishop, queen against two rooks, queen trade off, two rooks for a queen, queen against rook and bishop, queen for three pieces
+keywords: three pieces better than a queen, two rooks for a queen, queen for rook and bishop, queen against two rooks, queen trade off, queen against rook and bishop, queen for three pieces
 themes: middlegame
 related: pieces/piece-values, endgames/queen-against-rook, endgames/fortress
 ---

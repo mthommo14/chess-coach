@@ -1,7 +1,7 @@
 ---
 title: What the accuracy percentage means
 level: everyone
-keywords: accuracy 85%, accuracy score, average centipawn loss, how good is 90 accuracy, why is my accuracy low, is 80 percent accuracy good, accuracy score, good accuracy
+keywords: accuracy 85%, accuracy score, average centipawn loss, how good is 90 accuracy, why is my accuracy low, is 80 percent accuracy good, good accuracy
 related: computers/evaluation, computers/brilliant-moves, tournaments/fair-play
 ---
 

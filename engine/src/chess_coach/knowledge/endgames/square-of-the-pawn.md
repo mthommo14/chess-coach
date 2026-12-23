@@ -1,7 +1,7 @@
 ---
 title: The square of the pawn
 level: beginner
-keywords: passed pawn, pawn race, king chase, can my king catch the pawn, pawn race
+keywords: passed pawn, pawn race, king chase, can my king catch the pawn
 patterns: endgame_slip
 themes: pawnEndgame, promotion
 related: endgames/reti-manoeuvre, endgames/outside-passed-pawn

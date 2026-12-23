@@ -1,7 +1,7 @@
 ---
 title: Chess960
 level: everyone
-keywords: fischer random, freestyle chess, shuffled pieces, random starting position, 960 positions, random starting position, fischer random, freestyle chess, shuffled pieces
+keywords: fischer random, freestyle chess, shuffled pieces, random starting position, 960 positions
 related: people/fischer, openings/principles
 ---
 

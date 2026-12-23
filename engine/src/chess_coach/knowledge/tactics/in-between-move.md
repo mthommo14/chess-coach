@@ -1,7 +1,7 @@
 ---
 title: The in-between move
 level: improver
-keywords: zwischenzug, intermezzo, intermediate move, don't recapture at once, in between check, move in between, not taking back at once, zwischenzug, intermezzo
+keywords: zwischenzug, intermezzo, intermediate move, don't recapture at once, in between check, move in between, not taking back at once
 patterns: missed_check, missed_tactic, allowed_tactic
 themes: intermezzo
 related: tactics/forcing-moves, tactics/desperado

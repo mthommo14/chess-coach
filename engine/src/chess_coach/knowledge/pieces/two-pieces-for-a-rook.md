@@ -1,7 +1,7 @@
 ---
 title: Two pieces against a rook and a pawn
 level: improver
-keywords: bishop and knight for a rook, trade on f7, Bxf7 Rxf7 Nxf7, take f7 twice, rook and pawn for two minor pieces, is a rook worth more than two pieces, bishop and knight for a rook, two minor pieces for rook and pawn
+keywords: bishop and knight for a rook, trade on f7, Bxf7 Rxf7 Nxf7, take f7 twice, rook and pawn for two minor pieces, is a rook worth more than two pieces, two minor pieces for rook and pawn
 patterns: quiet_mistake
 themes: middlegame
 related: pieces/piece-values, pieces/when-the-values-lie

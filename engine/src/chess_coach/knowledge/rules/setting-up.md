@@ -1,7 +1,7 @@
 ---
 title: Setting up the board
 level: beginner
-keywords: set up the pieces, starting position, where do the pieces go, which way round, light square on the right, queen on her own colour, which side does the queen go on, queen on her own colour, where the king and queen stand, how to set up the board, white square on the right, where do the pieces go, starting position, who goes first, white moves first
+keywords: set up the pieces, starting position, where do the pieces go, which way round, light square on the right, queen on her own colour, which side does the queen go on, where the king and queen stand, how to set up the board, white square on the right, who goes first, white moves first
 related: pieces/piece-values, rules/check-and-mate
 ---
 

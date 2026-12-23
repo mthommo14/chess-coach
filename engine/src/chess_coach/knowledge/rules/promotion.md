@@ -1,7 +1,7 @@
 ---
 title: Pawn promotion
 level: beginner
-keywords: pawn reaches the other side, last rank, queening, get another queen, two queens, upside down rook, promote to a knight, get a piece back, two queens, three queens, more than one queen, pawn reaches the other side, pawn gets to the end, pawn becomes a queen, can a pawn become a king, what can a pawn turn into
+keywords: pawn reaches the other side, last rank, queening, get another queen, two queens, upside down rook, promote to a knight, get a piece back, three queens, more than one queen, pawn gets to the end, pawn becomes a queen, can a pawn become a king, what can a pawn turn into
 themes: promotion
 related: tactics/underpromotion, endgames/square-of-the-pawn
 ---

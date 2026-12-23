@@ -1,7 +1,7 @@
 ---
 title: Learning from great games
 level: improver
-keywords: study master games, play through games, guess the move, which games should I study, study master games, watch grandmaster games
+keywords: study master games, play through games, guess the move, which games should I study, watch grandmaster games
 related: games/opera-game, games/capablanca-tartakower, training/visualisation
 ---
 

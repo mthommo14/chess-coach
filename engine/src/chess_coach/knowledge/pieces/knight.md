@@ -1,7 +1,7 @@
 ---
 title: The knight
 level: beginner
-keywords: how does the knight move, L shape, jumps over pieces, where do knights belong, knight on the rim is dim, outpost, where should knights go, best squares for a knight, how does the knight move, can the knight jump over pieces, L shape
+keywords: how does the knight move, L shape, jumps over pieces, where do knights belong, knight on the rim is dim, outpost, where should knights go, best squares for a knight, can the knight jump over pieces
 themes: fork
 related: tactics/fork, strategy/outposts, pieces/bishop-or-knight
 ---

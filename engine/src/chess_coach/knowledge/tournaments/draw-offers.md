@@ -1,7 +1,7 @@
 ---
 title: Offering a draw
 level: beginner
-keywords: how do I offer a draw, accept a draw, agree a draw, polite draw offer, how to offer a draw, accept a draw, say no to a draw
+keywords: how do I offer a draw, accept a draw, agree a draw, polite draw offer, how to offer a draw, say no to a draw
 related: rules/draws, rules/resigning, tournaments/first-tournament
 ---
 

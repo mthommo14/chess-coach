@@ -1,7 +1,7 @@
 ---
 title: The pawn storm
 level: club
-keywords: attack the castled king with pawns, h4 h5, g4 g5, push pawns at the king, open lines against the king, push pawns at the king, attack with pawns
+keywords: attack the castled king with pawns, h4 h5, g4 g5, push pawns at the king, open lines against the king, attack with pawns
 patterns: missed_mate, quiet_mistake
 themes: kingsideAttack
 related: strategy/opposite-castling, tactics/mating-attack, strategy/center

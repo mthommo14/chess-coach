@@ -1,7 +1,7 @@
 ---
 title: Loose and hanging pieces
 level: beginner
-keywords: undefended, en prise, free piece, hung, free piece, undefended piece, left a piece hanging, forgot to protect
+keywords: undefended, en prise, free piece, hung, undefended piece, left a piece hanging, forgot to protect
 patterns: hung_moved_piece, left_piece_hanging, missed_free_material
 themes: hangingPiece
 related: training/blunder-check, terms/en-prise

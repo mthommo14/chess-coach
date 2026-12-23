@@ -1,7 +1,7 @@
 ---
 title: Illegal moves
 level: beginner
-keywords: illegal move penalty, moved into check, king left in check, wrong move, what happens if I make an illegal move, opponent made an illegal move, moved into check, nobody noticed the check
+keywords: illegal move penalty, moved into check, king left in check, wrong move, what happens if I make an illegal move, opponent made an illegal move, nobody noticed the check
 related: rules/touch-move, rules/check-and-mate, tournaments/first-tournament
 ---
 

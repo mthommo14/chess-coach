@@ -1,7 +1,7 @@
 ---
 title: The queen
 level: beginner
-keywords: how does the queen move, strongest piece, bring the queen out early, queen gets chased, i keep losing my queen, how does the queen move, most powerful piece, bring the queen out early
+keywords: how does the queen move, strongest piece, bring the queen out early, queen gets chased, i keep losing my queen, most powerful piece
 patterns: opening_slip, hung_moved_piece
 themes: trappedPiece
 related: openings/principles, tactics/trapped-piece, mates/scholars-mate

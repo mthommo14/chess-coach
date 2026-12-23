@@ -1,7 +1,7 @@
 ---
 title: Grandmaster and other titles
 level: everyone
-keywords: how to become a grandmaster, GM, IM, FM, CM, WGM, international master, norm, what is a master, what is a grandmaster, GM, IM, FM, how to become a grandmaster
+keywords: how to become a grandmaster, GM, IM, FM, CM, WGM, international master, norm, what is a master, what is a grandmaster
 related: tournaments/elo, training/study-plan-expert
 ---
 

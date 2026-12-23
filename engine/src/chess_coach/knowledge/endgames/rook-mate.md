@@ -1,7 +1,7 @@
 ---
 title: Mate with king and rook
 level: beginner
-keywords: checkmate with one rook, king and rook against king, KRK, mate with a rook, box method, mate with one rook, checkmate with a rook and king, king and rook against king
+keywords: checkmate with one rook, king and rook against king, KRK, mate with a rook, box method, mate with one rook, checkmate with a rook and king
 patterns: endgame_slip, missed_mate
 themes: rookEndgame
 related: endgames/queen-mate, mates/ladder-mate, endgames/opposition, rules/fifty-moves

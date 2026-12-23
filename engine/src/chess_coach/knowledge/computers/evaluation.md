@@ -1,7 +1,7 @@
 ---
 title: What the evaluation number means
 level: everyone
-keywords: what does +1.5 mean, centipawn, eval bar, plus minus, minus 0.8, M5, mate in number, who is winning number, centipawn, centipawns, what do plus and minus mean, evaluation bar, number beside the board
+keywords: what does +1.5 mean, centipawn, eval bar, plus minus, minus 0.8, M5, mate in number, who is winning number, centipawns, what do plus and minus mean, evaluation bar, number beside the board
 related: computers/engines, computers/accuracy, training/using-an-engine
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: The fifty-move rule
 level: beginner
-keywords: 50 moves, fifty move draw, 75 moves, no captures and no pawn moves, how many moves to checkmate, nobody captured anything for a long time, no captures and no pawn moves
+keywords: 50 moves, fifty move draw, 75 moves, no captures and no pawn moves, how many moves to checkmate, nobody captured anything for a long time
 related: rules/draws, endgames/bishop-and-knight-mate, endgames/rook-mate
 ---
 

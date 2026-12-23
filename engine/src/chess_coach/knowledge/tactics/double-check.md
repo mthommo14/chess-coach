@@ -1,7 +1,7 @@
 ---
 title: Double check
 level: improver
-keywords: two checks at once, check from two pieces, king must move, check from two pieces
+keywords: two checks at once, check from two pieces, king must move
 patterns: missed_tactic, missed_mate
 themes: doubleCheck
 related: tactics/discovered-attack, mates/smothered-mate

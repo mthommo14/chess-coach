@@ -1,7 +1,7 @@
 ---
 title: Opening, middlegame and endgame
 level: beginner
-keywords: phases of the game, when does the endgame start, when does the middlegame start, what is the middlegame, opening middlegame and endgame, when does the endgame start
+keywords: phases of the game, when does the endgame start, when does the middlegame start, what is the middlegame, opening middlegame and endgame
 related: openings/principles, strategy/making-a-plan, endgames/king-activity
 ---
 

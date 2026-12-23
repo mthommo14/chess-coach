@@ -1,7 +1,7 @@
 ---
 title: Resigning
 level: beginner
-keywords: when should I resign, give up, tip the king over, is it rude to resign, quit a lost game, when should I resign, lost position keep playing, rude to play on
+keywords: when should I resign, give up, tip the king over, is it rude to resign, quit a lost game, lost position keep playing, rude to play on
 related: strategy/defending, tournaments/draw-offers
 ---
 

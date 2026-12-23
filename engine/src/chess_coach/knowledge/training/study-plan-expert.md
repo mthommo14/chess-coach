@@ -1,7 +1,7 @@
 ---
 title: From 1800 upwards
 level: expert
-keywords: study plan for 2000, become a master, reach 2000, advanced training, candidate master training, get to 2000, become a master
+keywords: study plan for 2000, become a master, reach 2000, advanced training, candidate master training, get to 2000
 related: training/calculation, training/using-an-engine, endgames/cut-off-king, tournaments/titles
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: What the pieces are worth
 level: beginner
-keywords: points, value, how much is a rook worth, worth of a queen, 9 5 3 3 1, material, count material, how many points is each piece, points, which piece is worth more
+keywords: points, value, how much is a rook worth, worth of a queen, 9 5 3 3 1, material, count material, how many points is each piece, which piece is worth more
 patterns: lost_material, missed_free_material
 themes: hangingPiece
 related: pieces/when-the-values-lie, pieces/the-exchange, tactics/hanging-pieces

@@ -1,7 +1,7 @@
 ---
 title: The exchange
 level: improver
-keywords: up the exchange, down the exchange, rook for a bishop, rook for a knight, win the exchange, lose the exchange, rook for a bishop, rook for a knight, up the exchange, losing the exchange
+keywords: up the exchange, down the exchange, rook for a bishop, rook for a knight, win the exchange, lose the exchange, losing the exchange
 patterns: lost_material
 related: strategy/exchange-sacrifice, pieces/piece-values, strategy/trades
 ---

@@ -1,7 +1,7 @@
 ---
 title: Getting from about 800 to 1200
 level: improver
-keywords: how do I get better at chess, how to improve, reach 1000, reach 1200, study plan, what should I study, get better at chess, improve at chess, get to 1000, get to 1200, how to improve
+keywords: how do I get better at chess, how to improve, reach 1000, reach 1200, study plan, what should I study, get better at chess, improve at chess, get to 1000, get to 1200
 related: training/blunder-check, training/reviewing-games, tactics/forcing-moves, endgames/opposition
 ---
 
