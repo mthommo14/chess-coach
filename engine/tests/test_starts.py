@@ -27,6 +27,12 @@ def test_it_stays_the_same_until_it_was_tried(ready):
     assert starts.starts("strong")["themes"].get(theme) != one
 
 
+def test_no_puzzle_is_shown_under_two_names(ready):
+    found = starts.starts("strong")
+    shown = [one["puzzle_id"] for of_kind in found.values() for one in of_kind.values()]
+    assert len(shown) == len(set(shown))
+
+
 def test_a_set_begins_with_it(ready):
     theme, one = next(iter(starts.starts("strong")["themes"].items()))
     made = training.build(count=3, themes=[theme], level="strong", first=one["puzzle_id"])

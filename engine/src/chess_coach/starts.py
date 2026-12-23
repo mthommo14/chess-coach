@@ -20,12 +20,16 @@ def starts(level: str | None = None) -> dict:
     wish = training.Wish(level=level)
     low, high = training.LEVELS[level or config.level().name]
     today = library.brilliant_of_the_day(day, *training.LEVELS[config.level().name])
-    # The move of the day is not shown under its kind, which would give it away.
-    tried = state.attempted_ids() | {f"lichess:{today}"}
+    # The move of the day is not shown under its kind, and none is shown under two names: both would give it away.
+    gone = state.attempted_ids() | {f"lichess:{today}"}
 
     def fresh(drawn: dict[str, list[str]]) -> dict[str, str]:
-        left = {name: next((i for i in ids if i not in tried), None) for name, ids in drawn.items()}
-        return {name: puzzle for name, puzzle in left.items() if puzzle}
+        left = {}
+        for name, ids in sorted(drawn.items()):
+            if puzzle := next((i for i in ids if i not in gone), None):
+                left[name] = puzzle
+                gone.add(puzzle)
+        return left
 
     if not queries.library_ready():
         return {"kinds": {}, "themes": {}}
