@@ -349,14 +349,17 @@ def main(argv: list[str] | None = None) -> None:
             stream.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
     fullspeed.ask()  # before the packages load
-    from chess_coach import cache
+    from chess_coach import cache, stockfish
 
     cache.use()
     if os.environ.get(config.WANTED_VARIABLE):
         from chess_coach import players
 
         config.play_all_along(players.wanted())
-    args.func(args)
+    try:
+        args.func(args)
+    except stockfish.EngineFailedError as err:
+        sys.exit(str(err))
 
 
 if __name__ == "__main__":

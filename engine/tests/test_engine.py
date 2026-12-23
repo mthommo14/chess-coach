@@ -11,10 +11,12 @@ from pathlib import Path
 import chess
 import pytest
 
-from chess_coach import api, jobs, stockfish
-from chess_coach.coach import engine
+from chess_coach import api, cli, jobs, stockfish
+from chess_coach.coach import engine, tools
 
 FAKE = str(Path(__file__).with_name("uci_fake.py"))
+ANALYSE = next(s for s in tools.specs("mcp") if s.name == "analyse_position")
+MIDDLEGAME = "r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8"
 LIMITS = [chess.engine.Limit(depth=5), chess.engine.Limit(depth=5, time=0.1)]
 
 
@@ -200,6 +202,24 @@ def test_the_player_is_told_in_words(client, monkeypatch):
     answer = client.get("/api/lessons/les_1")
     assert answer.status_code == 503 and "Stockfish did not answer" in answer.json()["error"]["message"]
     assert "Stockfish did not answer" in jobs._plain(stockfish.EngineFailedError())
+
+
+def test_without_stockfish_a_question_is_refused_in_words_and_the_server_stays_up(client, monkeypatch):
+    monkeypatch.setattr(stockfish, "ENGINE_JS", Path("nowhere.js"))
+    monkeypatch.setattr(engine, "_shared", engine._Shared())  # nothing runs yet
+    answer = client.post("/api/wrong-move", json={"fen": MIDDLEGAME, "move": "f3e5"})
+    assert answer.status_code == 503 and "Stockfish was not found" in answer.json()["error"]["message"]
+    said, ok = tools.call(ANALYSE, {"fen": chess.STARTING_FEN}, "s1")  # as a chat turn asks
+    assert not ok and "npm ci" in said["error"]
+    assert client.get("/api/health").status_code == 200
+
+    def needs_it(_):
+        stockfish.command()
+
+    monkeypatch.setattr(cli, "_analyse", needs_it)
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["analyse"])
+    assert "Stockfish was not found" in str(stopped.value)
 
 
 @pytest.fixture

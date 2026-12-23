@@ -43,7 +43,9 @@ def command() -> list[str]:
         return [_unpacked_node(), str(BROUGHT_ALONG / ENGINE_JS.name)]
     node = shutil.which("node")
     if not node or not ENGINE_JS.exists():
-        raise SystemExit("Stockfish not found: run `npm ci` in engine/ (needs Node.js).")
+        raise EngineFailedError(
+            "Stockfish was not found on this computer.", "Run `npm ci` in engine/. It needs Node.js."
+        )
     return [node, str(ENGINE_JS)]
 
 
@@ -63,10 +65,13 @@ def _unpacked_node() -> str:
 
 
 class EngineFailedError(RuntimeError):
-    """Stockfish gave no answer, and nor did the one that replaced it."""
+    """Stockfish gave no answer, and nor did the one that replaced it. The words are for the player: why, and what to
+    do about it."""
 
-    def __init__(self, why: str = "Stockfish did not answer, and nor did a new one.") -> None:
-        super().__init__(f"{why} Try again in a minute.")
+    def __init__(
+        self, why: str = "Stockfish did not answer, and nor did a new one.", then: str = "Try again in a minute."
+    ) -> None:
+        super().__init__(f"{why} {then}")
 
 
 GIVE_UP = 5  # failures one after the other: then it is Stockfish, and not the positions
