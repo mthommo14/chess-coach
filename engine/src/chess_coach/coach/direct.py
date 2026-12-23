@@ -66,6 +66,11 @@ _HOW = {
 }
 _ANSWERS_WITH = re.compile(r"^(?:i(?:'d| would|'ll)? play|play|maybe|is it|what about|how about|i think|try)\s+", re.I)
 
+_WHATS_NEXT = _any(
+    r"what (?:should|do|can) i (?:do|learn|study|practi[sc]e|train)(?: next| today| first)",
+    r"(?:what(?:'s| is)|show me) (?:my )?(?:path|next step)", r"where (?:am|do) i (?:stand|up to|on (?:the|my) path)",
+    r"what (?:should|do) i (?:learn|study)",
+)  # fmt: skip
 _TEACH = re.compile(
     r"(?:teach me|show me|walk me through|take me through|i(?:'d like| want| would like)? to learn|learn me|learn)"
     r"(?: about| how to play| to play)?\s+(?P<name>.+)"
@@ -87,6 +92,8 @@ def find(message: str, parsed: practice.BoardState | None, session_id: str) -> D
         return do
     if parsed and solving and (do := _in_a_puzzle(text, parsed)):
         return do
+    if _WHATS_NEXT.fullmatch(text) and (parsed is None or not parsed.moves):  # over a game it asks for a move
+        return Do("whats_next", {})
     return _to_teach(text)
 
 

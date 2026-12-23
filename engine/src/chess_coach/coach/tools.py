@@ -35,6 +35,7 @@ from chess_coach import (
     level,
     notesearch,
     openings,
+    path,
     play,
     queries,
     review,
@@ -99,6 +100,7 @@ LABELS = {
     "puzzle_answer": "Playing the answer",
     "keep_looking": "Waiting",
     "read_ai_game": "Reading the AI game",
+    "whats_next": "Looking at your path",
 }
 SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
@@ -114,6 +116,7 @@ SHOWN = {
     "watch_solving": ("watch",),
     "set_level": ("level",),
     "puzzle_answer": ("board",),
+    "whats_next": ("board", "choices", "set", "play"),
 }
 
 
@@ -836,6 +839,58 @@ def play_practice_move(args: dict) -> dict:
     return _practice(found) | {"summary": f"Stockfish played {reply}" if reply else "The practice game is over"}
 
 
+# ---------- what to learn next ----------
+
+
+def whats_next(args: dict, session_id: str | None) -> dict:
+    """The player's path as the screen shows it, a step skipped or taken up again, or a step begun."""
+    if args.get("start"):
+        return _begin(args["start"], args.get("task"), session_id)
+    for name, skipped in (("skip", True), ("take_up", False)):
+        if args.get(name):
+            path.skip(args[name], skipped)
+    found = path.current()
+    steps = [{k: s[k] for k in ("id", "title", "state", "skipped", "why", "progress")} for s in found["steps"]]
+    out = {k: found[k] for k in ("level", "kind", "title")} | {"steps": steps, "summary": "Looked at your path"}
+    now = next((s for s in found["steps"] if s["id"] == found["now"]), None)
+    if now:
+        title, learnt = now["title"].rstrip(".?"), now["can"][0].lower() + now["can"][1:]
+        says = f"{found['says']} Next: {title}. What you learn: {learnt} {now['why']}"
+        out |= {"now": now["id"], "opens": [t["label"] for t in now["do"]]}
+        options = [_press("Start this step", start=now["id"]), _press("Skip this one", skip=now["id"])]
+    elif found["kind"] == "desk":
+        says, options = found["says"], [_press(s["title"], start=s["id"]) for s in found["steps"]]
+    else:
+        return out | {"says": found["says"]}
+    return out | {"says": says, "app": {"choices": {"prompt": None, "options": options}}}
+
+
+def _press(label: str, **args) -> dict:
+    return {"label": label, "message": f"{label}.", "do": {"tool": "whats_next", "args": args}}
+
+
+def _begin(step_id: str, task: int | None, session_id: str | None) -> dict:
+    """What one press on the step does on the screen."""
+    path.step(step_id)
+    step = next((s for s in path.current()["steps"] if s["id"] == step_id), None)
+    if step is None:
+        raise ToolError("That step is not on their path now.")
+    at = task if task is not None else step["next"] or 0
+    if at >= len(step["do"]):
+        raise ToolError(f"That step has {len(step['do'])} things to do, counted from 0.")
+    chosen = step["do"][at]
+    start = {k: v for k, v in chosen["start"].items() if v is not None}
+    if chosen["kind"] == "walk":
+        return doing.teach(start, session_id)
+    if chosen["kind"] == "puzzles":
+        themes = [start.pop("theme")] if "theme" in start else None
+        made = build_training_set(start | {"themes": themes}, session_id)
+        return made | {"says": f"Here are {made['set']['count']} puzzles for it."}
+    if chosen["kind"] == "play":
+        return start_practice_game(start)
+    return {"says": "Give me the moves of your line.", "asked": start["message"], "summary": "Asked for the line"}
+
+
 # ---------- games between AIs ----------
 
 
@@ -916,7 +971,7 @@ def start_session(args: dict) -> dict:
 
 # What a tool may refuse with a message the model can act on.
 REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
-            plan.PlanError, walks.WalkError, setups.SetupError)  # fmt: skip
+            plan.PlanError, walks.WalkError, setups.SetupError, path.UnknownStepError)  # fmt: skip
 
 
 # ---------- the registry ----------
@@ -1594,6 +1649,28 @@ SPECS: list[Spec] = [
         annotations=WRITES,
         run=lambda args, _: doing.watch_solving(args),
         where="app",
+    ),
+    Spec(
+        "whats_next",
+        "What the player should do or learn next, and where they stand: their path, the same as on the screen, with "
+        "the reason from their own numbers. Say its `says`, and choose nothing else in its place. `start` begins a "
+        "step when they say yes.",
+        {
+            "type": "object",
+            "properties": {
+                "start": {"type": "string", "description": "the id of a step to begin now"},
+                "task": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "with start: which of what it `opens`, "
+                    "from 0; leave it out for the one that is next",
+                },
+                "skip": {"type": "string", "description": "the id of a step they do not want"},
+                "take_up": {"type": "string", "description": "the id of a skipped step they want after all"},
+            },
+        },
+        annotations=WRITES,
+        run=whats_next,
     ),
     Spec(
         "set_level",

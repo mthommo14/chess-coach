@@ -9,7 +9,7 @@ them. `tools.run` keeps the one that belongs to the chat.
 
 import chess
 
-from chess_coach import knowledge, lessons, level, play, state, training
+from chess_coach import knowledge, lessons, level, path, play, state, training
 from chess_coach.coach import ideas, plan, setups, walks
 from chess_coach.words import numbered
 
@@ -28,7 +28,7 @@ LEVELS = {  # what the coach says when it hears how well somebody plays
 
 def teach(args: dict, session_id: str | None) -> dict:
     """A lesson at its first step, or the ways of taking it to choose from when `how` is left out."""
-    made = _plan(args)
+    made = plan.of_boards(path.step(args["step"])) if args.get("step") else _plan(args)
     if how := args.get("how"):
         return _step(walks.start(made, how, session_id))
     says = f"{_about(made)} How would you like it?"
@@ -113,7 +113,7 @@ def _latest(session_id: str | None) -> str:
 
 def play_on(args: dict) -> dict:
     """A game against Stockfish from a position, or from an endgame that is set up for it."""
-    place, goal, title = args.get("place") or "here", args.get("goal"), "Play on against Stockfish"
+    place, goal, title = args.get("place") or "here", args.get("goal"), args.get("title") or "Play on against Stockfish"
     where = {k: args.get(k) for k in ("fen", "game_id", "ply", "color")}
     if kind := args.get("endgame"):
         if where["fen"] or where["game_id"]:

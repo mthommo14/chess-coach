@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import classify, config, db, knowledge, level, openings, path, play, schemas, state, training
-from chess_coach.coach import plan, walks
+from chess_coach.coach import direct, plan, tools, walks
 from tests import world
 
 LEVELS = path.table()
@@ -453,3 +453,46 @@ def test_the_boards_of_a_step_are_a_lesson_that_remembers_the_slips(client):
     assert walk["choices"]["options"][-1]["do"] == {"tool": "whats_next", "args": {}}
     assert client.post("/api/walks", json={"step": "nothing"}).status_code == 404
     assert client.post("/api/walks", json={"step": "fork"}).status_code == 404  # it has no boards of its own
+
+
+# ---------- the coach ----------
+
+
+@pytest.mark.parametrize("name", list(LEVELS))
+def test_the_coach_says_what_the_screen_shows(built, name):
+    level.say(name)
+    found, said = path.current(), tools.whats_next({}, "s1")
+    assert [(s["id"], s["state"], s["why"]) for s in said["steps"]] == [
+        (s["id"], s["state"], s["why"]) for s in found["steps"]
+    ]
+    assert said.get("now") == found["now"] and found["says"] in said["says"]
+    assert all(len(o["label"]) <= 40 for o in said["app"]["choices"]["options"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "What should I do next?",
+        "what should i learn",
+        "Where am I on the path?",
+        "Where do I stand?",
+        "What's my next step?",
+        "What should I practise today?",
+    ],
+)
+def test_the_question_is_answered_without_a_model(built, text):
+    assert direct.find(text, None, "s1") == direct.Do("whats_next", {})
+
+
+def test_a_press_begins_what_the_step_opens(client):
+    level.say("new")
+    begun = tools.whats_next({"start": "pawn"}, "s1")
+    assert begun["app"]["board"]["kind"] == "find_move"
+    game = tools.whats_next({"start": "pawn", "task": 2}, "s1")
+    assert game["app"]["play"]["fen"] == path.step("pawn")["play"][0]["fen"]
+    puzzles = tools.whats_next({"start": "mate", "task": 2}, "s1")
+    assert puzzles["set"]["count"] >= 1
+    with pytest.raises(tools.ToolError):
+        tools.whats_next({"start": "fork"}, "s1")
+    assert tools.whats_next({"skip": "pawn"}, "s1")["now"] == "rook"
+    assert tools.whats_next({"take_up": "pawn"}, "s1")["now"] == "pawn"

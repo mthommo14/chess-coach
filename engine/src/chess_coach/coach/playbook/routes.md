@@ -6,6 +6,7 @@ Find the job, start with its first tool, and follow the notes (`how_to`) that co
 | One game: its address, its opponent, "how did I lose" | `review_game` |
 | One move: "why is this bad", "what if I play" | `explain_move` |
 | The best move or a verdict on a position | `analyse_position` |
+| What to do or learn next, today, or where they stand | `whats_next` |
 | What they keep getting wrong, what to work on | `get_mistakes` |
 | A game they were winning and threw away | `find_thrown_games` |
 | Whether they are improving, clock use, ratings | `get_profile` |
