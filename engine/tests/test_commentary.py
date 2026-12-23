@@ -339,7 +339,7 @@ def test_a_passed_pawn_that_decides_the_game_is_what_is_wrong_with_the_move():
 
 @pytest.mark.parametrize(
     ("before", "now", "said"),
-    [(900, -550, "Turns a won game into a lost one."), (900, -200, "Turns a won game into a worse one."),
+    [(900, -550, "Turns a won game into a lost one."), (900, -200, "Turns a won game into a bad one."),
      (900, 0, "Turns a won game into a level one."), (200, -550, "Turns a good game into a lost one."),
      (200, 0, "Gives your advantage away.")],
 )  # fmt: skip

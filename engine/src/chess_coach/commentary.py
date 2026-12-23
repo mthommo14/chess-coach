@@ -23,6 +23,7 @@ SHOWN_PLIES = 5  # how much of a line the review plays out, or more when the sen
 SOON = 6  # plies: a quiet move only gets the credit for what is won about at once
 CLEAR = 7  # plies: a wrong answer runs into what is lost by then, or into more than a pawn later on
 PAST = {"attacks": "attacked", "threatens": "threatened", "protects": "protected"}
+FOR_LESS = 2  # pawns: a piece given for this much less is a sacrifice, and a rook for a rook is a trade
 A_PIECE = 3  # pawns
 GOOD_ONES = 2  # moments of a review that are no mistakes
 NEAR_MATE = 5  # a longer mate is a won game to a club player, not a mate to look for
@@ -320,7 +321,7 @@ def _given_up(m: _Move) -> str | None:
     if m.run or not m.reply or m.reply[0][2:4] != m.row["uci"][2:4] or piece == chess.PAWN or m.move.promotion:
         return None
     took = exchange.balance(m.after, m.me) - exchange.balance(m.board, m.me)
-    if exchange.gain(m.after.copy(stack=False), m.move.to_square) <= took:
+    if exchange.gain(m.after.copy(stack=False), m.move.to_square) - took < FOR_LESS:
         return None
     given = f"{m.sides.own} {PIECES[piece]}"
     return f"{given} for {exchange.haul(m.board, m.after, m.me)}" if took else given
@@ -333,7 +334,7 @@ def _how_bad(row: dict, own: str) -> str | None:
         return None
     if after > 40:
         return "Turns a won game into a level one." if before >= WINNING else f"Gives {own} advantage away."
-    return f"Turns a {'won' if before >= WINNING else 'good'} game into a {'lost' if after <= LOSING else 'worse'} one."
+    return f"Turns a {'won' if before >= WINNING else 'good'} game into a {'lost' if after <= LOSING else 'bad'} one."
 
 
 def _bad(m: _Move) -> str:
@@ -595,6 +596,8 @@ def best_comment(rows: list[dict], i: int, *, others: bool = False) -> str | Non
     said = comment([*rows[:i], tried, reply], i, others=others)["comment"]
     if tried["brilliant"]:
         return f"A brilliant move: {said[0].lower()}{said[1:]}"
+    if said.endswith(NOTHING_BETTER):  # what a piece was given for does not show in the move
+        return None
     here = _Move(rows, i, others)
     won = here.missed.last + min(here.run, 0) if here.missed.ply else 0
     if won >= 1 and here.cp_before < MATE_FROM and not said.startswith("Forks"):
@@ -605,7 +608,7 @@ def best_comment(rows: list[dict], i: int, *, others: bool = False) -> str | Non
         return f"Mates in {MATE_CP - here.cp_before}."
     if ": it " in said and said.startswith("The right answer"):
         said = said.split(": it ", 1)[1]
-    said = re.sub(rf"^{here.sides.who} {here.sides.do('keep')}\b", "Keeps", said).replace(NOTHING_BETTER, ".")
+    said = re.sub(rf"^{here.sides.who} {here.sides.do('keep')}\b", "Keeps", said)
     return None if said.startswith(PLAIN) else said[0].upper() + said[1:]
 
 

@@ -100,10 +100,10 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     b = board.copy(stack=False)
     for uci in line:
         b.push_uci(uci)
-    # Where a line stops, a piece of the side that is ahead can still be lost, and no move of the line saves it.
+    # Where a line stops, two pieces of the side that is ahead can be in danger, and one move does not save both.
     if points and points[-1][0] == len(line):
         gained = points[-1][1]
-        if gained and (gained > 0) == (b.turn == color) and in_danger(b):
+        if gained and (gained > 0) == (b.turn == color) and len({m.to_square for m in in_danger(b)}) > 1:
             points.pop()
     if not points:
         return Swing()
