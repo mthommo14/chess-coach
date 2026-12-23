@@ -19,6 +19,7 @@ from chess_coach import (
     jobs,
     pasted,
     play,
+    progress,
     retry,
     review,
     state,
@@ -153,7 +154,7 @@ def _clock_goal() -> dict:
     return {"seconds": CLOCK_GOAL_S, "move": 20, "eligible": reached, "met": met}
 
 
-def progress() -> dict:
+def _progress() -> dict:
     found = review.mistakes()
     fresh = review.freshness()
     top = found["patterns"][0] if found["patterns"] else None
@@ -169,7 +170,7 @@ def progress() -> dict:
         "clock": _clock_goal(),
         "goals": state.list_memory("goal", limit=5),
         "checks": state.list_memory("check", limit=5),
-    }  # fmt: skip
+    } | progress.report(top["pattern"] if top else None)  # fmt: skip
 
 
 def router() -> APIRouter:
@@ -340,7 +341,7 @@ def router() -> APIRouter:
 
     @r.get("/progress")
     def progress_report() -> dict:
-        return progress()
+        return _progress()
 
     @r.get("/strength")
     def player_strength() -> dict:

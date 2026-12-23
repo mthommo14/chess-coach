@@ -409,6 +409,13 @@ def list_lessons() -> list[dict]:
         return [_lesson_summary(r, _drills(con, r["id"])) for r in rows]
 
 
+def list_lesson_lines() -> list[dict]:
+    """Each lesson's id and title with its lines as they are stored."""
+    with connect() as con:
+        rows = con.execute("SELECT id, title, lines_json FROM lessons ORDER BY created_at, id").fetchall()
+    return [{"id": r["id"], "title": r["title"], "lines": json.loads(r["lines_json"])} for r in rows]
+
+
 def get_lesson_summary(lesson_id: str) -> dict | None:
     with connect() as con:
         row = con.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
@@ -495,6 +502,19 @@ def update_memory(memory_id: str, text: str | None, status: str | None, outcome:
             (text, status, outcome, now_iso(), memory_id),
         )
     return get_memory(memory_id)
+
+
+# ---------- the days the player came ----------
+
+
+def active_at() -> list[str]:
+    """When the player finished a puzzle or a drill, started a practice game or asked the coach something."""
+    with connect() as con:
+        rows = con.execute(
+            "SELECT created_at FROM attempts WHERE result <> 'skipped' UNION SELECT created_at FROM lesson_drills "
+            "WHERE completed = 1 UNION SELECT created_at FROM simulations UNION SELECT created_at FROM chat_history"
+        ).fetchall()
+    return [r[0] for r in rows]
 
 
 # ---------- the player's own settings ----------

@@ -128,8 +128,10 @@ def test_game_addresses():
     for text in ("https://www.chess.com/game/live/123456789", "https://www.chess.com/live/game/123456789?move=4",
                  "chess.com/analysis/game/live/123456789", "123456789"):  # fmt: skip
         assert review.game_id_from(text) == "123456789"
-    with pytest.raises(review.UnknownGameError):
-        review.game_id_from("https://lichess.org/abcdefgh")
+    assert review.game_id_from("https://lichess.org/abcdefgh/black") == "abcdefgh"
+    for text in ("https://lichess.org/training", "https://www.chess.com/news", "abcdefgh"):
+        with pytest.raises(review.UnknownGameError):
+            review.game_id_from(text)
 
 
 def test_the_tables_hold_one_label_per_event():

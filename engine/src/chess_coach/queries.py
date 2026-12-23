@@ -533,20 +533,24 @@ def puzzle_set(set_id: str) -> dict | None:
     return summary | {"puzzles": [fresh.get(p["id"], p) for p in snapshots]}
 
 
+def puzzles_of(attempts: list[dict]) -> dict[str, dict]:
+    """The puzzles these attempts were about, by id. One that is in no database any more comes from its set."""
+    known: dict[str, dict] = {}
+    with contextlib.suppress(db.DatabaseMissingError, duckdb.Error):
+        known = get_puzzles(sorted({a["puzzle_id"] for a in attempts}))
+    for set_id in {a["set_id"] for a in attempts if a["puzzle_id"] not in known and a["set_id"]}:
+        for p in state.get_set_items(set_id):
+            known.setdefault(p["id"], p)
+    return known
+
+
 def training_history(days: int = 30) -> dict:
     """Attempts and first-try success rate by theme, cluster and day."""
     rows, zone = state.attempts(), time_zone()
     lesson_part = lesson_history()
     if not rows:
         return {"attempts": 0, "lessons": lesson_part, "summary": "No puzzle attempts recorded yet."}
-    ids = sorted({r["puzzle_id"] for r in rows})
-    known: dict[str, dict] = {}
-    with contextlib.suppress(db.DatabaseMissingError, duckdb.Error):
-        known = get_puzzles(ids)
-    for r in rows:  # fall back to set snapshots for puzzles no longer in the databases
-        if r["puzzle_id"] not in known and r["set_id"]:
-            for p in state.get_set_items(r["set_id"]):
-                known.setdefault(p["id"], p)
+    known = puzzles_of(rows)
 
     def bucket() -> dict:
         return {"attempts": 0, "solved": 0, "first_try": 0}
