@@ -1,14 +1,20 @@
 import os
+import tempfile
 
 import httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import cache, config
-from chess_coach.coach import tools
-from tests import world
-from tests.chat_fakes import FakeClient
+# Where everything is written that asked for no folder of its own, and what a thread writes after its test has ended.
+# Without it that is the player's real data. It is set here, before a fixture can be forgotten.
+_nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_cleanup_errors=True)
+os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
+
+from chess_coach import cache, config  # noqa: E402
+from chess_coach.coach import tools  # noqa: E402
+from tests import world  # noqa: E402
+from tests.chat_fakes import FakeClient  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
