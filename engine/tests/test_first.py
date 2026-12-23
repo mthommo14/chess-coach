@@ -82,6 +82,14 @@ def test_a_move_of_the_reviewed_game_is_named_by_the_game(built):
     assert got == [first.First("explain_move", {"game_id": "1", "ply": 1, "move": "e4"})]
 
 
+def test_a_move_in_a_pasted_position_is_explained_there():
+    asked = f"Quick one, is Qxe5 good for White here? {HANGS}"
+    assert first.calls(asked, None) == [first.First("explain_move", {"fen": HANGS, "move": "Qxe5+"})]
+    assert first.calls(f"what do you think of this? {HANGS}", None) == []
+    for live in ("he's mid game online with 3 mins left, ", "I'm playing right now, ", "it's a live game, "):
+        assert first.calls(live + asked, None) == []
+
+
 def test_a_lesson_is_answered_from_its_own_line():
     at = board.BoardState(
         mode="lesson", event_id=None, puzzle=None, orientation="white", start=chess.Board(), moves=[],

@@ -40,6 +40,8 @@ _THEY_CAN = re.compile(
     r"\b(?:can|can'?t|cannot|could|couldn'?t) (?:they|he|she|white|black)\b|\bwhat if (?:they|he|she|white|black)\b"
     r"|\b(?:they|he|she|white|black) (?:can|could) just\b", re.I
 )  # fmt: skip
+# Asks for something to be made, which is not answered with what the player gets wrong.
+_MAKE = re.compile(r"\bpuzzles?\b|\ba set\b|\b(?:make|give|build|set) me\b|\btrain me\b", re.I)
 _VERSUS = re.compile(r"\bbetter than\b|\bworse than\b|\bor\b|\bversus\b|\bvs\b|\bcompare", re.I)
 _LOOKED_FOR = re.compile(
     r"\blook(?:ed|ing)? for\b|\bshould i have seen\b|\bhow (?:could|should) i have (?:seen|spotted|known)\b"
@@ -98,13 +100,14 @@ def about_the_player(question: str, results: Sequence[dict], said: Sequence[str]
     """What to work on, or the game they threw away: the tool has worked it out and says it in `answer`. `said` is
     what they were told before, so that nobody reads the same numbers twice."""
     found = next((r for r in results if ("patterns" in r or "worst" in r) and r.get("answer")), None)
-    if found is None or len(question.split()) > LONGEST or _HOW_TO.search(question):
+    if found is None or len(question.split()) > LONGEST or _HOW_TO.search(question) or _MAKE.search(question):
         return None
     if "patterns" not in found:
         return found["answer"]
     again = any(found["answer"] in s for s in said)
     out = found["patterns"][0]["habit"] if again else found["answer"]
-    return f"{out} Shall I make you a puzzle set for that?"
+    left = f" Last time we left this to check: {checks[0]['text']}" if (checks := found.get("open_checks")) else ""
+    return f"{out}{left} Ask me for puzzles on it and I will make you a set."
 
 
 def _with_a_reason(told: dict, earlier: Sequence[dict]) -> dict:

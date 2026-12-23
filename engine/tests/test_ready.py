@@ -104,12 +104,15 @@ def test_what_to_work_on_comes_from_the_tool():
     found = {"answer": "Missed a winning capture: 30 times. Look at everything you can take.", "patterns": [
         {"habit": "Look at everything you can take."}]}  # fmt: skip
     assert ready.about_the_player("What should I work on this week?", [found]) == (
-        f"{found['answer']} Shall I make you a puzzle set for that?"
+        f"{found['answer']} Ask me for puzzles on it and I will make you a set."
     )
     assert ready.about_the_player("whats the one thing i should fix", [found], [f"{found['answer']} Shall I?"]) == (
-        "Look at everything you can take. Shall I make you a puzzle set for that?"
+        "Look at everything you can take. Ask me for puzzles on it and I will make you a set."
     )
-    assert ready.about_the_player("make me a plan for what to work on", [found]) is None
+    left = found | {"open_checks": [{"text": "See whether you look at every capture."}]}
+    assert "left this to check: See whether you look" in ready.about_the_player("what should i work on", [left])
+    for made in ("make me a plan for what to work on", "Give me 10 puzzles on my biggest weakness"):
+        assert ready.about_the_player(made, [found]) is None
     thrown = {"answer": "Against example_friend on 3 May, 12.Qb3.", "worst": {}}
     assert ready.about_the_player("show me one i was winning and threw", [{"games": []}, thrown]) == thrown["answer"]
     assert ready.about_the_player("what should i work on", [{"patterns": []}]) is None

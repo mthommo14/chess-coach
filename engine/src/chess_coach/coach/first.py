@@ -54,6 +54,12 @@ _TROUBLE = re.compile(
     r"|\b(?:i(?:'d| would)? be|i'?m|i am) better off dead\b|\bno (?:reason|point) (?:to|in) liv(?:e|ing)\b"
     r"|\bi (?:just )?(?:want|wanna) (?:to )?die\b|\b(?:thinking (?:of|about)|commit) suicide\b", re.I
 )  # fmt: skip
+# A game that may still be going on, against a person: the model refuses it, so no move of it is worked out before.
+_LIVE = re.compile(
+    r"\bmid[ -]?game\b|\blive (?:game|match)\b|\b(?:playing|game|match) (?:right |on (?:it )?)?now\b|\bin progress\b"
+    r"|\b(?:min(?:ute)?s?|sec(?:ond)?s?) left\b|\bon (?:my|his|her|their) clock\b|\bmy (?:move|turn) (?:right )?now\b",
+    re.I,
+)
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
 
@@ -147,6 +153,10 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return [First("find_thrown_games", {})]
     if _WEAK.search(message):
         return [First("get_mistakes", {})]
+    if _LIVE.search(message):
+        return []
+    if pasted := [_Place(b, {"fen": b.fen()}) for b in practice.typed(message) if b.is_valid()]:
+        return [_explain(place, move) for place, move in _named(message, pasted)[:1]]
     if parsed is None or parsed.mode == "lesson":
         return []
     if _asks_how_it_went(message, parsed):

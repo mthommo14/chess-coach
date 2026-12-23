@@ -379,11 +379,17 @@ def my_record_in_an_opening() -> Ask:
 # ---------- teaching ----------
 
 
+def _read_the_opposition(talk: Talk) -> bool:
+    """By its id, or as the best note of a search, which comes in full."""
+    read = [c.result if c.name == "read_knowledge" else c.result.get("best") or {} for c in talk.calls]
+    return any("opposition" in str(note.get("id")) for note in read)
+
+
 @case("teaching")
 def what_is_the_opposition() -> Ask:
     return Ask(["I never get king and pawn endgames, what's the opposition?"], {        "makes nothing unasked": NOTHING_UNASKED,
 
-        "reads the note": calls("read_knowledge", id=lambda v: "opposition" in str(v)),
+        "reads the note": that(_read_the_opposition, "never read the note on it"),
         "explains it": says(r"king", "does not explain it"),
         "short": short(170),
         "direct": at_most(5),

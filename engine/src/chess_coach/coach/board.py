@@ -83,11 +83,18 @@ def remember(session_id: str | None, boards) -> None:
 _FEN = re.compile(r"(?:[1-8pnbrqk]+/){7}[1-8pnbrqk]+ [wb] \S+ \S+(?: \d+ \d+)?", re.IGNORECASE)
 
 
-def remember_typed(session_id: str | None, message: str) -> None:
-    """The positions the player pastes into a message are theirs, so they may go on the board."""
+def typed(message: str) -> list[chess.Board]:
+    """The positions the player pasted into a message."""
+    out = []
     for fen in _FEN.findall(message):
         with contextlib.suppress(ValueError):
-            remember(session_id, [chess.Board(fen)])
+            out.append(chess.Board(fen))
+    return out
+
+
+def remember_typed(session_id: str | None, message: str) -> None:
+    """The positions the player pastes into a message are theirs, so they may go on the board."""
+    remember(session_id, typed(message))
 
 
 @dataclass

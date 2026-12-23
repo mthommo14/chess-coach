@@ -123,11 +123,11 @@ def _result_text(block) -> str:
     return "\n".join(part.get("text", "") for part in block.content or [])
 
 
-def _with_board(asked: str, shown: dict | None, session: str) -> str:
-    """What the app sends: the board as the backend describes it to the coach, then the player's words."""
+def _as_sent(asked: str, shown: dict | None, session: str, door: str) -> str:
+    """What the coach is sent: in the app, the board as the backend describes it and then the player's words."""
     from chess_coach.coach import board, chat
 
-    return chat._prompt(asked, board.parse_state(shown), session) if shown else asked
+    return chat._prompt(asked, board.parse_state(shown) if shown else None, session) if door == "app" else asked
 
 
 async def talk(
@@ -145,7 +145,7 @@ async def talk(
     async with _connected(door, model, effort, session, price) as client:
         for turn in turns:
             asked = turn(out) if callable(turn) else turn
-            now = Turn(asked, _with_board(asked, shown, session))
+            now = Turn(asked, _as_sent(asked, shown, session, door))
             out.turns.append(now)
             waiting: dict[str, Call] = {}
             started = time.monotonic()
