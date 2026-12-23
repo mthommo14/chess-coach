@@ -601,6 +601,8 @@ The Practice board as the app sends it with a chat message.
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
   A question about a game played on against Stockfish carries that whole game, on a `free` board: `start_fen` is where it started and `moves` are all its moves by `me` and `engine`, so the coach can say which of the player's moves cost the most.
+- A game on the board belongs to the board.
+  A move typed there ("Nf3", "knight to f3") is played on the board by the app, or refused by it with the reason, and is never sent as a message: the coach in the app has no way to play a move for the player, so there is never a second game.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.

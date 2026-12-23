@@ -24,6 +24,14 @@ def test_every_route_starts_with_a_tool_both_kinds_of_coach_have():
     assert rows and {t for line in rows for t in re.findall(r"`(\w+)`", line)} <= both
 
 
+def test_only_a_chat_without_a_board_passes_moves_on():
+    """In the app the game is on the board: the coach once played on beside it, in a game nobody could see."""
+    assert "play_practice_move" in {s.name for s in tools.specs("mcp")}
+    assert "play_practice_move" not in {s.name for s in tools.specs("app")}
+    assert "play_practice_move" in prompts.contract("practice", board=False)
+    assert "play_practice_move" not in prompts.contract("practice", board=True)
+
+
 def test_the_playbook_never_guesses_who_the_player_is():
     for path in prompts.PLAYBOOK.rglob("*.md"):
         text = path.read_text(encoding="utf-8")

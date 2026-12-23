@@ -1580,6 +1580,15 @@ SPECS: list[Spec] = [
                     "description": "1 is weakest and plays like a beginner; without it, the step nearest the player. "
                     "Levels are not ratings.",
                 },
+                "clock": {
+                    "type": "object",
+                    "properties": {
+                        "minutes": {"type": "integer", "minimum": 1, "maximum": 180},
+                        "seconds": {"type": "integer", "minimum": 0, "maximum": 60, "description": "added a move"},
+                    },
+                    "required": ["minutes"],
+                    "description": "the time of each side, only when they ask for a clock",
+                },
             },
         },
         annotations=WRITES,
@@ -1727,6 +1736,7 @@ SPECS: list[Spec] = [
         },
         annotations=WRITES,
         run=lambda args, _: play_practice_move(args),
+        where="mcp",
     ),
     Spec(
         "read_ai_game",

@@ -1,11 +1,25 @@
 // What is typed can be something to do and not something to ask: a move, or the words of an answer that can be pressed. Pure.
-import { Chess } from 'chess.js';
+import { Chess, type PieceSymbol, type Square } from 'chess.js';
 
+import { reaches, whyNot } from '../board/play/refused';
 import { shownFen } from '../store/line';
 import type { Board } from '../store/model';
 import { isMyMove } from '../store/names';
-import { mayPlay } from '../store/play';
+import { isAgainst, isGame, mayPlay } from '../store/play';
 import type { Offer } from './offers';
+
+const LETTER: Readonly<Record<string, string>> = { king: 'K', queen: 'Q', rook: 'R', bishop: 'B', knight: 'N', pawn: '' };
+const SPOKEN = /^(?:my |the )?(king|queen|rook|bishop|knight|pawn)(?: (?:on |from )?([a-h][1-8]))?(?: to| takes(?: on)?)? ([a-h][1-8])$/;
+
+/** A move said in words, as it is written: "I play knight to f3" is "Nf3". Anything else stays what it is. */
+function written(text: string): string {
+  const words = text.trim().replace(/^(?:i )?(?:play|move)\s+/i, '');
+  const plain = words.toLowerCase().replace(/[.!]+$/, '').replace(/\s+/g, ' ');
+  const castle = /^castles? (king|queen)[ -]?side$/.exec(plain);
+  if (castle) return castle[1] === 'king' ? 'O-O' : 'O-O-O';
+  const [, piece, from, to] = SPOKEN.exec(plain) ?? [];
+  return piece ? (from ?? LETTER[piece]!) + to! : words;
+}
 
 /** A move without its number and without what others say about it: "12. Nxf7+!" is "Nxf7". */
 const bare = (text: string) =>
@@ -19,7 +33,7 @@ const bare = (text: string) =>
 
 /** The legal move that these words are, as UCI, and null when they are anything else. A question about a move is no move. */
 export function moveTyped(fen: string, text: string): string | null {
-  const words = bare(text);
+  const words = bare(written(text));
   if (words === '' || /\s/.test(words)) return null;
   const moves = new Chess(fen).moves({ verbose: true }).map((move) => ({ uci: move.lan, san: bare(move.san) }));
   const squares = words.replace('-', '').toLowerCase();
@@ -34,6 +48,32 @@ export function moveTyped(fen: string, text: string): string | null {
 export function playTyped(board: Board, text: string): string | null {
   const free = !board.trial && !board.show && mayPlay(board);
   return free || isMyMove(board) ? moveTyped(shownFen(board), text) : null;
+}
+
+const SHAPE = /^([KQRBN]?)([a-h]?)([1-8]?)([a-h][1-8])[QRBN]?$/;
+
+/** Why the move typed in a game cannot be played now, and null when the words are no move or the board waits for none. */
+export function whyNotTyped(board: Board, text: string): string | null {
+  const words = bare(written(text)).replace(/^([a-h][1-8])-/i, '$1');
+  const castles = words.startsWith('O-O');
+  const shape = [words, words.charAt(0).toUpperCase() + words.slice(1), words.toLowerCase()].map((one) => SHAPE.exec(one)).find((one) => one);
+  if (!castles && !shape) return null;
+  if (!isMyMove(board)) return isAgainst(board) && isGame(board) ? 'It is Stockfish’s move. Type yours once it has moved.' : null;
+  const fen = shownFen(board);
+  const chess = new Chess(fen);
+  if (!shape) return chess.inCheck() ? 'You are in check, and that does not help.' : 'You cannot castle here.';
+  const [, letter = '', file = '', row = '', to = ''] = shape;
+  const square = to as Square;
+  const type = (letter || 'p').toLowerCase() as PieceSymbol;
+  // Two squares are the piece on the first of them, and "e5" is the pawn that stands on its file.
+  const from =
+    file && row
+      ? [(file + row) as Square].filter((one) => chess.get(one)?.color === chess.turn())
+      : chess.findPiece({ type, color: chess.turn() }).filter((one) => one.startsWith(file || (letter ? '' : to[0]!)) && one.endsWith(row));
+  const can = chess.moves({ verbose: true }).filter((move) => move.to === square && from.includes(move.from));
+  if (can.length > 1 && can[0]!.from !== can.at(-1)!.from) return `Two of yours can go to ${to}. Say which one, like ${can[0]!.san}.`;
+  const one = from.find((from) => reaches(chess, from, square)) ?? from[0];
+  return one ? whyNot(fen, one, to) : 'That is not a move here.';
 }
 
 const plain = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, '');

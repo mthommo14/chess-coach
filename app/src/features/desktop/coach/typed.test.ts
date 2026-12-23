@@ -1,7 +1,7 @@
 import { freeBoard, START_FEN } from '../store/model';
-import { positionBoard } from '../store/play';
+import { engineMove, playFen, playMove, positionBoard } from '../store/play';
 import type { Offer } from './offers';
-import { moveTyped, offerTyped, playTyped } from './typed';
+import { moveTyped, offerTyped, playTyped, whyNotTyped } from './typed';
 
 test('a move is a move however it is written', () => {
   for (const text of ['e4', ' 1. e4 ', '1.e4', 'e2e4', 'e2-e4', 'E4', 'e4!']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
@@ -11,6 +11,49 @@ test('a move is a move however it is written', () => {
   expect(moveTyped(castle, 'Bxf7+')).toBe('c4f7');
   expect(moveTyped(castle, 'Bf7')).toBe('c4f7');
   expect(moveTyped('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a8=Q')).toBe('a7a8q');
+});
+
+test('a move can be said in words', () => {
+  for (const text of ['I play e4', 'play e4', 'pawn to e4', 'Move my pawn to e4.', 'pawn e2 to e4']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
+  for (const text of ['knight f3', 'Knight to f3', 'I play my knight to f3!', 'the knight from g1 to f3']) expect(moveTyped(START_FEN, text)).toBe('g1f3');
+  const castle = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+  expect(moveTyped(castle, 'castle kingside')).toBe('e1g1');
+  expect(moveTyped(castle, 'castle queen side')).toBeNull();
+  expect(moveTyped(castle, 'bishop takes f7')).toBe('c4f7');
+  for (const text of ['play', 'play e4 or d4', 'move the king', 'is knight f3 good', 'knight to f3?']) expect(moveTyped(START_FEN, text)).toBeNull();
+});
+
+/** A game against Stockfish, with White, after these moves. */
+const against = (...moves: string[]) =>
+  moves.reduce((board, uci, index) => (index % 2 ? engineMove(board, playFen(board), uci, 4) : playMove(board, uci, 0)), positionBoard('b', START_FEN, { opponent: 4 }));
+
+test('a move that cannot be played in a game is answered on the spot, and is no question for the coach', () => {
+  const board = against('e2e4', 'e7e5');
+  expect(playTyped(board, 'e5')).toBeNull();
+  expect(whyNotTyped(board, 'e5')).toBe('The pawn cannot go to e5.');
+  expect(whyNotTyped(board, 'Nf6')).toBe('The knight cannot go to f6.');
+  expect(whyNotTyped(board, 'knight to d5')).toBe('The knight cannot go to d5.');
+  expect(whyNotTyped(board, 'O-O')).toBe('You cannot castle here.');
+  expect(whyNotTyped(board, 'exd5')).toBe('The pawn cannot go to d5.');
+  for (const text of ['f3f6', 'e7-e6']) expect(whyNotTyped(board, text)).toBe('That is not a move here.');
+  for (const text of ['why e4?', 'Nf3?', 'help', 'is e5 good', 'a']) expect(whyNotTyped(board, text)).toBeNull();
+});
+
+test('a check, a pinned piece and two pieces for one square each have their own words', () => {
+  const check = against('d2d4', 'e7e6', 'g1f3', 'f8b4');
+  expect(whyNotTyped(check, 'a4')).toBe('You are in check, and that does not help.');
+  const pinned = against('d2d4', 'e7e6', 'g1f3', 'f8b4', 'b1c3', 'g8f6');
+  expect(whyNotTyped(pinned, 'Ne4')).toBe('That would leave your king in check.');
+  const two = against('g1f3', 'e7e6', 'd2d3', 'd7d6');
+  expect(whyNotTyped(two, 'Nd2')).toMatch(/^Two of yours can go to d2\. Say which one, like N[bf]d2\.$/);
+});
+
+test('while Stockfish is to move, a typed move waits for it', () => {
+  const board = against('e2e4');
+  expect(playTyped(board, 'd4')).toBeNull();
+  expect(whyNotTyped(board, 'd4')).toBe('It is Stockfish’s move. Type yours once it has moved.');
+  // On a board without a game it may well be a question.
+  expect(whyNotTyped(freeBoard('b'), 'e5')).toBeNull();
 });
 
 test('words, questions and moves that cannot be played are none', () => {

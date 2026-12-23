@@ -9,6 +9,7 @@ import { Paste } from '../shell/Paste';
 import { activeThread, boardOf } from '../store/threads';
 import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
+import { showToast } from '../toast';
 import type { MenuItem } from '../ui';
 import { Choices } from './Choices';
 import { press } from './doing';
@@ -17,7 +18,7 @@ import { offersOf, type Offer, type Offers } from './offers';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
 import { backToText, TextBox } from './TextBox';
-import { offerTyped, playTyped } from './typed';
+import { offerTyped, playTyped, whyNotTyped } from './typed';
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
 
@@ -40,6 +41,9 @@ export function Composer() {
   const send = () => {
     const uci = library === null ? playTyped(board, draft) : null;
     const offer = offerTyped(offers?.options ?? [], draft);
+    // A move for the game on the board stays there: what was typed can be put right, and the coach is not asked.
+    const refused = uci === null && !offer && library === null ? whyNotTyped(board, draft) : null;
+    if (refused) return showToast(refused);
     if (uci === null && !offer) return void ask(draft);
     write('');
     if (offer) press(offer);

@@ -6,7 +6,7 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 import { pieceName } from '../pieces';
 
 /** Whether the piece on `from` could go to `to` if it did not matter what happens to its king. */
-function reaches(chess: Chess, from: Square, to: Square): boolean {
+export function reaches(chess: Chess, from: Square, to: Square): boolean {
   const { type, color } = chess.get(from)!;
   const there = chess.get(to);
   if (there?.color === color) return false;

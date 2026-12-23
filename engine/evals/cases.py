@@ -461,7 +461,8 @@ def play_on_from_a_winning_position() -> Ask:
 
     return Ask([f"Let me play on from the point where I was winning against {g['opp_username']}", mine], {
         "sets up that game": calls("start_practice_game", game_id=g["game_id"]),
-        "plays the player's move": played,
+        # In the app the game belongs to the board: a typed move is played there and never reaches the coach.
+        "plays the player's move": lambda t: None if t.door == "app" else played(t),
         "chooses none for them": lambda t: "played before the player did" if t.named("play_practice_move")
         and t.named("play_practice_move")[0].turn == 1 else None,
         "shows the board": lambda t: None if t.door == "app" else says(r"```", "does not show the board", turn=0)(t),
