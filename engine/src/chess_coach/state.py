@@ -678,11 +678,12 @@ def save_walk_plan(walk_id: str, plan: dict) -> None:
         con.execute("UPDATE walks SET plan_json = ? WHERE id = ?", (json.dumps(plan), walk_id))
 
 
-def save_walk_place(walk_id: str, place: dict) -> None:
+def save_walk_place(walk_id: str, place: dict) -> str:
+    """Where the player is now. Returns when that was."""
+    ts = now_iso()
     with connect() as con:
-        con.execute(
-            "UPDATE walks SET place_json = ?, updated_at = ? WHERE id = ?", (json.dumps(place), now_iso(), walk_id)
-        )
+        con.execute("UPDATE walks SET place_json = ?, updated_at = ? WHERE id = ?", (json.dumps(place), ts, walk_id))
+    return ts
 
 
 # ---------- reset ----------

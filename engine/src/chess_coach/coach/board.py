@@ -191,6 +191,7 @@ class BoardState:
     wrong: list[tuple[chess.Board, chess.Move]] = field(default_factory=list)
     lesson: dict | None = None
     game: dict | None = None  # the reviewed game the question was asked from
+    walk: str | None = None  # the lesson on the board, on show or waiting under something else
 
     def path(self) -> list[chess.Board]:
         """The start and the position after every move."""
@@ -241,6 +242,7 @@ def parse_state(data: dict) -> BoardState:
         wrong=wrong,
         lesson=lesson,
         game=data.get("game"),
+        walk=(data.get("walk") or {}).get("id"),
     )
     answer = data.get("answer")
     if answer:
@@ -466,6 +468,11 @@ def _event_line(parsed: BoardState) -> str:
     return f"Mode: the position you showed with show_position ({event['id']}).{caption}"
 
 
+def on_a_step(parsed: BoardState) -> bool:
+    """Whether the lesson on the board is on show, and not waiting under something else."""
+    return bool(parsed.walk and parsed.event_id and parsed.event_id.startswith(f"{parsed.walk}:"))
+
+
 def _took_part(parsed: BoardState) -> bool:
     """Whether the moves on the board are a game the player played on from a position, against Stockfish."""
     by = {by for _, by in parsed.moves}
@@ -555,8 +562,12 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
         lines += _puzzle_block(puzzle)
     elif parsed.mode == "lesson" and parsed.lesson:
         lines += _lesson_block(parsed.lesson, parsed.screen, session_id)
-    else:
+    elif not on_a_step(parsed):
         lines.append(_event_line(parsed))
+    if parsed.walk:
+        from chess_coach.coach import walks
+
+        lines += walks.described(parsed.walk)
     if parsed.wrong:
         tries = ", ".join(numbered(b.fen(), [m.uci()]) for b, m in parsed.wrong)
         if parsed.mode == "lesson":
@@ -739,7 +750,7 @@ def _orientation(args: dict, default: str) -> str:
 
 def _event(kind: str, board: chess.Board, orientation: str, caption: str, arrows: list, highlights: list, **rest):
     return {
-        "id": state.new_id("board"),
+        "id": rest.get("id") or state.new_id("board"),
         "kind": kind,
         "fen": board.fen(),
         "orientation": orientation,
@@ -751,6 +762,9 @@ def _event(kind: str, board: chess.Board, orientation: str, caption: str, arrows
         "answers": rest.get("answers", []),
         "answer_kind": rest.get("answer_kind"),
         "point": rest.get("point"),
+        "place": rest.get("place") or "over",
+        "lead": rest.get("lead"),
+        "walk": rest.get("walk"),
     }
 
 

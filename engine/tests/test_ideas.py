@@ -1,0 +1,59 @@
+"""What a move is for: right about the board, and without the answer in a hint."""
+
+import chess
+import pytest
+
+from chess_coach import openings
+from chess_coach.coach import ideas
+
+
+def last(pgn: str, you: chess.Color = chess.WHITE) -> ideas.Idea:
+    return ideas.line(chess.STARTING_FEN, openings.parse_pgn_moves(pgn)[0], you)[-1]
+
+
+@pytest.mark.parametrize(
+    ("pgn", "says"),
+    [
+        ("1. e4", "Your pawn takes space in the middle and lets the bishop and queen out."),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bc4", "Your bishop comes out and looks at f7, beside their king."),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O", "You castle: your king is safer, and your rook comes to the middle."),
+        ("1. d4 Nf6 2. c4 e6 3. Nc3 d5 4. Bg5", "Your bishop comes out and pins their knight on f6: behind it stands "
+         "the queen."),
+        ("1. e4 e5 2. f4", "You offer your pawn on f4."),
+        ("1. e4 c5 2. Nf3 d6", "Their pawn on d6 keeps an eye on e5."),
+        ("1. e4 e5 2. Nf3 Nc6", "Their knight comes out and looks at d4 and e5."),
+    ],
+)  # fmt: skip
+def test_a_quiet_opening_move_says_what_it_is_for(pgn, says):
+    found = last(pgn)
+    assert found.says == says
+
+
+def test_a_sacrifice_says_what_is_given_and_why_the_king_should_not_take():
+    found = last("1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Ng5 h6 6. Nxf7")
+    assert found.says == "You give your knight for their pawn on f7. If their king takes, it can never castle."
+    assert found.gives and found.concrete
+
+
+def test_mate_is_said_before_what_it_costs():
+    found = last("1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#")
+    assert found.says.startswith("Checkmate") and not found.gives
+
+
+def test_the_same_move_is_told_to_either_side():
+    assert last("1. e4 e5 2. f4", chess.BLACK).says == "They offer their pawn on f4."
+
+
+def test_a_hint_for_a_quiet_move_points_and_does_not_name():
+    board = chess.Board()
+    for san in ("e4", "e5", "Nf3", "Nc6"):
+        board.push_san(san)
+    assert ideas.hint(board, board.parse_san("Bc4")) == "One of your bishops is still at home. Bring it out."
+    assert ideas.hint(chess.Board(), chess.Move.from_uci("e2e4")) == "Take space in the middle."
+
+
+def test_a_move_with_something_to_find_has_no_quiet_hint():
+    board = chess.Board()
+    for san in ("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6"):
+        board.push_san(san)
+    assert ideas.hint(board, board.parse_san("Qxf7#")) is None

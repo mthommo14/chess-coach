@@ -1,0 +1,412 @@
+"""Lessons on the board: what they are cut into, where the player is, and what is said at each step.
+
+The book is tiny and Stockfish is scripted, so every word here comes from the lesson itself.
+"""
+
+import itertools
+import threading
+
+import chess
+import chess.engine
+import pytest
+
+from chess_coach import knowledge, level, openings, state
+from chess_coach.coach import board as practice
+from chess_coach.coach import engine, explain, plan, walks
+from chess_coach.stockfish import EngineFailedError
+from tests.test_lessons import opening
+
+# Black offers a pawn, White takes it, and Black mates in the middle of the board.
+SHILLING = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4"
+TRAP = "4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#"
+BOOK = [
+    ("C50", "Italian Game", "1. e4 e5 2. Nf3 Nc6 3. Bc4"),
+    ("C50", "Italian Game: Shilling Trick", SHILLING),
+    ("B12", "Caro-Kann Defense", "1. e4 c6"),
+    ("B12", "Caro-Kann Defense: Test Variation", "1. e4 c6 2. d4 d5 3. e5"),
+]
+
+
+def ucis(pgn: str) -> list[str]:
+    return openings.parse_pgn_moves(pgn)[0]
+
+
+class Scripted:
+    """Level everywhere, except after White has taken on e5. The best move is the line's, or else the first by name."""
+
+    def __init__(self):
+        self.line, board = {}, chess.Board()
+        for uci in ucis(f"{SHILLING} {TRAP}"):
+            self.line[board.epd()] = uci
+            board.push_uci(uci)
+        self.lost = set(list(self.line)[len(ucis(SHILLING)) + 1 :])  # from 4.Nxe5 on
+        self.down = False
+
+    def score(self, board: chess.Board) -> chess.engine.PovScore:
+        taken = board.piece_at(chess.E5) == chess.Piece(chess.KNIGHT, chess.WHITE)
+        lost = taken or board.epd() in self.lost
+        return chess.engine.PovScore(chess.engine.Cp(-500 if lost else 0), chess.WHITE)
+
+    def __call__(self, board, limit, multipv=None, game=None, **more):
+        if self.down:
+            raise EngineFailedError("Stockfish is asleep.")
+        infos = []
+        for move in board.legal_moves:
+            after, pv = board.copy(stack=False), [move]
+            after.push(move)
+            score = self.score(after)
+            while uci := self.line.get(after.epd()):
+                pv.append(chess.Move.from_uci(uci))
+                after.push(pv[-1])
+            infos.append({"score": score, "pv": pv, "depth": 20})
+        usual = self.line.get(board.epd())
+        infos.sort(key=lambda i: (-i["score"].pov(board.turn).score(), i["pv"][0].uci() != usual, i["pv"][0].uci()))
+        return infos[:multipv] if multipv else infos[0]
+
+
+@pytest.fixture
+def stockfish(built, monkeypatch):
+    fake = Scripted()
+    book = openings.Book([opening(*line) for line in BOOK])
+    monkeypatch.setattr(openings, "book", lambda: book)
+    monkeypatch.setattr(engine, "analyse", fake)
+    explain._searched.cache_clear()
+    return fake
+
+
+def start(name: str = "Caro-Kann Defense: Test Variation", how: str = "together", side: str | None = None) -> dict:
+    return walks.start(plan.of_opening(plan.find_opening(name), side), how, "s1")
+
+
+def played(walk: dict) -> list[str]:
+    """The moves this step plays on the board, as they are written."""
+    return [m["san"] for m in (walk["board"]["lead"] or walk["board"])["moves"]]
+
+
+def through(walk: dict) -> list[dict]:
+    """Every step from here to the end of the lesson."""
+    out = [walk]
+    while out[-1]["status"] != "done" and len(out) < 60:
+        out.append(walks.go(walk["id"], "next"))
+    return out
+
+
+# ---------- how a line is cut ----------
+
+
+def test_the_three_ways_of_taking_a_line():
+    part = {
+        "id": "moves",
+        "fen": chess.STARTING_FEN,
+        "moves": ucis("1. e4 c6 2. d4 d5 3. e5"),
+        "side": "white",
+        "asks": [4],
+    }
+    cut = {how: [(s.start, s.end, s.asks) for s in plan.steps(part, how)] for how in walks.HOW}
+    assert cut["watch"] == [(0, 1, False), (1, 3, False), (3, 5, False)]
+    assert cut["together"] == [(0, 1, False), (1, 3, False), (3, 4, True), (4, 5, False)]
+    assert cut["you_play"] == [(0, 0, True), (0, 2, True), (2, 4, True), (4, 5, False)]
+    assert [(s.start, s.end) for s in plan.steps(part, "together", quick=True)] == [(0, 4), (4, 5)]
+
+
+@pytest.mark.parametrize("how", walks.HOW)
+def test_the_steps_play_every_move_of_a_part_once_and_in_order(stockfish, how):
+    walk = start("Italian Game: Shilling Trick", how)
+    shown = {p["id"]: [] for p in walk["parts"]}
+    for at in through(walk):
+        shown[at["part"]] += played(at)
+    lesson = state.get_walk(walk["id"])["plan"]
+    for part in lesson["parts"]:
+        assert shown[part["id"]] == openings_sans(part["fen"], part["moves"])
+
+
+def openings_sans(fen: str, moves: list[str]) -> list[str]:
+    board = chess.Board(fen)
+    return [board.san_and_push(chess.Move.from_uci(uci)) for uci in moves]
+
+
+@pytest.mark.parametrize("how", walks.HOW)
+def test_every_step_follows_from_the_board_of_the_one_before(stockfish, how):
+    fen = None
+    for at in through(start("Italian Game: Shilling Trick", how)):
+        begins = (at["board"]["lead"] or at["board"])["fen"]
+        if at["step"] > 1:
+            assert begins == fen
+        board = chess.Board(begins)
+        for san in played(at):
+            board.push_san(san)
+        fen = board.fen()
+        assert at["board"]["fen"] == (fen if at["board"]["kind"] == "find_move" else begins)
+
+
+# ---------- what comes later ----------
+
+
+def test_an_opening_starts_at_once_and_the_rest_follows(stockfish):
+    walk = start("Italian Game: Shilling Trick")
+    assert [p["name"] for p in walk["parts"]] == ["The moves", "What comes next", "A trap"]
+    trap = walks.go(walk["id"], part="trap")
+    lesson = state.get_walk(walk["id"])["plan"]
+    assert plan.finished(lesson) and lesson["win"] == 50.0
+    found = next(p for p in lesson["parts"] if p["id"] == "trap")
+    board = chess.Board(found["fen"])
+    assert openings_sans(found["fen"], found["moves"])[found["slip"]] == "Nxe5"
+    for uci in found["moves"]:
+        board.push_uci(uci)
+    assert board.is_checkmate()
+    assert trap["side"] == "black" and trap["board"]["orientation"] == "black"
+    assert "4.Nxe5 looks natural, and it is a mistake. What does it allow?" in trap["says"]
+
+
+def test_without_stockfish_the_lesson_ends_with_the_moves(stockfish):
+    stockfish.down = True
+    steps = through(start())
+    assert [p["id"] for p in steps[-1]["parts"]] == ["moves"]
+    assert steps[-1]["status"] == "done"
+    assert steps[-1]["says"].endswith("That is the Test Variation.")
+
+
+def test_the_player_can_take_a_step_while_the_rest_is_worked_out(stockfish, monkeypatch):
+    waiting, real = threading.Event(), plan.finish
+
+    def slow(made):
+        waiting.wait(10)
+        return real(made)
+
+    monkeypatch.setattr(plan, "finish", slow)
+    walk = start()
+    assert walks.go(walk["id"], "next")["step"] == 2
+    waiting.set()
+    steps = through(walks.view(walk["id"]))
+    assert steps[0]["step"] == 2 and steps[-1]["status"] == "done"
+
+
+def test_the_word_on_an_opening_is_said_once(stockfish):
+    said = [s["says"] for s in through(start("Italian Game: Shilling Trick", "watch"))]
+    assert sum("Stockfish" in s for s in said) == 1
+
+
+@pytest.mark.parametrize(
+    ("win", "has"),
+    [(50.0, "nothing against it"), (35.0, "somebody who has not seen it"), (20.0, "still good fun"), (None, "")],
+)
+def test_the_verdict_is_honest_and_kind(win, has):
+    assert has in walks._verdict(win, walks.facts.Voice(chess.WHITE))
+
+
+# ---------- moving about ----------
+
+
+def test_next_back_again_and_start(stockfish):
+    walk = start()
+    first, second = walk["board"]["id"], walks.go(walk["id"], "next")
+    assert (second["step"], played(second)) == (2, ["c6", "d4"])
+    assert walks.go(walk["id"], "again")["board"]["id"] == second["board"]["id"]
+    assert walks.go(walk["id"], "back")["board"]["id"] == first
+    assert walks.go(walk["id"], "back")["board"]["id"] == first  # there is nothing before it
+    walks.go(walk["id"], "next")
+    assert walks.go(walk["id"], "start")["board"]["id"] == first
+
+
+def test_back_from_a_part_goes_to_the_end_of_the_one_before(stockfish):
+    walk = start("Italian Game: Shilling Trick")
+    walks.go(walk["id"], part="trap")
+    before = walks.go(walk["id"], "back")
+    assert (before["part"], before["step"]) == ("next", before["steps"])
+
+
+def test_a_pause_keeps_the_place(stockfish):
+    walk = start()
+    at = walks.go(walk["id"], "next")
+    paused = walks.go(walk["id"], "pause")
+    assert (paused["status"], paused["step"]) == ("paused", at["step"])
+    assert "carry on" in paused["says"]
+    for to in ("next", "again"):  # the step they stopped at comes first
+        after = walks.go(walk["id"], to)
+        assert (after["status"], after["says"]) == ("going", at["says"])
+        walks.go(walk["id"], "pause")
+
+
+def test_another_way_of_taking_it_keeps_the_place(stockfish):
+    walk = start(how="watch")
+    walks.go(walk["id"], "next")
+    mine = walks.go(walk["id"], how="you_play")
+    assert mine["how"] == "you_play" and mine["board"]["kind"] == "find_move"
+    assert openings_sans(chess.STARTING_FEN, ucis("1. e4 c6 2. d4 d5"))[-1] in played(mine)
+
+
+def test_what_cannot_be_done_is_said(stockfish):
+    walk = start()
+    with pytest.raises(walks.WalkError, match="no part x"):
+        walks.go(walk["id"], part="x")
+    with pytest.raises(walks.WalkError, match="to is one of"):
+        walks.go(walk["id"], "sideways")
+    with pytest.raises(walks.WalkError, match="asks for no move"):
+        walks.attempt(walk["id"], "e4")
+    with pytest.raises(walks.UnknownWalkError):
+        walks.view("walk_none")
+
+
+# ---------- the player's move ----------
+
+
+def at_the_question(**kwargs) -> dict:
+    walk = start(**kwargs)
+    while walk["board"]["kind"] != "find_move":
+        walk = walks.go(walk["id"], "next")
+    return walk
+
+
+def test_the_right_move_is_praised_once_and_then_on_the_board(stockfish):
+    walk = at_the_question()
+    assert walk["says"].endswith("The next move makes it the Test Variation. What is it?")
+    found = walks.attempt(walk["id"], "e5")
+    assert found["result"] == "right" and found["says"].startswith("Yes: 3.e5.")
+    after = walks.go(walk["id"], "next")
+    assert played(after) == []
+    assert "It was" not in after["says"]
+
+
+def test_going_on_without_finding_it_shows_the_move(stockfish):
+    walk = at_the_question()
+    after = walks.go(walk["id"], "next")
+    assert played(after) == ["e5"] and after["says"].startswith("It was 3.e5.")
+
+
+def test_a_move_as_good_is_not_called_wrong(stockfish):
+    walk = at_the_question()
+    found = walks.attempt(walk["id"], "Nc3")
+    assert found["result"] == "good"
+    assert found["says"].startswith("3.Nc3 is a good move too. This lesson goes another way.")
+
+
+def test_a_wrong_move_says_what_it_runs_into_and_not_the_answer(stockfish):
+    walk = walks.go(start("Italian Game", "you_play")["id"], "next")
+    stockfish.line[chess.Board(walk["board"]["fen"]).epd()] = "g1f3"
+    walks.attempt(walk["id"], "Nf3")
+    walk = walks.go(walk["id"], "next")
+    found = walks.attempt(walk["id"], "Nxe5")
+    assert found["result"] == "wrong" and found["tries"] == 1
+    assert found["says"].startswith("3.Nxe5 is not it.")
+    assert "Bc4" not in found["says"] and not found["highlights"]
+    again = walks.attempt(walk["id"], "Nxe5")
+    assert "The piece to move is your bishop" in again["says"] and again["highlights"] == ["f1"]
+
+
+def test_a_move_that_cannot_be_played_is_refused_and_not_counted(stockfish):
+    walk = at_the_question()
+    with pytest.raises(walks.WalkError, match="not a legal move"):
+        walks.attempt(walk["id"], "Ke5")
+    assert walks.attempt(walk["id"], "Nc3")["tries"] == 1
+
+
+def test_clues_come_a_little_at_a_time(stockfish):
+    walk = at_the_question()
+    first, second, third = (walks.help(walk["id"]) for _ in range(3))
+    assert all("e5" not in clue["says"] for clue in (first, second))
+    assert first["highlights"] == [] and second["highlights"] == ["e4"]
+    assert third["says"] == "It goes to e5."
+    shown = walks.help(walk["id"], show=True)
+    assert shown["result"] == "shown" and shown["line"][0]["san"] == "e5"
+    assert "It was" not in walks.go(walk["id"], "next")["says"]
+
+
+# ---------- for whom ----------
+
+
+def test_a_player_who_has_never_played_gets_the_clue_with_the_question(stockfish):
+    level.say("new")
+    walk = at_the_question()
+    assert "What is it?" in walk["says"] and not walk["says"].endswith("What is it?")
+
+
+def test_a_strong_player_starts_at_the_move_that_matters(stockfish):
+    level.say("master")
+    walk = start()
+    assert walk["board"]["kind"] == "find_move" and played(walk) == ["e4", "c6", "d4", "d5"]
+    assert walk["says"].startswith("1.e4 c6 2.d4 d5.")
+
+
+# ---------- notes and lines ----------
+
+
+def test_a_note_with_positions_can_be_walked_through(stockfish):
+    walk = walks.start(plan.of_note(knowledge.notes()["endgames/lucena"]), "together", "s1")
+    assert walk["note"] == "endgames/lucena" and walk["opening"] is None
+    last = through(walk)[-1]
+    play = last["choices"]["options"][-1]
+    assert play["label"] == "Let me play it out"
+    assert play["do"]["args"]["goal"] == "win"
+
+
+def test_a_famous_game_says_who_played_and_who_won(stockfish):
+    steps = through(walks.start(plan.of_note(knowledge.notes()["games/opera-game"]), "watch", "s1"))
+    assert steps[0]["says"].startswith("Paul Morphy against")
+    assert steps[-1]["says"].endswith("That is the whole game. White won.")
+    assert sum("still in the middle, so White opens lines" in s["says"] for s in steps) == 1
+
+
+def test_every_note_with_a_board_makes_a_lesson_with_legal_moves(stockfish):
+    taught = 0
+    for note in knowledge.notes().values():
+        if note.opening or not note.boards:
+            continue
+        for part in plan.of_note(note)["parts"]:
+            assert openings_sans(part["fen"], part["moves"]) is not None
+        taught += 1
+    assert taught > 50
+
+
+def test_any_legal_line_can_be_a_lesson(stockfish):
+    made = plan.of_line(chess.STARTING_FEN, ucis("1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#"), "The Scholar's Mate")
+    steps = through(walks.start(made, "together", "s1"))
+    assert steps[0]["title"] == "The Scholar's Mate" and steps[-1]["status"] == "done"
+    assert any("Checkmate" in s["says"] for s in steps)
+
+
+# ---------- choices, and what the coach is told ----------
+
+
+def test_the_end_of_a_part_offers_what_comes_next(stockfish):
+    steps = through(start("Italian Game: Shilling Trick"))
+    assert all(s["choices"] is None for s in steps if s["step"] < s["steps"])
+    ends = [s for s in steps if s["step"] == s["steps"]]
+    labels = [[o["label"] for o in s["choices"]["options"]] for s in ends]
+    assert labels[0] == ["Show me what comes next", "Let me play the moves", "Give me puzzles on it",
+                         "Play it against Stockfish"]  # fmt: skip
+    assert labels[1][0] == "Show me a trap"
+    assert all(len(label) <= 40 for one in labels for label in one)
+
+
+def test_the_coach_is_told_where_the_player_is_and_what_not_to_say(stockfish):
+    walk = at_the_question()
+    said = "\n".join(walks.described(walk["id"]))
+    assert "THE ANSWER, not to be said unless they ask for it: 3.e5." in said
+    assert "The whole line of this part: 1.e4 c6 2.d4 d5 3.e5." in said
+    walks.attempt(walk["id"], "e5")
+    assert "THE ANSWER" not in "\n".join(walks.described(walk["id"]))
+    assert walks.described("walk_none") == []
+
+
+def test_the_board_tells_the_coach_about_the_lesson(stockfish):
+    walk = walks.go(start()["id"], "next")
+    shown = {
+        "mode": "free", "start_fen": walk["board"]["fen"], "fen": walk["board"]["fen"], "orientation": "white", "moves": [],
+        "event_id": walk["board"]["id"], "walk": {"id": walk["id"]},
+    }  # fmt: skip
+    parsed = practice.parse_state(shown)
+    assert practice.on_a_step(parsed)
+    said = practice.describe(parsed, "s1")
+    assert 'A lesson on the board is open: "The Test Variation"' in said
+    elsewhere = practice.parse_state(shown | {"event_id": None})
+    assert not practice.on_a_step(elsewhere)
+
+
+def test_the_list_has_the_last_one_used_first(stockfish, monkeypatch):
+    clock = itertools.count(1)
+    monkeypatch.setattr(state, "now_iso", lambda: f"2026-11-02T10:00:{next(clock):02}Z")
+    one, two = start(), start("Italian Game")
+    walks.go(one["id"], "next")
+    listed = walks.summaries()
+    assert [w["id"] for w in listed] == [one["id"], two["id"]]
+    assert "says" not in listed[0] and "board" not in listed[0]
