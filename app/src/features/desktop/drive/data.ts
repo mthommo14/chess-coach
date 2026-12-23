@@ -40,7 +40,8 @@ export function useMorePuzzles(board: Board) {
   const wants = wantsMore(board);
   return useResource(wants && moreKey(wants), async () => {
     await settleAttempts();
-    return api.morePuzzles(wants!.set, wants!.have);
+    // Read with `?.`: the compiler reads what a function given to a hook uses ahead of time, also while there is nothing wanted.
+    return api.morePuzzles(wants?.set ?? '', wants?.have ?? 0);
   });
 }
 export const moreKey = ({ set, have }: { readonly set: string; readonly have: number }) => `more:${set} ${have}`;
