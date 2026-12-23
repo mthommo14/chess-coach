@@ -1176,6 +1176,8 @@ export interface BrilliantLine extends Move {
   readonly comment: string;
   readonly line: readonly ToldMove[];
 }
+    /** What a set of the missed ones has now: those that are puzzles and not solved yet. */
+    readonly to_solve: { readonly count: number; readonly first: PuzzleStart | null };
 
 export interface BrilliantWhy extends Move {
   readonly fen: string;

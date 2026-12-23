@@ -303,7 +303,8 @@ def test_the_section_shows_kinds_levels_and_the_move_of_the_day(client):
     levels = {one["level"]: one for one in out["levels"]}
     assert [levels[name]["count"] for name in level.STEPS] == [1, 1, 5, 1, 1]
     assert out["level"] == "club" and out["today"]["set_id"] is None is out["today"]["result"]
-    assert out["mine"] == {"found": {"count": 0, "moves": []}, "missed": {"count": 0, "moves": []}}
+    assert out["mine"] == {"found": {"count": 0, "moves": []}, "missed": {"count": 0, "moves": []},
+                           "to_solve": {"count": 0, "first": None}}  # fmt: skip
 
     first = client.post("/api/brilliant/today").json()
     assert first == client.post("/api/brilliant/today").json() and first["count"] == 1
@@ -353,6 +354,12 @@ def test_the_players_own_missed_brilliant_moves_come_first_when_asked_for(played
     [puzzle] = training.pick(training.Wish(3, brilliant="any", source="mine"))
     assert puzzle["brilliant"]["kind"] == "queen"
     assert brilliant_games.newest(False, 1)[0]["puzzle_id"] == puzzle["id"]
+    page = brilliant_section.section()["mine"]["to_solve"]
+    assert page == {"count": 1, "first": training.start_of(puzzle)}
+    made = training.build(brilliant="any", source="mine", first=puzzle["id"])
+    assert made["count"] == page["count"]  # the number on the page is the number in the set that opens
+    state.record_attempt(puzzle["id"], "solved", True, 0, 0, 1, made["id"])
+    assert brilliant_section.section()["mine"]["to_solve"] == {"count": 0, "first": None}
 
 
 # ---------- why it works ----------

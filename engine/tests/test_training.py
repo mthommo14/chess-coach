@@ -30,6 +30,7 @@ def test_a_set_mixes_own_and_library_puzzles_and_stores_it(ready):
     "mine, others, rated, words",
     [
         (1, 0, [], "It is from your own games."),
+        (2, 0, [], "Both are from your own games."),
         (4, 0, [], "All 4 are from your own games."),
         (0, 1, [1500], "It is from a real game on Lichess, rated 1500."),
         (0, 10, [1100, 1400], "All 10 are from real games on Lichess, rated 1100 to 1400."),

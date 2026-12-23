@@ -1,6 +1,6 @@
-import type { BrilliantMove, BrilliantPage, PuzzleSetSummary, PuzzleStart, PuzzleStarts } from '@/api/types';
+import type { BrilliantPage, PuzzleSetSummary, PuzzleStart, PuzzleStarts } from '@/api/types';
 
-import { ideasOf, kindsOf, leadOf, levelBelow, missedStart, setsToShow, setWords } from './words';
+import { ideasOf, kindsOf, leadOf, levelBelow, missedWords, setsToShow, setWords } from './words';
 
 const START: PuzzleStart = { puzzle_id: 'lichess:a', fen: '8/8/8/8/8/8/8/K6k w - - 0 1', orientation: 'white', rating: 1650, last_move: 'h2h1' };
 const today = (change: object = {}): Pick<BrilliantPage, 'today'> => ({ today: { ...START, date: '2026-12-24', set_id: null, result: null, ...change } });
@@ -33,13 +33,15 @@ test('only what has a puzzle to begin with is offered', () => {
   const kinds = [{ kind: 'underpromotion', title: 'Underpromotion', meaning: '', count: 3 }, { kind: 'quiet', title: 'Quiet sacrifice', meaning: '', count: 3 }, { kind: 'queen', title: 'Queen sacrifice', meaning: '', count: 3 }] as BrilliantPage['kinds'];
   expect(kindsOf({ kinds }, starts).map(({ title }) => title)).toEqual(['Queen sacrifice', 'Underpromotion']);
   const rates = [{ theme: 'fork', title: 'Fork', tried: 10, first_try: 7 }] as never;
-  expect(ideasOf(starts, rates).map(({ title, end }) => [title, end])).toEqual([['Forks', '7 of 10'], ['Pins', null]]);
+  expect(ideasOf(starts, rates).map(({ title, end }) => [title, end])).toEqual([['Forks', '7 of 10 right'], ['Pins', null]]);
 });
 
-test('a missed move is a puzzle only when one was made of it, and is seen from the player’s side', () => {
-  const move = { puzzle_id: 'mine:1:7:missed_chance', fen: START.fen, game: { my_color: 'black' }, lead_in: { uci: 'h2h1' }, uci: 'a1a2' } as unknown as BrilliantMove;
-  expect(missedStart(move)).toEqual({ puzzle_id: 'mine:1:7:missed_chance', fen: START.fen, orientation: 'black', last_move: 'h2h1' });
-  expect(missedStart({ ...move, puzzle_id: null })).toBeNull();
+test('of the missed moves the page counts what the set has, and not every one that was missed', () => {
+  const missed = { count: 5, moves: [{ puzzle_id: null, game: { opponent: 'example_player' } }, { puzzle_id: 'mine:1:7:missed_chance', game: { opponent: 'example_friend' } }] } as unknown as BrilliantPage['mine']['missed'];
+  const words = (count: number, puzzle_id: string) => missedWords({ missed, to_solve: { count, first: { ...START, puzzle_id } } });
+  expect(words(2, 'mine:1:7:missed_chance')).toEqual({ title: '2 you could have played', detail: 'The first one is from your game against example_friend' });
+  expect(words(1, 'mine:1:7:missed_chance').detail).toBe('It is from your game against example_friend');
+  expect(words(1, 'mine:9:7:missed_chance').detail).toBe('Moves you missed, to find now');
 });
 
 describe('a set', () => {

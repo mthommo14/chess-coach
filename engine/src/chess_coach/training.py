@@ -5,14 +5,16 @@ own positions with that mistake, then library puzzles on the themes that train i
 from easier to harder, and does not ask for the same idea twice in a row when it can help it.
 """
 
+import contextlib
 import re
 import secrets
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import brilliant, brilliant_games, comeback, config, library, queries, state, validate
+from chess_coach import brilliant, brilliant_games, comeback, config, db, library, queries, state, validate
 from chess_coach.classify import DRILLS, PATTERNS
 from chess_coach.words import MOTIFS, numbered
 
@@ -33,6 +35,18 @@ SITUATIONS = {"opening", "middlegame", "endgame", "defensiveMove", "quietMove", 
 
 class TrainingError(ValueError):
     """A request that cannot be met, in words the player or the coach can read."""
+
+
+@contextlib.contextmanager
+def files_open() -> Iterator[None]:
+    """Closing the last connection to a file takes DuckDB up to a second, and choosing puzzles asks its files again and
+    again. While these are open, the others open and close at once."""
+    with contextlib.ExitStack() as files:
+        with contextlib.suppress(db.DatabaseMissingError):
+            files.enter_context(db.connect())
+        files.enter_context(library.brilliant_moves())
+        files.enter_context(queries.library())
+        yield
 
 
 def rating_band(harder: int = 0) -> tuple[int, int]:
@@ -292,6 +306,7 @@ def theme_name(theme: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+@files_open()
 def build(count: int = 10, *, title: str | None = None, session_id: str | None = None, **wish) -> dict:
     """Pick and store a set, with the fields of `Wish`. Returns its summary with how many puzzles came from where."""
     asked = Wish(count, **wish)
@@ -317,15 +332,19 @@ def _untouched(name: str, puzzles: list[dict]) -> dict | None:
     )  # fmt: skip
 
 
+def _every(count: int) -> str:
+    return "Both" if count == 2 else f"All {count}"
+
+
 def _where_from(mine: int, others: int, rated: list[int]) -> str:
     """'3 are from your own games. The other 7 are from Lichess, rated 1119 to 1401.'"""
     between = f", rated {min(rated)} to {max(rated)}" if len(rated) > 1 else f", rated {rated[0]}" if rated else ""
     if not others:
-        return "It is from your own games." if mine == 1 else f"All {mine} are from your own games."
+        return "It is from your own games." if mine == 1 else f"{_every(mine)} are from your own games."
     if not mine and others == 1:
         return f"It is from a real game on Lichess{between}."
     if not mine:
-        return f"All {others} are from real games on Lichess{between}."
+        return f"{_every(others)} are from real games on Lichess{between}."
     own = f"{'One is' if mine == 1 else f'{mine} are'} from your own games."
     return f"{own} The other {'one is' if others == 1 else f'{others} are'} from Lichess{between}."
 
@@ -355,6 +374,16 @@ def coming_back() -> dict:
     due = _puzzles(comeback.due(back))
     return {"due": len(due), "first": start_of(due[0]) if due else None,
             "next_at": queries.iso(comeback.next_after(back)), "after_days": comeback.WAITS[0].days}  # fmt: skip
+
+
+def own_brilliant() -> dict:
+    """The brilliant moves the player missed that are puzzles still to be solved: how many a set of them has now, and
+    the one it begins with."""
+    try:
+        puzzles = pick(Wish(brilliant="any", source="mine"))
+    except TrainingError:
+        return {"count": 0, "first": None}
+    return {"count": len(puzzles), "first": start_of(puzzles[0])}
 
 
 def find_set(title: str | None) -> dict | None:

@@ -14,6 +14,7 @@ THEMES = ("fork", "pin", "skewer", "discoveredAttack", "hangingPiece", "trappedP
 SPARE = 40  # drawn for each, so that there are others once the first ones were tried
 
 
+@training.files_open()
 def starts(level: str | None = None) -> dict:
     """At `level`, one of `training.LEVELS`, or at the player's own."""
     day = datetime.now(config.time_zone()).strftime("%Y-%m-%d")

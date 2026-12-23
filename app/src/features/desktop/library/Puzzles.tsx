@@ -19,7 +19,7 @@ import { useSetMaker } from './practise';
 import { Found } from './puzzles/Found';
 import { NewSet } from './puzzles/NewSet';
 import { againReady, ideaReady, kindReady, missedReady, readySight, setSight, todayReady, USUAL, type Ready } from './puzzles/sights';
-import { ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, setsToShow, setWords } from './puzzles/words';
+import { ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, setsToShow, setWords } from './puzzles/words';
 import { useSight, useThreadColors, type Sight } from './sight';
 
 /** `at` is nothing, "new" for making a set, or "found" for the brilliant moves the player has played. */
@@ -50,7 +50,8 @@ function Choices({ page, starts, again }: { readonly page: BrilliantPage; readon
   const maker = useSetMaker();
   const played = useGames().data?.total !== 0;
   const words = leadOf(page, again);
-  const missed = missedReady(mine.missed.moves);
+  const { count: toSolve, first: miss } = mine.to_solve;
+  const missed = miss && missedReady(miss, toSolve);
   const due = again.first ? againReady(again.first, again.due) : null;
   const ideas = ideasOf(starts, rates).map((idea) => ({ ...idea, ready: ideaReady(idea, idea.theme) }));
   const missing = today === null && ideas.length === 0;
@@ -98,7 +99,7 @@ function Choices({ page, starts, again }: { readonly page: BrilliantPage; readon
             label="In your own games"
             rows={[
               ...(missed
-                ? [{ id: 'missed', fen: missed.start.fen, flip: missed.start.orientation === 'black', title: `${mine.missed.count.toLocaleString('en')} you could have played`, detail: `The newest is from your game against ${missed.move.game.opponent}`, current: shown === 'missed', onClick: () => begin(missed) }]
+                ? [{ id: 'missed', fen: miss.fen, flip: miss.orientation === 'black', ...missedWords(mine), current: shown === 'missed', onClick: () => begin(missed) }]
                 : []),
               ...(mine.found.moves[0]
                 ? [{ id: 'found', fen: mine.found.moves[0].fen, flip: mine.found.moves[0].game.my_color === 'black', title: `${mine.found.count.toLocaleString('en')} you did play`, detail: 'Look at them again', onClick: () => visit('puzzles', 'found') }]

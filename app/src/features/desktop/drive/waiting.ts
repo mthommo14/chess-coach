@@ -5,6 +5,7 @@ import { invalidate, provide } from '../resource';
 import { waitingBegun, waitingFailed, waitingOf } from '../store/waiting';
 import { workspace } from '../store/workspace';
 import { showToast } from '../toast';
+import { todayBegun } from './today';
 import { messageOf } from './walks';
 
 /** The boards whose sets are being made. */
@@ -19,6 +20,7 @@ export async function beginWaiting(id: string) {
     const made = await (waits.makes ? api.makeTrainingSet(waits.makes) : api.startBrilliantToday());
     const set = await api.puzzleSet(made.id);
     provide(`set:${set.id}`, set);
+    if (!waits.makes) todayBegun(set.id);
     for (const kind of ['sets', 'brilliant']) invalidate(kind);
     workspace.change((now) => waitingBegun(now, set, Date.now()), id);
   } catch (error) {

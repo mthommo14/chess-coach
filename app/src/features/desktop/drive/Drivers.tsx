@@ -19,6 +19,7 @@ import { stepOf } from '../engine/steps';
 import { resumeJobs } from '../jobs';
 import { openingLine } from '../lessonModel';
 import { invalidate, reload } from '../resource';
+import { todayTried } from './today';
 import { goingOf, goOnOne } from '../store/going';
 import { pauseShow, scoreStep } from '../store/layers';
 import { hold } from '../store/line';
@@ -217,6 +218,7 @@ function usePuzzle(board: Board) {
   const attempt = session?.pendingAttempt ?? null;
   useEffect(() => {
     if (!attempt) return;
+    todayTried(attempt);
     void submitAttempt(attempt).then(() => {
       for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
     });

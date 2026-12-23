@@ -10,7 +10,7 @@ import { gameBoard, gameLoaded, setBoard, setLoaded } from '../../store/subjects
 import { waitingBoard, type Start } from '../../store/waiting';
 import { newId } from '../../store/workspace';
 import type { Sight } from '../sight';
-import { missedStart, type Idea } from './words';
+import type { Idea } from './words';
 
 /** How many puzzles a set has when nothing else is said. */
 export const USUAL = 10;
@@ -35,14 +35,8 @@ export const kindReady = ({ id, title, start }: Idea, kind: BrilliantMove['brill
 
 export const ideaReady = ({ id, title, start }: Idea, theme: string): Ready => ready(id, title, start, { count: USUAL, theme, first: start.puzzle_id });
 
-/** The newest brilliant move the player missed that is a puzzle. */
-export function missedReady(moves: readonly BrilliantMove[]): (Ready & { readonly start: Start; readonly move: BrilliantMove }) | null {
-  for (const move of moves) {
-    const start = missedStart(move);
-    if (start) return { ...ready('missed', 'From your own games', start, { count: USUAL, brilliant: 'any', source: 'mine', first: start.puzzle_id }), start, move };
-  }
-  return null;
-}
+/** The brilliant moves the player missed, `count` of them. */
+export const missedReady = (first: Start, count: number): Ready => ready('missed', 'From your own games', first, { count, brilliant: 'any', source: 'mine', first: first.puzzle_id });
 
 async function read<T>(key: string, load: () => Promise<T>): Promise<T> {
   const known = peek<T>(key);

@@ -1,9 +1,8 @@
 // What the page of puzzles says and offers, from what the server knows of this player. Pure. Nothing here may tell the
 // answer of a puzzle that is still to be solved: a missed move is named by its game, never by the move.
-import type { BrilliantKind, BrilliantMove, BrilliantPage, LevelName, ProgressReport, PuzzleSetSummary, PuzzleStart, PuzzleStarts, TrainingOptions } from '@/api/types';
+import type { BrilliantKind, BrilliantPage, LevelName, ProgressReport, PuzzleSetSummary, PuzzleStart, PuzzleStarts, TrainingOptions } from '@/api/types';
 
 import { colorName } from '../../store/model';
-import type { Start } from '../../store/waiting';
 import { THEMES } from '../../themes';
 
 export const LEVELS: readonly { readonly level: LevelName; readonly title: string }[] = [
@@ -64,12 +63,15 @@ export const ideasOf = (starts: PuzzleStarts, rates: ProgressReport['puzzles']['
   THEMES.flatMap(({ theme, title, about }) => {
     const start = starts.themes[theme];
     const rate = rates.find((one) => one.theme === theme);
-    return start ? [{ id: `theme:${theme}`, theme, title, about, start, end: rate && rate.tried > 0 ? `${rate.first_try} of ${rate.tried}` : null }] : [];
+    return start ? [{ id: `theme:${theme}`, theme, title, about, start, end: rate && rate.tried > 0 ? `${rate.first_try} of ${rate.tried} right` : null }] : [];
   });
 
-/** A brilliant move the player missed, as a puzzle. Null when no puzzle was made of it. */
-export const missedStart = ({ puzzle_id, fen, game, lead_in }: BrilliantMove): Start | null =>
-  puzzle_id === null ? null : { puzzle_id, fen, orientation: game.my_color, last_move: lead_in?.uci ?? null };
+/** The brilliant moves the player missed: as many as the set that opens has. */
+export function missedWords({ missed, to_solve: { count, first } }: Pick<BrilliantPage['mine'], 'missed' | 'to_solve'>): { readonly title: string; readonly detail: string } {
+  const from = missed.moves.find(({ puzzle_id }) => puzzle_id === first?.puzzle_id)?.game.opponent;
+  const which = count === 1 ? 'It' : 'The first one';
+  return { title: `${count} you could have played`, detail: from ? `${which} is from your game against ${from}` : 'Moves you missed, to find now' };
+}
 
 // ---------- the player's sets ----------
 

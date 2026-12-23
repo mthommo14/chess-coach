@@ -1908,7 +1908,8 @@ What the Brilliant section shows.
   "solved_first_try": 12,
   "mine": {
     "found": { "count": 14, "moves": [BrilliantMove] },
-    "missed": { "count": 61, "moves": [BrilliantMove] }
+    "missed": { "count": 61, "moves": [BrilliantMove] },
+    "to_solve": { "count": 10, "first": Start }
   }
 }
 ```
@@ -1932,6 +1933,8 @@ Without the puzzle library the answer is `503` with `unavailable`.
 ### POST /api/brilliant/why
 
 Whether a move is brilliant, why it works, and what happens when the piece is taken and when it is not.
+  `to_solve` is what a set with `{ "brilliant": "any", "source": "mine", "count": 10 }` would have now: how many puzzles, and the one it begins with, or 0 and `null`.
+  Not every missed move is a puzzle, and those that were solved are not asked again, so it is often less than `missed.count`.
 Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5", "move": "Nxe5", "lead_in": "g7g6", "fen_before_lead_in": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 3 4" }`, with `move` in UCI or SAN.
 `lead_in` (UCI) and `fen_before_lead_in` are optional and go together: send them when a `Puzzle` or a `BrilliantMove` has them, because taking back is not the same as taking.
 

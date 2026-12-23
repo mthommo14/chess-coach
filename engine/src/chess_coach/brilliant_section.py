@@ -1,10 +1,8 @@
 """The Brilliant section: the kinds and levels to train, the move of the day, and the player's own brilliant moves."""
 
-import contextlib
-from collections.abc import Iterator
 from datetime import datetime
 
-from chess_coach import brilliant, brilliant_games, config, db, library, queries, state, training
+from chess_coach import brilliant, brilliant_games, config, library, queries, state, training
 
 RULE = [
     "It gives something up on purpose.",
@@ -18,19 +16,7 @@ class NoLibraryError(RuntimeError):
     """There is no puzzle library to take a brilliant move from."""
 
 
-@contextlib.contextmanager
-def _files_open() -> Iterator[None]:
-    """Closing the last connection to a file takes DuckDB up to half a second, and the section asks its files ten times.
-    While these are open, the others open and close at once."""
-    with contextlib.ExitStack() as files:
-        with contextlib.suppress(db.DatabaseMissingError):
-            files.enter_context(db.connect())
-        files.enter_context(library.brilliant_moves())
-        files.enter_context(queries.library())
-        yield
-
-
-@_files_open()
+@training.files_open()
 def section() -> dict:
     counted = library.count_brilliant()
     kinds = {kind: sum(n for k, _, n in counted if k == kind) for kind in brilliant.KINDS}
@@ -51,7 +37,7 @@ def section() -> dict:
         "mine": {
             name: {"count": brilliant_games.count(found), "moves": brilliant_games.newest(found, SHOWN)}
             for name, found in (("found", True), ("missed", False))
-        },
+        } | {"to_solve": training.own_brilliant()},
     }  # fmt: skip
 
 
