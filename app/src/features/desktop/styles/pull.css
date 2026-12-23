@@ -52,6 +52,19 @@
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  /* The end fades while there is more behind it. Two answers can fill the row to the pixel, and nothing told of a third. */
+  mask-image: linear-gradient(to left, transparent, #000 var(--more, 0px));
+  animation: more-behind linear both;
+  animation-timeline: scroll(self inline);
+}
+@keyframes more-behind {
+  0%,
+  95% {
+    --more: 48px;
+  }
+  100% {
+    --more: 0px;
+  }
 }
 .pull ~ .foot .ask {
   display: flex;
@@ -118,6 +131,7 @@
   display: grid;
   margin-right: 0;
   padding-right: 0;
+  mask-image: none;
 }
 .sheet[data-up] > .foot :is(.opt, .opt:only-child) {
   width: 100%;
