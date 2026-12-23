@@ -996,24 +996,33 @@ Returns `200 { "ok": true }`.
 - An unknown `lesson_id` gets `404` with `not_found`, and a `line_id` that is not in the lesson gets `400` with `bad_request`.
 - The app queues results it could not post and sends them later, dropping one the backend refused with `404` or `400`, as for attempts.
 
-### GET /api/ai-games
+### AI games
 
-Games two models played against each other, from `ai-games/` in the repository.
-Returns `{ "games": [AiGame, ...] }`, newest first, each without `moves` and `pgn` and with `plies`.
+Two sides play a whole game while the player watches: Claude models on this machine's Claude login, Stockfish at one of its steps, or the player.
+The models get no engine and no tools, only the position, the moves so far and the legal moves.
+A game is about no player, so `X-Chess-Player` changes nothing here.
+Finished games also come from `ai-games/` in the repository, and those are read the same way.
 
-### GET /api/ai-games/{id}
-
-Returns one `AiGame`, or `404`.
+An `AiGame`:
 
 ```json
 {
   "id": "2026-12-22-opus-5-5-vs-opus-5-6",
-  "white": { "model": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 95.6, "labels": { "Best": 29, "Blunder": 1 } },
-  "black": { "model": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 97.3, "labels": { "Best": 37, "Mistake": 1 } },
+  "status": "done",
+  "white": { "id": "claude-opus-5-5", "name": "Opus 5.5", "accuracy": 95.6, "labels": { "Best": 29, "Blunder": 1 }, "refused": 0 },
+  "black": { "id": "claude-opus-5-6", "name": "Opus 5.6", "accuracy": 97.3, "labels": { "Best": 37, "Mistake": 1 }, "refused": 0 },
   "effort": "medium",
+  "max_moves": 120,
+  "max_minutes": 60,
+  "minutes": 11.0,
   "started_at": "2026-12-22T14:16:44Z",
+  "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "from": null,
+  "thinking": null,
+  "pause": null,
   "result": "0-1",
   "ended_by": "checkmate",
+  "reviewed": 120,
   "turning_ply": 67,
   "analysis": { "engine": "stockfish@19.0.1 lite-single", "depth": 18 },
   "moves": [
@@ -1024,9 +1033,101 @@ Returns one `AiGame`, or `404`.
 }
 ```
 
-- `said` is the model's own reason, written before Stockfish saw the move, so it can be wrong; `label`, `eval_cp` (White's view), `best` and `comment` are Stockfish's.
-- `refused` holds the illegal moves the model tried first.
-- `turning_ply` is the loser's costliest move, and `null` in a draw.
+- `status` is one of:
+  - `playing`: a side is thinking, and `thinking` is `{ "color": "white", "since": "2026-12-22T14:16:44Z" }`.
+  - `your_move`: the game waits for the player, who has the side to move.
+  - `paused`: nothing runs.
+    `pause` is `{ "why": "asked", "message": "..." }`, where `why` is `asked` (somebody paused it), `restarted` (ChessBrain was closed in the middle) or `trouble` (a side did not answer, such as when the Claude plan has reached its limit), and `message` is safe to show.
+  - `reviewing`: the game is over and Stockfish is looking at the moves; `reviewed` counts the ones it has done.
+  - `done`: every move has its label.
+- A side's `id` is one from `GET /api/ai-players`, and its `name` is what to show.
+  `accuracy` is `null` and `labels` is empty until the game is `done`, and `refused` counts the illegal moves it tried.
+- `said` is the side's own reason in one sentence, written before Stockfish saw the move, so it can be wrong.
+  It is empty for Stockfish and for the player.
+- `label`, `eval_cp` (White's view), `best` and `comment` are Stockfish's and are there only when the game is `done`.
+  Until then the app can let the browser's Stockfish look at the position on screen; the models never see that.
+- `refused` on a move holds the illegal moves the side tried first.
+  A side that names no legal move three times in one turn loses, with `ended_by` `no legal move given`.
+- `seconds` is how long the side thought, and `null` for the player.
+  `minutes` is all of it together.
+- `max_moves` (for each side, counted from where this game began) and `max_minutes` (of thinking, both sides together) end the game with `result` `*`, and Stockfish reviews what was played.
+- `result` is `1-0`, `0-1`, `1/2-1/2` or `*`, and `null` until the game is over.
+  `ended_by` says how in a few words.
+- `start_fen` is where the moves start.
+  `from` is `{ "id": "...", "ply": 37 }` for a game that goes on from another one, whose first 37 moves it then has as its own.
+- `turning_ply` is the loser's costliest move, and `null` without a loser or a review.
+
+Every move is kept as it is made, so a restart of the server loses at most the move that was being thought about.
+The game then waits as `paused` until somebody resumes it, because it uses the Claude plan.
+
+### GET /api/ai-players
+
+What a game can be started with.
+
+```json
+{
+  "can_start": true,
+  "why_not": null,
+  "players": [
+    { "id": "claude-opus-5-6", "name": "Opus 5.6", "kind": "claude" },
+    { "id": "stockfish-3", "name": "Stockfish, step 3", "kind": "stockfish" },
+    { "id": "you", "name": "You", "kind": "you" }
+  ],
+  "efforts": ["low", "medium", "high"],
+  "defaults": { "white": "claude-opus-5-5", "black": "claude-opus-5-6", "effort": "medium", "max_moves": 120, "max_minutes": 60 }
+}
+```
+
+- `can_start` is `false` on the hosted copy, always, and wherever `CHESS_COACH_AI_GAMES=0` is set; `why_not` is then a sentence to show.
+  Every `POST` below answers `503` with `unavailable` there, and games can still be read.
+
+### GET /api/ai-games
+
+Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn` and with `plies`.
+`running` is the id of the one that is `playing`, or `null`.
+
+### POST /api/ai-games
+
+Starts a game and returns it.
+
+```json
+{ "white": "claude-opus-5-5", "black": "claude-opus-5-6", "effort": "medium", "max_moves": 120, "max_minutes": 60 }
+```
+
+- `effort`, `max_moves` (1 to 200) and `max_minutes` (1 to 180) are optional.
+- `fen` starts from that position.
+- `from` with `{ "id": "...", "ply": 37 }` goes on from the position after that many moves of another AI game, in any status.
+  To take over a side, name `you` for it and keep the other side as it was, or give the other side to somebody else.
+  The first game stays as it is.
+- One game plays at a time: `409` with `conflict` while another is `playing`.
+- `400` with `bad_request` for a side that is not in `GET /api/ai-players`, for `you` on both sides, for a position that is not legal or where the game is over, and for `fen` together with `from`.
+
+### GET /api/ai-games/{id}
+
+Returns the `AiGame`, or `404`.
+While it is `playing` or `reviewing`, ask again every second or two.
+
+### POST /api/ai-games/{id}/pause
+
+Stops the side that is thinking; what it had not finished is dropped.
+Returns the `AiGame`, as it is when there was nothing to pause.
+
+### POST /api/ai-games/{id}/resume
+
+Goes on with a `paused` game and returns it.
+`409` with `conflict` while another game is `playing`, and `400` when the game is not `paused`.
+
+### POST /api/ai-games/{id}/stop
+
+Ends a game that is not over, with `result` `*` and `ended_by` `stopped`, and has Stockfish review it.
+Returns the `AiGame`.
+
+### POST /api/ai-games/{id}/moves
+
+The player's move, in a game where they have a side: `{ "move": "e2e4", "seen": 12 }`, in UCI or SAN.
+`seen` works as it does for a practice game, with `409` and `moved_on`.
+Returns the `AiGame` with the other side thinking.
+`400` when it is not the player's turn or the move is not legal, and `409` with `conflict` while another game is `playing`.
 
 ### GET /api/games
 
