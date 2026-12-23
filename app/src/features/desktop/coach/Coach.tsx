@@ -145,7 +145,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   const waits = useWaits(about);
   // What is being typed takes nothing away.
   if (isUntouched({ ...thread, name: null, draft: '' })) return <div className="scroll" tabIndex={-1}><Start color={color} /></div>;
-  if (words === 'failed') return <Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed>;
+  if (words === 'failed') return <div className="scroll"><div className="talk"><Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed></div></div>;
   if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <div className="scroll"><div className="talk"><Skeleton label="Reading the talk" lines={4} /></div></div>;
   const hands: Hands = {
     show: (spot) => put(thread, about, spot),

@@ -2,6 +2,7 @@
 // for somebody who is at its end, and never past the first line of what is being read.
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
+import { useServer } from '@/api/server';
 import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, ChatState, TurnError, UserItem } from '@/features/chat/chatReducer';
 
@@ -336,11 +337,12 @@ function Thing({ made, hands }: { readonly made: Made; readonly hands: Hands }) 
 
 /** An answer that did not come. There is no red box: it is said like everything else, with a way on. */
 function Trouble({ error, onAgain }: { readonly error: TurnError; readonly onAgain: () => void }) {
+  const { away } = useServer();
   return (
     <li className="say">
       <Sign />
       <div>
-        <p role="alert">{troubleText(error)}</p>
+        <p role="alert">{troubleText(error, away)}</p>
         {error.retryOf ? <Btn look="quiet" onClick={onAgain}>Try again</Btn> : null}
       </div>
     </li>

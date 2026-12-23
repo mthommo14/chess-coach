@@ -22,15 +22,17 @@ export function serverText(
   return line(hosted ? 'The coach cannot answer just now. Everything else works.' : 'The coach is not signed in on this computer. Open a terminal, run claude and sign in. Everything else works.');
 }
 
-export function troubleText({ kind, message }: TurnError, hosted = isHosted(), online = navigator.onLine): string {
+/** `away` is whether the server is still away: the question can stand there since long before. */
+export function troubleText({ kind, message }: TurnError, away: boolean, hosted = isHosted(), online = navigator.onLine): string {
   switch (kind) {
     case 'signed_out':
       return hosted
         ? 'The coach is not signed in. Whoever runs this copy of ChessBrain has to sign it in to Claude.'
         : 'The coach is not signed in on this computer. Open a terminal, run claude and sign in, and then try again.';
     case 'unreachable':
-      if (!hosted) return NOT_RUNNING;
-      return online ? 'ChessBrain does not answer just now. Your question is still here.' : OFFLINE;
+      if (hosted && !online) return OFFLINE;
+      if (!away) return 'Your question did not get through.';
+      return hosted ? 'ChessBrain does not answer just now. Your question is still here.' : NOT_RUNNING;
     case 'conflict':
       return 'I am still answering your last question, perhaps in another window. Try again when that is done.';
     case 'dropped':
