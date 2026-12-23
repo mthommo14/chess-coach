@@ -53,6 +53,38 @@
   min-height: 0;
 }
 
+/* ---------- a new thread ---------- */
+
+/* Two lines are kept for the sentence, so that nothing moves when it comes. */
+.why {
+  display: block;
+  min-height: 2lh;
+  text-wrap: pretty;
+}
+.ways {
+  max-width: 640px;
+  margin-top: 14px;
+}
+.ways > .row {
+  animation: come var(--quick) var(--out);
+}
+.ways > .skeleton {
+  padding: 0 10px;
+}
+.ways > .row > .icon {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: var(--r-mark);
+  background: var(--sunk);
+  color: var(--ink-3);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---------- the talk ---------- */
 
 .talk {

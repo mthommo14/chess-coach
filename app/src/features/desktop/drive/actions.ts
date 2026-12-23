@@ -339,7 +339,8 @@ export function skip() {
   else puzzleAct('skip');
 }
 
-export const nextPuzzle = () => change((board) => openPuzzle(board, (sessionOf(board)?.index ?? 0) + 1, now()));
+export const openPuzzleAt = (index: number) => change((board) => openPuzzle(board, index, now()));
+export const nextPuzzle = () => openPuzzleAt((sessionOf(workspace.onShow())?.index ?? 0) + 1);
 /** The puzzle on the board once more, the whole set when it is over, or the move of the game on the board. */
 export function tryAgain() {
   const { subject, line } = workspace.onShow();

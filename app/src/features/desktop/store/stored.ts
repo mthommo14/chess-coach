@@ -141,5 +141,6 @@ export function readItem(value: unknown): TranscriptItem | null {
   if (!text(item.id) || !text(item.createdAt)) return null;
   if (item.kind === 'user' || item.kind === 'notice') return text(item.text) === null ? null : (value as TranscriptItem);
   const whole = item.kind === 'assistant' && Array.isArray(item.parts) && item.parts.every((part) => text(fields(part).id) && text(fields(part).kind));
-  return whole ? (value as TranscriptItem) : null;
+  // Whoever was still writing it has gone with the page.
+  return whole ? ({ ...item, status: item.status === 'streaming' ? 'stopped' : item.status } as unknown as TranscriptItem) : null;
 }

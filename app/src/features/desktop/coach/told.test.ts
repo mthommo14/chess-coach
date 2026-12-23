@@ -1,11 +1,14 @@
-import type { AiGame, GameReview, Lesson, PuzzleSet, ReviewMove, Walk } from '@/api/types';
+import type { AiGame, GameReview, Lesson, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
+import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { sessionAt } from '@/features/puzzle/session';
 
 import { lineFrom } from '../store/line';
-import { newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
-import { aboutMove, standsOf, toldOf, type Known } from './told';
+import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
+import { gameFrom, positionBoard, resign } from '../store/play';
+import { actOnPuzzle } from '../store/subjects';
+import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -49,7 +52,7 @@ describe('a game', () => {
 
   test('says how another try at a move did, for as long as it is on the board', () => {
     const judged = { san: 'Nf3', comment: 'Keeps the game level.', played: false };
-    const trial = { line: LINE, before: null, retryOf: 3, judged, find: null };
+    const trial = { line: LINE, before: null, retryOf: 3, judged: judged as never, find: null, lead: 0 };
     expect(words([standsOf(board(subject, { trial }), NOTHING)!])).toEqual(['2.Nf3 keeps the game level.']);
     expect(standsOf(board(subject), NOTHING)).toBeNull();
   });
@@ -70,6 +73,16 @@ describe('puzzles', () => {
     expect(standsOf(one, NOTHING)).toBeNull();
   });
 
+  test('why a try is not the move is said for as long as the puzzle waits for another', () => {
+    const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
+    const solving = actOnPuzzle(at(0, {}), { type: 'lead_in_played', now: 0 });
+    expect(standsOf(solving, { ...NOTHING, miss })).toBeNull();
+    const tried = actOnPuzzle(solving, { type: 'move', uci: 'd2d4', now: 1 });
+    expect(standsOf(tried, { ...NOTHING, miss })!.parts).toEqual(['1.d4 lets them win a pawn.']);
+    expect(standsOf(tried, NOTHING)).toBeNull();
+    expect(standsOf(tried, { ...NOTHING, miss: { ...miss, uci: 'a2a3' } })).toBeNull();
+  });
+
   test('the score comes at the end', () => {
     const end = (results: Results) => standsOf(at(3, results), NOTHING)!.parts[0];
     const solved = { result: 'solved', firstTry: true } as const;
@@ -85,7 +98,7 @@ test('a game between AIs says each move with its side, its reason and what was r
     status: 'done', result: '0-1', ended_by: 'checkmate', turning_ply: 3, start_fen: START_FEN, white: { name: 'Opus 5.5' }, black: { name: 'Opus 5.6' },
     moves: [{ san: 'e4', said: 'I take the centre.', seconds: 4, refused: ['Nd5'] }, { san: 'c6', said: '', seconds: null, refused: [] }],
   } as unknown as AiGame;
-  const one = board({ kind: 'ai', id: 'x', title: '', status: 'done' });
+  const one = board({ kind: 'ai', id: 'x', title: '', status: 'done', mine: null });
   const [first, second] = toldOf(one, { ...NOTHING, ai });
   expect(first).toMatchObject({ speaker: { color: 'white', name: 'Opus 5.5', seconds: 4 }, parts: ['1.e4 I take the centre.'], note: 'Tried Nd5 first, which is not allowed.' });
   expect(second).toMatchObject({ speaker: { color: 'black', name: 'Opus 5.6', seconds: null }, parts: ['1...c6'], note: null });
@@ -97,6 +110,50 @@ test('an opening begins with what it is, and where the player leaves it', () => 
   const lesson = { intro: 'It fights for the centre. It is solid. It is old.', lines: [{ id: 'l', drills: 0, moves: LINE.moves }], your_record: { games: 5, leaves: [leave] } } as unknown as Lesson;
   const subject: Subject = { kind: 'lesson', id: 'l', name: null, count: 1, done: 0, branch: null, drill: null };
   expect(words(toldOf(board(subject), { ...NOTHING, lesson }))).toEqual(['It fights for the centre. It is solid.\n\nYou played 2.Nf3 in 3 of 5 games. The lesson plays 2.d4 there.']);
+});
+
+describe('a board of the player\'s own', () => {
+  const strength: Strength = { level: 4, confidence: 'good', games: 44, games_needed: 10 };
+  const said = (one: Parameters<typeof toldOf>[0], known = NOTHING, items: readonly TranscriptItem[] = []) => words(toldOf(one, known, items));
+
+  test('begins with who has the other side, and how strong it is once that is known', () => {
+    expect(said(gameFrom('b', {}))).toEqual(['Ask me whenever you like.']);
+    expect(said(gameFrom('b', {}), { ...NOTHING, strength })).toEqual(['Step 4 gives away about as much as you do, going by your last 44 games. Ask me whenever you like.']);
+    expect(said(gameFrom('b', { level: 3, goal: 'win' }), { ...NOTHING, strength })).toEqual(['You can win this. Stockfish plays at step 3 of 10. Ask me whenever you like.']);
+  });
+
+  test('says what to do with something that was pasted, and nothing when the coach has just set it up', () => {
+    expect(said(positionBoard('b', LINE.moves[1]!.fen))[0]).toMatch(/^Here it is/);
+    expect(said(positionBoard('b', START_FEN, { line: LINE }))[0]).toMatch(/^The moves are on the board/);
+    const setUp = { kind: 'assistant', id: 'a', createdAt: '', status: 'done', parts: [{ kind: 'tool', id: 'p', toolId: 't', name: 'start_practice_game', label: '', status: 'ok', summary: null }] } as const;
+    expect(said(gameFrom('b', { level: 3 }), NOTHING, [setUp])).toEqual([]);
+  });
+
+  test('says how it came out', () => {
+    expect(standsOf(gameFrom('b', {}), NOTHING)).toBeNull();
+    const played = { ...gameFrom('b', {}), line: LINE };
+    expect(standsOf(resign(played), NOTHING)!.parts).toEqual(['You gave up at move 3.']);
+    const mate = lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
+    expect(standsOf({ ...played, line: mate }, NOTHING)!.parts).toEqual(['Stockfish won this one.']);
+    expect(standsOf({ ...played, line: mate, side: 'black' }, NOTHING)!.parts).toEqual(['You won this one.']);
+    expect(standsOf({ ...played, line: mate, opponent: null }, NOTHING)).toBeNull();
+  });
+});
+
+test('a note says what it is about', () => {
+  const note = { about: 'A piece that cannot move without giving up a better one.' } as unknown as Note;
+  const subject: Subject = { kind: 'note', id: 'tactics/pin', title: 'Pin', at: 0, answer: null, question: null, tries: 0 };
+  expect(words(toldOf(board(subject), { ...NOTHING, note }))).toEqual(['A piece that cannot move without giving up a better one.']);
+  expect(toldOf(board(subject), NOTHING)).toEqual([]);
+});
+
+test('the talk stays with the game while a second board is looked at', () => {
+  const game = newBoard('g', { kind: 'game', id: 'g', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, ready: true, toSee: [] });
+  const beside = freeBoard('p');
+  expect(toldBoard({ boards: [game, beside], active: 'p' })).toBe(game);
+  expect(toldBoard({ boards: [game, beside], active: 'g' })).toBe(game);
+  expect(toldBoard({ boards: [beside], active: 'p' })).toBe(beside);
+  expect([kindOf(game), kindOf(beside), kindOf(gameFrom('b', {}))]).toEqual(['Game', null, 'Game']);
 });
 
 test('a lesson that waits says at which move', () => {

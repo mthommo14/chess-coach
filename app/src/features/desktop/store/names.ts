@@ -104,7 +104,7 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
 
 export type ThreadState = 'Not sent' | 'Thinking' | 'New answer' | 'Your move' | 'Paused' | 'Live';
 
-function isMyMove(board: Board): boolean {
+export function isMyMove(board: Board): boolean {
   if (board.trial) return isAsked(board.trial);
   const { subject, line } = board;
   switch (subject.kind) {

@@ -245,7 +245,7 @@ function onEvent(turn: Turn, event: ChatEvent) {
 
 function onDone({ thread: id }: Turn) {
   // It can have made sets and lessons, saved a note or started an analysis on the way.
-  for (const kind of ['sets', 'lesson', 'progress', 'walks']) invalidate(kind);
+  for (const kind of ['sets', 'lesson', 'progress', 'walks', 'path']) invalidate(kind);
   resumeJobs();
   if (isOnShow(id) || !workspace.thread(id)) return;
   workspace.changeThread((thread) => ({ ...thread, unread: true }), id);

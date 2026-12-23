@@ -1,8 +1,9 @@
 // The sheet: the talk of the thread on show, its moves, or a page of the library, and under all of them the one text box.
 import { useState } from 'react';
 
-import { askAgain, deleteThread, goBack, goTo, openLesson, openSet, renameThread, showEvent, showMoves, stepTo } from '../drive/actions';
-import { useAiGame, useLesson, useMiss, useReview } from '../drive/data';
+import { useAppearance, wornColor } from '../appearance';
+import { askAgain, deleteThread, goBack, goTo, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showMoves, stepTo } from '../drive/actions';
+import { useAiGame, useReview } from '../drive/data';
 import { Icon } from '../Icon';
 import { Library } from '../library/Library';
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
@@ -10,15 +11,18 @@ import { ErrorBoundary } from '../shell/ErrorBoundary';
 import { Rename } from '../shell/Rename';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
-import { activeThread, boardOf } from '../store/threads';
+import { sessionOf } from '../store/subjects';
+import { activeThread, boardOf, isUntouched } from '../store/threads';
 import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { Failed, IconBtn, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
+import { useKnown } from './known';
 import { entriesOf, type Spot } from './messages';
-import { toldOf } from './prompt';
 import { Scoresheet } from './Scoresheet';
+import { Start } from './Start';
 import { Talk, type Hands } from './Talk';
+import { kindOf, standsOf, toldBoard, toldOf } from './told';
 import { readWords } from './turns';
 
 export interface Moves {
@@ -36,7 +40,7 @@ export function Coach({ title, two, moves }: { readonly title: string; readonly 
   const columns = two && library === null;
   return (
     <section className={`sheet${columns ? ' two' : ''}`} aria-label={library ? title : 'Coach'}>
-      <Head key={library ?? thread.id} title={title} thread={thread} moves={columns ? null : moves} />
+      <Head key={library ?? thread.id} title={title} thread={library ? null : thread} moves={columns ? null : moves} />
       <div className="middle">
         <ErrorBoundary key={library ?? thread.id}>
           {library ? (
@@ -48,7 +52,7 @@ export function Coach({ title, two, moves }: { readonly title: string; readonly 
               <Score board={board} />
             </div>
           ) : (
-            <Conversation thread={thread} board={board} />
+            <Conversation thread={thread} />
           )}
         </ErrorBoundary>
       </div>
@@ -65,13 +69,14 @@ export function Coach({ title, two, moves }: { readonly title: string; readonly 
   );
 }
 
-function Head({ title, thread, moves }: { readonly title: string; readonly thread: Thread; readonly moves: Moves | null }) {
-  const { library } = useWorkspace();
+/** `thread` is null on a page of the library, which has no name to change. */
+function Head({ title, thread, moves }: { readonly title: string; readonly thread: Thread | null; readonly moves: Moves | null }) {
   const [renaming, setRenaming] = useState(false);
+  const kind = thread && kindOf(toldBoard(thread));
   return (
     <header>
       <div>
-        {renaming ? (
+        {renaming && thread ? (
           <Rename
             name={title}
             label="Name of this thread"
@@ -81,11 +86,14 @@ function Head({ title, thread, moves }: { readonly title: string; readonly threa
             }}
           />
         ) : (
-          <h1 className="clip">{title}</h1>
+          <>
+            <h1 className="clip">{title}</h1>
+            {kind ? <small className="clip">{kind}</small> : null}
+          </>
         )}
       </div>
       {moves ? <IconBtn icon="list" label="Moves" on={moves.on} onClick={moves.onToggle} /> : null}
-      {library ? null : (
+      {thread ? (
         <MenuBtn
           title="Thread"
           label="More"
@@ -98,41 +106,57 @@ function Head({ title, thread, moves }: { readonly title: string; readonly threa
         >
           <Icon name="ellipsis" size={18} />
         </MenuBtn>
-      )}
+      ) : null}
     </header>
   );
 }
 
-/** Whether what a row is about is on the board now. */
-function isOnBoard(board: Board, spot: Spot): boolean {
-  const { show, trial, subject, line, retry } = board;
-  if (spot.kind === 'ply') return !show && !trial && retry === null && line.cursor === spot.ply && shownFen(board) === spot.fen;
-  const { id } = spot.event;
-  return show ? show.event === id : trial ? trial.find?.id === id : subject.kind === 'walk' && subject.walk?.board.id === id;
+const lessonStep = ({ subject }: Board) => (subject.kind === 'walk' ? (subject.walk?.board.id ?? null) : null);
+
+/** Whether what a row is about is on the board now. `about` is the board the rows speak of, and `board` the one on show. */
+function isOnBoard(board: Board, about: Board, spot: Spot): boolean {
+  const { show, trial, line, retry } = board;
+  if (spot.kind === 'event') return show ? show.event === spot.event.id : trial ? trial.find?.id === spot.event.id : lessonStep(board) === spot.event.id;
+  if (board !== about || show || trial || retry !== null) return false;
+  const session = sessionOf(board);
+  return session ? session.index === spot.ply : line.cursor === spot.ply && shownFen(board) === spot.fen;
 }
 
-function put(board: Board, spot: Spot) {
-  if (spot.kind === 'ply') goTo(spot.ply);
-  // The step of the lesson lies under whatever is laid over it.
-  else if (board.subject.kind === 'walk' && board.subject.walk?.board.id === spot.event.id) goBack();
-  else showEvent(spot.event);
+/** Puts what a row is about on the board, on the one of the thread that it belongs to. */
+function put(thread: Thread, about: Board, spot: Spot) {
+  if (spot.kind === 'event') {
+    const lesson = thread.boards.find((board) => lessonStep(board) === spot.event.id);
+    if (!lesson) return showEvent(spot.event);
+    showBoard(lesson.id);
+    // The step of the lesson lies under whatever is laid over it.
+    return goBack();
+  }
+  showBoard(about.id);
+  if (sessionOf(about)) openPuzzleAt(spot.ply);
+  else goTo(spot.ply);
 }
 
-function Conversation({ thread, board }: { readonly thread: Thread; readonly board: Board }) {
-  const told = toldOf(thread, board, { review: useReview(board).data, lesson: useLesson(board).data, ai: useAiGame(board).data, miss: useMiss(board).data });
-  const { chat, words } = thread;
+function Conversation({ thread }: { readonly thread: Thread }) {
+  const { chat, words, boards } = thread;
+  const color = wornColor(useAppearance(), thread.color);
+  const board = boardOf(thread);
+  const about = toldBoard(thread);
+  const known = useKnown(about);
+  // What is being typed takes nothing away.
+  if (isUntouched({ ...thread, name: null, draft: '' })) return <div className="scroll" tabIndex={-1}><Start color={color} /></div>;
   if (words === 'failed') return <Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed>;
   if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <Skeleton label="Reading the talk" lines={4} />;
   const hands: Hands = {
-    show: (spot) => put(board, spot),
+    show: (spot) => put(thread, about, spot),
     play: ({ start, moves }) => showMoves(start, moves, moves.length),
     openSet,
     openLesson,
     again: askAgain,
   };
   // The board on show first: a move without a number is most likely one of its own.
-  const lines = [board, ...thread.boards.filter((one) => one !== board)].map(({ line }) => line);
-  return <Talk key={thread.id} chat={chat} entries={entriesOf(chat.items, told)} choices={choicesNow(thread)} lines={lines} onBoard={(spot) => isOnBoard(board, spot)} hands={hands} />;
+  const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
+  const entries = entriesOf(chat.items, toldOf(about, known, chat.items), standsOf(about, known));
+  return <Talk key={thread.id} chat={chat} entries={entries} choices={choicesNow(thread)} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }
 
 /** The moves of the board, with those tried from it under the move they left from. */

@@ -1,0 +1,91 @@
+// A new thread: what is so today, and a few things that start with one press. The page stands at once, and what the server
+// still has to say comes into the places that are kept for it.
+import { useEffect, useState } from 'react';
+
+import { api } from '@/api/client';
+
+import { openGame, openWalk, playStockfish } from '../drive/actions';
+import { useBrilliant, usePath, useStrength, useTraining, useWalks } from '../drive/data';
+import { begin } from '../drive/path';
+import { useGames } from '../games';
+import { Icon } from '../Icon';
+import { useSetMaker } from '../library/practise';
+import { Page } from '../library/Page';
+import type { Resource } from '../resource';
+import type { ThreadColor } from '../threads';
+import { useWorkspace } from '../store/workspace';
+import { Dots, Mini, Notice, Skeleton, useStops } from '../ui';
+import { useNumberKeys } from './numberKeys';
+import { seenGames, waysOf, type Maybe, type Way } from './ways';
+
+/** What is not known by then is left out: nobody waits for a list of things to do. */
+const LATE_MS = 6000;
+
+const known = <T, Part>({ data, loading }: Resource<T>, part: (data: T) => Part): Maybe<Part> => (loading ? undefined : data === null ? null : part(data));
+
+/** The ways to begin. Once all of them are known they stay as they are for as long as the page is on show. */
+function useWays(): readonly (Way | undefined)[] {
+  const space = useWorkspace();
+  const facts = {
+    walks: known(useWalks(), (walks) => walks),
+    games: known(useGames('all', 0), ({ games }) => games),
+    due: known(useTraining(), ({ again }) => again.due),
+    path: known(usePath(), (path) => path),
+    today: known(useBrilliant(), ({ today }) => today),
+    strength: known(useStrength(), (strength) => strength),
+  };
+  const [late, setLate] = useState(false);
+  const [kept, setKept] = useState<readonly Way[] | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (kept) return kept;
+  const { walks, games, due, path, today, strength } = facts;
+  const ways = waysOf(late ? { walks: walks ?? null, games: games ?? null, due: due ?? null, path: path ?? null, today: today ?? null, strength: strength ?? null } : facts, seenGames(space));
+  const all = ways.filter((way) => way !== undefined);
+  if (all.length === ways.length) setKept(all);
+  return ways;
+}
+
+export function Start({ color }: { readonly color: ThreadColor }) {
+  const ways = useWays();
+  const { making, error, make, open } = useSetMaker();
+  const { list, stop } = useStops(ways.length);
+  const go = ({ begin: what, title }: Way) => {
+    switch (what.kind) {
+      case 'walk': return openWalk(what.id, what.title);
+      case 'game': return openGame(what.game);
+      case 'puzzles': return void make(title, what.request);
+      case 'path': return begin(what.what, (request) => void make(title, request));
+      case 'today': return void open(title, api.startBrilliantToday);
+      case 'play': return playStockfish();
+    }
+  };
+  const press = (index: number) => {
+    const way = ways[index];
+    if (way && making === null) go(way);
+  };
+  useNumberKeys(ways.length, press);
+  return (
+    <Page lead="Where shall we start?" about={<span className="why">{ways[0]?.says}</span>}>
+      <div className="rows ways" role="group" aria-label="Ways to begin" {...list}>
+        {ways.map((way, index) =>
+          way ? (
+            <button key={index} type="button" className="row" data-thread={color} aria-busy={making === way.title || undefined} onClick={() => press(index)} {...stop(index)}>
+              {way.fen ? <Mini fen={way.fen} flip={way.flip} /> : <Icon name="puzzle" size={18} />}
+              <span className="grow">
+                <b className="clip">{way.title}</b>
+                <small className="clip">{way.detail}</small>
+              </span>
+              <span className="end">{making === way.title ? <Dots /> : <kbd aria-hidden>{index + 1}</kbd>}</span>
+            </button>
+          ) : (
+            <Skeleton key={index} rows={1} label="Looking for something for you" />
+          ),
+        )}
+      </div>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+    </Page>
+  );
+}

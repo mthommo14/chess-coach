@@ -1,16 +1,26 @@
 // The answers the app offers by itself, where the coach has offered none: what can come after a moment of a game or a
-// puzzle, and two or three questions that fit what is on the board. Each is there because of a fact, and not because it
-// often fits. Pure.
+// puzzle, what a wrong try runs into, and two or three questions that fit what is on the board. Each is there because of a
+// fact, and not because it often fits. Pure.
 import { Chess, type Color as ChessColor, type Square } from 'chess.js';
 
-import type { GameReview } from '@/api/types';
+import type { GameReview, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
-import type { Board, Choice, Choices, GameSubject, PuzzlesSubject } from '../store/model';
+import type { Board, Choice, Choices, GameSubject, PuzzlesSubject, Thread } from '../store/model';
+import { isAgainst, playEnding } from '../store/play';
+import { missOf } from '../store/subjects';
+import { walkOf, walkQuestion } from '../store/walk';
 import type { Known } from './told';
+
+/** A move, the position it was played in and the move that led there: what the server is asked about a sacrifice. */
+export interface Sacrifice {
+  readonly fen: string;
+  readonly uci: string;
+  readonly before: { readonly lead_in: string; readonly fen_before_lead_in: string } | null;
+}
 
 /** What pressing an answer does in the app. Without one its words go to the coach. */
 export type Act =
@@ -22,7 +32,15 @@ export type Act =
   | { readonly kind: 'puzzles'; readonly game: string }
   /** Against Stockfish, from the position on the board. */
   | { readonly kind: 'play' }
-  | { readonly kind: 'games' };
+  | { readonly kind: 'games' }
+  /** What the last try runs into, on the board. */
+  | { readonly kind: 'happens' }
+  /** What happens when the piece is taken, and when it is not. */
+  | { readonly kind: 'brilliant'; readonly move: Sacrifice }
+  /** To another board of this thread. */
+  | { readonly kind: 'board'; readonly id: string }
+  /** The note as a lesson on the board. */
+  | { readonly kind: 'teach'; readonly note: string; readonly title: string };
 
 export interface Offer extends Choice {
   readonly act?: Act;
@@ -38,6 +56,12 @@ const does = (label: string, act: Act): Offer => ({ ...say(label), act });
 /** Whether the player has asked this about this position already. */
 const wasAsked = (items: readonly TranscriptItem[], fen: string, words: string) => items.some((item) => item.kind === 'user' && item.text === words && item.board?.fen === fen);
 
+const HAPPENS = does('Show me what happens', { kind: 'happens' });
+const WHY_BRILLIANT = 'Why is it brilliant?';
+
+/** The move before it, which says whether taking is taking back. */
+const before = (lead: string | null | undefined, fen: string | null | undefined): Sacrifice['before'] => (lead && fen ? { lead_in: lead, fen_before_lead_in: fen } : null);
+
 function afterMoment({ id, toSee }: GameSubject, review: GameReview, ply: number, fen: string, items: readonly TranscriptItem[]): Offers | null {
   const moments = momentsOf(review);
   const next = moments.find((one) => one > ply);
@@ -48,13 +72,17 @@ function afterMoment({ id, toSee }: GameSubject, review: GameReview, ply: number
   }
   const move = review.moves[ply - 1]!;
   const bad = isBad(gradeOf(move));
-  const why = bad ? 'Why is it bad?' : move.mark === 'brilliant' ? 'Why is it brilliant?' : 'Why is it good?';
+  const lead = review.moves[ply - 2];
+  const why =
+    move.mark === 'brilliant'
+      ? does(WHY_BRILLIANT, { kind: 'brilliant', move: { fen: move.fen_before, uci: move.uci, before: before(lead?.uci, lead?.fen_before) } })
+      : say(bad ? 'Why is it bad?' : 'Why is it good?');
   const last = next === undefined;
   return {
     prompt: moments.length === 1 ? null : `Moment ${at + 1} of ${moments.length}`,
     options: [
       ...(bad && move.by === 'you' ? [does('Let me try this one again', { kind: 'again', ply })] : []),
-      ...(wasAsked(items, fen, why) ? [] : [say(why)]),
+      ...(wasAsked(items, fen, why.message) ? [] : [why]),
       ...(last ? [] : [does('Next moment', { kind: 'go', ply: next })]),
       ...(last && review.moves.some(({ puzzles }) => puzzles.length > 0) ? [does('Puzzles from this game', { kind: 'puzzles', game: id })] : []),
       ...(last ? [does('Play it on from here', { kind: 'play' }), does('Look at another game', { kind: 'games' })] : []),
@@ -63,22 +91,70 @@ function afterMoment({ id, toSee }: GameSubject, review: GameReview, ply: number
 }
 
 function afterPuzzle({ session }: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
-  const puzzle = session?.puzzle;
-  if (!puzzle || !isFinished(puzzle) || puzzle.phase === 'skipped') return null;
-  const why = puzzle.puzzle.brilliant ? 'Why is it brilliant?' : 'Why does it work?';
-  return { prompt: null, options: [...(wasAsked(items, fen, why) ? [] : [say(why)]), say('Three more like it')] };
+  const state = session?.puzzle;
+  if (!state || !isFinished(state) || state.phase === 'skipped') return null;
+  const { puzzle } = state;
+  const uci = puzzle.solution[0]?.uci;
+  const why =
+    puzzle.brilliant && uci
+      ? does(WHY_BRILLIANT, { kind: 'brilliant', move: { fen: puzzle.fen, uci, before: before(puzzle.lead_in?.uci, puzzle.fen_before_lead_in) } })
+      : say('Why does it work?');
+  return { prompt: null, options: [...(wasAsked(items, fen, why.message) ? [] : [why]), say('Three more like it')] };
 }
 
-/** What the app offers on this board, until something is said. Null when there is nothing to add. */
-export function offersOf(board: Board, { review }: Known, items: readonly TranscriptItem[]): Offers | null {
-  const { subject } = board;
-  if (board.trial || board.show || board.retry !== null) return null;
-  const fen = fenAt(board.line);
-  if (subject.kind === 'game') return review?.analysed && subject.ready ? afterMoment(subject, review, board.line.cursor, fen, items) : null;
-  if (subject.kind === 'puzzles') return afterPuzzle(subject, fen, items);
-  if (items.length > 0 || (subject.kind !== 'ai' && subject.kind !== 'play') || (subject.kind === 'play' && board.line.moves.length > 0)) return null;
-  const questions = questionsAbout(fen, board.side);
-  return questions.length === 0 ? null : { prompt: null, options: questions.map((words) => say(words)) };
+/** Another try at a move of the game, once Stockfish has looked at it. */
+function afterTry({ trial }: Board): Offers | null {
+  if (!trial?.judged || trial.retryOf === null) return null;
+  const { played, reply_line } = trial.judged;
+  return { prompt: null, options: [...(reply_line.length > 0 && !played ? [HAPPENS] : []), does('Let me try another move', { kind: 'again', ply: trial.retryOf })] };
+}
+
+const runsInto = (board: Board, miss: WrongMoveAnswer | null): boolean => {
+  const last = missOf(board);
+  return last !== null && miss?.uci === last.uci && miss.line.length > 1;
+};
+
+const only = (offer: Offer): Offers => ({ prompt: null, options: [offer] });
+
+function onBoard(board: Board, { review, miss, note }: Known, items: readonly TranscriptItem[]): Offers | null {
+  const { subject, line, side } = board;
+  if (board.trial) return afterTry(board);
+  if (board.retry !== null) return null;
+  const fen = fenAt(line);
+  switch (subject.kind) {
+    case 'game':
+      return review?.analysed && subject.ready ? afterMoment(subject, review, line.cursor, fen, items) : null;
+    case 'puzzles':
+      return runsInto(board, miss) ? only(HAPPENS) : afterPuzzle(subject, fen, items);
+    case 'walk':
+      return walkQuestion(board) !== null && subject.reply?.result === 'wrong' && subject.reply.line.length > 1 ? only(HAPPENS) : null;
+    case 'note':
+      return note && subject.answer === null ? only(does('Teach me this', { kind: 'teach', note: subject.id, title: note.title })) : null;
+    case 'lesson':
+      return null;
+    case 'ai':
+    case 'play': {
+      if (isAgainst(board) && playEnding(board) !== null) return wasSaid(items, COSTLY) ? null : only(say(COSTLY));
+      if (items.length > 0 || (subject.kind === 'play' && line.moves.length > 0)) return null;
+      const questions = questionsAbout(fen, side);
+      return questions.length === 0 ? null : { prompt: null, options: questions.map((words) => say(words)) };
+    }
+  }
+}
+
+const COSTLY = 'Which of my moves cost the most?';
+const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some((item) => item.kind === 'user' && item.text === words);
+
+/**
+ * What the app offers on this board, until something is said. A lesson that waits on another board of the thread is
+ * always one press away. Null when there is nothing to add.
+ */
+export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'boards' | 'active' | 'chat'>): Offers | null {
+  if (board.show) return null;
+  const offers = onBoard(board, known, thread.chat.items);
+  const lesson = walkOf(thread);
+  if (!lesson || lesson.id === board.id) return offers;
+  return { prompt: offers?.prompt ?? null, options: [...(offers?.options ?? []), does('Back to the lesson', { kind: 'board', id: lesson.id })] };
 }
 
 // ---------- a position ----------

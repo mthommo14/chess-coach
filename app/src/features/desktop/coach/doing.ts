@@ -1,0 +1,102 @@
+// What pressing an answer does: the app does it by itself where it can, and the coach is asked where it cannot.
+import { api } from '@/api/client';
+import type { BoardEvent, BrilliantLine, BrilliantWhy, Color } from '@/api/types';
+import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
+import { localId } from '@/lib/ids';
+
+import { choose, goTo, playStockfish, retry, showBoard, showMiss, showTried, showTry, teach, visit } from '../drive/actions';
+import { messageOf, tell } from '../drive/walks';
+import { invalidate } from '../resource';
+import { boardForCoach } from '../store/forCoach';
+import { shownFen } from '../store/line';
+import type { Board, Thread } from '../store/model';
+import { setBoard } from '../store/subjects';
+import { putBoard, touch } from '../store/threads';
+import { newId, workspace } from '../store/workspace';
+import { showToast } from '../toast';
+import type { Act, Offer, Sacrifice } from './offers';
+
+/** Presses that wait for the server, by their thread: a second one waits for the first. */
+const busy = new Set<string>();
+
+async function alone(thread: string, work: () => Promise<void>) {
+  if (busy.has(thread)) return;
+  busy.add(thread);
+  try {
+    await work();
+  } catch (error) {
+    showToast(messageOf(error), { tone: 'error' });
+  } finally {
+    busy.delete(thread);
+  }
+}
+
+/** The puzzles made from this game, on a board beside it. */
+const puzzlesOf = (thread: string, game: string) =>
+  alone(thread, async () => {
+    const { id, title } = await api.makeTrainingSet({ game_id: game });
+    invalidate('sets');
+    workspace.update((space) => touch(putBoard(space, thread, setBoard(newId(), id, title)), thread, Date.now()));
+  });
+
+function lineEvent({ line, comment }: BrilliantLine, fen: string, orientation: Color): BoardEvent {
+  return {
+    id: localId('e'),
+    kind: 'line',
+    fen,
+    orientation,
+    caption: comment,
+    arrows: [],
+    highlights: [],
+    moves: line.map(({ uci, san, says }) => ({ uci, san, note: says })),
+    prompt: null,
+    answers: [],
+    answer_kind: null,
+  };
+}
+
+/** Why a sacrifice works: each way to take it, and what happens when it is left alone, with its line on the board. */
+export function brilliantParts({ comment, fen, if_taken, if_refused }: BrilliantWhy, orientation: Color): readonly AssistantPart[] {
+  const text = (words: string): AssistantPart => ({ kind: 'text', id: localId('p'), text: words });
+  return [text(comment), ...[...if_taken, ...(if_refused ? [if_refused] : [])].flatMap((one) => [{ kind: 'board', id: localId('p'), event: lineEvent(one, fen, orientation) } as const, text(one.comment)])];
+}
+
+/** Asked and answered in the talk like anything else, only that Stockfish is asked and not the coach. */
+const whyBrilliant = (thread: Thread, board: Board, words: string, { fen, uci, before }: Sacrifice) =>
+  alone(thread.id, async () => {
+    const now = new Date().toISOString();
+    const asked: UserItem = { kind: 'user', id: localId('u'), text: words, createdAt: now, board: boardForCoach(board, thread) };
+    const answer: AssistantItem = { kind: 'assistant', id: localId('s'), createdAt: now, status: 'streaming', parts: [{ kind: 'tool', id: localId('p'), toolId: '', name: 'why_brilliant', label: 'Trying every way to take it', status: 'running', summary: null }] };
+    const put = (items: Parameters<typeof tell>[1]) => tell(thread.id, items);
+    put([asked, answer]);
+    try {
+      put([{ ...answer, status: 'done', parts: brilliantParts(await api.whyBrilliant(fen, uci, before), board.side) }]);
+    } catch (error) {
+      put([{ ...answer, status: 'done', parts: [{ kind: 'text', id: localId('p'), text: messageOf(error) }] }]);
+    }
+  });
+
+/** What the last try on the board runs into, whatever it was a try at. */
+function happens({ subject, trial }: Board) {
+  if (trial) showTried();
+  else if (subject.kind === 'walk') showTry();
+  else showMiss();
+}
+
+function act(one: Act, words: string) {
+  const thread = workspace.active();
+  const board = workspace.onShow();
+  switch (one.kind) {
+    case 'go': return goTo(one.ply);
+    case 'again': return retry(one.ply);
+    case 'puzzles': return void puzzlesOf(thread.id, one.game);
+    case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
+    case 'games': return visit('games');
+    case 'happens': return happens(board);
+    case 'brilliant': return void whyBrilliant(thread, board, words, one.move);
+    case 'board': return showBoard(one.id);
+    case 'teach': return teach({ note: one.note }, one.title);
+  }
+}
+
+export const press = (offer: Offer) => (offer.act ? act(offer.act, offer.message) : choose(offer));

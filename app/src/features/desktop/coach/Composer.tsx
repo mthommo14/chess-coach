@@ -1,26 +1,25 @@
 // Joins the one text box to the thread on show, or to the page of the library over it.
 import { useState } from 'react';
 
-import { ask, choose, pasteBoard, stop, write } from '../drive/actions';
+import { ask, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
 import { Paste } from '../shell/Paste';
-import type { LibraryView } from '../store/model';
-import { activeThread } from '../store/threads';
+import { activeThread, boardOf } from '../store/threads';
 import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import type { MenuItem } from '../ui';
 import { Choices } from './Choices';
+import { press } from './doing';
+import { useKnown } from './known';
+import { offersOf, type Offer, type Offers } from './offers';
+import { placeholderOf } from './placeholder';
 import { focusComposer, TextBox } from './TextBox';
+import { offerTyped, playTyped } from './typed';
 
-const PAGE_ASKS: Readonly<Record<LibraryView, string>> = {
-  games: 'Which game, or what about them?',
-  puzzles: 'What do you want to practise?',
-  lessons: 'What do you want to learn?',
-  ai: 'Who should play whom?',
-  encyclopedia: 'Look something up, or ask',
-  progress: 'Ask how you are doing',
-  you: 'Or tell me what to change',
-};
+const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
+
+/** A finger that pressed an answer wants to see what comes of it, and not the keyboard over it. */
+const hasKeys = () => window.matchMedia('(hover: hover)').matches;
 
 export function Composer() {
   const space = useWorkspace();
@@ -28,29 +27,29 @@ export function Composer() {
   const [pasting, setPasting] = useState(false);
   const { library } = space;
   const thread = activeThread(space);
+  const board = boardOf(thread);
+  const known = useKnown(board);
   const { status } = thread.chat.turn;
-  const start = (words: string) => () => {
-    write(words);
-    // The menu gives the focus back to its button first.
-    requestAnimationFrame(focusComposer);
+  // What was offered last comes first, and what the app offers by itself waits until everything is said.
+  const offers: Offers | null = library !== null ? null : (choicesNow(thread) ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
+  const choose = (offer: Offer) => {
+    press(offer);
+    // The answers go away, and the keyboard stays where the talk goes on.
+    if (hasKeys()) focusComposer();
   };
-  const menu: MenuItem[] = [
-    { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
-    { id: 'position', label: 'Ask about this position', icon: 'board', run: start('What should I look at here?') },
-  ];
+  const send = () => {
+    const uci = library === null ? playTyped(board, draft) : null;
+    const offer = offerTyped(offers?.options ?? [], draft);
+    if (uci === null && !offer) return void ask(draft);
+    write('');
+    if (offer) press(offer);
+    else playOnBoard(uci!);
+  };
+  const menu: MenuItem[] = [{ id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) }];
   return (
     <>
-      <TextBox
-        value={draft}
-        placeholder={library ? PAGE_ASKS[library] : 'Ask anything'}
-        state={status === 'idle' ? 'ready' : status === 'stopping' ? 'stopping' : 'answering'}
-        menu={menu}
-        onWrite={write}
-        onSend={() => ask(draft)}
-        onStop={stop}
-        onPaste={pasteBoard}
-      >
-        <Choices key={library ?? thread.id} choices={library ? null : choicesNow(thread)} onChoose={choose} />
+      <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onStop={stop} onPaste={pasteBoard}>
+        <Choices key={library ?? thread.id} choices={offers} onChoose={choose} />
       </TextBox>
       {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
     </>

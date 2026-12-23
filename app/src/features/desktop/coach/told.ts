@@ -1,14 +1,17 @@
-// What the app itself says in the talk about the board on show, in the coach's voice: the verdict on a game and its
-// moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each time from what the server
-// already said, without a model, and nothing of it is kept. Pure.
-import type { AiGame, GameReview, Lesson, ReviewMove, TriedMove } from '@/api/types';
+// What the app itself says in the talk about the board on show, in the coach's voice: the first words of a thread, the
+// verdict on a game and its moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each
+// time from what the server already said, without a model, and nothing of it is kept. Pure.
+import type { AiGame, GameReview, Lesson, Note, ReviewMove, Strength, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
 import { firstSentences, plural, plyName } from '../format';
 import { startHere } from '../lessonModel';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName, nameAt } from '../store/line';
-import { turnOf, type Board, type GameSubject, type PuzzlesSubject, type WalkSubject } from '../store/model';
+import { turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
+import { hasBegun, isAgainst, playEnding, playFen, resultOf } from '../store/play';
+import { missOf } from '../store/subjects';
 import type { Told } from './messages';
 
 /** What the server knows about the board, as far as it is here. */
@@ -16,6 +19,11 @@ export interface Known {
   readonly review: GameReview | null;
   readonly lesson: Lesson | null;
   readonly ai: AiGame | null;
+  readonly note: Note | null;
+  /** What the last wrong try at the puzzle on the board runs into. */
+  readonly miss: WrongMoveAnswer | null;
+  /** Which of Stockfish's steps is near the player's own level. */
+  readonly strength: Strength | null;
 }
 
 /** Names that keep their capital inside a sentence. */
@@ -100,15 +108,62 @@ function aboutAiGame(board: Board, game: AiGame | null): readonly Told[] {
   });
 }
 
-/** What is said about the board, in the order of the game or the set. */
-export function toldOf(board: Board, { review, lesson, ai }: Known): readonly Told[] {
-  switch (board.subject.kind) {
-    case 'game': return aboutGame(board, board.subject, review);
-    case 'puzzles': return aboutPuzzles(board.subject);
+const HELLO = 'Where shall we start? Ask me anything, or move a piece.';
+
+/** The tools that put a game against Stockfish on the board. The coach has said then what it is. */
+const SETS_UP: ReadonlySet<string> = new Set(['start_practice_game', 'whats_next']);
+const wasSetUp = (items: readonly TranscriptItem[]) => items.some((item) => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'tool' && SETS_UP.has(part.name)));
+
+/** How strong Stockfish is, once that is known. */
+function strengthWords(opponent: Opponent, strength: Strength | null): string | null {
+  const step = opponent === 'near' ? (strength?.level ?? null) : opponent;
+  if (step === null) return null;
+  return strength?.level === step ? `Step ${step} gives away about as much as you do, going by your last ${plural(strength.games, 'game')}.` : `Stockfish plays at step ${step} of 10.`;
+}
+
+const GOALS = { win: 'You can win this.', draw: 'You can hold this.' } as const;
+
+function aboutPlay(board: Board, { goal, label }: PlaySubject, strength: Strength | null): string | null {
+  if (!hasBegun(board) && label === null) return HELLO;
+  if (board.opponent !== null) return [goal && GOALS[goal], strengthWords(board.opponent, strength), 'Ask me whenever you like.'].filter(Boolean).join(' ');
+  return board.line.moves.length > 0 ? 'The moves are on the board. Go through them, and ask me about any of them.' : 'Here it is. Move the pieces as you like, and ask me anything about it.';
+}
+
+/** What is said about the board, in the order of the game or the set. `items` is what was said in its thread. */
+export function toldOf(board: Board, { review, lesson, ai, note, strength }: Known, items: readonly TranscriptItem[] = []): readonly Told[] {
+  const { subject } = board;
+  const row = (words: string | null): readonly Told[] => (words ? [{ id: 'first', spot: null, parts: [words] }] : []);
+  switch (subject.kind) {
+    case 'game': return aboutGame(board, subject, review);
+    case 'puzzles': return aboutPuzzles(subject);
     case 'lesson': return aboutLesson(lesson);
     case 'ai': return aboutAiGame(board, ai);
+    case 'note': return row(note && note.about);
+    case 'play': return wasSetUp(items) ? [] : row(aboutPlay(board, subject, strength));
     // A lesson on the board speaks in the conversation itself, step by step.
-    case 'walk': case 'play': case 'note': return [];
+    case 'walk': return [];
+  }
+}
+
+/**
+ * The board of a thread that the talk is about: the one on show, or while that has nothing to say for itself, the first
+ * that has. So the moments of a game stay where they are while a second board is looked at.
+ */
+export function toldBoard({ boards, active }: Pick<Thread, 'boards' | 'active'>): Board {
+  const speaks = ({ subject: { kind } }: Board) => kind === 'game' || kind === 'puzzles' || kind === 'lesson' || kind === 'ai';
+  const shown = boards.find((board) => board.id === active) ?? boards[0]!;
+  return speaks(shown) ? shown : (boards.find(speaks) ?? shown);
+}
+
+/** What a thread is, beside its name. Null for one that is only talk. */
+export function kindOf(board: Board): string | null {
+  switch (board.subject.kind) {
+    case 'game': return 'Game';
+    case 'puzzles': return 'Puzzles';
+    case 'walk': case 'lesson': return 'Lesson';
+    case 'ai': return 'AI game';
+    case 'note': return 'Encyclopedia';
+    case 'play': return isAgainst(board) && (board.subject.label !== null || board.line.moves.length > 0) ? 'Game' : null;
   }
 }
 
@@ -130,10 +185,27 @@ export function standsOf(board: Board, known: Known): Told | null {
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.retryOf) : null);
-    case 'puzzles': return row(scoreOf(subject));
+    case 'puzzles': return row(missWords(board, known.miss) ?? scoreOf(subject));
     case 'ai': return row(endOfAiGame(board, known.ai));
-    case 'play': case 'lesson': case 'note': return null;
+    case 'play': return row(endOfPlay(board));
+    case 'lesson': case 'note': return null;
   }
+}
+
+/** Why the last try is not the move, for as long as the puzzle waits for another. */
+function missWords(board: Board, miss: WrongMoveAnswer | null): string | null {
+  const last = missOf(board);
+  return last && miss?.uci === last.uci ? aboutMove(moveName(last.fen, last.san), miss.comment) : null;
+}
+
+const ENDS = { won: 'You won this one.', lost: 'Stockfish won this one.', drew: 'Nobody won this one.' } as const;
+
+/** How a game against Stockfish came out. */
+function endOfPlay(board: Board): string | null {
+  const result = isAgainst(board) ? resultOf(board) : null;
+  if (!result) return null;
+  if (playEnding(board) === 'resigned') return `You gave up at move ${playFen(board).split(' ')[5]}.`;
+  return ENDS[result];
 }
 
 /** Once the set is over: "7 of 10 the first time." and what happens with the others. */
