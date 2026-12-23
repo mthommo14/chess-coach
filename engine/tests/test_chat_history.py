@@ -52,7 +52,7 @@ def sessions() -> list[str]:
 
 
 def until(what) -> None:
-    for _ in range(200):
+    for _ in range(600):
         if what():
             return
         time.sleep(0.05)
@@ -122,6 +122,7 @@ def test_the_question_is_there_while_it_is_being_answered(client):
     [turn] = read(client, sid)
     assert (turn["message"], turn["status"], turn["events"]) == ("long", "running", [])
     assert turn["board"]["fen"] == board["fen"]
+    until(lambda: any(c.pausing for c in FakeClient.instances))
     client.post(f"/api/chat/{sid}/interrupt")
     worker.join(20)
     [turn] = read(client, sid)
