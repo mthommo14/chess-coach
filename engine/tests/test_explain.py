@@ -45,7 +45,7 @@ def test_a_bad_move_comes_with_what_it_loses(built):
         "3.Qxe5+: your queen takes their pawn on e5, check", "3...Nxe5: their knight takes your queen on e5"
     ]  # fmt: skip
     assert out["count"].startswith(
-        "In all, they win a queen for a pawn. Before it, level in points; at the end, you are 8"
+        "In all, they win a queen for a pawn. Before it, the points are level; at the end, you are 8"
     )
     assert "you are 8 points behind" in out["at_the_end"]
     assert out["how_it_ends"].startswith("The line stops here, ")
@@ -192,3 +192,13 @@ def test_a_position_the_player_pasted_is_theirs(built):
     board.forget_all()
     board.remember_typed("s1", f"White to move here: {HANGS}\nwhat about Qxe5?")
     assert board.is_known("s1", chess.Board(HANGS))
+
+
+def test_what_a_quiet_move_wins_soon():
+    """The knight goes round to a pawn that nothing guards."""
+    start = chess.Board("6k1/6pp/8/1p6/8/8/6PP/3N2K1 w - - 0 1")
+    assert explain._soon_wins(start, ["d1c3", "g8f7", "c3b5", "f7e6"]) == "if 1...Kf7, 2.Nxb5 wins a pawn"
+    start = chess.Board("6k1/6pp/8/1p6/8/8/6PP/N5K1 w - - 0 1")
+    line = ["a1c2", "g8f7", "c2d4", "f7f6", "d4b5"]
+    assert explain._soon_wins(start, line) == "it gets to 3.Nxb5, which wins a pawn"
+    assert explain._soon_wins(start, line[:4]) is None
