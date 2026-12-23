@@ -245,7 +245,10 @@ Puzzle sets and attempts are kept in a separate store, so a refresh never loses 
 
 ## AI vs AI
 
-The “AI vs AI” screen replays games that two models played against each other.
+Two sides play a whole game while you watch: Claude models on your own Claude login, or Stockfish at one of its steps.
+It can be paused, a side can be taken over at any move, and the coach can be asked about it.
+Until the app has a screen for it, it works through the API (`docs/api.md`, AI games).
+It uses your Claude plan and never an API key, and `CHESS_COACH_AI_GAMES=0` turns it off.
 `uv run chess-coach ai-game` in `engine/` lets two Claude models play each other and keeps the game in `ai-games/`, one JSON file per game.
 Opus 5.5 has White and Opus 5.6 has Black unless you say otherwise with `--white` and `--black`.
 The players get the position, the moves so far and the list of legal moves, and no engine.

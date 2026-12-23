@@ -263,27 +263,66 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 
 ## How strong each step of Stockfish is
 
-`play.LEVELS` has eight steps for Stockfish as an opponent.
-`experiments/strength.py` measured how much win chance each gives away a move, so that the app can offer the step nearest the player (`strength.py`, `GET /api/strength`).
-All eight played the same 301 positions, from 73 of Stockfish's own games, judged to depth 18 as the player's games are, and only positions with a win chance of 10 to 90 count.
+`src/chess_coach/steps.py` has ten steps for Stockfish as an opponent.
+Steps 4 to 10 are Stockfish's own Skill Level at a small depth.
+It has nothing weaker than step 4, because even its lowest level sees every capture, so steps 1 to 3 make a beginner's mistakes on purpose.
+Stockfish looks at every legal move, and then the opponent does not think of some of them, overlooks some threats, and likes one harmless move better than another for no good reason.
 
-| Step | Given away a move | 95% range | Less than the step before, in how many resamples |
-|---|---|---|---|
-| 1 Beginner | 5.3% | 4.6 to 6.0% | |
-| 2 | 5.2% | 4.4 to 6.1% | 60% |
-| 3 Gentle | 3.7% | 3.0 to 4.4% | 100% |
-| 4 | 2.6% | 2.3 to 2.9% | 100% |
-| 5 Balanced | 2.1% | 1.8 to 2.5% | 98% |
-| 6 | 1.6% | 1.3 to 1.9% | 100% |
-| 7 | 1.2% | 0.9 to 1.5% | 100% |
-| 8 Full | 0.5% | 0.4 to 0.7% | 100% |
+`experiments/strength.py` measured how much win chance each step gives away a move, so that a game can start at the step nearest the player (`strength.py`, `GET /api/strength`).
+All ten played the same 301 positions, from 102 of Stockfish's own games, judged to depth 18 as the player's games are, and only positions with a win chance of 10 to 90 count.
+A blunder here is a move that gives away 20 points of win chance or more.
 
-- Steps 1 and 2 cannot be told apart by this measure, and each of the others gives away less than the one before.
+| Step | Given away a move | 95% range | Blunders | Less than the step before, in how many resamples | Points against the step before, in 40 games |
+|---|---|---|---|---|---|
+| 1 | 13.4% | 11.7 to 15.3% | 25% | | |
+| 2 | 10.8% | 9.5 to 12.3% | 19% | 99.7% | 71% |
+| 3 | 8.3% | 7.2 to 9.5% | 13% | 99.9% | 70% |
+| 4 | 4.9% | 4.0 to 5.8% | 6% | 100% | 74% |
+| 5 | 3.6% | 3.1 to 4.1% | 3% | 100% | 88% |
+| 6 | 2.8% | 2.3 to 3.3% | 2% | 99.5% | 91% |
+| 7 | 2.4% | 2.0 to 3.0% | 1% | 91.6% | 86% |
+| 8 | 1.7% | 1.5 to 1.9% | 0% | 100% | 89% |
+| 9 | 1.3% | 1.1 to 1.5% | 0% | 100% | 78% |
+| 10 | 0.6% | 0.5 to 0.8% | 0% | 100% | 100% of 16 games |
+
 - Ranges are from resampling whole games, because the positions of one game are not independent.
-- The eighth step's 0.5% is mostly the noise of comparing two searches, so it is the floor of the measure and not real mistakes.
-- A player who gives away more than step 1 gets step 1: there is nothing weaker.
+- Step 7 is the only one this measure does not clearly tell from the one before it; the games do.
+- The points are give or take 9 to 14.
+- Step 1 is still better than knowing nothing: in 40 games each it took 90% of the points from a player of random moves, and 86% from one that always takes the most valuable piece it can.
+- The tenth step's 0.6% is mostly the noise of comparing two searches, so it is the floor of the measure and not real mistakes.
 - It compares how much is given away, not how, and it is not a rating.
-  Stockfish at a low step plays good moves with sudden bad ones between them, which is not how a person at the same average plays.
+  No person has played these steps to say how they feel.
+
+The same measure for people, from the rapid and classical games with an analysis in the first 150 MB of Lichess's open file for March 2024:
+
+| Lichess rating | Games | Given away a move | Blunders |
+|---|---|---|---|
+| 600 to 799 | 391 | 7.2% | 10.5% |
+| 800 to 999 | 1250 | 6.5% | 9.0% |
+| 1000 to 1199 | 2407 | 5.6% | 7.4% |
+| 1200 to 1399 | 3691 | 5.0% | 6.2% |
+| 1400 to 1599 | 4616 | 4.5% | 5.4% |
+| 1600 to 1799 | 4728 | 4.0% | 4.3% |
+| 1800 to 1999 | 3799 | 3.6% | 3.7% |
+| 2000 to 2199 | 2070 | 3.2% | 3.1% |
+| 2200 to 2399 | 816 | 2.7% | 2.4% |
+| 2400 to 2599 | 201 | 2.1% | 1.7% |
+
+- A player without ten analysed games gets the step nearest to what people with their rating give away, and step 1 when they say they are new.
+- Only games that somebody chose to have analysed are in it, and the analysis is Lichess's own and not one to depth 18, so it is a rough guide.
+
+## Games between AIs
+
+Two sides play a whole game while the player watches: Claude models on this machine's Claude login, Stockfish at one of its steps, or the player.
+`aigame.py` plays a game, reviews it and reads the files back, and `arena.py` runs one at a time for the app.
+
+- A model gets the position, the moves so far and the legal moves, and no engine and no tools.
+  A move that is not legal is refused, counted and asked for again, and three in one turn lose the game.
+- Stockfish labels the moves when the game is over, as in a game review.
+- Each game is one JSON file, written after every move: in `ai-games/` in the data folder for the app, and in `ai-games/` in the repository for `chess-coach ai-game`.
+- After a restart a game waits until somebody resumes it, because it uses the Claude plan.
+- A game never uses an API key: it stops when it finds that it would.
+- `CHESS_COACH_AI_GAMES=0` turns them off, and on a hosted copy they are always off.
 
 ## API
 
@@ -391,7 +430,8 @@ Anthropic does not allow a claude.ai login to power a product offered to others,
 
 Fetching games and analysing them take minutes, so both run as jobs in a process of their own (`src/chess_coach/jobs.py`).
 The app, the coach and the MCP server start the same jobs and read the same rows in `state.sqlite`; asking twice for the same thing returns the job that is already running.
-Only one job changes the data at a time.
+Only one job at a time changes one player's data.
+Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
 
 ### Opening lessons
