@@ -32,26 +32,54 @@ const JOINS = /^[\s,;]*(?:(?:and|then|and then)\s+)?$/;
 const PLAYS = /\bplay(?:s|ed|ing)?\s+$/i;
 
 /** One position of a line, with the moves that lead there. */
-interface Place {
+export interface Place {
   readonly line: KnownLine;
   readonly length: number;
 }
 
-interface Wanted {
+/** A move as the words name it, wherever it may be found. */
+interface Mention {
+  /** In which of the texts it stands, and where. */
+  readonly text: number;
+  readonly from: number;
+  readonly to: number;
+  readonly prefix: string;
+  readonly san: string;
   readonly number: number | null;
   readonly black: boolean | null;
+  /** Nothing but a comma or an "and" stands between it and the one before, so it can follow that one. */
+  readonly joins: boolean;
+  /** "e4" alone is a square, unless it goes on from a move or somebody plays it. */
+  readonly square: boolean;
 }
 
 const START: KnownLine = { start: START_FEN, moves: [] };
 
-function boardAt({ line, length }: Place): Chess | null {
-  const chess = new Chess(line.start);
+/** The positions of a line, from its start on, as far as its moves are legal. A line is played through once. */
+const positions = new WeakMap<KnownLine, readonly string[]>();
+function positionsOf(line: KnownLine): readonly string[] {
+  const known = positions.get(line);
+  if (known) return known;
+  const fens = [line.start];
   try {
-    for (const { uci } of line.moves.slice(0, length)) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    const chess = new Chess(line.start);
+    for (const { uci } of line.moves) {
+      chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      fens.push(chess.fen());
+    }
   } catch {
-    return null;
+    // What comes after a move that is not legal is nowhere.
   }
-  return chess;
+  positions.set(line, fens);
+  return fens;
+}
+
+/** Where the pieces stand and whose move it is. */
+const standing = (fen: string) => fen.split(' ', 2).join(' ');
+/** Where a position comes up in a line. */
+export function placeOf(line: KnownLine, fen: string): Place | null {
+  const length = positionsOf(line).findIndex((one) => standing(one) === standing(fen));
+  return length === -1 ? null : { line, length };
 }
 
 /** The move number and the side to move a number of moves into a line, without playing them. */
@@ -61,102 +89,139 @@ function countAt({ line, length }: Place): { readonly number: number; readonly b
   return { number: Math.floor(half / 2), black: half % 2 === 1 };
 }
 
-function fits(place: Place, { number, black }: Wanted): boolean {
+function fits(place: Place, { number, black }: Mention): boolean {
   const here = countAt(place);
   return (number === null || here.number === number) && (black === null || here.black === black);
 }
 
-function play(place: Place, san: string): KnownLine | null {
-  const chess = boardAt(place);
-  if (!chess) return null;
+/** The line that ends in this move, played from a place where it is legal. */
+function play({ line, length }: Place, san: string): KnownLine | null {
+  const fens = positionsOf(line);
+  const fen = fens[length];
+  if (fen === undefined) return null;
   try {
-    const { from, to, promotion = '', san: name } = chess.move(san.replaceAll('0', 'O'));
-    return { start: place.line.start, moves: [...place.line.moves.slice(0, place.length), { uci: `${from}${to}${promotion}`, san: name }] };
+    const { from, to, promotion = '', san: name, after } = new Chess(fen).move(san.replaceAll('0', 'O'));
+    const next: KnownLine = { start: line.start, moves: [...line.moves.slice(0, length), { uci: `${from}${to}${promotion}`, san: name }] };
+    positions.set(next, [...fens.slice(0, length + 1), after]);
+    return next;
   } catch {
     return null;
   }
 }
 
-const places = (line: KnownLine): Place[] => Array.from({ length: line.moves.length + 1 }, (_, length) => ({ line, length }));
+const placesOf = (line: KnownLine): readonly Place[] => Array.from({ length: line.moves.length + 1 }, (_, length) => ({ line, length }));
 const last = (line: KnownLine): Place => ({ line, length: line.moves.length });
+const follow = (line: KnownLine, move: Mention): KnownLine | null => (fits(last(line), move) ? play(last(line), move.san) : null);
+const plain = (san: string) => san.replace(/[+#]$/, '').replaceAll('0', 'O');
 
-/**
- * Reads words in the order they stand, and remembers the moves it has found, so that "8.Nxe5 Bxd1 9.Bxf7+" goes on from
- * move to move. `lines` are what the words can be about, the likeliest first. `at` is the position on the board then.
- */
-export function moveReader(lines: readonly KnownLine[], at: Place | null = null) {
-  /** The lines the words themselves have made, the newest first. */
-  const made: KnownLine[] = [];
-  /** Whether the words before this end in a move, so that the next one can follow it. */
-  let follows = false;
-
-  function find(san: string, wanted: Wanted): KnownLine | null {
-    if (follows) {
-      const next = last(made[0]!);
-      const found = fits(next, wanted) ? play(next, san) : null;
-      if (found) return found;
-    }
-    if (wanted.number === null && wanted.black === null) {
-      // Without a number it is about the position on the board, or it is a move of one of the lines.
-      const here = at ? play(at, san) : null;
-      if (here) return here;
-      const plain = san.replace(/[+#]$/, '').replaceAll('0', 'O');
-      for (const line of [...made, ...lines]) {
-        const index = line.moves.findIndex((move) => move.san.replace(/[+#]$/, '') === plain);
-        if (index !== -1) return { start: line.start, moves: line.moves.slice(0, index + 1) };
-      }
-      return null;
-    }
-    const near = at && fits(at, wanted) ? [at] : [];
-    for (const place of [...made.flatMap((line) => places(line).reverse()), ...near, ...[...lines, START].flatMap(places)]) {
-      if (!fits(place, wanted)) continue;
-      const found = play(place, san);
-      if (found) return found;
-    }
-    return null;
-  }
-
-  return function read(text: string): Piece[] {
-    const pieces: Piece[] = [];
+function mentionsIn(texts: readonly string[]): readonly Mention[] {
+  const found: Mention[] = [];
+  /** What stands between a move and the one before it, which can be in the text before: a bold move is a text of its own. */
+  let between = '';
+  texts.forEach((text, index) => {
     let from = 0;
-    const words = (to: number) => {
-      if (to > from) pieces.push({ kind: 'words', text: text.slice(from, to) });
-    };
     for (const match of text.matchAll(MOVE)) {
       const [whole, number, dots, bare, san] = match as unknown as [string, string | undefined, string | undefined, string | undefined, string];
-      const between = text.slice(from, match.index);
-      follows &&= JOINS.test(between);
+      between += text.slice(from, match.index);
       const numbered = number !== undefined || bare !== undefined;
-      // "e4" alone is a square, unless it goes on from a move or somebody plays it.
-      if (!numbered && !follows && PAWN_STEP.test(san) && !PLAYS.test(between)) {
-        follows = false;
-        continue;
-      }
-      const line = find(san, { number: number === undefined ? null : Number(number), black: numbered ? (bare ?? dots) !== '.' : null });
-      follows = line !== null;
-      if (!line) continue;
-      words(match.index);
-      made.unshift(line);
-      pieces.push({ kind: 'move', number: whole.slice(0, whole.length - san.length).replace(/\s/g, ''), san, line });
+      found.push({
+        text: index,
+        from: match.index,
+        to: match.index + whole.length,
+        prefix: whole.slice(0, whole.length - san.length).replace(/\s/g, ''),
+        san,
+        number: number === undefined ? null : Number(number),
+        black: numbered ? (bare ?? dots) !== '.' : null,
+        joins: found.length > 0 && JOINS.test(between),
+        square: !numbered && PAWN_STEP.test(san) && !PLAYS.test(between),
+      });
       from = match.index + whole.length;
+      between = '';
     }
-    follows &&= JOINS.test(text.slice(from));
-    words(text.length);
-    return pieces;
-  };
+    between += text.slice(from);
+  });
+  return found;
 }
 
-export type MoveReader = ReturnType<typeof moveReader>;
+export interface Read {
+  /** The pieces of each text. */
+  readonly pieces: readonly (readonly Piece[])[];
+  /** The lines that the words themselves have played, the newest first. */
+  readonly played: readonly KnownLine[];
+}
+
+/**
+ * Finds the moves in words that stand one after another, so that "8.Nxe5 Bxd1 9.Bxf7+" goes on from move to move. `lines`
+ * are what the words can be about, the likeliest first, and `at` is the position on the board then. A move is legal in many
+ * positions, so it is the one from which most of the moves written after each other can be played.
+ */
+export function readMoves(texts: readonly string[], lines: readonly KnownLine[], at: Place | null = null): Read {
+  const mentions = mentionsIn(texts);
+  const played: KnownLine[] = [];
+
+  /** Where a move can have been played, the likeliest first. */
+  function placesFor(move: Mention): readonly Place[] {
+    const here = at ? [at] : [];
+    if (move.number === null && move.black === null) {
+      // Without a number it is about the position on the board, or it is a move of one of the lines.
+      const inLines = [...played, ...lines].map((line) => ({ line, length: line.moves.findIndex(({ san }) => plain(san) === plain(move.san)) }));
+      return [...here, ...inLines.filter(({ length }) => length !== -1)];
+    }
+    const all = [...played.flatMap((line) => placesOf(line).toReversed()), ...here, ...[...lines, START].flatMap(placesOf)];
+    return all.filter((place) => fits(place, move));
+  }
+
+  function find(index: number): KnownLine | null {
+    const move = mentions[index]!;
+    const seen = new Set<string>();
+    let best: KnownLine | null = null;
+    let most = 0;
+    for (const place of placesFor(move)) {
+      const fen = positionsOf(place.line)[place.length];
+      if (fen === undefined || seen.has(fen)) continue;
+      seen.add(fen);
+      const found = play(place, move.san);
+      let count = 0;
+      for (let line = found, next = index + 1; line; next += 1) {
+        count += 1;
+        line = mentions[next]?.joins ? follow(line, mentions[next]!) : null;
+      }
+      if (count > most) [best, most] = [found, count];
+    }
+    return best;
+  }
+
+  const pieces = texts.map((): Piece[] => []);
+  const ends = texts.map(() => 0);
+  const words = (text: number, to: number) => {
+    if (to > ends[text]!) pieces[text]!.push({ kind: 'words', text: texts[text]!.slice(ends[text], to) });
+  };
+  let before: KnownLine | null = null;
+  for (const [index, move] of mentions.entries()) {
+    const from: KnownLine | null = move.joins ? before : null;
+    const next: KnownLine | null = from && follow(from, move);
+    before = next ?? (move.square && !from ? null : find(index));
+    if (!before) continue;
+    // It goes on with the newest line, which is one line still.
+    if (next) played.shift();
+    played.unshift(before);
+    words(move.text, move.from);
+    pieces[move.text]!.push({ kind: 'move', number: move.prefix, san: move.san, line: before });
+    ends[move.text] = move.to;
+  }
+  texts.forEach((text, index) => words(index, text.length));
+  return { pieces, played };
+}
 
 /**
  * The line that a question is about when it says all of it: "What is the idea behind 1.e4 e5 2.Nf3?" Null when the words
  * play no moves from the beginning of a game, or two lines that part.
  */
 export function lineIn(text: string): KnownLine | null {
-  const lines = moveReader([])(text).flatMap((piece) => (piece.kind === 'move' ? [piece.line] : []));
-  const longest = lines.reduce<KnownLine | null>((best, line) => (best && best.moves.length >= line.moves.length ? best : line), null);
+  const { played } = readMoves([text], []);
+  const longest = played.reduce<KnownLine | null>((best, line) => (best && best.moves.length >= line.moves.length ? best : line), null);
   if (!longest || longest.moves.length < 2) return null;
-  return lines.every(({ moves }) => moves.every(({ uci }, index) => uci === longest.moves[index]!.uci)) ? longest : null;
+  return played.every(({ moves }) => moves.every(({ uci }, index) => uci === longest.moves[index]!.uci)) ? longest : null;
 }
 
 /** The same words with every move said, for a screen reader: "knight takes f7". A square stays a square. */

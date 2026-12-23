@@ -35,8 +35,7 @@ export interface Told extends Row {
 
 export type Entry =
   | { readonly kind: 'told'; readonly row: Told }
-  /** `fen` is the board when the player asked. */
-  | { readonly kind: 'item'; readonly item: TranscriptItem; readonly fen: string | null };
+  | { readonly kind: 'item'; readonly item: TranscriptItem };
 
 export interface Answer {
   /** What it looked at before it answered, in the server's words. */
@@ -127,14 +126,12 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   const after: Entry[][] = told.map(() => []);
   const rest: Entry[] = [];
   let place = told.length - 1;
-  let fen: string | null = null;
   let asked = false;
   for (const item of items) {
     // What nobody asked for and is about no board, such as news of the player's games, stands where the talk has got to.
     if (item.kind !== 'notice') place = placeOf(item, told) ?? (item.kind === 'user' || asked ? place : told.length - 1);
-    if (item.kind === 'user') fen = item.board?.fen ?? null;
     if (item.kind !== 'notice') asked = item.kind === 'user';
-    (after[place] ?? rest).push({ kind: 'item', item, fen });
+    (after[place] ?? rest).push({ kind: 'item', item });
   }
   const said = [...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
   if (!stands) return said;

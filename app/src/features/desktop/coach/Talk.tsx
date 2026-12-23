@@ -11,8 +11,9 @@ import { Icon } from '../Icon';
 import { reducedMotion } from '../motion';
 import type { Choices } from '../store/model';
 import { Btn, Dots, IconBtn, Mini, Row as MadeRow, San, SideSquare, Sign } from '../ui';
+import { aboutByRow, type About } from './context';
 import { Markdown } from './Markdown';
-import { answerOf, linesOf, pictureOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
+import { answerOf, pictureOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
 import type { KnownLine } from './moves';
 import { spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { troubleText } from './trouble';
@@ -28,7 +29,7 @@ export interface Hands {
 
 /** What is the same for every message. */
 interface Around {
-  /** What the words can be about: the lines of the boards of this thread. */
+  /** What the app's own words can be about: the lines of the boards of this thread. */
   readonly lines: readonly KnownLine[];
   /** Whether a position is the one on the board now. */
   readonly onBoard: (spot: Spot) => boolean;
@@ -54,18 +55,19 @@ export function Talk({ chat, read, entries, choices, ...around }: Around & {
   const thinks = last?.kind === 'assistant' && last.status === 'streaming';
   const told = useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : [])));
   const now = nowOf(entries, around.onBoard);
+  const abouts = aboutByRow(chat.items, around.lines);
   return (
     <>
       <div ref={scroller} className="scroll" tabIndex={-1}>
         <ol ref={list} className="talk" aria-label="The talk" {...keys}>
           {entries.map((entry, index) => {
-            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} lines={around.lines} hands={around.hands} />;
+            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: around.lines, at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
             const { item } = entry;
             if (item.kind === 'notice') return <li key={item.id} className="aside" data-starts>{item.text}</li>;
             if (item.kind === 'user') return <Mine key={item.id} item={item} />;
             const before = entries[index - 1];
             const asked = before?.kind === 'item' && before.item.kind === 'user';
-            return <Said key={item.id} item={item} fen={entry.fen} starts={!asked} stopping={chat.turn.status === 'stopping' && chat.turn.assistantId === item.id} now={now} lines={around.lines} hands={around.hands} />;
+            return <Said key={item.id} item={item} starts={!asked} stopping={chat.turn.status === 'stopping' && chat.turn.assistantId === item.id} now={now} abouts={abouts} hands={around.hands} />;
           })}
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
         </ol>
@@ -261,13 +263,13 @@ function nowOf(entries: readonly Entry[], onBoard: Around['onBoard']): Spot | Bo
 const isNow = ({ spot }: Row, now: ReturnType<typeof nowOf>) => spot !== null && now !== null && (spot === now || (spot.kind === 'event' && spot.event === now));
 
 /** An answer: a row for each board in it. */
-function Said({ item, starts, stopping, fen, lines, now, hands }: Omit<Around, 'onBoard'> & {
+function Said({ item, starts, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
   readonly item: AssistantItem;
   readonly starts: boolean;
   readonly stopping: boolean;
-  /** The board when the player asked. */
-  readonly fen: string | null;
   readonly now: ReturnType<typeof nowOf>;
+  /** What the words of each row can be about. */
+  readonly abouts: ReturnType<typeof aboutByRow>;
 }) {
   const { rows, looked, doing } = answerOf(item, stopping);
   if (rows.length === 0 && !doing && item.status !== 'stopped') return null;
@@ -282,28 +284,32 @@ function Said({ item, starts, stopping, fen, lines, now, hands }: Omit<Around, '
       over={index === 0 && row.parts.length > 0 && looked.length > 0 ? <Looked at={looked} /> : null}
       under={index === drawn.length - 1 ? end : null}
       now={isNow(row, now)}
-      fen={fen}
-      lines={lines}
+      about={abouts.get(row.id) ?? NOTHING}
       hands={hands}
     />
   ));
 }
 
+const NOTHING: About = { lines: [], at: whereOf(null, null) };
+const hasMoves = ({ lines }: About) => lines.some(({ moves }) => moves.length > 0);
+
 /** One row. It is drawn again only when something of its own changes, however long the talk is. */
-function Line({ row, now, starts = false, writing = false, fen = null, over, under, lines, hands }: Omit<Around, 'onBoard'> & {
+function Line({ row, now, starts = false, writing = false, over, under, about, hands }: Pick<Around, 'hands'> & {
   readonly row: Told;
   /** Whether what it is about is on the board. */
   readonly now: boolean;
   /** Where somebody starts to read, so it stays in view. */
   readonly starts?: boolean;
   readonly writing?: boolean;
-  readonly fen?: string | null;
+  /** What its words can be about. */
+  readonly about: About;
   readonly over?: ReactNode;
   readonly under?: ReactNode;
 }) {
   const { spot, speaker, parts, note } = row;
-  // The lines the words were about when they were said: the board goes on, and they do not.
-  const [known] = useState(() => ({ lines: [...(spot?.kind === 'event' ? linesOf(spot.event) : []), ...lines], at: whereOf(spot, fen) }));
+  // The lines the words were about when they were said: the board goes on, and they do not. A game can come after the words.
+  const [known, setKnown] = useState(about);
+  if (!hasMoves(known) && hasMoves(about)) setKnown(about);
   const moves = { ...known, onMove: hands.play };
   return (
     <li className={`say${now ? ' now' : ''}`} aria-current={now || undefined} data-starts={starts || undefined}>

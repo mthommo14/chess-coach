@@ -4,7 +4,7 @@ import { lexer, type Token, type Tokens } from 'marked';
 import { Fragment, type ReactNode } from 'react';
 
 import { San } from '../ui';
-import { moveReader, type KnownLine, type MoveReader } from './moves';
+import { readMoves, type KnownLine, type Piece } from './moves';
 
 export interface Moves {
   /** What the words can be about, the likeliest first. */
@@ -24,18 +24,29 @@ const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (enti
 /** A link to anything else is shown as its words. */
 const WEB_ADDRESS = /^(?:https?|mailto):/i;
 
-/** One pass from the first word to the last, because a move is read with the ones before it in mind. */
+/** Twice through all the words: a move is read with those before and after it in mind, and then everything is drawn. */
 function draw(source: string, moves: Moves | undefined): ReactNode {
-  const read: MoveReader = moves ? moveReader(moves.lines, moves.at) : (text) => [{ kind: 'words', text }];
-
-  const plain = (text: string): ReactNode =>
-    read(decode(text)).map((piece, index) =>
+  const tokens = lexer(source);
+  const texts: string[] = [];
+  drawn(tokens, (text) => {
+    texts.push(decode(text));
+    return null;
+  });
+  const pieces: readonly (readonly Piece[])[] = moves ? readMoves(texts, moves.lines, moves.at).pieces : texts.map((text) => [{ kind: 'words', text }]);
+  let next = 0;
+  return drawn(tokens, () =>
+    pieces[next++]!.map((piece, index) =>
       piece.kind === 'words' ? (
         <Fragment key={index}>{piece.text}</Fragment>
       ) : (
         <San key={index} number={piece.number} san={piece.san.replaceAll('0', 'O')} onPress={() => moves!.onMove(piece.line)} />
       ),
-    );
+    ),
+  );
+}
+
+/** The blocks as elements. `plain` draws a text without anything in it, and is called for one after another as they stand. */
+function drawn(source: readonly Token[], plain: (text: string) => ReactNode): ReactNode {
   const blocks = (tokens: readonly Token[]): ReactNode => tokens.map((token, index) => <Fragment key={index}>{block(token)}</Fragment>);
   const inline = (tokens: readonly Token[] | undefined, text: string): ReactNode =>
     tokens ? tokens.map((token, index) => <Fragment key={index}>{phrase(token)}</Fragment>) : plain(text);
@@ -110,5 +121,5 @@ function draw(source: string, moves: Moves | undefined): ReactNode {
     }
   }
 
-  return blocks(lexer(source));
+  return blocks(source);
 }

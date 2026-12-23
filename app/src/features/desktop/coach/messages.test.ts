@@ -5,7 +5,7 @@ import type { BoardEvent } from '@/api/types';
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 
 import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
-import { moveReader } from './moves';
+import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const event = (id: string, set: Partial<BoardEvent> = {}): BoardEvent => ({
@@ -66,7 +66,6 @@ test('a question stands after the move it was about, also when it was asked late
   ]);
   expect(order([asks('q1', { fen: 'x', game: { game_id: 'g', ply: 3 } })], [first, at(14)])).toEqual(['first', 'q1', 'm14']);
   expect(order([reply('a1'), asks('q1', { fen: 'x' })], [])).toEqual(['a1', 'q1']);
-  expect(entriesOf([asks('q1', { fen: 'x' }), reply('a1')], [])[1]).toEqual({ kind: 'item', item: reply('a1'), fen: 'x' });
   // The row of a puzzle comes when it is over: what was asked before that stands before it.
   const puzzle = (index: number, status: string) => ({ fen: `fen${index}`, puzzle: { index, status } });
   expect(order([asks('clue', puzzle(1, 'solving')), asks('why', puzzle(1, 'solved')), asks('next', puzzle(2, 'solving'))], [first, at(0), at(1)])).toEqual(['first', 'm0', 'clue', 'm1', 'why', 'next']);
@@ -119,7 +118,7 @@ test('moves in the words about a question are found in what led to it', () => {
   const asks = event('b', { kind: 'find_move', fen: AFTER, lead: LEAD });
   const spot = { kind: 'event', event: asks } as const;
   const where = whereOf(spot, null);
-  const found = moveReader([where.line], where)('After 1...e5 there is Nc3.').flatMap((piece) => (piece.kind === 'move' ? [[piece.san, piece.line.moves.length]] : []));
+  const found = readMoves(['After 1...e5 there is Nc3.'], [where.line], where).pieces[0]!.flatMap((piece) => (piece.kind === 'move' ? [[piece.san, piece.line.moves.length]] : []));
   expect(found).toEqual([['e5', 2], ['Nc3', 3]]);
   expect(whereOf(null, AFTER)).toEqual({ line: { start: AFTER, moves: [] }, length: 0 });
 });

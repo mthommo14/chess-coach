@@ -1,4 +1,4 @@
-import { lineIn, moveReader, sayMoves, type KnownLine, type Piece } from './moves';
+import { lineIn, readMoves, sayMoves, type KnownLine, type Piece } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Ng5 h6 6.Nxf7 */
@@ -10,6 +10,7 @@ const ALIEN: KnownLine = {
   ].map(([uci, san]) => ({ uci: uci!, san: san! })),
 };
 
+const moveReader = (lines: readonly KnownLine[], at: Parameters<typeof readMoves>[2] = null) => (text: string) => readMoves([text], lines, at).pieces[0]!;
 const lengths = (pieces: readonly Piece[]) => pieces.flatMap((piece) => (piece.kind === 'move' ? [[piece.number + piece.san, piece.line.moves.length]] : []));
 const whole = (pieces: readonly Piece[]) => pieces.map((piece) => (piece.kind === 'words' ? piece.text : piece.number + piece.san)).join('');
 
@@ -38,9 +39,9 @@ test('an opening is found from the start when nothing else is known', () => {
 });
 
 test('it goes on from one piece of text to the next, as bold words are pieces of their own', () => {
-  const read = moveReader([ALIEN]);
-  expect(lengths(read('6.Nxf7 '))).toEqual([['6.Nxf7', 11]]);
-  expect(lengths(read('Kxf7'))).toEqual([['Kxf7', 12]]);
+  const [bold, rest] = readMoves(['6.Nxf7 ', 'Kxf7'], [ALIEN]).pieces;
+  expect(lengths(bold!)).toEqual([['6.Nxf7', 11]]);
+  expect(lengths(rest!)).toEqual([['Kxf7', 12]]);
 });
 
 test('a square is not a move', () => {
@@ -75,4 +76,13 @@ test('web addresses, words and squares in words are left alone', () => {
 test('moves are said in words, and squares are left alone', () => {
   expect(sayMoves('6.Nxf7 Kxf7 is forced. Then Qh5+ looks at e5.')).toBe('6, knight takes f7 king takes f7 is forced. Then queen h5, check looks at e5.');
   expect(sayMoves('Black plays 0-0.')).toBe('Black plays castles kingside.');
+});
+
+test('moves written after each other are played from where most of them can be', () => {
+  const other: KnownLine = { start: START, moves: [...ALIEN.moves.slice(0, 8), { uci: 'g1f3', san: 'Nf3' }] };
+  const fifth = (...texts: string[]) => readMoves(texts, [other, ALIEN]).pieces.flat().flatMap((piece) => (piece.kind === 'move' ? [piece.line.moves[8]!.san] : []));
+  // Alone it is the first line it can be in. In that one there is no knight to take on f7, so with more moves it is the other.
+  expect(fifth('5...h6 is slow.')).toEqual(['Nf3']);
+  expect(fifth('5...h6 6.Nxf7 Kxf7')).toEqual(['Ng5', 'Ng5', 'Ng5']);
+  expect(fifth('First ', '5...h6', ', then ', '6.Nxf7')).toEqual(['Ng5', 'Ng5']);
 });
