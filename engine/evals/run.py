@@ -34,6 +34,7 @@ OUT = money.OUT
 WRITTEN = {"cases": CASES, "held-out": HELD_OUT, "teaching": TEACHING}
 BANK = ("quick", "tuning", "held_out")
 MOST_A_TALK = 0.05  # dollars: the coach's own daily limit, and each conversation has a day of its own
+GIVE_UP = 4  # questions in a row that end in an error: then it is the program, and not the questions
 WAIT_SECONDS = 900  # for one conversation, engine and all
 
 
@@ -187,6 +188,7 @@ def main() -> None:
     rows: list[dict] = []
     running: set[Future] = set()
     # A new process every few conversations, so that nothing a coach leaves open piles up.
+    broken = 0
     with ProcessPoolExecutor(args.workers, multiprocessing.get_context("spawn"), max_tasks_per_child=10) as pool:
         while todo or running:
             while todo and len(running) < args.workers:
@@ -206,6 +208,10 @@ def main() -> None:
                     sys.exit(str(err))
                 money.pay(row["usd"])
                 rows.append(row)
+                broken = broken + 1 if "ran" in row["failed"] else 0
+                if broken == GIVE_UP and todo:
+                    print(f"Stopped: {GIVE_UP} questions in a row ended in an error.", flush=True)
+                    todo.clear()
                 print(f"{'NO ' if row['failed'] else 'ok '} {row['job']} {row['case']} {row['seconds']}s "
                       f"{row['calls']} calls " + "; ".join(f"{k}: {v}" for k, v in row["failed"].items()),
                       flush=True)  # fmt: skip

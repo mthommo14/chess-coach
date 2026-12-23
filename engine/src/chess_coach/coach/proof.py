@@ -50,6 +50,7 @@ _COUNTS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5
 _N = r"(?:\d+|" + "|".join(_COUNTS) + ")"
 POINTS = re.compile(rf"\b(?P<n>{_N}) points?\b", re.I)
 _VALUES = {"queen": 9, "rook": 5, "bishop": 3, "knight": 3, "piece": 3, "pawn": 1}
+_VALUED = re.compile(rf"\b({'|'.join(_VALUES)})s?\b[^.!?]*?\bworth\b", re.I)
 _THING = rf"{_N} (?:extra )?(?:{'|'.join(_VALUES)})s?"
 _THINGS = rf"(?P<{{}}>{_THING}(?: and {_THING})?)"
 _WAY = r"(?:down|up|ahead|behind)"
@@ -178,6 +179,12 @@ def _points(text: str) -> set[int]:
     return {_n(m["n"]) for m in POINTS.finditer(text)}
 
 
+def _is_a_value(text: str, points: re.Match) -> bool:
+    """ "A bishop is worth 3 points" is the rules, and no count of who has more."""
+    named = _VALUED.findall(re.split(r"[.!?]", text[: points.start()])[-1])
+    return bool(named) and _n(points["n"]) == _VALUES[named[-1].lower()]
+
+
 def _worth(things: str) -> int:
     """ "a knight and a pawn" is 4 points."""
     return sum(_n(n) * _VALUES[thing.lower()] for n, thing in _ONE_THING.findall(things))
@@ -197,7 +204,7 @@ def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
                 out.append((m[0], f'"{m[0]}" is not what a tool said about who is better. Use its words for that.'))
     if points := _points(seen.text):
         for m in POINTS.finditer(text):
-            if _n(m["n"]) not in points:
+            if _n(m["n"]) not in points and not _is_a_value(text, m):
                 out.append((m[0], f'"{m[0]}" is not the count in any tool result.'))
     if trades := _trades(seen.text):
         for m in TRADE.finditer(text):

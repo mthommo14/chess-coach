@@ -150,6 +150,8 @@ UP_FOUR = "It is about 4k3/8/8/8/8/8/4PN2/4K3 w - - 0 1. You are 4 points ahead.
     "said, wrong",
     [
         ("You are a knight and a pawn up, 4 points ahead.", []),
+        ("A bishop is worth 3 points, the same as a knight.", []),
+        ("A rook is worth 3 points.", ["3 points"]),
         ("You gave up a rook for it.", []),
         ("You are a rook up.", ["a rook up"]),
         ("They are down two pawns.", ["down two pawns"]),
