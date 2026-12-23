@@ -1,7 +1,7 @@
 # Chess Coach backend
 
 The Python backend for Chess Coach.
-It downloads the player's Chess.com games, analyses them with Stockfish, turns his errors into error events, clusters and puzzles, imports the Lichess puzzle library, and serves all of it, plus a Claude coach, through the HTTP API in `docs/api.md`.
+It downloads the player's games from Chess.com or Lichess, analyses them with Stockfish, turns their errors into error events, clusters and puzzles, imports the Lichess puzzle library, and serves all of it, plus a Claude coach, through the HTTP API in `docs/api.md`.
 
 Stockfish is the source of truth for every chess fact.
 Claude chooses, groups and explains, and never invents a position or a move.
@@ -88,7 +88,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 
 | Command | What it does |
 |---|---|
-| `collect [--all]` | Downloads Chess.com data into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
+| `collect [--all]` | Downloads the player's games from Chess.com or Lichess into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months of Chess.com are cached; the newest two are always refetched because it files games by US date. A player who was added in the app starts with their newest 200 games or so. `--all` refetches every month. |
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a day in the player's time zone. Progress is saved every 10 games. |
 | `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since, or the last 20 games against the ones before for a player who has no benchmark. |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
@@ -574,6 +574,7 @@ These are optional settings of a player: in `.local/player.json` for the usual o
 | `coaching_start` | `CHESS_COACH_COACHING_START` | When coaching began, such as `2026-11-01T11:45` in the player's time zone. The 30 days before it are the benchmark. |
 | `coaching_focus` | `CHESS_COACH_COACHING_FOCUS` | What they agreed to work on, in a sentence the coach is given. |
 | `time_zone` | `CHESS_COACH_TIME_ZONE` | Such as `Europe/London`; `Australia/Perth` unless set. |
+| `time_class` | `CHESS_COACH_TIME_CLASS` | The kind of game their numbers are about: `rapid` unless set, or `blitz`, `bullet` or `daily`. |
 
 The variables win over the file, and the file is left out when `CHESS_COACH_USERNAME` names somebody else than it does.
 `publish` sends the settings along in `shared/manifest.json`, and the hosted copy takes them from there.
@@ -603,7 +604,17 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 
 ## More than one player
 
-`.local/players.json` at the top of the repository, or `CHESS_COACH_MORE_PLAYERS` with the same text, lists the players besides the usual one:
+There are three ways to be a player here:
+
+- The usual one, from `.local/player.json` or the environment.
+- Those in a list, which a hosted copy has too (below).
+- Those who were added in the app (`players_api.py`, `POST /api/players`), with an account on Chess.com or Lichess, or with none and only how well they play.
+  Each has a folder `<data>/players/<id>/`, with a `player.json` that says who they are and everything of theirs beside it.
+  Removing one renames that file to `player.removed.json`, so nothing is erased, and `POST /api/players/restore` brings them back.
+
+What anyone changes in the app about themselves is in `player.json` in their data directory, also for the usual player, and wins over the files in `.local`, which the app never writes.
+
+`.local/players.json` at the top of the repository, or `CHESS_COACH_MORE_PLAYERS` with the same text, is the list:
 
 ```json
 [{ "id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data" }]
@@ -615,10 +626,49 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
   `config.username()`, `player_name()` and `data_dir()` read it, and through them everything else does, `state.connect()` included.
 - With nobody chosen they are the usual player's, so the command line and the MCP server are about that player.
   On the hosted copy that is an error (`NobodyChosenError`), so a way in that forgets to choose shows nothing.
-  To fetch and analyse another player's games from the command line, set `CHESS_COACH_USERNAME`, `CHESS_COACH_PLAYER_NAME` and `CHESS_COACH_DATA_DIR` to theirs.
+  Set `CHESS_COACH_PLAYER` to somebody's id to have a command be about them.
+  A job's process gets it the same way.
 - The opening book, the Lichess library and what the coach costs belong to everyone and stay in the usual data directory (`config.shared_dir()`, `state.common()`).
 - A cache of anything read from a player's data must have the player in its key, such as the path of their database.
-  `tests/test_players.py` asks for two players' data in turn and at once.
+- `tests/test_apart.py` asks every address of the API for three players, in turn and at once, and looks for anything of one at another.
+  A new address fails it until the test says whether it is about a player.
+
+### A new player's first games
+
+Adding an account starts the job `first` (`newcomer.py`).
+It fetches the newest games and analyses the newest 4 in full, then 36 more in parts of 10, 10 and 16, and after each part the mistakes and puzzles are there.
+Nothing is done twice when it is stopped and started again.
+The player's `time_class` becomes the kind they played most in their newest 100 games.
+
+A game takes one worker about 80 seconds of processor time, so the first part takes as long as its longest game, and much longer when the computer is busy.
+
+### Asking Chess.com and Lichess
+
+`endpoints.py` makes every request, one at a time for this whole computer, with a `User-Agent` that names only the program.
+After a `429` it leaves that site alone for a minute.
+Work in the background waits, and somebody who is looking at the screen is told at once.
+Chess.com's public interface cannot look a game up by its address, so `pasted.py` looks through the archive of a player who was in it.
+
+### Pasted games
+
+`pasted.py` reads a PGN or the address of a game, and keeps it in `<data>/raw/pasted.json`, in the shape that Chess.com gives.
+A game of the player's own counts like any other.
+A game that others played has `rules` `study` (`config.STUDY`) and the time class `other`, and every number leaves it out.
+
+### How well somebody plays
+
+`level.py` puts each player on one of five steps, from what they said or else from their rating, and `config.level()` gives it.
+Whatever has to suit a player asks that and does not look at ratings itself.
+The scale is in [docs/api.md](../docs/api.md), under `Level`.
+
+## Progress
+
+`progress.py` adds up what the player's own work comes to, for `GET /api/progress`.
+
+- Games are compared in groups of 20, and a change is only called one when Student's t puts it outside what chance does 19 times in 20.
+- A puzzle counts once, by its first attempt, and a rate needs 10 of them.
+- A line of a lesson comes back after 1, 3, 7, 16, 35 and then every 75 days, one step for each day it went well.
+- Days in a row count back from yesterday when there is nothing today yet.
 
 ## The hosted copy
 
