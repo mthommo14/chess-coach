@@ -126,6 +126,16 @@ def test_looking_up_and_adding_an_account(client, sites, no_process):
     assert "here already" in refused(client.post("/api/players", json=asked), 409, "conflict")
 
 
+def test_the_account_that_was_just_shown_is_added_without_asking_the_site_again(client, sites):
+    sites.lichess["example_friend"] = [lichess_game("abcdefgh", "Example_Friend", "opp", NOW)]
+    asked = {"site": "lichess", "username": "Example_Friend"}
+    assert client.post("/api/players/look-up", json=asked).status_code == 200
+    before = len(sites.asked)
+    sites.refuse = [429]  # what Lichess answers to a second question within seconds
+    assert add(client, **asked)["username"] == "example_friend"
+    assert len(sites.asked) == before
+
+
 def test_the_usual_players_account_cannot_be_added_again(client, sites):
     sites.chess_com["example_player"] = []
     refused(client.post("/api/players", json={"site": "chess.com", "username": "example_player"}), 409, "conflict")
@@ -343,7 +353,7 @@ def test_an_account_without_games_is_told_so(client, sites, no_puzzles):
     assert done["status"] == "done" and "no games on this account yet" in done["step"]
 
 
-def test_a_first_job_that_cannot_reach_the_site_says_which(client, sites, monkeypatch):
+def test_a_first_job_that_cannot_reach_the_site_says_which(client, sites):
     sites.lichess["example_friend"] = [lichess_game("aaaaaaaa", "Example_Friend", "Opp", NOW)]
     friend = add(client, site="lichess", username="example_friend")
     sites.refuse = [500]

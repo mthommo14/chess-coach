@@ -1037,6 +1037,7 @@ Send an account, or how well they play:
 - `level` is a `name` from [`Level`](#level), or `null` to go by the rating.
   Without an account it is needed.
 - With an account, the job `first` has been started and is in `job`.
+- An account that `look-up` showed in the last 10 minutes is taken as it was, and the site is not asked again.
 - The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
 - Players are kept in the data folder of this computer, each in a folder of their own.
   Like removing and restoring one, it answers `503` with `unavailable` on the hosted copy.

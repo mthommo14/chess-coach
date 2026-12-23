@@ -1,6 +1,7 @@
 """The API to add, change, remove and bring back players. The shapes are in docs/api.md."""
 
 import contextlib
+import time
 from typing import Literal
 
 from fastapi import APIRouter
@@ -13,6 +14,7 @@ Site = Literal["chess.com", "lichess"]
 LevelName = Literal["new", "beginner", "club", "strong", "master"]
 SAVED = {"puzzle_sets": "puzzle_sets", "attempts": "attempts", "chats": "chat_sessions", "lessons": "lessons",
          "notes": "coach_memory"}  # fmt: skip
+SHOWN_FOR = 600.0  # seconds between "Is this you?" and the answer in which the site is not asked again
 
 
 class LookUpIn(Body):
@@ -57,14 +59,6 @@ def details() -> dict:
     }  # fmt: skip
 
 
-def _account(site: str | None, username: str | None) -> accounts.Account | None:
-    if not site and not username:
-        return None
-    if not (site and username):
-        raise accounts.AccountError("Say both the site and the username.")
-    return accounts.look_up(site, username)
-
-
 def _with_first_games(player: config.Player) -> dict:
     with config.playing_as(player):
         jobs.start("first", {})
@@ -75,11 +69,22 @@ def router() -> APIRouter:
     from chess_coach.api import ApiError
 
     r = APIRouter()
+    shown: dict[tuple[str, str], tuple[float, accounts.Account]] = {}  # who was looked up, and when
+
+    def account(site: str | None, username: str | None) -> accounts.Account | None:
+        """Who is meant. "Yes, that is me" comes seconds after a look-up, and Lichess turns away who asks so often."""
+        if not site and not username:
+            return None
+        if not (site and username):
+            raise accounts.AccountError("Say both the site and the username.")
+        at, found = shown.get((site, accounts.username_from(username)), (0.0, None))
+        return found if found and time.monotonic() - at < SHOWN_FOR else accounts.look_up(site, username)
 
     @r.post("/players/look-up")
     def look_up(body: LookUpIn) -> dict:
         players.only_on_this_computer("Adding a player")
         found = accounts.look_up(body.site, body.username)
+        shown[body.site, found.username] = (time.monotonic(), found)
         return {
             "site": found.site, "username": found.username, "name": found.name, "title": found.title,
             "url": found.url, "joined_at": found.joined_at, "last_online_at": found.last_online_at,
@@ -90,7 +95,7 @@ def router() -> APIRouter:
     @r.post("/players")
     def add(body: PlayerIn) -> dict:
         players.only_on_this_computer("Adding a player")
-        made = players.add(_account(body.site, body.username), body.name, body.level, body.time_zone)
+        made = players.add(account(body.site, body.username), body.name, body.level, body.time_zone)
         if made.username:
             return _with_first_games(made)
         with config.playing_as(made):
@@ -117,12 +122,12 @@ def router() -> APIRouter:
         settings = {key: given[key] for key in ("name", "time_zone", "time_class") if key in given}
         if settings or "site" in given or "username" in given:
             players.only_on_this_computer("Changing this")
-        account = _account(given.get("site"), given.get("username"))
-        changed = players.change(account, **settings)
+        added = account(given.get("site"), given.get("username"))
+        changed = players.change(added, **settings)
         with config.playing_as(changed):
             if "level" in given:
                 level.say(given["level"])
-            if account:
+            if added:
                 jobs.start("first", {})
             return details()
 
