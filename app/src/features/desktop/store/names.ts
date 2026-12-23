@@ -160,7 +160,8 @@ export function stateOf(thread: Thread): ThreadState | null {
   if (isThinking(thread)) return 'Thinking';
   if (thread.unread) return 'New answer';
   const board = boardOf(thread);
-  if (isMyMove(board)) return 'Your move';
+  // Puzzles always wait for a move, and how many are done says as much.
+  if (board.subject.kind !== 'puzzles' && isMyMove(board)) return 'Your move';
   if (isPaused(board)) return 'Paused';
   return thread.boards.some((one) => one.subject.kind === 'ai' && one.subject.status === 'playing') ? 'Live' : null;
 }

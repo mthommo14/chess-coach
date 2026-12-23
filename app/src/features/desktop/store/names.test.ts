@@ -63,6 +63,7 @@ describe('the word at the right of a thread is the first that is true', () => {
     expect(stateOf(thread(mine, { unread: true, chat: running }))).toBe('Thinking');
     expect(stateOf(thread(mine, { chat: { ...INITIAL_CHAT_STATE, error: { kind: 'unreachable', message: '', retryOf: 'u' } } }))).toBe('Not sent');
     expect(stateOf(thread(freeBoard('a')))).toBeNull();
+    expect(stateOf(thread(about<'puzzles'>(setBoard('s', 'set', 'Forks'), { count: 8, done: 2 })))).toBeNull();
   });
 
   test('an answer that was going on when the page closed still counts, until it has been read', () => {

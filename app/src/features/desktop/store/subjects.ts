@@ -1,7 +1,7 @@
 // Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
-import type { AiGame, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
-import { createPuzzleState, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
-import { actOnSession, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
+import type { AiGame, BoardEvent, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
+import { createPuzzleState, expectedMove, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
+import { actOnSession, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
@@ -169,6 +169,19 @@ export function isUnsolved(board: Board): boolean {
   const { session } = board.subject;
   if (!session) return true;
   return session.puzzle !== null && !isFinished(session.puzzle) && !session.puzzle.revealed;
+}
+
+/** Help of the coach counts as much as that of the buttons: `tool` is what the coach uses to give a clue or the answer. */
+export function helpedWith(board: Board, tool: string): Board {
+  if (tool === 'puzzle_clue') return actOnPuzzle(board, { type: 'clue' });
+  return tool === 'puzzle_answer' ? actOnPuzzle(board, { type: 'told' }) : board;
+}
+
+/** And so does a line of the coach that begins with the move being looked for. */
+export function givesAway(board: Board, { fen, moves }: Pick<BoardEvent, 'fen' | 'moves'>): Board {
+  const puzzle = sessionOf(board)?.puzzle;
+  const looked = puzzle && expectedMove(puzzle);
+  return looked && moves[0]?.uci === looked.uci && samePlace(fen, puzzle.fen) ? actOnPuzzle(board, { type: 'told' }) : board;
 }
 
 /** The last wrong try at the move being looked for, or null when there is none. */

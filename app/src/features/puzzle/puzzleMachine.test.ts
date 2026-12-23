@@ -6,6 +6,7 @@ import {
   attemptPayload,
   createPuzzleState,
   expectedMove,
+  isFirstTry,
   puzzleReducer,
   restoreFinished,
   type PuzzleAction,
@@ -117,6 +118,20 @@ describe('puzzle state machine', () => {
     ]);
     expect(attemptPayload(solved, 'set_1')).toMatchObject({ result: 'solved', first_try: false, hints: 1 });
     expect(run(opened(SAFE), [{ type: 'hint' }]).hintSquare).toBe('f3');
+  });
+
+  it('counts a clue in words once for each move, and marks the piece after it', () => {
+    const clued = run(opened(SAFE), [{ type: 'clue' }, { type: 'clue' }]);
+    expect(clued).toMatchObject({ hints: 1, clued: true, hintSquare: null });
+    expect(run(clued, [{ type: 'hint' }, { type: 'clue' }])).toMatchObject({ hints: 2, hintSquare: 'f3' });
+  });
+
+  it('is not solved the first time when the coach has shown the answer', () => {
+    const told = run(opened(SAFE), [{ type: 'told' }]);
+    expect(told).toMatchObject({ phase: 'solving', revealed: true });
+    const after = run(told, [{ type: 'move', uci: SAFE.acceptable[0]!.uci, now: 9000 }]);
+    expect(after.phase).toBe('solved');
+    expect(isFirstTry(after)).toBe(false);
   });
 
   it('reveals the solution by playing the rest out, and the puzzle fails', () => {

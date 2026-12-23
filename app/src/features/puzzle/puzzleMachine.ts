@@ -46,6 +46,8 @@ export interface PuzzleState {
   readonly ply: number;
   readonly mistakes: number;
   readonly hints: number;
+  /** The coach has said in words what to look for. */
+  readonly clued: boolean;
   readonly hintSquare: string | null;
   readonly revealed: boolean;
   /** Moves still to play automatically: the opponent's reply, or the rest of a reveal. */
@@ -61,7 +63,9 @@ export type PuzzleAction =
   | { readonly type: 'lead_in_played'; readonly now: number }
   | { readonly type: 'move'; readonly uci: string; readonly now: number }
   | { readonly type: 'auto_move_played'; readonly now: number }
+  | { readonly type: 'clue' }
   | { readonly type: 'hint' }
+  | { readonly type: 'told' }
   | { readonly type: 'reveal'; readonly now: number }
   | { readonly type: 'skip'; readonly now: number };
 
@@ -99,6 +103,7 @@ export function createPuzzleState(puzzle: Puzzle, now: number): PuzzleState {
     ply: 0,
     mistakes: 0,
     hints: 0,
+    clued: false,
     hintSquare: null,
     revealed: false,
     queue: [],
@@ -158,6 +163,14 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
       if (state.phase === 'replying') return { ...moved, phase: 'solving' };
       return rest.length === 0 ? { ...moved, phase: 'failed', finishedAt: action.now } : moved;
     }
+
+    // Words of the coach for the move that is looked for now. Asked for twice they count once.
+    case 'clue':
+      return state.phase === 'solving' && !state.clued && state.hintSquare === null ? { ...state, hints: state.hints + 1, clued: true } : state;
+
+    // The coach has shown the answer. The puzzle can still be played, and counts as shown.
+    case 'told':
+      return isFinished(state) || state.revealed ? state : { ...state, revealed: true };
 
     case 'hint': {
       if (state.phase !== 'solving') return state;
@@ -222,6 +235,7 @@ function applySolverMove(state: PuzzleState, uci: string, now: number): PuzzleSt
     fen: after.fen,
     lastMove: moveFromUci(uci),
     ply: state.ply + 1,
+    clued: false,
     hintSquare: null,
   };
   const done = puzzle.kind === 'safe_move' || after.checkmate || moved.ply >= puzzle.solution.length;

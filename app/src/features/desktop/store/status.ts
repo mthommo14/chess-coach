@@ -68,13 +68,13 @@ const WINS = /^(crushing|advantage|mate)/;
 const fact = (says: string, since: string | null = null): Fact => ({ says, since });
 const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
-function aboutPuzzle({ puzzle, phase }: PuzzleState, missed: boolean): Pick<Strip, 'left' | 'right'> {
+function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean): Pick<Strip, 'left' | 'right'> {
   if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
     return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
   }
-  const right = fact('No engine until you have solved it');
+  const right = revealed ? 'engine' : fact('No engine until you have solved it');
   const side = colorName(puzzle.orientation);
   if (missed) return { left: 'Not that one. Your move', right };
   if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };

@@ -22,7 +22,7 @@ import type { Board, Thread, Workspace } from '../store/model';
 import { cut } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
 import { contextOf } from '../store/status';
-import { lessonBoard, setBoard } from '../store/subjects';
+import { givesAway, helpedWith, lessonBoard, setBoard } from '../store/subjects';
 import { boardOf, changeThread, openThread, putBoard, threadOf, touch } from '../store/threads';
 import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
 import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, wordsFrom } from '../store/words';
@@ -227,6 +227,8 @@ function onEvent(turn: Turn, event: ChatEvent) {
       // From now on the server has it, so its colour and its name are kept there too.
       api.changeChat(event.data.session_id, { color: thread.color, ...(thread.name ? { name: thread.name } : {}) }).catch(() => undefined);
       return;
+    case 'tool_start':
+      return change((board) => helpedWith(board, event.data.name), turn.board);
     case 'board':
       return event.data.walk ? onStep(turn, event.data) : onBoard(turn, event.data);
     case 'play':
@@ -274,7 +276,7 @@ function onBoard(turn: Turn, event: BoardEvent) {
     change((board) => showEvent(board, event, plays(id)), id);
     return;
   }
-  change((board) => (event.place === 'here' ? onOwnBoard(board, event) : null) ?? showEvent(board, event, plays(turn.board)), turn.board);
+  change((board) => (event.place === 'here' ? onOwnBoard(board, event) : null) ?? showEvent(givesAway(board, event), event, plays(turn.board)), turn.board);
 }
 
 /** A step of a lesson, which has a board of its own. The words come with the answer; the chapters are read after it. */

@@ -3,6 +3,7 @@
 import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
+import { serverNow } from '@/api/server';
 import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Lesson, LessonLine, LineMove, Move, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
@@ -327,12 +328,18 @@ function wanted(board: Board): string | null {
 const mark = (id: string, fen: string, uci: string) =>
   change((board) => (shownFen(board) === fen ? { ...board, clue: { fen, arrows: [], squares: [uci.slice(0, 2)] } } : board), id);
 
-/** The piece to move, or the server's clue in a lesson. Against Stockfish it is what Stockfish would play, the piece first. */
+/** The piece to move, after the server's clue in a puzzle, or that clue alone in a lesson. Against Stockfish it is what Stockfish would play, the piece first. */
 export function hint() {
   const board = workspace.onShow();
   const { subject, id } = board;
   if (subject.kind === 'walk') return void helpInWalk(id, false);
-  if (subject.kind === 'puzzles') return puzzleAct('hint');
+  if (subject.kind === 'puzzles') {
+    // What to look for comes first, in words, and the piece after it. Without the server there are no words.
+    const puzzle = sessionOf(board)?.puzzle;
+    const clued = !puzzle || puzzle.clued || puzzle.hintSquare !== null || serverNow().away;
+    if (clued || !ask('Give me a clue')) puzzleAct('hint');
+    return;
+  }
   const fen = shownFen(board);
   const move = wanted(board);
   if (move) mark(id, fen, move);

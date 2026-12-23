@@ -7,7 +7,7 @@ import { shownFen, shownMove } from './line';
 import { START_FEN } from './model';
 import { canMove, move } from './moves';
 import { conceals, isLoading, stripOf } from './status';
-import { brilliantAt, morePuzzles, sessionOf, wantsMore } from './subjects';
+import { brilliantAt, givesAway, helpedWith, morePuzzles, sessionOf, wantsMore } from './subjects';
 import { waitingBegun, waitingBoard, waitingFailed, waitingOf } from './waiting';
 
 const after = (fen: string, uci: string) => playUci(fen, uci)!.fen;
@@ -99,4 +99,19 @@ test('a brilliant move has its mark once the puzzle is over, and not a moment be
   const solving = waitingBegun(board(), set(puzzle('lichess:a', { brilliant: { kind: 'queen' } as never })), 5);
   expect(brilliantAt(solving)).toBeNull();
   expect(brilliantAt(move(solving, 'd1h5', 6))).toBe(2);
+});
+
+describe('what the coach helps with counts', () => {
+  const solving = () => waitingBegun(board(), set(puzzle('lichess:a')), 10);
+  const [clued, told] = ['puzzle_clue', 'puzzle_answer'].map((tool) => sessionOf(helpedWith(solving(), tool))!.puzzle);
+  test('a clue as a hint, and the answer as shown', () => {
+    expect(clued).toMatchObject({ hints: 1, revealed: false });
+    expect(told).toMatchObject({ hints: 0, revealed: true });
+    expect(sessionOf(helpedWith(solving(), 'show_line'))!.puzzle).toMatchObject({ hints: 0, revealed: false });
+  });
+  test('and so does a line that begins with the move, and no other line', () => {
+    const line = (uci: string) => ({ fen: MATE, moves: [{ uci }] }) as unknown as Parameters<typeof givesAway>[1];
+    expect(sessionOf(givesAway(solving(), line('d1h5')))!.puzzle!.revealed).toBe(true);
+    expect(sessionOf(givesAway(solving(), line('d1g4')))!.puzzle!.revealed).toBe(false);
+  });
 });
