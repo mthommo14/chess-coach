@@ -20,7 +20,7 @@ They are nearly always right about tactics, and can be too hopeful or too gloomy
   A difference under half a pawn means nothing for your games.
 - The engine changed its best move after a while. Which do I trust?
   The later one, because it has looked deeper.
-  When two moves swap places like that they are nearly equal, so play the one you understand.
+  When two moves swap places they are often nearly equal: compare their scores, and if those are close, play the one you understand.
 - Can Stockfish be wrong?
   In tactics it is almost never wrong.
   In blocked positions and fortresses its number can be too high or too low, because no line shows how to get through.

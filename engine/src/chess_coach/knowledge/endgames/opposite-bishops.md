@@ -14,7 +14,7 @@ With queens or rooks still on, it is the other way round: the attacker has an ex
 ## Asked
 
 - Are endings with opposite-coloured bishops always a draw?
-  Not always, but often, even a pawn or two down.
+  Not always, but they are often a draw, even for a player who is a pawn or two down.
   The defender blocks on squares the other bishop can never touch.
   With queens or rooks still on, they help whoever attacks.
 

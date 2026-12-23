@@ -17,7 +17,7 @@ At a tournament, put the new piece on the board before you press the clock, and 
 - My pawn reached the other side. What can it become? Can I have two queens?
   It becomes a queen, rook, bishop or knight at once, whichever you like.
   It does not matter what has been captured, so you can have two queens or more.
-  Take a queen unless she would leave the enemy king without a move.
+  Take a queen, unless that would be stalemate: a king with no legal move that is not in check is a draw.
 - Does the new queen work straight away? Can promoting be checkmate?
   The new piece works at once, so promoting can give check or even mate.
   Before you push, check that the new queen cannot simply be taken.

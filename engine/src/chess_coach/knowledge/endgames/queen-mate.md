@@ -16,8 +16,9 @@ Checks are not needed before the end.
 ## Asked
 
 - How do I checkmate with a queen and king without stalemate?
-  Put the queen a knight's move from the king and copy his steps until he is at the edge.
-  Then leave her there and walk your own king up, because one step more could be stalemate.
+  Put the queen a knight's move from the king and copy his steps, until he steps into a corner.
+  Stop there: one step more would be stalemate.
+  Put her on the row beside the edge, so that he can only walk along it, and bring your own king up.
   Mate him with the queen next to him, protected by your king.
 
 ## Boards
