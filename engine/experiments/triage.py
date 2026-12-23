@@ -59,7 +59,7 @@ def scan(job: tuple[str, str]) -> list[dict]:
     game = chess.pgn.read_game(io.StringIO(movetext))
     if game is None:
         return []
-    engine = stockfish.open_engine()
+    engine = chess.engine.SimpleEngine.popen_uci(stockfish.command())
     try:
         nodes = list(game.mainline())
         boards = [game.board(), *(n.board() for n in nodes)]
