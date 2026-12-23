@@ -54,7 +54,8 @@ export function Talk({ chat, read, entries, choices, answers, ...around }: Aroun
   const keys = useTalkKeys(list);
   const said = useSaid(chat, read);
   const last = chat.items.at(-1);
-  const thinks = last?.kind === 'assistant' && last.status === 'streaming';
+  // The message about a new player's games also goes on, and nobody has asked the coach for that.
+  const thinks = last?.kind === 'assistant' && last.status === 'streaming' && chat.turn.status !== 'idle';
   // While ChessBrain is not running the question waits, and the line about that is read out.
   const { away: waits } = useServer();
   const newest = useOnce(!thinks ? said : waits ? '' : 'The coach is thinking.');
