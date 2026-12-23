@@ -119,10 +119,22 @@ def test_an_answer_with_a_made_up_move_is_written_again(server):
     assert said == ["You left a piece where it could be taken."]
     note = sent[1]["messages"][-1]
     assert note["role"] == "user" and "Rxh7 is not in anything a tool returned" in note["content"]
-    assert sent[1]["tool_choice"] == "none"
     # What went back and forth about it is not part of the conversation.
     kept = state.chat_messages(events[0][1]["session_id"])
     assert [m["role"] for m in kept] == ["user", "assistant"] and "Rxh7" not in json.dumps(kept)
+
+
+def test_a_move_from_memory_can_be_looked_up_before_the_answer_is_written_again(server):
+    client, replies, _ = server
+    replies += [
+        stream({"content": "Play 3...d5 there."}),
+        stream(*asks("analyse_position", json.dumps({"moves": ["e4", "e5", "Nc3", "Nf6", "f4"]}))),
+        stream({"content": "Play 3...d5 there."}),
+    ]
+    events = ask(client, "Which reply to the Vienna Gambit do they fear?")
+    assert [d["text"] for n, d in events if n == "text_delta"] == ["Play 3...d5 there."]
+    kept = state.chat_messages(events[0][1]["session_id"])
+    assert "tool" in [m["role"] for m in kept] and "is not in anything a tool returned" not in json.dumps(kept)
 
 
 def test_what_is_still_wrong_the_second_time_is_cut(server):

@@ -20,7 +20,7 @@ from evals.client import Call, Talk, Turn
 
 
 def _talk(kept: dict) -> Talk:
-    fields = {k: v for k, v in kept.items() if k in ("model", "door", "usage", "providers")}
+    fields = {k: v for k, v in kept.items() if k in ("model", "door", "usage", "providers", "sent_back")}
     return Talk([Turn(**t) for t in kept["turns"]], [Call(**c) for c in kept["calls"]], **fields)
 
 

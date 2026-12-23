@@ -60,6 +60,7 @@ class Talk:
     door: str = "mcp"
     usage: dict = field(default_factory=dict)
     providers: dict = field(default_factory=dict)  # of a paid model: who answered, and how many calls
+    sent_back: list = field(default_factory=list)  # and its answers that were not shown, with what was wrong with them
 
     @property
     def reply(self) -> str:
@@ -188,4 +189,5 @@ async def talk(
                         raise RuntimeError(f"The model did not answer: {msg.subtype} {msg.api_error_status}")
             now.seconds = round(time.monotonic() - started, 1)
         out.providers = dict(getattr(client, "providers", {}))
+        out.sent_back = list(getattr(client, "sent_back", []))
     return out

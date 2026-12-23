@@ -254,7 +254,7 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     known = set(MOVE.findall(known_text)) | set(SQUARE.findall(known_text))
     for move in dict.fromkeys(MOVE.findall(text) + NUMBERED_PAWN.findall(text)):
         if move not in known:
-            out.append((move, f"{move} is not in anything a tool returned, so do not name it."))
+            out.append((move, f"{move} is not in anything a tool returned. Have a tool look at it, or leave it out."))
     numbers = {abs(float(n)) for n in NUMBER.findall(known_text)}
     allowed = {round(n) for n in numbers} | {round(100 - n) for n in numbers if n <= 100}
     allowed |= {round(100 * n) for n in numbers if n <= 1}

@@ -91,6 +91,7 @@ class OpenRouterClient:
         self.usage = {"input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}
         self.cost = 0.0
         self.providers: collections.Counter[str] = collections.Counter()  # who answered, and how many calls
+        self.sent_back: list[tuple[str, str]] = []  # every answer the player did not get, and what was wrong with it
         self._transport = transport
         self._http: httpx.AsyncClient | None = None
         self._messages: list[dict] = []
@@ -161,7 +162,7 @@ class OpenRouterClient:
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())
             # One more for each time the answer may go back, or a turn that used every round could end in silence.
             for round_no in range(0 if text else MAX_ROUNDS + 1 + MOST_PROOFS):
-                reply = await self._complete(use_tools=round_no < MAX_ROUNDS and not proofs)
+                reply = await self._complete(use_tools=round_no < MAX_ROUNDS)
                 if self._stop.is_set():
                     failed = "error_during_execution"
                     break
@@ -184,6 +185,7 @@ class OpenRouterClient:
                 text, problem = self._proof(said, last=proofs == MOST_PROOFS)
                 if problem:
                     proofs += 1
+                    self.sent_back.append((said, problem))
                     self._aside = [{"role": "assistant", "content": said}] if said else []
                     self._aside.append({"role": "user", "content": problem})
                     continue
