@@ -278,16 +278,13 @@ def _tagger_cp(cp: int) -> int:
     return tagger.MATE_CP if cp >= MATE_CP - 1000 else cp
 
 
-def fmt_score(cp: int) -> str:
-    """'+2.1', '-0.4', or 'mate in 3', from the point of view the score is given in."""
-    if abs(cp) >= MATE_CP - 1000:
-        n = MATE_CP - abs(cp)
-        return f"mate in {n}" if cp > 0 else f"getting mated in {n}"
-    return f"{cp / 100:+.1f}"
-
-
-def _side(color: str) -> str:
-    return color.capitalize()
+def _went(played: str, cp: int) -> str:
+    """What came of the move the player chose. `cp` is their score after it, told in words: a number would be from
+    their side here, and from White's beside the board."""
+    if cp <= -(MATE_CP - 1000):
+        return f"You played {played}, which let them mate in {MATE_CP + cp}."
+    stood = standing(cp)
+    return f"You played {played}, and {'the game was' if stood == 'about level' else 'you were'} {stood}."
 
 
 Lead = tuple[str, str] | None  # the position before a move, and that move
@@ -384,15 +381,13 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
             if cp >= MATE_CP - 1000:
                 wins = "mates" if n == 1 else f"mates in {n}"
             else:
-                wins = f"wins {won}" if won else f"wins ({fmt_score(cp)})"
+                wins = f"wins {won}" if won else "wins"
             out = [f"{after}{first} {wins}."]
             if idea:
                 out.append(f"The idea is {idea}.")
             if more and not won:
                 out.append(f"The engine goes on {more}.")
-            mine_after = event["cp_after"]
-            mine = numbered(fen, [event["uci"]])
-            out.append(f"You played {mine} and the game was {standing(mine_after)} ({fmt_score(mine_after)}).")
+            out.append(_went(numbered(fen, [event["uci"]]), event["cp_after"]))
             return " ".join(out)
         opp = "Black" if chess.Board(fen).turn == chess.BLACK else "White"  # the solver is his opponent
         mate = cp >= MATE_CP - 1000
@@ -404,7 +399,7 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         elif won:
             out.append(f"{opp} wins {won}, starting with {first}.")
         else:
-            out.append(f"{opp} wins with {first} ({fmt_score(-cp)} for {_side(event['my_color'])}).")
+            out.append(f"{opp} wins with {first}.")
         if idea:
             out.append(f"The idea is {idea}.")
         if more and not won:
@@ -418,13 +413,13 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
     best_win = acceptable[0][1]
     keeps = "your advantage" if best_win >= 60 else "the balance" if best_win >= 40 else "you in the game"
     best_cp = res.get("best_cp")
-    score = f" ({fmt_score(best_cp)})" if best_cp is not None else ""
+    mate = best_cp is not None and best_cp >= MATE_CP - 1000
+    score = f" (mate in {MATE_CP - best_cp})" if mate else ""
     if len(acceptable) == 1:
         out = [f"{after}only {best} keeps {keeps}{score}." if after else f"Only {best} keeps {keeps}{score}."]
     else:
         out = [f"{after}{len(acceptable)} moves keep {keeps}, and {best} is the best{score}."]
     line = res.get("best_line") or [best_uci]
-    mate = best_cp is not None and best_cp >= MATE_CP - 1000  # the score says it already
     if line[0] == best_uci and not mate and (purpose := _purpose(fen, line, lead, best_cp)):
         out.append(f"It {purpose}.")
     elif len(line) > 1 and not mate:
@@ -436,15 +431,15 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
     reply = res.get("played_pv") or []
     lost = _gain(fen, [event["uci"], *reply], not solver, lead) if reply else None
     if played_cp is not None and played_cp <= -(MATE_CP - 1000):
-        out.append(f"You played {played}, which let them mate in {MATE_CP + played_cp}.")
+        out.append(_went(played, played_cp))
     elif lost and lost != "material":
         out.append(f"You played {played}, which let them win {lost}.")
     elif played_cp is None:
         out.append(f"You played {played} instead.")
     elif best_cp is not None and standing(played_cp) == standing(best_cp) == "winning":
-        out.append(f"You played {played}, still winning ({fmt_score(played_cp)}) but well short of {best}.")
+        out.append(f"You played {played}, still winning, but well short of {best}.")
     else:
-        out.append(f"You played {played} and the game was {standing(played_cp)} ({fmt_score(played_cp)}).")
+        out.append(_went(played, played_cp))
     return " ".join(out)
 
 

@@ -212,7 +212,7 @@ A `Player` plus:
     "move_no": 9
   },
   "brilliant": null,
-  "explanation": "After 8...Bg7, 9.Nxc6 wins (+2.1). The idea is a fork. The engine goes on 9...bxc6 10.Bh6. You played 9.O-O-O and the game was about level (+0.3)."
+  "explanation": "After 8...Bg7, 9.Nxc6 wins. The idea is a fork. The engine goes on 9...bxc6 10.Bh6. You played 9.O-O-O, and the game was about level."
 }
 ```
 

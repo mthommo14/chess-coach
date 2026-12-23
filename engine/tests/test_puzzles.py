@@ -105,11 +105,23 @@ def test_win_gap_is_the_lichess_threshold():
     assert pytest.approx(0.7 * 50) == puzzles.MIN_GAP
 
 
-def test_fmt_score():
-    assert puzzles.fmt_score(213) == "+2.1"
-    assert puzzles.fmt_score(-40) == "-0.4"
-    assert puzzles.fmt_score(9997) == "mate in 3"
-    assert puzzles.fmt_score(-9998) == "getting mated in 2"
+@pytest.mark.parametrize(
+    ("cp", "said"),
+    [(-700, "you were losing"), (-100, "you were worse"), (40, "the game was about level"), (300, "you were winning")],
+)
+def test_what_came_of_a_move_is_told_without_a_number(cp, said):
+    """It said "the game was losing (-7.0)" to Black, beside a board that counts for White."""
+    assert puzzles._went("12...Nxc3", cp) == f"You played 12...Nxc3, and {said}."
+    assert puzzles._went("12...Nxc3", -9998) == "You played 12...Nxc3, which let them mate in 2."
+
+
+def test_a_piece_that_is_lost_where_the_line_stops_is_not_won():
+    """ "Wins a queen and a knight": White takes the knight on c3 with the next move."""
+    fen = "r6r/pp2k1pp/2np4/q4Q2/4n3/2N1P3/PPP2PPP/R3KBNR b KQ - 2 12"
+    lead = ("r6r/pp2k1pp/2np4/qN3Q2/4n3/4P3/PPP2PPP/R3KBNR w KQ - 1 12", "b5c3")
+    line = ["a5f5", "g1f3", "e4c3", "f1d3"]
+    assert puzzles._gain(fen, line, chess.BLACK, lead) == "a queen"
+    assert puzzles._gain(fen, line[:1], chess.BLACK, lead) == "a queen"
 
 
 def _event(**kw) -> dict:
@@ -152,7 +164,7 @@ def test_build_missed_chance_is_valid_and_explained():
     assert p["played"] == {"uci": "h5f3", "san": "Qf3", "loss": 0.45}
     assert "mateIn1" in p["themes"] and "opening" in p["themes"]
     assert p["game"]["ended_at"] == "2026-11-02T03:00:00Z" and p["game"]["my_color"] == "white"
-    assert p["explanation"] == "After 3...Nf6, 4.Qxf7# mates. You played 4.Qf3 and the game was about level (+0.4)."
+    assert p["explanation"] == "After 3...Nf6, 4.Qxf7# mates. You played 4.Qf3, and the game was about level."
 
 
 def test_build_safe_move_is_valid():
@@ -279,7 +291,7 @@ def test_missed_chance_explanation_gives_the_point_not_the_move_twice():
     text = puzzles.explain("missed_chance", fen=QXC6_FEN, lead_fen=QXC6_BEFORE, lead_uci="b8c6", event=event,
                            res=res, themes=["fork", "middlegame"])  # fmt: skip
     assert text == (
-        "After 17...Nc6, 18.Qxc6 wins a knight. The idea is a fork. You played 18.Nxc7 and the game was losing (-6.1)."
+        "After 17...Nc6, 18.Qxc6 wins a knight. The idea is a fork. You played 18.Nxc7, and you were losing."
     )
     assert "with the line" not in text and "\u2014" not in text
 
@@ -289,22 +301,20 @@ def test_refute_mine_explanation_names_the_blunder_with_move_numbers():
     res = {"ok": True, "cp": 250, "line": ["c6d4"], "continuation": []}
     text = puzzles.explain("refute_mine", fen=c.fen, lead_fen=c.fen_before_lead_in, lead_uci=c.lead_in,
                            event=c.event, res=res, themes=[])  # fmt: skip
-    assert text == "Your 4.Qf3 was a blunder. Black wins with 4...Nd4 (-2.5 for White). Better was 4.Qxf7#."
+    assert text == "Your 4.Qf3 was a blunder. Black wins with 4...Nd4. Better was 4.Qxf7#."
 
 
 def test_safe_move_explanation_by_how_the_game_stood():
     c = puzzles.candidates(__import__("polars").DataFrame([_event()]))[2]
     one = {"acceptable": [["h5f7", 100.0]], "legal": 40, "best_cp": 9999, "best_line": ["h5f7"], "played_cp": 40}
     text = puzzles.explain("safe_move", fen=c.fen, lead_fen=None, lead_uci=None, event=c.event, res=one, themes=[])
-    assert (
-        text == "Only 4.Qxf7# keeps your advantage (mate in 1). You played 4.Qf3 and the game was about level (+0.4)."
-    )
+    assert text == "Only 4.Qxf7# keeps your advantage (mate in 1). You played 4.Qf3, and the game was about level."
     two = {"acceptable": [["h5f7", 100.0], ["d2d3", 62.0]], "legal": 40, "best_cp": 300,
            "best_line": ["d2d3", "f6g4", "h5g4"], "played_cp": 210}  # fmt: skip
     text = puzzles.explain("safe_move", fen=c.fen, lead_fen=BEFORE, lead_uci="g8f6", event=c.event, res=two, themes=[])
     assert text == (
-        "After 3...Nf6, 2 moves keep your advantage, and 4.Qxf7# is the best (+3.0). The engine goes on 4...Ng4 "
-        "5.Qxg4. You played 4.Qf3, still winning (+2.1) but well short of 4.Qxf7#."
+        "After 3...Nf6, 2 moves keep your advantage, and 4.Qxf7# is the best. The engine goes on 4...Ng4 "
+        "5.Qxg4. You played 4.Qf3, still winning, but well short of 4.Qxf7#."
     )
 
 
@@ -438,7 +448,7 @@ def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_on
     res = {"acceptable": [["d2c3", 59.0]], "best_cp": 100, "best_line": ["d2c3", "g8e7"], "played_cp": -620,
            "played_pv": ["c3a1", "d1a1"]}  # fmt: skip
     text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="a5c3", event=event, res=res, themes=[])
-    assert "8.Bxc3 keeps the balance (+1.0). It takes back on c3. You played 8.b4, which let them win" in text
+    assert "8.Bxc3 keeps the balance. It takes back on c3. You played 8.b4, which let them win" in text
     assert "The engine goes on" not in text
 
 

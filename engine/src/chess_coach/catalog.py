@@ -120,8 +120,22 @@ def library_explanation(before: str, lead_uci: str, fen: str, solution: list[str
     return text + (f" The idea is {idea}." if idea else "")
 
 
-def library_to_api(row: dict, *, strong: bool = False) -> dict:
-    """A row of the Lichess library as an API Puzzle. A `strong` player is also told which moves are the only ones.
+def _plainly(before: str, lead_uci: str, fen: str, solution: list[str]) -> str:
+    """The same for somebody who is new and cannot read a row of moves yet: why it is mate, or what is won."""
+    from chess_coach.coach import facts, mated
+
+    start = chess.Board(fen)
+    end = start.copy(stack=False)
+    for uci in solution:
+        end.push_uci(uci)
+    if end.is_checkmate():
+        return mated.how(end, facts.Voice(start.turn))
+    return f"{numbered(fen, solution[:1])} {_winnings(before, lead_uci, fen, solution)}."
+
+
+def library_to_api(row: dict, *, strong: bool = False, new: bool = False) -> dict:
+    """A row of the Lichess library as an API Puzzle. A `strong` player is also told which moves are the only ones, and
+    who is `new` to chess why it is mate or what is won, without the names of ideas.
 
     Lichess convention: FEN is the position before the opponent's move, the first move in Moves is that opponent
     move, and the solution starts at the second move. Served: the first move is the lead-in and `fen` is the position
@@ -146,7 +160,8 @@ def library_to_api(row: dict, *, strong: bool = False) -> dict:
         non_pawn = sum(exchange.VALUES[p.piece_type] for p in board.piece_map().values() if p.piece_type != chess.PAWN)
         phase = phase_of(board.fullmove_number, non_pawn)
     tags = list(row["opening_tags"] or [])
-    explanation = library_explanation(before, moves[0], fen, moves[1:], themes)
+    explanation = (_plainly(before, moves[0], fen, moves[1:]) if new and "equality" not in themes
+                   else library_explanation(before, moves[0], fen, moves[1:], themes))  # fmt: skip
     if strong and (only := only_moves(fen, moves[1:], themes)):
         explanation = f"{explanation} {only}"
     return {

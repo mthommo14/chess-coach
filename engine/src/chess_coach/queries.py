@@ -338,8 +338,10 @@ def get_puzzles(ids: list[str]) -> dict[str, dict]:
 def _from_library(rows: list[dict]) -> list[dict]:
     from chess_coach import level  # only now: it reads the rating from here
 
-    strong = bool(rows) and level.reads_scores()
-    return [catalog.library_to_api(row, strong=strong) for row in rows]
+    if not rows:
+        return []
+    strong, new = level.reads_scores(), level.current().name == "new"
+    return [catalog.library_to_api(row, strong=strong, new=new) for row in rows]
 
 
 ORDERS = {
