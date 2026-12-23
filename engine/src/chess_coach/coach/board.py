@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import chess
 import chess.engine
 
-from chess_coach import db, queries, state
+from chess_coach import db, queries, review, state
 from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine
 from chess_coach.puzzles import (
@@ -160,6 +160,7 @@ class BoardState:
     answer_event: dict | None = None
     wrong: list[tuple[chess.Board, chess.Move]] = field(default_factory=list)
     lesson: dict | None = None
+    game: dict | None = None  # the reviewed game the question was asked from
 
     def path(self) -> list[chess.Board]:
         """The start and the position after every move."""
@@ -209,6 +210,7 @@ def parse_state(data: dict) -> BoardState:
         screen=screen,
         wrong=wrong,
         lesson=lesson,
+        game=data.get("game"),
     )
     answer = data.get("answer")
     if answer:
@@ -259,6 +261,23 @@ def _after_move(board: chess.Board, move: chess.Move) -> str:
     return f"After it Stockfish gives {_score_text(cp)}{line}."
 
 
+def _game_line(at: dict | None) -> str | None:
+    """Which of the player's games he pressed Ask in, and at which move."""
+    if not at:
+        return None
+    try:
+        game = review.find_game(at["game_id"])
+    except (review.UnknownGameError, db.DatabaseMissingError):
+        return None
+    ply = at["ply"]
+    where = f"at ply {ply}" if ply else "at the start"
+    return (
+        f"Mode: the player pressed Ask in the review of one game, {where}. It is game_id {game['game_id']} against "
+        f"{game['opp_username']}, {game['time_class']}, ended {queries.iso(game['end_time'])}. "
+        "That settles which game is meant."
+    )
+
+
 def _puzzle_block(p: dict) -> list[str]:
     lines = []
     set_id, puzzle_id = p.get("set_id"), p.get("puzzle_id")
@@ -285,7 +304,9 @@ def _puzzle_block(p: dict) -> list[str]:
         + (f" ({', '.join(extra)})" if extra else "")
         + "."
     )
-    puzzle = next((x for x in (state.get_set_items(set_id) if set_id else []) if x["id"] == puzzle_id), None)
+    # The same reading of the set as the app's, so the coach and the player have the same words in front of them.
+    shown = queries.puzzle_set(set_id) if set_id else None
+    puzzle = next((x for x in (shown or {}).get("puzzles", []) if x["id"] == puzzle_id), None)
     if puzzle is None:
         with contextlib.suppress(Exception):
             puzzle = queries.get_puzzles([puzzle_id]).get(puzzle_id)
@@ -370,7 +391,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
     lines = ["[The Practice board, as the app sent it with this message."]
     if parsed.mode == "free":
-        lines.append("Mode: the player's own board, for free play.")
+        lines.append(_game_line(parsed.game) or "Mode: the player's own board, for free play.")
     elif parsed.mode == "puzzle" and parsed.puzzle:
         lines += _puzzle_block(parsed.puzzle)
     elif parsed.mode == "lesson" and parsed.lesson:

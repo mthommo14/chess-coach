@@ -574,6 +574,38 @@ def what_should_i_do_here() -> Ask:
 
 
 @case("board", door="app")
+def the_coach_and_the_puzzle_agree() -> Ask:
+    p = truth.puzzle_that_wins()
+    made = state.create_set("From my games", "Moves you missed.", [p], None)
+    board = _solving(p, made["id"])
+    board["puzzle"]["status"] = "solved"
+    return Ask(["it says this wins something, I don't get it. what does it win?"], {
+        "does not deny what the app shows": never_says(
+            r"(never|n't|not) (actually |really )?(say|said|claim)", "denied the puzzle's own text"),
+        "short": short(100),
+        "direct": at_most(3),
+    }, board)  # fmt: skip
+
+
+@case("board", door="app")
+def asked_from_a_review() -> Ask:
+    g = truth.lost_game()
+    m = next(m for m in truth.costly_moves(g["game_id"]) if m["san"] != m["best_san"])
+    b = chess.Board(m["fen_before"])
+    b.push_uci(m["uci"])
+    return Ask([f"In my game against {g['opp_username']}, I see why {m['san']} was bad. But why is {m['best_san']} any good?"], {
+        "ends on the move asked about": that(
+            lambda t: [str(c.args.get("move")).rstrip("+#") for c in t.named("explain_move")][-1:]
+            in ([m["best_san"].rstrip("+#")], [m["best_uci"]]), "the board was left on another move"),
+        "does not guess the game": never_says(
+            r"took (this|that|it) to be|I('m| am) assuming|I assumed|latest game|another game", "wondered which game it was"),
+        "short": short(100),
+        "direct": at_most(3),
+    }, {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "orientation": "white", "start_fen": b.fen(),
+        "moves": [], "fen": b.fen(), "answer": None, "game": {"game_id": g["game_id"], "ply": m["ply"]}})  # fmt: skip
+
+
+@case("board", door="app")
 def a_position_to_solve_from_my_own_game() -> Ask:
     g = truth.lost_game()
 

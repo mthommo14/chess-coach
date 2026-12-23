@@ -417,17 +417,48 @@ def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | No
     end = board.copy(stack=False)
     for uci in line[: found.ply]:
         end.push_uci(uci)
-    return exchange.haul(board, end, color)
+    return exchange.haul(board, end, color, exchange.new_pieces(board, line[: found.ply], color))
 
 
-def _purpose(fen: str, line: list[str], lead: Lead) -> str | None:
-    """What the best move is for: what it wins, or what anyone can see it do."""
+def _opened(fen: str, line: list[str]) -> str | None:
+    """The file in front of the other king that a line strips of its pawn, when that king is still beside it."""
+    board = chess.Board(fen)
+    foe = not board.turn
+    end = board.copy(stack=False)
+    for uci in line:
+        end.push_uci(uci)
+    king = end.king(foe)
+    if king is None or chess.square_rank(king) != (0 if foe else 7) or chess.square_file(king) in (3, 4):
+        return None
+    for file in sorted(range(8), key=lambda f: abs(f - chess.square_file(king))):
+        if abs(file - chess.square_file(king)) > 1:
+            return None
+        pawns = [len(b.pieces(chess.PAWN, foe) & chess.BB_FILES[file]) for b in (board, end)]
+        if pawns[0] and not pawns[1]:
+            return chess.FILE_NAMES[file]
+    return None
+
+
+def _borne_out(fen: str, line: list[str], color: chess.Color, cp: int | None) -> bool:
+    """Whether the score agrees with the material at the end of a line. When it is far lower and not winning, the
+    piece is not kept or is paid for later, and saying that it is won would oversell the move."""
+    if cp is None or cp >= 300:
+        return True
+    board = chess.Board(fen)
+    found = exchange.swing(board, line, color)
+    return exchange.balance(board, color) + found.last - cp / 100 < 2
+
+
+def _purpose(fen: str, line: list[str], lead: Lead, cp: int | None = None) -> str | None:
+    """What the best move is for: what it wins, or what anyone can see it do. `cp` is its score."""
     board, best = chess.Board(fen), chess.Move.from_uci(line[0])
     if board.is_capture(best) and lead is not None and _takes(lead) and lead[1][2:4] == line[0][2:4]:
         return f"takes back on {chess.square_name(best.to_square)}"
     won = _gain(fen, line, board.turn, lead)
-    if won and won != "material":
-        return f"wins {won}"
+    if won and won != "material" and _borne_out(fen, line, board.turn, cp):
+        # A pawn alone seldom explains a winning score: an opened king often does.
+        file = _opened(fen, line) if won == "a pawn" else None
+        return f"wins {won}" + (f" and opens the {file}-file in front of their king" if file else "")
     if (does := commentary.what_it_does(board, best)) is not None:
         return does
     if board.is_capture(best):
@@ -500,7 +531,7 @@ def explain(flavour: str, *, fen: str, lead_fen: str | None, lead_uci: str | Non
         out = [f"{after}{len(acceptable)} moves keep {keeps}, and {best} is the best{score}."]
     line = res.get("best_line") or [best_uci]
     mate = best_cp is not None and best_cp >= MATE_CP - 1000  # the score says it already
-    if line[0] == best_uci and not mate and (purpose := _purpose(fen, line, lead)):
+    if line[0] == best_uci and not mate and (purpose := _purpose(fen, line, lead, best_cp)):
         out.append(f"It {purpose}.")
     elif len(line) > 1 and not mate:
         board = chess.Board(fen)

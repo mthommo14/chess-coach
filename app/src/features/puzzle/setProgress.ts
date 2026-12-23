@@ -202,6 +202,6 @@ export function puzzlePrompt(puzzle: Puzzle): string {
 export function puzzleSourceLabel(puzzle: Puzzle): string {
   if (puzzle.source === 'lichess') return puzzle.rating ? `Library puzzle · rated ${puzzle.rating}` : 'Library puzzle';
   // Short enough for one line on a small phone: the side switch is what matters here.
-  if (puzzle.flavour === 'refute_mine') return `As ${puzzle.game?.opponent ?? 'your opponent'}, in your game`;
+  if (puzzle.flavour === 'refute_mine') return `Your game, played as ${puzzle.game?.opponent ?? 'your opponent'}`;
   return `From your game vs ${puzzle.game?.opponent ?? 'an opponent'}`;
 }

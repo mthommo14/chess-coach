@@ -205,7 +205,7 @@ function noteOf(state: PuzzleState, feedback: Feedback): { readonly title: strin
     case 'intro':
       return { title: 'Watch the last move', text: 'Then it is your turn.' };
     case 'replying':
-      return { title: 'Good move', text: 'Keep going.' };
+      return { title: 'Correct', text: 'Keep going.' };
     case 'revealing':
       return { title: 'The solution', text: 'Playing it on the board.' };
     case 'solved':
@@ -218,7 +218,7 @@ function noteOf(state: PuzzleState, feedback: Feedback): { readonly title: strin
       const last = state.wrongMoves.at(-1);
       if (feedback?.kind === 'wrong') return { title: 'Try again', text: `${last ? `${last.san} is not the move.` : 'Not that one.'} ${task}` };
       if (state.hintSquare) return { title: 'A hint', text: `The piece on ${state.hintSquare} is the one to move.` };
-      if (puzzle.kind === 'tactic' && state.ply > 0) return { title: 'Your move again', text: `They played ${state.played.at(-1)?.san ?? 'their move'}. Play the next move on the board.` };
+      if (puzzle.kind === 'tactic' && state.ply > 0) return { title: 'Correct, keep going', text: `They played ${state.played.at(-1)?.san ?? 'their move'}. Find your next move.` };
       return {
         title: side,
         text: puzzle.lead_in && puzzle.fen_before_lead_in ? `After ${formatLine(puzzle.fen_before_lead_in, [puzzle.lead_in])}, ${task.charAt(0).toLowerCase()}${task.slice(1)}` : task,

@@ -129,7 +129,7 @@ describe('set progress', () => {
 
   it('says where a puzzle comes from, and whose side a refute_mine puzzle is played from', () => {
     const refute = PUZZLES.find((puzzle) => puzzle.flavour === 'refute_mine')!;
-    expect(puzzleSourceLabel(refute)).toBe(`As ${refute.game!.opponent}, in your game`);
+    expect(puzzleSourceLabel(refute)).toBe(`Your game, played as ${refute.game!.opponent}`);
     const mine = PUZZLES.find((puzzle) => puzzle.flavour === 'missed_chance')!;
     expect(puzzleSourceLabel(mine)).toBe(`From your game vs ${mine.game!.opponent}`);
   });

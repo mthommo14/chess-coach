@@ -196,10 +196,19 @@ export interface BoardAnswer extends Move {
 }
 
 /** The Practice board as the app sends it with a chat message. */
+export type GameSpeed = 'rapid' | 'blitz' | 'bullet' | 'daily' | 'all';
+
+export interface BoardGame {
+  readonly game_id: string;
+  readonly ply: number;
+}
+
 export interface BoardState {
   readonly mode: BoardMode;
   readonly event_id: string | null;
   readonly puzzle: BoardPuzzle | null;
+  /** The reviewed game a `free` board was opened from, and the move. */
+  readonly game?: BoardGame | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];

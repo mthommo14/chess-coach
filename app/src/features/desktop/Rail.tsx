@@ -4,14 +4,14 @@ import { useChat } from '@/features/chat/ChatProvider';
 
 import { setAppearance, useAppearance } from './appearance';
 import { Lockup, Mark } from './Brand';
-import { agoText, familyOf } from './format';
-import { useGames } from './games';
+import { agoText, familyOf, OUTCOME } from './format';
+import { RESULT, useGames } from './games';
 import { WIDE_RAIL_FROM } from './geometry';
 import { Icon } from './Icon';
 import { PLACES, type Place } from './places';
 import { navigate, type Route } from './route';
 import { useScheme } from './scheme';
-import { IconBtn, Stone, useDesk } from './ui';
+import { IconBtn, useDesk } from './ui';
 
 export const APP_NAME = 'ChessBrain';
 const RECENT = 5;
@@ -136,7 +136,9 @@ function Recent({ game }: { readonly game: string | null }) {
               }}
             >
               <span className="row">
-                <Stone color={one.color === 'white' ? 'black' : 'white'} />
+                <span className={`result ${RESULT[one.outcome].tone}`} role="img" aria-label={OUTCOME[one.outcome]}>
+                  <Icon name={RESULT[one.outcome].icon} />
+                </span>
                 <span className="clip">{one.opponent}</span>
                 <time className="push" dateTime={one.ended_at}>
                   {agoText(one.ended_at)}

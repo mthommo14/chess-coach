@@ -2,7 +2,7 @@
 
 import duckdb
 
-from chess_coach import state
+from chess_coach import queries, state
 from chess_coach.config import coach_db
 
 
@@ -80,3 +80,9 @@ def sets() -> list[dict]:
 
 def notes(kind: str) -> list[dict]:
     return state.list_memory(kind, True, 50)
+
+
+def puzzle_that_wins() -> dict:
+    """One of the player's own puzzles whose text says what the move wins."""
+    found = one("SELECT id FROM puzzles WHERE explanation LIKE '%wins a%' ORDER BY id LIMIT 1")
+    return queries.get_puzzles([found["id"]])[found["id"]]

@@ -236,6 +236,7 @@ The Practice board as the app sends it with a chat message.
     "revealed": true
   },
   "lesson": null,
+  "game": null,
   "orientation": "white",
   "start_fen": "r1bq1rk1/pp2pp1p/2np1npb/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 8",
   "moves": [
@@ -258,6 +259,8 @@ The Practice board as the app sends it with a chat message.
   `finished` is true once a drill has reached the end of the line, and false in `learn`.
   `wrong_moves` are the moves he played in the drill that were not the lesson's, each with the position he played it in, as for a puzzle; it is empty in `learn`.
   A `lesson_id` or `line_id` the backend does not know is not an error: the coach is told the lesson is gone.
+- `game` is `{ "game_id", "ply" }` on a `free` board that was opened by asking about a move in a reviewed game, and `null` or missing otherwise.
+  It tells the coach which game is meant when there are several against the same opponent; an unknown `game_id` is ignored.
 - `start_fen` and `moves` are what happened on the board since the coach last saw it.
   `start_fen` is the position the coach last saw, or, if the board has started something new since, the position that started.
   `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
@@ -734,7 +737,7 @@ Returns one `AiGame`, or `404`.
 
 ### GET /api/games
 
-Query: `outcome` (`won`, `lost`, `drew`), `time_class` (default `rapid`), `limit` (1 to 100, default 20) and `offset`.
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default `rapid`), `limit` (1 to 100, default 20) and `offset`.
 Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
 `waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when Chess.com was last asked.
 

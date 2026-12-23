@@ -52,11 +52,17 @@ class BoardAnswerIn(BaseModel):
     san: str = SAN
 
 
+class BoardGameIn(BaseModel):
+    game_id: str = ID
+    ply: int = Field(ge=0, le=1000)
+
+
 class BoardIn(BaseModel):
     mode: Literal["free", "position", "line", "find_move", "puzzle", "lesson"]
     event_id: str | None = Field(default=None, max_length=120)
     puzzle: BoardPuzzleIn | None = None
     lesson: BoardLessonIn | None = None
+    game: BoardGameIn | None = None
     orientation: Literal["white", "black"] = "white"
     start_fen: str = FEN
     moves: list[BoardMoveIn] = Field(default_factory=list, max_length=600)

@@ -1,5 +1,5 @@
 // Taking a question to the coach from any screen.
-import type { Color } from '@/api/types';
+import type { BoardGame, Color } from '@/api/types';
 import { useChat } from '@/features/chat/ChatProvider';
 import { usePractice } from '@/features/practice/PracticeProvider';
 
@@ -15,14 +15,14 @@ export function useAsk() {
   const { draft, setDraft } = useChat();
   const practice = usePractice();
   /** Leaves the question in the text box, to be sent or changed. */
-  const ask = (question: string, position?: { readonly fen: string; readonly orientation: Color; readonly label?: string }) => {
+  const ask = (question: string, position?: { readonly fen: string; readonly orientation: Color; readonly label?: string; readonly game?: BoardGame }) => {
     // A question a button wrote is replaced; one the player has typed or changed is not.
     if (draft.trim() && draft !== written) {
       showToast('Send or clear your draft in Coach first.', 'error');
       return;
     }
     // The board goes with the message, so it must show what the question is about.
-    if (position) practice.openPosition(position.fen, position.orientation, { label: position.label });
+    if (position) practice.openPosition(position.fen, position.orientation, { label: position.label, game: position.game });
     else if (isIdea(practice.state.activity.id)) practice.clear();
     written = question;
     setDraft(question);

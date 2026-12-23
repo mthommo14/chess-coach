@@ -140,6 +140,22 @@ def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
     assert "the player stepped back to the position after 3...Nf6" in text
 
 
+def test_a_solved_puzzle_carries_the_words_the_app_shows_and_not_the_ones_stored_with_the_set(built):
+    stored = [p | {"explanation": "An older text."} for p in state_puzzles("mine:1:7:missed_chance")]
+    s = state.create_set("Mates", "Because.", stored, "s1")
+    puzzle = {"set_id": s["id"], "puzzle_id": stored[0]["id"], "index": 0, "status": "solved"}
+    text = board.describe(board.parse_state(board_json(mode="puzzle", puzzle=puzzle)), "s1")
+    shown = queries.puzzle_set(s["id"])["puzzles"][0]["explanation"]
+    assert shown in text and "An older text." not in text
+
+
+def test_a_question_from_a_review_names_its_game(built):
+    text = board.describe(board.parse_state(board_json(game={"game_id": "1", "ply": 7})), "s1")
+    assert "It is game_id 1 against" in text and "at ply 7" in text
+    gone = board.describe(board.parse_state(board_json(game={"game_id": "nope", "ply": 7})), "s1")
+    assert "the player's own board, for free play" in gone
+
+
 def state_puzzles(*ids: str) -> list[dict]:
     from chess_coach import queries
 

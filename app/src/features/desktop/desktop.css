@@ -810,8 +810,8 @@
   border-radius: var(--radius);
   color: var(--second);
 }
-.cc .recent .stone {
-  margin-inline: 3px 5px;
+.cc .recent .result {
+  margin-right: 2px;
 }
 .cc .recent small {
   margin: 2px 0 0 26px;
@@ -2245,9 +2245,6 @@
 }
 .cc .game .row small {
   margin: 0;
-}
-.cc .about-game > small {
-  margin-left: 18px;
 }
 .cc .game .result {
   color: var(--second);

@@ -71,7 +71,7 @@ def _winnings(before: str, line: list[str]) -> str:
     found = exchange.swing(start, line, not start.turn)
     if not found.ply or found.last < 1 or found.last != found.end:
         return "wins"
-    return f"wins {exchange.haul(start, end, not start.turn)}"
+    return f"wins {exchange.haul(start, end, not start.turn, exchange.new_pieces(start, line, not start.turn))}"
 
 
 def library_explanation(before: str, lead_uci: str, fen: str, solution: list[str], themes: list[str]) -> str:

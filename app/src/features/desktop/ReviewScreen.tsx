@@ -504,7 +504,7 @@ function Actions(props: {
                 ? slip(name)
                 : `what should I look for after ${name}?`
           }`;
-    askAbout(question, { fen, orientation: review.color, label: move ? `${tried ? plyName(ply, tried.san) : name} against ${review.opponent}` : `Your game against ${review.opponent}` });
+    askAbout(question, { fen, orientation: review.color, game: { game_id: review.id, ply }, label: move ? `${tried ? plyName(ply, tried.san) : name} against ${review.opponent}` : `Your game against ${review.opponent}` });
   };
   const finish = () => {
     if (!practise) return navigate({ view: 'games' });
@@ -535,7 +535,7 @@ function Actions(props: {
 
   const show = (
     <Btn icon="play" aria-pressed={playing === 'show'} disabled={!canShow} tip="Play out what comes next" hotkey="S" onClick={() => props.onPlay('show')}>
-      Show
+      Line
     </Btn>
   );
   const best = (label: string) => (

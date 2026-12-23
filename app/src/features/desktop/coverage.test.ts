@@ -22,6 +22,6 @@ describe('how far back to analyse', () => {
   });
 
   it('says how long it takes', () => {
-    expect([1, 13, 89, 91, 150].map(analysisTime)).toEqual(['about a minute', 'about 13 minutes', 'about 89 minutes', 'about 2 hours', 'about 3 hours']);
+    expect([1, 13, 89, 91, 150].map(analysisTime)).toEqual(['about 2 minutes', 'about 20 minutes', 'about 2 hours', 'about 2 hours', 'about 4 hours']);
   });
 });

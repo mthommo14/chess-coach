@@ -13,6 +13,7 @@ import { aboutBoard, atPoint, findSolved, isOnBoard, placeName, shownFen, shownN
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { useLineAutoplay, usePuzzleClock } from '@/features/practice/practiceTimers';
 import { formatLine } from '@/features/puzzle/moveText';
+import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { BoardCard } from './BoardCard';
 import { CoachStart, useStart, type Answer, type Question } from './CoachStart';
@@ -327,6 +328,17 @@ function startName(fen: string): string {
   return `move ${number ?? 1}, ${turn === 'b' ? 'Black' : 'White'} to play`;
 }
 
+/** Whether the last move played in a puzzle was right, for a player who plays on beside the coach. */
+function puzzleWord(puzzle: PuzzleState): { readonly right: boolean; readonly title: string; readonly text: string } | null {
+  if (puzzle.phase === 'solved') return { right: true, title: 'Correct.', text: 'That solves the puzzle.' };
+  if (puzzle.phase === 'replying') return { right: true, title: 'Correct.', text: '' };
+  if (puzzle.phase !== 'solving') return null;
+  const wrong = puzzle.wrongMoves.at(-1);
+  if (wrong?.fen === puzzle.fen) return { right: false, title: `${formatLine(wrong.fen, [wrong])} is not it.`, text: 'Try another move.' };
+  if (puzzle.puzzle.kind === 'tactic' && puzzle.ply > 0) return { right: true, title: 'Correct.', text: `They played ${puzzle.played.at(-1)?.san ?? 'their move'}. Find your next move.` };
+  return null;
+}
+
 /** What the board has to say, above the conversation: what an older answer was about, a line's note, a verdict on the player's answer, or the way back to a set. */
 function BoardNote() {
   const practice = usePractice();
@@ -397,6 +409,14 @@ function BoardNote() {
       );
     } else notes.push(<small key="find">Play your answer on the board. The coach sees it at once.</small>);
   }
+  const puzzle = activity.kind === 'puzzle' ? activity.session.puzzle : null;
+  const word = puzzle && puzzleWord(puzzle);
+  if (word)
+    notes.push(
+      <span key="puzzle" role="status">
+        <b className={`grade-name ${word.right ? 'best' : 'blunder'}`}>{word.title}</b> {word.text}
+      </span>,
+    );
   if (suspended) {
     const total = suspended.set.puzzles.length;
     notes.push(

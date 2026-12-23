@@ -15,6 +15,7 @@ import type {
   ErrorCode,
   GameOutcome,
   GameReview,
+  GameSpeed,
   GamesPage,
   Health,
   Job,
@@ -154,9 +155,9 @@ export const api = {
       method: 'POST',
       body: {},
     }),
-  games: (query: { readonly outcome?: GameOutcome; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
+  games: (query: { readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
     requestJson<GamesPage>(
-      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}`,
+      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}`,
       { signal },
     ),
   game: (id: string, signal?: AbortSignal) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`, { signal }),

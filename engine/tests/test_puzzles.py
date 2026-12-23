@@ -5,7 +5,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import catalog, puzzles, validate
+from chess_coach import catalog, exchange, puzzles, validate
 
 # Scholar's mate pattern: Black's ...Nf6?? lets White play Qxf7#.
 BEFORE = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
@@ -416,3 +416,30 @@ def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_on
     text = puzzles.explain("safe_move", fen=fen, lead_fen=before, lead_uci="a5c3", event=event, res=res, themes=[])
     assert "8.Bxc3 keeps the balance (+1.0). It takes back on c3. You played 8.b4, which let them win" in text
     assert "The engine goes on" not in text
+
+
+def test_a_promoted_pawn_is_a_new_queen_and_not_one_that_was_won():
+    start = chess.Board("8/P6k/8/8/8/2n5/1P6/K7 w - - 0 1")
+    line = ["a7a8q", "h7g7", "b2c3", "g7f7", "a8b8"]
+    end = start.copy()
+    for uci in line:
+        end.push_uci(uci)
+    made = exchange.new_pieces(start, line, chess.WHITE)
+    assert made == [chess.QUEEN]
+    assert exchange.haul(start, end, chess.WHITE, made) == "a knight and a new queen"
+    # One that is taken straight away is only a pawn lost.
+    taken = chess.Board("1r6/P6k/8/8/8/8/8/K7 w - - 0 1")
+    assert exchange.new_pieces(taken, ["a7a8q", "b8a8"], chess.WHITE) == []
+
+
+def test_a_pawn_that_opens_the_king_says_so():
+    fen = "r2q1r1k/1pp3pp/3bB3/p2p4/3PnB2/P4QP1/1PP2P1P/R4RK1 b - - 0 18"
+    line = ["d6f4", "g3f4", "d8d6", "f3h3", "f8f4", "e6g4"]
+    assert puzzles._purpose(fen, line, None) == "wins a pawn and opens the g-file in front of their king"
+
+
+def test_a_win_the_score_does_not_bear_out_is_not_claimed():
+    fen = "4k3/8/8/3b4/8/2N5/8/4K3 w - - 0 1"
+    line = ["c3d5", "e8d7", "e1e2"]
+    assert puzzles._purpose(fen, line, None, 400) == "wins a bishop"
+    assert puzzles._purpose(fen, line, None, 50) == "takes the bishop on d5"

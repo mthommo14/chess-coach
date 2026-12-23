@@ -5,7 +5,7 @@
 // been played from there, each with who played it; `cursor` is how many of them are on screen.
 // Moving from an earlier position replaces what came after it. A puzzle keeps its grading in the
 // puzzle machine, and its moves are copied into the same history.
-import type { AttemptRequest, BoardAnswer, BoardEvent, BoardState, Color, PuzzleSet } from '@/api/types';
+import type { AttemptRequest, BoardAnswer, BoardEvent, BoardGame, BoardState, Color, PuzzleSet } from '@/api/types';
 import {
   attemptPayload,
   carryOn,
@@ -45,8 +45,8 @@ export interface PuzzleSession {
 }
 
 export type Activity =
-  /** `label` says where a position came from, such as "23.Qxd5 against Alex". */
-  | { readonly kind: 'free'; readonly id: string; readonly label?: string }
+  /** `label` says where a position came from, such as "23.Qxd5 against Alex", and `game` which reviewed game that is. */
+  | { readonly kind: 'free'; readonly id: string; readonly label?: string; readonly game?: BoardGame }
   | { readonly kind: 'position' | 'line'; readonly id: string; readonly event: BoardEvent }
   | { readonly kind: 'find_move'; readonly id: string; readonly event: BoardEvent; readonly tries: readonly FindTry[] }
   | { readonly kind: 'puzzle'; readonly id: string; readonly session: PuzzleSession };
@@ -92,7 +92,7 @@ export type PracticeAction =
   | { readonly type: 'stop_autoplay' }
   | { readonly type: 'clear'; readonly id: string }
   /** Puts any position on the free board, for example one from a game review. */
-  | { readonly type: 'free_position'; readonly fen: string; readonly orientation: Color; readonly id: string; readonly label?: string }
+  | { readonly type: 'free_position'; readonly fen: string; readonly orientation: Color; readonly id: string; readonly label?: string; readonly game?: BoardGame }
   | { readonly type: 'board_event'; readonly event: BoardEvent; readonly id: string }
   | {
       readonly type: 'open_set';
@@ -238,6 +238,7 @@ export function boardForCoach(state: PracticeState, answer: BoardAnswer | null =
           revealed: session.puzzle?.revealed ?? false,
         }
       : null,
+    game: (activity.kind === 'free' && activity.game) || null,
     orientation: state.orientation,
     start_fen: start,
     moves: state.moves.slice(seen).map(({ uci, san, by }) => ({ uci, san, by })),
@@ -486,7 +487,7 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
 
     case 'free_position': {
       const cleared = freeBoard(action.id, action.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);
-      return { ...cleared, activity: { kind: 'free', id: action.id, ...(action.label ? { label: action.label } : {}) }, start: action.fen };
+      return { ...cleared, activity: { kind: 'free', id: action.id, ...(action.label ? { label: action.label } : {}), ...(action.game ? { game: action.game } : {}) }, start: action.fen };
     }
 
     case 'board_event':

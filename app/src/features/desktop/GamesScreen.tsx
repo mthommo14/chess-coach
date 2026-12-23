@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/api/client';
-import type { GameSummary, Job } from '@/api/types';
+import type { GameSpeed, GameSummary, Job } from '@/api/types';
 import { formatPerthTime } from '@/lib/time';
 
 import { Diagram } from './Catalog';
 import { dayText, familyOf, howText, otherGames, OUTCOME, plural, RESULT_WITH, splitVerdict, tallyText, whenText } from './format';
-import { checkForGames, PAGE, pageKey, useGame, useGames, type Filter } from './games';
-import { Icon, type IconName } from './Icon';
+import { checkForGames, PAGE, pageKey, RESULT, useGame, useGames, type Filter } from './games';
+import { Icon } from './Icon';
 import { isGoing, startJob, useJobs } from './jobs';
 import { reload, useResource } from './resource';
 import { RefreshNote } from './RefreshNote';
@@ -22,8 +22,16 @@ const FILTERS = [
   { value: 'drew', label: 'Draws' },
 ] as const;
 
+const SPEEDS = [
+  { value: 'rapid', label: 'Rapid' },
+  { value: 'blitz', label: 'Blitz' },
+  { value: 'all', label: 'All speeds' },
+] as const;
+type Speed = (typeof SPEEDS)[number]['value'];
+
 // Kept while other screens show, so coming back lands where the player left.
 let lastFilter: Filter = 'all';
+let lastSpeed: Speed = 'rapid';
 let lastPages = 1;
 let lastOpened: string | null = null;
 
@@ -44,11 +52,17 @@ export function GamesScreen() {
     setFilterState(next);
     setPages(1);
   };
-  const { data, error } = useGames(filter, 0);
+  const [speed, setSpeedState] = useState<Speed>(lastSpeed);
+  const setSpeed = (next: Speed) => {
+    lastSpeed = next;
+    setSpeedState(next);
+    setPages(1);
+  };
+  const { data, error } = useGames(filter, 0, speed);
   const jobs = useJobs();
   const refresh = jobs.find((job) => job.kind === 'refresh');
   const checking = refresh !== undefined && isGoing(refresh);
-  const empty = data?.total === 0 && filter === 'all';
+  const empty = data?.total === 0 && filter === 'all' && speed === 'rapid';
   const check = (
     <Btn look={empty ? 'primary' : 'outline'} icon="refresh-cw" busy={checking} onClick={checkForGames}>
       {checking ? 'Checking' : 'Check for new games'}
@@ -69,13 +83,16 @@ export function GamesScreen() {
       <div className="archive">
         <header className="header">
           <h1 tabIndex={-1}>Games</h1>
-          {data && !empty ? <small>{plural(data.total, filter === 'all' ? 'rapid game' : KIND[filter][0], filter === 'all' ? undefined : KIND[filter][1])}</small> : null}
+          {data && !empty ? <small>{plural(data.total, filter === 'all' ? `${speed === 'all' ? '' : `${speed} `}game` : KIND[filter][0], filter === 'all' ? undefined : KIND[filter][1])}</small> : null}
           {empty ? null : <span className="push">{check}</span>}
         </header>
         {refresh ? <RefreshNote job={refresh} /> : null}
         {empty ? null : (
           <div className="between filters">
-            <Choice label="Show games" value={filter} options={FILTERS} onChange={setFilter} />
+            <div className="row">
+              <Choice label="Result" value={filter} options={FILTERS} onChange={setFilter} />
+              <Choice label="Speed" value={speed} options={SPEEDS} onChange={setSpeed} />
+            </div>
             <div className="row">
               <Icon name="clock" />
               <Bits>
@@ -86,17 +103,20 @@ export function GamesScreen() {
           </div>
         )}
         {error && !data ? (
-          <Blank alert title="Couldn’t load your games" detail={error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, 0))}>Try again</Btn>} />
+          <Blank alert title="Couldn’t load your games" detail={error} action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, 0, speed))}>Try again</Btn>} />
         ) : empty ? (
           <Blank title="No games yet" detail="Check for games played in the last seven days." action={check} />
         ) : data?.total === 0 ? (
-          <Blank title="No games match" detail="Nothing with that result yet." action={<Btn look="outline" onClick={() => setFilter('all')}>Show all</Btn>} />
+          <Blank title="No games match" detail="Nothing with that result and speed yet." action={<Btn look="outline" onClick={() => {
+            setFilter('all');
+            setSpeed('all');
+          }}>Show all</Btn>} />
         ) : data ? (
           <>
             {latest ? <LatestGame key={latest.id} game={latest} player={data.player} title={latest === data.games[0] ? LATEST[filter] : 'Latest analysed'} /> : null}
             {Array.from({ length: pages }, (_, page) => (
               <div key={page} className="page-of">
-                <Days filter={filter} page={page} without={latest?.id ?? null} jobs={jobs} />
+                <Days filter={filter} speed={speed} page={page} without={latest?.id ?? null} jobs={jobs} />
               </div>
             ))}
           </>
@@ -183,14 +203,14 @@ function LatestGame({ game, title, player }: { readonly game: GameSummary; reado
 }
 
 /** One page of games, the ones of a day together. */
-function Days(props: { readonly filter: Filter; readonly page: number; readonly without: string | null; readonly jobs: readonly Job[] }) {
-  const { filter, page, without } = props;
-  const found = useGames(filter, page);
-  const before = useGames(filter, page === 0 ? null : page - 1).data?.games.at(-1);
+function Days(props: { readonly filter: Filter; readonly speed: GameSpeed; readonly page: number; readonly without: string | null; readonly jobs: readonly Job[] }) {
+  const { filter, speed, page, without } = props;
+  const found = useGames(filter, page, speed);
+  const before = useGames(filter, page === 0 ? null : page - 1, speed).data?.games.at(-1);
   if (!found.data) {
     if (!found.error) return <LoadingRows count={4} />;
     return (
-      <Notice tone="error" action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, page))}>Try again</Btn>}>
+      <Notice tone="error" action={<Btn look="outline" icon="rotate-ccw" onClick={() => reload(pageKey(filter, page, speed))}>Try again</Btn>}>
         {found.error}
       </Notice>
     );
@@ -221,12 +241,6 @@ function Days(props: { readonly filter: Filter; readonly page: number; readonly 
   });
 }
 
-const RESULT: Record<GameSummary['outcome'], { readonly icon: IconName; readonly tone: string }> = {
-  won: { icon: 'circle-check', tone: 'best' },
-  lost: { icon: 'circle-x', tone: 'blunder' },
-  drew: { icon: 'circle-minus', tone: '' },
-};
-
 /** Stories that say no more than the result does. The others are worth a line of their own. */
 const PLAIN_STORIES: readonly (string | null)[] = ['controlled_win', 'hard_fought_win', 'outplayed', 'level_draw'];
 
@@ -247,14 +261,13 @@ function GameRow({ game, job }: { readonly game: GameSummary; readonly job: Job 
   const about = (
     <span className="about-game">
       <span className="row">
-        <Stone color={game.color === 'white' ? 'black' : 'white'} />
         <span className="clip" title={game.opponent}>
           {game.opponent}
         </span>
         <small>{game.opponent_rating}</small>
       </span>
       <small className="clip" title={game.opening ?? undefined}>
-        {game.opening ? familyOf(game.opening) : 'Unknown opening'}
+        {`${game.time_class === 'rapid' ? '' : `${upper(game.time_class)}. `}As ${game.color === 'white' ? 'White' : 'Black'}, ${game.opening ? familyOf(game.opening) : 'unknown opening'}`}
       </small>
     </span>
   );

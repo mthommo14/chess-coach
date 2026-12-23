@@ -93,6 +93,7 @@ describe('the board the coach is told about', () => {
       mode: 'free',
       event_id: null,
       puzzle: null,
+      game: null,
       orientation: 'white',
       start_fen: START_FEN,
       moves: [

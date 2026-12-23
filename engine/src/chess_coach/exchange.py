@@ -5,6 +5,7 @@ line is read at its settled points: nobody is in check, the next move takes noth
 to win by taking.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -70,8 +71,30 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 
-def haul(start: chess.Board, end: chess.Board, color: chess.Color) -> str:
-    """What `color` won between two positions, as a player would say it: 'a knight', 'a rook for a bishop'."""
+def new_pieces(start: chess.Board, line: list[str], color: chess.Color) -> list[chess.PieceType]:
+    """What `color`'s pawns turned into over a line, for those still on the board at the end of it."""
+    board = start.copy(stack=False)
+    made: dict[chess.Square, chess.PieceType] = {}
+    for uci in line:
+        move = chess.Move.from_uci(uci)
+        mover = board.turn
+        piece = made.pop(move.from_square, None) if mover == color else None
+        made.pop(move.to_square, None)
+        if mover == color and (piece := move.promotion or piece):
+            made[move.to_square] = piece
+        board.push(move)
+    return list(made.values())
+
+
+def haul(start: chess.Board, end: chess.Board, color: chess.Color, made: Iterable[chess.PieceType] = ()) -> str:
+    """What `color` won between two positions, as a player would say it: 'a knight', 'a rook for a bishop'.
+
+    `made` is what its pawns turned into: "a new queen", so nobody looks for a queen that was taken."""
+    end = end.copy(stack=False)
+    new = [f"a new {chess.piece_name(piece)}" for piece in sorted(made, reverse=True)]
+    for piece in made:  # count each as the pawn it was
+        square = next(iter(end.pieces(piece, color)))
+        end.set_piece_at(square, chess.Piece(chess.PAWN, color))
     won: list[str] = []
     paid: list[str] = []
     for piece in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN):
@@ -83,6 +106,7 @@ def haul(start: chess.Board, end: chess.Board, color: chess.Color) -> str:
             name = chess.piece_name(piece)
             text = f"a {name}" if abs(net) == 1 else f"{COUNT.get(abs(net), abs(net))} {name}s"
             (won if net > 0 else paid).append(text)
+    won += new
     if not won or len(won) > 2 or len(paid) > 1:
         return "material"
     return " and ".join(won) + (f" for {paid[0]}" if paid else "")
