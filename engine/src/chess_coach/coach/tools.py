@@ -328,9 +328,9 @@ def _score_text(cp: int) -> str:
 
 def analyse_position(args: dict, session_id: str | None = None) -> dict:
     try:
-        pos = chess.Board(args["fen"])
-    except (KeyError, ValueError) as err:
-        raise ToolError(f"Not a valid FEN: {err}") from err
+        pos = chess.Board(args.get("fen") or chess.STARTING_FEN)
+    except ValueError as err:
+        raise ToolError(f"Not a valid FEN: {err}. {board.FROM_THE_START}") from err
     if not pos.is_valid():
         raise ToolError("That position is not legal.")
     seen = [pos.copy(stack=False)]
@@ -828,7 +828,8 @@ POSITION_SOURCE = {
     "ply": {"type": "integer", "minimum": 1, "description": "as in the moves and events tables; the position "
             "is the one before that move (1 is White's first move)"},
     "puzzle_id": {"type": "string", "description": "a puzzle from the search tools or a set"},
-    "moves": _STR_LIST | {"description": "moves (SAN or UCI) to play from that position first"},
+    "moves": _STR_LIST | {"description": "moves (SAN or UCI) to play from that position first; with no position "
+                          "named, from the start of a game"},
     "orientation": {"type": "string", "enum": ["white", "black"],
                     "description": "the side at the bottom; default the player's colour, or the side to move"},
     "caption": {"type": "string", "description": "one line, at most 120 characters"},
@@ -941,17 +942,17 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "analyse_position",
-        "Stockfish evaluation and best lines for a FEN, optionally after some moves (SAN or UCI). Read this instead "
-        "of calculating.",
+        "Stockfish evaluation and best lines for a FEN, or for the position after some moves. Read this instead of "
+        "calculating.",
         {
             "type": "object",
             "properties": {
                 "fen": {"type": "string"},
-                "moves": _STR_LIST | {"description": "moves to play from the FEN first"},
+                "moves": _STR_LIST
+                | {"description": "moves (SAN or UCI) to play first, from the FEN or else from the start of a game"},
                 "lines": {"type": "integer", "minimum": 1, "maximum": 5, "description": "default 3"},
                 "depth": {"type": "integer", "minimum": 10, "maximum": 22, "description": "default 18"},
             },
-            "required": ["fen"],
         },
         annotations=READ_ONLY,
         run=analyse_position,

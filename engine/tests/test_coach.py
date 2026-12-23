@@ -5,7 +5,7 @@ import pytest
 from claude_agent_sdk import AssistantMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
 
 from chess_coach import state, stockfish, validate
-from chess_coach.coach import chat, tools
+from chess_coach.coach import board, chat, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
@@ -393,3 +393,14 @@ def test_whatever_goes_wrong_in_a_tool_comes_back_as_an_answer(built, monkeypatc
     out, ok = tools.call(spec, {"fen": chess.STARTING_FEN}, None)
     assert not ok and out["error"] and out["summary"]
     assert ("Stockfish did not answer" in out["error"]) == isinstance(err, stockfish.EngineFailedError)
+
+
+def test_a_line_from_the_start_of_a_game_needs_no_fen():
+    moves = ["e4", "c6", "d4", "d5"]
+    spec = next(s for s in tools.SPECS if s.name == "analyse_position")
+    out, ok = tools.call(spec, {"moves": moves, "depth": 10, "lines": 1}, None)
+    assert ok and out["fen"].startswith("rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w")
+    named, _, _ = board._source({"moves": moves}, None)
+    assert named.fen() == out["fen"]
+    out, ok = tools.call(spec, {"fen": "rnb1kb1r/pp2ppp/p2ppn2/8 w - - 0 1"}, None)
+    assert not ok and "leave the position out" in out["error"]
