@@ -126,8 +126,20 @@ export function lineFrom(start: string, moves: readonly { readonly uci: string; 
 
 export type Ending = 'checkmate' | 'stalemate' | 'draw';
 
+/** Going through a whole game takes some milliseconds, and it is asked for with every step in it. Lines never change, so it is done once. */
+const endings = new WeakMap<Line['moves'], { readonly start: string; readonly ending: Ending | null }>();
+
 /** How the line has ended on the board, or null while there is something to play. Repetition needs the whole line. */
 export function endingOf(line: Line): Ending | null {
+  if (line.cursor < line.moves.length) return endOf(line);
+  const known = endings.get(line.moves);
+  if (known?.start === line.start) return known.ending;
+  const ending = endOf(line);
+  endings.set(line.moves, { start: line.start, ending });
+  return ending;
+}
+
+function endOf(line: Line): Ending | null {
   const chess = new Chess(line.start);
   for (const { uci } of line.moves.slice(0, line.cursor)) {
     chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci.length > 4 ? { promotion: uci[4]! } : {}) });
