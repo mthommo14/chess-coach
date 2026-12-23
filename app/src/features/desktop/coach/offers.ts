@@ -46,6 +46,7 @@ export type Act =
   /** Against Stockfish, from the position on the board. */
   | { readonly kind: 'play' }
   | { readonly kind: 'games' }
+  | { readonly kind: 'progress' }
   /** The page where a set is put together. */
   | { readonly kind: 'newSet' }
   /** A move that loses a piece: taken back, left as it is, or left and nothing said of the next one. */
@@ -173,15 +174,17 @@ function afterPuzzle({ session }: PuzzlesSubject, fen: string, items: readonly T
 }
 
 /** Another try at a move of the game, once Stockfish has looked at it. */
-function afterTry({ trial, subject }: Board, review: GameReview | null): Offers | null {
+function afterTry({ trial, subject, from }: Board, review: GameReview | null): Offers | null {
   if (!trial?.judged || trial.retryOf === null) return null;
   const { retryOf: ply, judged } = trial;
   const grade = gradeOf(judged);
   const game = subject.kind === 'game' ? subject : null;
   const on = game && review ? onward(game.toSee, momentsOf(review), ply) : [];
+  const back = from === 'progress' ? [does('Back to Progress', { kind: 'progress' })] : [];
   if (isBest(grade) && !judged.played) {
     const next = on.length > 0 || !game || !review ? on : afterGame(game, review);
-    return next.length === 0 ? null : { prompt: null, options: next };
+    const options = [...back, ...next].slice(0, MOST);
+    return options.length === 0 ? null : { prompt: null, options };
   }
   const move = review?.moves[ply - 1];
   return {
@@ -191,6 +194,7 @@ function afterTry({ trial, subject }: Board, review: GameReview | null): Offers 
       again('Let me try another move', ply),
       ...(move && hasBetter(move) && !game?.told?.includes(ply) ? [better(ply)] : []),
       ...(isBad(grade) ? [] : on),
+      ...back,
     ],
   };
 }

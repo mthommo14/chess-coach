@@ -37,6 +37,6 @@ test('the board stands before the mistake, asks for a better move and takes one'
   const board = mistakeBoard('b', review, 6);
   expect(shownFen(board)).toBe('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3');
   expect(stripOf(board)).toMatchObject({ left: 'Black to play', right: { says: 'Against example_friend, move 3' } });
-  expect(board).toMatchObject({ name: 'Where it happened', orientation: 'black', retry: 6 });
+  expect(board).toMatchObject({ name: 'Where it happened', from: 'progress', orientation: 'black', retry: 6 });
   expect(canMove(board)).toBe(true);
 });

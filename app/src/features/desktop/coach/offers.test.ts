@@ -89,6 +89,10 @@ test('after another try at a move there is what it runs into, and another', () =
   // Nothing is left to find once the best move was found.
   expect(tried('Best', {}, [2])).toEqual([null, 'Show me moment 1']);
   expect(tried('Best')).toEqual([null, 'Puzzles from this game', 'Play it on from here', 'Look at another game']);
+  // It was tried on the page of progress, where there is more of it.
+  const there = (label: string) => labels(at(2, { subject: { ...subject, toSee: [2] }, from: 'progress', trial: trial({ label, mark: null, played: false, reply_line: [] }) }));
+  expect(there('Best')).toEqual([null, 'Back to Progress', 'Show me moment 1']);
+  expect(there('Mistake')).toEqual([null, 'Let me try another move', 'Back to Progress']);
 });
 
 test('a sacrifice is asked about with the move that led to it', () => {

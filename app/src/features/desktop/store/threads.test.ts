@@ -203,6 +203,9 @@ describe('a page of the library', () => {
     const space = takeLook(seen, 'd', NOW + 9);
     expect(space.active).toBe('c');
     expect(boardOnShow(space)).toMatchObject({ id: 'b-1', line: { cursor: 1 } });
+    // Where the page asks for a better move, the thread waits for it as well.
+    const asked = changeBoard(seen, 'seen', (board) => ({ ...board, retry: 2, from: 'progress' as const }));
+    expect(boardOnShow(takeLook(asked, 'd', NOW + 9))).toMatchObject({ id: 'b-1', retry: 2, from: 'progress' });
   });
 
   test('stays open when a thread behind it is deleted', () => {

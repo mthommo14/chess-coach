@@ -287,6 +287,8 @@ export interface Board {
   readonly caption?: Caption;
 }
 
+  /** The page that showed it, when there is more to do there than with this one thing. */
+  readonly from?: 'progress';
 // ---------- threads ----------
 
 /** What the app begins by itself, without the coach. */

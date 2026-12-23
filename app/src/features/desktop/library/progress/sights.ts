@@ -19,6 +19,7 @@ export function mistakeBoard(id: string, review: GameReview, ply: number): Board
   return {
     ...board,
     name: 'Where it happened',
+    from: 'progress',
     caption: { left: `${colorName(board.side)} to play`, right: `Against ${review.opponent}, move ${shownFen(board).split(' ')[5]}`, under: 'What would you play here instead?' },
   };
 }

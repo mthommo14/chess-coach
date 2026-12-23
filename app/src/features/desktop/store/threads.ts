@@ -170,7 +170,7 @@ export function takeLook(space: Workspace, id: string, now: number): Workspace {
   const { line } = open.board;
   const there = showBoard(openThread({ ...space, draft: '' }, open.thread.id), open.board.id);
   if (line.moves.length !== seen.line.moves.length || line.start !== seen.line.start) return there;
-  return changeBoard(there, open.board.id, (board) => ({ ...board, line: { ...board.line, cursor: seen.line.cursor }, trial: null, show: null, retry: null }));
+  return changeBoard(there, open.board.id, (board) => ({ ...board, line: { ...board.line, cursor: seen.line.cursor }, trial: null, show: null, retry: seen.retry, from: seen.from }));
 }
 
 /** Deleting the thread on show goes to the one used last; deleting the only one leaves a fresh one. */

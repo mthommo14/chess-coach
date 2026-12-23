@@ -69,7 +69,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
       {practice.error ? <Notice tone="error">{practice.error}</Notice> : null}
       <Accuracy over={over} />
       {mistakes.length > 0 ? (
-        <Section title="What costs you most">
+        <Section title="What costs you most" detail="by win chance lost">
           <Rows
             label="What costs you most"
             rows={(all ? mistakes : mistakes.slice(0, FIRST)).map((one) => ({

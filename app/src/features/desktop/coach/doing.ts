@@ -103,6 +103,7 @@ function act(one: Act, words: string) {
     case 'opening': return teach({ opening: one.name }, one.title);
     case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
     case 'games': return visit('games');
+    case 'progress': return visit('progress');
     case 'newSet': return visit('puzzles', 'new');
     case 'takeBack': return takeBack();
     case 'letStand': return leaveIt();
