@@ -2,7 +2,7 @@
 // and then the answers that can be pressed. Pure.
 import { lexer, type Token } from 'marked';
 
-import type { AssistantItem } from '@/features/chat/chatReducer';
+import type { AssistantItem, TranscriptItem } from '@/features/chat/chatReducer';
 
 import { plural } from '../format';
 import type { Choices } from '../store/model';
@@ -27,6 +27,13 @@ export const plainWords = (markdown: string): string =>
     .map((token) => ended(wordsOf(token).trim()))
     .filter(Boolean)
     .join(' ');
+
+/** What the coach's newest words ask at their end. */
+export function questionIn(items: readonly TranscriptItem[]): string | null {
+  const last = items.at(-1);
+  const part = last?.kind === 'assistant' ? last.parts.at(-1) : undefined;
+  return part?.kind === 'text' ? (plainWords(part.text).split(/(?<=[.!?]) /).at(-1)!.match(/.*\?$/)?.[0] ?? null) : null;
+}
 
 export function spokenAnswer(item: AssistantItem, choices: Choices | null): string {
   const said = answerOf(item).rows.flatMap((row) =>

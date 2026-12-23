@@ -50,6 +50,19 @@
   display: none;
 }
 
+/* While the coach waits for an answer, its words matter more than the line of moves, and on a low phone more than the
+   steps. A button that leads back or on stays. */
+@media (max-width: 900px) {
+  .app:has([data-waits]) .line {
+    display: none;
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .app:has([data-waits]) .stage .drive:not(:has(.ink)) {
+    display: none;
+  }
+}
+
 @media (min-width: 901px) and (max-height: 779px) {
   .stage > .boards {
     height: 46px;

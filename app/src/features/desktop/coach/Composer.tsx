@@ -18,11 +18,11 @@ import { useKnown } from './known';
 import { offersOf, type Offer, type Offers } from './offers';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
+import { questionIn } from './spoken';
 import { backToText, TextBox } from './TextBox';
 import { offerTyped, playTyped, whyNotTyped } from './typed';
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
-
 
 export function Composer() {
   const space = useWorkspace();
@@ -34,7 +34,8 @@ export function Composer() {
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? choicesNow(thread) ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
+  const asked = library === null ? choicesNow(thread) : null;
+  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
   const choose = (offer: Offer) => {
     press(offer);
     backToText();
@@ -60,7 +61,13 @@ export function Composer() {
       <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onStop={stop} onPaste={pasteBoard}>
         <ServerLine said={library === null ? (thread.chat.error?.kind ?? null) : null} />
         {library === null ? <AskName board={board} /> : null}
-        <Choices key={library ?? thread.id} choices={offers} onChoose={choose} />
+        <Choices
+          key={library ?? thread.id}
+          choices={offers}
+          question={asked && offers === asked ? questionIn(thread.chat.items) : null}
+          waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
+          onChoose={choose}
+        />
       </TextBox>
       {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
     </>

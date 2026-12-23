@@ -4,7 +4,14 @@ import { useState } from 'react';
 import type { Choices as Offer } from '../store/model';
 import { useNumberKeys } from './numberKeys';
 
-export function Choices<One extends Offer>({ choices, onChoose }: { readonly choices: One | null; readonly onChoose: (choice: One['options'][number]) => void }) {
+export function Choices<One extends Offer>({ choices, question = null, waits = false, onChoose }: {
+  readonly choices: One | null;
+  /** What the coach's words ask when `prompt` does not. It is repeated here on a low phone, where the words may have no room. */
+  readonly question?: string | null;
+  /** Nothing goes on before one of them is chosen. On a phone other things then make room for the coach's words. */
+  readonly waits?: boolean;
+  readonly onChoose: (choice: One['options'][number]) => void;
+}) {
   // What was on show stays while it goes away.
   const [kept, setKept] = useState(choices);
   const [pressed, setPressed] = useState<number | null>(null);
@@ -21,10 +28,10 @@ export function Choices<One extends Offer>({ choices, onChoose }: { readonly cho
   useNumberKeys(choices?.options.length ?? 0, press);
   if (!kept) return null;
   return (
-    <div className={`answers${choices ? '' : ' gone'}`} inert={!choices} onTransitionEnd={() => choices || setKept(null)}>
+    <div className={`answers${choices ? '' : ' gone'}`} data-waits={(waits && choices !== null) || undefined} inert={!choices} onTransitionEnd={() => choices || setKept(null)}>
       <div>
-        <div className="ask" role="group" aria-label={kept.prompt ?? 'Answers'}>
-          {kept.prompt ? <h3>{kept.prompt}</h3> : null}
+        <div className="ask" role="group" aria-label={kept.prompt ?? question ?? 'Answers'}>
+          {kept.prompt ? <h3>{kept.prompt}</h3> : question ? <h3 className="again" aria-hidden>{question}</h3> : null}
           {kept.options.map((option, index) => (
             <button key={index} type="button" className={`opt${pressed === index ? ' pressed' : ''}`} onClick={() => press(index)}>
               <kbd aria-hidden>{index + 1}</kbd>

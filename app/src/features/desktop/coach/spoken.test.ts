@@ -1,6 +1,6 @@
 import type { AssistantItem } from '@/features/chat/chatReducer';
 
-import { plainWords, spokenAnswer } from './spoken';
+import { plainWords, questionIn, spokenAnswer } from './spoken';
 import { serverText, troubleText } from './trouble';
 
 const answer = (text: string, status: AssistantItem['status'] = 'done'): AssistantItem => ({ kind: 'assistant', id: 'a', createdAt: '', status, parts: [{ kind: 'text', id: 't', text }] });
@@ -14,6 +14,14 @@ test('the answers to press come after it, and a stopped answer says so', () => {
   const choices = { prompt: 'What next?', options: [{ label: 'Show me a trap', message: '', detail: null, start: null }, { label: 'Play it', message: '', detail: null, start: null }] };
   expect(spokenAnswer(answer('That is it.'), choices)).toBe('That is it. What next? 1: Show me a trap. 2: Play it.');
   expect(spokenAnswer(answer('That', 'stopped'), null)).toBe('That. Stopped.');
+});
+
+test('what the newest words ask is their last sentence', () => {
+  expect(questionIn([answer('White plays **3.f4** on move three. How would you like it?')])).toBe('How would you like it?');
+  expect(questionIn([answer('Is it 3.f4?')])).toBe('Is it 3.f4?');
+  expect(questionIn([answer('What next? Look at the board.')])).toBeNull();
+  expect(questionIn([answer('What next?'), { kind: 'user', id: 'u', text: 'The first.', createdAt: '' }])).toBeNull();
+  expect(questionIn([])).toBeNull();
 });
 
 test('trouble is said with what to do about it', () => {
