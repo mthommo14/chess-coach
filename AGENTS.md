@@ -80,8 +80,10 @@ These come from the original analysis the project grew out of and must stay the 
 ## Out of scope for now
 
 - EAS builds, TestFlight, app store assets, and anything else that needs a native build or an Apple developer account.
-- More than one user.
-  There is one private hosted copy with one allowed address; everything else is for the owner's machine and a trusted home network, as the README's security section says.
+- Accounts for just anyone.
+  There is one private hosted copy, for the owner and a few people they invite.
+  Each player's games and saved work are kept apart from the others'.
+  Everything else is for the owner's machine and a trusted home network, as the README's security section says.
 - New features or redesigns, and changes to the puzzle thresholds or the clustering, unless a brief asks for them.
 - A native Stockfish binary, an on-device engine, spaced repetition, and ratings for his own puzzles.
 - Changing Windows Firewall or any other machine setting, and installing global tools.
