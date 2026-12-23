@@ -1,5 +1,7 @@
 """One game that somebody waits for: read at once, looked at a part at a time, and put among the others by itself."""
 
+from types import SimpleNamespace
+
 import chess
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +21,7 @@ from chess_coach import (  # fmt: skip
     openings,
     pasted,
     puzzles,
+    state,
     stockfish,
     triage,
 )
@@ -88,6 +91,12 @@ def test_also_for_somebody_who_has_no_games_yet(client):
     assert found.status_code == 200 and len(found.json()["line"]) == 33
     assert found.json()["players"] == "Morphy against Duke Karl / Count Isouard"
     assert client.get("/api/games/pgn000000000000").status_code == 404
+
+
+def test_a_game_against_stockfish_here_is_not_called_somebody_elses(client):
+    game_id = keep(client, CLUB.replace('"Alex"', '"You"'), yours=False)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert (found["yours"], found["players"]) == (False, None)
 
 
 # ---------- looking ----------
@@ -171,6 +180,17 @@ def test_nobody_waits_for_another_job_to_read_a_review(client, no_later_steps, m
     with lock.pipeline(), pytest.raises(lock.PipelineBusyError):
         jobs.run(job_id)
     assert seen[-1] is True
+
+
+def test_a_game_that_somebody_waits_for_gets_its_share_of_a_busy_machine(monkeypatch):
+    started = []
+    monkeypatch.setattr(jobs, "sys", SimpleNamespace(platform="win32", executable="python"))
+    for name, flag in (("CREATE_NEW_PROCESS_GROUP", 1), ("BELOW_NORMAL_PRIORITY_CLASS", 2)):
+        monkeypatch.setattr(jobs.subprocess, name, flag, raising=False)
+    monkeypatch.setattr(jobs.subprocess, "Popen", lambda *_, **given: started.append(given) or SimpleNamespace(pid=1))
+    for kind, args in (("game", {"game_id": "1"}), ("refresh", {})):
+        jobs._spawn(state.add_job(kind, args)[0]["id"])
+    assert [given["creationflags"] for given in started] == [1, 1 | 2]
 
 
 def test_a_game_without_moves_says_so(client, no_later_steps, monkeypatch):

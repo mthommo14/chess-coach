@@ -77,8 +77,9 @@ def start(kind: str, args: dict) -> dict:
 def _spawn(job_id: str) -> None:
     logs = data_dir() / "job_logs"
     logs.mkdir(parents=True, exist_ok=True)
-    if sys.platform == "win32":  # below normal, with all it starts: the player may be using the machine
-        detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
+    if sys.platform == "win32":  # with all it starts
+        quiet = 0 if _is_waited_for(state.get_job(job_id)) else subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | quiet}
     else:  # `run` does the same there
         detach = {"start_new_session": True}
     with (logs / f"{job_id}.log").open("wb") as log:
@@ -89,6 +90,12 @@ def _spawn(job_id: str) -> None:
             env=_environment(), **detach,
         )  # fmt: skip
     state.update_job(job_id, pid=proc.pid)
+
+
+def _is_waited_for(job: dict) -> bool:
+    """One game takes seconds and somebody looks on, so it gets its share of a busy machine. The others take minutes
+    while the player may be doing something else with it, so they only get what is left."""
+    return job["kind"] == "game"
 
 
 def _environment() -> dict[str, str]:
@@ -203,8 +210,8 @@ def run(job_id: str) -> None:
     job = state.get_job(job_id)
     if job is None:
         raise SystemExit(f"There is no job {job_id}.")
-    if hasattr(os, "nice"):
-        os.nice(10)  # the player may be using the machine
+    if hasattr(os, "nice") and not _is_waited_for(job):
+        os.nice(10)
     try:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for Stockfish to be free")
         if job["kind"] == "game":

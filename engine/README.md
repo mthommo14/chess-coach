@@ -504,6 +504,7 @@ Fetching games and analysing them take minutes, so both run as jobs in a process
 The app, the coach and the MCP server start the same jobs and read the same rows in `state.sqlite`; asking twice for the same thing returns the job that is already running.
 Only one job at a time changes one player's data.
 A single game holds the lock only while it is put among the others, so it can be looked at while a hundred older ones are.
+Somebody waits for it, so it runs at the usual priority, and the jobs that take minutes run below it.
 Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
 

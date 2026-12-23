@@ -60,10 +60,14 @@ _WHITE, _BLACK = (re.compile(rf'\[{side} "([^"]*)"') for side in ("White", "Blac
 _OPEN = dict.fromkeys(("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "blunders", "report", "depth"))
 
 
-def _players(pgn: str) -> str:
-    """ "Morphy against Duke Karl", for a game that the player had no part in."""
-    white, black = (found.group(1) if (found := side.search(pgn)) else "?" for side in (_WHITE, _BLACK))
-    return f"{white} against {black}"
+def _players(pgn: str) -> str | None:
+    """ "Morphy against Duke Karl", for a game that the player had no part in. None for one against Stockfish here,
+    which has them as "You" and counts in nothing either."""
+    names = []
+    for side, tag in (("White", _WHITE), ("Black", _BLACK)):
+        found = tag.search(pgn)
+        names.append(found.group(1) if found and found.group(1).strip("?") else side)
+    return None if "You" in names else " against ".join(names)
 
 
 def _summary(r: dict) -> dict:
@@ -163,7 +167,7 @@ def titles(game_ids: list[str]) -> dict[str, str]:
             "SELECT game_id, outcome, opp_username, rules, pgn FROM games WHERE list_contains(?, game_id)", [game_ids]
         ).fetchall()
     return {
-        game_id: _players(pgn) if rules == STUDY else f"{_TITLES[outcome]} {opponent}"
+        game_id: (rules == STUDY and _players(pgn)) or f"{_TITLES[outcome]} {opponent}"
         for game_id, outcome, opponent, rules, pgn in rows
     }
 
