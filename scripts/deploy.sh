@@ -3,6 +3,7 @@
 #   --production   replace the live site, after a preview has been looked at
 #   --dry-run      put the site together and build it here the way Vercel does, and send nothing
 #   --settings     send the settings in .env to Vercel first, as secrets that cannot be read back
+#   --settings-only  send the settings and stop
 # Reads from .env, or from the environment: CHESS_COACH_VERCEL_SCOPE (the Vercel team), and, if they are not the
 # usual ones, CHESS_COACH_VERCEL_PROJECT (chessbrain) and CHESS_COACH_VERCEL_REGION (near the Supabase project).
 set -euo pipefail
@@ -12,10 +13,12 @@ staging="$root/.scratch_deploy"
 target=preview
 send=no
 dry=no
+only_settings=no
 for option in "$@"; do
   case "$option" in
     --production) target=production ;;
     --settings) send=yes ;;
+    --settings-only) send=yes only_settings=yes ;;
     --dry-run) dry=yes ;;
     *) echo "Unknown option: $option" >&2 && exit 1 ;;
   esac
@@ -102,6 +105,8 @@ if [ "$send" = yes ]; then
     echo "  $name"
   done
 fi
+
+[ "$only_settings" = no ] || exit 0
 
 echo "Deploying a $target."
 vercel deploy --yes --scope "$scope" --environment "$target" ${region:+--regions "$region"}

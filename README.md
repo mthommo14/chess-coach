@@ -199,6 +199,8 @@ For a code to type, connect your own mail service under Authentication, Emails, 
 
 After new games are analysed on your computer, run `publish` again.
 The site notices within a minute, with no new deployment.
+`./scripts/deploy.sh --production` replaces the live site, and wants the settings sent for it once with `--settings`.
+To go back to the deployment before it, run `vercel rollback <its address> --scope <your Vercel team>`.
 `./scripts/deploy.sh --dry-run` builds the site on your computer and sends nothing.
 
 ## Refresh the data after more games
