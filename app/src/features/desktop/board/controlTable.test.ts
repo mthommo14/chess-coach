@@ -146,7 +146,9 @@ test('a line of an opening, and a board of a note', () => {
   expect(row(drill(1))).toBe('Hint, Show me | ');
   expect(row(drill(2))).toBe('Once more (ink) | ');
   expect(row(board({ kind: 'note', answer: { uci: 'e5d6', san: 'exd6' } }))).toBe('Hint, Show me | ');
-  expect(row(board({ kind: 'note', answer: null }))).toBe(`${steps('')} | `);
+  expect(row(board({ kind: 'note', answer: null }, { line: at(1) }))).toBe(`${steps('')} | `);
+  // A position alone has nothing to go through.
+  expect(row(board({ kind: 'note', answer: null }))).toBe(' | ');
 });
 
 test('there is never more than one ink button', () => {

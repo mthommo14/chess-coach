@@ -171,6 +171,8 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
     }
 
     case 'note':
-      return subject.answer ? { left: [HINT, SHOW], right: [] } : { left: steps(facts, null), right: [] };
+      if (subject.answer) return { left: [HINT, SHOW], right: [] };
+      // A position alone has nothing to go through.
+      return { left: line.moves.length > 0 ? steps(facts, null) : [], right: [] };
   }
 }

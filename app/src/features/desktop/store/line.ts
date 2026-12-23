@@ -42,15 +42,23 @@ export function shownFen(board: Board): string {
   return fenAt(board.trial?.line ?? board.line);
 }
 
+/** A position in which a pawn can be taken in passing says itself which move came last. */
+function pushed(fen: string): LastMove | null {
+  const [, file, rank] = /^([a-h])([36])$/.exec(fen.split(' ')[3] ?? '') ?? [];
+  if (!file) return null;
+  return rank === '3' ? { from: `${file}2`, to: `${file}4` } : { from: `${file}7`, to: `${file}5` };
+}
+
 /** The move that led to the position on the board. */
 export function shownMove(board: Board): LastMove | null {
   if (board.show) {
     const step = showStep(board.show);
-    return step ? ends(step.uci) : null;
+    return step ? ends(step.uci) : pushed(board.show.start);
   }
   const move = board.trial ? (board.trial.line.moves[board.trial.line.cursor - 1] ?? board.trial.before) : before(board);
   if (move) return ends(move.uci);
-  return board.subject.kind === 'puzzles' && board.line.cursor === 0 ? (board.subject.waits?.last ?? null) : null;
+  const waits = board.subject.kind === 'puzzles' && board.line.cursor === 0 ? board.subject.waits : null;
+  return waits?.last ?? pushed(shownFen(board));
 }
 
 /** The line the board's own arrows step through. */

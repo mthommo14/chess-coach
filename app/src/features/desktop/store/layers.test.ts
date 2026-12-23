@@ -32,6 +32,15 @@ describe('a trial', () => {
     expect(shownMove(tryMove(trying, 'd2d4'))).toEqual({ from: 'd2', to: 'd4' });
   });
 
+  test('a position with a pawn to take in passing marks the move that put it there', () => {
+    const on = (start: string): Board => ({ ...freeBoard('n'), line: { start, moves: [], cursor: 0 } });
+    const note = on('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2');
+    expect(shownMove(note)).toEqual({ from: 'd7', to: 'd5' });
+    expect(shownMove(startTrial(note))).toEqual({ from: 'd7', to: 'd5' });
+    expect(shownMove(on('4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 2'))).toEqual({ from: 'e2', to: 'e4' });
+    expect(shownMove(on('4k3/8/8/3pP3/8/8/8/4K3 w - - 0 2'))).toBeNull();
+  });
+
   test('an illegal move starts nothing', () => {
     const board = game(4);
     expect(tryMove(board, 'd2d5')).toBe(board);
