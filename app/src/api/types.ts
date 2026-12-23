@@ -1012,7 +1012,7 @@ export interface LessonMove extends Move {
   readonly win: number;
   readonly popularity: number | null;
   readonly games: number;
-  readonly source: 'book' | 'games' | 'engine';
+  readonly source: 'note' | 'book' | 'games' | 'engine';
 }
 
 export interface LessonLine {

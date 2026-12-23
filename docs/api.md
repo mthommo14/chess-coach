@@ -494,8 +494,7 @@ The steps, their moves and their words are worked out by the server from the ope
   "how": "together",
   "parts": [
     { "id": "moves", "name": "The moves", "steps": 6, "done": false },
-    { "id": "next", "name": "What comes next", "steps": null, "done": false },
-    { "id": "trap", "name": "A trap", "steps": null, "done": false }
+    { "id": "next", "name": "What comes next", "steps": null, "done": false }
   ],
   "part": "moves",
   "step": 5,
@@ -517,8 +516,8 @@ The steps, their moves and their words are worked out by the server from the ope
     The app goes on to the next step by itself once the moves are played and the words can have been read, until the player presses Pause, touches the board or types.
 - `parts` are the chapters, in order.
   A part's `steps` is `null` until it is worked out, which happens while the player is in the part before it.
-  A part for which there is nothing to show goes away then: not every opening has a trap.
-  An opening with two answers worth knowing gets a part `other`, "Another answer", between `next` and `trap`.
+  Then an opening with two answers worth knowing also gets a part `other`, "Another answer", and one with a trap worth knowing a part `trap`, "A trap".
+  They are not in the list before, because not every opening has them.
 - `part`, `step` (from 1) and `steps` say where they are.
 - `status` is `going`, `paused` (the player asked for a pause), `part_done` (at the last step of a part, and done with it) or `done` (every part is).
 - `says` is what the coach says at this step, one or two short sentences that suit the player's level.
@@ -661,6 +660,7 @@ One move of an opening lesson's line.
   `popularity` is the share of those games, from 0 to 1, that played this move there, or `null` when `games` is 0.
   The Lichess opening explorer needs an account, so these counts come from his own games only, and a share of 3 games is a share of 3 games.
 - `source` says where the move came from:
+  - `note`: a line in our own notes on openings that goes through this position, when no named line has the move.
   - `book`: the named lines of the Lichess chess-openings dataset; the line up to and including this move is the start of a line in it.
   - `games`: what was played most often in his games from this position.
   - `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say nothing.

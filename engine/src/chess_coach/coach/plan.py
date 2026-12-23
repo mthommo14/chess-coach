@@ -20,7 +20,7 @@ from chess_coach.stockfish import MATE_CP, EngineFailedError, win_pct
 log = logging.getLogger("chess_coach.plan")
 
 DEPTH = 14  # enough to tell who is better, and quick enough to have the next part ready in time
-SCAN_DEPTH, SCAN_SECONDS = 12, 4.0  # every move of theirs at once, to find the natural one that loses
+SCAN_DEPTH = 12  # the captures of theirs, to find the one that loses
 PROOF_DEPTH, PROOF_SECONDS = 18, 6.0  # what a slip runs into
 AT_LEAST = 10  # moves by both sides that an opening is followed to
 FOLLOWED = 4  # and at least this many past its own moves
@@ -29,6 +29,8 @@ LONG = 30  # a line this long is a game: it stops only where something is given 
 SLIP = 15.0  # points of win chance a slip gives away
 WINNING = 65.0  # the player's win chance after it, at the least
 MOST_LOST = 2  # a piece put where it is simply taken is no trap
+MOST_LINES = 6  # of the notes that are looked at, for a position that many of them go through
+USUAL = 3  # named lines of the book that go through a move: with fewer nobody can say that it is usual
 LEAD = 3  # moves of a trap before the slip
 LONGEST_PROOF = 7  # moves by both sides: a trap has to be seen through
 
@@ -72,7 +74,7 @@ def steps(part: dict, how: str, quick: bool = False) -> list[Step]:
 
 def _part(id: str, name: str, fen: str, moves: list[str] | None, side: str, **more) -> dict:
     out = {"id": id, "name": name, "fen": fen, "moves": moves, "side": side, "asks": [], "slip": None, "opens": None,
-           "remarks": [], "says": [], "closes": None, "goal": None, "asked": None}  # fmt: skip
+           "remarks": [], "says": [], "closes": None, "goal": None, "asked": None, "usual": False}  # fmt: skip
     return out | more
 
 
@@ -180,7 +182,6 @@ def of_opening(opening: openings.Opening, side: str | None = None) -> dict:
         "parts": [
             _part("moves", "The moves", chess.STARTING_FEN, moves, side, asks=asks),
             _part("next", "What comes next", chess.STARTING_FEN, None, side),
-            _part("trap", "A trap", chess.STARTING_FEN, None, side),
         ],
     }  # fmt: skip
 
@@ -276,7 +277,8 @@ def finish(plan: dict) -> dict:
         out["win"] = round(found.win, 1)
         if main := found.follow():
             asks = _asks(found.fen, main, side)
-            out["parts"].append(_part("next", "What comes next", found.fen, main, side, asks=asks))
+            more = {"asks": asks, "usual": found.usual}
+            out["parts"].append(_part("next", "What comes next", found.fen, main, side, **more))
         if other := found.other(main):
             moves, says = other
             asks = _asks(found.fen, moves, side)
@@ -309,51 +311,54 @@ class _Rest:
         self.win = evaluator.win(self.board, self.me)
         self.main: list[str] = []
         self.slip: int | None = None
-        note, root = _note_of(opening), list(opening.uci)
-        boards = [b for b in note.boards if b.start == chess.STARTING_FEN] if note else []
-        lines = [([m["uci"] for m in b.line], b.text) for b in boards]
-        self.from_note = [(x[len(root) :], says) for x, says in lines if x[: len(root)] == root and len(x) > len(root)]
+        self.usual = False  # whether the main reply is what people play, and not only what somebody could
+        self.from_notes = [(list(s.moves), s.says) for s in lessons.in_notes(self.board, opening)[:MOST_LINES]]
 
     def follow(self) -> list[str]:
         """The main reply and the best play after it, ending with a move of the player's."""
-        line = next((line for line, _ in self.from_note if self._slip_in(line) is None), [])
+        line = next((line for line, _ in self.from_notes if self._slip_in(line) is None and self._keeps(line)), [])
         if len(self.opening.uci) >= lessons.MAX_PLIES:
+            self.usual = bool(line)
             return line
-        index = openings.game_index(self.side)
-        drafter = lessons.Drafter(openings.book(), index, self.ev, self.opening, self.side)
+        book, index = openings.book(), openings.game_index(self.side)
+        drafter = lessons.Drafter(book, index, self.ev, self.opening, self.side, lessons.in_notes)
         seq = (*self.opening.uci, *line)
         board = lessons.board_after(seq)
-        far = len(seq) if line else max(AT_LEAST, len(self.opening.uci) + FOLLOWED)
+        far = max(AT_LEAST, len(self.opening.uci) + FOLLOWED)
         while not board.is_game_over() and (len(seq) < far or board.turn == self.me):
             mine = board.turn == self.me
             choice = drafter.his_move(seq, board) if mine else drafter.reply(seq, board, main=True)
             seq += (choice.uci,)
             board.push_uci(choice.uci)
         self.main = list(seq[len(self.opening.uci) :])
+        named = book.continuations(self.opening.uci)
+        self.usual = bool(line) or any(named[uci] >= USUAL for uci in self.main[:1])
         return self.main
 
+    def _keeps(self, line: list[str]) -> bool:
+        """Whether the player stands no worse for it at the end: a note for one side shows the other's mistakes."""
+        return self.ev.win(lessons.board_after((*self.opening.uci, *line)), self.me) > self.win - SLIP
+
     def other(self, main: list[str]) -> tuple[list[str], str] | None:
-        """The note's line against another first answer of theirs, up to a move of the player's, and what it says."""
+        """A note's line against another first answer of theirs, up to a move of the player's, and what it says."""
         if self.board.turn == self.me:
             return None
-        for line, says in self.from_note:
+        for line, says in self.from_notes:
             line = line[: len(line) // 2 * 2]
-            if line[:1] == main[:1] or self._slip_in(line) is not None:
-                continue
-            if self.ev.win(lessons.board_after((*self.opening.uci, *line)), self.me) > self.win - SLIP:
-                return line, says  # and not one that shows what the player must not do
+            if line and line[:1] != main[:1] and self._slip_in(line) is None and self._keeps(line):
+                return line, says
         return None
 
     def trap(self) -> list[str]:
-        """A line in which they play a natural move that loses, and what it loses: the note's, or one found here."""
-        for line, _ in self.from_note:
+        """A line in which they play a natural move that loses, and what it loses: a note's, or one found here."""
+        for line, _ in self.from_notes:
             if (slip := self._slip_in(line)) is not None:
                 self.slip = slip
                 return line
         board = self.board.copy(stack=False)
         for i in range(len(self.main) + 1):
             if board.turn != self.me and not board.is_game_over():
-                for move in _natural_slips(board, self.me):
+                for move in _natural_slips(board, self.me, self.ev.win(board, self.me)):
                     if punished := _punished(board, move, self.me):
                         self.slip = i
                         return [*self.main[:i], move.uci(), *punished]
@@ -373,33 +378,27 @@ class _Rest:
         return worst[1]
 
 
-def _natural_slips(board: chess.Board, me: chess.Color) -> list[chess.Move]:
-    """Moves of theirs that look right and lose: a capture, the dearest first, or a piece brought out when nothing of
-    theirs is in danger. To forget about a piece that is attacked is no trap."""
-    limit = chess.engine.Limit(depth=SCAN_DEPTH, time=SCAN_SECONDS)
-    infos = engine.analyse(board, limit, multipv=board.legal_moves.count())
-    win = {i["pv"][0]: win_pct(i["score"].pov(me).score(mate_score=MATE_CP)) for i in infos if i.get("pv")}
-    least = min(win.values(), default=100.0)
-    home, still = chess.BB_RANK_1 if board.turn else chess.BB_RANK_8, board.copy(stack=False)
-    still.push(chess.Move.null())
-    in_danger = board.is_check() or exchange.offered(still) > 0
-
-    def appeal(move: chess.Move) -> int:
-        if board.is_capture(move):
-            return 1 + events.EXCHANGE_VALUES.get(board.piece_type_at(move.to_square) or chess.PAWN, 0)
-        if in_danger:
-            return 0
-        minor = board.piece_type_at(move.from_square) in (chess.KNIGHT, chess.BISHOP)
-        return 1 if board.is_castling(move) or (minor and home & chess.BB_SQUARES[move.from_square]) else 0
+def _natural_slips(board: chess.Board, me: chess.Color, before: float) -> list[chess.Move]:
+    """Captures of theirs that lose, the dearest first. To take what is offered looks right to everybody, and a quiet
+    move that happens to lose looks right only to the search that found it. `before` is the player's win chance."""
 
     def simply_lost(move: chess.Move) -> bool:
         after = board.copy(stack=False)
         after.push(move)
-        got = events.EXCHANGE_VALUES.get(board.piece_type_at(move.to_square) or 0, 0)
-        return events._exchange_gain(after, move.to_square) - got >= MOST_LOST
+        return events._exchange_gain(after, move.to_square) - _taken(board, move) >= MOST_LOST
 
-    found = [m for m, w in win.items() if w >= WINNING and w - least >= SLIP and appeal(m) and not simply_lost(m)]
-    return sorted(found, key=lambda m: (-appeal(m), -win[m], m.uci()))
+    captures = [m for m in board.legal_moves if board.is_capture(m) and not simply_lost(m)]
+    if not captures:
+        return []
+    limit = chess.engine.Limit(depth=SCAN_DEPTH)  # and no time, or a busy computer would find another trap
+    infos = engine.analyse(board, limit, multipv=len(captures), root_moves=captures)
+    win = {i["pv"][0]: win_pct(i["score"].pov(me).score(mate_score=MATE_CP)) for i in infos if i.get("pv")}
+    found = [m for m in captures if win.get(m, 0.0) >= max(WINNING, before + SLIP)]
+    return sorted(found, key=lambda m: (-_taken(board, m), -win[m], m.uci()))
+
+
+def _taken(board: chess.Board, move: chess.Move) -> int:
+    return events.EXCHANGE_VALUES.get(board.piece_type_at(move.to_square) or chess.PAWN, 0)
 
 
 def _punished(board: chess.Board, slip: chess.Move, me: chess.Color) -> list[str]:

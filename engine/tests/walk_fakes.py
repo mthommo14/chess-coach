@@ -17,6 +17,10 @@ BOOK = [
     ("B12", "Caro-Kann Defense: Test Variation", "1. e4 c6 2. d4 d5 3. e5"),
     ("C30", "King's Gambit", "1. e4 e5 2. f4"),
     ("C29", "Vienna Game: Vienna Gambit", "1. e4 e5 2. Nc3 Nf6 3. f4"),
+    ("D00", "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit", "1. d4 d5 2. Bf4 c5"),
+    ("D00", "Queen's Pawn Game: Accelerated London System, Morris Countergambit", "1. d4 d5 2. Bf4 c5 3. e4"),
+    ("B00", "Rat Defense: Test Gambit", "1. h4 d6 2. g4 Bxg4"),
+    ("B00", "Rat Defense: Test Gambit, Accepted", "1. h4 d6 2. g4 Bxg4 3. f3"),
 ]
 
 
@@ -40,11 +44,11 @@ class Scripted:
         lost = taken or board.epd() in self.lost
         return chess.engine.PovScore(chess.engine.Cp(-500 if lost else 0), chess.WHITE)
 
-    def __call__(self, board, limit, multipv=None, game=None, **more):
+    def __call__(self, board, limit, multipv=None, game=None, root_moves=None, **more):
         if self.down:
             raise EngineFailedError("Stockfish is asleep.")
         infos = []
-        for move in board.legal_moves:
+        for move in root_moves or board.legal_moves:
             after, pv = board.copy(stack=False), [move]
             after.push(move)
             score = self.score(after)

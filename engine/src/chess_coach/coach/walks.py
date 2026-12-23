@@ -344,7 +344,7 @@ def attempt(walk_id: str, text: str) -> dict:
     says = f"{_san(b, move)} is not it."
     if keeps:  # the tablebase knows it, also where Stockfish would have to look very far
         says += " After it the win is gone." if goal == "win" else " After it the game is lost."
-    if seen and not (keeps and found["comment"].startswith((commentary.NOT_ENOUGH, commentary.GIVEN_AWAY))):
+    if seen and not (keeps and found["comment"].startswith(commentary.ONLY_HOW_BAD)):
         says += f" {facts.sentence(found['comment'])}"
     if place["tries"] > 1:
         says += f" {_clue(here, more=True)}"
@@ -508,7 +508,8 @@ def _opens(here: _Here) -> str:
         return f"You have {side}, and {stands}. {_own(here.part).get(-1, '')}".strip()
     if here.part["id"].startswith("b") and here.step.asks and not here.part["opens"]:
         return f"You have {side} here."
-    openers = {"next": "Now what usually comes after it.", "other": "Now another answer that you will meet.",
+    usual = "Now what usually comes after it." if here.part.get("usual") else "Now one way it can go on."
+    openers = {"next": usual, "other": "Now another answer that you will meet.",
                "trap": "Here is a trap worth knowing."}  # fmt: skip
     return here.part["opens"] or openers.get(here.part["id"], "")
 
@@ -553,7 +554,7 @@ def _closes(here: _Here) -> list[str]:
     if part["id"] == "moves" and here.plan["opening"]:
         return [f"That is {_the(here.plan['title'])}.", _verdict(here.plan["win"], voice)]
     if part["id"] == "next":
-        return ["That is the main line. From here it is a normal game."]
+        return ["That is the main line." if part.get("usual") else "", "From here it is a normal game."]
     if part["closes"]:
         return [part["closes"]]
     start, end = here.board(part["slip"] or 0), here.board(len(part["moves"]))

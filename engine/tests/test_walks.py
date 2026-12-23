@@ -53,9 +53,9 @@ def test_the_three_ways_of_taking_a_line():
 @pytest.mark.parametrize("how", walks.HOW)
 def test_the_steps_play_every_move_of_a_part_once_and_in_order(stockfish, how):
     walk = start("Italian Game: Shilling Trick", how)
-    shown = {p["id"]: [] for p in walk["parts"]}
+    shown = {}
     for at in through(walk):
-        shown[at["part"]] += played(at)
+        shown.setdefault(at["part"], []).extend(played(at))
     lesson = state.get_walk(walk["id"])["plan"]
     for part in lesson["parts"]:
         assert shown[part["id"]] == openings_sans(part["fen"], part["moves"])
@@ -85,8 +85,10 @@ def test_every_step_follows_from_the_board_of_the_one_before(stockfish, how):
 
 def test_an_opening_starts_at_once_and_the_rest_follows(stockfish):
     walk = start("Italian Game: Shilling Trick")
-    assert [p["name"] for p in walk["parts"]] == ["The moves", "What comes next", "A trap"]
+    # A trap is not promised before one is found.
+    assert [p["name"] for p in walk["parts"]] == ["The moves", "What comes next"]
     trap = walks.go(walk["id"], part="trap")
+    assert [p["name"] for p in trap["parts"]] == ["The moves", "What comes next", "A trap"]
     lesson = state.get_walk(walk["id"])["plan"]
     assert plan.finished(lesson) and lesson["win"] == 50.0
     found = next(p for p in lesson["parts"] if p["id"] == "trap")
@@ -223,7 +225,7 @@ def test_an_answer_in_the_chat_is_played_and_the_lesson_goes_on(stockfish):
     walk = start(how="you_play")
     after = walks.in_words(walk["id"], "e4")
     assert (after["result"], after["step"], played(after)) == ("right", 2, ["e4", "c6"])
-    assert after["says"].startswith("Yes: 1.e4.") and after["says"].count("Your pawn takes space") == 1
+    assert after["says"].startswith("Yes: 1.e4.") and after["says"].count("takes space in the middle") == 1
     wrong = walks.in_words(walk["id"], "Nf3")
     assert wrong["step"] == 2 and "Nf3 is a good move too" in wrong["says"]
     shown = walks.in_words(walk["id"])
@@ -450,6 +452,34 @@ def test_an_opening_is_taught_against_two_answers_when_its_note_has_them(stockfi
     walk = walks.go(start("Vienna Game: Vienna Gambit", side="black")["id"], part="next")
     parts = {p["id"]: p["moves"] for p in state.get_walk(walk["id"])["plan"]["parts"]}
     assert parts["next"][0] == "d7d5" and "other" not in parts
+
+
+def test_what_usually_comes_is_what_our_notes_show_and_not_the_only_line_with_a_name(stockfish):
+    """After 1.d4 d5 2.Bf4 c5 the lesson said that 3.e4 usually comes, because one named line has it. Our notes on the
+    London, which have another name, both have 3.e3."""
+    walk = walks.go(start("Queen's Pawn Game: Accelerated London System, Steinitz Countergambit")["id"], part="next")
+    part = next(p for p in state.get_walk(walk["id"])["plan"]["parts"] if p["id"] == "next")
+    assert part["moves"][:2] == ["e2e3", "b8c6"] and part["usual"]
+    assert walk["says"].startswith("Now what usually comes after it.")
+
+
+def test_what_nobody_can_call_usual_is_not_called_so(stockfish):
+    """No note goes through this position, and only one named line does."""
+    walk = walks.go(start("Rat Defense: Test Gambit")["id"], part="next")
+    assert walk["says"].startswith("Now one way it can go on.")
+    end = [s for s in through(walk) if s["part"] == "next"][-1]
+    assert end["says"].endswith("From here it is a normal game.") and "main line" not in end["says"]
+
+
+def test_only_a_capture_looks_natural_enough_for_a_trap(stockfish, monkeypatch):
+    """6...Bd7 loses, and nobody but the search that found it would have thought of it."""
+    monkeypatch.setattr(stockfish, "lost", set())
+    board = chess.Board()
+    for uci in ucis("1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4"):
+        board.push_uci(uci)
+    assert [m.uci() for m in plan._natural_slips(board, chess.BLACK, 50.0)] == ["f3e5"]
+    board.push_uci("e1g1")
+    assert plan._natural_slips(board, chess.WHITE, 50.0) == []
 
 
 def test_what_the_player_must_not_do_is_no_second_answer(stockfish):

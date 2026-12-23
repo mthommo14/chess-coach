@@ -1,12 +1,14 @@
 """Opening lessons: the deterministic drafter, the lesson validator, his record in a lesson and its puzzle set.
 
 A lesson is for one opening and the side the player plays (`Lesson` in docs/api.md). Every move in it comes from one
-of three sources, in this order of preference:
+of four sources, in this order of preference:
 
-1. `book`: the named lines of the Lichess chess-openings dataset (`openings.book()`). The line up to and including
-   the move is the start of a line in it.
-2. `games`: what was played at this position in his own games as the lesson's side, by position, in any move order.
-3. `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say too little.
+1. `note`: what our own notes on openings show in this position, in any move order. The lesson on the board teaches
+   the same moves, and that a line has a name is no proof that anybody plays it.
+2. `book`: the named lines of the Lichess chess-openings dataset (`openings.book()`). The line up to and including
+   the move is the start of a line in it, and a move of a note that is in it too is called `book`.
+3. `games`: what was played at this position in his own games as the lesson's side, by position, in any move order.
+4. `engine`: Stockfish's best move at depth 18, past the end of the book and where his games say too little.
 
 The lines of a lesson part where the opponent has a choice. For somebody who reads scores (`level.reads_scores`) they
 part where the player has one: the first position with more than one good move, and a line for each of them.
@@ -27,11 +29,12 @@ import threading
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 
 import chess
 import chess.engine
 
-from chess_coach import level, openings, queries, state, training, validate
+from chess_coach import knowledge, level, openings, queries, state, training, validate
 from chess_coach.coach import facts, proof
 from chess_coach.config import data_dir
 from chess_coach.openings import Book, GameIndex, Opening, key, move_number
@@ -43,6 +46,7 @@ MIN_PLIES, MAX_PLIES = 8, 16
 EXTEND_TO = 12  # past the book, a line goes on to at least this many plies, ending with a move of his
 AFTER_CHOICE = 8  # and at least this many past the place where he had to choose
 HIS_MAX_LOSS = 5.0  # a move of his is at most 5 points of win chance below Stockfish's best (Chess.com's "Good")
+THEIR_MAX_LOSS = 10.0  # a reply that gives away more is a mistake, and not what to get ready for first
 ENGINE_FILL = 4  # a lesson with fewer lines from the book and his games gets Stockfish's next replies up to this
 MAX_TRIES = 3  # moves of his that get a line each where he has to choose
 MIN_GAMES = 2  # a move counts as what he or his opponents play with at least this many games
@@ -57,11 +61,47 @@ MAX_LINE_NAME = 60
 LIBRARY_PUZZLES = 8
 OWN_PUZZLES = 4
 
-SOURCES = ("book", "games", "engine")
+SOURCES = ("note", "book", "games", "engine")
 
 
 class LessonError(ValueError):
     """Input the coach should read and fix: an unknown opening, a bad note, a draft that is gone."""
+
+
+# ---------- what our notes show ----------
+
+
+@dataclass(frozen=True)
+class Shown:
+    """How a line of a note goes on from a position."""
+
+    note: knowledge.Note
+    moves: tuple[str, ...]
+    says: str | None  # about the end of the line
+
+
+@lru_cache(maxsize=1)
+def _notes_by_position() -> dict[str, list[Shown]]:
+    out: dict[str, list[Shown]] = {}
+    for note in knowledge.notes().values():
+        for shown in note.boards if note.topic == "openings" else ():
+            if shown.start == chess.STARTING_FEN:
+                board, moves = chess.Board(), tuple(m["uci"] for m in shown.line)
+                for i, uci in enumerate(moves):
+                    out.setdefault(key(board), []).append(Shown(note, moves[i:], shown.text if shown.claim else None))
+                    board.push_uci(uci)
+    return out
+
+
+def in_notes(board: chess.Board, opening: Opening) -> list[Shown]:
+    """What the notes on openings show from this position on: the note on this opening first, in its own order, and
+    then the others, the moves with the most named lines first."""
+    named = openings.book().continuations(m.uci() for m in board.move_stack)
+
+    def place(shown: Shown) -> tuple:
+        return (0, 0) if shown.note.opening == opening.name else (1, -named[shown.moves[0]])
+
+    return sorted(_notes_by_position().get(key(board), []), key=place)
 
 
 # ---------- evaluations ----------
@@ -163,14 +203,15 @@ class Choice:
 class Drafter:
     """Builds the lines of one lesson. Use `draft()`; the pieces are separate so the tests can reach them."""
 
-    def __init__(self, book: Book, index: GameIndex | None, evaluator: Evaluator, opening: Opening, side: str):
+    def __init__(self, book: Book, index: GameIndex | None, evaluator: Evaluator, opening: Opening, side: str,
+                 notes: Callable[[chess.Board, Opening], list[Shown]] = lambda board, opening: []):  # fmt: skip
         if side not in ("white", "black"):
             raise LessonError("side is white or black.")
         if len(opening.uci) >= MAX_PLIES:
             raise LessonError(f"{opening.name} is {len(opening.uci)} plies deep, too deep for a lesson of at most "
                               f"{MAX_PLIES}. Pick the opening it belongs to.")  # fmt: skip
         self.book, self.index, self.ev, self.opening, self.side = book, index, evaluator, opening, side
-        self.color = color_of(side)
+        self.color, self.notes = color_of(side), notes
         self.root = tuple(opening.uci)
         self._his: dict[str, Choice] = {}
 
@@ -185,10 +226,10 @@ class Drafter:
     # --- choosing moves ---
 
     def his_move(self, seq: tuple[str, ...], board: chess.Board) -> Choice:
-        """His move here: a book move (the one he plays himself if he has a habit, else the one with the most named
-        lines, and among equals the one Stockfish likes best) that Stockfish rates within HIS_MAX_LOSS of its best;
-        else his own most played move if it passes the same test; else Stockfish's best. The same position always
-        gets the same move."""
+        """His move here: what our notes show, or else a book move (the one he plays himself if he has a habit, else
+        the one with the most named lines, and among equals the one Stockfish likes best) that Stockfish rates within
+        HIS_MAX_LOSS of its best; else his own most played move if it passes the same test; else Stockfish's best.
+        The same position always gets the same move."""
         k = key(board)
         if k in self._his:
             known = self._his[k]
@@ -203,12 +244,12 @@ class Drafter:
 
         book_moves = self.book.continuations(seq)
         habit = {u: n for u, n in played.items() if n >= MIN_GAMES}
-        choice = None
+        choice = self._from_notes(board, book_moves, self.color, HIS_MAX_LOSS)
         # Book moves in groups of equal standing (his habit, then named lines); within a group Stockfish's favourite.
         groups: dict[tuple[int, int], list[str]] = {}
         for uci in book_moves:
             groups.setdefault((-habit.get(uci, 0), -book_moves[uci]), []).append(uci)
-        for rank in sorted(groups):
+        for rank in sorted(groups) if choice is None else ():
             sound = [(after(u), u) for u in groups[rank]]
             sound = [(w, u) for w, u in sound if best_win - w <= HIS_MAX_LOSS]
             if sound:
@@ -226,21 +267,35 @@ class Drafter:
         self._his[k] = choice
         return choice
 
+    def _from_notes(self, board: chess.Board, named: Counter, mover: chess.Color, most: float) -> Choice | None:
+        """The first move our notes show here that gives away no more than `most`: they show mistakes as well."""
+        for uci in dict.fromkeys(shown.moves[0] for shown in self.notes(board, self.opening)):
+            if self._gives(board, uci, mover) <= most:
+                return Choice(uci, "book" if uci in named else "note")
+        return None
+
+    def _gives(self, board: chess.Board, uci: str, mover: chess.Color) -> float:
+        """The points of win chance this move gives away."""
+        return self.ev.win(board, mover) - self.ev.win(self._then(board, uci), mover)
+
     def reply(self, seq: tuple[str, ...], board: chess.Board, main: bool) -> Choice:
-        """The opponent's move here. On the main line the book's main move (most named lines); on a side line the
-        reply he is most likely to meet (most of his games, then the book). Out of the book, the reply his opponents
-        played in at least MIN_GAMES games, else Stockfish's best."""
+        """The opponent's move here. On the main line what our notes show, or else the book's main move (most named
+        lines), when it is no mistake; on a side line the reply he is most likely to meet (most of his games, then the
+        book). Out of the book, the reply his opponents played in at least MIN_GAMES games, else Stockfish's best."""
         book_moves = self.book.continuations(seq)
         played = {u: n for u, n in self.played_at(board).items() if n >= MIN_GAMES}
         best = self.ev.eval(board).best
-        if book_moves:
-            if main:
-                order = sorted(book_moves, key=lambda u: (-book_moves[u], u != best, -played.get(u, 0), u))
-            else:
-                order = sorted(book_moves, key=lambda u: (-played.get(u, 0), -book_moves[u], u != best, u))
+        if main:
+            if shown := self._from_notes(board, book_moves, board.turn, THEIR_MAX_LOSS):
+                return shown
+            for uci in sorted(book_moves, key=lambda u: (-book_moves[u], u != best, -played.get(u, 0), u)):
+                if self._gives(board, uci, board.turn) <= THEIR_MAX_LOSS:
+                    return Choice(uci, "book")
+        elif book_moves:
+            order = sorted(book_moves, key=lambda u: (-played.get(u, 0), -book_moves[u], u != best, u))
             # A move his opponents play more often than any book move comes first on a side line.
             top_game = max(played, key=lambda u: (played[u], u), default=None)
-            if not main and top_game and top_game not in book_moves and played[top_game] > played.get(order[0], 0):
+            if top_game and top_game not in book_moves and played[top_game] > played.get(order[0], 0):
                 return Choice(top_game, "games")
             return Choice(order[0], "book")
         if played:
@@ -456,7 +511,7 @@ def find_opening(name: str) -> Opening:
 def draft(name: str, side: str, max_lines: int = DEFAULT_LINES, evaluator: Evaluator | None = None) -> dict:
     """The draft of a lesson for the opening named `name` (as the dataset names it), with him playing `side`."""
     opening = find_opening(name)
-    drafter = Drafter(openings.book(), openings.game_index(side), evaluator or Evaluator(), opening, side)
+    drafter = Drafter(openings.book(), openings.game_index(side), evaluator or Evaluator(), opening, side, in_notes)
     return drafter.draft(max_lines, by_choice=level.reads_scores())
 
 
