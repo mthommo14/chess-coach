@@ -3,7 +3,7 @@
 // other: a window saves only the threads it has changed, and takes over what another has saved.
 import { useSyncExternalStore } from 'react';
 
-import { keyFor } from '@/api/player';
+import { becomePlayer, keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
 
 import { showToast } from '../toast';
@@ -12,9 +12,9 @@ import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, 
 import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, placeOf, threadOf } from './threads';
 import { BOARD_1, INDEX_1, readRow, threadsFrom } from './version1';
 
-const INDEX = keyFor('chess-coach.threads.v2');
-const THREAD = keyFor('chess-coach.thread.v2');
-const threadKey = (id: string) => `${THREAD}:${id}`;
+// Each player's own, and worked out when it is used: a first visit ends in the same page with a player.
+const indexKey = () => keyFor('chess-coach.threads.v2');
+const threadKey = (id: string) => `${keyFor('chess-coach.thread.v2')}:${id}`;
 const SAVE_MS = 300;
 
 let state: Workspace | null = null;
@@ -68,9 +68,9 @@ function read(): Workspace {
   if (state) return state;
   const now = Date.now();
   // Each window has its own thread on show.
-  const active = load(INDEX, () => window.sessionStorage);
+  const active = load(indexKey(), () => window.sessionStorage);
   const mine = typeof active === 'string' ? active : null;
-  const index = readIndex(load(INDEX));
+  const index = readIndex(load(indexKey()));
   if (index) {
     seen = index.order;
     const found = index.order.flatMap((id) => readKept(id)?.thread ?? []);
@@ -122,9 +122,9 @@ function save() {
   if (!space) return;
   const kept = space.threads.map((thread) => keepThread(space, thread));
   const index = indexOf(space);
-  const order = mergeOrder(index.order, seen, readIndex(load(INDEX))?.order ?? []);
-  const whole = keep(INDEX, JSON.stringify({ ...index, order })) && kept.every(Boolean);
-  keep(INDEX, JSON.stringify(space.active), () => window.sessionStorage);
+  const order = mergeOrder(index.order, seen, readIndex(load(indexKey()))?.order ?? []);
+  const whole = keep(indexKey(), JSON.stringify({ ...index, order })) && kept.every(Boolean);
+  keep(indexKey(), JSON.stringify(space.active), () => window.sessionStorage);
   seen = order;
   for (const id of [...saved.keys()]) {
     if (threadOf(space, id)) continue;
@@ -145,6 +145,24 @@ function later() {
   timer ??= setTimeout(save, SAVE_MS);
 }
 
+/** As if nothing had been read or saved yet. What is kept in the browser stays. */
+function forgetHere() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  saved.clear();
+  seen = [];
+  leftovers = [];
+  state = null;
+}
+
+/** What is kept in the browser for this player goes too. */
+function forgetAll() {
+  for (const id of new Set([...saved.keys(), ...seen])) forget(threadKey(id));
+  for (const key of leftovers) forget(key);
+  forget(indexKey());
+  forgetHere();
+}
+
 function set(next: Workspace) {
   state = next;
   for (const listener of listeners) listener();
@@ -154,16 +172,16 @@ function set(next: Workspace) {
 function onStorage({ key, newValue }: StorageEvent) {
   const space = state;
   if (!space || newValue === null || key === null) return;
-  if (key === INDEX) {
-    const stored = readIndex(load(INDEX));
+  if (key === indexKey()) {
+    const stored = readIndex(load(key));
     if (!stored) return;
     const next = follow(space, seen, stored.order, (id) => readKept(id)?.thread ?? null);
     seen = stored.order;
     if (next !== space) set(next);
     return;
   }
-  if (!key.startsWith(`${THREAD}:`)) return;
-  const mine = threadOf(space, key.slice(THREAD.length + 1));
+  if (!key.startsWith(threadKey(''))) return;
+  const mine = threadOf(space, key.slice(threadKey('').length));
   // Something changed here since the last save goes first; it is about to be saved.
   if (!mine || (saved.has(mine.id) && saved.get(mine.id)!.thread !== mine)) return;
   const theirs = readThread(load(key));
@@ -228,13 +246,30 @@ export const workspace = {
   },
   /** Forgets every thread, for when what was kept cannot be drawn, and starts the page again. */
   startFresh() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    for (const id of new Set([...saved.keys(), ...seen])) forget(threadKey(id));
-    for (const key of leftovers) forget(key);
-    forget(INDEX);
-    state = null;
+    forgetAll();
     window.location.replace('/');
+  },
+  /** Whether this browser has threads of the player the page is about. */
+  isKept: (): boolean => readIndex(load(indexKey())) !== null || readRow(load(keyFor(INDEX_1))) !== null,
+  /** Goes on in the same page as another player, with the threads this browser has of theirs. */
+  openAs(player: string | null) {
+    if (timer) save();
+    forgetHere();
+    becomePlayer(player);
+    set(read());
+  },
+  /** What is open now is this player's from here on: a first visit has ended, or its end is taken back. */
+  handTo(player: string | null) {
+    const space = read();
+    forgetAll();
+    becomePlayer(player);
+    set(space);
+    save();
+  },
+  /** Forgets what is open, and shows a new thread instead. */
+  startOver() {
+    forgetAll();
+    set(read());
   },
 };
 

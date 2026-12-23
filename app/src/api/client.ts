@@ -8,6 +8,7 @@ import { playerHeaders } from './player';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
+  Account,
   AiGame,
   AiGameRequest,
   AiGamesPage,
@@ -34,10 +35,13 @@ import type {
   Lesson,
   LessonProgressRequest,
   LessonSummary,
+  NewPlayer,
   Note,
   OkResponse,
   Path,
+  PlayerChange,
   PlayerDetails,
+  PlayerSite,
   Profile,
   ProgressReport,
   PuzzleSet,
@@ -222,6 +226,13 @@ export const api = {
   note: (id: string, signal?: AbortSignal) => requestJson<Note>(`/encyclopedia/${id.split('/').map(encodeURIComponent).join('/')}`, { signal }),
   /** The player the page is about, with their level. */
   player: (signal?: AbortSignal) => requestJson<PlayerDetails>('/player', { signal }),
+  changePlayer: (change: PlayerChange) => requestJson<PlayerDetails>('/player', { method: 'PATCH', body: change }),
+  /** Nothing is erased: `restorePlayer` brings them back. */
+  removePlayer: () => requestJson<{ id: string }>('/player', { method: 'DELETE' }),
+  restorePlayer: (id: string) => post<PlayerDetails>('/players/restore', { id }),
+  /** Whether an account exists, and who it is, before anything is added. */
+  lookUp: (site: PlayerSite, username: string, signal?: AbortSignal) => post<Account>('/players/look-up', { site, username }, signal),
+  addPlayer: (player: NewPlayer) => post<PlayerDetails>('/players', player),
   /** `q` is words to find: an opponent, an opening. */
   games: (query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
     requestJson<GamesPage>(

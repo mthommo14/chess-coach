@@ -143,11 +143,49 @@ export interface Cluster {
 /** Someone whose games are here. */
 export interface Player {
   readonly id: string;
+  /** Null for someone who plays without an account, whose `username` is "". */
+  readonly site: PlayerSite | null;
   readonly username: string;
   readonly name: string | null;
   /** The IANA name of the zone their days and times are shown in. */
   readonly time_zone: string;
+  /** The kind of game their numbers are about. */
+  readonly time_class: TimeClass;
+  /** Added in the app, so they can be removed there. */
+  readonly added_here: boolean;
 }
+
+export type PlayerSite = 'chess.com' | 'lichess';
+
+/** An account on Chess.com or Lichess, before anything is added. */
+export interface Account {
+  readonly site: PlayerSite;
+  readonly username: string;
+  readonly name: string | null;
+  readonly title: string | null;
+  readonly url: string;
+  readonly joined_at: IsoTimestamp | null;
+  readonly last_online_at: IsoTimestamp | null;
+  /** Null for a kind they have not played. */
+  readonly ratings: Readonly<Record<TimeClass, number | null>>;
+  readonly level: LevelName | null;
+  /** The player here who has this account already. */
+  readonly player_id: string | null;
+}
+
+/** Somebody to add: an account, or how well they play. */
+export interface NewPlayer {
+  readonly site: PlayerSite | null;
+  readonly username: string | null;
+  readonly name: string | null;
+  readonly level: LevelName | null;
+  readonly time_zone: string | null;
+}
+
+/** Only what changes. */
+export type PlayerChange =
+  | { readonly name?: string | null; readonly level?: LevelName | null; readonly time_zone?: string; readonly time_class?: TimeClass }
+  | { readonly site: PlayerSite; readonly username: string };
 
 export interface Health {
   readonly ok: boolean;
@@ -338,9 +376,16 @@ export interface PlayerLevel {
 /** A player with what is known about them (docs/api.md). */
 export interface PlayerDetails extends Player {
   readonly level: PlayerLevel;
+  /** Their newest rating of the kind of game they play most. */
+  readonly rating: { readonly site: PlayerSite; readonly time_class: TimeClass; readonly value: number } | null;
   /** Every standard game that is here. */
   readonly games: number;
   readonly analysed_games: number;
+  readonly fetched_at: IsoTimestamp | null;
+  /** What would go with them when they are removed. */
+  readonly saved: { readonly puzzle_sets: number; readonly attempts: number; readonly chats: number; readonly lessons: number; readonly notes: number };
+  /** Their games are being fetched or looked at. */
+  readonly job: Job | null;
 }
 
 export type WatchReason = 'second_miss' | 'stuck' | 'hard' | 'missed' | 'set_done';
@@ -645,18 +690,22 @@ export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 
 export interface Job {
   readonly id: string;
-  readonly kind: 'refresh' | 'game';
+  /** `first` is a new player's games. */
+  readonly kind: 'refresh' | 'game' | 'first';
   readonly game_id: string | null;
   readonly status: JobStatus;
   readonly step: string | null;
   readonly done: number;
   readonly total: number;
   readonly error: string | null;
+  /** How many analysed games are on the screens already, for `first`. */
+  readonly ready: number | null;
   readonly created_at: IsoTimestamp;
   readonly updated_at: IsoTimestamp;
 }
 
 export type JobRequest =
+  | { readonly kind: 'first' }
   | { readonly kind: 'refresh'; readonly days?: number }
   | { readonly kind: 'game'; readonly game: string };
 
@@ -744,24 +793,33 @@ export interface TrendGroup {
   readonly affected: number;
 }
 
-export interface CoachNote {
-  readonly id: string;
-  readonly kind: string;
-  readonly text: string;
-  readonly evidence: string | null;
-  readonly status: string;
-  readonly outcome: string | null;
-  readonly created_at: IsoTimestamp;
-  readonly updated_at: IsoTimestamp;
+/** Games after one another, with how accurate they were. */
+export interface ProgressBlock {
+  readonly from: IsoTimestamp;
+  readonly to: IsoTimestamp;
+  readonly games: number;
+  readonly accuracy: number;
+  /** Half of the 95% range of the average. */
+  readonly margin: number;
+  readonly mistakes_per_game: number;
+  /** How many of the games have the mistake named in `trend`. */
+  readonly affected: number;
+}
+
+export interface ThemeRate {
+  readonly theme: string;
+  readonly title: string;
+  readonly tried: number;
+  readonly first_try: number;
+  /** Null below `enough` puzzles. */
+  readonly rate: number | null;
 }
 
 export interface ProgressReport {
   readonly analysed_games: number;
   readonly games_needed: number;
-  readonly through: IsoTimestamp | null;
-  readonly note: string | null;
+  readonly time_class: TimeClass;
   readonly mistakes: readonly ProgressMistake[];
-  readonly stories: readonly { readonly story: string; readonly title: string; readonly games: number }[];
   readonly trend: {
     readonly pattern: string;
     readonly title: string;
@@ -770,9 +828,34 @@ export interface ProgressReport {
     readonly recent: TrendGroup | null;
     readonly previous: TrendGroup | null;
   } | null;
-  readonly clock: { readonly seconds: number; readonly move: number; readonly eligible: number; readonly met: number };
-  readonly goals: readonly CoachNote[];
-  readonly checks: readonly CoachNote[];
+  readonly over_time: {
+    readonly games_each: number;
+    /** The oldest first, at most six. */
+    readonly blocks: readonly ProgressBlock[];
+    readonly change: 'better' | 'worse' | 'unclear' | null;
+    readonly says: string | null;
+  };
+  readonly puzzles: {
+    readonly tried: number;
+    readonly first_try: number;
+    readonly rate: number | null;
+    readonly enough: number;
+    readonly themes: readonly ThemeRate[];
+  };
+  readonly lessons: {
+    readonly lines: number;
+    readonly learned: number;
+    readonly due: readonly {
+      readonly lesson_id: string;
+      readonly title: string;
+      readonly line_id: string;
+      readonly name: string;
+      readonly last_at: IsoTimestamp;
+      readonly last_mistakes: number;
+    }[];
+    readonly next_due_at: IsoTimestamp | null;
+  };
+  readonly days_in_a_row: number;
 }
 
 /** Which step of Stockfish's strength gives away about as much a move as the player does. */
