@@ -1,11 +1,20 @@
 import json
+from datetime import UTC, datetime
 
 import chess
 import pytest
-from claude_agent_sdk import AssistantMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
+from claude_agent_sdk import (
+    AssistantMessage,
+    RateLimitEvent,
+    RateLimitInfo,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+)
 
 from chess_coach import state, stockfish, validate
-from chess_coach.coach import board, chat, engine, tools
+from chess_coach.coach import board, chat, engine, messages, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
@@ -104,6 +113,34 @@ def test_result_errors(msg, code):
     events = feed_all([msg])
     assert events[0][0] == "error" and events[0][1]["code"] == code
     assert events[0][1]["message"].endswith(".")
+
+
+def test_a_used_up_plan_says_until_when(monkeypatch):
+    """Claude Code says when the plan can be used again, and that can be days away."""
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Asia/Tokyo")
+    monkeypatch.setattr(messages, "_now", lambda: datetime(2026, 12, 23, 3, 0, tzinfo=UTC))  # noon in Tokyo
+
+    def said(*free: int) -> str:
+        info = RateLimitInfo(status="rejected", resets_at=int(datetime(2026, *free, tzinfo=UTC).timestamp()))
+        limited = AssistantMessage(content=[TextBlock("You've hit your limit")], model="m", error="rate_limit")
+        [(name, error)] = feed_all([RateLimitEvent(info, "u", "s"), limited, result(True, 429)])
+        assert name == "error" and error["code"] == "unavailable"
+        return error["message"]
+
+    assert said(12, 23, 6, 29, 5) == "The Claude plan has reached its limit until 3:30 pm. Please ask again then."
+    assert "until tomorrow at 12:00 am." in said(12, 23, 15, 0)
+    assert "until Sunday at 9:00 am." in said(12, 27, 0, 0)
+    assert "until 31 December at 9:00 am." in said(12, 31, 0, 0)
+
+
+def test_a_limit_without_a_time_does_not_invent_one():
+    events = feed_all([result(True, 429)])
+    assert events[0][1]["message"] == "The Claude plan has reached its limit for now. Please ask again later."
+
+
+def test_a_warning_about_the_plan_is_not_a_limit():
+    near = RateLimitEvent(RateLimitInfo(status="allowed_warning", resets_at=1), "u", "s")
+    assert "busy" in feed_all([near, result(True, 529)])[0][1]["message"]
 
 
 def test_interrupted_result_is_not_an_error():

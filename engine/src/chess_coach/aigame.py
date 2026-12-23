@@ -23,6 +23,7 @@ import chess
 import chess.pgn
 
 from chess_coach import analyse, commentary, rules, steps, stockfish
+from chess_coach.coach import messages
 from chess_coach.config import ENGINE_ROOT, shared_dir
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
@@ -39,7 +40,6 @@ MAX_MINUTES = 60  # of thinking, both sides together
 ONE_MOVE_SECONDS = 300.0  # a model that needs longer than this has got stuck
 DEPTH = 18
 LABELS = ("Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Blunder")
-PLAN_LIMIT = "The Claude plan has reached its limit for now. Resume the game later."
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -138,8 +138,9 @@ class Claude:
 
     async def ask(self, prompt: str) -> dict | None:
         await self.client.query(prompt)
-        found = None
+        found, used_up_until = None, None
         async for message in self.client.receive_response():
+            used_up_until = messages.used_up_until(message) or used_up_until
             if isinstance(message, sdk.SystemMessage) and message.data.get("apiKeySource") not in (None, "none"):
                 raise SideFailedError(
                     "This game would be billed to an API key, because one is set where ChessBrain was started. "
@@ -149,12 +150,12 @@ class Claude:
                 if message.error in ("authentication_failed", "billing_error"):
                     raise SideFailedError("Claude Code is not signed in on this computer, or its plan has ended.")
                 if message.error == "rate_limit":
-                    raise SideFailedError(PLAN_LIMIT)
+                    raise SideFailedError(messages.plan_limit(used_up_until, "Resume the game"))
                 if message.error is None and not message.model.startswith(self.model):
                     raise SideFailedError(f"{name(self.model)} was asked and another model answered.")
             if isinstance(message, sdk.ResultMessage):
                 if message.api_error_status == 429:
-                    raise SideFailedError(PLAN_LIMIT)
+                    raise SideFailedError(messages.plan_limit(used_up_until, "Resume the game"))
                 if message.is_error:
                     raise SideFailedError(f"{name(self.model)} did not answer. Resume the game to ask it again.")
                 found = message.structured_output

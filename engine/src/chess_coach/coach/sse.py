@@ -49,6 +49,7 @@ class Translator:
         self.choices: dict | None = None  # kept to the end, because they belong to the words that come before them
         self.result: ResultMessage | None = None
         self.problem: str | None = None  # why Claude did not answer, when it says so
+        self.used_up_until: int | None = None  # when its plan can be used again, if it said that it cannot be now
 
     def _text(self, text: str) -> list[tuple[str, dict]]:
         if not text:
@@ -61,6 +62,7 @@ class Translator:
     def feed(self, msg: Any) -> list[tuple[str, dict]]:
         out: list[tuple[str, dict]] = []
         what = kind(msg)
+        self.used_up_until = messages.used_up_until(msg) or self.used_up_until
         if what == "StreamEvent":
             ev = msg.event
             step = ev.get("type")
@@ -104,7 +106,7 @@ class Translator:
         elif what == "ResultMessage":
             self.result = msg
             if msg.is_error and not self.interrupted:
-                out.append(("error", error_for_result(msg, self.problem)))
+                out.append(("error", error_for_result(msg, self.problem, self.used_up_until)))
         return out
 
     def _shown(self, fields: tuple[str, ...], payload: dict) -> list[tuple[str, dict]]:
@@ -130,15 +132,17 @@ class Translator:
         return out
 
 
-def error_for_result(msg: ResultMessage, problem: str | None = None) -> dict:
-    status = msg.api_error_status
-    if isinstance(msg, messages.ResultMessage) and status in (401, 402, 403):  # not Claude, so no login to renew
+def error_for_result(msg: ResultMessage, problem: str | None = None, used_up_until: int | None = None) -> dict:
+    status, claude = msg.api_error_status, not isinstance(msg, messages.ResultMessage)
+    if not claude and status in (401, 402, 403):  # there is no login to renew
         return {"code": "unavailable", "message": "The coach's model did not accept the request: its key was refused "
                 "or its credit is used up."}  # fmt: skip
     if status in (401, 403) or problem == "authentication_failed":
         return {"code": "signed_out", "message": "The coach is not signed in to Claude."}
-    who = "The coach" if isinstance(msg, messages.ResultMessage) else "Claude"
-    if problem == "rate_limit" or status == 429 or status in (500, 502, 503, 529):
+    if claude and (problem == "rate_limit" or status == 429):
+        return {"code": "unavailable", "message": messages.plan_limit(used_up_until, "Please ask again")}
+    if status in (429, 500, 502, 503, 529):
+        who = "Claude" if claude else "The coach"
         return {"code": "unavailable", "message": f"{who} is busy right now. Please try again in a minute."}
     if msg.subtype == "error_max_turns":
         return {"code": "internal", "message": "The coach took too many steps and stopped. Please ask again."}
