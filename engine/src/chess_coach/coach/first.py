@@ -1,0 +1,146 @@
+"""The tool a question plainly needs, chosen by rule and run before the model says a word.
+
+"Why is 14.Rhe1 not good here?" needs `explain_move` on that move in that position, every time. A model that has to
+work that out picks another position, another move or no tool at all once in a while, and costs a call to do it. So
+the plain questions are settled here, and the model starts with the answer in front of it. A question that no rule
+knows is left to the model, which has all the tools.
+"""
+
+import re
+from dataclasses import dataclass
+
+import chess
+
+from chess_coach.coach import board as practice
+from chess_coach.words import numbered
+
+MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
+
+_MOVE = re.compile(
+    r"(?:(?P<number>\d{1,3})\s?(?P<dots>\.{3}|…|\.)\s?)?"
+    r"(?<![A-Za-z0-9])(?P<san>O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?"
+    r"|[a-h][18]=[QRBN]|[a-h][1-8])[+#]?(?![A-Za-z0-9])"
+)
+_LINE = re.compile(r"\d{1,3}\.(?:\.\.)?\s?\S+(?:\s+(?:\d{1,3}\.(?:\.\.)?\s?)?[KQRBNOa-h][^\s,?]{1,6}){4,}")
+_WHY = re.compile(
+    r"\b(why|wrong|bad|better|worse|instead|mistake|blunder|inaccuracy|lose|losing|lost|happens?|follows?|next|show"
+    r"|good|best|works?|just|can'?t|cannot|what if|should)\b",
+    re.I,
+)
+_THROWN = re.compile(
+    r"\b(threw|throw|thrown|blew|blown|messed? up|chucked|gave away)\b.*\b(win|winning|won|ahead|better|game)\b"
+    r"|\b(win|winning|won|ahead)\b.*\b(threw|throw|thrown|blew|blown|lost it|messed? up|chucked)\b", re.I
+)  # fmt: skip
+_WEAK = re.compile(
+    r"\bwhat (?:should|do|can) i (?:need to )?(?:work on|practi[sc]e|train|fix|keep)"
+    r"|\bwork on (?:this week|next|first)"
+    r"|\bkeep (?:getting wrong|losing|making|doing wrong)|\bmy (?:biggest )?weak(?:ness|nesses|est)"
+    r"|\bone thing i should"
+    r"|\bwhy (?:do|am) i (?:keep )?los(?:e|ing)\b", re.I
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class First:
+    tool: str
+    args: dict
+
+
+@dataclass(frozen=True)
+class _Place:
+    """A position the question may be about, and how a tool names it."""
+
+    board: chess.Board
+    names: dict
+
+
+def _places(parsed: practice.BoardState) -> list[_Place]:
+    """The positions a move in the question may belong to, the likeliest first."""
+    out: list[_Place] = []
+
+    def add(board: chess.Board, names: dict | None = None) -> None:
+        if not board.is_game_over() and all(practice.key(board) != practice.key(p.board) for p in out):
+            out.append(_Place(board, names or {"fen": board.fen()}))
+
+    if parsed.game:
+        ply = parsed.game["ply"]
+        for at in (ply, ply + 1):
+            try:
+                board, _ = practice.game_position(parsed.game["game_id"], at)
+            except (practice.Refused, KeyError):
+                continue
+            add(board, {"game_id": parsed.game["game_id"], "ply": at})
+    for board, _ in reversed(parsed.wrong):
+        add(board)
+    if parsed.puzzle and parsed.puzzle.get("status") != "solving":
+        add(parsed.screen)
+    path = parsed.path()
+    if parsed.mode == "line":
+        for board in path:
+            add(board)
+    add(parsed.screen)
+    for board in reversed(path):
+        add(board)
+    return out
+
+
+def _named(message: str, places: list[_Place]) -> list[tuple[_Place, chess.Move]]:
+    """The moves the message names, each with the first position it is legal in, in the order they were named."""
+    found: list[tuple[_Place, chess.Move]] = []
+    for m in _MOVE.finditer(message):
+        san = m["san"].replace("0", "O")
+        if re.fullmatch("[a-h][1-8]", san) and not m["number"] and not _pawn_move(message, m):
+            continue  # "my knight on e5" names a square
+        for place in places:
+            b = place.board
+            if m["number"] and (int(m["number"]) != b.fullmove_number or (len(m["dots"]) > 1) == b.turn):
+                continue
+            try:
+                move = b.parse_san(san)
+            except ValueError:
+                continue
+            if all(practice.key(b) != practice.key(p.board) or move != other for p, other in found):
+                found.append((place, move))
+            break
+    return found
+
+
+def _pawn_move(message: str, m: re.Match) -> bool:
+    before = message[: m.start()].rstrip().lower()
+    return bool(re.search(r"\b(play|played|plays|playing|push|pushed|move|about|why not|is|was|if|do|does)$", before))
+
+
+def _explain(place: _Place, move: chess.Move) -> First:
+    return First("explain_move", {**place.names, "move": place.board.san(move)})
+
+
+def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
+    """What to run before the model answers, in order. Empty when no rule knows the question."""
+    if _THROWN.search(message):
+        return [First("find_thrown_games", {})]
+    if _WEAK.search(message):
+        return [First("get_mistakes", {})]
+    if parsed is None or parsed.mode == "lesson":
+        return []
+    if practice._took_part(parsed):
+        worst = practice.costliest_move(parsed)
+        if worst is None:
+            return []
+        return [First("explain_move", {"fen": worst["fen"], "move": worst["san"]})]
+    named = _named(_LINE.sub(" ", message), _places(parsed))
+    if named:
+        # Asked about two, the board ends with the one the question is about, which is the first one named.
+        return [_explain(place, move) for place, move in reversed(named[:MOST])]
+    if not _WHY.search(message):
+        return []
+    if parsed.wrong and parsed.puzzle and parsed.puzzle.get("status") == "solving":
+        return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in parsed.wrong[-1:]]
+    return []
+
+
+def asked_for(first: First) -> str:
+    """For the log and the tests: `explain_move 14.Rhe1`."""
+    if first.tool == "explain_move" and "fen" in first.args:
+        b = chess.Board(first.args["fen"])
+        return f"explain_move {numbered(b.fen(), [b.parse_san(first.args['move']).uci()])}"
+    return " ".join([first.tool, *map(str, first.args.values())])

@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import state, turns
-from chess_coach.coach import board, openrouter, tools
+from chess_coach.coach import board, first, openrouter, tools
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -266,7 +266,11 @@ class ChatManager:
             try:
                 if turn.interrupt_requested:
                     return
-                await client.query(prompt)
+                if openrouter.enabled():
+                    needed = await asyncio.to_thread(first.calls, message, parsed)
+                    await client.query(prompt, needed)
+                else:
+                    await client.query(prompt)
                 async for msg in client.receive_response():
                     await emit(tr.feed(msg))
                     if kind(msg) == "ResultMessage":

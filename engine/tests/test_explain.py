@@ -4,7 +4,7 @@ import chess
 import pytest
 
 from chess_coach import db, state
-from chess_coach.coach import board, engine, explain, tools
+from chess_coach.coach import board, engine, explain, facts, tools
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import tool_call
@@ -31,30 +31,54 @@ def known(fen: str) -> str:
     return fen
 
 
+def seat(color: chess.Color) -> None:
+    board.sit("s1", color, None)
+
+
 def test_a_bad_move_comes_with_what_it_loses(built):
+    seat(chess.WHITE)
     out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1", show=True)
-    assert out["move"] == "3.Qxe5+" and out["played_by"] == "White" and out["label"] == "Blunder"
+    assert out["move"] == "3.Qxe5+" and out["by"] == "White, you" and out["label"] == "Blunder"
     assert out["win_chance_after"] < out["win_chance_before"] - 20
-    assert out["step_by_step"][0]["does"] == "takes the pawn on e5, check"
-    assert out["step_by_step"][1] == {"move": "3...Nxe5", "does": "takes the queen on e5"}
-    assert out["over_the_line"].startswith("White loses")
-    assert out["material_before"]["lead"] == "level in points"
-    assert out["material_at_the_end"]["lead"].startswith("Black is ahead by")
-    assert "queen" in out["material_before"]["White"] and "queen" not in out["material_at_the_end"]["White"]
-    assert out["how_it_ends"].startswith("the line stops here with")
-    assert out["best"]["move"] != out["move"]
+    assert out["verdict"].startswith("Blunder. Your win chance goes from ") and "they are" in out["verdict"]
+    assert out["what_follows"][:2] == [
+        "3.Qxe5+: your queen takes their pawn on e5, check", "3...Nxe5: their knight takes your queen on e5"
+    ]  # fmt: skip
+    assert out["count"].startswith(
+        "You lose a queen, they lose a pawn. Before it, level in points; at the end, you are 8"
+    )
+    assert "you are 8 points behind" in out["at_the_end"]
+    assert out["how_it_ends"].startswith("The line stops here, ")
+    assert out["better"]["move"] != out["move"] and out["better"]["what_follows"]
 
 
-def test_the_line_goes_on_the_board_five_moves_ahead(built):
+def test_the_same_move_is_told_the_other_way_round_to_the_other_side(built):
+    seat(chess.BLACK)
+    out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1")
+    assert out["by"] == "White, the opponent" and "Their win chance" in out["verdict"]
+    assert out["what_follows"][1] == "3...Nxe5: your knight takes their queen on e5"
+    assert out["count"].startswith("You lose a pawn, they lose a queen.")
+    assert "your knight" in out["why"].lower() or "you win" in out["why"].lower() or "you " in out["why"].lower()
+
+
+def test_nobody_is_called_you_when_the_side_is_not_known(built):
+    out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1")
+    assert out["by"] == "White" and out["what_follows"][1] == "3...Nxe5: Black's knight takes White's queen on e5"
+    assert "you" not in " ".join([out["verdict"], out["why"], out["count"], *out["what_follows"]]).lower().split()
+
+
+def test_the_line_on_the_board_is_the_one_in_the_words(built):
+    seat(chess.WHITE)
     out = explain.explain_move({"fen": known(HANGS), "move": "h5e5"}, "s1", show=True)
     event = out["board"]
     assert event == state.get_board_event(event["id"])
-    assert event["kind"] == "line" and event["fen"] == HANGS and len(event["moves"]) == 1 + 2 * explain.AHEAD
-    assert event["moves"][1]["note"] == "Black takes the queen on e5."
+    assert event["kind"] == "line" and event["fen"] == HANGS and event["orientation"] == "white"
+    assert len(event["moves"]) == len(out["what_follows"])
+    assert event["moves"][1]["note"] == "Their knight takes your queen on e5."
     assert event["arrows"] == [{"from": "h5", "to": "e5", "tone": "bad"}]
     assert event["caption"].startswith("3.Qxe5+ is a blunder.")
     # The answer is for the coach to give or keep: nothing on the board names it.
-    assert out["best"]["move"] not in event["caption"]
+    assert out["better"]["move"] not in event["caption"]
     b = chess.Board(HANGS)
     for m in event["moves"]:
         assert b.san(chess.Move.from_uci(m["uci"])) == m["san"]
@@ -62,17 +86,34 @@ def test_the_line_goes_on_the_board_five_moves_ahead(built):
     assert board.is_known("s1", b)
 
 
-@pytest.mark.parametrize("ahead, plies", [(1, 3), (99, 15)])
-def test_how_far_to_look_is_the_players_choice(built, ahead, plies):
-    out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+", "ahead": ahead}, "s1")
-    assert len(out["step_by_step"]) == plies
+def test_a_line_is_told_only_as_far_as_it_makes_its_point(built):
+    fen = known(HANGS)
+    short = explain.explain_move({"fen": fen, "move": "Qxe5+"}, "s1")["what_follows"]
+    long = explain.explain_move({"fen": fen, "move": "Qxe5+", "ahead": explain.MAX_AHEAD}, "s1")["what_follows"]
+    assert explain.SHORTEST <= len(short) < len(long) and long[: len(short)] == short
+
+
+def test_a_line_stops_where_the_count_means_something():
+    # Black takes a pawn and White takes back: counted after the first capture, White would be a pawn behind.
+    start = chess.Board("4k3/8/8/3p4/4P3/8/8/3QK3 w - - 0 1")
+    ucis = ["e1e2", "d5e4", "d1d4", "e8e7"]
+    told = explain._told(start, ucis, asked=False)
+    assert told != ucis[:2]
+
+
+def test_the_better_move_stays_out_while_they_are_still_looking(built):
+    board.sit("s1", chess.WHITE, chess.Board(world.FEN))
+    out = explain.explain_move({"fen": known(world.FEN), "move": "Qxe5+"}, "s1", show=True)
+    assert out["better"].startswith("Kept back")
+    assert "Qxf7" not in str({k: v for k, v in out.items() if k != "better"})
 
 
 def test_a_good_move_is_not_talked_down(built):
+    seat(chess.WHITE)
     out = explain.explain_move({"fen": known(world.FEN), "move": "Qxf7#"}, "s1", show=True)
-    assert out["label"] == "Best" and out["best"] is None and out["win_chance_after"] == 100
-    assert out["step_by_step"] == [{"move": "4.Qxf7#", "does": "takes the pawn on f7, checkmate"}]
-    assert out["how_it_ends"] == "checkmate"
+    assert out["label"] == "Best" and "better" not in out and out["win_chance_after"] == 100
+    assert out["what_follows"] == ["4.Qxf7#: your queen takes their pawn on f7, checkmate"]
+    assert out["how_it_ends"] == "In checkmate."
     assert out["board"]["arrows"][0]["tone"] == "good"
 
 
@@ -80,17 +121,18 @@ def test_every_mate_is_the_best_move(built):
     fen = known("6k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1")  # both rooks mate on the back rank
     for move in ("Rd8", "Re8"):
         out = explain.explain_move({"fen": fen, "move": move}, "s1")
-        assert out["label"] == "Best" and out["best"] is None
+        assert out["label"] == "Best" and "better" not in out
 
 
-def test_black_to_move_is_told_from_blacks_side(built):
+def test_a_player_with_black_is_told_from_blacks_side(built):
     # 1.e4 e5 2.Qh5 Ke7: the king walks into Qxe5 mate.
+    seat(chess.BLACK)
     fen = known("rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2")
     out = explain.explain_move({"fen": fen, "move": "Ke7"}, "s1", show=True)
-    assert out["played_by"] == "Black" and out["label"] == "Blunder" and out["win_chance_after"] == 0
-    assert out["what_happens"] == "2...Ke7 3.Qxe5#" and out["eval_after"] == "White mates in 1"
+    assert out["by"] == "Black, you" and out["label"] == "Blunder" and out["win_chance_after"] == 0
+    assert out["what_follows"][-1] == "3.Qxe5#: their queen takes your pawn on e5, checkmate"
     assert out["board"]["orientation"] == "black"
-    assert out["board"]["moves"][-1]["note"] == "White takes the pawn on e5, checkmate."
+    assert out["board"]["moves"][-1]["note"] == "Their queen takes your pawn on e5, checkmate."
 
 
 def test_a_move_that_is_not_there_is_refused_and_not_guessed(built):
@@ -118,8 +160,9 @@ def test_the_stream_sends_its_board_to_the_app():
 
 def test_a_line_that_stops_before_the_mate_says_so():
     b = chess.Board("6k1/8/8/8/8/8/8/RR4K1 w - - 0 1")
-    assert "the mate comes later" in explain._end(b, explain.MATE_CP - 3)
-    assert "mate" not in explain._end(b, 900)
+    you = facts.Voice(chess.WHITE)
+    assert "the mate comes later" in explain._end(b, explain.MATE_CP - 3, you)
+    assert "mate" not in explain._end(b, 900, you) and "you are winning" in explain._end(b, 900, you)
 
 
 def test_the_board_stops_where_the_move_has_cost_what_it_costs(built):

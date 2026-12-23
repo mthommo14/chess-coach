@@ -12,17 +12,20 @@ import asyncio
 import contextlib
 import json
 import os
-from collections.abc import AsyncIterator
+import re
+import uuid
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import httpx
 
 from chess_coach import state
-from chess_coach.coach import tools
+from chess_coach.coach import board as practice
+from chess_coach.coach import proof, tools
+from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
     AssistantMessage,
     ResultMessage,
-    StreamEvent,
     TextBlock,
     ToolResultBlock,
     ToolUseBlock,
@@ -37,6 +40,11 @@ DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
 MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
 MAX_TOKENS = 6000
+MOST_PROOFS = 1  # times an answer goes back to be put right
+# The player asks for more than the short answer: it may then be longer.
+MORE = re.compile(
+    r"\b(in detail|more detail|explain (?:it |that )?(?:fully|properly)|teach me|walk me through|lesson)\b", re.I
+)
 
 
 class OverBudgetError(RuntimeError):
@@ -62,10 +70,6 @@ def _tools() -> list[dict]:
     ]
 
 
-def _event(event: dict, session_id: str) -> StreamEvent:
-    return StreamEvent(session_id=session_id, event=event)
-
-
 class OpenRouterClient:
     def __init__(self, session_id: str, system: str, transport: httpx.AsyncBaseTransport | None = None):
         self.session_id = session_id
@@ -75,6 +79,10 @@ class OpenRouterClient:
         self._transport = transport
         self._http: httpx.AsyncClient | None = None
         self._messages: list[dict] = []
+        self._new: list[dict] = []
+        self._first: list[First] = []
+        self._aside: list[dict] = []  # an answer that was sent back and why; it is never stored
+        self._detail = False
         self._stop = asyncio.Event()
 
     async def connect(self) -> None:
@@ -90,9 +98,13 @@ class OpenRouterClient:
         if self._http is not None:
             await self._http.aclose()
 
-    async def query(self, prompt: str) -> None:
+    async def query(self, prompt: str, first: Sequence[First] = ()) -> None:
+        """`first` are the tools the question plainly needs (`first.py`): they run before the model is asked."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt}]
+        self._aside = []
+        self._first = list(first)
+        self._detail = bool(MORE.search(prompt.rsplit("]", 1)[-1]))
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -102,29 +114,39 @@ class OpenRouterClient:
         off never leaves a tool call without its answer in the conversation."""
         status, failed = None, None
         try:
-            for round_no in range(MAX_ROUNDS + 1):
-                reply: dict = {}
-                async for piece in self._complete(use_tools=round_no < MAX_ROUNDS, reply=reply):
+            for first in self._first:
+                call = {"id": f"first_{uuid.uuid4().hex[:12]}", "type": "function",
+                        "function": {"name": first.tool, "arguments": json.dumps(first.args)}}  # fmt: skip
+                self._new.append({"role": "assistant", "content": None, "tool_calls": [call]})
+                async for piece in self._use([call]):
                     yield piece
+            proofs = 0
+            for round_no in range(MAX_ROUNDS + 1):
+                reply = await self._complete(use_tools=round_no < MAX_ROUNDS and not proofs)
                 if self._stop.is_set():
                     failed = "error_during_execution"
                     break
-                self._new.append(reply)
                 calls = reply.get("tool_calls") or []
-                if not calls:
-                    break
-                asked = [(c, *_arguments(c)) for c in calls]
-                yield AssistantMessage(
-                    content=[ToolUseBlock(id=c["id"], name=c["function"]["name"], input=args) for c, args, _ in asked],
-                    model=model(),
-                )
-                for c, args, problem in asked:
-                    text, ok = await self._run(c["function"]["name"], args, problem)
-                    self._new.append({"role": "tool", "tool_call_id": c["id"], "content": text})
-                    yield UserMessage(content=[ToolResultBlock(tool_use_id=c["id"], content=text, is_error=not ok)])
-                if self._stop.is_set():
-                    failed = "error_during_execution"
-                    break
+                if calls:
+                    reply["content"] = None  # what it says on the way to a tool is not the answer
+                    self._new.append(reply)
+                    async for piece in self._use(calls):
+                        yield piece
+                    if self._stop.is_set():
+                        failed = "error_during_execution"
+                        break
+                    continue
+                text, problem = self._proof(reply["content"] or "", last=proofs == MOST_PROOFS or not reply["content"])
+                if problem:
+                    proofs += 1
+                    self._aside = [
+                        {"role": "assistant", "content": reply["content"]}, {"role": "user", "content": problem},
+                    ]  # fmt: skip
+                    continue
+                self._new.append({"role": "assistant", "content": text or None})
+                if text:
+                    yield AssistantMessage(content=[TextBlock(text=text)], model=model())
+                break
         except httpx.HTTPStatusError as err:
             status, failed = err.response.status_code, "error_during_execution"
         except httpx.HTTPError:
@@ -137,20 +159,49 @@ class OpenRouterClient:
             api_error_status=status, total_cost_usd=self.cost, usage=dict(self.usage),
         )  # fmt: skip
 
-    async def _run(self, name: str, args: dict, problem: str | None) -> tuple[str, bool]:
+    async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
+        """Run the tools of one reply. The app gets everything they return; the model does not get the board, which
+        only repeats for the app what the rest of the result says in words."""
+        asked = [(c, *_arguments(c)) for c in calls]
+        yield AssistantMessage(
+            content=[ToolUseBlock(id=c["id"], name=c["function"]["name"], input=args) for c, args, _ in asked],
+            model=model(),
+        )
+        for c, args, problem in asked:
+            payload, ok = await self._run(c["function"]["name"], args, problem)
+            told = {k: v for k, v in payload.items() if k != "board"}
+            self._new.append({"role": "tool", "tool_call_id": c["id"], "content": tools.as_text(told)})
+            result = ToolResultBlock(tool_use_id=c["id"], content=tools.as_text(payload), is_error=not ok)
+            yield UserMessage(content=[result])
+
+    async def _run(self, name: str, args: dict, problem: str | None) -> tuple[dict, bool]:
         spec = next((s for s in tools.specs("app") if s.name == name), None)
         if spec is None:
             problem = f"There is no tool called {name}."
         if problem:
-            return tools.as_text({"error": problem, "summary": problem}), False
-        payload, ok = await asyncio.to_thread(tools.call, spec, args, self.session_id, board=True)
-        return tools.as_text(payload), ok
+            return {"error": problem, "summary": problem}, False
+        return await asyncio.to_thread(tools.call, spec, args, self.session_id, board=True)
 
-    async def _complete(self, use_tools: bool, reply: dict) -> AsyncIterator[Any]:
-        """One call to the model. Its words are handed on as they come; `reply` is filled with the whole message."""
+    def _proof(self, text: str, *, last: bool) -> tuple[str, str | None]:
+        """The answer as the player may read it, or what the model has to put right first."""
+        text = proof.without_offer(text)
+        seen = proof.Seen(side=practice.player_side(self.session_id))
+        for m in [*self._messages, *self._new]:
+            if m["role"] != "assistant":  # what the coach said before proves nothing
+                seen.add(str(m.get("content") or ""))
+            for c in m.get("tool_calls") or []:
+                seen.add(c["function"]["arguments"])
+        bad = proof.wrong(text, seen)
+        words, most = len(text.split()), proof.MOST_WORDS * (3 if self._detail else 1)
+        if last:
+            return proof.cut(text, bad) or proof.plainly(self._new) or text, None
+        return (text, proof.note(bad, words, most)) if bad or words > most else (text, None)
+
+    async def _complete(self, use_tools: bool) -> dict:
+        """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`)."""
         body = {
             "model": model(),
-            "messages": [{"role": "system", "content": self.system}, *self._messages, *self._new],
+            "messages": [{"role": "system", "content": self.system}, *self._messages, *self._new, *self._aside],
             "tools": _tools(),
             "tool_choice": "auto" if use_tools else "none",
             "stream": True,
@@ -180,15 +231,7 @@ class OpenRouterClient:
                     usage = chunk.get("usage") or usage
                     delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
                     if delta.get("content"):
-                        if not text:
-                            yield _event(
-                                {"type": "content_block_start", "content_block": {"type": "text"}}, self.session_id
-                            )
                         text += delta["content"]
-                        yield _event(
-                            {"type": "content_block_delta", "delta": {"type": "text_delta", "text": delta["content"]}},
-                            self.session_id,
-                        )
                     for part in delta.get("tool_calls") or []:
                         _add_call(calls, part)
         except httpx.HTTPStatusError:
@@ -196,11 +239,10 @@ class OpenRouterClient:
             raise
         finally:
             self._count(usage, reserved)
-        if text:
-            yield AssistantMessage(content=[TextBlock(text=text)], model=model())
-        reply |= {"role": "assistant", "content": text or None}
+        reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
+        return reply
 
     def _count(self, usage: dict | None, reserved: int) -> None:
         usage = usage or {}

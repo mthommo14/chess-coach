@@ -246,7 +246,7 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 
 `POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
 
-- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), and the three board tools described under "The shared board".
+- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), `find_thrown_games` (games the player was winning and did not win, with the move that did it), and the three board tools described under "The shared board".
   For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
 - What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
   The system prompt holds who the coach is, the rules that always hold and which tool each question starts with.
@@ -259,6 +259,23 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
   The stream sends `: ping` every 10 seconds while a turn runs.
 - When the app sends the board with a message, a short description of it goes before the message (see below).
 
+### Keeping a small model right
+
+The hosted copy talks through a small, cheap model, which words an answer well and works out a chess position badly.
+So it is asked only for the words, and three things around it are code.
+
+- `coach/facts.py` says what happens on a board from the player's side: "your queen takes their knight on d5", who has what, who is ahead and by how much.
+  The board block and `explain_move` use it, so no model has to work out who "Black" is or add up pieces.
+- `coach/first.py` runs the tool that a question plainly needs before the model is asked: the move that is named, the last wrong try, the costliest move of a game played on, the mistakes that repeat, the games thrown away.
+  It goes by fixed rules, and a question that no rule knows runs nothing: the model then picks its tools itself.
+- `coach/proof.py` reads the answer before the player does.
+  A move, a percentage or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
+  A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.
+  An answer over 60 words goes back once to be made shorter, unless the player asked for detail.
+
+The last two apply to OpenRouter models only (`coach/openrouter.py`).
+Claude gets the same facts and picks its own tools.
+
 ### The shared board
 
 The app's Practice pane holds a board that he and the coach share (`BoardState` and `BoardEvent` in `docs/api.md`).
@@ -269,7 +286,8 @@ From the app to the coach:
 - Every message can carry the board: what it is used for, the moves played since the coach last saw it with who played each, the position on screen, and his answer to a find-the-move.
 - `parse_state` checks it with python-chess: every FEN legal and every move legal in order, or the request gets `400`.
 - `describe` turns it into a block of a few lines that goes before his message: the mode (for a puzzle, the set, its place, how it went and the puzzle as the database has it), his wrong tries, the moves since the coach last looked, the position on screen and whether he stepped back.
-  For his last wrong try in a puzzle and for an answer to a find-the-move, it adds what Stockfish says after the move (depth 14), so the coach can explain without another tool call.
+  It says which side the player has, what each side has on the board and who is better, all in "you" and "they".
+  For the last wrong try in a puzzle it adds what the move runs into, for a game played on the move that cost the most, and for an answer to a find-the-move what Stockfish says after it (depth 14).
 - An answer is graded by the backend against the answers stored with the event, never by the app's word.
 
 From the coach to the board, three tools, each checked before the app sees anything:
@@ -280,7 +298,7 @@ From the coach to the board, three tools, each checked before the app sees anyth
 | `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
 | `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
 
-| `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, at most 8 seconds each. Returns the label, both win chances, what each move of the line takes, what is won or lost along it, and the better move. The notes on the board are written by fixed rules from the same facts. |
+| `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, at most 8 seconds each. Returns the verdict, the review's own sentence on why, what each move of the line does, what it costs each side, and the same for the better move, which is held back while the player is still solving. The line is told only as far as it makes its point, and stops where a count of the pieces means something. The notes on the board are the same words. |
 
 The coach names a position by `game_id` and `ply` (the position before that move, from the `moves` table), by `puzzle_id`, or by FEN, and can play `moves` from it first.
 A FEN is accepted only if the position is in his games or the puzzles, or the coach has seen it in this conversation: in a board he sent, a Stockfish line from `analyse_position`, or an earlier board event.
