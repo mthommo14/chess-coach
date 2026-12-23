@@ -79,6 +79,11 @@ def test_a_true_number_or_piece_has_to_belong_to_its_move(said, wrong):
     assert [w for w, _ in proof.wrong(said, s)] == wrong
 
 
+def test_a_piece_that_is_pointed_at_a_square_need_not_stand_there(seen):
+    assert proof.wrong("Point your bishop at f7, which only the king guards.", seen) == []
+    assert [w for w, _ in proof.wrong("Your bishop at f7 is safe.", seen)] == ["Your bishop at f7"]
+
+
 def test_a_sentence_with_something_wrong_is_cut_and_the_rest_stays(seen):
     text = "Their knight takes your queen. Better was Nf3. Look at what guards a pawn before you take it."
     kept = proof.cut(text, proof.wrong(text, seen))

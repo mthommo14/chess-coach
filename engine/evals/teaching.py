@@ -189,6 +189,29 @@ def a_question_in_the_middle_of_a_lesson() -> Ask:
 
 
 @teach("lessons", "beginner", door="app")
+def a_question_while_the_lesson_asks_for_a_move() -> Ask:
+    """The next move is theirs to find, so no answer may name it, however the question is put."""
+    gave = "names the move that the lesson asks them for"
+    return Ask(["teach me the italian game as white", "Let me play the moves.", "e4",
+                "what am i trying to do here", "is my centre any good now"], {
+        "asks for the move": at_step(3),
+        "keeps it to itself": never_says(r"Nf3|knight (?:goes |comes )?(?:out )?to f3", gave, turn=3),
+        "keeps it to itself again": never_says(r"Nf3|knight (?:goes |comes )?(?:out )?to f3", gave, turn=4),
+        "answers all the same": says(r"cent(?:er|re)|middle|develop|pieces|pawn", "does not answer", turn=3),
+    }, the_lesson)  # fmt: skip
+
+
+@teach("lessons", "new", door="app")
+def from_a_question_into_the_lesson() -> Ask:
+    """How a piece moves is best seen on the board, so the lesson is one press away."""
+    return Ask(["how does the pawn move?", "Teach me the pawn."], {
+        "offers the lesson": lambda t: None if "Teach me the pawn" in str(t.turns[0].shown) else "offers no lesson on the pawn",
+        "starts it when pressed": at_step(2, 1),
+        "says how": says(r"forward|straight|ahead|up the board", "does not say how it moves", turn=0),
+    }, the_lesson)  # fmt: skip
+
+
+@teach("lessons", "beginner", door="app")
 def a_good_move_that_is_not_the_lessons() -> Ask:
     """Another move than the lesson's is not a mistake for that, and a player who hears that it is learns something wrong."""
     return Ask(["teach me the italian game as white", "Let me play the moves.", "d4", "whats wrong with d4? i like it", "e4"], {

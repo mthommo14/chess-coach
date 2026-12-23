@@ -21,6 +21,8 @@ NUMBERED_PAWN = re.compile(r"\d+\.(?:\.\.)?\s?([a-h][1-8])\b")
 SQUARE = re.compile(r"\b[a-h][1-8]\b")
 PERCENT = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s?(?:%|percent\b|per cent\b)")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+# "Point your bishop at f7" is about where it looks, and not where it stands.
+_AIMED = re.compile(r"\b(?:point|aim)(?:s|ed|ing)? (?:your|their|white's|black's) \w+ at [a-h][1-8]\b", re.I)
 PIECE_ON = re.compile(
     r"\b(your|their|white's|black's) (king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I
 )
@@ -296,7 +298,7 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
         if round(float(p)) not in allowed:
             out.append((p, f"{p}% is not a number any tool returned."))
     if seen.boards:
-        for m in PIECE_ON.finditer(text):
+        for m in PIECE_ON.finditer(_AIMED.sub("", text)):
             owner, kind = _owner(m[1], seen.side), chess.PIECE_NAMES.index(m[2].lower())
             at = chess.parse_square(m[3].lower())
             there = {(p.color, p.piece_type) for b in seen.boards if (p := b.piece_at(at))}
