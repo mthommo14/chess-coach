@@ -16,6 +16,23 @@ If either side needs a change, change this file in the same commit and say so in
 - Moves are always given as `{ "uci": "e2e4", "san": "e4" }`.
   UCI promotion moves carry the piece letter, for example `e7e8q`.
 
+- Every answer has the header `X-Chess-Build`, a short text that changes when the server's code or the page it serves does, and `GET /api/health` has the same in `build`.
+  The app remembers the first one it gets after the page was loaded, and compares it with that of every later answer, whatever the status.
+  When it is another one, the app says once "ChessBrain was updated" and offers to load the page again, because from then on the page and the server may mean different things.
+  It means nothing else: there is no newer or older one, and an answer without the header, for example from the dev server's proxy, says nothing.
+
+## Who may ask
+
+On the player's own computer nobody signs in, so the server looks at where a request comes from.
+
+- Only `localhost` and `127.0.0.1` are names it answers to, on any port.
+  Any other `Host` gets `403` with `bad_request`, for the page as well.
+- What a browser says was asked by another website, or by a page on another port of this computer, gets the same `403` under `/api`.
+  It goes by `Sec-Fetch-Site`, and by `Origin` from a browser that does not send that.
+  A program that sends neither, such as the phone app or `curl`, is let in.
+- Something that stands in between, such as the Expo dev server, sends its own `Host` and puts the one it was asked for in `X-Forwarded-Host`.
+- The hosted copy does none of this, because its sign-in decides.
+
 ## Auth
 
 - If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
@@ -59,6 +76,7 @@ Every non-2xx response has this body:
 `message` is a full sentence that is safe to show to the user.
 
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
+- A request from another website gets `403` with `bad_request` (see [Who may ask](#who-may-ask)).
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
 - When Stockfish hangs or stops it is started again and the search repeated; if that fails too, the answer is `503` with `unavailable`.
 - On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
@@ -865,6 +883,7 @@ Returns `200`:
 {
   "ok": true,
   "version": "0.1.0",
+  "build": "4f1c09a2be77",
   "claude": "ready",
   "hosted": false,
   "signed_in": true,
