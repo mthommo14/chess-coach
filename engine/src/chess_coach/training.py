@@ -326,7 +326,7 @@ def _where_from(mine: int, others: int, rated: list[int]) -> str:
         return f"It is from a real game on Lichess{between}."
     if not mine:
         return f"All {others} are from real games on Lichess{between}."
-    own = f"{mine} {'is' if mine == 1 else 'are'} from your own games."
+    own = f"{'One is' if mine == 1 else f'{mine} are'} from your own games."
     return f"{own} The other {'one is' if others == 1 else f'{others} are'} from Lichess{between}."
 
 
