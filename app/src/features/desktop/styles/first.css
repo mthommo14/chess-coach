@@ -38,6 +38,9 @@
 .hello > .seg + .entry {
   margin-top: 10px;
 }
+.hello .entry input {
+  text-overflow: ellipsis;
+}
 .hello > .problem {
   margin-top: 16px;
 }
@@ -152,9 +155,22 @@
     display: none;
   }
 }
-/* A phone on its side has the name over the sheet. */
-@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+/* On a narrow phone the greeting and the words under the board keep to one line each, so that there is room for the answers. */
+@media (max-width: 389px) {
+  .under-it {
+    font: var(--t-small);
+  }
+  .hello > .lead {
+    font-size: 21px;
+    line-height: 27px;
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
   .app.first .under-it {
     display: none;
+  }
+  .hello > .lead {
+    font-size: 19px;
+    line-height: 25px;
   }
 }
