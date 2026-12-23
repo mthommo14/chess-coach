@@ -18,23 +18,36 @@ function measure(): Viewport {
   return { width, height, above: open ? { height: Math.round(seen.height), top: Math.round(seen.offsetTop) } : null };
 }
 
+/** For what lies over the page: `dvh` does not know of the keyboard, and a list under it cannot be scrolled into sight. */
+const tellStyles = ({ height, above }: Viewport) => document.documentElement.style.setProperty('--seen', `${above?.height ?? height}px`);
+
 let now: Viewport | null = null;
 const read = () => (now ??= measure());
+const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
-  const update = () => {
-    const next = measure();
-    const last = read();
-    if (last.width === next.width && last.height === next.height && last.above?.height === next.above?.height && last.above?.top === next.above?.top) return;
-    now = next;
-    listener();
-  };
-  // It can have changed before anything was listening.
-  now = null;
-  window.addEventListener('resize', update);
-  window.visualViewport?.addEventListener('resize', update);
-  window.visualViewport?.addEventListener('scroll', update);
+function update() {
+  const next = measure();
+  const last = read();
+  if (last.width === next.width && last.height === next.height && last.above?.height === next.above?.height && last.above?.top === next.above?.top) return;
+  now = next;
+  tellStyles(next);
+  for (const listener of listeners) listener();
+}
+
+/** The page and a window over it can both ask, so one of them hears for all. */
+export function onViewport(listener: () => void) {
+  if (listeners.size === 0) {
+    // It can have changed before anything was listening.
+    now = null;
+    tellStyles(read());
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+  }
+  listeners.add(listener);
   return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
     window.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
@@ -42,4 +55,4 @@ function subscribe(listener: () => void) {
 }
 
 const NOWHERE: Viewport = { width: 1440, height: 900, above: null };
-export const useViewport = (): Viewport => useSyncExternalStore(subscribe, read, () => NOWHERE);
+export const useViewport = (): Viewport => useSyncExternalStore(onViewport, read, () => NOWHERE);

@@ -213,6 +213,14 @@
   }
 }
 
+/* A phone on its side: what does not fit is scrolled to. */
+@media (max-height: 640px) {
+  .new-game,
+  .set-up {
+    margin-top: 8px;
+    overflow-y: auto;
+  }
+}
 @media (max-width: 699px) {
   .new-game,
   .set-up {
