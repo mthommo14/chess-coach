@@ -94,7 +94,7 @@ function aboutPuzzles({ session }: PuzzlesSubject): readonly Told[] {
     const words = result === 'solved' ? `**Yes.** ${puzzle.explanation}` : `Here it is. ${formatLine(puzzle.fen, puzzle.solution)}`;
     return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen: puzzle.fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()] }];
   });
-  return [...(set.rationale ? [{ id: 'why', spot: null, parts: [set.rationale] }] : []), ...over];
+  return [...(set.rationale ? [{ id: 'why', spot: null, parts: [set.rationale], begins: set.id }] : []), ...over];
 }
 
 /** Where the player's own games leave the opening, when they do it more than once. */
@@ -238,7 +238,10 @@ export function standsOf(board: Board, known: Known): Told | null {
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.line.start) : null);
     case 'puzzles': return aboutMiss(board, known.miss) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
-    case 'play': return row(endOfPlay(board));
+    case 'play': {
+      const end = row(endOfPlay(board));
+      return end && { ...end, ended: playFen(board) };
+    }
     case 'lesson': case 'note': return null;
   }
 }

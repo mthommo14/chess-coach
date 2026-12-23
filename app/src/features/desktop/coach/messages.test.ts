@@ -85,6 +85,26 @@ test('what a wrong try runs into stands before what was said after it, and after
   expect(order(said('stuck', 1))).toEqual(['stuck', 'stands']);
 });
 
+test('what is asked about a game that is over stands after how it ended', () => {
+  const stands: Told = { id: 'stands', spot: null, parts: ['You gave up at move 5.'], ended: 'end' };
+  const asks = (id: string, fen: string) => ({ kind: 'user', id, text: id, createdAt: '', board: { fen } }) as unknown as UserItem;
+  const reply = (id: string): AssistantItem => ({ ...item([text('So.')]), id });
+  const order = entriesOf([asks('q1', 'before'), reply('a1'), asks('q2', 'end'), reply('a2')], [], stands).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  expect(order).toEqual(['q1', 'a1', 'stands', 'q2', 'a2']);
+});
+
+test('what led to a set stands before it, and not after the puzzles that are over', () => {
+  const set = { id: 's', title: 'Forks', rationale: '', created_at: '', count: 10, attempted: 0, solved_first_try: 0 };
+  const asks = (id: string, puzzle: object | null) => ({ kind: 'user', id, text: id, createdAt: '', board: puzzle && { fen: 'x', puzzle } }) as unknown as UserItem;
+  const opens: AssistantItem = { ...item([text('The set is open.'), { kind: 'puzzle_set', id: 'p', set }]), id: 'opens' };
+  const why: Told = { id: 'why', spot: null, parts: [], begins: 's' };
+  const over: Told = { id: 'p0', spot: { kind: 'ply', ply: 0, fen: 'fen0', flip: false }, parts: [] };
+  const order = (told: readonly Told[]) =>
+    entriesOf([asks('ten minutes', null), opens, asks('clue', { index: 0, status: 'solving' }), asks('thanks', null)], told).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  expect(order([why, over])).toEqual(['ten minutes', 'opens', 'why', 'clue', 'thanks', 'p0']);
+  expect(order([{ ...why, begins: 'another' }])).toEqual(['why', 'ten minutes', 'opens', 'clue', 'thanks']);
+});
+
 test('a remark nobody asked for stays with its puzzle when more of them are over', () => {
   const at = (ply: number): Told => ({ id: `p${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] });
   const remark = { ...item([text('So.')]), id: 'remark', board: { fen: 'x', puzzle: { puzzle_id: 'p', index: 1, status: 'failed', wrong_moves: [] } } } as unknown as AssistantItem;

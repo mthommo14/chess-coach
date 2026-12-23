@@ -31,6 +31,10 @@ export interface Told extends Row {
   readonly note?: string | null;
   /** The wrong try it is about: the puzzle, and how many there were with it. What was said after that try stands after it. */
   readonly tried?: { readonly puzzle: string; readonly count: number };
+  /** The position a game ended in. What was asked about that stands after the end. */
+  readonly ended?: string;
+  /** The set it begins. What led to the set, up to the answer that made it, stands before it. */
+  readonly begins?: string;
 }
 
 export type Entry =
@@ -120,31 +124,37 @@ function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): nu
 /**
  * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
  * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last, and what
- * a wrong try runs into comes before whatever was said after it.
+ * a wrong try runs into, or how a game ended, comes before whatever was said after it.
  */
 export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
   const after: Entry[][] = told.map(() => []);
   const rest: Entry[] = [];
+  const set = told[0]?.begins;
+  const led = set === undefined ? 0 : items.findLastIndex((item) => made(item, set)) + 1;
   let place = told.length - 1;
   let asked = false;
-  for (const item of items) {
+  for (const item of items.slice(led)) {
     // What nobody asked for and is about no board, such as news of the player's games, stands where the talk has got to.
     if (item.kind !== 'notice') place = placeOf(item, told) ?? (item.kind === 'user' || asked ? place : told.length - 1);
     if (item.kind !== 'notice') asked = item.kind === 'user';
     (after[place] ?? rest).push({ kind: 'item', item });
   }
-  const said = [...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
+  const said = [...items.slice(0, led).map((item): Entry => ({ kind: 'item', item })), ...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
   if (!stands) return said;
-  const { tried } = stands;
-  const since = tried ? said.findIndex((entry) => entry.kind === 'item' && isAfter(entry.item, tried)) : -1;
+  const since = said.findIndex((entry) => entry.kind === 'item' && isAfter(entry.item, stands));
   const at = since === -1 ? said.length : since;
   return [...said.slice(0, at), { kind: 'told', row: stands }, ...said.slice(at)];
 }
 
-/** Whether it was said once that wrong try had been made. */
-function isAfter(item: TranscriptItem, { puzzle, count }: NonNullable<Told['tried']>): boolean {
-  const at = item.kind === 'notice' ? null : item.board?.puzzle;
-  return at?.puzzle_id === puzzle && at.wrong_moves.length >= count;
+/** Whether the set was made or opened in this answer. */
+const made = (item: TranscriptItem, set: string): boolean => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'puzzle_set' && part.set.id === set);
+
+/** Whether it was said once that wrong try had been made, or that game was over. */
+function isAfter(item: TranscriptItem, { tried, ended }: Told): boolean {
+  const board = item.kind === 'notice' ? null : item.board;
+  if (!board) return false;
+  if (tried) return board.puzzle?.puzzle_id === tried.puzzle && board.puzzle.wrong_moves.length >= tried.count;
+  return ended !== undefined && board.fen === ended;
 }
 
 // ---------- the position a row is about ----------
