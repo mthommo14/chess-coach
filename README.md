@@ -315,4 +315,5 @@ npx expo-doctor
 
 ChessBrain is free software under the GNU Affero General Public License, version 3 or later: see [LICENSE](LICENSE).
 It includes and uses other people's work, listed in [NOTICE.md](NOTICE.md).
+A running copy shows all of it at `/notices.txt`, the hosted one as well, without a sign-in.
 It is not affiliated with Chess.com, Lichess, Anthropic or T3 Tools.

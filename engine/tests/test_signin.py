@@ -83,6 +83,7 @@ def test_addresses_that_are_no_route_are_closed_too(site, path):
 
 def test_other_methods_on_an_open_route_are_closed(site):
     assert site.post("/api/health").status_code == 401 and site.get("/api/sign-in").status_code == 401
+    assert "AFFERO" in site.get("/notices.txt").text  # the licences are for everyone
 
 
 def test_health_says_little_to_a_stranger(site, supabase):

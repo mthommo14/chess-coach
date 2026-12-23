@@ -65,7 +65,8 @@ cp -R "$root/third_party/lichess-puzzler-tagger" "$staging/third_party/"
 cp -R "$root/ai-games" "$staging/"
 # Not under node_modules, which Vercel leaves out of the program it packs.
 cp "$stockfish"/stockfish-19-lite-single.{js,wasm} "$stockfish/../Copying.txt" "$staging/stockfish/"
-cp "$root/LICENSE" "$root/NOTICE.md" "$staging/"
+# What the site shows at /notices.txt.
+cp "$root/LICENSE" "$root/NOTICE.md" "$root/app/THIRD_PARTY_NOTICES.md" "$root/app/public/fonts/inter-OFL.txt" "$root/app/public/fonts/kanit-OFL.txt" "$staging/"
 find "$staging" -name __pycache__ -type d -prune -exec rm -rf {} +
 # Some of the web app's pictures are in folders with this name, which Vercel does not upload unless it is told to.
 printf '%s\n' '!node_modules' '.vercel' >"$staging/.vercelignore"

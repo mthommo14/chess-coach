@@ -547,6 +547,11 @@ A game played on against Stockfish from one position.
 
 ## Endpoints
 
+### GET /notices.txt
+
+The licences of ChessBrain and of the work it includes, as one page of plain text.
+It is not under `/api`, and it needs no token and no sign-in, so the app can link to it.
+
 ### GET /api/health
 
 Returns `200`:

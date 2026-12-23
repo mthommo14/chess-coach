@@ -33,6 +33,7 @@ def create_app(probe: bool = True) -> FastAPI:
 
     app = api.create_app(claude_status=lambda: manager.status, chat_router=chat_router(manager), lifespan=lifespan)
     app.state.chat = manager
+    web.add_notices(app)
     if not web.mount(app):
         log.info("The desktop web app is not built, so only the API is served.")
     return app
