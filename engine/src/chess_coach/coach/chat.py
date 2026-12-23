@@ -50,10 +50,11 @@ def workdir() -> Path:
 
 
 def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = True) -> sdk.ClaudeAgentOptions:
+    """Claude Code kept to itself. Without tools it is not the coach: it is told nothing, and needs no player."""
     allowed = [f"mcp__{tools.SERVER}__{name}" for name in tools.tool_names()] if with_tools else []
     return sdk.ClaudeAgentOptions(
         model=model(),
-        system_prompt=system_prompt(),
+        system_prompt=system_prompt() if with_tools else None,
         tools=[],  # no built-in tools at all
         allowed_tools=allowed,
         mcp_servers={tools.SERVER: mcp_server} if mcp_server is not None else {},
@@ -168,7 +169,7 @@ class Turn:
 class ChatManager:
     def __init__(self) -> None:
         self.turns: dict[str, Turn] = {}
-        self.status = "unavailable"
+        self.status = "unknown"  # until `probe` or a question has shown whether the coach is "ready" or "unavailable"
         self._background: set[asyncio.Task] = set()  # wind-downs of turns whose app went away
 
     # ----- sessions -----

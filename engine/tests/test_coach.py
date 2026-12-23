@@ -344,7 +344,7 @@ def test_chat_conflict_and_interrupt(chat_client):
 
 
 def test_health_reports_claude_status(chat_client):
-    assert chat_client.get("/api/health").json()["claude"] in ("ready", "unavailable")
+    assert chat_client.get("/api/health").json()["claude"] == "unknown"  # nothing was asked yet
 
 
 def test_ping_while_waiting(chat_client, monkeypatch):

@@ -91,7 +91,7 @@ def test_other_methods_on_an_open_route_are_closed(site):
 def test_health_says_little_to_a_stranger(site, supabase):
     supabase.away = True  # and it does not fetch the player's data for one
     assert site.get("/api/health").json() == {
-        "ok": True, "version": "0.1.0", "claude": "unavailable", "hosted": True, "signed_in": False, "players": [],
+        "ok": True, "version": "0.1.0", "claude": "unknown", "hosted": True, "signed_in": False, "players": [],
         "counts": None,
     }  # fmt: skip
 

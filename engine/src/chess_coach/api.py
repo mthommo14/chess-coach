@@ -96,7 +96,7 @@ class LessonProgressIn(BaseModel):
 
 
 def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespan=None) -> FastAPI:
-    """Build the app. `claude_status` returns "ready" or "unavailable"; `chat_router` adds the chat endpoints."""
+    """Build the app. `claude_status` says how the coach is, for `/health`; `chat_router` adds the chat endpoints."""
     token = os.environ.get("CHESS_COACH_TOKEN") or None
     hosted = config.hosted()
     if hosted:
