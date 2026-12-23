@@ -16,6 +16,7 @@ import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { isGame, playFen } from '../store/play';
 import { conceals, controllerOf, isLoading, stripOf, type Fact } from '../store/status';
+import { isUnsolved, sessionOf } from '../store/subjects';
 import { useBoard, useWorkspace } from '../store/workspace';
 import { controlsOf } from './controlTable';
 import { DeskBoard } from './DeskBoard';
@@ -59,6 +60,7 @@ export function Stage({ size }: { readonly size: number }) {
 
   const strip = stripOf(board, { review, ai, gone, left: library === 'lessons' });
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
+  const session = isUnsolved(board) ? sessionOf(board) : null;
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
   return (
@@ -66,6 +68,7 @@ export function Stage({ size }: { readonly size: number }) {
       <Strip
         who={refusal === null ? { text: strip.left, side: strip.side, sign: strip.who === 'coach' } : { text: refusal }}
         fact={fact}
+        place={session && session.set.puzzles.length > 1 && !board.trial && !board.show ? pipsOf(session).count : null}
         clocks={clock ? <Clocks clock={clock} fen={playFen(board)} /> : null}
         evaluation={strip.right === 'engine' && !hidden ? evaluation : null}
         shown={shown}

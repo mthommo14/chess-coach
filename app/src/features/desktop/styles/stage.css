@@ -494,6 +494,9 @@
   text-align: right;
   text-overflow: ellipsis;
 }
+.engine.place {
+  display: none;
+}
 .engine b {
   margin-right: 2px;
   color: var(--ink);
@@ -785,8 +788,12 @@
     height: 28px;
     padding: 0 2px;
   }
-  .engine .next {
+  .engine .next,
+  .place + .fact {
     display: none;
+  }
+  .engine.place {
+    display: block;
   }
   .play {
     flex-direction: column;

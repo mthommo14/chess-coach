@@ -18,10 +18,12 @@ export interface Who {
 }
 
 /** One line over the board: who or what it is about, and at the right Stockfish or a fact. */
-export function Strip({ who, fact, evaluation, shown, clocks = null }: {
+export function Strip({ who, fact, place = null, evaluation, shown, clocks = null }: {
   readonly who: Who | null;
   /** Said at the right in place of Stockfish. */
   readonly fact: string | null;
+  /** Said in place of the fact on a phone, which has no row of puzzles. */
+  readonly place?: string | null;
   /** Null where it is kept from the player, or has nothing to say. */
   readonly evaluation: Evaluation | null;
   readonly shown: Shown;
@@ -36,6 +38,7 @@ export function Strip({ who, fact, evaluation, shown, clocks = null }: {
           <span className="clip">{who.text}</span>
         </span>
       ) : null}
+      {place !== null ? <span className="engine fact place">{place}</span> : null}
       {clocks ?? (fact !== null ? <span className="engine fact">{fact}</span> : evaluation && shown !== 'off' ? <Engine evaluation={evaluation} shown={shown} /> : null)}
     </div>
   );
