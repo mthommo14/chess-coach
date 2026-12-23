@@ -54,6 +54,7 @@ class Translator:
         self.interrupted = False
         self.under = ""  # what goes under the words as a tool wrote it, such as a PGN
         self.choices: dict | None = None  # kept to the end, because they belong to the words that come before them
+        self.told: list[tuple[str, dict]] = []  # what the tools returned, for `offers.py`
         self.result: ResultMessage | None = None
         self.problem: str | None = None  # why Claude did not answer, when it says so
         self.used_up_until: int | None = None  # when its plan can be used again, if it said that it cannot be now
@@ -75,7 +76,7 @@ class Translator:
             text, self.waiting = self.waiting, None
         return self._text(self.lines.feed(text) if self.lines else text)
 
-    def _whole(self, text: str = "") -> list[tuple[str, dict]]:
+    def whole(self, text: str = "") -> list[tuple[str, dict]]:
         """The last words of a text, with those that were still held back."""
         text, self.waiting = (self.waiting or "") + text, None
         return self._text(self.lines.feed(text) + self.lines.end() if self.lines else text)
@@ -84,7 +85,7 @@ class Translator:
         """A tool follows. A short sentence before it was not for the player, unless its buttons belong to it."""
         if self.waiting and tool != "offer_choices":
             self.to_itself, self.waiting = self.waiting, None
-        return self._whole()
+        return self.whole()
 
     def feed(self, msg: Any) -> list[tuple[str, dict]]:
         out: list[tuple[str, dict]] = []
@@ -99,7 +100,7 @@ class Translator:
             elif step == "content_block_start" and block.get("type") == "tool_use":
                 out += self._before(short_name(block.get("name", "")))
             elif step == "message_delta" or (step == "content_block_stop" and self.waiting is None):
-                out += self._whole()
+                out += self.whole()
             elif step == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
                 text = ev["delta"].get("text", "")
                 if text:
@@ -111,7 +112,7 @@ class Translator:
             for block in msg.content:
                 if kind(block) == "TextBlock":
                     if not self.block_streamed:  # no partial events for this block: send it whole
-                        out += self._whole(block.text)
+                        out += self.whole(block.text)
                     self.block_streamed = False
                 elif kind(block) == "ToolUseBlock":
                     name = short_name(block.name)
@@ -137,10 +138,12 @@ class Translator:
                 summary = str(payload.get("summary") or "Done")[:160] if ok else "That did not work"
                 out.append(("tool_end", {"id": block.tool_use_id, "ok": ok, "summary": summary}))
                 if ok:
+                    self.told.append((name or "", payload))
                     out += self._shown(SHOWN.get(name or "", ()), payload)
         elif what == "ResultMessage":
             self.result = msg
             if msg.is_error and not self.interrupted:
+                out += self.whole()
                 out.append(("error", error_for_result(msg, self.problem, self.used_up_until)))
         return out
 
@@ -161,7 +164,7 @@ class Translator:
     def finish(self) -> list[tuple[str, dict]]:
         """Close tool calls that never got a result (for example after an interrupt), and give the last words and the
         buttons for what was said."""
-        out = self._whole()
+        out = self.whole()
         if not self.sent_text and not self.interrupted:
             out += self._text(self.to_itself)
         out += [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]

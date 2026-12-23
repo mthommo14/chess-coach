@@ -141,8 +141,9 @@ def test_a_question_the_notes_know_gets_the_checked_answer_word_for_word(server)
     client, replies, sent = server
     replies.append(_number("What is a fork?"))
     events = ask(client, "whats a fork, it keeps saying i missed one")
-    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "choices", "done"]
     assert events[1][1]["name"] == "read_knowledge" and events[2][1]["ok"] and not sent
+    assert [o["do"]["args"]["note"] for o in events[4][1]["options"]] == ["tactics/fork"]
     asked = dict(knowledge.notes()["tactics/fork"].asked)
     assert events[3][1]["text"] == asked["What is a fork?"]
 
@@ -351,7 +352,10 @@ def test_the_model_never_gets_the_board_meant_for_the_app(server, built):
              "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
     body = {"session_id": None, "message": "explain why Qxe5+ is bad", "board": shown}
     events = parse_stream(client.post("/api/chat", json=body).text)
-    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
+    assert [name for name, _ in events] == [
+        "session", "tool_start", "tool_end", "board", "text_delta", "choices", "done",
+    ]  # fmt: skip
+    assert dict(events)["choices"]["options"][0]["do"]["args"]["fen"] == fen  # the position before it, to play on from
     told = json.loads(sent[0]["messages"][-1]["content"])
     assert "board" not in told and told["what_follows"][1] == "3...Nxe5: their knight takes your queen on e5"
 
@@ -461,3 +465,15 @@ def test_a_few_words_in_the_middle_of_a_talk_are_not_looked_up_by_themselves(ser
     assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool"]
     ask(client, "can the king take a guarded piece", session)
     assert sent[1]["messages"][-1]["role"] == "user"
+
+
+def test_the_move_a_lesson_asks_for_is_not_given_away(server, monkeypatch):
+    client, replies, sent = server
+    monkeypatch.setattr(openrouter.rules, "_secret", lambda message, parsed: "Nf3")
+    replies += [
+        stream({"content": "Because Nf3 comes next."}),
+        stream({"content": "Look at the centre. Knight to f3."}),
+    ]
+    events = ask(client, "why does the pawn go first here")
+    assert "The player has to find Nf3 by themselves" in sent[1]["messages"][-1]["content"]
+    assert "".join(d["text"] for n, d in events if n == "text_delta").strip() == "Look at the centre."

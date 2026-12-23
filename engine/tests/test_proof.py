@@ -193,3 +193,19 @@ def test_habits_of_writing_are_taken_out():
     assert proof.tidy("Keep the Najdorf\u2014it is sound.") == "Keep the Najdorf - it is sound."
     assert proof.tidy("Rephrase: a lower number is better.") == "a lower number is better."
     assert proof.tidy("Rephrase it to yourself: what do they want?") == "Rephrase it to yourself: what do they want?"
+
+
+@pytest.mark.parametrize(
+    "text, move, found",
+    [
+        ("Now 5.Nf3 is right.", "Nf3", "Nf3"),
+        ("Bring the knight to f3.", "Nf3", "to f3"),
+        ("Your knight on f3 stands well.", "Nf3", None),
+        ("Push to e5 now.", "e5", "to e5"),
+        ("Now e5 is right.", "e5", "e5"),
+        ("Bxe5 wins a pawn.", "e5", None),
+        ("Anything.", "", None),
+    ],
+)
+def test_whether_an_answer_gives_a_move_away(text, move, found):
+    assert proof.names(text, move) == found

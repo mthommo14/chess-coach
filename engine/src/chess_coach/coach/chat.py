@@ -20,8 +20,8 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from chess_coach import state, turns
-from chess_coach.coach import board, direct, first, lines, messages, openrouter, recap, tools, typed
+from chess_coach import level, state, turns
+from chess_coach.coach import board, direct, first, lines, messages, offers, openrouter, recap, tools, typed
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -97,6 +97,8 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
         parts.append(typed.describe(message, session_id, check=not first.is_live(message)))
     except Exception as err:
         log.warning("could not describe what was pasted: %s", err)
+    if (rated := level.named(message)) and str(level.on_one_scale(*rated)) != state.get_setting(level.SAID_RATING):
+        parts.append(f"[They say their own rating is {rated[0]}: `set_level` with `rating` keeps it.]")
     short = "" if openrouter.enabled() or first.in_trouble(message) else SHORT
     return "\n\n".join(p for p in (*parts, message, short) if p)
 
@@ -108,6 +110,15 @@ def _claudes_own(session_id: str) -> str | None:
     row = state.get_chat_session(session_id)
     known = row and row["sdk_session_id"]
     return known if known and sdk.get_session_info(known, directory=str(workdir())) else None
+
+
+def _offers(message: str, parsed: board.BoardState | None, told: list[tuple[str, dict]]) -> dict | None:
+    """The buttons for an answer that has none of its own. The answer is there already, so nothing here may break it."""
+    try:
+        return offers.after(message, parsed, told)
+    except Exception:
+        log.exception("could not tell what to offer after an answer")
+        return None
 
 
 def _reader(prompt: str, parsed: board.BoardState | None, session_id: str) -> lines.Reader:
@@ -378,19 +389,21 @@ class ChatManager:
                         )
                         if not msg.is_error:
                             self.status = "ready"
+                            tr.choices = tr.choices or await turn.work(_offers, message, parsed, tr.told)
             finally:
                 with contextlib.suppress(Exception):
                     await client.disconnect()
         except _StoppedError:
             pass
         except openrouter.OverBudgetError:
-            await emit([("error", {"code": "unavailable", "message": "The coach has used up today's budget. "
-                                   "It is back tomorrow."})])  # fmt: skip
+            spent = "The coach has used up today's budget. It is back tomorrow."
+            await emit([*tr.whole(), ("error", {"code": "unavailable", "message": spent})])
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"
             if not turn.stopped.is_set():
-                await emit([("error", {"code": "unavailable", "message": "The coach is not available right now."})])
+                failed = {"code": "unavailable", "message": "The coach is not available right now."}
+                await emit([*tr.whole(), ("error", failed)])
         finally:
             await emit(tr.finish())
             await self._keep(turn)

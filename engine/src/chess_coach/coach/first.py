@@ -6,6 +6,7 @@ the plain questions are settled here, and the model starts with the answer in fr
 knows is left to the model, which has all the tools.
 """
 
+import contextlib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ import chess
 
 from chess_coach import brilliant, notesearch
 from chess_coach.coach import board as practice
-from chess_coach.coach import drawn, known, typed
+from chess_coach.coach import drawn, known, proof, typed
 from chess_coach.words import numbered
 
 MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
@@ -118,6 +119,7 @@ _GOES_ON = re.compile(
     r"|\b(?:after|before|about|like|than) (?:that|this|it)\b|\btak(?:e|ing) (?:it |that )?back\b", re.I
 )  # fmt: skip
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
+_TELL_ME = re.compile(r"\b(?:answer|solution|give up|tell me|show me|what (?:is|was) (?:it|the move))\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
 
 
@@ -369,7 +371,25 @@ def ready_for(message: str, parsed: practice.BoardState | None) -> dict:
         "question": message, "first": found, "opening": told,
         "general": _may_be_known(message, parsed, found, told),
         "on_the_board": parsed is not None and parsed.screen.board_fen() != chess.STARTING_BOARD_FEN,
+        "secret": _secret(message, parsed),
     }  # fmt: skip
+
+
+def _secret(message: str, parsed: practice.BoardState | None) -> str:
+    """The move that a lesson or a puzzle asks the player for now, without its number. Empty when they ask to be told,
+    or have named it themselves."""
+    if parsed is None or not practice.asks_for_a_move(parsed) or _TELL_ME.search(message):
+        return ""
+    san = ""
+    if parsed.mode == "puzzle":
+        san = practice.puzzle_move(parsed) or ""
+    elif practice.on_a_step(parsed):
+        from chess_coach.coach import walks
+
+        with contextlib.suppress(walks.WalkError):
+            san = (walks.asked_for(parsed.walk or "") or "").rpartition(".")[2]
+    san = san.rstrip("+#")
+    return "" if proof.names(message, san) else san
 
 
 def asked_for(first: First) -> str:

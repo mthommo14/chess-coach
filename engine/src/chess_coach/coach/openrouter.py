@@ -142,12 +142,12 @@ class OpenRouterClient:
 
     async def query(
         self, prompt: str, question: str, first: Sequence[First], opening: str,
-        *, general: bool = False, on_the_board: bool = False,
+        *, general: bool = False, on_the_board: bool = False, secret: str = "",
     ) -> None:  # fmt: skip
         """`prompt` is the player's `question` with the board described before it. `first` are the tools the question
         plainly needs (`first.py`): they run before the model is asked. When they answer it, with `opening` before
         them, the model is not asked at all (`ready.py`). A `general` question may have its answer in the notes
-        (`known.py`)."""
+        (`known.py`). `secret` is the move a lesson or a puzzle asks them for, which no answer may name."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt, "question": question}]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
@@ -158,7 +158,7 @@ class OpenRouterClient:
         self._first = [f for f in first if not (goes_on and f.tool == "search_knowledge")]
         self._question, self._opening = question, opening
         self._detail = bool(MORE.search(self._question))
-        self._general, self._on_the_board = general, on_the_board
+        self._general, self._on_the_board, self._secret = general, on_the_board, secret
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -335,6 +335,8 @@ class OpenRouterClient:
             for c in m.get("tool_calls") or []:
                 seen.add(c["function"]["arguments"])
         bad = proof.wrong(text, seen)
+        if named := proof.names(text, self._secret):
+            bad.append((named, f"The player has to find {self._secret} by themselves. Answer without that move."))
         words, most = len(text.split()), proof.MOST_WORDS * (3 if self._detail else 1)
         if last:
             return proof.cut(text, bad) or proof.plainly(self._new) or NO_ANSWER, None

@@ -472,6 +472,8 @@ Answers the player can press instead of typing them.
 - Choices belong to the newest words of the coach.
   Once the player has said or pressed something, the app takes the buttons away and leaves the words.
   Typing something else is always possible.
+- When an answer of the coach brings no choices, the server adds what fits, without the model: the lesson on the note it used, or the position before the mistake it explained, to play on from.
+  There are none while a lesson, a puzzle, a move that is asked for or a game that is going on is on the board.
 
 ### Walk
 

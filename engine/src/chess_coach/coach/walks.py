@@ -640,10 +640,22 @@ def described(walk_id: str) -> list[str]:
         f'A lesson on the board is open: "{here.plan["title"]}" ({walk_id}), part "{part["name"]}", step '
         f'{here.index + 1} of {len(here.steps)}, taken as {here.place["how"]}, {here.status}. The app said at this '
         f'step: "{_words(here)}" It waits there while you talk about something else. `lesson_step` goes on with it.',
-        f"The whole line of this part: {words.numbered(b.fen(), part['moves']) or 'a position only'}.",
     ]  # fmt: skip
     if here.step.asks and not here.place["found"]:
-        at = here.board(here.step.end)
-        out.append(f"They are asked for a move there. THE ANSWER, not to be said unless they ask for it: "
-                   f"{_san(at, here.answer)}.")  # fmt: skip
-    return out
+        # What the coach does not know it cannot give away: told not to say the answer, it said it.
+        so_far = words.numbered(b.fen(), part["moves"][: here.step.end]) or "none yet"
+        return [
+            *out,
+            f"The moves of this part so far: {so_far}. They are asked for the next one, and you are not told which it "
+            "is: do not name one, and leave the moves that Stockfish likes out of your answer. `lesson_step` checks "
+            "the move they give, and has the clue and the answer when they ask for it.",
+        ]
+    return [*out, f"The whole line of this part: {words.numbered(b.fen(), part['moves']) or 'a position only'}."]
+
+
+def asked_for(walk_id: str) -> str | None:
+    """The move that the lesson's question is about, until it is found."""
+    here = _Here(_load(walk_id))
+    if not here.step.asks or here.place["found"]:
+        return None
+    return _san(here.board(here.step.end), here.answer)

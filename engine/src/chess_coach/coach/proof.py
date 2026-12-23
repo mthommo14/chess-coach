@@ -312,6 +312,16 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     return out
 
 
+def names(text: str, move: str) -> str | None:
+    """How `text` gives a move away, as written or in words: "Nf3", "knight to f3"."""
+    if not move:
+        return None
+    square = move.partition("=")[0][-2:]
+    to = rf"|\bto {square}\b" if re.fullmatch("[a-h][1-8]", square) else ""
+    found = re.search(rf"(?<![\w-]){re.escape(move)}(?![\w-]){to}", text)
+    return found and found[0]
+
+
 def sentences(text: str) -> list[str]:
     """`text` in its sentences, each with the space after it, so that they join up to the same text again."""
     out, at = [], 0

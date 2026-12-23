@@ -11,7 +11,7 @@ import pytest
 
 from chess_coach import knowledge, level, state
 from chess_coach.coach import board as practice
-from chess_coach.coach import plan, walks
+from chess_coach.coach import first, plan, walks
 from tests.walk_fakes import ucis
 
 
@@ -418,11 +418,24 @@ def test_a_part_that_was_left_out_comes_after_the_last(stockfish):
 def test_the_coach_is_told_where_the_player_is_and_what_not_to_say(stockfish):
     walk = at_the_question()
     said = "\n".join(walks.described(walk["id"]))
-    assert "THE ANSWER, not to be said unless they ask for it: 3.e5." in said
-    assert "The whole line of this part: 1.e4 c6 2.d4 d5 3.e5." in said
+    assert "The moves of this part so far: 1.e4 c6 2.d4 d5. They are asked for the next one" in said
+    assert "e5" not in said and walks.asked_for(walk["id"]) == "3.e5"  # what it is not told it cannot give away
     walks.attempt(walk["id"], "e5")
-    assert "THE ANSWER" not in "\n".join(walks.described(walk["id"]))
+    assert "The whole line of this part: 1.e4 c6 2.d4 d5 3.e5." in "\n".join(walks.described(walk["id"]))
+    assert walks.asked_for(walk["id"]) is None
     assert walks.described("walk_none") == []
+
+
+def test_no_answer_may_name_the_move_of_the_step(stockfish):
+    shown = at_the_question()["board"]
+    sent = practice.parse_state(
+        {"mode": "find_move", "event_id": shown["id"], "start_fen": shown["fen"], "fen": shown["fen"],
+         "walk": {"id": shown["walk"]["id"]}}
+    )  # fmt: skip
+    assert first.ready_for("why does the pawn go to d4", sent)["secret"] == "e5"
+    assert first.ready_for("why not e5 here", sent)["secret"] == ""  # they said it themselves
+    assert first.ready_for("just tell me then", sent)["secret"] == ""
+    assert first.ready_for("why does the pawn go to d4", None)["secret"] == ""
 
 
 def test_the_board_tells_the_coach_about_the_lesson(stockfish):

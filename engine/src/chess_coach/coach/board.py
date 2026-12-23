@@ -351,16 +351,27 @@ def stored_puzzle(p: dict) -> dict | None:
 
 def clue(parsed: BoardState, *, more: bool = False) -> str | None:
     """What kind of move the puzzle on the board asks for now, while the player is still solving it."""
+    found = _puzzle_asks(parsed)
+    return found and facts.clue(*found, more=more)
+
+
+def puzzle_move(parsed: BoardState) -> str | None:
+    """The move itself, which is not for the player yet."""
+    found = _puzzle_asks(parsed)
+    return found and found[0].san(found[1])
+
+
+def _puzzle_asks(parsed: BoardState) -> tuple[chess.Board, chess.Move] | None:
     p = parsed.puzzle or {}
     if parsed.mode != "puzzle" or not p.get("puzzle_id") or p.get("status", "solving") != "solving":
         return None
     puzzle = stored_puzzle(p)
     if puzzle is None:
         return None
-    b, at = chess.Board(puzzle["fen"]), key(parsed.screen)  # a wrong try never stays on it
+    b, at = chess.Board(puzzle["fen"]), key(parsed.wrong[-1][0] if parsed.wrong else parsed.screen)
     for m in puzzle["solution"] or puzzle["acceptable"][:1]:
         if key(b) == at:
-            return facts.clue(b, chess.Move.from_uci(m["uci"]), more=more)
+            return b, chess.Move.from_uci(m["uci"])
         b.push_uci(m["uci"])
     return None
 
