@@ -68,13 +68,15 @@ const WINS = /^(crushing|advantage|mate)/;
 const fact = (says: string, since: string | null = null): Fact => ({ says, since });
 const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
+const NO_ENGINE = fact('No engine until you have solved it');
+
 function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean): Pick<Strip, 'left' | 'right'> {
   if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
     return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
   }
-  const right = revealed ? 'engine' : fact('No engine until you have solved it');
+  const right = revealed ? 'engine' : NO_ENGINE;
   const side = colorName(puzzle.orientation);
   if (missed) return { left: 'Not that one. Your move', right };
   if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };
@@ -139,7 +141,7 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
   const who = controllerOf(board);
   const { subject, trial, line } = board;
   const fen = shownFen(board);
-  const strip = (left: string, right: Strip['right'] = 'engine', side: Color | null = null): Strip => ({ who, side, left, right });
+  const strip = (left: string, right: Strip['right'] = isUnsolved(board) ? NO_ENGINE : 'engine', side: Color | null = null): Strip => ({ who, side, left, right });
 
   if (board.show) return strip('The coach is showing you');
   if (trial) {
@@ -232,7 +234,7 @@ export function contextOf(board: Board): string {
   }
 }
 
-/** Whether there is a move for the player to find: in a puzzle, in place of a mistake, or one the coach asked for. */
+/** Whether there is a move for the player to find, outside a puzzle: in place of a mistake, or one the coach asked for. */
 function isFinding(board: Board): boolean {
   if (isUnsolved(board)) return true;
   if (board.trial) return isAsked(board.trial);
@@ -245,7 +247,9 @@ function isFinding(board: Board): boolean {
 }
 
 /** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
-export const conceals = (board: Board): boolean => !board.show && !board.revealed && (isFinding(board) || (!board.trial && (isMyAiGame(board) || (isGame(board) && (isTwo(board) || hasBegun(board))))));
+export const conceals = (board: Board): boolean =>
+  // What the coach shows of a wrong try begins with the puzzle itself, whose score would tell what to look for.
+  !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || (isGame(board) && (isTwo(board) || hasBegun(board))))))));
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;

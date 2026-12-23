@@ -3,6 +3,7 @@ import { playUci } from '@/features/puzzle/puzzleMachine';
 
 import { sentenceFor } from '../board/plies';
 import { boardForCoach } from './forCoach';
+import { startShow, startTrial } from './layers';
 import { shownFen, shownMove } from './line';
 import { START_FEN } from './model';
 import { canMove, move } from './moves';
@@ -99,6 +100,15 @@ test('a brilliant move has its mark once the puzzle is over, and not a moment be
   const solving = waitingBegun(board(), set(puzzle('lichess:a', { brilliant: { kind: 'queen' } as never })), 5);
   expect(brilliantAt(solving)).toBeNull();
   expect(brilliantAt(move(solving, 'd1h5', 6))).toBe(2);
+});
+
+test('what a wrong try runs into is shown without a score, for it begins with the puzzle itself', () => {
+  const solving = waitingBegun(board(), set(puzzle('lichess:a')), 10);
+  const shown = startShow(solving, { title: null, start: MATE, steps: [], at: 0, playing: false } as never);
+  for (const one of [shown, startTrial(solving)]) {
+    expect(conceals(one)).toBe(true);
+    expect(stripOf(one).right).toMatchObject({ says: 'No engine until you have solved it' });
+  }
 });
 
 describe('what the coach helps with counts', () => {
