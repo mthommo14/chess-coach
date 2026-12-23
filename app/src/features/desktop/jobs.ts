@@ -31,7 +31,7 @@ function put(job: Job) {
 
 function finished(job: Job) {
   set(jobs.filter((other) => other.id !== job.id));
-  for (const prefix of ['games', 'progress', 'patterns']) invalidate(prefix);
+  for (const prefix of ['games', 'progress', 'patterns', 'path', 'strength']) invalidate(prefix);
   // A refresh can analyse any game, so none that is kept can be trusted.
   invalidate(job.game_id ? `game:${job.game_id}` : 'game:');
   if (job.kind === 'refresh') showToast('Your games are up to date');

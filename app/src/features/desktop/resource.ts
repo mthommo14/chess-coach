@@ -63,6 +63,8 @@ export function invalidate(prefix: string) {
     if (!key.startsWith(prefix)) continue;
     entry.stale = true;
     if (entry.listeners.size > 0) fetchEntry(entry);
+    // Whoever looks next sees at once that a fresh copy is on its way.
+    else entry.value = { ...entry.value, loading: true };
   }
 }
 

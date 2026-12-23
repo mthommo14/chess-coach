@@ -36,6 +36,7 @@ import type {
   LessonSummary,
   Note,
   OkResponse,
+  Path,
   PlayerDetails,
   Profile,
   ProgressReport,
@@ -212,7 +213,8 @@ export const api = {
   moveInAiGame: (id: string, move: string, seen: number) => post<AiGame>(`${aiGamePath(id)}/moves`, { move, seen }),
   brilliant: (signal?: AbortSignal) => requestJson<BrilliantPage>('/brilliant', { signal }),
   startBrilliantToday: () => post<PuzzleSetSummary>('/brilliant/today'),
-  whyBrilliant: (fen: string, move: string) => post<BrilliantWhy>('/brilliant/why', { fen, move }),
+  /** `before` is the move that led to the position, when it is known: to take back is not the same as to take. */
+  whyBrilliant: (fen: string, move: string, before: { readonly lead_in: string; readonly fen_before_lead_in: string } | null = null) => post<BrilliantWhy>('/brilliant/why', { fen, move, ...before }),
   encyclopedia: (signal?: AbortSignal) => requestJson<Encyclopedia>('/encyclopedia', { signal }),
   searchEncyclopedia: (words: string, signal?: AbortSignal) =>
     requestJson<EncyclopediaFound>(`/encyclopedia/search?q=${encodeURIComponent(words)}`, { signal }),
@@ -234,6 +236,7 @@ export const api = {
   /** The ten steps of Stockfish as an opponent, the same for every player. */
   steps: async (signal?: AbortSignal) => (await requestJson<{ steps: StockfishStep[] }>('/steps', { signal })).steps,
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
+  path: (signal?: AbortSignal) => requestJson<Path>('/path', { signal }),
   trainingOptions: (signal?: AbortSignal) => requestJson<TrainingOptions>('/training-options', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,

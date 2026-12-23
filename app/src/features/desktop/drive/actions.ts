@@ -190,7 +190,7 @@ const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly me
 const mine = (text: string) => ({ kind: 'user', id: localId('u'), text, createdAt: new Date().toISOString() }) as const;
 
 /** A lesson on the board, in a thread of its own. Without `how` it asks first how the player would like it. */
-export function teach(source: Pick<WalkRequest, 'note' | 'opening' | 'line'>, title: string, how?: WalkHow) {
+export function teach(source: Pick<WalkRequest, 'note' | 'opening' | 'line' | 'step'>, title: string, how?: WalkHow) {
   const board = freeBoard(newId());
   const asked = `Teach me ${title.replace(/^The /, 'the ')}`;
   update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now(), { asked }));

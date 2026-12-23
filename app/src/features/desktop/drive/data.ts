@@ -56,6 +56,9 @@ export const useProgress = () => useResource('progress', () => api.progress());
 /** What a set can be made of, and how many puzzles are due to come back. A puzzle that was solved asks for it again, like the sets. */
 export const useTraining = () => useResource('sets:training', () => api.trainingOptions());
 
+/** What the player could learn next. What was solved, learnt or played counts, so it is asked for again after those. */
+export const usePath = () => useResource('path', () => api.path());
+
 /** Who the page is about, with their level. */
 export const usePlayer = () => useResource<PlayerDetails>('player', () => api.player());
 

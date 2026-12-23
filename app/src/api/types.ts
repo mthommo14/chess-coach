@@ -286,11 +286,13 @@ export interface Walk extends Omit<WalkSummary, 'board'> {
   readonly choices: ApiChoices | null;
 }
 
-/** What a lesson is made from: exactly one of `opening`, `note` and `line`. */
+/** What a lesson is made from: exactly one of `opening`, `note`, `line` and `step`. */
 export interface WalkRequest {
   readonly opening?: string;
   readonly note?: string;
   readonly line?: { readonly fen: string; readonly moves: readonly string[]; readonly title: string };
+  /** A step of the path that has boards of its own. */
+  readonly step?: string;
   readonly how: WalkHow;
   readonly side?: Color | null;
   readonly session_id?: string | null;
@@ -665,8 +667,12 @@ export type TrainingSetRequest =
       readonly count: number;
       readonly pattern?: string;
       readonly theme?: string;
-      readonly source: TrainingSource;
+      readonly source?: TrainingSource;
       readonly harder?: number;
+      /** That level's ratings in place of the player's own. */
+      readonly level?: LevelName;
+      /** Only the puzzles that are due to come back. */
+      readonly again?: boolean;
       /** A move the player has just looked at, whose puzzles are left out. */
       readonly just_seen?: { readonly game_id: string; readonly ply: number };
     }
@@ -682,6 +688,44 @@ export interface TrainingOptions {
   readonly patterns: readonly TrainingPattern[];
   /** The puzzles that went wrong and come back: how many are due now, and when the next one is. */
   readonly again: { readonly due: number; readonly next_at: IsoTimestamp | null };
+}
+
+/** Something a step of the path opens. `start` has all that it takes. */
+export type PathDo = { readonly label: string; readonly done: boolean } & (
+  | { readonly kind: 'walk'; readonly start: WalkRequest }
+  | { readonly kind: 'puzzles'; readonly start: TrainingSetRequest }
+  | { readonly kind: 'play'; readonly start: Pick<PlayStart, 'title' | 'fen' | 'color' | 'level' | 'goal'> }
+  | { readonly kind: 'ask'; readonly start: { readonly message: string } }
+);
+
+export interface PathStep {
+  readonly id: string;
+  readonly title: string;
+  /** What the player can do after it. */
+  readonly can: string;
+  readonly minutes: number;
+  readonly state: 'open' | 'going' | 'known' | 'shaky';
+  readonly skipped: boolean;
+  /** Why it is there, with the player's own numbers when there are any. */
+  readonly why: string;
+  readonly progress: string | null;
+  /** The place in `do` of the one to offer first, or null when enough was done for today. */
+  readonly next: number | null;
+  readonly do: readonly PathDo[];
+  readonly notes: readonly { readonly id: string; readonly title: string }[];
+  readonly board: Picture | null;
+}
+
+/** What this player could learn next, and where they stand. */
+export interface Path {
+  readonly level: LevelName;
+  /** `desk` has no order: ways of working for a master. */
+  readonly kind: 'path' | 'desk';
+  readonly title: string;
+  readonly says: string;
+  /** The step to offer, by its id. */
+  readonly now: string | null;
+  readonly steps: readonly PathStep[];
 }
 
 export interface ProgressMistake extends TrainingPattern {

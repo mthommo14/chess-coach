@@ -161,7 +161,9 @@ function usePuzzle(board: Board) {
   const attempt = session?.pendingAttempt ?? null;
   useEffect(() => {
     if (!attempt) return;
-    void submitAttempt(attempt).then(() => invalidate('sets'));
+    void submitAttempt(attempt).then(() => {
+      for (const kind of ['sets', 'path', 'brilliant']) invalidate(kind);
+    });
     change(attemptSaved, id);
   }, [attempt, id]);
 }

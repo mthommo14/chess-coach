@@ -12,7 +12,7 @@ import { homeOf, isLooking, putBoard } from '../store/threads';
 import { phaseOf, untried, walkBoard, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
 import { asChoices, say } from '../store/words';
 import { newId, workspace } from '../store/workspace';
-import { provide } from '../resource';
+import { invalidate, provide } from '../resource';
 import { showToast } from '../toast';
 
 /** Lessons whose next step is being asked for: a second press waits for the first. */
@@ -47,6 +47,7 @@ export function showWalk(board: string, walk: Walk, again = false) {
   const home = homeOf(workspace.get(), board);
   if (!home) return;
   provide(`walk:${walk.id}`, walk);
+  for (const kind of ['walks', 'path']) invalidate(kind);
   workspace.change((now) => walkStep(now, walk, { plays: plays(board), again }), board);
   // The coach can have said it already, in an answer.
   const said = home.chat.items.some((item) => item.kind === 'assistant' && item.id !== walk.board.id && item.parts.some((part) => part.kind === 'board' && part.event.id === walk.board.id));

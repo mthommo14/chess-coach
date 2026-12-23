@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import type { TrainingSetRequest } from '@/api/types';
+import type { PuzzleSetSummary, TrainingSetRequest } from '@/api/types';
 
 import { openSet } from '../drive/actions';
 import { invalidate } from '../resource';
@@ -13,12 +13,13 @@ import { showToast } from '../toast';
 export function useSetMaker() {
   const [making, setMaking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const make = async (name: string, request: TrainingSetRequest) => {
+  /** For a set that is made in a way of its own, such as today's brilliant move. */
+  const open = async (name: string, load: () => Promise<PuzzleSetSummary>) => {
     const { active, library } = workspace.get();
     setMaking(name);
     setError(null);
     try {
-      const set = await api.makeTrainingSet(request);
+      const set = await load();
       invalidate('sets');
       const now = workspace.get();
       // Somebody who has gone somewhere else in the meantime is not pulled back.
@@ -30,5 +31,6 @@ export function useSetMaker() {
       setMaking(null);
     }
   };
-  return { making, error, make };
+  const make = (name: string, request: TrainingSetRequest) => open(name, () => api.makeTrainingSet(request));
+  return { making, error, make, open };
 }
