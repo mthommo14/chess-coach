@@ -104,7 +104,7 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
   const menu = useRef<MenuHandle>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  /** The row that takes the focus when the one that had it is gone or has its button back. */
+  /** The row that takes the focus when the one that had it is gone or has its button back. '' is the thread that is begun when the last one goes. */
   const next = useRef<string | null>(null);
 
   const [all, setAll] = useState(false);
@@ -118,14 +118,14 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
     if (open) list.current?.querySelector(`[data-row="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [open]);
   useLayoutEffect(() => {
-    if (!next.current || renaming) return;
-    list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(next.current)}"] > .thread`)?.focus();
+    if (next.current === null || renaming) return;
+    list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(next.current || (open ?? ''))}"] > .thread`)?.focus();
     next.current = null;
   });
 
   const remove = (id: string) => {
     const index = rows.findIndex((one) => one.id === id);
-    if (list.current?.contains(document.activeElement)) next.current = (rows[index + 1] ?? rows[index - 1])?.id ?? null;
+    if (list.current?.contains(document.activeElement)) next.current = (rows[index + 1] ?? rows[index - 1])?.id ?? '';
     onDelete(id);
   };
   const more = (id: string, where: Parameters<MenuHandle['open']>[0]) => {
