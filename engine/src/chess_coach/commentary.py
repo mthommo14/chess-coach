@@ -340,6 +340,10 @@ def _bad(m: _Move) -> str:
     return f"There was {kind} that was better. {change}"
 
 
+# What a wrong answer is told when no mate and no piece can be named.
+NOT_ENOUGH, GIVEN_AWAY = "Loses nothing at once, but it is not strong enough.", "Gives your advantage away."
+
+
 def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
     """What a wrong answer allows, for a player who is still looking for the right one: nothing about that, except that
     there was a mate. The number is how many moves of the line, the answer included, it takes to see what is said."""
@@ -363,8 +367,8 @@ def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
     if m.reply and (threat := _new_threat(m)):
         return f"{threat} {change}", 2
     if row["mover_win_before"] >= 60 and row["mover_win_after"] <= 50:
-        return f"Gives your advantage away. {change}", 2
-    return f"Loses nothing at once, but it is not strong enough. {change}", 2
+        return f"{GIVEN_AWAY} {change}", 2
+    return f"{NOT_ENOUGH} {change}", 2
 
 
 def _missed_mate(m: _Move) -> str | None:

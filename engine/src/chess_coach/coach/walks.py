@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import exchange, knowledge, level, openings, pictures, state, words
+from chess_coach import commentary, exchange, knowledge, level, openings, pictures, state, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts, first_steps, ideas, plan
 from chess_coach.coach.plan import Step
@@ -344,7 +344,7 @@ def attempt(walk_id: str, text: str) -> dict:
     says = f"{_san(b, move)} is not it."
     if keeps:  # the tablebase knows it, also where Stockfish would have to look very far
         says += " After it the win is gone." if goal == "win" else " After it the game is lost."
-    if seen:
+    if seen and not (keeps and found["comment"].startswith((commentary.NOT_ENOUGH, commentary.GIVEN_AWAY))):
         says += f" {facts.sentence(found['comment'])}"
     if place["tries"] > 1:
         says += f" {_clue(here, more=True)}"
