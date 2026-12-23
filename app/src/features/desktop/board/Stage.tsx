@@ -1,5 +1,5 @@
 // The board on show and the rows around it: who has the move, what the board is about, its moves, and its buttons.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { AiGame, GameReview } from '@/api/types';
 
@@ -11,6 +11,7 @@ import type { Evaluation } from '../drive/evaluation';
 import { useEvaluation } from '../drive/useEvaluation';
 import { analysisOf, useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
+import { toBoard } from '../shell/Skips';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
@@ -22,10 +23,10 @@ import { DeskBoard } from './DeskBoard';
 import { Drive } from './Drive';
 import { EvalBar } from './EvalBar';
 import { Line } from './Line';
-import { aheadOf, lasting, lineOn, refusedOf, saidOf } from './onShow';
+import { aheadOf, lasting, lineOn, refusedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { Clocks } from './play/Clocks';
-import { saidInGame } from './play/said';
+import { saidOn } from './said';
 import { useRefusal } from './play/useRefusal';
 import { usePen } from './pen';
 import { gradesFor, pliesOf, sentenceFor } from './plies';
@@ -57,6 +58,7 @@ export function Stage({ size }: { readonly size: number }) {
   useEffect(listenForTouch, []);
 
   const strip = stripOf(board, { review, ai, gone });
+  const keep = useFocusKept(board.id);
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
@@ -69,13 +71,22 @@ export function Stage({ size }: { readonly size: number }) {
         evaluation={strip.right === 'engine' && !hidden ? evaluation : null}
         shown={shown}
       />
-      <div className="play">
+      <div className="play" {...keep}>
         <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
         <Position board={board} review={review} ai={ai} evaluation={evaluation} gone={gone} size={size} onRefuse={refuse} />
       </div>
-      <Moves board={board} review={review} ai={ai} />
+      <Moves board={board} review={review} ai={ai} said={saidOn(board, strip)} />
     </>
   );
+}
+
+/** Whoever was on a board with the keyboard is on the one that takes its place. */
+function useFocusKept(board: string) {
+  const inside = useRef(false);
+  useLayoutEffect(() => {
+    if (inside.current && document.activeElement === document.body) toBoard()?.focus({ preventScroll: true });
+  }, [board]);
+  return { onFocus: () => void (inside.current = true), onBlur: () => void (inside.current = false) };
 }
 
 /** The board itself, with what is drawn on it. */
@@ -127,7 +138,7 @@ function Position({ board, review, ai, evaluation, gone, size, onRefuse }: {
 }
 
 /** What the board is about, its moves and the buttons. */
-function Moves({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
+function Moves({ board, review, ai, said }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null; readonly said: string }) {
   // The line, the graph and the parts say where they are when the keyboard moves along them, so it is not said twice.
   const [reading, setReading] = useState(false);
   const line = lineOn(board);
@@ -140,9 +151,9 @@ function Moves({ board, review, ai }: { readonly board: Board; readonly review: 
       </div>
       <Controls />
       <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
-        {isLoading(board) ? '' : (saidInGame(board) ?? saidOf(line))}
-        {/* The same words for another move are said again. */}
-        {line.cursor % 2 === 1 ? '\u00a0' : ''}
+        {isLoading(board) ? '' : said}
+        {/* The same words for another move, or for another wrong one, are said again. */}
+        {(line.cursor + refusedOf(board)) % 2 === 1 ? '\u00a0' : ''}
       </span>
     </div>
   );

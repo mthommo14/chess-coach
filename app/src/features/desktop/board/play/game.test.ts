@@ -181,6 +181,7 @@ describe('in words', () => {
     expect(saidInGame(board)).toBe('Stockfish: knight f6. Your move.');
     expect(saidInGame({ ...board, line: { ...board.line, cursor: 1 } })).toBeNull();
     expect(saidInGame(plays(against(), 'd2d4 e7e6 c2c4 f8b4'))).toBe('Stockfish: bishop b4. You are in check. Your move.');
+    expect(saidInGame(plays(against(), 'e2e4 f7f6 d1h5'))).toBe('You: queen h5. Check.');
     expect(saidInGame(plays(against(), MATE))).toBe('Stockfish: queen h4. Checkmate. Stockfish won.');
     expect(saidInGame(plays(two(), 'd2d4 e7e6 c2c4 f8b4'))).toBe('Black: bishop b4. White is in check. White to move.');
     expect(saidInGame(warned())).toBe('You: rook a3. Your rook on a3 can be taken by the bishop on f8. Take it back?');
@@ -201,7 +202,6 @@ describe('for the server', () => {
     const at = new Date(2026, 11, 24);
     const lost = plays(against(), MATE);
     expect([canLookThrough(plays(against(), 'e2e4')), canLookThrough(lost)]).toEqual([false, true]);
-    expect(canLookThrough(resign(plays(gameFrom('b', { fen: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1', level: 3 }), 'e3e4')))).toBe(false);
     expect(lookedAt(lost)).toEqual({ opponent: 'Stockfish, step 3', outcome: 'lost' });
     const kept = keepGame(lost, at);
     expect(kept).toMatchObject({ side: 'white', yours: false, result: '0-1' });
@@ -212,6 +212,16 @@ describe('for the server', () => {
     const given = keepGame(resign(plays(two(), 'e2e4')), at);
     expect(given.pgn).toContain('[Termination "Won by resignation"]');
     expect(given).toMatchObject({ side: 'white', result: '1-0' });
+  });
+
+  test('one from a set-up position says where it began', () => {
+    const fen = '8/8/4k3/8/8/4K3/4P3/8 b - - 0 40';
+    const over = resign(plays(gameFrom('b', { fen, level: 3 }), 'e6e5'));
+    expect(canLookThrough(over)).toBe(true);
+    const { pgn } = keepGame(over, new Date(2026, 11, 24));
+    expect(pgn).toContain(`[FEN "${fen}"]`);
+    expect(pgn).toContain('[SetUp "1"]');
+    expect(pgn).toContain('40. ... Ke5');
   });
 });
 

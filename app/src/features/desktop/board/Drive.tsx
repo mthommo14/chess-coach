@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 
 import { Icon } from '../Icon';
+import { toBoard } from '../shell/Skips';
 import { Btn, IconBtn, MenuBtn } from '../ui';
 import { isMeant, type Act, type Control, type ControlRow } from './controlTable';
 import { setPen, usePen } from './pen';
@@ -16,11 +17,12 @@ export function Drive({ row, names, onAct, onTurn }: {
   const pen = usePen();
   const root = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
-  // The button that was pressed is often gone after it, and the keyboard goes on with the one in its place.
+  // The button that was pressed is often gone after it, and the keyboard goes on with the one in its place: with the one
+  // that goes on, and where there is none on the board, because a move is asked for.
   useLayoutEffect(() => {
     if (!focused.current || focused.current.isConnected) return;
     focused.current = null;
-    if (document.activeElement === document.body) (root.current!.querySelector<HTMLElement>('.main, .ink') ?? root.current!.querySelector('button'))?.focus();
+    if (document.activeElement === document.body) (root.current!.querySelector<HTMLElement>('.main, .ink') ?? toBoard())?.focus({ preventScroll: true });
   });
   return (
     <div ref={root} className="drive" role="group" aria-label="The board" onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>

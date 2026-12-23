@@ -10,13 +10,14 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 import { plural } from '../format';
 import { reducedMotion } from '../motion';
 import type { Grade } from '../reviewModel';
-import { turnOf } from '../store/model';
+import { colorName, turnOf } from '../store/model';
 import { Arrows, Coordinates, SquareGrid, Strokes } from './BoardParts';
 import { GradeMark } from './GradeMark';
 import { addStroke, aheadDestinations, aheadNow, aimedAt, isNext, ownSquares, toneOf, type Ahead, type Destinations, type Drawing, type Stroke } from './hand';
 import { PieceImage, pieceName } from './pieces';
 import { whyNot } from './play/refused';
 import { Promotion } from './Promotion';
+import { piecesOf } from './said';
 import { playSound, soundOf } from './sound';
 
 import '../styles/stage.css';
@@ -125,6 +126,8 @@ export function DeskBoard(props: DeskBoardProps) {
   const [live, setLive] = useState<Stroke | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  /** For who does not see the board. The same words are said again when they are so again. */
+  const say = (words: string) => setStatus((now) => (now === words ? `${words}\u00a0` : words));
 
   let shown = track;
   if (track.fen !== fen || track.orientation !== orientation || track.size !== size) {
@@ -194,7 +197,7 @@ export function DeskBoard(props: DeskBoardProps) {
     if (early) {
       setLined({ fen, from, to });
       setPicked(null);
-      setStatus(`${pieceName(at.get(from)!)} to ${to} next, if it can`);
+      say(`${pieceName(at.get(from)!)} to ${to} next, if it can`);
       return;
     }
     if (byHand) setDropped({ fen, to });
@@ -211,23 +214,29 @@ export function DeskBoard(props: DeskBoardProps) {
   const refuse = (from: string, to: string) => {
     if (!fen) return;
     const says = early ? 'That piece cannot go there.' : whyNot(fen, from, to);
-    setStatus(says);
+    say(says);
     props.onRefuse?.(says);
     if (check) root.current?.querySelector('.check')?.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 260, iterations: 2 });
   };
 
-  /** A press or Enter on a square: pick a piece up, say where it goes, or put it down. */
-  const activate = (square: string) => {
-    if (!mover || !fen) return;
+  /** Enter on a square: pick a piece up, say where it goes, or put it down. False when there is nothing of that to do. */
+  const activate = (square: string): boolean => {
+    if (!mover || !fen) return false;
     const to = inHand && aim(inHand, square);
     if (inHand && to) play(inHand, to, false);
-    else if (own.has(square) && square !== inHand) {
+    else if (own.has(square) && (square !== inHand || offered.current === square)) {
+      offered.current = undefined;
       setPicked({ fen, square, ahead: early !== null });
-      setStatus(`${pieceName(at.get(square)!)} on ${square}, ${plural(reach.get(square)?.length ?? 0, 'move')}`);
-    } else {
+      say(`${pieceName(at.get(square)!)} on ${square}, ${plural(reach.get(square)?.length ?? 0, 'move')}`);
+    } else if (inHand) {
       setPicked(null);
-      if (inHand && square !== inHand) refuse(inHand, square);
+      if (square === inHand) say(`${pieceName(at.get(square)!)} put down`);
+      else refuse(inHand, square);
+    } else {
+      if (at.has(square)) say(`${colorName(mover)} to move`);
+      return false;
     }
+    return true;
   };
 
   // ---------- pointer ----------
@@ -362,8 +371,10 @@ export function DeskBoard(props: DeskBoardProps) {
     if (step) {
       const next = cellToSquare(col + step[0]!, row + step[1]!, orientation);
       if (next) focusSquare(next);
-    } else if (event.key === 'Enter' || event.key === ' ') activate(square);
-    else return;
+    } else if (event.key === 'p' || event.key === 'P') {
+      if (fen) say(piecesOf(fen));
+      // A key that has nothing to do on the board is one for the page: it goes on to the next puzzle.
+    } else if ((event.key !== 'Enter' && event.key !== ' ') || !activate(square)) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -395,7 +406,7 @@ export function DeskBoard(props: DeskBoardProps) {
 
   // A piece put down by hand is already where it goes, and what it took is gone with it.
   const byHand = dropped !== null && dropped.fen === shown.from && shown.pieces.some((piece) => piece.square === dropped.to && shown.moved.has(piece.id));
-  const stop = focus ?? cellToSquare(0, 7, orientation)!;
+  const stop = focus ?? inHand ?? cellToSquare(0, 7, orientation)!;
   const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
   const tile = (square: string, name: string, key = name) => <i key={`${key}${square}`} className={`sq ${name} ${shade(square)}`} style={{ transform: place(square) }} />;
 

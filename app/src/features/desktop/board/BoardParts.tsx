@@ -89,7 +89,7 @@ export function SquareGrid(props: {
   readonly stop: string;
 }) {
   return (
-    <div className="grid" role="grid" aria-label={props.label} aria-readonly={props.readOnly}>
+    <div className="grid" role="grid" aria-label={props.label} aria-readonly={props.readOnly} aria-description="P says where the pieces are">
       {INDEXES.map((row) => (
         <div key={row} role="row">
           {INDEXES.map((col) => {

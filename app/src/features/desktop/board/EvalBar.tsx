@@ -17,6 +17,7 @@ export function EvalBar({ cp, orientation, hidden }: { /** White's evaluation; n
       className={`eval${orientation === 'black' ? ' flip' : ''}${hidden ? ' none' : ''}`}
       role="img"
       aria-label={cp === null ? 'Stockfish is looking' : `Stockfish: ${evaluationWords(cp)}`}
+      aria-hidden={hidden || undefined}
       style={{ ['--black' as string]: 1 - (known === null ? 50 : barPercent(known)) / 100 }}
     >
       <i />

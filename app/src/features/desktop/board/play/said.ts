@@ -47,7 +47,7 @@ export function saidInGame(board: Board): string | null {
   if (ended) return sentences([move, ended]);
   const risk = warningOf(board);
   if (risk) return `${sentences([move])} ${riskWords(risk)} Take it back?`;
-  if (owesMove(board)) return sentences([move]);
+  if (owesMove(board)) return sentences([move, checkSquare(playFen(board)) !== null ? 'Check' : null]);
   const hint = hintOf(board, playFen(board));
   if (hint) return sentences([hint]);
   const checked = checkSquare(playFen(board)) !== null;
