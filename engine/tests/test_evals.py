@@ -1,9 +1,15 @@
 """The checks behind the evals: a check that is wrong would send the coach the wrong way."""
 
+import asyncio
 import json
 
-from evals import checks, money, run
+import pytest
+
+from chess_coach.coach import openrouter
+from evals import bank_cases, checks, client, compare, judge, money, rescore, run
 from evals.client import Call, Talk, Turn
+from evals.teaching import the_lesson
+from tests.test_openrouter import asks, server, stream  # noqa: F401  (server is a fixture)
 
 
 def talk(said: str, tool: object = None, asked: str = "why?", name: str = "explain_move") -> Talk:
@@ -92,3 +98,108 @@ def test_the_price_of_a_run_is_known_before_it_starts():
 def test_every_case_has_its_own_name():
     names = [c.name for part in run.WRITTEN.values() for c in part]
     assert len(names) == len(set(names))
+
+
+# ---------- the app's own chat, asked by the evals ----------
+
+
+@pytest.fixture
+def cheap(server, monkeypatch):  # noqa: F811
+    """A paid model that is a stand-in, with what the client puts into the environment taken out again afterwards."""
+    for name in ("CHESS_COACH_MODEL", "CHESS_COACH_EFFORT", "CHESS_COACH_ROUTE"):
+        monkeypatch.setenv(name, "")
+    _, replies, sent = server
+    return lambda turns, **more: asyncio.run(client.talk(turns, "app", openrouter.DEFAULT_MODEL, **more)), replies, sent
+
+
+def test_a_conversation_is_written_down_as_the_player_and_the_model_had_it(cheap):
+    talk_to, replies, sent = cheap
+    replies += [
+        stream(*asks("list_games", '{"limit": 1}')),
+        stream({"content": "You won."}),
+        stream({"content": "Yes."}),
+    ]
+    talk = talk_to(["How did my last game go?", lambda so_far: f"{so_far.reply} Sure?"])
+    assert [(t.asked, t.said) for t in talk.turns] == [
+        ("How did my last game go?", "You won."),
+        ("You won. Sure?", "Yes."),
+    ]
+    assert [(c.name, c.args, c.turn, c.failed) for c in talk.calls] == [("list_games", {"limit": 1}, 1, False)]
+    assert talk.calls[0].result["games"] and talk.providers == {"ExampleHost": 3} and talk.usage["output_tokens"] == 60
+    assert [m["role"] for m in sent[2]["messages"]][-3:] == ["tool", "assistant", "user"]  # one conversation
+
+
+def test_an_answer_that_was_sent_back_is_kept_with_the_reason(cheap):
+    talk_to, replies, _ = cheap
+    replies += [stream({"content": "You should have played Rxh7."}), stream({"content": "You left a piece."})]
+    talk = talk_to(["How did my last game go?"])
+    assert talk.reply == "You left a piece."
+    assert [said for said, _ in talk.sent_back] == ["You should have played Rxh7."] and "Rxh7" in talk.sent_back[0][1]
+
+
+def test_what_the_app_answers_by_itself_costs_no_model_and_leaves_its_board(cheap, stockfish):
+    talk_to, _, sent = cheap
+    talk = talk_to(["Walk me through the Italian Game", "next"], shown=the_lesson)
+    assert not sent and [c.name for c in talk.calls] == ["teach", "lesson_step"]
+    assert [b["walk"]["step"] for b in talk.shown("board")] == [1, 2] and talk.reply
+
+
+def test_a_coach_that_cannot_answer_ends_the_question_with_an_error(cheap):
+    talk_to, replies, _ = cheap
+    replies += [401, 401, 401, 401]
+    with pytest.raises(RuntimeError, match="did not answer"):
+        talk_to(["How did my last game go?"])
+
+
+# ---------- reading the results ----------
+
+
+def row(case: str, failed: bool, **more) -> dict:
+    return {"case": case, "n": 1, "failed": {"short": "90 words"} if failed else {}, "seconds": 3, "words": 40,
+            "calls": 1, "usd": 0.0004} | more  # fmt: skip
+
+
+def test_two_runs_are_compared_on_the_questions_both_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(money, "OUT", tmp_path)
+    before = [row("a", True), row("b", False), row("only-before", False)]
+    for name, rows in (("before", before), ("after", [row("a", False), row("b", False)])):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "scores.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    told = compare.report("before", "after")
+    assert "1 of 2 (50%, 9 to 91) | 2 of 2 (100%, 34 to 100) | 1 | 0 | 1.00" in told
+    assert "Dollars for 1,000 conversations | 0.40 | 0.40" in told and "- a: 90 words" in told
+
+
+def test_luck_explains_a_small_change_and_not_a_large_one():
+    assert compare.chance(3, 2) == 1.0 and compare.chance(14, 2) < 0.01
+
+
+def test_a_judge_that_says_yes_to_everything_gets_no_credit():
+    good = dict.fromkeys(judge.MARKS, True)
+    labels = [good, good, good, good | {"true": False}]
+    lenient, right = judge.agreement(labels, [good] * 4), judge.agreement(labels, labels)
+    assert "| true | 75% | 0.00 | 1 | 0 | 0 |" in lenient and "| true | 100% | 1.00 | 1 | 1 | 0 |" in right
+
+
+def test_a_finished_run_can_be_marked_again_with_todays_checks(tmp_path, monkeypatch):
+    monkeypatch.setattr(money, "OUT", tmp_path)
+    asked = bank_cases.rows("quick")[0]
+    kept = {
+        "case": asked["id"],
+        "job": asked["topic"],
+        "door": "app",
+        "calls": [],
+        "model": "x",
+        "usage": {},
+        "turns": [{"asked": asked["turns"][0], "sent": "", "said": "\u2014", "last": "\u2014", "seconds": 1.0}],
+    }
+    rows = [row(asked["id"], False, job=asked["topic"], checks=1, refused=0, tool_tokens=0, usage={})]
+    scores = {"part": "quick", "summary": run.summary(rows), "rows": rows}
+    folder = tmp_path / "old"
+    folder.mkdir()
+    (folder / f"{asked['id']}.1.json").write_text(json.dumps(kept), encoding="utf-8")
+    (folder / "scores.json").write_text(json.dumps(scores), encoding="utf-8")
+    assert rescore.rescore("old") == "old: 1 of 1 clean when it ran, 0 of 1 with today's checks."
+    again = json.loads((folder / "rescored.json").read_text(encoding="utf-8"))
+    assert again["rows"][0]["failed"]["house style"] == "an em dash"
+    assert json.loads((folder / "scores.json").read_text(encoding="utf-8")) == scores  # what was said then stays

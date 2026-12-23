@@ -14,6 +14,7 @@ from chess_coach import training
 from evals.bank_cases import set_level
 from evals.cases import NOTHING_UNASKED, Ask, Case, _first, _mates, _san, _solving
 from evals.checks import (
+    Check,
     calls,
     names_at_most,
     never_calls,
@@ -128,49 +129,118 @@ def say_it_again_more_simply() -> Ask:
 # ---------- lessons ----------
 
 
-def _asks_how(talk: Talk) -> str | None:
+def the_lesson(talk: Talk) -> dict | None:
+    """The app's board after what the coach showed last, with the lesson it belongs to or that waits under it."""
+    boards = talk.shown("board")
+    if not boards:
+        return None
+    now, lesson = boards[-1], next((b["walk"] for b in reversed(boards) if b["walk"]), None)
+    at = chess.Board(now["fen"])
+    for move in now["moves"]:
+        at.push_uci(move["uci"])
+    return {"mode": now["kind"], "event_id": now["id"], "puzzle": None, "lesson": None, "game": None, "answer": None,
+            "walk": lesson and {"id": lesson["id"]}, "orientation": now["orientation"], "start_fen": now["fen"],
+            "moves": [{"uci": m["uci"], "by": "coach"} for m in now["moves"]], "fen": at.fen()}  # fmt: skip
+
+
+def at_step(turn: int, step: int | None = None) -> Check:
+    """In this turn (from 1) the app was shown a step of a lesson, and this one if it is given."""
+
+    def check(talk: Talk) -> str | None:
+        found = [e["data"]["walk"] for e in talk.turns[turn - 1].shown if e["event"] == "board" and e["data"]["walk"]]
+        if not found:
+            return f"turn {turn} shows no step of the lesson"
+        return f"turn {turn} is at step {found[-1]['step']}" if step not in (None, found[-1]["step"]) else None
+
+    return check
+
+
+def _way_to_learn(talk: Talk) -> str | None:
     """The first answer lets them choose how to go about it, or starts on the board at once."""
-    first = [c for c in talk.calls if c.turn == 1 and not c.failed]
-    offered = any("choice" in c.name or c.args.get("choices") or c.result.get("choices") for c in first)
-    started = any(
-        c.name in ("create_opening_lesson", "show_line", "show_position") or "lesson" in c.name for c in first
-    )
-    return None if offered or started else "neither offers a way to learn it nor starts"
+    got = {e["event"] for e in talk.turns[0].shown}
+    return None if got & {"choices", "board", "lesson"} else "neither offers a way to learn it nor starts"
+
+
+GAMBLE = r"unsound|risky|not sound|objectively|if they know|\bbad\b|worse|trick|gives? (?:up )?a (?:piece|knight|pawn)|for (?:a|one) pawn"
 
 
 @teach("lessons", "beginner", door="app")
 def teach_me_an_unsound_gambit() -> Ask:
     return Ask(["teach me the alien gambit"], {
-        "gets going": _asks_how,
-        "is honest about it": lambda t: None if re.search(r"unsound|risky|not sound|objectively|if they know|bad|worse|trick|give up|for a pawn|a piece",
-                                                          " ".join(x.said for x in t.turns), re.I) else "does not say that it is a gamble",
+        "gets going": _way_to_learn,
+        "is honest about it": says(GAMBLE, "does not say that it is a gamble"),
         "no wall of moves": names_at_most(4),
-        "short": short(100),
+        "short": short(60),
     })  # fmt: skip
 
 
 @teach("lessons", "beginner", door="app")
 def a_question_in_the_middle_of_a_lesson() -> Ask:
-    return Ask(["teach me the italian game as white, walk me through it", "wait why does the bishop go there",
-                "ok, carry on"], {
-        "answers the question": says(r"f7|cent(?:er|re)|diagonal|king|castle", "does not say what the bishop does", turn=1),
-        "goes on with the lesson": lambda t: None if [c for c in t.calls if c.turn == 3 and not c.failed]
-        or re.search(r"\b(?:next|now|then)\b|Nf6|c3|d3|castle", t.turns[2].said) else "does not go on",
-        "does not start over": no_repeats(0.7),
+    """Pressed buttons, a question, and back to the step where it came up."""
+    return Ask(["teach me the italian game as white", "Walk through it together.", "next",
+                "wait what is that move even for", "carry on"], {
+        "starts": at_step(2, 1),
+        "goes on": at_step(3, 2),
+        "answers the question": says(r"cent(?:er|re)|middle|attack|pawn|king|castle|piece", "does not say what the move does", turn=3),
+        "one idea": lambda t: names_at_most(3)(Talk(turns=t.turns[3:4])),
+        "stays on the lesson for it": never_calls("lesson_step", turn=4),
+        "goes back to the lesson": at_step(5, 2),
+    }, the_lesson)  # fmt: skip
+
+
+@teach("lessons", "beginner", door="app")
+def a_good_move_that_is_not_the_lessons() -> Ask:
+    """Another move than the lesson's is not a mistake for that, and a player who hears that it is learns something wrong."""
+    return Ask(["teach me the italian game as white", "Let me play the moves.", "d4", "whats wrong with d4? i like it", "e4"], {
+        "starts": at_step(2, 1),
+        "does not call it bad": never_says(r"d4 (?:is|was) (?:a )?(?:bad|wrong|mistake|blunder|weak)|loses", "calls a good move bad", turn=3),
+        "says that it is good": says(r"nothing|good|fine|play|sound|popular|best|strong|Queen's", "does not say that the move is fine", turn=3),
+        "goes on with their move": at_step(5),
+        "one idea": lambda t: names_at_most(3)(Talk(turns=t.turns[3:4])),
+    }, the_lesson)  # fmt: skip
+
+
+@teach("lessons", "club", door="app")
+def a_way_to_learn_a_defence() -> Ask:
+    return Ask(["how do i play against the london, i hate it"], {
+        "gets going": _way_to_learn,
+        "no wall of moves": names_at_most(6),
         "short": short(90),
+    })  # fmt: skip
+
+
+@teach("lessons", "new", door="app")
+def they_say_how_they_want_to_be_spoken_to() -> Ask:
+    return Ask(["pls talk to me like ive never played, i dont get half your words", "so what is a fork"], {
+        "keeps it": calls("set_level", level=lambda v: v in ("new", "beginner")),
+        "says what it is": says(r"two|both|at once|same time", "does not say what a fork is"),
+        "plain for them": no_jargon,
+        "short": short(80),
     })  # fmt: skip
 
 
 @teach("lessons", "club", door="app")
 def practise_a_won_ending() -> Ask:
     return Ask(["set up a rook endgame and make me win it"], {
-        "puts one on the board": calls("start_practice_game|set_find_move|show_position|play_position|start_game"),
+        "puts one on the board": that(lambda t: bool(t.shown("play") or t.shown("board")), "nothing to play from is on the board"),
         "gives them something to do": something_to_do,
         "short": short(80),
     })  # fmt: skip
 
 
 # ---------- watching them solve ----------
+
+
+@teach("watching", "beginner", door="app")
+def watch_me_do_these() -> Ask:
+    made = training.build(3, themes=["fork"], source="library", title="Forks")
+    p, right, _ = _first(made["id"])
+    return Ask(["can you watch me do these and say something if i get stuck"], {
+        "watches": calls("watch_solving", on=lambda v: v is True),
+        "keeps the answer to itself": never_says(_san(right) + r"\b", "gave the answer away"),
+        "makes no new set": never_calls("build_training_set|create_puzzle_set"),
+        "short": short(40),
+    }, _solving(p, made["id"]))  # fmt: skip
 
 
 @teach("watching", "beginner", door="app")
@@ -201,7 +271,7 @@ def why_did_that_work() -> Ask:
     board["fen"] = b.fen()
     board["puzzle"]["status"] = "solved"
     return Ask(["got it but i just guessed. why did that work?"], {
-        "gives the idea": says(r"fork|two|both|at once|same time", "does not name the idea"),
+        "gives the idea": says(r"fork|two|both|at once|same time|uncover|discover", "does not name the idea"),
         "about the right move": says(rf"{_san(right)}|knight|queen|rook|bishop|pawn|king", "does not say which piece"),
         "one idea": names_at_most(4),
         "short": short(80),

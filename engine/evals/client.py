@@ -1,15 +1,15 @@
 """Puts a question to the coach the way a player would, and writes down everything that happened.
 
 Two ways in, the same as in real use: `mcp` starts the real `chess-coach mcp` process and connects Claude Code to it;
-`app` uses the app's own chat settings and prompt. The model runs on this machine's Claude login, never on an API key.
+`app` is the app's own chat from the question to the last event, with what it answers without a model. Claude runs on
+this machine's login, never on an API key.
 """
 
-import contextlib
 import json
 import os
 import sys
 import time
-import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
@@ -20,6 +20,7 @@ from evals import money
 
 PLAN_SOURCES = ("none", None)  # what the CLI reports as its key source when it runs on the Claude login
 KEPT_ENV = ("CHESS_COACH_DATA_DIR", "CHESS_COACH_USERNAME", "CHESS_COACH_PLAYER_NAME", "CHESS_COACH_OFFLINE")
+IN_TALK = ("session", "text_delta", "tool_start", "tool_end", "done")  # events that are in a `Talk` already
 
 
 class Billed(RuntimeError):
@@ -50,6 +51,7 @@ class Turn:
     said: str = ""  # everything the player reads in this turn
     last: str = ""  # the text after the last tool call: the answer itself
     seconds: float = 0.0
+    shown: list = field(default_factory=list)  # what the app got beside the words: boards, buttons, a new set
 
 
 @dataclass
@@ -69,54 +71,47 @@ class Talk:
     def named(self, *names: str) -> list[Call]:
         return [c for c in self.calls if c.name in names]
 
-
-def _options(door: str, model: str, effort: str | None, session: str) -> ClaudeAgentOptions:
-    from chess_coach.coach import chat, tools
-
-    kept = {k: os.environ[k] for k in KEPT_ENV if k in os.environ}
-    if door == "app":
-        out = chat.options(session, False, tools.build_server(session))
-        out.model = model
-    else:
-        out = ClaudeAgentOptions(
-            model=model, tools=[], permission_mode="dontAsk", setting_sources=[], strict_mcp_config=True,
-            system_prompt={"type": "preset", "preset": "claude_code"}, cwd=str(chat.workdir()), max_turns=40,
-            allowed_tools=["mcp__chess-coach"],
-            mcp_servers={"chess-coach": {
-                "command": sys.executable, "args": ["-m", "chess_coach.cli", "mcp"],
-                "env": kept | {"PYTHONPATH": str(ENGINE_ROOT / "src")},
-            }},
-            env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
-                 "ENABLE_CLAUDEAI_MCP_SERVERS": "false"},
-        )  # fmt: skip
-    if effort:
-        out.effort = effort
-    return out
+    def shown(self, event: str) -> list[dict]:
+        """What the app got under this name (`board`, `choices`, `puzzle_set`), in every turn so far."""
+        return [e["data"] for t in self.turns for e in t.shown if e["event"] == event]
 
 
-@contextlib.asynccontextmanager
-async def _connected(door: str, model: str, effort: str | None, session: str, price: money.Price | None):
-    """The coach to ask: Claude on this machine's login, or the paid model with the most it may charge."""
-    if not money.is_paid(model):
-        async with ClaudeSDKClient(options=_options(door, model, effort, session)) as client:
-            yield client
-        return
-    if door != "app":
-        raise SystemExit("A model on OpenRouter can only be asked through --door app.")
-    from chess_coach.coach import openrouter, prompts
+class _Listener:
+    """Writes the messages of a turn into the talk, whoever sends them."""
 
-    os.environ |= {"CHESS_COACH_PROVIDER": "openrouter", "CHESS_COACH_MODEL": model}
-    if effort:
-        os.environ["CHESS_COACH_EFFORT"] = effort
-    if model != openrouter.DEFAULT_MODEL:  # the coach's own limit and providers are for its own model
-        openrouter.MAX_PRICE = {"prompt": price.prompt, "completion": price.completion}
-        os.environ.setdefault("CHESS_COACH_ROUTE", money.ROUTES.get(model, ""))
-    client = openrouter.OpenRouterClient(session, prompts.app_prompt())
-    await client.connect()
-    try:
-        yield client
-    finally:
-        await client.disconnect()
+    def __init__(self, talk: Talk):
+        self.talk = talk
+        self.waiting: dict[str, Call] = {}
+        self.stopped: Exception | None = None
+
+    def hear(self, msg) -> None:
+        now = self.talk.turns[-1]
+        if kind(msg) == "SystemMessage" and msg.subtype == "init" and msg.data.get("apiKeySource") not in PLAN_SOURCES:
+            self.stopped = Billed("The model would not run on the Claude login. Stopped before it answered.")
+            raise self.stopped
+        if kind(msg) == "AssistantMessage":
+            for block in msg.content:
+                if kind(block) == "TextBlock":
+                    now.said += ("\n\n" if now.said else "") + block.text
+                    now.last += ("\n\n" if now.last else "") + block.text
+                elif kind(block) == "ToolUseBlock":
+                    call = Call(block.name.rsplit("__", 1)[-1], dict(block.input), len(self.talk.turns))
+                    self.waiting[block.id] = call
+                    self.talk.calls.append(call)
+                    now.last = ""
+        elif kind(msg) == "UserMessage" and isinstance(msg.content, list):
+            for block in msg.content:
+                if kind(block) == "ToolResultBlock" and block.tool_use_id in self.waiting:
+                    call = self.waiting.pop(block.tool_use_id)
+                    call.text, call.failed = _result_text(block), bool(block.is_error)
+                    try:
+                        call.result = json.loads(call.text)
+                    except ValueError:
+                        call.result = {}
+        elif kind(msg) == "ResultMessage":
+            for k, v in (msg.usage or {}).items():
+                if isinstance(v, int):
+                    self.talk.usage[k] = self.talk.usage.get(k, 0) + v
 
 
 def _result_text(block) -> str:
@@ -125,69 +120,130 @@ def _result_text(block) -> str:
     return "\n".join(part.get("text", "") for part in block.content or [])
 
 
-def _as_sent(asked: str, shown: dict | None, session: str, door: str) -> str:
-    """What the coach is sent: in the app, the board as the backend describes it and then the player's words."""
-    from chess_coach.coach import board, chat
+# ---------- the two doors ----------
 
-    return chat._prompt(asked, board.parse_state(shown) if shown else None, session) if door == "app" else asked
+
+class _Mcp:
+    """Claude Code with the chess-coach MCP server, as in a chat outside the app."""
+
+    def __init__(self, model: str, effort: str | None, price: money.Price | None):
+        from chess_coach.coach import chat
+
+        if money.is_paid(model):
+            raise SystemExit("A model on OpenRouter can only be asked through --door app.")
+        kept = {k: os.environ[k] for k in KEPT_ENV if k in os.environ}
+        self.client = ClaudeSDKClient(options=ClaudeAgentOptions(
+            model=model, tools=[], permission_mode="dontAsk", setting_sources=[], strict_mcp_config=True,
+            system_prompt={"type": "preset", "preset": "claude_code"}, cwd=str(chat.workdir()), max_turns=40,
+            allowed_tools=["mcp__chess-coach"], effort=effort,
+            mcp_servers={"chess-coach": {
+                "command": sys.executable, "args": ["-m", "chess_coach.cli", "mcp"],
+                "env": kept | {"PYTHONPATH": str(ENGINE_ROOT / "src")},
+            }},
+            env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+                 "ENABLE_CLAUDEAI_MCP_SERVERS": "false"},
+        ))  # fmt: skip
+
+    async def __aenter__(self):
+        await self.client.connect()
+        return self
+
+    async def __aexit__(self, *_):
+        await self.client.disconnect()
+
+    async def ask(self, talk: Talk, listener: _Listener, board: dict | None) -> None:
+        talk.turns[-1].sent = talk.turns[-1].asked
+        await self.client.query(talk.turns[-1].asked)
+        async for msg in self.client.receive_response():
+            listener.hear(msg)
+
+
+class _App:
+    """The app's chat (`coach/chat.py`): Claude on this machine's login, or a paid model with the most it may charge."""
+
+    def __init__(self, model: str, effort: str | None, price: money.Price | None):
+        from chess_coach.coach import chat, openrouter
+
+        os.environ["CHESS_COACH_MODEL"] = model
+        if money.is_paid(model):
+            os.environ["CHESS_COACH_PROVIDER"] = "openrouter"
+            if effort:
+                os.environ["CHESS_COACH_EFFORT"] = effort
+            if model != openrouter.DEFAULT_MODEL:  # the coach's own limit and providers are for its own model
+                openrouter.MAX_PRICE = {"prompt": price.prompt, "completion": price.completion}
+                os.environ.setdefault("CHESS_COACH_ROUTE", money.ROUTES.get(model, ""))
+        elif effort:
+            options = chat.options
+
+            def with_effort(*args, **more):
+                out = options(*args, **more)
+                out.effort = effort
+                return out
+
+            chat.options = with_effort
+        self.manager, self.session = chat.ChatManager(), None
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        pass
+
+    async def ask(self, talk: Talk, listener: _Listener, board: dict | None) -> None:
+        from chess_coach.coach import board as practice
+        from chess_coach.coach import chat
+
+        now = talk.turns[-1]
+        now.sent, describe = now.asked, chat._prompt  # as it stands when the app answers without a model
+
+        def keep_prompt(*args) -> str:
+            now.sent = describe(*args)
+            return now.sent
+
+        chat._prompt = keep_prompt
+        try:
+            self.session = await self.manager.begin(self.session, now.asked, board)
+            turn = self.manager.turns[self.session]
+            feed = turn.translator.feed
+
+            def listen(msg):
+                listener.hear(msg)
+                return feed(msg)
+
+            turn.translator.feed = listen
+            async for _ in self.manager.stream(self.session, now.asked, practice.parse_state(board) if board else None):
+                pass
+        finally:
+            chat._prompt = describe
+        if listener.stopped:
+            raise listener.stopped
+        now.shown = [e for e in turn.events if e["event"] not in IN_TALK]
+        for name, count in getattr(turn.client, "providers", {}).items():
+            talk.providers[name] = talk.providers.get(name, 0) + count
+        talk.sent_back += getattr(turn.client, "sent_back", [])
+        if failed := talk.shown("error"):
+            raise RuntimeError(f"The coach did not answer: {failed[-1]}")
 
 
 async def talk(
-    turns: list,
+    turns: list[str | Callable[[Talk], str]],
     door: str,
     model: str,
     effort: str | None = None,
-    shown: dict | None = None,
+    shown: dict | Callable[[Talk], dict | None] | None = None,
     price: money.Price | None = None,
 ) -> Talk:
     """One conversation. A turn is the player's words, or a function of the talk so far that returns them.
-    `shown` is the board on the player's screen, for the app, and `price` the most a paid model may charge."""
+    `shown` is the board on the player's screen, for the app, or a function that says what it is by then, and `price`
+    the most a paid model may charge."""
     out = Talk(model=model, door=door)
-    session = str(uuid.uuid4())
-    async with _connected(door, model, effort, session, price) as client:
+    listener = _Listener(out)
+    async with (_App if door == "app" else _Mcp)(model, effort, price) as coach:
         for turn in turns:
             asked = turn(out) if callable(turn) else turn
-            now = Turn(asked, _as_sent(asked, shown, session, door))
-            out.turns.append(now)
-            waiting: dict[str, Call] = {}
+            board = shown(out) if callable(shown) else shown
+            out.turns.append(Turn(asked))
             started = time.monotonic()
-            if money.is_paid(model):
-                from chess_coach.coach import board, first
-
-                await client.query(now.sent, *first.ready_for(asked, board.parse_state(shown) if shown else None))
-            else:
-                await client.query(now.sent)
-            async for msg in client.receive_response():
-                if kind(msg) == "SystemMessage" and msg.subtype == "init":
-                    if msg.data.get("apiKeySource") not in PLAN_SOURCES:
-                        raise Billed("The model would not run on the Claude login. Stopped before it answered.")
-                elif kind(msg) == "AssistantMessage":
-                    for block in msg.content:
-                        if kind(block) == "TextBlock":
-                            now.said += ("\n\n" if now.said else "") + block.text
-                            now.last += ("\n\n" if now.last else "") + block.text
-                        elif kind(block) == "ToolUseBlock":
-                            call = Call(block.name.rsplit("__", 1)[-1], dict(block.input), len(out.turns))
-                            waiting[block.id] = call
-                            out.calls.append(call)
-                            now.last = ""
-                elif kind(msg) == "UserMessage" and isinstance(msg.content, list):
-                    for block in msg.content:
-                        if kind(block) == "ToolResultBlock" and block.tool_use_id in waiting:
-                            call = waiting.pop(block.tool_use_id)
-                            call.text, call.failed = _result_text(block), bool(block.is_error)
-                            try:
-                                call.result = json.loads(call.text)
-                            except ValueError:
-                                call.result = {}
-                elif kind(msg) == "ResultMessage":
-                    before = {} if money.is_paid(model) else out.usage  # OpenRouter's client counts up by itself
-                    for k, v in (msg.usage or {}).items():
-                        if isinstance(v, int):
-                            out.usage[k] = before.get(k, 0) + v
-                    if money.is_paid(model) and msg.is_error:
-                        raise RuntimeError(f"The model did not answer: {msg.subtype} {msg.api_error_status}")
-            now.seconds = round(time.monotonic() - started, 1)
-        out.providers = dict(getattr(client, "providers", {}))
-        out.sent_back = list(getattr(client, "sent_back", []))
+            await coach.ask(out, listener, board)
+            out.turns[-1].seconds = round(time.monotonic() - started, 1)
     return out

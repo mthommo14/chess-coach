@@ -29,7 +29,8 @@ from evals.client import Talk
 class Ask:
     turns: list  # the player's words, or functions of the talk so far
     checks: dict[str, Check] = field(default_factory=dict)
-    board: dict | None = None  # what is on the app's board, as the app sends it (docs/api.md, BoardState)
+    # What is on the app's board, as the app sends it (docs/api.md, BoardState), or a function of the talk so far.
+    board: dict | Callable[[Talk], dict | None] | None = None
 
 
 @dataclass
