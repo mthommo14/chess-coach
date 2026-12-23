@@ -1,13 +1,18 @@
-"""Whose games a request is about, when more than one player's are here.
+"""Who is here, and whose games a request is about.
 
-The usual player comes from `config.py` as always, and is meant whenever nobody is chosen: by the command line, the MCP
-server and every request that names nobody. More players are a setting: CHESS_COACH_MORE_PLAYERS, or
-`.local/players.json` at the top of the repository, holds a JSON list such as
+Players come from three places. The usual one comes from `config.py` as always, and is meant whenever nobody is chosen:
+by the command line, the MCP server and every request that names nobody. More are a setting: CHESS_COACH_MORE_PLAYERS,
+or `.local/players.json` at the top of the repository, holds a JSON list such as
 
     [{"id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data"}]
 
 `data` is their data directory, relative to the repository; without it they have a folder under the usual one. An
 entry can also have what `config.Coaching.read` takes, which the usual player has in `.local/player.json`.
+
+The rest were added in the app. Each has a folder `players/<id>` in the data directory, with a `player.json` that says
+who they are and everything of theirs beside it. Someone is removed by renaming that file, so nothing is erased and they
+can be put back.
+
 `Choose` reads which player a request names and has `config.playing_as` carry it, so everything the request does, in
 whatever thread or task, reads and writes that player's games and saved work.
 """
@@ -16,24 +21,43 @@ import json
 import logging
 import os
 import re
+import secrets
+import threading
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from chess_coach import config
+from chess_coach import accounts, config, state
 from chess_coach.config import ENGINE_ROOT, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
 
 USUAL = "main"
 HEADER = "x-chess-player"
+MOST = 50  # added in the app: far more than a household, and few enough to read at each request
+LONGEST_NAME = 40
 _ID = re.compile(r"[a-z][a-z0-9_]{0,30}")  # it becomes part of a folder's and a database schema's name
+_LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"
+_REMOVED = "player.removed.json"
 
 
 class PlayersError(RuntimeError):
     """The setting that lists more players is wrong, in words for whoever wrote it."""
+
+
+class PlayerError(ValueError):
+    """Something that cannot be done to a player, in words for the player."""
+
+
+class PlayerConflictError(PlayerError):
+    """What was asked does not fit who is here already."""
+
+
+class NotHereError(PlayerError):
+    """The hosted copy cannot add, remove or rename anybody."""
 
 
 def players_file() -> Path:
@@ -41,7 +65,7 @@ def players_file() -> Path:
 
 
 def more() -> list[Player]:
-    """Every player but the usual one."""
+    """The players from the settings, but not the usual one. These are the ones a hosted copy has too."""
     text = os.environ.get("CHESS_COACH_MORE_PLAYERS", "").strip()
     if not text and players_file().exists():
         text = players_file().read_text(encoding="utf-8-sig")
@@ -62,37 +86,207 @@ def more() -> list[Player]:
 
 def _player(one: dict) -> Player:
     folder = one.get("data")
-    data = (ENGINE_ROOT.parent / folder).resolve() if folder else config.shared_dir() / "players" / one["id"]
+    data = (ENGINE_ROOT.parent / folder).resolve() if folder else _folder(one["id"])
     name = (one.get("name") or "").strip() or None
     return Player(one["id"], one["username"].strip().lower(), name, data, Coaching.read(one))
 
 
+def _folder(player_id: str) -> Path:
+    return config.shared_dir() / "players" / player_id
+
+
+def added() -> list[Player]:
+    """The players who were added in the app, in the order they came."""
+    if config.hosted():
+        return []
+    found = []
+    for path in _folder("").glob("*/player.json"):
+        try:
+            one = json.loads(path.read_text(encoding="utf-8"))
+            if "added_at" not in one:  # what was changed in the app for a player from the settings
+                continue
+            player = Player(path.parent.name, one["username"], one["name"], path.parent, Coaching.read(one),
+                            one["site"], added_here=True)  # fmt: skip
+            found.append((one["added_at"], player.id, player))
+        except (ValueError, TypeError, KeyError, OSError) as err:  # one bad file must not shut the others out
+            log.warning("%s cannot be read: %s", path, type(err).__name__)
+    return [player for *_, player in sorted(found, key=lambda f: f[:2])]
+
+
+def usual_is_here() -> bool:
+    with config.playing_as(None):
+        try:
+            return bool(config.username())
+        except config.PlayerNotSetError:
+            return False
+
+
 def everyone() -> list[Player | None]:
     """All players, the usual one first, as `config.playing_as` takes them."""
-    return [None, *more()]
+    return [*([None] if usual_is_here() else []), *more(), *added()]
 
 
 def find(player_id: str | None) -> Player | None:
     """The player with this id. None is the usual one. Raises KeyError for an id nobody has."""
     if not player_id or player_id == USUAL:
         return None
-    return {p.id: p for p in more()}[player_id]
+    return {p.id: p for p in (*more(), *added())}[player_id]
+
+
+def wanted() -> Player | None:
+    """Whom a command is about: the usual player, unless CHESS_COACH_PLAYER says somebody else."""
+    try:
+        return find(os.environ.get(config.WANTED_VARIABLE, "").strip())
+    except KeyError as err:
+        raise SystemExit(f"{config.WANTED_VARIABLE} names a player who is not here: {err.args[0]}.") from err
+
+
+def card() -> dict:
+    """The chosen player as the app lists them."""
+    chosen = config.player()
+    return {
+        "id": chosen.id if chosen else USUAL, "site": config.site(), "username": config.username(),
+        "name": config.player_name(), "time_zone": config.time_zone().key, "time_class": config.time_class(),
+        "added_here": bool(chosen and chosen.added_here),
+    }  # fmt: skip
 
 
 def listed() -> list[dict]:
-    """The players as the app lists them."""
     out = []
     for player in everyone():
         with config.playing_as(player):
-            try:
-                name = config.username()
-            except config.PlayerNotSetError:  # the app still opens, and says so where it matters
-                name = ""
-            out.append({
-                "id": player.id if player else USUAL, "username": name, "name": config.player_name(),
-                "time_zone": config.time_zone().key,
-            })  # fmt: skip
+            out.append(card())
     return out
+
+
+# ---------- in the app ----------
+
+
+_changing = threading.Lock()  # so that two presses of a button do not add somebody twice
+
+
+def only_on_this_computer(what: str) -> None:
+    if config.hosted():
+        raise NotHereError(f"{what} is done on your own computer, not on this site.")
+
+
+def _name(text: str | None) -> str | None:
+    name = " ".join((text or "").split()) or None
+    if name and len(name) > LONGEST_NAME:
+        raise PlayerError(f"A name has at most {LONGEST_NAME} characters.")
+    return name
+
+
+def _time_zone(text: str) -> str:
+    try:
+        return ZoneInfo(text).key
+    except (ZoneInfoNotFoundError, ValueError, OSError) as err:
+        raise PlayerError(f"{text} is no time zone. One looks like {config.DEFAULT_TIME_ZONE.key}.") from err
+
+
+def with_account(site: str, username: str) -> str | None:
+    """The id of the player here who has this account."""
+    return next((c["id"] for c in listed() if (c["site"], c["username"]) == (site, username)), None)
+
+
+def _free(account: accounts.Account) -> None:
+    if with_account(account.site, account.username):
+        raise PlayerConflictError(f"{account.username} on {accounts.NAMES[account.site]} is here already.")
+
+
+def _write(path: Path, settings: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(settings, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def add(account: accounts.Account | None, name: str | None = None, level: str | None = None,
+        time_zone: str | None = None) -> Player:  # fmt: skip
+    """Somebody new, with an account to fetch games from or with only a name and a level. Every screen can be read for
+    them at once, and is empty until there are games."""
+    from chess_coach import db
+    from chess_coach import level as levels
+
+    only_on_this_computer("Adding a player")
+    name = _name(name)
+    if account is None and not (name and level):
+        raise PlayerError("Without an account, say a name and how well they play.")
+    settings = {
+        "added_at": state.now_iso(), "site": account.site if account else None,
+        "username": account.username if account else "", "name": name,
+    } | ({"time_zone": _time_zone(time_zone)} if time_zone else {})  # fmt: skip
+    # An id is never used twice: the browser keeps things under it.
+    path = _folder("p" + "".join(secrets.choice(_LETTERS) for _ in range(10))) / "player.json"
+    player = Player(path.parent.name, settings["username"], name, path.parent, Coaching.read(settings),
+                    settings["site"], added_here=True)  # fmt: skip
+    with _changing:
+        if len(added()) >= MOST:
+            raise PlayerConflictError(f"There are {MOST} players here already. Remove one first.")
+        if account:
+            _free(account)
+        with config.playing_as(player):
+            db.build()  # with every table, and nothing in them
+            levels.say(level)
+        _write(path, settings)  # last, so that nobody sees half a player
+    return player
+
+
+def change(account: accounts.Account | None = None, **changes) -> Player | None:
+    """Change the chosen player's `name`, `time_zone` or `time_class`, or give them an account when they had none.
+    Returns them as they are now."""
+    with _changing:
+        if "name" in changes:
+            changes["name"] = _name(changes["name"])
+            if not (changes["name"] or account or config.username()):
+                raise PlayerError("A player without an account needs a name.")
+        if "time_zone" in changes:
+            changes["time_zone"] = _time_zone(changes["time_zone"])
+        if account:
+            if config.username():
+                raise PlayerConflictError("This player has an account already. Add a new player for another one.")
+            _free(account)
+            changes |= {"site": account.site, "username": account.username}
+        if changes:
+            only_on_this_computer("Changing this")
+            _write(config.app_file(), config.set_in_app() | changes)
+    chosen = config.player()
+    return find(chosen.id) if chosen else None
+
+
+def remove() -> dict:
+    """Take the chosen player off the list and stop their jobs. All that is theirs stays in their folder."""
+    from chess_coach import jobs
+
+    only_on_this_computer("Removing a player")
+    chosen = config.player()
+    if chosen is None or not chosen.added_here:
+        raise PlayerConflictError("This player is set up in a file on this computer and can only be removed there.")
+    jobs.stop_all()
+    os.replace(chosen.data / "player.json", chosen.data / _REMOVED)
+    return {"id": chosen.id, "backup": str(chosen.data)}
+
+
+def restore(player_id: str) -> Player:
+    only_on_this_computer("Bringing a player back")
+    put_away = _folder(player_id) / _REMOVED
+    if not _ID.fullmatch(player_id) or not put_away.exists():
+        raise KeyError(player_id)
+    one = json.loads(put_away.read_text(encoding="utf-8"))
+    if one["username"] and with_account(one["site"], one["username"]):
+        raise PlayerConflictError(f"{one['username']} is here again already.")
+    os.replace(put_away, put_away.with_name("player.json"))
+    found = find(player_id)
+    assert found is not None
+    return found
+
+
+# ---------- requests ----------
+
+
+def _about_nobody(path: str) -> bool:
+    """These are about the browser or about who is here, and some are answered before a sign-in."""
+    return path == "/api/health" or path.startswith(("/api/sign-", "/api/join")) or path.startswith("/api/players")
 
 
 class Choose:
@@ -108,12 +302,15 @@ class Choose:
             await self.app(scope, receive, send)
             return
         named = Request(scope).headers.get(HEADER)
-        # These are about the browser and not about anybody's games, and some are answered before a sign-in.
-        apart = scope["path"] == "/api/health" or scope["path"].startswith(("/api/sign-", "/api/join"))
+        apart = _about_nobody(scope["path"])
         try:
             player = None if apart else find(named)
         except KeyError:
             await _refusal(404, "not_found", "There is no such player here.")(scope, receive, send)
+            return
+        if player is None and not apart and not usual_is_here():
+            refusal = _refusal(404, "not_found", "Nobody is set up here yet. Say who is playing first.")
+            await refusal(scope, receive, send)
             return
         with config.playing_as(player):
             if config.hosted() and not apart:

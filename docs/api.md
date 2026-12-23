@@ -89,7 +89,7 @@ Every non-2xx response has this body:
 - `site` is `chess.com`, `lichess`, or `null` for someone who plays without an account, whose `username` is `""`.
 - `name` is what the coach calls them, or `null`.
   Someone without an account always has a name.
-- `time_class` is `rapid`, `blitz` or `bullet`: the kind of game their numbers are about.
+- `time_class` is `rapid`, `blitz`, `bullet` or `daily`: the kind of game their numbers are about.
   It is what they play most when they are added, and `rapid` for the usual player.
   Where this file says rapid games about the profile, the progress, the strength and the games that wait, it means games of this kind.
 - `added_here` is `true` for a player who was added in the app, and only they can be removed there.
@@ -690,11 +690,16 @@ One of the player's games in a list.
   "opponent_accuracy": 81.0,
   "mistakes": 1,
   "blunders": 2,
-  "patterns": ["missed_mate"]
+  "patterns": ["missed_mate"],
+  "yours": true
 }
 ```
 
-- `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`.
+- `url` is `null` for a game that was pasted without an address.
+- `yours` is `false` for a game of others that was pasted for a review, which is only ever read by its `id`.
+  Its `time_class` is `other`, and `color` is the side the review is written for.
+- `rating` and `opponent_rating` are `null` when a pasted game does not say them.
+- `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` or `win` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
 - `story` and `patterns` are fixed labels worked out by rule from Stockfish's evaluations, never by a language model; `engine/README.md` lists them.
 - `verdict` is one or two sentences built only from stored numbers.
@@ -999,9 +1004,9 @@ Send only what changes:
 ### DELETE /api/player
 
 Removes the player the request is about, with everything saved for them, and stops their jobs.
-Returns `{ "id": "p7k2m9x4qd", "backup": "..." }`, where `backup` is the folder everything was moved to.
+Returns `{ "id": "p7k2m9x4qd", "backup": "..." }`, where `backup` is the folder everything of theirs stays in.
 
-- Nothing is erased: the folder stays there until someone deletes it by hand.
+- Nothing is erased: the folder is where it was and the app no longer reads it, until someone deletes it by hand or the player is brought back.
 - The app says beforehand what goes, from `saved` and `games` in `PlayerDetails`, and offers to undo it afterwards.
 - A player who was not added in the app gets `409` with `conflict`.
 
@@ -1454,9 +1459,9 @@ Returns the `AiGame` with the other side thinking.
 
 ### GET /api/games
 
-Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default `rapid`), `limit` (1 to 100, default 20) and `offset`.
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `limit` (1 to 100, default 20) and `offset`.
 Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
-`waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when Chess.com was last asked.
+`waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when the player's site was last asked.
 
 ### GET /api/games/{id}
 
@@ -1487,7 +1492,8 @@ Request: `{ "text": "...", "whose": null }`, with up to 200,000 characters.
 }
 ```
 
-- `id` is filled when the game is already one of the player's games, and the app opens its review instead.
+- `id` is filled when the game was played with the player's own account, and the app opens its review instead.
+  When `GET /api/games/{id}` answers `404` the game is too new to be here: start the job `game` with this `id`.
 - `from` is `pgn`, `chess.com` or `lichess`.
 - `yours` is `white` or `black` when the player's username is on that side, and `null` otherwise.
 - `more` is how many further games were in the text; only the first is read.
@@ -1500,13 +1506,16 @@ Request: `{ "text": "...", "whose": null }`, with up to 200,000 characters.
 ### POST /api/games
 
 Keeps a game that was read, and starts the job that analyses it.
-Request: `{ "pgn": "...", "side": "white", "yours": true }`, with the `pgn` from `read`.
+Request: `{ "pgn": "...", "side": "white", "yours": true, "result": null }`, with the `pgn` from `read`.
 Returns `{ "id": "pgn3f9a1c22b7d0", "job": Job }`.
 
 - `side` is whose eyes the review is written for.
 - `yours` says whether the player played it.
   Only then is it in the list of games and counts for their mistakes, puzzles and progress; any other game can be reviewed by its `id` and changes nothing else.
+- `result` is `1-0`, `0-1` or `1/2-1/2`, and is only looked at when `read` gave `null`: then the app asks how the game ended, because without it the answer is `400`.
+- A game from the player's own account is not kept a second time: `id` is then the one it has with their other games.
 - The same game kept again is the same `id`, with the newest `side` and `yours`.
+  When `side` or `yours` changed, it is analysed again.
 - Only standard chess from the usual starting position can be kept, or the answer is `400`.
 - The hosted copy answers `503` with `unavailable`.
 
@@ -1569,8 +1578,10 @@ Returns `{ "jobs": [Job, ...] }`: the ones queued or running.
 
 ### POST /api/jobs
 
-Request: `{ "kind": "refresh", "days": 7 }` or `{ "kind": "game", "game": "https://www.chess.com/game/live/143211223344" }`.
-`game` is an address or an id.
+Request: `{ "kind": "refresh", "days": 7 }`, `{ "kind": "game", "game": "https://www.chess.com/game/live/143211223344" }` or `{ "kind": "first" }`.
+`game` is an address on Chess.com or Lichess, or an id.
+`first` carries on with a new player's first games when that job failed or was cut short.
+A player without an account gets `400` for `refresh` and `first`.
 Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
 The hosted copy has no computer to do this work on, so it answers `503` with `unavailable` and a message that says where games are fetched.

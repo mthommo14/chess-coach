@@ -10,7 +10,22 @@ import chess
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import aigame, arena, classify, db, jobs, play, retry, review, state, strength, training, verdict
+from chess_coach import (
+    aigame,
+    arena,
+    classify,
+    config,
+    db,
+    jobs,
+    pasted,
+    play,
+    retry,
+    review,
+    state,
+    strength,
+    training,
+    verdict,
+)
 from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
@@ -22,7 +37,7 @@ class Body(BaseModel):
 
 
 class JobIn(Body):
-    kind: Literal["refresh", "game"]
+    kind: Literal["refresh", "game", "first"]
     days: int | None = Field(None, ge=1, le=jobs.MAX_DAYS)
     game: str | None = Field(None, min_length=1, max_length=300)
 
@@ -85,11 +100,16 @@ class WrongMoveIn(Body):
     move: str = Field(min_length=2, max_length=10)
 
 
-def _job(job: dict) -> dict:
-    """A job without its result, which can be a whole review."""
-    return {
-        k: job[k] for k in ("id", "kind", "status", "step", "done", "total", "error", "created_at", "updated_at")
-    } | {"game_id": job["args"].get("game_id")}
+class PastedIn(Body):
+    text: str = Field(max_length=pasted.LONGEST)
+    whose: str | None = Field(None, max_length=200)
+
+
+class KeptGameIn(Body):
+    pgn: str = Field(max_length=pasted.LONGEST)
+    side: Literal["white", "black"]
+    yours: bool
+    result: Literal["1-0", "0-1", "1/2-1/2"] | None = None
 
 
 def _puzzles_by_ply(game_id: str) -> dict[int, list[str]]:
@@ -111,8 +131,8 @@ def _trend(pattern: str, title: str) -> dict:
     """How many of the last GROUP games had this mistake, next to the GROUP before them, once both exist."""
     with db.connect() as con:
         rows = con.execute(
-            "SELECT list_contains(patterns, ?) FROM game_reports WHERE time_class = 'rapid' ORDER BY end_time DESC",
-            [pattern],
+            "SELECT list_contains(patterns, ?) FROM game_reports WHERE time_class = ? ORDER BY end_time DESC",
+            [pattern, config.time_class()],
         ).fetchall()
     hits = [bool(r[0]) for r in rows]
     recent = {"games": GROUP, "affected": sum(hits[:GROUP])} if len(hits) >= GROUP else None
@@ -211,16 +231,26 @@ def router() -> APIRouter:
     @r.get("/games")
     def games(
         outcome: Literal["won", "lost", "drew"] | None = None,
-        time_class: Literal["rapid", "blitz", "bullet", "daily", "all"] = "rapid",
+        time_class: Literal["rapid", "blitz", "bullet", "daily", "all"] | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> dict:
         if not (1 <= limit <= 100 and 0 <= offset <= 1_000_000):
             raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 to 1,000,000.")
-        found, total = review.list_games(limit, offset, None if time_class == "all" else time_class, None, outcome)
+        kind = time_class or config.time_class()
+        found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome)
         fresh = review.freshness()
         return {"games": found, "total": total, "player": player_name(), "newest_game": fresh["newest_game"],
                 "waiting": fresh["rapid_games_waiting"], "fetched_at": fresh["fetched_at"]}  # fmt: skip
+
+    @r.post("/games/read")
+    def read_pasted(body: PastedIn) -> dict:
+        return pasted.read(body.text, body.whose)
+
+    @r.post("/games")
+    def keep_pasted(body: KeptGameIn) -> dict:
+        game_id = pasted.keep(body.pgn, body.side, body.yours, body.result)
+        return {"id": game_id, "job": jobs.shown(attempt(jobs.start, "game", {"game_id": game_id}))}
 
     @r.get("/games/{game_id}")
     def game(game_id: str) -> dict:
@@ -254,7 +284,7 @@ def router() -> APIRouter:
 
     @r.get("/jobs")
     def job_list() -> dict:
-        return {"jobs": [_job(j) for j in jobs.active()]}
+        return {"jobs": [jobs.shown(j) for j in jobs.active()]}
 
     @r.post("/jobs")
     def job_start(body: JobIn) -> dict:
@@ -264,11 +294,11 @@ def router() -> APIRouter:
             args = {"game_id": attempt(review.game_id_from, body.game)}
         else:
             args = {"days": body.days}
-        return _job(attempt(jobs.start, body.kind, args))
+        return jobs.shown(attempt(jobs.start, body.kind, args))
 
     @r.get("/jobs/{job_id}")
     def job(job_id: str) -> dict:
-        return _job(attempt(jobs.get, job_id))
+        return jobs.shown(attempt(jobs.get, job_id))
 
     @r.post("/training-sets")
     def training_set(body: TrainingSetIn) -> dict:

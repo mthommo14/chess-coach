@@ -13,12 +13,38 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, config, db, desktop, lessons, players, published, queries, state, stockfish
+from chess_coach import (
+    __version__,
+    accounts,
+    config,
+    db,
+    desktop,
+    endpoints,
+    lessons,
+    pasted,
+    players,
+    players_api,
+    published,
+    queries,
+    state,
+    stockfish,
+)
 
 log = logging.getLogger("chess_coach.api")
 
 CODES = {400: "bad_request", 401: "unauthorized", 404: "not_found", 405: "bad_request", 409: "conflict",
          422: "bad_request", 503: "unavailable"}  # fmt: skip
+
+
+# What the modules refuse in words for the player, and how the contract tells it. The nearest class of an error counts.
+REFUSALS: dict[type[Exception], tuple[int, str]] = {
+    accounts.NoAccountError: (404, "not_found"), accounts.AccountError: (400, "bad_request"),
+    endpoints.SlowDownError: (429, "too_many"), endpoints.SiteError: (503, "unavailable"),
+    players.PlayerConflictError: (409, "conflict"), players.NotHereError: (503, "unavailable"),
+    players.PlayerError: (400, "bad_request"),
+    pasted.NoSuchGameError: (404, "not_found"), pasted.NotHereError: (503, "unavailable"),
+    pasted.PastedError: (400, "bad_request"),
+}  # fmt: skip
 
 
 class ApiError(Exception):
@@ -85,6 +111,15 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     @app.exception_handler(ApiError)
     async def api_error(_: Request, err: ApiError) -> JSONResponse:
         return JSONResponse(error_body(err.code, err.message), status_code=err.status)
+
+    def refuse(status: int, code: str):
+        async def answer(_: Request, err: Exception) -> JSONResponse:
+            return JSONResponse(error_body(code, str(err)), status_code=status)
+
+        return answer
+
+    for refusal, told in REFUSALS.items():
+        app.add_exception_handler(refusal, refuse(*told))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, err: StarletteHTTPException) -> JSONResponse:
@@ -202,6 +237,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         return {"ok": True}
 
     api.include_router(desktop.router())
+    api.include_router(players_api.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

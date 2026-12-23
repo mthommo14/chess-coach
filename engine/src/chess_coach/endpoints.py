@@ -1,17 +1,39 @@
-"""Chess.com public API (PubAPI) endpoints.
+"""The public interfaces of Chess.com and Lichess: their addresses, and the one way in which anything is asked of them.
 
-Read-only, no auth, public data only.
-Docs: https://www.chess.com/news/view/published-data-api
+Read-only, no account, public data only. Both ask for one request at a time and for a pause after a 429, so a request
+holds a lock that every process on this computer shares, and keeps it through the pause.
+Docs: https://www.chess.com/news/view/published-data-api and https://lichess.org/api
 """
 
+import contextlib
 import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator, Sequence
+from urllib.parse import urlencode, urlsplit
 
+from chess_coach import lock
 from chess_coach.config import USER_AGENT, username
 
 BASE = "https://api.chess.com/pub"
+LICHESS = "https://lichess.org"
+TIMEOUT = 30.0
+PAUSES = (60.0, 120.0)  # after a 429, for work in the background: Lichess asks for a whole minute
+WAIT_FOR_TURN = 900.0  # behind another process that is pausing
+AT_ONCE = 20.0  # the longest wait for a turn when somebody is looking at the screen
+
+
+class SiteError(RuntimeError):
+    """A site did not give what was asked, in words that are safe to show to the player."""
+
+
+class NotThereError(SiteError):
+    """The site has nothing at that address."""
+
+
+class SlowDownError(SiteError):
+    """The site gets too many requests from here."""
 
 
 def profile(user: str | None = None) -> str:
@@ -32,16 +54,66 @@ def month(year: int, mon: int, user: str | None = None) -> str:
     return f"{BASE}/player/{user or username()}/games/{year}/{mon:02d}"
 
 
-def get(url: str, retries: int = 3) -> dict:
-    """GET a PubAPI URL and return the decoded JSON, backing off on rate limits (HTTP 429)."""
-    for attempt in range(retries):
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                return json.load(resp)
-        except urllib.error.HTTPError as err:
-            if err.code == 429 and attempt < retries - 1:
-                time.sleep(2 * (attempt + 1))
-                continue
-            raise
-    raise RuntimeError(f"unreachable: {url}")
+def lichess_profile(user: str | None = None) -> str:
+    return f"{LICHESS}/api/user/{user or username()}"
+
+
+def lichess_games(most: int, since_ms: int | None = None, user: str | None = None) -> str:
+    """A player's finished games, newest first, as one JSON object a line."""
+    asked = {"max": most, "pgnInJson": "true", "clocks": "true", "opening": "true"}
+    if since_ms is not None:
+        asked["since"] = since_ms
+    return f"{LICHESS}/api/games/user/{user or username()}?{urlencode(asked)}"
+
+
+def lichess_game(game_id: str) -> str:
+    return f"{LICHESS}/game/export/{game_id}?{urlencode({'pgnInJson': 'true', 'clocks': 'true', 'opening': 'true'})}"
+
+
+def name_of(url: str) -> str:
+    return "Lichess" if urlsplit(url).netloc == urlsplit(LICHESS).netloc else "Chess.com"
+
+
+def get(url: str, at_once: bool = False) -> dict:
+    """The JSON at this address. With `at_once` somebody is waiting for it, so a 429 is told and not sat out."""
+    return json.loads(_read(url, "application/json", at_once))
+
+
+def get_lines(url: str, at_once: bool = False) -> list[dict]:
+    """The same for an address that answers with one JSON object a line."""
+    return [json.loads(line) for line in _read(url, "application/x-ndjson", at_once).splitlines() if line.strip()]
+
+
+def _read(url: str, accept: str, at_once: bool) -> bytes:
+    site = name_of(url)
+    pauses: Sequence[float] = () if at_once else PAUSES
+    with _turn(site, AT_ONCE if at_once else WAIT_FOR_TURN):
+        for pause in (*pauses, None):
+            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+            try:
+                with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
+                    return answer.read()
+            except urllib.error.HTTPError as err:
+                if err.code in (404, 410):
+                    raise NotThereError(f"{site} has nothing by that name.") from err
+                if err.code != 429:
+                    raise SiteError(f"{site} could not answer just now. Try again in a minute.") from err
+                if pause is None:
+                    raise _slow_down(site) from err
+                time.sleep(pause)
+            except OSError as err:  # no network, no answer in time
+                raise SiteError(f"{site} could not be reached. Try again in a minute.") from err
+    raise AssertionError("the last round answers or raises")
+
+
+@contextlib.contextmanager
+def _turn(site: str, wait_seconds: float) -> Iterator[None]:
+    try:
+        with lock.request_to(site, wait_seconds):
+            yield
+    except lock.BusyError as err:
+        raise _slow_down(site) from err
+
+
+def _slow_down(site: str) -> SlowDownError:
+    return SlowDownError(f"{site} is getting too many requests from here. Try again in a minute or two.")

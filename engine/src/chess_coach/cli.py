@@ -5,7 +5,7 @@ import functools
 import os
 import sys
 
-from chess_coach import fullspeed
+from chess_coach import config, fullspeed
 
 
 def _locked(step):
@@ -250,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--since", help="compare games from this day on, YYYY-MM-DD (default: since coaching began, or the last 20)"
     )
-    p.add_argument("--time-class", default="rapid")
+    p.add_argument("--time-class", help="default: the kind the player's numbers are about")
     p.set_defaults(func=_kpis)
 
     p = sub.add_parser("events", help="find error events in the analysed games and compute their features")
@@ -341,6 +341,10 @@ def main(argv: list[str] | None = None) -> None:
     from chess_coach import cache
 
     cache.use()
+    if os.environ.get(config.WANTED_VARIABLE):
+        from chess_coach import players
+
+        config.play_all_along(players.wanted())
     args.func(args)
 
 

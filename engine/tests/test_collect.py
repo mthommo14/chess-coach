@@ -24,7 +24,7 @@ def chess_com(data_dir, monkeypatch):
     """A stand-in for Chess.com, where every player has one game a month. Returns the months that were asked for."""
     asked = []
 
-    def get(url: str) -> dict:
+    def get(url: str, at_once: bool = False) -> dict:
         path = url.removeprefix(f"{endpoints.BASE}/player/")
         user, _, rest = path.partition("/")
         if rest == "games/archives":
@@ -53,7 +53,7 @@ def test_a_new_username_brings_its_own_games_and_none_of_the_old(chess_com, monk
     assert set(other["my_color"]) == {"w"} and set(other["outcome"]) == {"W"}
     chess_com.clear()
     assert play_as(monkeypatch, "example_player").equals(first)
-    assert chess_com == ["example_player 2026/11", "example_player 2026/12"]  # the rest was still there
+    assert chess_com == ["example_player 2026/12", "example_player 2026/11"]  # the rest was still there
 
 
 def test_the_folder_people_have_today_is_still_the_one(chess_com, data_dir, monkeypatch):
@@ -63,7 +63,7 @@ def test_the_folder_people_have_today_is_still_the_one(chess_com, data_dir, monk
     (data_dir / "old").rename(data_dir / "raw")  # one player's files, straight in `raw`
     chess_com.clear()
     assert play_as(monkeypatch, "example_player").height == 4
-    assert chess_com == ["example_player 2026/11", "example_player 2026/12"]
+    assert chess_com == ["example_player 2026/12", "example_player 2026/11"]
     assert config.raw_dir() == data_dir / "raw" and [p.name for p in config.raw_dir().iterdir() if p.is_dir()] == [
         "games"
     ]

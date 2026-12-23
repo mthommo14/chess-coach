@@ -3,12 +3,18 @@
 import re
 from functools import lru_cache
 
-from chess_coach import classify, commentary, db, jobs, queries
-from chess_coach.config import coach_db, raw_dir
+from chess_coach import brilliant_games, classify, commentary, config, db, jobs, queries
+from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
+LICHESS_GAME = re.compile(
+    r"lichess\.org/(?:game/export/|embed/(?:game/)?)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:$|[/?#])", re.I
+)
+_LICHESS_PAGES = {"analysis", "training", "practice", "streamer", "insights", "features"}  # as long as a game's id
+_ID = re.compile(r"\d+|pgn[0-9a-f]{12}")
 OUTCOMES = {"W": "won", "L": "lost", "D": "drew"}
+_REPORTS = f"FROM game_reports r JOIN games g USING (game_id) WHERE g.rules <> '{STUDY}'"  # of the player's own games
 
 
 class UnknownGameError(ValueError):
@@ -16,16 +22,23 @@ class UnknownGameError(ValueError):
 
 
 def game_id_from(text: str) -> str:
-    """The game id from a Chess.com address, or from the id itself."""
+    """The game id from an address on Chess.com or Lichess, or from the id itself."""
     text = text.strip()
-    if text.isdigit():
+    if _ID.fullmatch(text) or (config.site() == config.LICHESS and re.fullmatch(r"[A-Za-z0-9]{8}", text)):
         return text
-    found = GAME_URL.search(text)
-    if not found:
-        raise UnknownGameError(
-            "That is not the address of a Chess.com game, such as https://www.chess.com/game/live/123."
-        )
-    return found.group(1)
+    if found := GAME_URL.search(text):
+        return found.group(1)
+    if game_id := on_lichess(text):
+        return game_id
+    raise UnknownGameError(
+        "That is not the address of a game, such as https://www.chess.com/game/live/123 or https://lichess.org/abcd1234."
+    )
+
+
+def on_lichess(address: str) -> str | None:
+    """The id of the game at this address on Lichess, also when it is one player's own link to it."""
+    found = LICHESS_GAME.search(address)
+    return found.group(1) if found and found.group(1).lower() not in _LICHESS_PAGES else None
 
 
 def games_against(opponent: str) -> list[str]:
@@ -45,14 +58,15 @@ def _summary(r: dict) -> dict:
         "opening": queries.readable_opening(r["opening"]), "analysed": r["story"] is not None,
         "story": r["story"], "verdict": r["verdict"],
         "accuracy": r["accuracy"], "opponent_accuracy": r["opp_accuracy"], "mistakes": r["mistakes"],
-        "blunders": r["blunders"], "patterns": r["patterns"] or [],
+        "blunders": r["blunders"], "patterns": r["patterns"] or [], "yours": r["rules"] != STUDY,
     }  # fmt: skip
 
 
 _LIST_SQL = """
     SELECT g.* EXCLUDE (pgn), r.* EXCLUDE (game_id, end_time, time_class)
-    FROM games g LEFT JOIN game_reports r USING (game_id) WHERE g.rules = 'chess'
+    FROM games g LEFT JOIN game_reports r USING (game_id) WHERE
 """
+_THEIRS = f"{_LIST_SQL} g.rules = 'chess'"
 
 
 def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, analysed: bool | None = None,
@@ -68,19 +82,22 @@ def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, 
         where += " AND g.outcome = ?"
         params.append({v: k for k, v in OUTCOMES.items()}[outcome])
     with db.connect() as con:
-        total = con.execute(f"SELECT count(*) FROM ({_LIST_SQL}{where})", params).fetchone()[0]
-        page = f"{_LIST_SQL}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
+        total = con.execute(f"SELECT count(*) FROM ({_THEIRS}{where})", params).fetchone()[0]
+        page = f"{_THEIRS}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
         rows = queries.fetch_dicts(con.execute(page, [*params, limit, offset]))
     return [_summary(r) for r in rows], total
 
 
 def find_game(game_id: str) -> dict:
+    """One of the player's games, or a game of others that they pasted for a review."""
     with db.connect() as con:
-        found = queries.fetch_dicts(con.execute(f"{_LIST_SQL} AND g.game_id = ?", [game_id]))
+        found = queries.fetch_dicts(
+            con.execute(f"{_LIST_SQL} g.rules IN ('chess', '{STUDY}') AND g.game_id = ?", [game_id])
+        )
     if not found:
         raise UnknownGameError(
-            f"Game {game_id} is not one of the player's games. Only the player's own standard games on "
-            "Chess.com can be reviewed; unless they say they have just played it, tell them so and look no further."
+            f"Game {game_id} is not one of the player's games. Only the player's own standard games and the ones they "
+            "pasted can be reviewed; unless they say they have just played it, tell them so and look no further."
         )
     return found[0]
 
@@ -149,7 +166,8 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
         labels = {
             r["ply"]: r for r in queries.fetch_dicts(con.execute("SELECT * FROM mistakes WHERE game_id = ?", [game_id]))
         }
-    return build(game, moves, labels, game)
+    brilliants = brilliant_games.in_game(game_id)
+    return build(game, [m | brilliants.get(m["ply"], {}) for m in moves], labels, game)
 
 
 def quick_review(game: dict, moves: list[dict]) -> dict:
@@ -164,8 +182,9 @@ def quick_review(game: dict, moves: list[dict]) -> dict:
     return build(game, moves, labels, classify.game_report(game, moves, list(labels.values())))
 
 
-def mistakes(days: int | None = None, time_class: str = "rapid") -> dict:
+def mistakes(days: int | None = None, time_class: str | None = None) -> dict:
     """The recurring mistake patterns over the analysed games, newest `days` only when given."""
+    time_class = time_class or config.time_class()
     recent = f" AND g.end_time >= now() - INTERVAL {int(days)} DAY" if days else ""
     with db.connect() as con:
         rows = queries.fetch_dicts(
@@ -184,8 +203,9 @@ def mistakes(days: int | None = None, time_class: str = "rapid") -> dict:
     }  # fmt: skip
 
 
-def thrown_away(limit: int = 3, time_class: str = "rapid") -> list[dict]:
+def thrown_away(limit: int = 3, time_class: str | None = None) -> list[dict]:
     """Games the player was winning and did not win, the biggest drop first, each with the move that did it."""
+    time_class = time_class or config.time_class()
     with db.connect() as con:
         rows = queries.fetch_dicts(con.execute(
             "SELECT m.game_id, m.ply, m.move_no, m.san, m.fen_before, m.uci, m.best_san, m.mover_win_before, "
@@ -211,7 +231,7 @@ def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2)
                 "JOIN games g ON g.game_id = e.game_id "
                 f"WHERE {fits} ORDER BY e.loss DESC, e.event_id", {"names": named or list(patterns)},
             ))  # fmt: skip
-            analysed = con.execute("SELECT count(*) FROM game_reports").fetchone()[0]
+            analysed = con.execute(f"SELECT count(*) {_REPORTS}").fetchone()[0]
     except db.DatabaseMissingError:
         return {"count": 0}
     return {
@@ -228,18 +248,17 @@ def freshness() -> dict:
     """How current the data is, so the coach knows when to fetch games before talking about "the last game"."""
     with db.connect() as con:
         newest, analysed = con.execute(
-            "SELECT (SELECT max(end_time) FROM games), (SELECT max(end_time) FROM game_reports)"
+            f"SELECT (SELECT max(end_time) FROM games WHERE rules <> '{STUDY}'), (SELECT max(r.end_time) {_REPORTS})"
         ).fetchone()
         waiting = con.execute(
-            "SELECT count(*) FROM games g WHERE g.rules = 'chess' AND g.time_class = 'rapid' "
+            "SELECT count(*) FROM games g WHERE g.rules = 'chess' AND g.time_class = $kind "
             "AND g.game_id NOT IN (SELECT game_id FROM game_reports) AND (g.end_time > coalesce("
-            "(SELECT max(r.end_time) FROM game_reports r JOIN games a USING (game_id) WHERE a.time_class = 'rapid'), "
-            f"TIMESTAMPTZ '1970-01-01') OR g.end_time >= now() - INTERVAL {jobs.REFRESH_DAYS} DAY)"
+            "(SELECT max(r.end_time) FROM game_reports r JOIN games a USING (game_id) WHERE a.time_class = $kind), "
+            f"TIMESTAMPTZ '1970-01-01') OR g.end_time >= now() - INTERVAL {jobs.REFRESH_DAYS} DAY)",
+            {"kind": config.time_class()},
         ).fetchone()[0]
-    stats = raw_dir() / "stats.json"
-    fetched = queries.iso_from_seconds(stats.stat().st_mtime) if stats.exists() else None
     return {
         "newest_game": queries.iso(newest), "newest_analysed_game": queries.iso(analysed),
-        "rapid_games_waiting": waiting, "fetched_at": fetched,
+        "rapid_games_waiting": waiting, "fetched_at": queries.fetched_at(),
         "running_jobs": [{k: j[k] for k in ("id", "step", "done", "total")} for j in jobs.active()],
     }  # fmt: skip

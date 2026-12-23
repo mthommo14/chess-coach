@@ -13,7 +13,7 @@ import chess
 
 from chess_coach import db, tagger
 from chess_coach.analyse import write_parquet
-from chess_coach.config import games_parquet, moves_parquet, parquet_dir
+from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import MATE_CP
 
@@ -331,7 +331,7 @@ def compute(moves: pl.DataFrame, games: pl.DataFrame) -> pl.DataFrame:
 
 
 def run() -> pl.DataFrame:
-    games = pl.read_parquet(games_parquet())
+    games = pl.read_parquet(games_parquet()).filter(pl.col("rules") != STUDY)
     moves = pl.read_parquet(moves_parquet())
     events = compute(moves, games)
     parquet_dir().mkdir(parents=True, exist_ok=True)

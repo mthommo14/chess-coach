@@ -1,0 +1,310 @@
+"""Players who are added in the app: with an account or without, changed, removed and brought back."""
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+from fastapi.testclient import TestClient
+
+from chess_coach import analyse, api, config, db, jobs, newcomer, players, state, stockfish
+from tests.sites_fake import chess_com_game, lichess_game
+
+NOW = 1_797_000_000
+HOUR = 3600
+MOVES = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7"
+# Everything a player's screens ask for. None of it may fail for somebody who has nothing yet.
+SCREENS = [
+    "/api/player", "/api/profile", "/api/puzzle-sets", "/api/lessons", "/api/games", "/api/progress", "/api/jobs",
+    "/api/strength", "/api/training-options",
+]  # fmt: skip
+
+
+@pytest.fixture
+def no_process(monkeypatch):
+    spawned = []
+    monkeypatch.setattr(jobs, "_spawn", lambda job_id: spawned.append((config.player().id, job_id)))
+    return spawned
+
+
+@pytest.fixture
+def client(sites, no_process):
+    db.build()
+    with TestClient(api.create_app()) as c:
+        yield c
+
+
+@pytest.fixture
+def nobody(monkeypatch, tmp_path):
+    """A new installation: no settings file and nothing in the environment."""
+    monkeypatch.delenv("CHESS_COACH_USERNAME")
+    monkeypatch.setattr(config, "player_file", lambda: tmp_path / "no-player.json")
+
+
+def as_(player: dict) -> dict:
+    return {players.HEADER: player["id"]}
+
+
+def add(client, **body) -> dict:
+    reply = client.post("/api/players", json=body)
+    assert reply.status_code == 200, reply.text
+    return reply.json()
+
+
+def refused(reply, status: int, code: str) -> str:
+    assert (reply.status_code, reply.json()["error"]["code"]) == (status, code), reply.text
+    return reply.json()["error"]["message"]
+
+
+# ---------- a first visit ----------
+
+
+def test_a_first_visit_and_somebody_without_an_account(nobody, client):
+    assert client.get("/api/health").json()["players"] == []
+    assert "Nobody is set up here yet" in refused(client.get("/api/games"), 404, "not_found")
+
+    sam = add(client, name="  Sam ", level="new", time_zone="Europe/London")
+    assert (sam["name"], sam["site"], sam["username"], sam["added_here"]) == ("Sam", None, "", True)
+    assert sam["level"] == {"name": "new", "source": "said", "rating": 400, "by_rating": None}
+    assert (sam["games"], sam["rating"], sam["fetched_at"], sam["job"]) == (0, None, None, None)
+    listed = client.get("/api/health").json()["players"]
+    assert [(p["id"], p["time_zone"]) for p in listed] == [(sam["id"], "Europe/London")]
+    for path in SCREENS:
+        reply = client.get(path, headers=as_(sam))
+        assert reply.status_code == 200, (path, reply.text)
+    assert client.get("/api/profile", headers=as_(sam)).json()["suggestions"][0] == "Show me how the pieces move"
+    refused(client.get("/api/games"), 404, "not_found")  # the usual player is still nobody
+    message = refused(client.post("/api/jobs", headers=as_(sam), json={"kind": "refresh"}), 400, "bad_request")
+    assert "no account to fetch games from" in message
+
+
+@pytest.mark.parametrize("body", [
+    {}, {"name": "Sam"}, {"level": "new"}, {"name": " ", "level": "new"}, {"name": "x" * 41, "level": "new"},
+    {"name": "Sam", "level": "god"}, {"name": "Sam", "level": "new", "time_zone": "Mars/Olympus"},
+    {"site": "chess.com"}, {"username": "example_friend"}, {"site": "fide", "username": "example_friend"},
+])  # fmt: skip
+def test_half_a_player_is_not_added(client, body):
+    refused(client.post("/api/players", json=body), 400, "bad_request")
+    assert len(client.get("/api/health").json()["players"]) == 1
+    assert not list(config.shared_dir().glob("players/*/player.json"))
+
+
+# ---------- accounts ----------
+
+
+def test_looking_up_and_adding_an_account(client, sites, no_process):
+    sites.chess_com["example_friend"] = [chess_com_game(1, "Example_Friend", "opp", NOW)]
+    asked = {"site": "chess.com", "username": "@Example_Friend"}
+    found = client.post("/api/players/look-up", json=asked).json()
+    assert (found["username"], found["level"], found["player_id"]) == ("example_friend", "club", None)
+    assert not list(config.shared_dir().glob("players/*"))  # looking keeps nothing
+
+    friend = add(client, **asked)
+    assert friend["job"]["kind"] == "first" and friend["job"]["ready"] is None
+    assert no_process == [(friend["id"], friend["job"]["id"])]
+    assert client.post("/api/players/look-up", json=asked).json()["player_id"] == friend["id"]
+    assert "here already" in refused(client.post("/api/players", json=asked), 409, "conflict")
+
+
+def test_the_usual_players_account_cannot_be_added_again(client, sites):
+    sites.chess_com["example_player"] = []
+    refused(client.post("/api/players", json={"site": "chess.com", "username": "example_player"}), 409, "conflict")
+
+
+def test_what_a_site_answers_is_told_in_its_own_words(client, sites):
+    asked = {"site": "chess.com", "username": "example_friend"}
+    assert "no player called" in refused(client.post("/api/players/look-up", json=asked), 404, "not_found")
+    sites.refuse = [429]
+    assert "too many requests" in refused(client.post("/api/players", json=asked), 429, "too_many")
+    sites.refuse = [500]
+    refused(client.post("/api/players", json=asked), 503, "unavailable")
+    assert len(client.get("/api/health").json()["players"]) == 1
+
+
+def test_somebody_gets_an_account_later_and_keeps_their_work(client, sites, no_process):
+    sam = add(client, name="Sam", level="beginner")
+    with config.playing_as(players.find(sam["id"])):
+        state.add_memory("goal", "castle early")
+    sites.lichess["example_friend"] = []
+    account = {"site": "lichess", "username": "example_friend"}
+    now = client.patch("/api/player", headers=as_(sam), json=account).json()
+    assert (now["id"], now["site"], now["saved"]["notes"], now["job"]["kind"]) == (sam["id"], "lichess", 1, "first")
+    assert now["level"]["source"] == "said"
+    refused(client.patch("/api/player", headers=as_(sam), json=account), 409, "conflict")
+
+
+# ---------- changing ----------
+
+
+def test_changing_the_usual_player_leaves_their_file_alone(client, monkeypatch, tmp_path):
+    before = client.get("/api/player").json()
+    assert before["id"] == "main" and before["name"] == "Alex" and not before["added_here"]
+    changed = client.patch("/api/player", json={"name": "Lee", "level": "strong", "time_class": "blitz"}).json()
+    assert (changed["name"], changed["time_class"]) == ("Lee", "blitz")
+    assert changed["level"]["name"] == "strong" and changed["level"]["source"] == "said"
+    assert client.get("/api/games").json()["player"] == "Lee"
+    back = client.patch("/api/player", json={"level": None, "name": None}).json()
+    assert back["name"] is None and back["level"]["source"] == "unknown"
+    refused(client.patch("/api/player", json={}), 400, "bad_request")
+    refused(client.patch("/api/player", json={"time_zone": "Mars/Olympus"}), 400, "bad_request")
+    refused(client.patch("/api/player", json={"site": "lichess", "username": "x1"}), 404, "not_found")
+    refused(client.delete("/api/player"), 409, "conflict")
+
+
+# ---------- removing ----------
+
+
+def test_removing_keeps_everything_and_can_be_undone(client):
+    sam = add(client, name="Sam", level="new")
+    with config.playing_as(players.find(sam["id"])):
+        state.create_set("Forks", "why", [{"id": "mine:1", "fen": "x"}])
+        folder = config.data_dir()
+    assert client.get("/api/player", headers=as_(sam)).json()["saved"]["puzzle_sets"] == 1
+    gone = client.delete("/api/player", headers=as_(sam)).json()
+    assert gone == {"id": sam["id"], "backup": str(folder)}
+    assert (folder / "state.sqlite").exists()
+    assert [p["id"] for p in client.get("/api/health").json()["players"]] == ["main"]
+    refused(client.get("/api/puzzle-sets", headers=as_(sam)), 404, "not_found")
+    back = client.post("/api/players/restore", json={"id": sam["id"]}).json()
+    assert back["name"] == "Sam" and back["saved"]["puzzle_sets"] == 1
+    for unknown in (sam["id"], "p0000000000", "../../x", "main"):
+        refused(client.post("/api/players/restore", json={"id": unknown}), 404, "not_found")
+
+
+def test_a_removed_player_whose_account_came_back_in_between(client, sites):
+    sites.chess_com["example_friend"] = []
+    account = {"site": "chess.com", "username": "example_friend"}
+    first = add(client, **account)
+    client.delete("/api/player", headers=as_(first))
+    second = add(client, **account)
+    assert second["id"] != first["id"]
+    refused(client.post("/api/players/restore", json={"id": first["id"]}), 409, "conflict")
+
+
+def test_removing_stops_the_jobs_process(data_dir):
+    job, _ = state.add_job("refresh", {})
+    code = "import time; time.sleep(120)"
+    how = {"start_new_session": True} if os.name != "nt" else {}
+    running = subprocess.Popen([sys.executable, "-c", code, job["id"]], **how)
+    state.update_job(job["id"], status="running", pid=running.pid)
+    try:
+        jobs.stop_all()
+        assert running.wait(20) != 0
+        assert state.get_job(job["id"])["error"] == "It was stopped."
+    finally:
+        running.kill()
+
+
+def test_a_process_that_only_has_the_jobs_number_is_left_alone(data_dir):
+    job, _ = state.add_job("refresh", {})
+    running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], start_new_session=True)
+    state.update_job(job["id"], status="running", pid=running.pid)
+    try:
+        jobs.stop_all()
+        assert running.poll() is None
+    finally:
+        running.kill()
+
+
+def test_a_file_that_cannot_be_read_does_not_shut_the_others_out(client):
+    sam = add(client, name="Sam", level="new")
+    broken = config.shared_dir() / "players" / "p1" / "player.json"
+    broken.parent.mkdir()
+    broken.write_text("{")
+    assert [p["id"] for p in client.get("/api/health").json()["players"]] == ["main", sam["id"]]
+
+
+# ---------- the first job ----------
+
+
+@pytest.fixture
+def quick_engine(monkeypatch):
+    """No Stockfish: every fourth position is bad for White, so there are mistakes of theirs to name."""
+    monkeypatch.setattr(stockfish.Engine, "analyse", None)
+
+    def evaluate(_engine, board, _depth, _game_id):
+        return (-250 if board.ply() % 4 == 1 else 30), None, list(board.legal_moves)[:1]
+
+    monkeypatch.setattr(analyse, "evaluate", evaluate)
+
+
+@pytest.fixture
+def no_puzzles(monkeypatch):
+    from chess_coach import openings, puzzles
+
+    monkeypatch.setattr(openings, "download", lambda force=False: (_ for _ in ()).throw(OSError("no network")))
+    monkeypatch.setattr(puzzles, "run", lambda workers, on_progress: None)
+
+
+def run_first(player: dict) -> tuple[dict, list[int]]:
+    """The body of the job, and what `ready` was told on the way."""
+    ready, update = [], state.update_job
+
+    def watch(job_id, result=None, **fields):
+        if result:
+            ready.append(result.get("ready"))
+        update(job_id, result, **fields)
+
+    with config.playing_as(players.find(player["id"])), pytest.MonkeyPatch.context() as patch:
+        patch.setattr(state, "update_job", watch)
+        config.play_all_along(config.player())
+        try:
+            jobs.run(player["job"]["id"])
+        finally:
+            config.play_all_along(None)
+    return player, ready
+
+
+def test_the_first_games_are_there_after_the_first_part(client, sites, quick_engine, no_puzzles, monkeypatch):
+    monkeypatch.setattr(newcomer, "PARTS", (2, 3))
+    sites.chess_com["example_friend"] = [
+        chess_com_game(100 + i, "Example_Friend", "opp", NOW - i * HOUR, "blitz" if i % 3 else "rapid", MOVES, "180")
+        for i in range(12)
+    ]
+    friend = add(client, site="chess.com", username="example_friend")
+    _, ready = run_first(friend)
+    assert ready == [2, 5, 5]
+    now = client.get("/api/player", headers=as_(friend)).json()
+    assert (now["time_class"], now["games"], now["analysed_games"], now["job"]) == ("blitz", 12, 5, None)
+    shown = client.get("/api/games", headers=as_(friend)).json()
+    assert shown["total"] == 8 and [g["analysed"] for g in shown["games"]] == [True] * 5 + [False] * 3
+    progress = client.get("/api/progress", headers=as_(friend)).json()
+    assert progress["analysed_games"] == 5 and progress["mistakes"]
+    done = client.get(f"/api/jobs/{friend['job']['id']}", headers=as_(friend)).json()
+    assert (done["status"], done["ready"]) == ("done", 5)
+    assert client.get("/api/games").json()["total"] == 0  # none of it at the usual player's
+
+
+def test_an_account_without_games_is_told_so(client, sites, no_puzzles):
+    sites.lichess["example_friend"] = []
+    friend = add(client, site="lichess", username="example_friend")
+    run_first(friend)
+    done = client.get(f"/api/jobs/{friend['job']['id']}", headers=as_(friend)).json()
+    assert done["status"] == "done" and "no games on this account yet" in done["step"]
+
+
+def test_a_first_job_that_cannot_reach_the_site_says_which(client, sites, monkeypatch):
+    sites.lichess["example_friend"] = [lichess_game("aaaaaaaa", "Example_Friend", "Opp", NOW)]
+    friend = add(client, site="lichess", username="example_friend")
+    sites.refuse = [500]
+    with pytest.raises(Exception, match="Lichess"):
+        run_first(friend)
+    done = client.get(f"/api/jobs/{friend['job']['id']}", headers=as_(friend)).json()
+    assert done["status"] == "failed" and "Lichess could not answer" in done["error"]
+
+
+# ---------- the hosted copy ----------
+
+
+def test_added_players_stay_on_this_computer(client, monkeypatch):
+    from chess_coach import published
+
+    add(client, name="Sam", level="new")
+    assert published._those_published() == [None]
+    assert "Sam" not in json.dumps(published._coaching_settings())
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    assert players.added() == []
+    for call in (lambda: players.only_on_this_computer("Adding a player"), lambda: players.change(name="Lee")):
+        with config.playing_as(None), pytest.raises(players.NotHereError):
+            call()

@@ -179,7 +179,7 @@ def test_checking_puzzles_counts_as_it_goes(data_dir, monkeypatch):
 
     for module in ("openings", "events", "classify", "cluster"):
         monkeypatch.setattr(f"chess_coach.{module}.{'refresh' if module == 'openings' else 'run'}", lambda: None)
-    monkeypatch.setattr(puzzles, "run", lambda on_progress: on_progress(3, 9))
+    monkeypatch.setattr(puzzles, "run", lambda workers, on_progress: on_progress(3, 9))
     job, _ = state.add_job("refresh", {"days": 7})
     jobs._after_analysis(job["id"])
     now = state.get_job(job["id"])

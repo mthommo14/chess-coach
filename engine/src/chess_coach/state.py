@@ -311,7 +311,7 @@ def reserve_spend(usd: float, limit: float) -> int | None:
     from chess_coach import players
 
     who = player()
-    part = limit * ONE_PLAYERS_PART if players.more() else limit
+    part = limit * ONE_PLAYERS_PART if len(players.everyone()) > 1 else limit
     with common() as con:
         con.begin_exclusive()
         if _spent(con) + usd > limit or _spent_by(con, who) + usd > part:
@@ -620,14 +620,60 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
     return cur.rowcount == 1
 
 
+# ---------- lessons on the board ----------
+
+
+def _walk(row: sqlite3.Row) -> dict:
+    walk = dict(row)
+    return walk | {"plan": json.loads(walk.pop("plan_json")), "place": json.loads(walk.pop("place_json"))}
+
+
+def add_walk(session_id: str | None, plan: dict, place: dict) -> str:
+    ts, walk_id = now_iso(), new_id("walk")
+    with connect() as con:
+        con.execute(
+            "INSERT INTO walks (id, session_id, plan_json, place_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (walk_id, session_id, json.dumps(plan), json.dumps(place), ts, ts),
+        )
+    return walk_id
+
+
+def get_walk(walk_id: str) -> dict | None:
+    with connect() as con:
+        row = con.execute("SELECT * FROM walks WHERE id = ?", (walk_id,)).fetchone()
+    return _walk(row) if row else None
+
+
+def list_walks(limit: int) -> list[dict]:
+    """The last one used first."""
+    with connect() as con:
+        rows = con.execute("SELECT * FROM walks ORDER BY updated_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+    return [_walk(row) for row in rows]
+
+
+def save_walk_plan(walk_id: str, plan: dict) -> None:
+    """The parts worked out later. Its own column, because the player may take a step at the same moment."""
+    with connect() as con:
+        con.execute("UPDATE walks SET plan_json = ? WHERE id = ?", (json.dumps(plan), walk_id))
+
+
+def save_walk_place(walk_id: str, place: dict) -> None:
+    with connect() as con:
+        con.execute(
+            "UPDATE walks SET place_json = ?, updated_at = ? WHERE id = ?", (json.dumps(place), now_iso(), walk_id)
+        )
+
+
 # ---------- reset ----------
 
 STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend", "model_spend_by", "board_events", "lessons", "lesson_drills", "coach_memory", "jobs",
-                "simulations", "puzzle_mistakes", "player_settings")  # fmt: skip
+                "simulations", "puzzle_mistakes", "player_settings", "walks")  # fmt: skip
 
 
-NOT_SHOWN = ("chat_messages", "chat_history", "model_spend", "model_spend_by")  # what was said, and what it cost
+# What was said, what it cost, and moves that `coach/walks.py` tells better.
+NOT_SHOWN = ("chat_messages", "chat_history", "model_spend", "model_spend_by", "walks")
 Shown = dict[str, tuple[list[tuple[str, str]], str]]
 _TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
 

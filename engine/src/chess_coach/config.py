@@ -24,6 +24,7 @@ USER_AGENT = "chess-coach (personal use)"
 DEFAULT_TIME_ZONE = ZoneInfo("Australia/Perth")
 CHESS_COM, LICHESS = "chess.com", "lichess"  # where a player's games come from
 TIME_CLASSES = ("rapid", "blitz", "bullet", "daily")
+STUDY = "study"  # the `rules` of a game that others played, pasted for a review: it counts for nothing of the player's
 
 
 class PlayerNotSetError(RuntimeError):
@@ -87,8 +88,10 @@ class Player:
     added_here: bool = False  # in the app, and not in a settings file
 
 
+WANTED_VARIABLE = "CHESS_COACH_PLAYER"  # the id of whom a command is about (`players.wanted`)
 _UNDECIDED = object()
 _playing: ContextVar[Player | object | None] = ContextVar("playing", default=_UNDECIDED)
+_all_along: Player | None = None  # whom this whole process is about, when it is a command or a job for one player
 
 
 def player() -> Player | None:
@@ -100,8 +103,14 @@ def player() -> Player | None:
     if who is _UNDECIDED:
         if hosted():
             raise NobodyChosenError("Nothing said whose data this is about. `players.Choose` does, for each request.")
-        return None
+        return _all_along
     return who
+
+
+def play_all_along(who: Player | None) -> None:
+    """Have everything in this process be about this player, in every thread, unless `playing_as` says otherwise."""
+    global _all_along
+    _all_along = who
 
 
 @contextlib.contextmanager

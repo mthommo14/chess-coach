@@ -1,31 +1,51 @@
-"""One pipeline at a time: a lock every step that writes the parquet files or coach.duckdb holds while it runs.
+"""Locks that hold between processes: one pipeline at a time for each player, and one request at a time to each site.
 
-The lock is an exclusive transaction on a small SQLite file, because SQLite's file locks work the same on Windows,
+A lock is an exclusive transaction on a small SQLite file, because SQLite's file locks work the same on Windows,
 Linux and macOS and the operating system drops them when a process dies, so a crash never leaves a stale lock.
 """
 
 import contextlib
 import sqlite3
 from collections.abc import Iterator
+from pathlib import Path
 
-from chess_coach.config import data_dir
+from chess_coach.config import data_dir, shared_dir
 
 
-class PipelineBusyError(RuntimeError):
+class BusyError(RuntimeError):
+    """Another process holds the lock."""
+
+
+class PipelineBusyError(BusyError):
     """Another process is refreshing the data."""
 
 
 @contextlib.contextmanager
 def pipeline(wait_seconds: float = 0.0) -> Iterator[None]:
-    """Hold the pipeline lock, or raise PipelineBusyError when it is still taken after `wait_seconds`."""
-    path = data_dir() / "pipeline.lock"
+    """Held by every step that writes the player's parquet files or coach.duckdb while it runs. Raises
+    PipelineBusyError when it is still taken after `wait_seconds`."""
+    with _held(data_dir() / "pipeline.lock", wait_seconds, PipelineBusyError("The data is already being refreshed by "
+                                                                             "another process.")):  # fmt: skip
+        yield
+
+
+@contextlib.contextmanager
+def request_to(site: str, wait_seconds: float) -> Iterator[None]:
+    """Held while something is asked of this site, whoever the player is."""
+    path = shared_dir() / "requests" / f"{site.lower()}.lock"
+    with _held(path, wait_seconds, BusyError(f"Another request to {site} is under way.")):
+        yield
+
+
+@contextlib.contextmanager
+def _held(path: Path, wait_seconds: float, busy: BusyError) -> Iterator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path, timeout=wait_seconds, isolation_level=None)
     try:
         try:
             con.execute("BEGIN EXCLUSIVE")
         except sqlite3.OperationalError as err:
-            raise PipelineBusyError("The data is already being refreshed by another process.") from err
+            raise busy from err
         yield
     finally:
         con.close()

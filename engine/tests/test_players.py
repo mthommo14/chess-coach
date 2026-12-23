@@ -218,23 +218,36 @@ def test_an_unknown_player_is_refused_and_no_choice_is_the_usual_one(both):
         assert reply.status_code == 404 and reply.json()["error"]["message"] == "There is no such player here."
     assert both.get("/api/games", headers={players.HEADER: "main"}).text == both.get("/api/games").text
     health = both.get("/api/health", headers={players.HEADER: "nobody"}).json()
+    same = {"site": "chess.com", "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": False}
     assert health["players"] == [
-        {"id": "main", "username": "example_player", "name": "Alex", "time_zone": "Australia/Perth"},
-        {"id": "friend", "username": "example_friend", "name": "Sam", "time_zone": "Australia/Perth"},
+        {"id": "main", "username": "example_player", "name": "Alex"} | same,
+        {"id": "friend", "username": "example_friend", "name": "Sam"} | same,
     ]
 
 
 def test_a_job_is_told_whose_games_it_is_about(friend, monkeypatch):
     seen = []
     monkeypatch.setenv("CHESS_COACH_COACHING_START", "2026-11-01")  # the usual player's, and not for the other
+    usual, theirs = config.data_dir(), friend.data
     monkeypatch.setattr(jobs.subprocess, "Popen", lambda *a, env, **k: seen.append(env) or type("P", (), {"pid": 1}))
     jobs._spawn(state.add_job("refresh", {})[0]["id"])
     with config.playing_as(friend):
         jobs._spawn(state.add_job("refresh", {})[0]["id"])
         assert (config.data_dir() / "job_logs").exists()
-    assert seen[1]["CHESS_COACH_COACHING_START"] == "" and seen[1]["CHESS_COACH_TIME_ZONE"] == "Australia/Perth"
-    named = [(e["CHESS_COACH_USERNAME"], e["CHESS_COACH_DATA_DIR"]) for e in seen]
-    assert named == [("example_player", str(config.data_dir())), ("example_friend", str(friend.data))]
+
+    def in_the_job(env: dict) -> list:
+        """What the job's process knows, also in a thread that Stockfish reports its progress from."""
+        monkeypatch.setenv("CHESS_COACH_PLAYER", env["CHESS_COACH_PLAYER"])
+        config.play_all_along(players.wanted())
+        with ThreadPoolExecutor(1) as pool:
+            return pool.submit(lambda: [config.username(), config.data_dir(), config.coaching().start]).result()
+
+    try:
+        assert in_the_job(seen[0])[:2] == ["example_player", usual]
+        assert in_the_job(seen[1]) == ["example_friend", theirs, None]
+        assert config.shared_dir() == usual  # the opening book and the library are not fetched again for them
+    finally:
+        config.play_all_along(None)
 
 
 @pytest.mark.parametrize("text", [

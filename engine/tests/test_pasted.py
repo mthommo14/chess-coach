@@ -1,0 +1,234 @@
+"""Games that are pasted: read from text or an address, refused in words that help, and kept for a review."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from chess_coach import analyse, api, classify, config, db, events, jobs, pasted, players, review
+from chess_coach.lazy import pl
+from tests.sites_fake import chess_com_game, lichess_game, pgn
+
+NOW = 1_797_000_000
+DAY = 86_400
+OPERA = """[Event "Paris"]
+[Site "Paris FRA"]
+[Date "1858.??.??"]
+[White "Morphy"]
+[Black "Duke Karl / Count Isouard"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 {This is a weak move.} 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6
+9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 (13. Bxf6 Qxf6) 13... Rxd7 14. Rd1 Qe6
+15. Bxd7+ Nxd7 16. Qb8+ $3 Nxb8 17. Rd8# 1-0
+"""
+CLUB = pgn("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6", "Alex", "Sam", "0-1", Date="2026.12.20", TimeControl="900+10",
+           WhiteElo="1100", Termination="Sam won by resignation")  # fmt: skip
+
+
+@pytest.fixture
+def client(sites, monkeypatch):
+    monkeypatch.setattr(jobs, "_spawn", lambda job_id: None)
+    db.build()
+    with TestClient(api.create_app()) as c:
+        yield c
+
+
+def read(client, text: str, **more) -> dict:
+    reply = client.post("/api/games/read", json={"text": text} | more)
+    assert reply.status_code == 200, reply.text
+    return reply.json()
+
+
+def refused(reply, status: int = 400) -> str:
+    assert reply.status_code == status, reply.text
+    return reply.json()["error"]["message"]
+
+
+# ---------- reading ----------
+
+
+def test_a_pgn_is_read_and_nothing_is_kept(client):
+    found = read(client, OPERA)
+    assert (found["from"], found["white"], found["result"], found["date"]) == ("pgn", "Morphy", "1-0", "1858.??.??")
+    assert len(found["moves"]) == 33 and found["moves"][-1] == {"uci": "d1d8", "san": "Rd8#"}
+    assert found["fen"].startswith("1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k")
+    assert (found["id"], found["yours"], found["time_control"], found["more"]) == (None, None, None, 0)
+    assert "weak move" not in found["pgn"] and "Qxf6" not in found["pgn"]
+    assert not pasted.pasted_file().exists()
+
+
+def test_what_a_pgn_can_look_like(client):
+    assert len(read(client, "1. e4 e5 2. Nf3")["moves"]) == 3  # no headers, no result
+    assert read(client, "1. e4 e5 2. Nf3")["result"] is None
+    assert read(client, "1. f3 e5 2. g4 Qh4#")["result"] == "0-1"  # the board says it
+    assert read(client, f"\ufeff{CLUB}\r\n\r\n{OPERA}\n\n{CLUB}")["more"] == 2
+    ending = '[SetUp "1"]\n[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 Kxe4 *'
+    assert read(client, ending)["start_fen"].startswith("8/8/8/4k3")
+    named = read(client, pgn("1. e4 e5", "Example_Player", "opp", "1-0"))
+    assert named["yours"] == "white" and named["id"] is None
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    ("", "nothing to read yet"),
+    ("hello there my friend", "no chess moves"),
+    ("1. e4 e5 2. Nf6", "Move 2 for White, Nf6, cannot be played there"),
+    ("1. e4 e5 2. Nf3 Nf9 3. d4", "Move 2 for Black"),
+    ('[FEN "nonsense"]\n\n1. e4', "starting position in that PGN cannot be read"),
+    ('[FEN "8/8/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kd1', "not a legal one"),
+    ('[Variant "Atomic"]\n\n1. e4 e5', "variant"),
+    ("https://www.chess.com/news", "not the address of a game"),
+    ("https://lichess.org/training", "not the address of a Lichess game"),
+])  # fmt: skip
+def test_what_cannot_be_read_is_told_in_words(client, sites, text, says):
+    assert says in refused(client.post("/api/games/read", json={"text": text}))
+    assert sites.asked == []
+
+
+def test_too_much_text_is_refused(client):
+    assert client.post("/api/games/read", json={"text": "1. e4 " * 50_000}).status_code == 400
+
+
+# ---------- addresses ----------
+
+
+def test_an_address_on_lichess(client, sites):
+    sites.lichess["example_friend"] = [lichess_game("aBcd1234", "Example_Friend", "Opp", NOW)]
+    for address in ("https://lichess.org/aBcd1234", "lichess.org/aBcd1234/black#3", "https://lichess.org/aBcd1234WxYz"):
+        found = read(client, address)
+        assert (found["from"], found["white"], len(found["moves"])) == ("lichess", "Example_Friend", 2)
+    assert "no game at that address" in refused(
+        client.post("/api/games/read", json={"text": "https://lichess.org/zzzzzzzz"}), 404
+    )
+
+
+def test_an_address_on_chess_com(client, sites):
+    mine = chess_com_game(1234567, "Example_Player", "opp", NOW)
+    sites.chess_com["example_player"] = [mine]
+    sites.chess_com["example_friend"] = [
+        chess_com_game(7654321, "Example_Friend", "opp", NOW),
+        chess_com_game(7000000, "Example_Friend", "opp", NOW - 200 * DAY),
+        *(chess_com_game(7000001 + i, "Example_Friend", "opp", NOW - i * 31 * DAY) for i in range(5)),
+    ]
+    found = read(client, "https://www.chess.com/game/live/1234567")
+    assert (found["id"], found["yours"], found["from"]) == ("1234567", "white", "chess.com")
+
+    theirs = "https://www.chess.com/game/live/7654321"
+    message = refused(client.post("/api/games/read", json={"text": theirs}), 404)
+    assert "press Share" in message and "not among your own newest games" in message
+    assert read(client, theirs, whose="@Example_Friend")["white"] == "Example_Friend"
+    old = {"text": "https://www.chess.com/game/live/7000000", "whose": "example_friend"}
+    assert "last 3 months" in refused(client.post("/api/games/read", json=old), 404)
+    assert "no player called" in refused(client.post("/api/games/read", json=old | {"whose": "example_nobody"}), 404)
+
+
+# ---------- keeping ----------
+
+
+@pytest.fixture
+def quick_engine(monkeypatch):
+    """No Stockfish: every fourth position is bad for White, so there are mistakes of theirs to name."""
+
+    def evaluate(_engine, board, _depth, _game_id):
+        return (-250 if board.ply() % 4 == 1 else 30), None, list(board.legal_moves)[:1]
+
+    monkeypatch.setattr(analyse, "evaluate", evaluate)
+
+
+def analysed(game_id: str) -> None:
+    """What the job `game` does to the data, without the opening book and the puzzles."""
+    analyse.run(game_ids=[game_id], workers=1)
+    events.run()
+    classify.run()
+
+
+def keep(client, text: str, headers: dict | None = None, **body) -> str:
+    reply = client.post("/api/games", json={"pgn": text, "side": "white", "yours": True} | body, headers=headers)
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["job"]["kind"] == "game" and reply.json()["job"]["game_id"] == reply.json()["id"]
+    return reply.json()["id"]
+
+
+def test_a_game_of_the_players_own_counts_like_the_others(client, quick_engine):
+    game_id = keep(client, CLUB)
+    analysed(game_id)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert (found["outcome"], found["how"], found["opponent"], found["rating"]) == ("lost", "resigned", "Sam", 1100)
+    assert (found["url"], found["yours"], found["time_class"]) == (None, True, "rapid")
+    assert found["ended_at"] == "2026-12-20T12:00:00Z" and len(found["moves"]) == 6
+    assert [g["id"] for g in client.get("/api/games").json()["games"]] == [game_id]
+    assert client.get("/api/progress").json()["analysed_games"] == 1
+
+
+def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engine):
+    """An old game too: Windows itself cannot count back to before 1970."""
+    before = {p: client.get(p).text for p in ("/api/games", "/api/progress", "/api/profile", "/api/strength")}
+    game_id = keep(client, OPERA, yours=False)
+    analysed(game_id)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert (found["yours"], found["time_class"], found["outcome"], found["how"]) == (
+        False,
+        "other",
+        "won",
+        "checkmated",
+    )
+    assert found["ended_at"] == "1858-01-01T12:00:00Z" and found["analysed"] and found["moments"]
+    after = {p: client.get(p).text for p in before}
+    assert after == before
+    health = client.get("/api/health").json()["counts"]
+    assert (health["games"], health["analysed_games"], health["error_events"]) == (0, 0, 0)
+    assert review.examples((), ("missed_chance",))["of_analysed_games"] == 0
+    assert client.get("/api/games?time_class=all").json()["total"] == 0
+
+
+def test_the_same_game_from_the_other_side(client, quick_engine):
+    game_id = keep(client, CLUB)
+    analysed(game_id)
+    assert keep(client, CLUB, side="black") == game_id
+    analysed(game_id)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert (found["color"], found["outcome"], found["opponent"]) == ("black", "won", "Alex")
+    assert [m["by"] for m in found["moves"][:2]] == ["opponent", "you"]
+    assert pl.read_parquet(config.moves_parquet()).height == 6
+
+
+def test_a_game_without_an_end_needs_one(client):
+    open_end = "1. e4 e5 2. Nf3"
+    message = refused(client.post("/api/games", json={"pgn": open_end, "side": "white", "yours": True}))
+    assert "does not say how the game ended" in message
+    game_id = keep(client, open_end, result="1/2-1/2")
+    assert keep(client, open_end, result="1/2-1/2") == game_id
+    assert len(pasted.stored()) == 1 and pasted.stored()[0]["white"]["result"] == "agreed"
+
+
+@pytest.mark.parametrize("text", [
+    '[SetUp "1"]\n[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 1/2-1/2', "1. e4 e5 2. Nf6 1-0", "hello",
+])  # fmt: skip
+def test_what_cannot_be_reviewed_is_not_kept(client, text):
+    refused(client.post("/api/games", json={"pgn": text, "side": "white", "yours": True}))
+    assert pasted.stored() == []
+
+
+def test_the_players_own_online_game_is_not_kept_twice(client):
+    own = chess_com_game(1234567, "Example_Player", "opp", NOW)["pgn"]
+    assert keep(client, own) == "1234567"
+    assert pasted.stored() == []
+
+
+def test_a_player_without_an_account_has_the_games_they_paste(client, quick_engine):
+    sam = client.post("/api/players", json={"name": "Sam", "level": "beginner"}).json()
+    as_sam = {players.HEADER: sam["id"]}
+    game_id = keep(client, CLUB, as_sam, side="black")
+    with config.playing_as(players.find(sam["id"])):
+        analysed(game_id)
+    assert [g["id"] for g in client.get("/api/games", headers=as_sam).json()["games"]] == [game_id]
+    assert client.get("/api/games").json()["total"] == 0
+    assert client.get(f"/api/games/{game_id}").status_code == 404
+    assert client.post("/api/jobs", headers=as_sam, json={"kind": "game", "game": game_id}).status_code == 200
+
+
+@pytest.mark.parametrize(("clock", "kind", "times"), [
+    ("600", "rapid", (600, 0)), ("180+2", "blitz", (180, 2)), ("60", "bullet", (60, 0)),
+    ("1/86400", "daily", (None, None)),
+    ("40/7200:3600", "rapid", (None, None)), ("-", "rapid", (None, None)), ("G/60", "rapid", (None, None)),
+])  # fmt: skip
+def test_the_clocks_a_pgn_can_name(clock, kind, times):
+    assert analyse.time_class_of(clock) == kind and analyse.parse_time_control(clock) == times

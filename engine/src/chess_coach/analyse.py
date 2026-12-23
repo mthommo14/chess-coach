@@ -15,6 +15,7 @@ import json
 import math
 import os
 import queue
+import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -27,12 +28,14 @@ import chess.pgn
 
 from chess_coach import stockfish
 from chess_coach.collect import played_in
-from chess_coach.config import games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
+from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
 
 DRAWS = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
 PIECE_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 Progress = Callable[[int, int], None]  # (games finished, games to do)
 
@@ -47,15 +50,23 @@ def write_parquet(df: pl.DataFrame, path: Path) -> None:
 
 
 def parse_time_control(tc: str) -> tuple[int | None, int | None]:
-    """'600' -> (600, 0), '600+5' -> (600, 5), daily '1/86400' -> (None, None)."""
-    if "/" in tc:
-        return None, None
-    base, _, inc = tc.partition("+")
-    return int(base), int(inc or 0)
+    """'600' -> (600, 0), '600+5' -> (600, 5). (None, None) for daily '1/86400' and the other ways a PGN can say it."""
+    found = re.fullmatch(r"(\d+)(?:\+(\d+))?", tc)
+    return (int(found.group(1)), int(found.group(2) or 0)) if found else (None, None)
+
+
+def time_class_of(tc: str) -> str:
+    """The kind of game, as Chess.com tells them apart: by how long a game of 40 moves gives each side."""
+    if tc.startswith("1/"):
+        return "daily"
+    base, inc = parse_time_control(tc)
+    lasts = 600 if base is None else base + 40 * inc
+    return "bullet" if lasts < 180 else "blitz" if lasts < 600 else "rapid"
 
 
 def game_row(g: dict) -> dict:
-    me_white = g["white"]["username"].lower() == username()
+    """`side` and `id` are there for a game that was pasted, where no username or address says it."""
+    me_white = (g.get("side") or ("white" if g["white"]["username"].lower() == username() else "black")) == "white"
     me, opp = (g["white"], g["black"]) if me_white else (g["black"], g["white"])
     acc = g.get("accuracies") or {}
     base, inc = parse_time_control(g["time_control"])
@@ -63,9 +74,9 @@ def game_row(g: dict) -> dict:
     headers = chess.pgn.read_headers(io.StringIO(pgn)) if pgn else None
     eco_url = g.get("eco", "")
     return {
-        "game_id": g["url"].rstrip("/").rsplit("/", 1)[-1],
+        "game_id": g.get("id") or g["url"].rstrip("/").rsplit("/", 1)[-1],
         "url": g["url"],
-        "end_time": datetime.fromtimestamp(g["end_time"], UTC),
+        "end_time": EPOCH + timedelta(seconds=g["end_time"]),  # Windows itself cannot name a time before it
         "time_class": g["time_class"],
         "time_control": g["time_control"],
         "base_s": base,
@@ -88,11 +99,14 @@ def game_row(g: dict) -> dict:
 
 
 def build_games() -> pl.DataFrame:
+    from chess_coach import pasted
+
     paths = sorted((raw_dir() / "games").glob("*.json"))
     found = [g for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
     rows = [game_row(g) for g in found if played_in(g)]
     if n := len(found) - len(rows):  # without the player in it there is no "my colour" and no result
         print(f"{n} game{'s' * (n > 1)} on disk {'are' if n > 1 else 'is'} not {username()}'s and left out.")
+    rows += [game_row(g) for g in pasted.stored()]
     df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df
@@ -268,6 +282,20 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
             e.quit()
 
 
+def _still_right(games: pl.DataFrame) -> pl.Series:
+    """The games that are analysed. One that was from the other side, which a pasted game can be, is forgotten."""
+    moves = pl.read_parquet(moves_parquet())
+    turned = (
+        moves.join(games.select("game_id", "my_color"), on="game_id")
+        .filter((pl.col("color") == pl.col("my_color")) != pl.col("mine"))["game_id"]
+        .unique()
+    )
+    if turned.len():
+        moves = moves.filter(~pl.col("game_id").is_in(turned.to_list()))
+        write_parquet(moves, moves_parquet())
+    return moves["game_id"].unique()
+
+
 def _start(days: int | None, since: str | None) -> datetime:
     if since:
         return datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=time_zone()).astimezone(UTC)
@@ -309,10 +337,11 @@ def run(
     path = moves_parquet()
     if not path.exists():  # every later step reads it, also when there is nothing to analyse yet
         write_parquet(pl.DataFrame(schema=schemas.MOVES), path)
-    done_ids = pl.read_parquet(path, columns=["game_id"])["game_id"].unique()
+    done_ids = _still_right(games)
     wanted = pl.col("game_id").is_in(game_ids) if game_ids is not None else pl.col("end_time") >= start
+    rules = ["chess"] if game_ids is None else ["chess", STUDY]
     sel = games.filter(
-        (pl.col("rules") == "chess") & wanted & ~pl.col("game_id").is_in(list(done_ids)) & (pl.col("pgn") != "")
+        pl.col("rules").is_in(rules) & wanted & ~pl.col("game_id").is_in(list(done_ids)) & (pl.col("pgn") != "")
     )
     if time_class != "all" and game_ids is None:
         sel = sel.filter(pl.col("time_class") == time_class)

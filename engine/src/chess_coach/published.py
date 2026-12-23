@@ -88,9 +88,15 @@ def _pack(shelf: str, name: str, path: Path) -> tuple[dict, bytes]:
     return entry, packed
 
 
+def _those_published() -> list[config.Player | None]:
+    """The usual player and those from the settings, who are the ones the hosted copy knows. Somebody who was added in
+    the app stays on this computer."""
+    return [None, *players.more()]
+
+
 def publish(with_library: bool = True) -> dict[str, dict]:
     """Upload what changed for every player. Returns each shelf's manifest."""
-    everyone = players.everyone()
+    everyone = _those_published()
     for who in everyone:
         with config.playing_as(who):
             if not coach_db().exists():
@@ -133,7 +139,7 @@ def _publish(shelf: str, with_library: bool = False) -> dict:
 
 def _coaching_settings() -> dict[str, dict]:
     out = {}
-    for who in players.everyone():
+    for who in _those_published():
         with config.playing_as(who):
             out[_own_shelf()] = config.coaching().settings()
     return out
@@ -144,7 +150,7 @@ def _publish_library(part: dict | None, there: set[str]) -> dict:
     from chess_coach import library, queries
 
     ratings = []
-    for who in players.everyone():
+    for who in _those_published():
         with config.playing_as(who):
             ratings.append(queries.rapid_rating())
     wanted = library.part_for(*ratings)

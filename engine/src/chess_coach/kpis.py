@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import groupby
 from statistics import fmean, median
 
-from chess_coach import db
+from chess_coach import config, db
 from chess_coach.config import coaching, time_zone
 
 MIN_GAMES = 20  # below this, a shift in the KPIs is indistinguishable from game-to-game noise
@@ -108,7 +108,8 @@ class Report:
     since: datetime | None  # when `recent` begins, if a time decides it and not their number
 
 
-def compute(since: str | None = None, time_class: str = "rapid") -> Report:
+def compute(since: str | None = None, time_class: str | None = None) -> Report:
+    time_class = time_class or config.time_class()
     with db.connect() as con:
         games = db.fetch_dicts(
             con.execute("SELECT * EXCLUDE (pgn) FROM games WHERE time_class = ? ORDER BY end_time", [time_class])
@@ -136,7 +137,8 @@ def compute(since: str | None = None, time_class: str = "rapid") -> Report:
     return Report(kpi[:-MIN_GAMES], kpi[-MIN_GAMES:], None, 0, None)
 
 
-def run(since: str | None = None, time_class: str = "rapid") -> None:
+def run(since: str | None = None, time_class: str | None = None) -> None:
+    time_class = time_class or config.time_class()
     rep, zone = compute(since, time_class), time_zone()
     before, recent = rep.before, rep.recent
     if rep.missing:

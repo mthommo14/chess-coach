@@ -15,6 +15,7 @@ import duckdb
 
 from chess_coach import catalog, db, published, state
 from chess_coach.config import (
+    STUDY,
     TIME_CLASSES,
     coaching,
     hosted,
@@ -66,8 +67,11 @@ def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
 def counts() -> dict:
     out = {"games": 0, "analysed_games": 0, "error_events": 0, "clusters": 0, "my_puzzles": 0, "library_puzzles": 0}
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
-        out["games"] = con.execute("SELECT count(*) FROM games").fetchone()[0]
-        out["analysed_games"] = con.execute("SELECT count(DISTINCT game_id) FROM moves").fetchone()[0]
+        out["games"] = con.execute("SELECT count(*) FROM games WHERE rules <> ?", [STUDY]).fetchone()[0]
+        out["analysed_games"] = con.execute(
+            "SELECT count(DISTINCT m.game_id) FROM moves m JOIN games g USING (game_id) WHERE g.rules <> ?",
+            [STUDY],
+        ).fetchone()[0]
         out["error_events"] = con.execute("SELECT count(*) FROM events").fetchone()[0]
         out["clusters"] = con.execute("SELECT count(*) FROM clusters WHERE listed").fetchone()[0]
         out["my_puzzles"] = con.execute("SELECT count(*) FROM puzzles").fetchone()[0]
@@ -116,6 +120,12 @@ def clusters() -> list[dict]:
     return out
 
 
+def fetched_at() -> str | None:
+    """When the player's games were last fetched."""
+    path = raw_dir() / "stats.json"
+    return iso_from_seconds(path.stat().st_mtime) if path.exists() else None
+
+
 def rating_of(kind: str) -> int | None:
     """The player's newest rating at one kind of game, as their site gives it."""
     if not username():
@@ -148,7 +158,8 @@ def player() -> dict:
     with db.connect() as con:
         n, first, last = con.execute(
             "SELECT count(DISTINCT m.game_id), min(g.end_time), max(g.end_time) "
-            "FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id) WHERE g.time_class = 'rapid'"
+            "FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id) WHERE g.time_class = ?",
+            [time_class()],
         ).fetchone()
     return {
         "username": username(),
@@ -168,7 +179,7 @@ def top_openings(limit: int = 5) -> list[dict]:
     with db.connect() as con:
         rows = con.execute(
             "SELECT g.opening, count(*) FROM (SELECT DISTINCT game_id FROM moves) m JOIN games g USING (game_id) "
-            "WHERE g.opening IS NOT NULL GROUP BY g.opening"
+            "WHERE g.opening IS NOT NULL AND g.rules = 'chess' GROUP BY g.opening"
         ).fetchall()
     families: dict[str, int] = {}
     for opening, n in rows:
@@ -233,9 +244,25 @@ def suggestions(cl: list[dict], openings: list[dict]) -> list[str]:
     return out[:4]
 
 
+# For somebody whose games say nothing yet, by how well they play.
+_FIRST_SUGGESTIONS = {
+    "new": ["Show me how the pieces move", "What is checkmate?", "Teach me the first moves of a game",
+            "Play a game with me and help me"],
+    "beginner": ["Teach me how to stop losing pieces", "What should I do in the first ten moves?",
+                 "Give me 5 easy puzzles", "Show me the simplest checkmates"],
+    "club": ["Give me 10 puzzles", "Teach me an opening for White", "How do I win a pawn endgame?",
+             "What should I work on this week?"],
+    "strong": ["Give me 10 hard puzzles", "Teach me a sharp opening for Black",
+               "Which rook endgames do I have to know?", "How do I play against an isolated pawn?"],
+}  # fmt: skip
+
+
 def profile() -> dict:
-    cl = clusters()
-    return {"player": player(), "clusters": cl, "suggestions": suggestions(cl, top_openings(3))}
+    cl, who = clusters(), player()
+    found = suggestions(cl, top_openings(3))
+    if not who["analysed_games"]:
+        found = _FIRST_SUGGESTIONS.get(who["level"]["name"], _FIRST_SUGGESTIONS["strong"])
+    return {"player": who, "clusters": cl, "suggestions": found}
 
 
 def kpi_summary() -> dict:
@@ -266,11 +293,12 @@ def by_time_spent() -> dict:
             "AS share_of_moves_in_wins, "
             "round(100.0 * count(*) FILTER (g.outcome = 'L') / sum(count(*) FILTER (g.outcome = 'L')) OVER (), 1) "
             "AS share_of_moves_in_losses "
-            "FROM moves m JOIN games g USING (game_id) WHERE m.mine AND g.time_class = 'rapid' AND m.move_no > 8 "
-            "AND m.spent_s IS NOT NULL AND m.mover_win_before BETWEEN 15 AND 85 GROUP BY 1 ORDER BY low"
+            "FROM moves m JOIN games g USING (game_id) WHERE m.mine AND g.time_class = ? AND m.move_no > 8 "
+            "AND m.spent_s IS NOT NULL AND m.mover_win_before BETWEEN 15 AND 85 GROUP BY 1 ORDER BY low",
+            [time_class()],
         ))  # fmt: skip
     return {
-        "what": "analysed rapid games, from move 9, while the win chance was 15 to 85",
+        "what": f"analysed {time_class()} games, from move 9, while the win chance was 15 to 85",
         "bands": [{k: v for k, v in r.items() if k != "low"} for r in rows],
     }
 
@@ -458,10 +486,10 @@ def list_openings(query: str, limit: int = 15) -> dict:
                 SELECT opening, count(*) AS games,
                        count(*) FILTER (WHERE game_id IN (SELECT game_id FROM moves)) AS analysed_games
                 FROM games
-                WHERE time_class = 'rapid' AND regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
+                WHERE time_class = ? AND regexp_replace(lower(coalesce(opening, '')), '[^a-z0-9]', '', 'g') LIKE ?
                 GROUP BY opening ORDER BY games DESC, opening LIMIT ?
                 """,
-                [pattern, limit],
+                [time_class(), pattern, limit],
             )
         )
         puzzles = fetch_dicts(
