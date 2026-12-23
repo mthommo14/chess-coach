@@ -92,6 +92,10 @@ def test_training_sets_are_built_without_the_coach(client):
     out = client.post("/api/training-sets", json={"theme": "mateIn1", "count": 2, "harder": -1}).json()
     assert out["count"] == 2 and out["attempted"] == 0
     assert client.get(f"/api/puzzle-sets/{out['id']}").json()["puzzles"]
+    seen = {"theme": "mateIn1", "count": 2, "harder": -1, "just_seen": {"game_id": "1", "ply": 7}}
+    fresh = client.get(f"/api/puzzle-sets/{client.post('/api/training-sets', json=seen).json()['id']}").json()
+    assert not any(p["id"].startswith("mine:1:7:") for p in fresh["puzzles"])
+    _error(client.post("/api/training-sets", json={"just_seen": {"game_id": "1"}}), 400, "bad_request")
     _error(client.post("/api/training-sets", json={"pattern": "nonsense"}), 400, "bad_request")
     _error(client.post("/api/training-sets", json={"count": 99}), 400, "bad_request")
 

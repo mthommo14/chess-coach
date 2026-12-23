@@ -420,6 +420,8 @@ export type TrainingSetRequest =
       readonly theme?: string;
       readonly source: TrainingSource;
       readonly harder?: number;
+      /** A move the player has just looked at, whose puzzles are left out. */
+      readonly just_seen?: { readonly game_id: string; readonly ply: number };
     }
   | { readonly game_id: string; readonly ply?: number };
 

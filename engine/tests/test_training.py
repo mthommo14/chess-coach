@@ -91,6 +91,16 @@ def test_a_mix_is_filled_from_own_games_when_the_library_is_missing(ready, monke
     assert [p["id"] for p in training.pick(3)] == [p["id"] for p in mine]
 
 
+def test_a_set_leaves_out_the_position_just_looked_at(ready):
+    usual = training.pick(3, themes=["mateIn1"], harder=-1)
+    assert usual[0]["id"] == MISSED  # what the player met again after solving it on the home page
+    fresh = training.pick(3, themes=["mateIn1"], harder=-1, seen_move=("1", 7))
+    assert fresh and not any(p["id"].startswith("mine:1:7:") for p in fresh)
+    # It is still better than no set at all.
+    only = training.pick(3, themes=["mateIn1"], source="mine", seen_move=("1", 7))
+    assert [p["id"] for p in only] == [MISSED]
+
+
 def test_puzzles_from_one_game_do_not_come_in_a_row():
     puzzles = [{"id": i, "game": {"id": g}} for i, g in enumerate("aaabbc")]
     assert [p["game"]["id"] for p in training._spread(puzzles)] == list("abcaba")

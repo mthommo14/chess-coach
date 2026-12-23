@@ -33,9 +33,10 @@ def rating_band(harder: int = 0) -> tuple[int, int]:
 
 
 def pick(count: int, pattern: str | None = None, themes: list[str] | None = None, opening: str | None = None,
-         source: str = "mix", harder: int = 0) -> list[dict]:  # fmt: skip
+         source: str = "mix", harder: int = 0, seen_move: tuple[str, int] | None = None) -> list[dict]:  # fmt: skip
     """`count` puzzles. A mix takes up to half from the player's games and the rest from the library, more of one when
-    the other is short."""
+    the other is short. `seen_move` is the (game, ply) the player has just looked at: its puzzles are left out unless
+    nothing else fits."""
     if pattern and pattern not in PATTERNS:
         raise TrainingError(f"There is no mistake pattern {pattern}. Use one of: {', '.join(PATTERNS)}.")
     if not 1 <= count <= MAX_SET:
@@ -51,7 +52,8 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
             if p["game"]["id"] + str(p["game"]["move_no"]) not in seen and validate.is_valid(p):
                 seen.add(p["game"]["id"] + str(p["game"]["move_no"]))  # one puzzle per mistake
                 own.append(p)
-    own = _spread(own)
+    just_seen = [p for p in own if seen_move and p["id"].startswith(f"mine:{seen_move[0]}:{seen_move[1]}:")]
+    own = _spread([p for p in own if p not in just_seen])
     library: list[dict] = []
     if source != "mine":
         low, high = rating_band(harder)
@@ -72,6 +74,8 @@ def pick(count: int, pattern: str | None = None, themes: list[str] | None = None
             have = {p["id"] for p in library}
             library += [p for p in found if p["id"] not in have and validate.is_valid(p)][:share]
         library.sort(key=lambda p: (p["rating"], p["id"]))
+    if not own and not library:
+        own = just_seen
     own = own[: max(want, count - len(library))]  # what the library cannot give comes from the player's games
     if not own and not library:
         if source == "mine":
@@ -124,9 +128,10 @@ def build(
     harder: int = 0,
     title: str | None = None,
     session_id: str | None = None,
+    seen_move: tuple[str, int] | None = None,
 ) -> dict:
     """Pick and store a set. Returns its summary with how many puzzles came from where."""
-    puzzles = pick(count, pattern, themes, opening, source, harder)
+    puzzles = pick(count, pattern, themes, opening, source, harder, seen_move)
     mine = sum(p["source"] == "mine" for p in puzzles)
     named = ", ".join(theme_name(theme) for theme in themes or ())
     subject = DRILLS[pattern] if pattern else opening or named or "Mixed puzzles"

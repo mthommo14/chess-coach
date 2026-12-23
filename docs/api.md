@@ -856,7 +856,7 @@ Builds a puzzle set by rule, without the coach, and returns its `PuzzleSetSummar
 Request, every field optional:
 
 ```json
-{ "count": 10, "pattern": "missed_mate", "theme": null, "source": "mix", "harder": 0 }
+{ "count": 10, "pattern": "missed_mate", "theme": null, "source": "mix", "harder": 0, "just_seen": { "game_id": "143211223344", "ply": 13 } }
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
@@ -864,6 +864,8 @@ Request, every field optional:
 - A theme that names a trick, such as `fork` or `mateIn2`, never brings a position from the player's games where that trick is the thing to avoid.
 - `source` is `mix` (up to half from the player's games, or more when the library has too few), `mine` or `library`.
 - `harder` moves the library rating band by 200 points a step, from -2 to 2.
+- `just_seen` is a move of one of the player's games that they have just looked at, such as the position on the home page.
+  The set leaves out the puzzles from that move, unless nothing else fits.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
 - `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
   It gets `404` with `not_found` when there is no such game or no puzzle from it.

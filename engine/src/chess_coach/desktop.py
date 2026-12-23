@@ -27,6 +27,11 @@ class JobIn(Body):
     game: str | None = Field(None, min_length=1, max_length=300)
 
 
+class MoveOfGame(Body):
+    game_id: str = Field(min_length=1, max_length=40)
+    ply: int = Field(ge=1, le=1000)
+
+
 class TrainingSetIn(Body):
     count: int = Field(10, ge=1, le=training.MAX_SET)
     pattern: str | None = Field(None, max_length=60)
@@ -35,6 +40,7 @@ class TrainingSetIn(Body):
     harder: int = Field(0, ge=-2, le=2)
     game_id: str | None = Field(None, max_length=40)  # that game's puzzles, or with `ply` that move's
     ply: int | None = Field(None, ge=1, le=1000)
+    just_seen: MoveOfGame | None = None
 
 
 class PracticeGameIn(Body):
@@ -230,7 +236,10 @@ def router() -> APIRouter:
                 raise ApiError(404, "not_found", "There is no puzzle for that game or move.")
             return attempt(training.from_game, ids, whole=body.ply is None)
         themes = [body.theme] if body.theme else None
-        built = attempt(training.build, body.count, body.pattern, themes, None, body.source, body.harder)
+        seen_move = (body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None
+        built = attempt(
+            training.build, body.count, body.pattern, themes, None, body.source, body.harder, seen_move=seen_move
+        )
         return state.get_set_summary(built["id"])
 
     @r.post("/practice-games")
