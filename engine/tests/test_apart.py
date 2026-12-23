@@ -10,13 +10,13 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.openapi.utils import get_openapi
 
-from chess_coach import config, openings, pasted, play, players, review, state
+from chess_coach import config, library, openings, pasted, play, players, review, state
 from chess_coach.coach import plan, walks
 from tests import world
 
 # The same for everyone, and nothing in them is about a player.
 SHARED = {
-    "/api/health", "/api/steps", "/api/training-options", "/api/ai-players", "/api/ai-games", "/api/ai-games/{game_id}",
+    "/api/health", "/api/steps", "/api/ai-players", "/api/ai-games", "/api/ai-games/{game_id}",
     "/api/encyclopedia", "/api/encyclopedia/search", "/api/encyclopedia/{topic}/{name}",
 }  # fmt: skip
 OWN = {
@@ -25,6 +25,7 @@ OWN = {
     "/api/jobs": {}, "/api/jobs/{job_id}": {"job_id": "job"}, "/api/progress": {}, "/api/strength": {},
     "/api/brilliant": {}, "/api/player": {}, "/api/chat/{session_id}": {"session_id": "chat"},
     "/api/chats": {}, "/api/walks": {}, "/api/walks/{walk_id}": {"walk_id": "walk"}, "/api/path": {},
+    "/api/training-options": {}, "/api/training-starts": {},
 }  # fmt: skip
 WORDS = {"main": "Quokka", "friend": "Numbat", "added": "Bilby"}
 
@@ -157,3 +158,25 @@ def test_what_one_player_changes_stays_with_them(three):
         assert client.post("/api/lesson-progress", headers=added, json=other).status_code == 404
     assert client.delete("/api/player", headers=added).status_code == 200
     assert {who: _answers(client, header[who], ids[who]) for who in before} == before
+
+
+def test_what_one_player_has_tried_stays_with_them(three, monkeypatch):
+    """A puzzle that one player tried is still fresh for another, and comes back only to the one who missed it."""
+    client, header, _ = three
+    library.index_brilliant(workers=1)
+
+    def seen(who: str) -> tuple[dict, dict]:
+        headers = {players.HEADER: header[who]}
+        starts = client.get("/api/training-starts", headers=headers, params={"level": "strong"})
+        return starts.json(), client.get("/api/training-options", headers=headers).json()["again"]
+
+    before = {who: seen(who) for who in WORDS}
+    assert before["main"][0] == before["friend"][0] == before["added"][0]
+    theme, one = next(iter(before["friend"][0]["themes"].items()))
+    with config.playing_as(players.find("friend")):
+        monkeypatch.setattr(state, "now_iso", lambda: "2026-01-05T03:00:00Z")
+        state.record_attempt(one["puzzle_id"], "failed", False, 1, 0, 900, None)
+    after = {who: seen(who) for who in WORDS}
+    assert after["friend"][0]["themes"].get(theme) != one
+    assert after["friend"][1]["due"] == before["friend"][1]["due"] + 1
+    assert {who: after[who] for who in ("main", "added")} == {who: before[who] for who in ("main", "added")}
