@@ -105,6 +105,16 @@ test('a game between AIs says each move with its side, its reason and what was r
   expect(standsOf(one, { ...NOTHING, ai })!.parts).toEqual(['Checkmate. Opus 5.6 beat Opus 5.5. It turned on 2.d4. One game does not show who is stronger.']);
 });
 
+test('two Stockfishes say nothing, so only the moves that cost something have a row', () => {
+  const ai = {
+    status: 'done', result: '*', ended_by: 'stopped', turning_ply: null, start_fen: START_FEN, white: { id: 'stockfish-1', name: 'Stockfish, step 1' }, black: { id: 'stockfish-2', name: 'Stockfish, step 2' },
+    moves: [{ san: 'e4', said: '', seconds: 0.4, refused: [], label: 'Best', comment: 'Fine.' }, { san: 'c6', said: '', seconds: 0.3, refused: [], label: 'Blunder', comment: 'Loses a pawn.', best: 'e5' }],
+  } as unknown as AiGame;
+  const rows = toldOf(board({ kind: 'ai', id: 'x', title: '', status: 'done', mine: null }), { ...NOTHING, ai });
+  expect(words(rows)).toEqual([expect.stringMatching(/^Stockfish does not say why/), '1...c6']);
+  expect(rows[1]).toMatchObject({ speaker: { name: 'Stockfish, step 2', seconds: null }, note: 'Stockfish: Loses a pawn. 1...e5 was better.' });
+});
+
 test('an opening begins with what it is, and where the player leaves it', () => {
   const leave = { fen: LINE.moves[1]!.fen, move: { uci: 'g1f3', san: 'Nf3' }, by: 'you', lesson_moves: [{ uci: 'd2d4', san: 'd4' }], games: 3 };
   const lesson = { intro: 'It fights for the centre. It is solid. It is old.', lines: [{ id: 'l', drills: 0, moves: LINE.moves }], your_record: { games: 5, leaves: [leave] } } as unknown as Lesson;

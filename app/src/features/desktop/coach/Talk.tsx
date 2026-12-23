@@ -141,9 +141,10 @@ function useFollow(mine: string | null) {
     // All that is said about a board comes at once when it has loaded. The board can be anywhere in it, and that is where to read.
     const arrived = before === null || (before.now === null && count > before.count + 1);
     if (!now || now === before?.now || (!arrived && count !== before.count)) return;
-    now.scrollIntoView({ block: 'nearest' });
-    if (!arrived) return;
+    if (!arrived) return now.scrollIntoView({ block: 'nearest' });
     const box = scroller.current!;
+    // Away from the edges, because the answers to press come up from below a moment later.
+    now.scrollIntoView({ block: now.clientHeight > box.clientHeight / 2 ? 'start' : 'center' });
     along.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
     went.current = box.scrollTop;
   });

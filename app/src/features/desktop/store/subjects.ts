@@ -210,7 +210,11 @@ export const aiBoard = (id: string, game: { readonly id: string; readonly title:
 /** Which side the player has in it, or null when they only watch. */
 export const aiSide = (game: Pick<AiGame, 'white' | 'black'>): Board['side'] | null => (game.white.id === 'you' ? 'white' : game.black.id === 'you' ? 'black' : null);
 
-export const aiTitle = ({ white, black }: Pick<AiGame, 'white' | 'black'>): string => `${white.name} against ${black.id === 'you' ? 'you' : black.name}`;
+/** "Opus 5.5 against Opus 5.6", and "Stockfish, step 3 against step 7". */
+export const aiTitle = ({ white, black }: Pick<AiGame, 'white' | 'black'>): string => {
+  const [step] = white.id.startsWith('stockfish-') ? (/step \d+$/.exec(black.name) ?? []) : [];
+  return `${white.name} against ${black.id === 'you' ? 'you' : (step ?? black.name)}`;
+};
 
 /** The player has a side in it and it is not over, so nobody tells them how they stand. */
 export const isMyAiGame = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'ai' && subject.mine !== null && subject.status !== 'reviewing' && subject.status !== 'done';
