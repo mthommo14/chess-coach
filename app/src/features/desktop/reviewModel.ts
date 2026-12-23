@@ -1,5 +1,5 @@
 // Reading a game review: how good a move was, what it is called, and where to stop next. Pure.
-import type { MoveMark, ReviewMove } from '@/api/types';
+import type { GameReview, MoveMark, ReviewMove } from '@/api/types';
 
 export type Grade = MoveMark | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
 
@@ -45,6 +45,18 @@ export const worthMarking = (grade: Grade) => WORTH_MARKING.has(grade);
 /** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
 export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
   return move.stop || worthMarking(gradeOf(move));
+}
+
+/**
+ * The moments a review talks about, by their ply: the moves that cost the most, and at most two good ones, a brilliant
+ * move before an answer that did not let a mistake go. The last move of a game is no moment for being the last.
+ */
+export function momentsOf({ moments, moves }: Pick<GameReview, 'moments' | 'moves'>): readonly number[] {
+  const costly = moments.map(({ ply }) => ply);
+  const brilliant = moves.filter(({ mark }) => mark === 'brilliant');
+  const answers = moves.filter(({ mark, label, stop, ply }) => stop && mark === null && label === 'Best' && ply < moves.length && ply > 1 && isBad(gradeOf(moves[ply - 2]!)));
+  const good = [...brilliant, ...answers].slice(0, 2).map(({ ply }) => ply);
+  return [...new Set([...costly, ...good])].sort((a, b) => a - b);
 }
 
 /** Where Next goes: the next move worth stopping at, or null after the last. */

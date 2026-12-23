@@ -3,14 +3,17 @@ import { useEffect, useState } from 'react';
 
 import type { Choices as Offer } from '../store/model';
 
-const fieldWithText = (target: EventTarget | null) => target instanceof Element && target.matches('input, textarea, select') && (target as HTMLInputElement).value !== '';
+const isWrittenIn = (target: EventTarget | null) => {
+  const text = (target as Partial<HTMLInputElement> | null)?.value;
+  return typeof text === 'string' && text !== '';
+};
 
 /** Which answer a key is: 1 to 5 when nothing is being typed, and with Alt always. Null for any other key. */
 export function answerOfKey(event: Pick<KeyboardEvent, 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'target'>, count: number): number | null {
   // With Alt some keyboards write another sign, so it goes by the key and not by what it writes.
   const number = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1] ?? 0);
   if (number === 0 || number > count || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-  return event.altKey || !fieldWithText(event.target) ? number - 1 : null;
+  return event.altKey || !isWrittenIn(event.target) ? number - 1 : null;
 }
 
 export function Choices<One extends Offer>({ choices, onChoose }: { readonly choices: One | null; readonly onChoose: (choice: One['options'][number]) => void }) {

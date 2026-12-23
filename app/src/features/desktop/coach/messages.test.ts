@@ -67,6 +67,14 @@ test('a question stands after the move it was about, also when it was asked late
   expect(order([asks('q1', { fen: 'x', game: { game_id: 'g', ply: 3 } })], [first, at(14)])).toEqual(['first', 'q1', 'm14']);
   expect(order([reply('a1'), asks('q1', { fen: 'x' })], [])).toEqual(['a1', 'q1']);
   expect(entriesOf([asks('q1', { fen: 'x' }), reply('a1')], [])[1]).toEqual({ kind: 'item', item: reply('a1'), fen: 'x' });
+  // The row of a puzzle comes when it is over: what was asked before that stands before it.
+  const puzzle = (index: number, status: string) => ({ fen: `fen${index}`, puzzle: { index, status } });
+  expect(order([asks('clue', puzzle(1, 'solving')), asks('why', puzzle(1, 'solved')), asks('next', puzzle(2, 'solving'))], [first, at(0), at(1)])).toEqual(['first', 'm0', 'clue', 'm1', 'why', 'next']);
+});
+
+test('how it stands comes after everything that was said', () => {
+  const stands: Told = { id: 'stands', spot: null, parts: ['We are at move 6. Go on when you like.'] };
+  expect(entriesOf([item([text('So.')])], [], stands).at(-1)).toEqual({ kind: 'told', row: stands });
 });
 
 test('the tools that are left out are tools of the server', () => {

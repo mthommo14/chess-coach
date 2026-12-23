@@ -101,20 +101,25 @@ function rowsOf(item: AssistantItem): readonly Row[] {
 
 export const answerOf = (item: AssistantItem, stopping = false): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, stopping) });
 
-/** After which of the rows about the moves a question stands: the one it was asked at. Null when it does not say. */
+/**
+ * After which of the rows about the board a question stands: the move or the puzzle it was asked at. A puzzle's own row
+ * is there only once it is over, so what was asked while it was being solved comes before it. Null when it does not say.
+ */
 function placeOf({ board }: UserItem, told: readonly Told[]): number | null {
   if (!board) return null;
-  const same = told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.fen === board.fen);
+  const { fen, game, puzzle } = board;
+  const upTo = (ply: number) => Math.max(0, told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.ply <= ply));
+  if (puzzle) return upTo(puzzle.status === 'solving' ? puzzle.index - 1 : puzzle.index);
+  const same = told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.fen === fen);
   if (same !== -1) return same;
-  const ply = board.game?.ply;
-  return ply === undefined ? null : Math.max(0, told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.ply <= ply));
+  return game ? upTo(game.ply) : null;
 }
 
 /**
  * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
- * with its answer after the move it was about, so it reads the same after a reload.
+ * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last.
  */
-export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[]): readonly Entry[] {
+export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
   const after: Entry[][] = told.map(() => []);
   const rest: Entry[] = [];
   let place = told.length - 1;
@@ -126,7 +131,7 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
     }
     (after[place] ?? rest).push({ kind: 'item', item, fen });
   }
-  return [...told.flatMap((row, index) => [{ kind: 'told', row } as const, ...after[index]!]), ...rest];
+  return [...told.flatMap((row, index) => [{ kind: 'told', row } as const, ...after[index]!]), ...rest, ...(stands ? [{ kind: 'told', row: stands } as const] : [])];
 }
 
 // ---------- the position a row is about ----------

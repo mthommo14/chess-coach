@@ -1,0 +1,35 @@
+// What stands in the empty text box: what somebody could say here. Pure.
+import { isFinished } from '@/features/puzzle/puzzleMachine';
+
+import type { Board, Choices, LibraryView } from '../store/model';
+
+const LIBRARY: Record<LibraryView, string> = {
+  games: 'Which game, or what about them?',
+  puzzles: 'What do you want to practise?',
+  lessons: 'What do you want to learn?',
+  ai: 'Who should play whom?',
+  encyclopedia: 'Look something up, or ask',
+  progress: 'Ask how you are doing',
+  you: 'Or tell me what to change',
+};
+
+/** `choices` are the answers that can be pressed at the moment. */
+export function placeholderOf(library: LibraryView | null, board: Board, choices: Choices | null): string {
+  if (library) return LIBRARY[library];
+  // "How would you like it?" is about somebody the coach may not know yet.
+  if (choices?.options.some(({ start }) => start)) return 'Or tell me what you know already';
+  const { subject, trial, show } = board;
+  if (trial?.find || (subject.kind === 'walk' && choices)) return 'Ask, or type a move';
+  if (trial || show) return 'Ask about this position';
+  switch (subject.kind) {
+    case 'game': return 'Ask about this position';
+    case 'ai': return 'Ask about the game';
+    case 'puzzles': {
+      const puzzle = subject.session?.puzzle;
+      if (!puzzle) return 'Ask anything';
+      return isFinished(puzzle) ? 'Ask why it works' : 'Ask for a clue';
+    }
+    case 'walk': return subject.walk?.board.kind === 'find_move' ? 'Ask, or type a move' : 'Ask anything';
+    case 'play': case 'lesson': case 'note': return 'Ask anything';
+  }
+}

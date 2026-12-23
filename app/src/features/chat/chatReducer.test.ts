@@ -262,6 +262,19 @@ describe('chatReducer', () => {
     expect(chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', sessionId: null, items: finished.items }).error).toBeNull();
   });
 
+  it('takes in what is said outside a turn, before an answer that is being written, and puts right what is there', () => {
+    const said = (id: string, text: string): AssistantItem => ({ kind: 'assistant', id, parts: [{ kind: 'text', id: `t${id}`, text }], createdAt: NOW, status: 'done' });
+    const ids = (state: ChatState) => state.items.map((item) => item.id);
+    const quiet = chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [said('w1', 'The knight takes.'), said('w2', 'Your move.')] });
+    expect(ids(quiet)).toEqual(['w1', 'w2']);
+    const again = chatReducer(quiet, { type: 'said', items: [said('w1', 'The knight takes on f7.')] });
+    expect(ids(again)).toEqual(['w1', 'w2']);
+    expect(again.items[0]).toEqual(said('w1', 'The knight takes on f7.'));
+    const writing = chatReducer(start(quiet), { type: 'said', items: [said('w3', 'Next.')] });
+    expect(ids(writing)).toEqual(['w1', 'w2', 'u1', 'w3', 'a1']);
+    expect(writing.turn.status).toBe('running');
+  });
+
   it('ignores a tap on Stop that is the second half of a double tap on Send', () => {
     const turn = start().turn;
     const sent = Date.parse(turn.startedAt!);
