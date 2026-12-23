@@ -36,7 +36,7 @@ import { Paste } from './Paste';
 import { sidePlaces } from './places';
 import { Search } from './Search';
 import { Side } from './Side';
-import { Skips } from './Skips';
+import { Skips, useFocusKept } from './Skips';
 import { useViewport } from './viewport';
 
 export function Workspace() {
@@ -113,6 +113,7 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
     leave: library && wayBack(board) === null ? leaveLibrary : goBack,
   };
   usePageKeys(acts);
+  const kept = useFocusKept(board.id);
   useEffect(() => {
     document.title = `${title} | ChessBrain`;
   }, [title]);
@@ -153,7 +154,7 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
       ) : (
         side(layout.kind === 'rail' ? 'rail' : 'wide')
       )}
-      <main className="stage" id="board" aria-label="Board" data-thread={worn}>
+      <main className="stage" id="board" aria-label="Board" data-thread={worn} {...kept}>
         {phone ? null : (
           <BoardTabs
             boards={boards}

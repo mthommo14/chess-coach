@@ -1,5 +1,5 @@
 // The first two stops of the Tab key: past the threads, to where something is done. They show when they are reached.
-import type { MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 
 const toText = () => document.querySelector<HTMLElement>('.type textarea');
 /** The board is one stop: the square that was used last. */
@@ -11,6 +11,15 @@ export function toBoard(): HTMLElement | null {
   const board = document.getElementById('board');
   board?.setAttribute('tabindex', '-1');
   return board;
+}
+
+/** Whoever was at a board with the keyboard, or at what is around it, is at the one that takes its place. */
+export function useFocusKept(board: string) {
+  const inside = useRef(false);
+  useLayoutEffect(() => {
+    if (inside.current && document.activeElement === document.body) toBoard()?.focus({ preventScroll: true });
+  }, [board]);
+  return { onFocus: () => void (inside.current = true), onBlur: () => void (inside.current = false) };
 }
 
 export function Skips() {

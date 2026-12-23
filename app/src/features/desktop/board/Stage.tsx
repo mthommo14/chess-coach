@@ -1,5 +1,5 @@
 // The board on show and the rows around it: who has the move, what the board is about, its moves, and its buttons.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { AiGame, GameReview } from '@/api/types';
 
@@ -11,7 +11,6 @@ import type { Evaluation } from '../drive/evaluation';
 import { useEvaluation } from '../drive/useEvaluation';
 import { analysisOf, useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
-import { toBoard } from '../shell/Skips';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
@@ -58,7 +57,6 @@ export function Stage({ size }: { readonly size: number }) {
   useEffect(listenForTouch, []);
 
   const strip = stripOf(board, { review, ai, gone });
-  const keep = useFocusKept(board.id);
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
@@ -71,22 +69,13 @@ export function Stage({ size }: { readonly size: number }) {
         evaluation={strip.right === 'engine' && !hidden ? evaluation : null}
         shown={shown}
       />
-      <div className="play" {...keep}>
+      <div className="play">
         <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
         <Position board={board} review={review} ai={ai} evaluation={evaluation} gone={gone} size={size} onRefuse={refuse} />
       </div>
       <Moves board={board} review={review} ai={ai} said={saidOn(board, strip)} />
     </>
   );
-}
-
-/** Whoever was on a board with the keyboard is on the one that takes its place. */
-function useFocusKept(board: string) {
-  const inside = useRef(false);
-  useLayoutEffect(() => {
-    if (inside.current && document.activeElement === document.body) toBoard()?.focus({ preventScroll: true });
-  }, [board]);
-  return { onFocus: () => void (inside.current = true), onBlur: () => void (inside.current = false) };
 }
 
 /** The board itself, with what is drawn on it. */
