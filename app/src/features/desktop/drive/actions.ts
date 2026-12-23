@@ -10,6 +10,7 @@ import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
 import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
+import { focusBoard } from '../board/play/open';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
@@ -337,6 +338,13 @@ function wanted(board: Board): string | null {
   return ply === null ? null : (reviewOf(board)?.moves[ply - 1]?.best_line[0]?.uci ?? null);
 }
 
+/** The last hint in a game. Asked again, Stockfish can like another move as much, and the second hint has to go with the first. */
+let hinting: { readonly fen: string; readonly uci: string } | null = null;
+const hintOf = (id: string, uci: string, fen: string) => {
+  hinting = { fen, uci };
+  change((board) => hinted(board, fen, uci), id);
+};
+
 /** Marks the piece to move, on the position it is for. */
 const mark = (id: string, fen: string, uci: string) =>
   change((board) => (shownFen(board) === fen ? { ...board, clue: { fen, arrows: [], squares: [uci.slice(0, 2)] } } : board), id);
@@ -356,7 +364,10 @@ export function hint() {
   const fen = shownFen(board);
   const move = wanted(board);
   if (move) mark(id, fen, move);
-  else if (isPlaying(board) && fen === playFen(board)) engine.play({ fen, last: null, step: null }, (uci) => change((now_) => hinted(now_, fen, uci), id));
+  else if (isPlaying(board) && fen === playFen(board)) {
+    if (hinting?.fen === fen) hintOf(id, hinting.uci, fen);
+    else engine.play({ fen, last: null, step: null }, (uci) => hintOf(id, uci, fen));
+  }
 }
 
 /** The answer itself. */
@@ -463,6 +474,7 @@ export async function goThroughIt() {
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
     const review = playedBoard(newId(), { id, time_class: 'rapid', outcome, color: board.side, opponent }, board.line.moves);
     update((space) => threads.putBoardAfter(space, thread, board.id, isTwo(board) ? { ...review, name: 'The game again' } : review));
+    focusBoard();
   } catch {
     // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
   }

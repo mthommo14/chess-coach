@@ -21,10 +21,17 @@ export const newGame = (fen: string | null = null) => set({ what: 'game', fen })
 export const setUp = () => set({ what: 'setup' });
 export const closeWindow = () => set(null);
 
+/** Goes to the board that has just come, when what was pressed for it is gone. */
+export const focusBoard = () =>
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) toBoard()?.focus({ preventScroll: true });
+  });
+
 /** Closes it because there is something new on the board, and that is where the focus goes. */
 export function closeForBoard() {
   closeOver();
-  requestAnimationFrame(() => toBoard()?.focus({ preventScroll: true }));
+  (document.activeElement as HTMLElement | null)?.blur();
+  focusBoard();
 }
 
 function subscribe(listener: () => void) {

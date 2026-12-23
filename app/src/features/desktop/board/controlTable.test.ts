@@ -75,6 +75,14 @@ describe('a puzzle', () => {
   });
 });
 
+describe('at one board', () => {
+  const risk = { piece: 'r', square: 'a3', by: { piece: 'b', square: 'f8' } };
+  test('two people get no hint, and can take back and give up', () =>
+    expect(row(board({ ...PLAY, people: { turns: true } }, { opponent: null, line: at(2) }), { playing: true })).toBe('Take back | Resign'));
+  test('there is no hint while the player is asked whether to take a move back', () =>
+    expect(row(board({ ...PLAY, warning: risk }, { line: at(1, 1) }), { playing: true })).toBe('Hint (off), Take back | Resign'));
+});
+
 describe('against Stockfish', () => {
   test('while it goes on', () => expect(row(board(PLAY, { line: at(2) }))).toBe('Hint, Take back | Resign'));
   test('before the first move', () => expect(row(board(PLAY))).toBe('Hint, Take back (off) | Resign (off)'));

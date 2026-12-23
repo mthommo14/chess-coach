@@ -5,7 +5,7 @@ import { sessionAt } from '@/features/puzzle/session';
 import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
-import { gameFrom, positionBoard, resign } from '../store/play';
+import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
@@ -159,6 +159,9 @@ describe('a board of the player\'s own', () => {
     expect(standsOf(gameFrom('b', {}), NOTHING)).toBeNull();
     const played = { ...gameFrom('b', {}), line: LINE };
     expect(standsOf(resign(played), NOTHING)!.parts).toEqual(['You gave up at move 3.']);
+    // White is to move, and gives up: nobody here is "you".
+    expect(standsOf(resign(gameForTwo('b', { turns: false })), NOTHING)!.parts).toEqual(['Black won this one.']);
+    expect(said(gameForTwo('b', { turns: false }))).toEqual(['White and Black take turns on this board. I say nothing unless you ask me.']);
     const mate = lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
     expect(standsOf({ ...played, line: mate }, NOTHING)!.parts).toEqual(['Stockfish won this one.']);
     expect(standsOf({ ...played, line: mate, side: 'black' }, NOTHING)!.parts).toEqual(['You won this one.']);
