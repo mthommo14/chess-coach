@@ -45,9 +45,13 @@ const lower = (text: string) => (NAME.test(text) ? text : `${text[0]!.toLowerCas
 /** The server's sentences about a move begin with what it does ("Lets them win a knight"), with what it is, or with something else. */
 const DOES = /^(?!This |Its |Always )[A-Z][a-z]*s\b/;
 const IS = /^(?:An? |The (?:only|right|best) |Checkmate|Stalemate)/;
+/** What was there instead of the move is said after what the move does. */
+const THERE = /^(There was (?:checkmate|mate in \d+)\.) (.+)$/;
 
 /** A move and the server's sentence about it as one: "15...Qg5+ lets them win a knight." */
 export function aboutMove(name: string, comment: string): string {
+  const [, there, does] = THERE.exec(comment) ?? [];
+  if (there && does) return `${aboutMove(name, does)} ${there}`;
   const joint = DOES.test(comment) ? ' ' : IS.test(comment) ? ' is ' : ': ';
   return `${name}${joint}${lower(comment)}`;
 }

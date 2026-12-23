@@ -21,6 +21,8 @@ test('a move and what the server says about it read as one sentence', () => {
   expect(aboutMove('8.b4', 'Your opponent took on c3, and you did not take back.')).toBe('8.b4: your opponent took on c3, and you did not take back.');
   expect(aboutMove('8.b4', 'Stockfish likes this move as much as any.')).toBe('8.b4: Stockfish likes this move as much as any.');
   expect(aboutMove('35.Re2', 'The game is already lost here.')).toBe('35.Re2: the game is already lost here.');
+  expect(aboutMove('35.b6', 'There was mate in 2. Allows mate in 1. Your win chance would be 0%.')).toBe('35.b6 allows mate in 1. Your win chance would be 0%. There was mate in 2.');
+  expect(aboutMove('35.b6', 'There was checkmate.')).toBe('35.b6: there was checkmate.');
 });
 
 test('says that something is no longer here, and what can be done instead', () => {
