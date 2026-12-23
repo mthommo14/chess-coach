@@ -8,7 +8,7 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import analyse, api, config, db, jobs, newcomer, players, state, stockfish
+from chess_coach import analyse, api, config, db, endpoints, jobs, newcomer, players, state, stockfish
 from chess_coach.coach import prompts
 from tests.sites_fake import chess_com_game, lichess_game
 
@@ -130,11 +130,12 @@ def test_the_usual_players_account_cannot_be_added_again(client, sites):
     refused(client.post("/api/players", json={"site": "chess.com", "username": "example_player"}), 409, "conflict")
 
 
-def test_what_a_site_answers_is_told_in_its_own_words(client, sites):
+def test_what_a_site_answers_is_told_in_its_own_words(client, sites, monkeypatch):
     asked = {"site": "chess.com", "username": "example_friend"}
     assert "no player called" in refused(client.post("/api/players/look-up", json=asked), 404, "not_found")
     sites.refuse = [429]
     assert "too many requests" in refused(client.post("/api/players", json=asked), 429, "too_many")
+    monkeypatch.setattr(endpoints, "PAUSES", (0.0, 0.0))  # the minute of quiet is over
     sites.refuse = [500]
     refused(client.post("/api/players", json=asked), 503, "unavailable")
     assert len(client.get("/api/health").json()["players"]) == 1

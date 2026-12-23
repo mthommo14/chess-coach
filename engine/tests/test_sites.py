@@ -61,6 +61,23 @@ def test_somebody_who_waits_is_told_at_once(sites, slept):
     assert slept == [] and len(sites.asked) == 1
 
 
+def test_after_a_429_the_site_is_left_alone_for_a_minute_whoever_asks(sites, slept, monkeypatch):
+    now = [1_800_000_000.0]
+    monkeypatch.setattr(endpoints.time, "time", lambda: now[0])
+    sites.lichess["example_friend"] = sites.chess_com["example_friend"] = []
+    sites.refuse = [429]
+    for _ in range(3):  # pressing the button again
+        with pytest.raises(endpoints.SlowDownError):
+            endpoints.get(endpoints.lichess_profile("example_friend"), at_once=True)
+    assert len(sites.asked) == 1
+    assert endpoints.get(endpoints.profile("example_friend"), at_once=True)  # the other site is not meant
+    now[0] += 20
+    assert endpoints.get(endpoints.lichess_profile("example_friend"))  # a job waits for the rest of it
+    assert slept == [40]
+    now[0] += 41
+    assert endpoints.get(endpoints.lichess_profile("example_friend"), at_once=True)
+
+
 def test_a_site_that_is_down_is_told_in_words(sites, monkeypatch):
     sites.refuse = [502]
     with pytest.raises(endpoints.SiteError, match=r"Chess\.com could not answer just now"):

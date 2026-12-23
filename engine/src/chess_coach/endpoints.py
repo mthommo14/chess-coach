@@ -1,7 +1,8 @@
 """The public interfaces of Chess.com and Lichess: their addresses, and the one way in which anything is asked of them.
 
 Read-only, no account, public data only. Both ask for one request at a time and for a pause after a 429, so a request
-holds a lock that every process on this computer shares, and keeps it through the pause.
+holds a lock that every process on this computer shares. Work in the background keeps it through the pause. Somebody
+who is waiting is told at once, and until the pause is over so is everybody else, without the site being asked.
 Docs: https://www.chess.com/news/view/published-data-api and https://lichess.org/api
 """
 
@@ -11,10 +12,11 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 from chess_coach import lock
-from chess_coach.config import USER_AGENT, username
+from chess_coach.config import USER_AGENT, shared_dir, username
 
 BASE = "https://api.chess.com/pub"
 LICHESS = "https://lichess.org"
@@ -88,6 +90,10 @@ def _read(url: str, accept: str, at_once: bool) -> bytes:
     site = name_of(url)
     pauses: Sequence[float] = () if at_once else PAUSES
     with _turn(site, AT_ONCE if at_once else WAIT_FOR_TURN):
+        if left := _quiet_left(site):
+            if at_once:
+                raise _slow_down(site)
+            time.sleep(left)
         for pause in (*pauses, None):
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
             try:
@@ -99,11 +105,25 @@ def _read(url: str, accept: str, at_once: bool) -> bytes:
                 if err.code != 429:
                     raise SiteError(f"{site} could not answer just now. Try again in a minute.") from err
                 if pause is None:
+                    _quiet_file(site).write_text(str(time.time() + PAUSES[0]), encoding="utf-8")
                     raise _slow_down(site) from err
                 time.sleep(pause)
             except OSError as err:  # no network, no answer in time
                 raise SiteError(f"{site} could not be reached. Try again in a minute.") from err
     raise AssertionError("the last round answers or raises")
+
+
+def _quiet_file(site: str) -> Path:
+    """Until when the site is left alone. Read and written by whoever has the turn."""
+    return shared_dir() / "requests" / f"{site.lower()}.quiet"
+
+
+def _quiet_left(site: str) -> float:
+    try:
+        left = float(_quiet_file(site).read_text(encoding="utf-8")) - time.time()
+    except (OSError, ValueError):
+        return 0.0
+    return min(max(left, 0.0), PAUSES[0])  # also when the computer's clock was put back
 
 
 @contextlib.contextmanager
