@@ -1263,13 +1263,14 @@ A tool call that the interrupt cut off ends with `tool_end` `{ "ok": false, "sum
 ### POST /api/walks
 
 Starts a lesson on the board without the coach, for a button beside an opening or a note.
-Send exactly one of `opening` (its name), `note` (the id of a teaching note) or `line`:
+Send exactly one of `opening` (its name), `note` (the id of a teaching note), `line` or `step`:
 
 ```json
 { "opening": "Caro-Kann Defense: Alien Gambit", "how": "together", "side": null, "session_id": null }
 ```
 
 - `line` is `{ "fen": "...", "moves": ["e2e4"], "title": "..." }`: any legal line of 1 to 40 moves, UCI or SAN.
+- `step` is the id of a step of [`GET /api/path`](#get-apipath) that has boards of its own: a few positions that ask again for what its lesson showed.
 - `how` is `together`, `you_play` or `watch`.
 - `side` is `white`, `black`, or `null` for the side that plays the opening.
 - `session_id` is the conversation it belongs to, or `null`.
@@ -1929,6 +1930,99 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
   The app must not claim a change from one group.
 - Below `games_needed` analysed games everything here is a first hint and not a settled pattern, and the app says so.
+
+### GET /api/path
+
+What this player could learn next, and where they stand.
+It is worked out at every request from what is stored: lessons on the board, puzzle attempts, games against Stockfish, and the mistakes in their own analysed games.
+No model has a part in it, and the coach's tool `whats_next` reads the same, so the screen and the coach give the same answer.
+
+```json
+{
+  "level": "beginner",
+  "kind": "path",
+  "title": "Stop losing pieces",
+  "says": "You know 2 of these 12 steps.",
+  "now": "fork",
+  "steps": [PathStep, ...]
+}
+```
+
+- `level` is the level the path is for.
+  It is the player's own, or the next one up when they know or have skipped every step of theirs.
+- `kind` is `path`, or `desk` for a `master`: ways of working with no order, where `now` is `null` and every step is `open`.
+- `says` is one true sentence about where they stand, for the head of the page.
+- `now` is the id of the step to offer, with its button, or `null` when there is nothing to do before tomorrow; `says` then says so.
+- `steps` are in the order to take them.
+  Someone with 20 analysed games or more gets, from `beginner` up, the steps first that cost them most in their own games.
+  Steps that need what the player does not have, such as games of their own, are left out.
+
+A `PathStep`:
+
+```json
+{
+  "id": "fork",
+  "title": "Two at once",
+  "can": "Attack two things with one move, and see it when they can.",
+  "minutes": 10,
+  "state": "going",
+  "skipped": false,
+  "why": "18 of your last 60 analysed games had a fork you missed or allowed.",
+  "progress": "6 of your last 10 right at the first try. It takes 8, on two different days.",
+  "next": 1,
+  "do": [
+    { "kind": "walk", "label": "The lesson: Fork", "done": true, "start": { "note": "tactics/fork", "how": "together" } },
+    { "kind": "puzzles", "label": "8 puzzles: Fork", "done": false,
+      "start": { "count": 8, "theme": "fork", "level": "new", "source": "library" } }
+  ],
+  "notes": [{ "id": "tactics/fork", "title": "Fork" }],
+  "board": Picture
+}
+```
+
+- `can` is what the player can do after it.
+- `state` is `open` (not begun), `going`, `known` (done without help on two different days, or whatever the step asks for) or `shaky` (it was known, and then the last two went wrong or the mistake came back in their games).
+  A shaky step is `known` again after two right in a row.
+- `skipped` steps keep their state and are never `now`.
+- `why` is one sentence on why this step is there, with the player's own numbers when there are any, and `progress` is what they have done and what is missing, or `null` before they begin.
+- `do` is what the step opens, in order, and `next` the place in it of the one to offer first, or `null` when enough was done for today.
+  Everything in `do` can be started at any time, whatever the state.
+- `start` has everything to start it with one press, by `kind`:
+
+  | `kind` | What to do with `start` |
+  |---|---|
+  | `walk` | `POST /api/walks` with it as the body |
+  | `puzzles` | `POST /api/training-sets` with it as the body |
+  | `play` | Start a game against Stockfish: `{ "title", "fen", "color", "level", "goal" }`, as in `PlayStart` |
+  | `ask` | `POST /api/chat` with its `message`, as if the player had typed it. Only on a `desk` |
+
+- `notes` are notes of the encyclopedia to read beside it.
+- `board` is a position that stands for the step.
+- How the app sends what was done: puzzles with `POST /api/attempts`, lessons with `/api/walks`, and a game with `PUT /api/practice-games/{id}` below.
+  There is nothing else to report, and nothing to mark as done.
+  Load the path again after any of them.
+
+### PATCH /api/path/{step}
+
+`{ "skipped": true }` skips a step, and `false` takes it up again.
+Returns the whole path, as `GET /api/path` does, or `404` for a step that does not exist.
+
+### PUT /api/practice-games/{id}
+
+Keeps a game against Stockfish that was played on the app's own board, so that the path and the coach know of it.
+`id` is chosen by the app, one for each game, up to 80 letters, digits, `_` and `-`; a game the coach set up keeps the `id` of its `PlayStart`.
+
+```json
+{ "fen": "4k3/8/8/8/8/8/8/R3K2R w - - 0 1", "color": "white", "level": 10, "moves": ["a1a7", "e8d8"], "resigned": false }
+```
+
+- `moves` are all moves from `fen`, by both sides, in UCI.
+- Send it when the game is over, and when the player leaves it before that.
+  The same `id` again replaces the moves, so a game that goes on later is sent again.
+- `resigned` is `true` when the player gave up, and the game then counts as lost.
+  Otherwise the result comes from the rules, and a game that is not over has none.
+
+Returns `{ "id": "...", "result": "1-0" }`, with `result` `null` for a game that is not over, `400` for a position or moves that are not legal, or `409` with `conflict` when the `id` belongs to a game from another position or with the other colour.
 
 ### GET /api/strength
 
