@@ -14,6 +14,7 @@ from chess_coach import (
     desktop,
     jobs,
     level,
+    openings,
     pictures,
     play,
     retry,
@@ -142,7 +143,17 @@ def test_a_review_has_every_move_and_its_puzzles(client):
     assert out["moves"][6]["puzzles"] == [] and out["moments"]
     waiting = client.get("/api/games/2").json()
     assert not waiting["analysed"] and waiting["moves"] == []
+    # It can still be played through.
+    assert waiting["line"] == [{"uci": "e2e4", "san": "e4"}, {"uci": "e7e5", "san": "e5"}] and out["line"] == []
     _error(client.get("/api/games/77"), 404, "not_found")
+
+
+def test_a_game_says_which_opening_a_lesson_on_it_starts_with(client, monkeypatch):
+    assert client.get("/api/games/2").json()["opening_played"] is None  # no book here
+    named = [openings.Opening("C20", "King's Pawn Game", ("e2e4", "e7e5"), ("e4", "e5")),
+             openings.Opening("B00", "King's Pawn", ("e2e4",), ("e4",))]  # fmt: skip
+    monkeypatch.setattr(openings, "book", lambda: openings.Book(named))
+    assert client.get("/api/games/2").json()["opening_played"] == "King's Pawn Game"
 
 
 def test_another_try_at_a_move_is_judged_like_the_review(client, monkeypatch):

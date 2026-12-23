@@ -819,6 +819,8 @@ A `GameSummary` plus everything the review screen shows.
   ],
   "depth": 18,
   "note": "One game is noise: use it to learn, not to judge progress.",
+  "line": [],
+  "opening_played": "Philidor Defense",
   "player": "Alex"
 }
 ```
@@ -843,6 +845,9 @@ A `GameSummary` plus everything the review screen shows.
   `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
+  `line` then has its moves as `{ "uci", "san" }`, so that it can be played through; it is empty for an analysed game.
+- `opening_played` is the longest opening of the book that the game's moves are, by the name that `POST /api/walks` takes, or `null`.
+  `opening` is the site's own name, which the book may not have.
 
 ### Job
 

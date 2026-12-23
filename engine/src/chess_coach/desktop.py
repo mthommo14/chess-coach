@@ -80,6 +80,12 @@ class TrainingSetIn(Body):
     game_id: str | None = Field(None, max_length=40)  # that game's puzzles, or with `ply` that move's
     ply: int | None = Field(None, ge=1, le=1000)
     just_seen: MoveOfGame | None = None
+    first: str | None = Field(None, max_length=120)
+    endless: bool = False
+
+
+class MorePuzzlesIn(Body):
+    have: int = Field(ge=0, le=100_000)
 
 
 class AiGameMoveIn(Body):
@@ -254,7 +260,9 @@ def router() -> APIRouter:
             }
             for m in found["moves"]
         ]
-        return found | {"moves": moves, "board": pictures.of_games([game_id])[game_id], "player": player_name()}
+        line = [] if moves else review.played(game_id)
+        return found | {"moves": moves, "line": line, "opening_played": review.opening_played(moves or line),
+                        "board": pictures.of_games([game_id])[game_id], "player": player_name()}  # fmt: skip
 
     @r.post("/games/{game_id}/try")
     def try_move(game_id: str, body: TryIn) -> dict:
@@ -296,6 +304,9 @@ def router() -> APIRouter:
             if not ids:
                 raise ApiError(404, "not_found", "There is no puzzle for that game or move.")
             return attempt(training.from_game, ids, whole=body.ply is None)
+        if body.endless:
+            return attempt(practice.start, theme=body.theme, source=body.source, level=body.level,
+                           brilliant=body.brilliant)  # fmt: skip
         built = attempt(
             training.build,
             body.count,
@@ -308,8 +319,16 @@ def router() -> APIRouter:
             brilliant=body.brilliant,
             again=body.again,
             seen_move=(body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None,
+            first=body.first,
         )
         return state.get_set_summary(built["id"])
+
+    @r.post("/puzzle-sets/{set_id}/more")
+    def more_puzzles(set_id: str, body: MorePuzzlesIn) -> dict:
+        found = attempt(practice.more, set_id, body.have)
+        if found is None:
+            raise ApiError(404, "not_found", "There is no practice of that name that goes on.")
+        return {"puzzles": found}
 
     @r.get("/progress")
     def progress_report() -> dict:

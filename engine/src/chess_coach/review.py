@@ -1,11 +1,14 @@
 """The player's games as the app and the coach read them: a list with one-line verdicts, and one game in full."""
 
+import io
 import re
 import unicodedata
 from datetime import datetime
 from functools import lru_cache
 
-from chess_coach import brilliant_games, classify, commentary, config, db, jobs, queries
+import chess.pgn
+
+from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
 
@@ -163,6 +166,23 @@ def find_game(game_id: str) -> dict:
             "pasted can be reviewed; unless they say they have just played it, tell them so and look no further."
         )
     return found[0]
+
+
+def played(game_id: str) -> list[dict]:
+    """The moves of a game from its PGN, so that one that is not analysed can be played through too."""
+    with db.connect() as con:
+        pgn = con.execute("SELECT pgn FROM games WHERE game_id = ?", [game_id]).fetchone()[0]
+    game = chess.pgn.read_game(io.StringIO(pgn or "")) or chess.pgn.Game()
+    return [{"uci": node.move.uci(), "san": node.san()} for node in game.mainline()]
+
+
+def opening_played(moves: list[dict]) -> str | None:
+    """The longest opening of the book that these moves are, by the name a lesson can be started with."""
+    try:
+        found = openings.book().deepest_name([m["uci"] for m in moves])
+    except openings.BookMissingError:
+        return None
+    return found.name if found else None
 
 
 def moment(m: dict, before: dict | None, label: dict | None) -> dict:
