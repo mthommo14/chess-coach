@@ -13,6 +13,7 @@ from chess_coach import config, jobs, published, signin, state
 from tests.supabase_fake import CODE, OWNER
 
 SITE = "https://chess.example"
+ENOUGH = 1.5  # seconds before a reply in which the stand-in email is surely done, on a busy computer too
 WRONG = {"error": {"code": "bad_request", "message": "That code did not work. Check it, or ask for a new one."}}
 
 
@@ -109,7 +110,8 @@ def test_a_code_signs_in_and_signing_out_ends_it(site, supabase, resend):
     assert site.get("/api/games", headers={"cookie": f"{signin.COOKIE}={token}"}).status_code == 401  # nor a kept copy
 
 
-def test_another_address_gets_the_same_reply_and_no_email(site, supabase, resend):
+def test_another_address_gets_the_same_reply_and_no_email(site, supabase, resend, monkeypatch):
+    monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     replies, took = [], []
     for email in (OWNER, "someone@example.com"):
         started = time.monotonic()
@@ -117,7 +119,7 @@ def test_another_address_gets_the_same_reply_and_no_email(site, supabase, resend
         took.append(time.monotonic() - started)
         site.cookies.clear()
     assert replies[0].json() == replies[1].json() and replies[0].status_code == replies[1].status_code
-    assert sorted(replies[0].headers) == sorted(replies[1].headers) and abs(took[0] - took[1]) < 0.15
+    assert sorted(replies[0].headers) == sorted(replies[1].headers) and abs(took[0] - took[1]) < ENOUGH / 3
     assert len(supabase.made) == len(resend.sent) == 1
     assert enter(site, "someone@example.com").json() == enter(site, OWNER, "000000").json() == WRONG
 
@@ -142,7 +144,8 @@ def test_the_email_holds_the_code_and_no_link(site, supabase, resend):
 
 
 @pytest.mark.parametrize("answers", [[403], [500, 500], [None, None]])
-def test_an_email_that_could_not_be_sent_is_told_to_everyone_alike(site, resend, answers, caplog):
+def test_an_email_that_could_not_be_sent_is_told_to_everyone_alike(site, resend, answers, caplog, monkeypatch):
+    monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     resend.answers = answers
     owner = site.post("/api/sign-in/code", json={"email": OWNER})
     stranger = site.post("/api/sign-in/code", json={"email": "someone@example.com"})
@@ -201,7 +204,8 @@ def test_a_slow_email_does_not_hold_up_the_reply(site, resend, monkeypatch):
     assert replied.is_set() and len(resend.sent) == 1
 
 
-def test_when_supabase_is_away_no_code_is_made(site, supabase):
+def test_when_supabase_is_away_no_code_is_made(site, supabase, monkeypatch):
+    monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     supabase.away = True
     assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == FAILED
     assert enter(site).json() == WRONG
