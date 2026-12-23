@@ -812,9 +812,15 @@
   .stage > * {
     width: var(--b);
   }
-  /* As wide as the board, but where a low screen makes that small it has the width of a phone, like the buttons under it. */
-  .above {
+  /* As wide as the board, but where a low screen makes that small they have the width of a phone, like the buttons. */
+  .above,
+  .stage .line {
     width: max(var(--b), min(100vw, 390px) - 28px);
+  }
+  .stage .line {
+    margin-left: min(0px, (var(--b) - min(100vw, 390px) + 28px) / 2);
+  }
+  .above {
     height: 28px;
     padding: 0 2px;
   }
