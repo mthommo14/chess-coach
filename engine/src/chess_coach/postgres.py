@@ -11,6 +11,7 @@ copy of the program.
   pooler gives each transaction any free connection, so nothing may be prepared or set for longer than that.
 """
 
+import atexit
 import contextlib
 import functools
 import hashlib
@@ -144,6 +145,7 @@ def _connections() -> ConnectionPool:
                 check=ConnectionPool.check_connection,  # a copy that slept may hold connections that have gone
                 open=True,
             )
+            atexit.register(close)
         if not _ready:
             with _pool.connection() as con:
                 _create_tables(con)

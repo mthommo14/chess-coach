@@ -6,7 +6,7 @@ It includes or uses the work below.
 | What | Licence | How it is used |
 |---|---|---|
 | [Lichess puzzle tagger](https://github.com/ornicar/lichess-puzzler) | AGPL-3.0 | Vendored unchanged in `third_party/lichess-puzzler-tagger/` and imported by the engine. |
-| [Stockfish](https://stockfishchess.org), through the npm package `stockfish` | GPL-3.0 | Installed by npm and run as a separate process. Not in this repository. |
+| [Stockfish](https://stockfishchess.org), through the npm package `stockfish` | GPL-3.0 | Installed by npm and run as a separate process. Not in this repository. `scripts/deploy.sh` copies it, with its licence, to the owner's private site. |
 | [python-chess](https://github.com/niklasf/python-chess) | GPL-3.0-or-later | A Python dependency. Not in this repository. |
 | [chess.js](https://github.com/jhlywa/chess.js) | BSD-2-Clause | An npm dependency. Not in this repository. |
 | [Lichess puzzle database](https://database.lichess.org/#puzzles) | CC0 | Downloaded when you import the library. Only the evals' small sample is in this repository. |

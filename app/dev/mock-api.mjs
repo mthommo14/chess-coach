@@ -480,6 +480,8 @@ const server = createServer(async (req, res) => {
         ok: true,
         version: '0.1.0-mock',
         claude: 'ready',
+        hosted: false,
+        signed_in: true,
         counts: { games: 3590, analysed_games: 230, error_events: 900, clusters: CLUSTERS.length, my_puzzles: 610, library_puzzles: 6217718 },
       });
       return;

@@ -12,6 +12,7 @@ It is a working prototype.
 
 Stockfish decides every chess fact, and Claude picks and explains.
 Everything runs on your own computer.
+If you want it from anywhere, you can also put a private copy online for one person.
 
 ## What is where
 
@@ -20,6 +21,7 @@ Everything runs on your own computer.
 | `engine/` | The Python backend: data pipeline, puzzles, HTTP API and the coach. See [engine/README.md](engine/README.md). |
 | `app/` | The Expo app: the desktop web app and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | `scripts/` | `start.sh` and `stop.sh` for a browser on Linux or macOS, `start.ps1` and `stop.ps1` for Windows and the phone. |
+| `hosting/` | What the private copy on Vercel needs besides the code. `scripts/deploy.sh` puts it there. |
 | `docs/api.md` | The contract between the backend and the app. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
 | `logs/` | Made by the start scripts. One log per service, the process ids and the QR code. Not committed. |
@@ -140,6 +142,65 @@ Then open http://localhost:8081.
 A saved change to the app's code reloads on the phone by itself.
 Shake the phone to open Expo Go's menu if you need to reload by hand.
 
+## Put a private copy online
+
+This is optional, and nothing above needs it.
+It is a second copy of ChessBrain on [Vercel](https://vercel.com), for one person, who signs in with a code or a link sent by email.
+[Supabase](https://supabase.com) sends the email and stores the data.
+Your own computer still fetches and analyses the games, and publishes the result.
+
+What is different there:
+
+- It cannot fetch or analyse games, so those buttons are gone. New games appear after you publish.
+- It has the part of the puzzle library around your rating, not all 6.2 million puzzles.
+- It keeps its own puzzle sets, attempts, chats and lessons. They start empty and are not shared with the copy on your computer.
+- The coach runs on a model from OpenRouter, which costs money for every message, up to a limit a day. See [engine/README.md](engine/README.md#the-coach-on-openrouter).
+- The first request after a quiet time is slower, because the site has to start and fetch your data.
+
+You need a Supabase project, a Vercel account with its command line tool signed in, and an OpenRouter key.
+Use a Supabase project that holds nothing else.
+
+1. Put the settings in `.env` at the top of the repository, which is not committed:
+
+   ```
+   SUPABASE_URL=https://<your project>.supabase.co
+   SUPABASE_SECRET_KEY=<a secret key from Project Settings, API Keys>
+   SUPABASE_DB_HOST=<the host of the transaction pooler, from the project's Connect button>
+   SUPABASE_DB_PASSWORD=<the database password>
+   OPENROUTER_API_KEY=<your key>
+   ALLOWED_EMAIL=<the one address that may sign in>
+   CHESS_COACH_VERCEL_SCOPE=<your Vercel team>
+   CHESS_COACH_VERCEL_REGION=<the Vercel region nearest to the Supabase project, such as syd1>
+   ```
+
+2. Publish your games and part of the puzzle library to a private folder in Supabase:
+
+   ```bash
+   cd engine && uv run --env-file ../.env chess-coach publish
+   ```
+
+3. Make the Vercel project, then put the site on it:
+
+   ```bash
+   vercel project create chessbrain --scope <your Vercel team>
+   ./scripts/deploy.sh --settings
+   ```
+
+   `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
+   Without `--production` you get a preview with an address of its own.
+   Vercel makes the very first deployment of a new project the live one, so it refuses a preview until there has been one with `--production`.
+
+4. In Supabase, under Authentication, URL Configuration, set the Site URL to the site's address, and add `https://<the site>/api/sign-in/link` to the redirect URLs.
+   Without this the link in the email does not lead back to the site.
+
+Supabase's own mail service sends two emails an hour, only to members of the Supabase project's team, and on the free plan the email holds a link and no code.
+Open that link in the browser that asked for it.
+For a code to type, connect your own mail service under Authentication, Emails, SMTP Settings, and put `{{ .Token }}` in the "Magic link" and "Confirm sign up" templates.
+
+After new games are analysed on your computer, run `publish` again.
+The site notices within a minute, with no new deployment.
+`./scripts/deploy.sh --dry-run` builds the site on your computer and sends nothing.
+
 ## Refresh the data after more games
 
 The servers can keep running while the data refreshes.
@@ -230,7 +291,12 @@ The phone setup is for a trusted home network and for testing.
 The dev server and its `/api` proxy answer anyone on the same network as this PC, and in tunnel mode anyone who has the tunnel link while it runs.
 The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
 The coach runs on your own Claude Code login, for local testing by you only.
-Before anyone else uses ChessBrain it needs a real host, its own sign-in, and a Console API key for the coach, as [engine/README.md](engine/README.md) describes.
+
+The private copy online refuses every request until its one owner has signed in, except the sign-in itself and `/api/health`, which then says no more than that the site is up.
+The session is a cookie that scripts cannot read.
+The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.
+Vercel's standard protection puts a second lock, a Vercel login, in front of previews, but it leaves the live site's main address open, so there the sign-in is the only one.
+It is made for one person: other users would need accounts, and a Console API key if the coach is Claude.
 
 ## Checks
 

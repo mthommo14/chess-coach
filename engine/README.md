@@ -44,6 +44,8 @@ There are three databases, split by who writes them and how often.
 | `state.sqlite` | the API only | the API; the coach's SQL tool reads it read-only |
 | `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
 
+The hosted copy keeps the state in Postgres and fetches the other two (see "The hosted copy").
+
 Rebuilding `coach.duckdb` never touches `state.sqlite`, so puzzle sets, attempts, chat sessions and board events survive any pipeline run.
 A rebuild writes a complete new database next to the old one and renames it into place, so a reader sees the old or the new database, never a half-built one.
 On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
@@ -94,6 +96,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge` | Checks the chess notes: their format, and with Stockfish every position in them. |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
+| `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs and practice games), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -371,6 +374,10 @@ uv run ruff format --check
 uv run pytest
 ```
 
+The tests keep the state in SQLite.
+With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
+Use a throwaway database, because the tests delete its `chess_coach` schema.
+
 ## The coach on OpenRouter
 
 The coach uses the Claude login on this machine.
@@ -380,3 +387,31 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `OPENROUTER_API_KEY` is the key.
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
 - `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first (`primeintellect/flex,alibaba`).
+
+## The hosted copy
+
+[README.md](../README.md#put-a-private-copy-online) says how to set one up.
+It is the same API with these switched on, and the local copy uses none of it.
+
+| Variable | What it does |
+|---|---|
+| `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and refuses background jobs. The server does not start when a setting it needs is missing. |
+| `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
+| `ALLOWED_EMAIL` | The one address that may sign in. |
+| `CHESS_COACH_SITE` | The site's own host names, with commas between them. Not needed on Vercel, which gives them. The link in the email only ever leads to one of these. |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its sign-in and its file storage. |
+| `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
+| `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
+
+- **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, which Supabase's REST API does not serve, with row level security on and no policies.
+  The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
+- **Data** (`published.py`): each published file has a hash in its name, and `manifest.json` says which belong together.
+  The server fetches them at the first signed-in request, and looks for a newer manifest once a minute.
+- **The part of the library**: ratings 700 to 2000 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
+  `publish` prints what it kept and what it left out.
+- **Sign-in** (`signin.py`): Supabase sends the email and checks the code or the link, and the server then sets a session cookie of its own.
+  The limits on guesses and emails, and the chance they leave a stranger, are beside `LIMITS`.
+- **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
+- **What is sent to Vercel**: `scripts/deploy.sh` names every file.
+  `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.
+  `hosting/trim.py` compresses Node, which Stockfish needs, to stay under Vercel's size limit.

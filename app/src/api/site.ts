@@ -4,12 +4,12 @@ import { useSyncExternalStore } from 'react';
 export interface Site {
   /** On the internet, behind a sign-in, with no computer of its own to fetch and analyse games on. */
   readonly hosted: boolean;
-  /** `checking` is only for a build made for hosting, which shows nothing until it knows. */
+  /** `checking` is only for a page made for hosting, which shows nothing until it knows. */
   readonly access: 'checking' | 'in' | 'out';
 }
 
-// Set by scripts/deploy.sh. Without it the app opens at once, as it always has on the player's own computer.
-const FOR_HOSTING = process.env.EXPO_PUBLIC_CHESS_COACH_HOSTED === '1';
+// scripts/deploy.sh marks the page. Without the mark the app opens at once, as it does on the player's own computer.
+const FOR_HOSTING = typeof document !== 'undefined' && document.documentElement?.dataset?.hosted === 'yes';
 
 let site: Site = { hosted: FOR_HOSTING, access: FOR_HOSTING ? 'checking' : 'in' };
 const listeners = new Set<() => void>();
