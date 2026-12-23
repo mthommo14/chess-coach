@@ -1721,7 +1721,7 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
 
 - `label`, `mark`, `brilliant`, `eval_cp`, `comment` and `reply_line` mean what they do on a `ReviewMove`.
 - `played` is true when it is the move from the game.
-- The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so.
+- The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so, and to depth 22 with few pieces left.
 - An illegal move or a ply without an analysed move gets `400` with `bad_request`.
 
 ### POST /api/wrong-move
@@ -1753,6 +1753,8 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
   A puzzle is checked with another search than this one, so close to its limit it can refuse a move that this one likes, and nothing that was refused is called good.
   `comment` then says that there is a better one, and `line` has only the move itself, because there is nothing bad to show.
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
+  With few pieces left it is depth 22, and always a new search.
+- `comment` ends with what it comes to: a win chance, or the score in pawns for a player of the level `strong` or `master`.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### GET /api/jobs

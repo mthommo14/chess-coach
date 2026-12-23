@@ -275,8 +275,8 @@ def router() -> APIRouter:
     @r.post("/games/{game_id}/try")
     def try_move(game_id: str, body: TryIn) -> dict:
         found = attempt(retry.try_move, game_id, body.ply, body.move)
-        # It is the other side's turn now: the player made the move.
-        you = found["fen"].split()[1] == "b"
+        # It is the other side's turn now: the player made the move, unless the game is one of others.
+        you = None if review.of_others(game_id) else found["fen"].split()[1] == "b"
         return found | {"reply_line": verdict.told(found["fen"], [m["uci"] for m in found["reply_line"]], you)}
 
     @r.post("/wrong-move")

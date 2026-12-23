@@ -6,13 +6,13 @@ Only a move the game did not see needs a search. The move that was played and St
 import chess
 import chess.engine
 
-from chess_coach import brilliant, brilliant_games, commentary, events, review
+from chess_coach import brilliant, brilliant_games, commentary, events, review, triage
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
 from chess_coach.stockfish import MATE_CP, win_pct
 
-DEPTH = 18  # as deep as the review it is compared with
+DEPTH = 18  # as deep as the review it is compared with, and deeper in an ending (`triage.depth_of`)
 SECONDS = 8.0
 
 
@@ -47,9 +47,13 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
         rest = events.line_ucis(row["fen_before"], row["best_line"])[1:]
         line = after.variation_san([chess.Move.from_uci(u) for u in rest]) if rest else None
     else:
-        found = engine.analyse(after, chess.engine.Limit(depth=DEPTH, time=SECONDS))
+        limit = chess.engine.Limit(depth=triage.depth_of(start, DEPTH), time=SECONDS)
+        found = engine.analyse(after, limit)
         cp = found["score"].white().score(mate_score=MATE_CP)
         line = after.variation_san(found["pv"][:8]) if found.get("pv") else None
+        if triage.few_pieces(start):  # the review may not have looked as far, and then the two could not be compared
+            stood = engine.analyse(start, limit)["score"].white().score(mate_score=MATE_CP)
+            row = row | {"eval_before_cp": stood, "mover_win_before": round(win_pct(sign * stood), 2)}
 
     before, win = row["mover_win_before"], win_pct(sign * cp)
     # Two searches of nearly the same position can disagree a little; a move cannot improve on the best one.
@@ -61,7 +65,9 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
         "loss": loss, "cls": classify(loss, best), "brilliant": found,
     }  # fmt: skip
     reply = {"fen_before": after.fen(), "best_line": line, "san": ""}
-    said = commentary.comment([r for r in (by_ply.get(ply - 1), tried, reply) if r], 1 if ply - 1 in by_ply else 0)
+    around = [r for r in (by_ply.get(ply - 1), tried, reply) if r]
+    others = review.of_others(game_id) is not None
+    said = commentary.comment(around, 1 if ply - 1 in by_ply else 0, others=others)
     return {
         "san": tried["san"], "uci": tried["uci"], "fen": after.fen(), "label": tried["cls"], "mark": said["mark"],
         "brilliant": said["brilliant"], "eval_cp": cp, "comment": said["comment"], "reply_line": said["reply_line"],

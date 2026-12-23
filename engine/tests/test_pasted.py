@@ -197,6 +197,11 @@ def test_nothing_in_a_game_of_others_is_said_to_be_the_players(client, quick_eng
     said = [found["verdict"], *lines, *(m[k] or "" for m in found["moves"] for k in ("comment", "best_comment"))]
     assert lines and not [text for text in said if re.search(r"\b(you|your|they)\b", text, re.I)]
 
+    tried = client.post(f"/api/games/{game_id}/try", json={"ply": 3, "move": "Ba6"}).json()
+    assert "White's win chance went from" in tried["comment"] and tried["reply_line"]
+    said = " ".join([tried["comment"], *(m["says"] for m in tried["reply_line"])])
+    assert not re.search(r"\b(you|your|they)\b", said, re.I)
+
     told = tools.review_game({"game": game_id})
     assert told["result"] == "White won" and told["summary"] == "Reviewed Morphy against Duke Karl / Count Isouard"
     assert {m["by"] for m in told["moments"]} <= {"White", "Black"} and "opponent" not in told

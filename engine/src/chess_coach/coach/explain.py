@@ -13,14 +13,14 @@ from functools import lru_cache
 import chess
 import chess.engine
 
-from chess_coach import commentary, db, events, exchange, level, queries, review, words
+from chess_coach import commentary, db, events, exchange, level, queries, review, triage, words
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine, facts, mated, undid
 from chess_coach.config import coach_db
 from chess_coach.stockfish import MATE_CP, win_pct
 
-DEPTH = 18
+DEPTH = 18  # deeper in an ending (`deep_enough`)
 EXTEND_DEPTH = 14  # to carry on a line that Stockfish cut short
 SECONDS = 8.0  # per search, so the player is not kept waiting
 STANDING_SECONDS = 1.0  # for who is better, which needs no exact number
@@ -38,6 +38,10 @@ def _searched(fen: str, depth: int) -> dict:
 def _search(b: chess.Board, depth: int) -> dict:
     """Stockfish on a position. Kept, because a second search can differ by a few points and the player sees both."""
     return _searched(b.fen(), depth)
+
+
+def deep_enough(b: chess.Board) -> int:
+    return triage.depth_of(b, DEPTH)
 
 
 def reviewed(b: chess.Board, game_id: str | None = None) -> dict | None:
@@ -193,12 +197,15 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
 
     sign = 1 if mover == chess.WHITE else -1
     stored = reviewed(start)
+    depth = deep_enough(start)
+    if depth > DEPTH and stored and move.uci() not in (stored["uci"], stored["best_uci"]):
+        stored = None  # the review may not have looked as far as this does, and then the two could not be compared
     if stored:
         pv = [chess.Move.from_uci(u) for u in events.line_ucis(start.fen(), stored["best_line"])]
         pv = pv or [chess.Move.from_uci(stored["best_uci"])]
         cp_before = sign * stored["eval_before_cp"]
     else:
-        before = _search(start, DEPTH)
+        before = _search(start, depth)
         pv, cp_before = list(before["pv"]), before["score"].pov(mover).score(mate_score=MATE_CP)
     best = move if after.is_checkmate() else pv[0]  # no move is better than mate
     if after.is_game_over():
@@ -212,7 +219,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         line = events.line_ucis(after.fen(), stored["reply_line"]) if stored["reply_line"] else []
         reply = _line(after, [chess.Move.from_uci(u) for u in line], 2 * ahead)
     else:
-        found = _search(after, DEPTH)
+        found = _search(after, depth)
         cp_after = found["score"].pov(mover).score(mate_score=MATE_CP)
         reply = _line(after, list(found.get("pv", [])), 2 * ahead)
     win_before, win_after = win_pct(cp_before), win_pct(cp_after)

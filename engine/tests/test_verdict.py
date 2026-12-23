@@ -1,9 +1,10 @@
 """Stockfish's verdict on moves that no review has, with the real engine."""
 
 import chess
+import chess.engine
 import pytest
 
-from chess_coach import exchange, level, play, state, verdict
+from chess_coach import exchange, level, play, state, triage, verdict
 from chess_coach.coach import engine
 from tests import games
 
@@ -176,6 +177,23 @@ def _fixed(monkeypatch, fen: str, before: tuple[int, list[str]], after: tuple[in
     monkeypatch.setattr(verdict, "evaluate", evaluate)
 
 
+@pytest.mark.parametrize("said, change", [("club", "Your win chance would be 8%."), ("strong", "It would be +6.5.")])
+def test_a_wrong_answer_in_an_ending_is_looked_at_deeper(data_dir, monkeypatch, said, change):
+    """53...e4+ is only +1.0 for White at depth 18, and is lost. Who reads scores in pawns is told this one in pawns."""
+    fen, depths = "8/8/8/2k1p1pp/p1P2p2/P2K1P1P/6P1/8 b - - 0 53", []
+
+    def search(b, depth):
+        depths.append(depth)
+        cp, san = (-510, "h4") if b.fen() == fen else (650 if depth == triage.ENDING_DEPTH else 100, "fxe4")
+        return {"score": chess.engine.PovScore(chess.engine.Cp(cp), chess.WHITE), "pv": [b.parse_san(san)]}
+
+    monkeypatch.setattr(verdict.explain, "_search", search)
+    level.say(said)
+    assert verdict.runs_into(fen, "e4+")["comment"].endswith(change)
+    assert depths == [triage.ENDING_DEPTH] * 2
+    assert not triage.few_pieces(chess.Board()) and verdict.explain.deep_enough(chess.Board()) == verdict.DEPTH
+
+
 def test_a_loss_far_down_the_line_is_not_what_the_answer_runs_into(monkeypatch):
     # Instead of mate the rook steps aside. Black wins a pawn some ten moves later, which explains nothing now.
     fen = "3q2k1/5ppp/8/8/8/8/P4PPP/3R2K1 w - - 0 1"
@@ -192,7 +210,7 @@ def test_the_better_move_is_not_given_away_a_move_later(monkeypatch):
     """The knight can still take the queen after a waiting move, and Stockfish's line would say so."""
     fen = "3q2k1/5ppp/4N3/8/8/8/5PPP/6K1 w - - 0 1"
     _fixed(monkeypatch, fen, (600, ["Nxd8"]), (100, ["h6", "Nxd8"]))
-    monkeypatch.setattr(verdict.commentary, "runs_into", lambda rows, i: ("Lets them win something.", 5))
+    monkeypatch.setattr(verdict.commentary, "runs_into", lambda rows, i, by_number: ("Lets them win something.", 5))
     assert [m["san"] for m in verdict.runs_into(fen, "h3")["line"]] == ["h3", "h6"]
 
 

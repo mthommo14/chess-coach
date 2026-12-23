@@ -344,9 +344,10 @@ def _bad(m: _Move) -> str:
 NOT_ENOUGH, GIVEN_AWAY = "Loses nothing at once, but it is not strong enough.", "Gives your advantage away."
 
 
-def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
+def runs_into(rows: list[dict], i: int, *, by_number: bool = False) -> tuple[str, int]:
     """What a wrong answer allows, for a player who is still looking for the right one: nothing about that, except that
-    there was a mate. The number is how many moves of the line, the answer included, it takes to see what is said."""
+    there was a mate. The number is how many moves of the line, the answer included, it takes to see what is said.
+    `by_number` is for a player who reads scores in pawns."""
     m = _Move(rows, i)
     row = m.row
     if m.after.is_checkmate():
@@ -355,6 +356,9 @@ def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
         return "Stalemate: there is no legal move, so the game is drawn.", 1
     # Only where it would end: what it was tells how much there is to find.
     change = f"Your win chance would be {round(row['mover_win_after'])}%."
+    if by_number:
+        tenths = round(row["eval_after_cp"] / 10)
+        change = f"It would be {tenths / 10:+.1f}." if tenths else "It would be 0.0."
     if missed := _missed_mate(m):
         damage = _damage(m, change)
         return (f"{missed} {damage[0]}", damage[1]) if damage else (missed, 2)

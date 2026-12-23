@@ -9,7 +9,7 @@ from functools import lru_cache
 import chess
 import chess.pgn
 
-from chess_coach import analyse, captions, commentary, config, events, exchange, quick, triage, words
+from chess_coach import analyse, captions, commentary, config, events, exchange, level, quick, triage, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain
 from chess_coach.stockfish import MATE_CP
@@ -78,12 +78,13 @@ def runs_into(fen: str, text: str) -> dict:
         move = practice.parse_move(b, text)
     except ValueError as err:
         raise VerdictError(f"{text} is not a legal move there.") from err
-    best = evaluate(b)
+    depth = triage.depth_of(b, DEPTH)
+    best = evaluate(b, depth)
     b.push(move)
-    after = evaluate(b)
+    after = evaluate(b, depth)
     row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
     reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
-    comment, enough = commentary.runs_into([row, reply], 0)
+    comment, enough = commentary.runs_into([row, reply], 0, by_number=level.reads_scores())
     # The puzzle was checked with another search, so close to its limit this one can like a move that it refuses.
     # The puzzle's word counts: the move gets no good label, and nothing is played as if it were bad.
     bad = row["cls"] in commentary.BAD
