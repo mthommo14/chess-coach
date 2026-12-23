@@ -98,6 +98,16 @@ def test_the_verdict_names_the_move_the_game_turned_on():
     assert classify.game_report(g, games.rows(g), []) == report  # the same game always reads the same
 
 
+def test_a_game_of_others_is_told_of_white_and_black():
+    played, names = games.rows(games.game()), '[White "Alex"]\n[Black "Sam"]\n\n1. e4 *'
+    g = games.game() | {"rules": "study", "pgn": names}
+    told = classify.game_report(g, played, [])["verdict"]
+    assert told.startswith("White was in trouble from the opening. The turn came when White played 4.Nxe5: White's")
+    assert classify.others(g) == "Alex against Sam" and classify.others(g | {"rules": "chess"}) is None
+    against_stockfish = g | {"pgn": '[White "You"]\n[Black "Stockfish"]\n\n1. e4 *'}
+    assert classify.game_report(against_stockfish, played, [])["verdict"].startswith("In trouble from")
+
+
 def test_a_draw_and_a_game_without_a_turn_have_no_turning_point():
     assert classify.turning_point("D", games.curve(50, 90, 50)) is None
     assert classify.turning_point("L", games.curve(50, 48, 47)) is None

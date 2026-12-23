@@ -12,9 +12,9 @@ WORTH_COUNTING = 2  # a line that ends this many pawns apart is summed up on its
 
 
 class _Step:
-    """A move, the position it is played in, and the words for both sides."""
+    """A move, the position it is played in, and the words for both sides. Without a `you` they are White and Black."""
 
-    def __init__(self, board: chess.Board, move: chess.Move, you: chess.Color):
+    def __init__(self, board: chess.Board, move: chess.Move, you: chess.Color | None):
         self.board, self.move = board, move
         self.after = board.copy(stack=False)
         self.after.push(move)
@@ -22,6 +22,9 @@ class _Step:
         self.who = "You" if self.mine else "They"
         self.their = "their" if self.mine else "your"  # whose the pieces are that the move is aimed at
         self.own = "your" if self.mine else "the"
+        self.one = you is None  # its verbs end in an s
+        if self.one:
+            self.who, self.their = ("White", "Black's") if board.turn else ("Black", "White's")
         self.piece = commentary.PIECES[board.piece_type_at(move.from_square) or chess.PAWN]
         self.to = chess.square_name(move.to_square)
         self.taken = None
@@ -32,6 +35,10 @@ class _Step:
     @property
     def mover(self) -> str:
         return f"{'Your' if self.mine else 'The'} {self.piece}"
+
+    def do(self, verb: str) -> str:
+        """The side that moves, with what it does: `They take`, `White takes`."""
+        return f"{self.who} {'has' if verb == 'have' and self.one else verb + 's' * self.one}"
 
 
 def _fork(s: _Step) -> tuple[str, list[str]] | None:
@@ -47,7 +54,7 @@ def _fork(s: _Step) -> tuple[str, list[str]] | None:
     if s.taken:
         said = f"{s.mover} takes {s.their} {commentary.PIECES[s.taken]} and attacks {s.their} {both}."
     else:
-        said = f"{'Your' if s.mine else 'One'} {s.piece} attacks {s.their} {both}."
+        said = f"{'Your' if s.mine else 'The' if s.one else 'One'} {s.piece} attacks {s.their} {both}."
     return said, [chess.square_name(square) for square in squares]
 
 
@@ -57,8 +64,8 @@ def _takes(s: _Step, before: _Step | None) -> str:
     if before and before.taken and before.move.to_square == s.move.to_square:
         lost = commentary.PIECES[before.taken]
         if events.EXCHANGE_VALUES[before.taken] == events.EXCHANGE_VALUES[s.taken or chess.PAWN]:
-            return f"{s.who} take back on {s.to}{check}."
-        return f"{s.who} get a {taken} for {'your' if s.mine else 'their'} {lost}{check}."
+            return f"{s.do('take')} back on {s.to}{check}."
+        return f"{s.do('get')} a {taken} for {'your' if s.mine else 'their'} {lost}{check}."
     if s.move.promotion:
         return f"{s.mover} takes {s.their} {taken} and becomes a {commentary.PIECES[s.move.promotion]}{check}."
     return f"{s.mover} takes {s.their} {taken} on {s.to}{check}."
@@ -70,7 +77,7 @@ def _quiet(s: _Step) -> tuple[str, list[str]] | None:
     if does is None:
         return None
     if does == "threatens mate":
-        return f"{s.who} threaten mate.", []
+        return f"{s.do('threaten')} mate.", []
     if does.startswith("attacks"):
         squares = exchange.threats(s.board, s.move)[:2]
         named = " and ".join(
@@ -78,8 +85,8 @@ def _quiet(s: _Step) -> tuple[str, list[str]] | None:
         )
         return f"{s.mover} attacks {s.their} {named}.", [chess.square_name(q) for q in squares]
     if does.startswith("moves"):
-        return f"{s.who} move {s.own} {s.piece} out of danger.", []
-    return f"{s.who} protect {does.removeprefix('protects ').replace('the ', f'{s.own} ', 1)}.", []
+        return f"{s.do('move')} {s.own} {s.piece} out of danger.", []
+    return f"{s.do('protect')} {does.removeprefix('protects ').replace('the ', f'{s.own} ', 1)}.", []
 
 
 def _sum(start: chess.Board, s: _Step) -> str | None:
@@ -93,6 +100,8 @@ def _sum(start: chess.Board, s: _Step) -> str | None:
     if not won or len(won) > 2 or len(paid) > 2:
         return None
     price = f" for {_list(paid)}" if paid else ""
+    if s.one:
+        return f"{'White' if winner else 'Black'} has won {_list(won)}{price}."
     return f"{'You' if net > 0 else 'They'} have won {_list(won)}{price}."
 
 
@@ -124,18 +133,19 @@ def _caption(start: chess.Board, s: _Step, before: _Step | None, last: bool) -> 
     if s.after.is_check():
         return f"{s.mover} gives check.", []
     if s.board.is_check():
-        return f"{s.who} have to answer the check first.", []
+        return f"{s.do('have')} to answer the check first.", []
     if last and (total := _sum(start, s)):
         return total, []
     if quiet := _quiet(s):
         return quiet
     if s.board.is_castling(s.move):
-        return f"{s.who} castle.", []
-    return f"{s.who} play {s.own} {s.piece} to {s.to}.", []
+        return f"{s.do('castle')}.", []
+    return f"{s.do('play')} {s.own} {s.piece} to {s.to}.", []
 
 
-def captions(fen: str, ucis: list[str], you: chess.Color, start: str | None = None) -> list[dict]:
-    """A sentence for each move of a line, and the squares the moved piece now attacks when that is its point.
+def captions(fen: str, ucis: list[str], you: chess.Color | None, start: str | None = None) -> list[dict]:
+    """A sentence for each move of a line, and the squares the moved piece now attacks when that is its point. Without a
+    `you` it is a game of others, told of White and Black.
 
     `start` is where the line is counted from, when it is not `fen`: a mistake's line begins before the mistake."""
     board, out, before = chess.Board(fen), [], None

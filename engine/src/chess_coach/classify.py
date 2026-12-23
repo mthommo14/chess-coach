@@ -10,6 +10,7 @@ the first game, always mean the same thing, and can be compared from week to wee
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from itertools import pairwise
 
@@ -17,7 +18,7 @@ import chess
 
 from chess_coach import db, exchange
 from chess_coach.analyse import write_parquet
-from chess_coach.config import games_parquet, moves_parquet, parquet_dir
+from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import is_set_up, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
 from chess_coach.lazy import pl, schemas
@@ -106,6 +107,22 @@ STORIES: dict[str, str] = {
     "drew_from_winning": "Winning, then only drew",
     "saved_draw": "Saved a losing position",
     "level_draw": "Level draw",
+}
+
+
+# The same about a game of others, told of the side the review is for.
+STORIES_OF_OTHERS: dict[str, str] = {
+    "lost_on_time": "{side} lost on time in a playable position",
+    "lost_from_winning": "{side} was winning, then lost it",
+    "lost_in_opening": "{side} was in trouble from the opening",
+    "outplayed": "The game slipped away from {side} over several moves",
+    "lost_from_the_start": "{side} began in a losing position",
+    "comeback": "{side} came back from a losing position",
+    "won_on_time": "{side} won on time without a winning position",
+    "controlled_win": "{side} was level or better all game",
+    "hard_fought_win": "{side} won after a real fight",
+    "drew_from_winning": "{side} was winning, then only drew",
+    "saved_draw": "{side} saved a losing position",
 }
 
 
@@ -249,25 +266,45 @@ def turning_point(outcome: str, moves: list[dict]) -> dict | None:
     return None
 
 
+_WHITE, _BLACK = (re.compile(rf'\[{side} "([^"]*)"') for side in ("White", "Black"))
+
+
+def others(game: dict) -> str | None:
+    """ "Morphy against Duke Karl", for a game that the player had no part in. None for one against Stockfish here,
+    which has them as "You" and counts in nothing either."""
+    if game["rules"] != STUDY:
+        return None
+    names = []
+    for side, tag in (("White", _WHITE), ("Black", _BLACK)):
+        found = tag.search(game["pgn"] or "")
+        names.append(found.group(1) if found and found.group(1).strip("?") else side)
+    return None if "You" in names else " against ".join(names)
+
+
 def numbered(m: dict) -> str:
     return f"{m['move_no']}{'.' if m['color'] == 'w' else '...'}{m['san']}"
 
 
-def verdict(name: str, outcome: str, moves: list[dict]) -> str:
-    """One plain line about the game, built only from stored numbers."""
+def verdict(name: str, outcome: str, moves: list[dict], *, neutral: bool = False) -> str:
+    """One plain line about the game, built only from stored numbers. A `neutral` one is told of White and Black."""
     text = STORIES[name]
+    if neutral:
+        white = (moves[0]["color"] == "w") == moves[0]["mine"]
+        text = STORIES_OF_OTHERS.get(name, text).format(side="White" if white else "Black")
     if name == "lost_on_time" and moves and win_curve(moves)[-1] >= WINNING:
-        text = "Lost on time in a winning position"
+        text = text.replace("a playable", "a winning")
     turn = turning_point(outcome, moves)
     if turn is None:
         return f"{text}."
-    who = "you played" if turn["mine"] else "they played"
     before, after = round(turn["mover_win_before"]), round(turn["mover_win_after"])
-    side = "your" if turn["mine"] else "their"
+    who, side = ("you", "your") if turn["mine"] else ("they", "their")
+    if neutral:
+        who, side = ("White", "White's") if turn["color"] == "w" else ("Black", "Black's")
     if outcome == "L" and name != "lost_from_winning" and turn["mine"] and before >= WINNING:
         # One winning move was there and was not found, which is not the same as having been winning.
         text += ", then missed one way back"
-    return f"{text}. The turn came when {who} {numbered(turn)}: {side} win chance went from {before}% to {after}%."
+    change = f"{side} win chance went from {before}% to {after}%"
+    return f"{text}. The turn came when {who} played {numbered(turn)}: {change}."
 
 
 def _mean(values) -> float | None:
@@ -296,7 +333,7 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
         "end_time": game["end_time"],
         "time_class": game["time_class"],
         "story": name,
-        "verdict": verdict(name, game["outcome"], moves),
+        "verdict": verdict(name, game["outcome"], moves, neutral=others(game) is not None),
         "turning_ply": turn["ply"] if turn else None,
         "accuracy": _mean(m["accuracy"] for m in mine),
         "opp_accuracy": _mean(m["accuracy"] for m in theirs),

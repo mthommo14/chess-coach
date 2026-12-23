@@ -37,6 +37,17 @@ def test_the_same_line_from_the_other_side():
     ]
 
 
+def test_a_line_from_a_game_of_others_is_told_of_white_and_black():
+    assert says(FORK, None, "Qxd4", "Nf3+", "Kg2", "Nxd4", "Nxd4", "Bd7") == [
+        "The queen takes Black's pawn on d4.",
+        "The knight attacks White's king and queen.",
+        "White has to answer the check first.",
+        "The knight takes White's queen on d4.",
+        "White gets a knight for their queen.",
+        "Black has won a queen for a knight.",
+    ]
+
+
 def test_mates_trades_and_promotions():
     assert says("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", chess.WHITE, "Ra8#") == ["Checkmate. You win."]
     assert says("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", chess.BLACK, "Ra8#") == ["That is checkmate."]

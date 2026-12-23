@@ -765,6 +765,7 @@ One of the player's games in a list.
 - `yours` is `false` for a game of others that was pasted for a review, which counts in nothing that is said about the player.
   Its `time_class` is `other`, `color` is the side the review is written for, and `players` names both, such as "Morphy against Duke Karl".
   `players` is `null` for the player's own games, and for one against Stockfish in the app, whose PGN calls them `You`.
+  Every sentence about it says White and Black. `color`, `outcome` and `by` still go by the side the review is for.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
 - `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` or `win` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.

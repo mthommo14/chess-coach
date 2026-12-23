@@ -252,7 +252,7 @@ def router() -> APIRouter:
     @r.get("/games/{game_id}")
     def game(game_id: str) -> dict:
         found = attempt(review.review, game_id)
-        by_ply, you = _puzzles_by_ply(game_id), found["color"] == "white"
+        by_ply, you = _puzzles_by_ply(game_id), found["color"] == "white" if found["players"] is None else None
 
         def told(fen: str, line: list[dict], start: str) -> list[dict]:
             return verdict.told(fen, [x["uci"] for x in line], you, start)

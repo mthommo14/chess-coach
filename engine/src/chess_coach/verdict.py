@@ -42,15 +42,16 @@ def evaluate(b: chess.Board, depth: int = DEPTH, game_id: str | None = None) -> 
     return score.score(mate_score=MATE_CP), score.mate(), list(found.get("pv", []))
 
 
-def told(fen: str, ucis: list[str], you: chess.Color, start: str | None = None) -> list[dict]:
-    """The moves of a line, each with a sentence for the player (`you`) about what it does. See `captions.py`.
+def told(fen: str, ucis: list[str], you: chess.Color | None, start: str | None = None) -> list[dict]:
+    """The moves of a line, each with a sentence for the player (`you`, or None in a game of others) about what it does.
+    See `captions.py`.
 
     Kept, because a review has hundreds of lines. The caller gets the kept list, so it must not change it."""
     return _told(fen, tuple(ucis), you, start)
 
 
 @lru_cache(maxsize=4096)
-def _told(fen: str, ucis: tuple[str, ...], you: chess.Color, start: str | None) -> list[dict]:
+def _told(fen: str, ucis: tuple[str, ...], you: chess.Color | None, start: str | None) -> list[dict]:
     b = chess.Board(fen)
     said = captions.captions(fen, list(ucis), you, start)
     sans = [b.san_and_push(chess.Move.from_uci(uci)) for uci in ucis]

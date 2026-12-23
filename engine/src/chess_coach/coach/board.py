@@ -84,14 +84,14 @@ def remember(session_id: str | None, boards) -> None:
 class Seat:
     """Where the player sits, as the last board they sent says."""
 
-    side: chess.Color
+    side: chess.Color | None  # None in a game of others
     solving: str | None = None  # the `key` of the position they are still to find a move in
 
 
 _seats: OrderedDict[str, Seat] = OrderedDict()
 
 
-def sit(session_id: str | None, side: chess.Color, solving: chess.Board | None = None) -> None:
+def sit(session_id: str | None, side: chess.Color | None, solving: chess.Board | None = None) -> None:
     if session_id:
         _seats[session_id] = Seat(side, key(solving) if solving else None)
         _seats.move_to_end(session_id)
@@ -100,7 +100,7 @@ def sit(session_id: str | None, side: chess.Color, solving: chess.Board | None =
 
 
 def player_side(session_id: str | None) -> chess.Color | None:
-    """The colour the player has, or None before they have sent a board."""
+    """The colour the player has, or None before they have sent a board and in a game of others."""
     seat = _seats.get(session_id or "")
     return seat.side if seat else None
 
@@ -326,6 +326,11 @@ def _game_line(at: dict | None) -> str | None:
         return None
     ply = at["ply"]
     where = f"at ply {ply}" if ply else "at the start"
+    if others := review.of_others(game["game_id"]):
+        return (
+            f"Mode: the player pressed Ask in the review of a game of others that they pasted, {where}. It is game_id "
+            f"{game['game_id']}, {others}. That settles which game is meant."
+        )
     return (
         f"Mode: the player pressed Ask in the review of one game, {where}. It is game_id {game['game_id']} against "
         f"{game['opp_username']}, {game['time_class']}, ended {queries.iso(game['end_time'])}. "
@@ -603,11 +608,16 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     lines = [
         "[The Practice board, as the app sent it with this message. "
         "All of it was worked out by the app, so it is true.",
-        f'The player has {"White" if you else "Black"}: "you" and "your" mean {"White" if you else "Black"}, "they" '
-        f'and "their" mean {"Black" if you else "White"}, the opponent.',
+        f"This is a game of others, {of_others}, and the player is in neither seat: no move of it is theirs. Say White "
+        'and Black or the names, and never "you" or "your opponent" about its moves.'
+        if of_others
+        else f'The player has {mine}: "you" and "your" mean {mine}, "they" and "their" mean {theirs}, the opponent.',
     ]
     if _took_part(parsed):
         lines += _played_on(parsed, voice)
+    of_others = None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
+    mine, theirs = ("White", "Black") if you else ("Black", "White")
+    you = None if of_others else you
     elif parsed.mode == "free":
         lines.append(_game_line(parsed.game) or "Mode: the player's own board, for free play.")
     elif puzzle:

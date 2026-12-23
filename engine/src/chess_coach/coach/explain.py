@@ -13,7 +13,7 @@ from functools import lru_cache
 import chess
 import chess.engine
 
-from chess_coach import commentary, db, events, exchange, level, queries, words
+from chess_coach import commentary, db, events, exchange, level, queries, review, words
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine, facts, mated, undid
@@ -138,8 +138,12 @@ def _end(b: chess.Board, cp: int, voice: facts.Voice) -> str:
 
 
 def _voice(args: dict, start_side: str, session_id: str | None) -> facts.Voice:
-    """Who the player is: in their own game by the game, else as the board they last sent says, else nobody knows."""
-    side = start_side == "white" if args.get("game_id") else practice.player_side(session_id)
+    """Who the player is: in their own game by the game, else as the board they last sent says, else nobody knows. In a
+    game of others there is no player."""
+    if game := args.get("game_id"):
+        side = None if review.of_others(str(game)) else start_side == "white"
+    else:
+        side = practice.player_side(session_id)
     return facts.Voice(side, by_number=level.reads_scores())
 
 

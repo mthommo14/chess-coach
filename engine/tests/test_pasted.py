@@ -1,9 +1,12 @@
 """Games that are pasted: read from text or an address, refused in words that help, and kept for a review."""
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import analyse, api, classify, config, db, events, jobs, pasted, players, review
+from chess_coach.coach import board, tools
 from chess_coach.lazy import pl
 from tests.sites_fake import chess_com_game, lichess_game, pgn
 
@@ -184,6 +187,23 @@ def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engin
     assert (health["games"], health["analysed_games"], health["error_events"]) == (0, 0, 0)
     assert review.examples((), ("missed_chance",))["of_analysed_games"] == 0
     assert client.get("/api/games?time_class=all").json()["total"] == 0
+
+
+def test_nothing_in_a_game_of_others_is_said_to_be_the_players(client, quick_engine):
+    game_id = keep(client, OPERA, side="black", yours=False)
+    analysed(game_id)
+    found = client.get(f"/api/games/{game_id}").json()
+    lines = [one["says"] for m in found["moves"] for one in [*m["best_line"], *m["reply_line"]]]
+    said = [found["verdict"], *lines, *(m[k] or "" for m in found["moves"] for k in ("comment", "best_comment"))]
+    assert lines and not [text for text in said if re.search(r"\b(you|your|they)\b", text, re.I)]
+
+    told = tools.review_game({"game": game_id})
+    assert told["result"] == "White won" and told["summary"] == "Reviewed Morphy against Duke Karl / Count Isouard"
+    assert {m["by"] for m in told["moments"]} <= {"White", "Black"} and "opponent" not in told
+    seen = {"start_fen": found["start_fen"], "fen": found["start_fen"], "orientation": "black", "mode": "free",
+            "game": {"game_id": game_id, "ply": 3}}  # fmt: skip
+    about = board.describe(board.parse_state(seen), "s1")
+    assert "is in neither seat" in about and "White to move" in about and board.player_side("s1") is None
 
 
 def test_the_same_game_from_the_other_side(client, quick_engine):

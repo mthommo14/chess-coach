@@ -55,19 +55,8 @@ def games_against(opponent: str) -> list[str]:
     return [r[0] for r in found]
 
 
-_WHITE, _BLACK = (re.compile(rf'\[{side} "([^"]*)"') for side in ("White", "Black"))
 # What is not known of a game before it is analysed.
 _OPEN = dict.fromkeys(("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "blunders", "report", "depth"))
-
-
-def _players(pgn: str) -> str | None:
-    """ "Morphy against Duke Karl", for a game that the player had no part in. None for one against Stockfish here,
-    which has them as "You" and counts in nothing either."""
-    names = []
-    for side, tag in (("White", _WHITE), ("Black", _BLACK)):
-        found = tag.search(pgn)
-        names.append(found.group(1) if found and found.group(1).strip("?") else side)
-    return None if "You" in names else " against ".join(names)
 
 
 def _summary(r: dict) -> dict:
@@ -81,7 +70,7 @@ def _summary(r: dict) -> dict:
         "story": r["story"], "verdict": r["verdict"],
         "accuracy": r["accuracy"], "opponent_accuracy": r["opp_accuracy"], "mistakes": r["mistakes"],
         "blunders": r["blunders"], "patterns": r["patterns"] or [], "yours": yours,
-        "players": None if yours else _players(r["pgn"]),
+        "players": classify.others(r),
     }  # fmt: skip
 
 
@@ -104,7 +93,7 @@ def _plain(text: str) -> str:
 def _fits(words: list[str], game: dict, opening: str, played: datetime) -> bool:
     """Whether every word is in the opponent's or the opening's name, or starts a result, a kind of game or a date. A
     game of others is found by both names."""
-    players = (game["rules"] == STUDY and _players(game["pgn"])) or game["opp_username"] or ""
+    players = classify.others(game) or game["opp_username"] or ""
     names = f"{_plain(players)} {opening}"
     day, month = f"{played:%Y-%m-%d}", f"{played:%B}".lower()
     starts = (*_RESULT_WORDS[game["outcome"]], game["time_class"], day, month)
@@ -170,9 +159,16 @@ def titles(game_ids: list[str]) -> dict[str, str]:
             "SELECT game_id, outcome, opp_username, rules, pgn FROM games WHERE list_contains(?, game_id)", [game_ids]
         ).fetchall()
     return {
-        game_id: (rules == STUDY and _players(pgn)) or f"{_TITLES[outcome]} {opponent}"
+        game_id: classify.others({"rules": rules, "pgn": pgn}) or f"{_TITLES[outcome]} {opponent}"
         for game_id, outcome, opponent, rules, pgn in rows
     }
+
+
+def of_others(game_id: str) -> str | None:
+    """Who played this game, White first, when the player did not: "Morphy against Duke Karl"."""
+    with contextlib.suppress(UnknownGameError):
+        return classify.others(find_game(game_id))
+    return None
 
 
 def find_game(game_id: str) -> dict:
@@ -232,12 +228,14 @@ def _ending(summary: dict) -> str | None:
     """How a game ended when the board does not show it."""
     how, lost = summary["how"], summary["outcome"] == "lost"
     if summary["outcome"] == "drew":
-        return {"agreed": "You agreed a draw here.", "repetition": "The game was drawn by repetition here."}.get(how)
-    return {
-        "timeout": "You ran out of time here." if lost else "Your opponent ran out of time here.",
-        "resigned": "You resigned here." if lost else "Your opponent resigned here.",
-        "abandoned": "You left the game here." if lost else "Your opponent left the game here.",
-    }.get(how)
+        agreed = "They agreed a draw here." if summary["players"] else "You agreed a draw here."
+        return {"agreed": agreed, "repetition": "The game was drawn by repetition here."}.get(how)
+    if summary["players"]:
+        loser = "White" if lost == (summary["color"] == "white") else "Black"
+    else:
+        loser = "You" if lost else "Your opponent"
+    ended = {"timeout": "ran out of time", "resigned": "resigned", "abandoned": "left the game"}.get(how)
+    return f"{loser} {ended} here." if ended else None
 
 
 def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) -> dict:
@@ -245,6 +243,7 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
     by_ply = {m["ply"]: m for m in moves}
     curve = classify.win_curve(moves)
     summary = _summary(game | report)
+    told = commentary.comments(moves, _ending(summary), others=summary["players"] is not None)
     return summary | {
         "report": {k: report[k] for k in ("accuracy_opening", "accuracy_middlegame", "accuracy_endgame", "worst_phase",
                                           "chances", "chances_taken", "best_win", "worst_win", "clock_move_20",
@@ -255,7 +254,7 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
              "label": "Best" if m["san"].endswith("#") else m["cls"],
              "by": "you" if m["mine"] else "opponent", "eval_cp": m["eval_after_cp"], "win": round(w, 1),
              "best": m["best_san"], "clock_s": m["clock_s"], "spent_s": m["spent_s"]} | c
-            for m, w, c in zip(moves, curve, commentary.comments(moves, _ending(summary)), strict=True)
+            for m, w, c in zip(moves, curve, told, strict=True)
         ],
         "depth": min(m["depth"] for m in moves), "note": "One game is noise: use it to learn, not to judge progress.",
         "line": [], "start_fen": moves[0]["fen_before"],

@@ -515,6 +515,10 @@ def _clock_text(seconds: float) -> str:
 
 def _course(moves: list[dict]) -> dict:
     """How the game ran: win chance and clock every ten moves, the longest thinks, and what stood at the end."""
+def _side(m: dict) -> str:
+    return "White" if chess.Board(m["fen"]).turn else "Black"
+
+
     if not moves:
         return {}
     mine = [m for m in moves if m["by"] == "you"]
@@ -541,10 +545,42 @@ def _course(moves: list[dict]) -> dict:
 def _compact_review(found: dict) -> dict:
     kept = {k: v for k, v in found.items() if k != "moves"}
     return kept | {"course": _course(found["moves"]), "game": _game_text(found["moves"])}
+    if found["players"]:
+        return _others_review(found)
 
 
 def _so_bad(args: dict, session_id: str | None, opening: str, *, show: bool = False) -> tuple[dict, dict | None]:
     """The move that cost a game, explained with it: `opening`, why it was bad and what was better, and the board."""
+def _others_review(found: dict) -> dict:
+    """A game that the player had no part in, told of White and Black. The stored review is from one side."""
+    white, moves = found["color"] == "white", found["moves"]
+    won = {"won": white, "lost": not white}.get(found["outcome"])
+    ours, theirs = found["accuracy"], found["opponent_accuracy"]
+    curve = [m for m in moves if m["ply"] % 20 == 0]
+    if moves and moves[-1] not in curve:
+        curve.append(moves[-1])
+    last = chess.Board(moves[-1]["fen_before"]) if moves else None
+    if last:
+        last.push_uci(moves[-1]["uci"])
+    return {
+        "whose_game": f"A game of others, {found['players']}. The player is in neither seat: say White and Black or "
+                      "the names, never you or your opponent.",
+        "players": found["players"], "id": found["id"], "url": found["url"], "ended_at": found["ended_at"],
+        "result": "a draw" if won is None else f"{'White' if won else 'Black'} won", "how": found["how"],
+        "opening": found["opening"], "analysed": found["analysed"], "verdict": found["verdict"],
+        "accuracy": {"white": ours if white else theirs, "black": theirs if white else ours},
+        "moments": [
+            {k: v for k, v in m.items() if k not in ("pattern", "contexts")} | {"by": _side(m)}
+            for m in found["moments"]
+        ],
+        "white_win_chance_after": [
+            f"{_numbered(m)[0]}{m['san']}: {round(m['win'] if white else 100 - m['win'])}%" for m in curve
+        ],
+        "at_the_end": {"material": exchange.material(last)} if last else None,
+        "depth": found["depth"], "game": _game_text(moves),
+    }  # fmt: skip
+
+
     why = explain.explain_move(args, session_id, show=show)
     told = {k: v for k, v in why.items() if k not in ("answer", "board", "summary")}
     said = re.sub(rf"^{re.escape(told['move'])} ", "It ", told["in_short"])
@@ -586,7 +622,8 @@ def review_game(args: dict, session_id: str | None = None) -> dict:
         raise ToolError(str(err)) from err
     if not found["analysed"]:
         return {
-            "analysed": False, "game_id": game_id, "opponent": found["opponent"], "ended_at": found["ended_at"],
+            "analysed": False, "game_id": game_id, "ended_at": found["ended_at"],
+            **({"players": found["players"]} if found["players"] else {"opponent": found["opponent"]}),
             "next": "Call analyse_game with this game_id. A first look is ready in about a minute.",
             "summary": "That game is not analysed yet",
         }  # fmt: skip
@@ -597,7 +634,7 @@ def review_game(args: dict, session_id: str | None = None) -> dict:
         | more
         | {
             "freshness": review.freshness(),
-            "summary": f"Reviewed your game against {found['opponent']}",
+            "summary": f"Reviewed {found['players'] or 'your game against ' + found['opponent']}",
         }
     )
 

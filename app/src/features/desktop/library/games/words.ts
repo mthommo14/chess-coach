@@ -36,7 +36,7 @@ export interface Lead {
 }
 
 /** The server's sentence on the move a game turned on, at the end of its verdict. */
-const TURN = /The turn came when (you|they) played (\d+)(\.+\S+): (your|their) win chance went from (\d+)% to (\d+)%\.$/;
+const TURN = /The turn came when (you|they|White|Black) played (\d+)(\.+\S+): (your|their|White's|Black's) win chance went from (\d+)% to (\d+)%\.$/;
 
 /** Whether one move decided it, which is what its board then shows. */
 export const didTurn = ({ verdict }: Pick<GameSummary, 'verdict'>): boolean => TURN.test(verdict ?? '');
