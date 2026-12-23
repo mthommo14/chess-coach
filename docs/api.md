@@ -464,7 +464,7 @@ A `GameSummary` plus everything the review screen shows.
       "comment": "A book move: King's Pawn Game.",
       "best_comment": null,
       "best_line": [],
-      "reply_line": [{ "uci": "c7c5", "san": "c5" }],
+      "reply_line": [{ "uci": "c7c5", "san": "c5", "does": null }],
       "stop": false
     }
   ],
@@ -487,6 +487,8 @@ A `GameSummary` plus everything the review screen shows.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
+  `does` says in a few words what a move of a line does on the board, such as `takes the queen on e5` or `check`, and is `null` when there is nothing plain to say.
+  It is worked out from the position, never written by a model.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
 
@@ -794,7 +796,7 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
   "mark": null,
   "eval_cp": -576,
   "comment": "You keep the advantage.",
-  "reply_line": [{ "uci": "d3d4", "san": "d4" }],
+  "reply_line": [{ "uci": "d3d4", "san": "d4", "does": null }],
   "played": false
 }
 ```
@@ -803,6 +805,34 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
 - `played` is true when it is the move from the game.
 - The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so.
 - An illegal move or a ply without an analysed move gets `400` with `bad_request`.
+
+### POST /api/wrong-move
+
+What a wrong answer to a puzzle runs into, for a player who is still looking for the right one.
+Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3", "move": "h5e5" }`, where `fen` is the position the move was played in and `move` is UCI or SAN.
+
+```json
+{
+  "uci": "h5e5",
+  "san": "Qxe5+",
+  "fen": "r1bqkbnr/pppp1ppp/2n5/4Q3/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 0 3",
+  "label": "Blunder",
+  "win_before": 46.8,
+  "win_after": 5.2,
+  "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance would go from 47% to 5%.",
+  "line": [
+    { "uci": "h5e5", "san": "Qxe5+", "does": "takes the pawn on e5, check" },
+    { "uci": "c6e5", "san": "Nxe5", "does": "takes the queen on e5" }
+  ]
+}
+```
+
+- Nothing in the answer names Stockfish's choice: `comment` only says what the wrong move allows, and `line` stops before the player would play that choice a move later.
+- `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
+- `fen` is the position after the move, `does` means what it does on a `ReviewMove`, and the win chances are those of the side that moved.
+- `label` can be a good one, for a move that is sound but is not the answer; `comment` then says so.
+- A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
+- An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### GET /api/jobs
 
@@ -906,8 +936,7 @@ How the practice game went, which of the player's own moves cost the most, and h
 - `index` is the move's place in the practice game's `moves`, `move` its name with the move number, and `fen` the position before it.
 - `label` and `comment` mean what they do on a `ReviewMove`.
 - `line` is the move and what it runs into, and `best_line` is Stockfish's choice and what follows, both from `fen` and up to 7 plies.
-- `does` says in a few words what a move does on the board, such as `takes the queen on e5` or `check`, and is `null` when there is nothing plain to say.
-  It is worked out from the position, never written by a model.
+- `does` means what it does on a `ReviewMove`.
 - `game` is `null` when the practice game did not start from one of the player's games.
 
 A comparison takes a few seconds the first time, and up to about 20 for a long game.

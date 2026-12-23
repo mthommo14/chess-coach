@@ -73,3 +73,66 @@ def test_only_the_worst_suspects_are_searched_in_full(monkeypatch):
             b.push_san(san)
     verdict.costliest(b, "white")
     assert searched.count(verdict.DEPTH) <= 2 * verdict.SUSPECTS + 2
+
+
+def test_a_wrong_answer_shows_what_it_runs_into(built):
+    out = verdict.runs_into(HANGS, "Qxe5+")
+    assert out["label"] == "Blunder" and out["win_after"] < out["win_before"] - 20
+    assert out["comment"].startswith("Lets them win") and "the knight on c6 guarded e5" in out["comment"]
+    assert out["line"][:2] == [
+        {"uci": "h5e5", "san": "Qxe5+", "does": "takes the pawn on e5, check"},
+        {"uci": "c6e5", "san": "Nxe5", "does": "takes the queen on e5"},
+    ]
+    b = chess.Board(HANGS)
+    b.push_san("Qxe5+")
+    assert out["fen"] == b.fen()
+
+
+def test_a_wrong_answer_that_allows_mate_is_played_to_the_mate(built):
+    out = verdict.runs_into("r5k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1", "Rb7")
+    assert out["comment"].startswith("Allows mate in 2. Your win chance would go from ")
+    assert [m["san"] for m in out["line"]] == ["Rb7", "Ra1+", "Rb1", "Rxb1#"]
+    assert out["line"][-1]["does"] == "takes the rook on b1, checkmate"
+
+
+def _fixed(monkeypatch, fen: str, before: tuple[int, list[str]], after: tuple[int, list[str]]) -> None:
+    """Stockfish's answers in `fen` and after any move from it: centipawns for White, and a line."""
+
+    def evaluate(b, depth=18, game_id=None):
+        cp, sans = before if b.fen() == fen else after
+        c = b.copy()
+        return cp, None, [c.push_san(san) for san in sans]
+
+    monkeypatch.setattr(verdict, "evaluate", evaluate)
+
+
+def test_a_loss_far_down_the_line_is_not_what_the_answer_runs_into(monkeypatch):
+    # Instead of mate the rook steps aside. Black wins a pawn some ten moves later, which explains nothing now.
+    fen = "3q2k1/5ppp/8/8/8/8/P4PPP/3R2K1 w - - 0 1"
+    far = ["g6", "g3", "Kg7", "Rf1", "Qa5", "Ra1", "Qd2", "h3", "Qb2", "Re1", "Qxa2", "Kg2"]
+    _fixed(monkeypatch, fen, (9999, ["Rxd8#"]), (-420, far))
+    out = verdict.runs_into(fen, "Rb1")
+    assert out["comment"].startswith("Gives your advantage away.") and len(out["line"]) == 2
+
+
+def test_the_better_move_is_not_given_away_a_move_later(monkeypatch):
+    """The knight can still take the queen after a waiting move, and Stockfish's line would say so."""
+    fen = "3q2k1/5ppp/4N3/8/8/8/5PPP/6K1 w - - 0 1"
+    _fixed(monkeypatch, fen, (600, ["Nxd8"]), (100, ["h6", "Nxd8"]))
+    monkeypatch.setattr(verdict.commentary, "runs_into", lambda rows, i: ("Lets them win something.", 5))
+    assert [m["san"] for m in verdict.runs_into(fen, "h3")["line"]] == ["h3", "h6"]
+
+
+def test_a_harmless_answer_is_not_called_bad(built):
+    out = verdict.runs_into(chess.STARTING_FEN, "Nf3")
+    assert out["label"] in ("Best", "Excellent", "Good") and "win chance" not in out["comment"]
+    assert len(out["line"]) == 2
+
+
+@pytest.mark.parametrize("fen, move", [
+    ("nonsense", "e4"), (chess.STARTING_FEN, "e5"), ("8/8/8/8/8/8/8/8 w - - 0 1", "e4"),
+    ("7k/5KQ1/8/8/8/8/8/8 b - - 0 1", "Kh7"),
+])  # fmt: skip
+def test_a_wrong_answer_that_cannot_be_judged(data_dir, fen, move):
+    with pytest.raises(verdict.VerdictError):
+        verdict.runs_into(fen, move)

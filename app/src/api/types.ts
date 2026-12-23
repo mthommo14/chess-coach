@@ -338,6 +338,11 @@ export interface ReviewMoment {
   readonly contexts: readonly string[];
 }
 
+/** A move of a line, with what it does on the board in a few words, or null when there is nothing plain to say. */
+export interface ToldMove extends Move {
+  readonly does: string | null;
+}
+
 /** What a move's label does not say: it is still in the opening book, a sound move that offers material, or a mate missed or allowed in a game already won or lost. */
 export type MoveMark = 'book' | 'brilliant' | 'missed_mate' | 'allowed_mate';
 
@@ -360,9 +365,9 @@ export interface ReviewMove extends Move {
   /** One sentence on what Stockfish's move does, when there is something to say. */
   readonly best_comment: string | null;
   /** Stockfish's line from the position before the move; empty when the move was its choice. */
-  readonly best_line: readonly Move[];
+  readonly best_line: readonly ToldMove[];
   /** Stockfish's line after the move. */
-  readonly reply_line: readonly Move[];
+  readonly reply_line: readonly ToldMove[];
   /** A move the review stops at. */
   readonly stop: boolean;
 }
@@ -374,7 +379,7 @@ export interface TriedMove extends Move {
   readonly mark: MoveMark | null;
   readonly eval_cp: number;
   readonly comment: string;
-  readonly reply_line: readonly Move[];
+  readonly reply_line: readonly ToldMove[];
   /** It is the move from the game. */
   readonly played: boolean;
 }
@@ -442,11 +447,6 @@ export interface PracticeGame {
 export type PracticeGameRequest =
   | { readonly game_id: string; readonly ply: number; readonly level: number }
   | { readonly fen: string; readonly color?: Color; readonly level: number };
-
-/** A move of a line, with what it does on the board in a few words, or null when there is nothing plain to say. */
-export interface ToldMove extends Move {
-  readonly does: string | null;
-}
 
 /** The player's move that cost the most in a practice game. */
 export interface CostliestMove extends Move {

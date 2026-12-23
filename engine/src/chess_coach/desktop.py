@@ -6,10 +6,11 @@ same thing about the same game. The shapes are in docs/api.md.
 
 from typing import Literal
 
+import chess
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import aigame, classify, db, jobs, play, retry, review, state, training
+from chess_coach import aigame, classify, db, jobs, play, retry, review, state, training, verdict
 from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
@@ -58,6 +59,11 @@ class TryIn(Body):
     move: str = Field(min_length=2, max_length=10)
 
 
+class WrongMoveIn(Body):
+    fen: str = Field(max_length=120)
+    move: str = Field(min_length=2, max_length=10)
+
+
 def _job(job: dict) -> dict:
     """A job without its result, which can be a whole review."""
     return {
@@ -72,6 +78,12 @@ def _puzzles_by_ply(game_id: str) -> dict[int, list[str]]:
     for puzzle_id in ids:
         out.setdefault(int(puzzle_id.split(":")[2]), []).append(puzzle_id)
     return out
+
+
+def _after(fen: str, uci: str) -> str:
+    b = chess.Board(fen)
+    b.push_uci(uci)
+    return b.fen()
 
 
 def _trend(pattern: str, title: str) -> dict:
@@ -136,7 +148,7 @@ def router() -> APIRouter:
             raise ApiError(404, "not_found", str(err)) from err
         except jobs.NoJobsHereError as err:
             raise ApiError(503, "unavailable", str(err)) from err
-        except (jobs.JobError, play.PlayError, retry.RetryError, training.TrainingError) as err:
+        except (jobs.JobError, play.PlayError, retry.RetryError, training.TrainingError, verdict.VerdictError) as err:
             raise ApiError(400, "bad_request", str(err)) from err
 
     @r.get("/ai-games")
@@ -168,12 +180,25 @@ def router() -> APIRouter:
     def game(game_id: str) -> dict:
         found = attempt(review.review, game_id)
         by_ply = _puzzles_by_ply(game_id)
-        moves = [m | {"puzzles": by_ply.get(m["ply"], [])} for m in found["moves"]]
+        moves = [
+            m
+            | {
+                "puzzles": by_ply.get(m["ply"], []),
+                "best_line": verdict.told(m["fen_before"], [x["uci"] for x in m["best_line"]]),
+                "reply_line": verdict.told(_after(m["fen_before"], m["uci"]), [x["uci"] for x in m["reply_line"]]),
+            }
+            for m in found["moves"]
+        ]
         return found | {"moves": moves, "player": player_name()}
 
     @r.post("/games/{game_id}/try")
     def try_move(game_id: str, body: TryIn) -> dict:
-        return attempt(retry.try_move, game_id, body.ply, body.move)
+        found = attempt(retry.try_move, game_id, body.ply, body.move)
+        return found | {"reply_line": verdict.told(found["fen"], [m["uci"] for m in found["reply_line"]])}
+
+    @r.post("/wrong-move")
+    def wrong_move(body: WrongMoveIn) -> dict:
+        return attempt(verdict.runs_into, body.fen, body.move)
 
     @r.get("/jobs")
     def job_list() -> dict:

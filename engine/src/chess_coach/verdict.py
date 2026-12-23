@@ -1,13 +1,16 @@
-"""Stockfish's verdict on moves that no review has: the player's own in a practice game.
+"""Stockfish's verdict on moves that no review has: the player's own in a practice game, and a wrong answer.
 
 The label, the sentence and the words for each move of a line come from the same rules as the game review and the
 coach's explanations, and searches are shared with the coach, so all of them say the same about the same position.
 """
 
+from functools import lru_cache
+
 import chess
 import chess.pgn
 
-from chess_coach import commentary, db, events, quick, triage, words
+from chess_coach import analyse, commentary, db, events, quick, triage, words
+from chess_coach.coach import board as practice
 from chess_coach.coach import explain
 from chess_coach.config import coach_db
 from chess_coach.stockfish import MATE_CP
@@ -15,6 +18,11 @@ from chess_coach.stockfish import MATE_CP
 DEPTH = explain.DEPTH  # as deep as the game review, so the two can be compared
 SUSPECTS = 5  # moves of a practice game searched in full, because the player is waiting for the answer
 SHOWN = 1 + 2 * 3  # the move itself, then the best three moves by each side
+LONGEST = 1 + 2 * 5  # a wrong answer's line goes on until the damage is done, a mate in 5 at the most
+
+
+class VerdictError(ValueError):
+    """A move that cannot be judged, in words the player can read."""
 
 
 def _reviewed(b: chess.Board, game_id: str | None) -> tuple | None:
@@ -46,11 +54,55 @@ def evaluate(b: chess.Board, depth: int = DEPTH, game_id: str | None = None) -> 
 
 
 def told(fen: str, ucis: list[str]) -> list[dict]:
-    """The moves of a line with a few words on what each does on the board, or null when there is nothing to see."""
+    """The moves of a line with a few words on what each does on the board, or null when there is nothing to see.
+
+    Kept, because a review has hundreds of lines. The caller gets the kept list, so it must not change it."""
+    return _told(fen, tuple(ucis))
+
+
+@lru_cache(maxsize=4096)
+def _told(fen: str, ucis: tuple[str, ...]) -> list[dict]:
     b, out = chess.Board(fen), []
-    for fact in explain._facts(b, ucis):
+    for fact in explain._facts(b, list(ucis)):
         out.append({"uci": fact["uci"], "san": b.san_and_push(chess.Move.from_uci(fact["uci"])), "does": fact["does"]})
     return out
+
+
+def _as_game(b: chess.Board, color: chess.Color) -> dict:
+    """The moves on `b` as a game of the player's, for the code that makes rows from games."""
+    return {"game_id": "practice", "pgn": str(chess.pgn.Game.from_board(b)), "my_color": "w" if color else "b",
+            "base_s": None, "inc_s": None}  # fmt: skip
+
+
+def runs_into(fen: str, text: str) -> dict:
+    """What a wrong answer to a puzzle runs into. Nothing in it names the better move or plays it."""
+    try:
+        b = chess.Board(fen)
+    except ValueError as err:
+        raise VerdictError(f"Not a valid FEN: {err}.") from err
+    if not b.is_valid():
+        raise VerdictError("That position is not legal.")
+    if b.is_game_over():
+        raise VerdictError("The game is over in that position.")
+    try:
+        move = practice.parse_move(b, text)
+    except ValueError as err:
+        raise VerdictError(f"{text} is not a legal move there.") from err
+    best = evaluate(b)
+    b.push(move)
+    after = evaluate(b)
+    row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
+    reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
+    comment, enough = commentary.runs_into([row, reply], 0)
+    line = [move.uci(), *(m.uci() for m in after[2])][: max(2, min(enough, LONGEST))]
+    # The better move often still works a move later, and the line must not play it for a player who is looking for it.
+    answer = best[2][0].uci() if best[2] else None
+    line = next((line[:i] for i in range(2, len(line), 2) if line[i] == answer), line)
+    return {
+        "uci": row["uci"], "san": row["san"], "fen": b.fen(), "label": row["cls"],
+        "win_before": round(row["mover_win_before"], 1), "win_after": round(row["mover_win_after"], 1),
+        "comment": comment, "line": told(fen, line),
+    }  # fmt: skip
 
 
 def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
@@ -59,14 +111,12 @@ def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | 
     `b` carries the moves that led to it. As in `quick`, a scan of every position finds the moves worth a full search;
     here those are only the player's own, and at most the worst SUSPECTS of them. `game_id` is the game
     the practice game started from."""
-    game = {"game_id": "practice", "pgn": str(chess.pgn.Game.from_board(b)), "my_color": color[0],
-            "base_s": None, "inc_s": None}  # fmt: skip
 
     def suspects(rows: list[dict]) -> list[int]:
         mine = [i for i in triage.flagged(rows) if rows[i]["mine"]]
         return sorted(mine, key=lambda i: rows[i]["loss"], reverse=True)[:SUSPECTS]
 
-    rows = quick.look(game, lambda p, depth: evaluate(p, depth, game_id), suspects)
+    rows = quick.look(_as_game(b, color == "white"), lambda p, depth: evaluate(p, depth, game_id), suspects)
     bad = [i for i, r in enumerate(rows) if r["mine"] and r["depth"] == DEPTH and r["cls"] in commentary.BAD]
     if not bad:
         return None
