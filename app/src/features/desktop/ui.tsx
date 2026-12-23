@@ -122,7 +122,7 @@ export function stopAfter(key: string, from: number, boxes: readonly { readonly 
   const here = boxes[from]!;
   const down = key === 'ArrowDown';
   // The nearest line in that direction, and in it the one straight above or below.
-  const beyond = boxes.map((box, index) => ({ ...box, index })).filter((box) => (down ? box.top > here.top + 4 : box.top < here.top - 4));
+  const beyond = boxes.map(({ left, top }, index) => ({ left, top, index })).filter((box) => (down ? box.top > here.top + 4 : box.top < here.top - 4));
   if (beyond.length === 0) return from;
   const top = down ? Math.min(...beyond.map((box) => box.top)) : Math.max(...beyond.map((box) => box.top));
   const line = beyond.filter((box) => Math.abs(box.top - top) <= 4);
@@ -242,16 +242,16 @@ interface MenuProps {
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 /** A short list over the page. The browser closes it on Escape or a press outside, and puts the focus back. */
-function MenuList({ title, items, bare = false, id, spot, list, onOpen }: MenuProps & {
+function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: MenuProps & {
   readonly id: string;
   /** What it stands beside. */
   readonly spot: () => Spot;
-  readonly list: RefObject<HTMLDivElement | null>;
+  readonly listRef: RefObject<HTMLDivElement | null>;
   readonly onOpen?: (open: boolean) => void;
 }) {
   const [place, setPlace] = useState({});
   const onKeyDown = (event: KeyboardEvent) => {
-    const rows = [...list.current!.querySelectorAll('button')];
+    const rows = [...listRef.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
     if (to === undefined) return;
@@ -261,7 +261,7 @@ function MenuList({ title, items, bare = false, id, spot, list, onOpen }: MenuPr
   };
   return (
     <div
-      ref={list}
+      ref={listRef}
       id={id}
       popover="auto"
       className="menu"
@@ -282,7 +282,7 @@ function MenuList({ title, items, bare = false, id, spot, list, onOpen }: MenuPr
       onToggle={(event) => {
         const open = event.newState === 'open';
         onOpen?.(open);
-        if (open) (list.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? list.current!.querySelector('button'))?.focus();
+        if (open) (listRef.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? listRef.current!.querySelector('button'))?.focus();
       }}
     >
       {bare ? null : <small>{title}</small>}
@@ -294,7 +294,7 @@ function MenuList({ title, items, bare = false, id, spot, list, onOpen }: MenuPr
           aria-checked={item.on}
           tabIndex={-1}
           onClick={() => {
-            list.current!.hidePopover();
+            listRef.current!.hidePopover();
             item.run();
           }}
         >
@@ -325,7 +325,7 @@ export function MenuBtn(props: MenuProps & {
       <button ref={button} type="button" className={props.className} popoverTarget={id} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} data-tip={open ? undefined : props.label}>
         {props.children}
       </button>
-      <MenuList title={props.title} items={props.items} bare={props.bare} id={id} list={list} spot={() => button.current!.getBoundingClientRect()} onOpen={setOpen} />
+      <MenuList title={props.title} items={props.items} bare={props.bare} id={id} listRef={list} spot={() => button.current!.getBoundingClientRect()} onOpen={setOpen} />
     </>
   );
 }
@@ -341,7 +341,7 @@ export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<Men
       list.current?.showPopover();
     },
   }));
-  return <MenuList {...rest} id={id} list={list} spot={() => spot.current} />;
+  return <MenuList {...rest} id={id} listRef={list} spot={() => spot.current} />;
 }
 
 // ---------- rows ----------

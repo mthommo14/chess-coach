@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const WAIT_MS = 500;
+/** This soon after the last one, the next comes at once. */
+const STILL_READING_MS = 300;
 
 /** What a button does, and the key that does the same, a moment after the pointer or the focus rests on it. One for the whole page. */
 export function Tip() {
@@ -10,8 +12,12 @@ export function Tip() {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let showing = false;
+    let left = -Infinity;
     const hide = () => {
       clearTimeout(timer);
+      if (showing) left = performance.now();
+      showing = false;
       setOn(null);
     };
     const show = (event: Event, after: number) => {
@@ -20,8 +26,10 @@ export function Tip() {
       if (!target || (from instanceof Node && target.contains(from))) return;
       hide();
       timer = setTimeout(() => {
-        if (target.isConnected) setOn(target);
-      }, after);
+        if (!target.isConnected || !target.dataset.tip) return;
+        showing = true;
+        setOn(target);
+      }, performance.now() - left < STILL_READING_MS ? 0 : after);
     };
     const onOver = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') show(event, WAIT_MS);
@@ -36,13 +44,18 @@ export function Tip() {
     document.addEventListener('pointerover', onOver);
     document.addEventListener('pointerout', onOut);
     document.addEventListener('focusin', onFocus);
-    for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.addEventListener(name, hide, true);
+    // Something was done, so the next tip waits again.
+    const drop = () => {
+      hide();
+      left = -Infinity;
+    };
+    for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.addEventListener(name, drop, true);
     return () => {
       hide();
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('pointerout', onOut);
       document.removeEventListener('focusin', onFocus);
-      for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.removeEventListener(name, hide, true);
+      for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.removeEventListener(name, drop, true);
     };
   }, []);
 
@@ -50,6 +63,10 @@ export function Tip() {
     if (!on || !box.current) return;
     const anchor = on.getBoundingClientRect();
     const { width, height } = box.current.getBoundingClientRect();
+    if (on.dataset.tipSide === 'right') {
+      setPlace({ left: anchor.right + 8, top: Math.max(8, anchor.top + anchor.height / 2 - height / 2) });
+      return;
+    }
     const above = anchor.top - height - 7;
     setPlace({
       left: Math.max(8, Math.min(window.innerWidth - width - 8, anchor.left + anchor.width / 2 - width / 2)),

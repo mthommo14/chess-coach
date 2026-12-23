@@ -1,0 +1,100 @@
+// The search as it looks: one field and one list. Search.tsx gives it what was found.
+import { useState, type KeyboardEvent } from 'react';
+
+import { Icon } from '../Icon';
+import { Mini } from '../Mini';
+import type { Found, Goal } from './find';
+import { closeOver, Over } from './Over';
+
+export function Finder({ typed, found, searching, onType, onGo, onClose }: {
+  readonly typed: string;
+  readonly found: readonly Found[];
+  /** The server has not answered yet. */
+  readonly searching: boolean;
+  readonly onType: (typed: string) => void;
+  readonly onGo: (goal: Goal) => void;
+  readonly onClose: () => void;
+}) {
+  const [at, setAt] = useState(0);
+  const on = Math.min(at, found.length - 1);
+  const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
+  const go = (row: Found | undefined) => {
+    if (!row) return;
+    closeOver();
+    onGo(row.goal);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    // The field is the only stop in here: the arrow keys move through what was found.
+    const to = { ArrowDown: on + 1, ArrowUp: on - 1 }[event.key];
+    if (event.key === 'Enter') go(found[on]);
+    else if (to !== undefined && found.length > 0) {
+      const next = (to + found.length) % found.length;
+      setAt(next);
+      document.getElementById(`found-${next}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key !== 'Tab') return;
+    event.preventDefault();
+  };
+  return (
+    <Over label="Search" className="finder" onClose={onClose}>
+      <div className="ask-for">
+        <Icon name="search" size={18} />
+        <input
+          type="text"
+          role="combobox"
+          aria-expanded={found.length > 0}
+          aria-controls="found"
+          aria-activedescendant={found.length > 0 ? `found-${on}` : undefined}
+          aria-label="Search"
+          placeholder="Find something, or say what you want to do"
+          autoFocus
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          value={typed}
+          onChange={(event) => {
+            onType(event.target.value);
+            setAt(0);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        <kbd>Esc</kbd>
+        <button type="button" className="ib" aria-label="Close" onClick={closeOver}>
+          <Icon name="x" size={18} />
+        </button>
+      </div>
+      {nothing ? <p className="nothing" role="status">Nothing by that name.</p> : null}
+      <div id="found" className="found" role="listbox" aria-label="Found" aria-busy={searching}>
+        {(['Do', 'Threads and library'] as const).map((group) => {
+          const rows = found.map((row, index) => ({ row, index })).filter(({ row }) => row.group === group);
+          return rows.length === 0 ? null : (
+            <div key={group} role="group" aria-label={group}>
+              <h2 aria-hidden>{group}</h2>
+              {rows.map(({ row, index }) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  id={`found-${index}`}
+                  role="option"
+                  className={`row${index === on ? ' on' : ''}`}
+                  aria-selected={index === on}
+                  tabIndex={-1}
+                  data-thread={row.color}
+                  onPointerMove={() => index !== on && setAt(index)}
+                  onClick={() => go(row)}
+                >
+                  {row.fen ? <Mini fen={row.fen} flip={row.flip} grey={!row.color} /> : null}
+                  <span className="grow">
+                    <b className="clip">{row.title}</b>
+                    {row.detail ? <small className="clip">{row.detail}</small> : null}
+                  </span>
+                  {row.hotkey ? <kbd>{row.hotkey}</kbd> : index === on ? <kbd>Enter</kbd> : row.end ? <span className="end">{row.end}</span> : null}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </Over>
+  );
+}

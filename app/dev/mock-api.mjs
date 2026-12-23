@@ -18,6 +18,7 @@
 // A board with an illegal position or move gets 400, as from the real backend.
 // Text streams in small chunks with delays, with `: ping` comments every 2 seconds.
 
+import { Buffer } from 'node:buffer';
 import { Chess } from 'chess.js';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
