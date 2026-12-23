@@ -29,12 +29,12 @@ export type Lead = { readonly lead: string; readonly about: string } & (
 /** One true sentence about today: the brilliant move of the day, then what is due, then a question. */
 export function leadOf({ today }: Pick<BrilliantPage, 'today'>, { due }: TrainingOptions['again']): Lead {
   if (today) {
-    const about = `Today’s brilliant move, from a real game.${today.rating === null ? '' : ` Rated ${today.rating}.`}`;
-    if (today.set_id === null) return { does: 'solve', lead: `${colorName(today.orientation)} gives something away here, and it works.`, about };
+    const rated = today.rating === null ? '' : ` Rated ${today.rating}.`;
+    if (today.set_id === null) return { does: 'solve', lead: `${colorName(today.orientation)} gives something away here, and it works.`, about: `Today’s brilliant move, from a real game.${rated}` };
     const set = today.set_id;
     if (today.result === 'solved') return { does: 'another', set, lead: 'You found today’s brilliant move.', about: 'There is another one tomorrow, and as many as you like now.' };
     if (today.result === 'failed') return { does: 'another', set, lead: 'Today’s brilliant move got away.', about: 'It comes back in a few days. There are others now.' };
-    return { does: 'goOn', set, lead: 'Today’s brilliant move is still open.', about };
+    return { does: 'goOn', set, lead: 'Today’s brilliant move is still open.', about: `It is from a real game.${rated}` };
   }
   if (due === 1) return { does: 'again', lead: 'A puzzle is waiting to come back.', about: 'It went wrong last time. See whether you have it now.' };
   if (due > 1) return { does: 'again', lead: `${due} puzzles are waiting to come back.`, about: 'They went wrong last time. See whether you have them now.' };

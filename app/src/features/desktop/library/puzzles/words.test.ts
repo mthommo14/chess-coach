@@ -12,7 +12,7 @@ describe('the lead', () => {
     expect(leadOf(today({ orientation: 'black', rating: null }), again(0))).toMatchObject({ lead: 'Black gives something away here, and it works.', about: 'Today’s brilliant move, from a real game.' });
   });
   test('and then how it went', () => {
-    expect(leadOf(today({ set_id: 's' }), again(0))).toMatchObject({ does: 'goOn', set: 's', lead: 'Today’s brilliant move is still open.' });
+    expect(leadOf(today({ set_id: 's' }), again(0))).toMatchObject({ does: 'goOn', set: 's', lead: 'Today’s brilliant move is still open.', about: 'It is from a real game. Rated 1650.' });
     expect(leadOf(today({ set_id: 's', result: 'solved' }), again(0))).toMatchObject({ does: 'another', lead: 'You found today’s brilliant move.' });
     expect(leadOf(today({ set_id: 's', result: 'failed' }), again(0))).toMatchObject({ does: 'another', lead: 'Today’s brilliant move got away.' });
   });
