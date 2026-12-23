@@ -429,13 +429,15 @@ def search_library(
     with library() as lib:
         if lib is None:
             return [], 0
-        total = lib.execute(f"SELECT count(*) FROM puzzles WHERE {cond}", params).fetchone()[0]
-        rows = fetch_dicts(
-            lib.execute(
-                f"SELECT * FROM puzzles WHERE {cond} ORDER BY hash(puzzle_id || ?) LIMIT ?",
-                [*params, salt or secrets.token_hex(8), max(1, min(limit, 100))],
-            )
-        )
+        # One pass over the millions of puzzles for both the number and the choice. The chosen few are then read by id.
+        total, ids = lib.execute(
+            f"SELECT count(*), min_by(puzzle_id, hash(puzzle_id || ?), {max(1, min(limit, 100))}) "
+            f"FROM puzzles WHERE {cond}",
+            [salt or secrets.token_hex(8), *params],
+        ).fetchone()
+        marks = ", ".join("?" * len(ids or []))
+        rows = fetch_dicts(lib.execute(f"SELECT * FROM puzzles WHERE puzzle_id IN ({marks})", ids)) if ids else []
+    rows.sort(key=lambda r: ids.index(r["puzzle_id"]))
     return [catalog.library_to_api(r) for r in rows], total
 
 
