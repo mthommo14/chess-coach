@@ -22,7 +22,7 @@ import type { Board, Thread, Workspace } from '../store/model';
 import { cut } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
 import { contextOf } from '../store/status';
-import { givesAway, helpedWith, lessonBoard, setBoard } from '../store/subjects';
+import { givesAway, helpedWith, lessonBoard, setBoard, tells } from '../store/subjects';
 import { boardOf, changeThread, openThread, putBoard, threadOf, touch } from '../store/threads';
 import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
 import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, wordsFrom } from '../store/words';
@@ -256,8 +256,21 @@ function onEvent(turn: Turn, event: ChatEvent) {
   }
 }
 
-function onDone({ thread: id }: Turn) {
+/** The question asked last, and the words of its answer. */
+function lastWords({ chat: { items } }: Thread): { readonly asked: string; readonly says: string } {
+  const at = items.findLastIndex((item) => item.kind === 'user');
+  const question = items[at];
+  const parts = items.slice(at + 1).flatMap((item) => (item.kind === 'assistant' && item.local === undefined ? item.parts : []));
+  return { asked: question?.kind === 'user' ? question.text : '', says: parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join(' ') };
+}
+
+function onDone({ thread: id, board: about }: Turn) {
   coachIs('ready');
+  const thread = workspace.thread(id);
+  if (thread) {
+    const { asked, says } = lastWords(thread);
+    change((board) => tells(board, says, asked), about);
+  }
   // It can have made sets and lessons, saved a note or started an analysis on the way.
   for (const kind of ['sets', 'lesson', 'progress', 'walks', 'path']) invalidate(kind);
   resumeJobs();

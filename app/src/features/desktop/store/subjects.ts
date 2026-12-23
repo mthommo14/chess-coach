@@ -202,6 +202,21 @@ export function givesAway(board: Board, { fen, moves }: Pick<BoardEvent, 'fen' |
   return looked && moves[0]?.uci === looked.uci && samePlace(fen, puzzle.fen) ? actOnPuzzle(board, { type: 'told' }) : board;
 }
 
+/**
+ * And so do words that name the move, unless the player asked about its square: then they had found it. A pawn's move reads
+ * like a square, so it counts only with its number.
+ */
+export function tells(board: Board, says: string, asked: string): Board {
+  const state = sessionOf(board)?.puzzle;
+  const looked = state && expectedMove(state);
+  if (!looked) return board;
+  const told = (state.puzzle.kind === 'tactic' ? [looked] : state.puzzle.acceptable).some(({ uci, san }) => {
+    const name = san.replace(/[+#]/g, '');
+    return !asked.includes(uci.slice(2, 4)) && new RegExp(`(?<!\\w)${name.length === 2 ? '\\d+\\.+ ?' : ''}${name}(?![\\w=]|-O)`).test(says);
+  });
+  return told ? actOnPuzzle(board, { type: 'told' }) : board;
+}
+
 /** The last wrong try at the move being looked for, or null when there is none. */
 export function missOf(board: Board) {
   const puzzle = sessionOf(board)?.puzzle;

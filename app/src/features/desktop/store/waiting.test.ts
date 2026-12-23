@@ -8,7 +8,7 @@ import { shownFen, shownMove } from './line';
 import { START_FEN } from './model';
 import { canMove, move } from './moves';
 import { conceals, isLoading, stripOf } from './status';
-import { brilliantAt, givesAway, helpedWith, morePuzzles, sessionOf, wantsMore } from './subjects';
+import { brilliantAt, givesAway, helpedWith, morePuzzles, sessionOf, tells, wantsMore } from './subjects';
 import { waitingBegun, waitingBoard, waitingFailed, waitingOf } from './waiting';
 
 const after = (fen: string, uci: string) => playUci(fen, uci)!.fen;
@@ -123,5 +123,14 @@ describe('what the coach helps with counts', () => {
     const line = (uci: string) => ({ fen: MATE, moves: [{ uci }] }) as unknown as Parameters<typeof givesAway>[1];
     expect(sessionOf(givesAway(solving(), line('d1h5')))!.puzzle!.revealed).toBe(true);
     expect(sessionOf(givesAway(solving(), line('d1g4')))!.puzzle!.revealed).toBe(false);
+  });
+  test('and so do words that name the move, unless the player had found it', () => {
+    const revealed = (says: string, asked = 'What is the answer?', one = solving()) => sessionOf(tells(one, says, asked))!.puzzle!.revealed;
+    expect(['[Qh5#]', 'It is 3.Qh5.', 'Play Qh5, and it is over.'].map((says) => revealed(says))).toEqual([true, true, true]);
+    expect(['Look at the queen.', 'Qh5xe8 is no move.', 'What does h5 have to do with it?'].map((says) => revealed(says))).toEqual([false, false, false]);
+    expect(revealed('Yes, Qh5 is mate.', 'Is queen to h5 good?')).toBe(false);
+    const pawn = waitingBegun(board(), set(puzzle('lichess:a', { solution: [{ uci: 'e4e5', san: 'e5' }] })), 10);
+    expect(revealed('Your pawn can go to e5 later.', undefined, pawn)).toBe(false);
+    expect(revealed('3.e5 opens the line.', undefined, pawn)).toBe(true);
   });
 });
