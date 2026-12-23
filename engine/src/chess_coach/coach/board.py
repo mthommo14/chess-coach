@@ -82,10 +82,10 @@ def remember(session_id: str | None, boards) -> None:
 
 @dataclass
 class Seat:
-    """Where the player sits, as the last board they sent says: their side, and the puzzle they are still solving."""
+    """Where the player sits, as the last board they sent says."""
 
     side: chess.Color
-    solving: str | None = None  # the `key` of its position
+    solving: str | None = None  # the `key` of the position they are still to find a move in
 
 
 _seats: OrderedDict[str, Seat] = OrderedDict()
@@ -479,6 +479,21 @@ def on_a_step(parsed: BoardState) -> bool:
     return bool(parsed.walk and parsed.event_id and parsed.event_id.startswith(f"{parsed.walk}:"))
 
 
+def asks_for_a_move(parsed: BoardState) -> bool:
+    """Whether the position on screen asks the player for a move they have not found yet."""
+    from chess_coach.coach import walks
+
+    if parsed.mode == "puzzle":
+        return bool(parsed.puzzle and parsed.puzzle.get("puzzle_id") and parsed.puzzle.get("status") == "solving")
+    asked = None
+    if on_a_step(parsed):
+        with contextlib.suppress(walks.WalkError):
+            asked = walks.now(parsed.walk or "").asks
+    elif parsed.mode == "find_move" and (event := state.get_board_event(parsed.event_id or "")):
+        asked = chess.Board(event["fen"])
+    return asked is not None and key(asked) == key(parsed.screen)
+
+
 def _took_part(parsed: BoardState) -> bool:
     """Whether the moves on the board are a game the player played on from a position, against Stockfish."""
     by = {by for _, by in parsed.moves}
@@ -555,8 +570,8 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     you = parsed.orientation == "white"  # the app keeps the board on the player's side
     voice = facts.Voice(you)
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
-    solving = puzzle is not None and puzzle.get("puzzle_id") and puzzle.get("status") == "solving"
-    sit(session_id, you, (parsed.wrong[-1][0] if parsed.wrong else parsed.screen) if solving else None)
+    looking = (parsed.wrong[-1][0] if parsed.wrong else parsed.screen) if asks_for_a_move(parsed) else None
+    sit(session_id, you, looking)
     lines = [
         "[The Practice board, as the app sent it with this message. "
         "All of it was worked out by the app, so it is true.",

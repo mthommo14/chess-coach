@@ -38,7 +38,7 @@ def moves(parsed: practice.BoardState) -> list[chess.Move]:
 
 
 def to_check(parsed: practice.BoardState) -> list[chess.Move]:
-    return [] if _to_find(parsed) else moves(parsed)[:CHECKED]
+    return [] if practice.asks_for_a_move(parsed) else moves(parsed)[:CHECKED]
 
 
 def describe(parsed: practice.BoardState, voice: facts.Voice, session_id: str | None) -> list[str]:
@@ -51,7 +51,7 @@ def describe(parsed: practice.BoardState, voice: facts.Voice, session_id: str | 
     if parsed.squares:
         marked = ", ".join(f"{chess.square_name(s)} ({_on(parsed.screen, s, voice)})" for s in parsed.squares)
         out.append(f"The player has marked {marked}.")
-    if moves(parsed) and _to_find(parsed):
+    if moves(parsed) and practice.asks_for_a_move(parsed):
         out.append("There is a move to find here, so nothing was checked for the arrow. Ask the player to try it on "
                    "the board, and do not say whether it is right.")  # fmt: skip
     out += [said for move in to_check(parsed) if (said := _checked(parsed.screen, move, session_id))]
@@ -62,21 +62,6 @@ def _move(board: chess.Board, start: chess.Square, end: chess.Square) -> chess.M
     with contextlib.suppress(ValueError):
         return board.find_move(start, end)
     return None
-
-
-def _to_find(parsed: practice.BoardState) -> bool:
-    """Whether the position on screen asks the player for a move they have not found yet."""
-    from chess_coach.coach import walks
-
-    if parsed.mode == "puzzle":
-        return (parsed.puzzle or {}).get("status") == "solving"
-    asked = None
-    if practice.on_a_step(parsed):
-        with contextlib.suppress(walks.WalkError):
-            asked = walks.now(parsed.walk or "").asks
-    elif parsed.mode == "find_move" and (event := practice.state.get_board_event(parsed.event_id or "")):
-        asked = chess.Board(event["fen"])
-    return asked is not None and practice.key(asked) == practice.key(parsed.screen)
 
 
 def _on(board: chess.Board, square: chess.Square, voice: facts.Voice) -> str:

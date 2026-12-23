@@ -25,6 +25,20 @@ _MOVE = re.compile(
     r"|[a-h][18]=[QRBN]|[a-h][1-8])[+#]?(?![A-Za-z0-9])"
 )
 LINE = re.compile(r"\d{1,3}\.(?:\.\.)?\s?\S+(?:\s+(?:\d{1,3}\.(?:\.\.)?\s?)?[KQRBNOa-h][^\s,?]{1,6}){4,}")
+# "Why not take the pawn?", "what if he takes it with the knight?", "can I take on e5?"
+_TAKE = re.compile(
+    r"""\b(?:(?:why|how\ come)\ (?:not|can'?t|don'?t|didn'?t|couldn'?t|shouldn'?t|wouldn'?t)
+           |(?:can|could|should)(?:n'?t)?|what\ if|what\ (?:happens\ )?(?:when|about))
+        (?:\ (?:i|we)|\ (?P<they>he|she|they|the\ opponent|my\ opponent))?(?:\ just|\ simply|\ not)?
+        \ (?:takes?|taking|captures?|capturing|grabs?|grabbing)
+        (?:(?:\ (?:the|that|this|his|her|their|my)(?:\ free|\ hanging|\ loose)?
+             \ (?P<piece>pawn|knight|bishop|rook|queen)
+             |\ (?:it|that|this)(?!\ (?!on\b|with\b|then\b|here\b|now\b|there\b)\w))
+           (?:\ on\ (?P<square>[a-h][1-8]))?
+          |\ on\ (?P<on>[a-h][1-8]))
+        (?:\ with\ (?:the|my|his|her|their)\ (?P<by>pawn|knight|bishop|rook|queen|king))?\b""",
+    re.I | re.X,
+)
 _WHY = re.compile(
     r"\b(why|wrong|bad|better|worse|instead|mistake|blunder|inaccuracy|lose|losing|lost|happens?|follows?|next|show"
     r"|good|best|works?|just|can'?t|cannot|what if|should)\b",
@@ -159,6 +173,34 @@ def _pawn_move(message: str, m: re.Match) -> bool:
     return bool(re.search(r"\b(play|played|plays|playing|push|pushed|move|about|why not|is|was|if|do|does)$", before))
 
 
+def _taking(message: str, parsed: practice.BoardState) -> First | None:
+    """ "Why not take the pawn?" when the side it is about has one such capture, in the likeliest position that has."""
+    asked = _TAKE.search(message)
+    if asked is None:
+        return None
+    me, square = parsed.orientation == "white", (asked["square"] or asked["on"] or "").lower()
+    side = not me if asked["they"] else me
+    for place in _places(parsed):
+        b = place.board
+        if b.turn != side:
+            continue
+        found = [
+            m for m in b.generate_legal_captures()
+            if (not asked["piece"] or asked["piece"].lower() == _name_of(b, m))
+            and (not square or square == chess.square_name(m.to_square))
+            and (not asked["by"] or asked["by"].lower() == chess.piece_name(b.piece_type_at(m.from_square) or 1))
+        ]  # fmt: skip
+        if len(found) == 1:
+            return _explain(place, found[0])
+        if found:
+            return None  # the coach asks which one, or sees it from the talk
+    return None
+
+
+def _name_of(b: chess.Board, capture: chess.Move) -> str:
+    return chess.piece_name(b.piece_type_at(capture.to_square) or chess.PAWN)  # nothing stands there en passant
+
+
 def _explain(place: _Place, move: chess.Move) -> First:
     return First("explain_move", {**place.names, "move": place.board.san(move)})
 
@@ -216,6 +258,8 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
             return [First("explain_brilliant_move", told.args), told]
         # Asked about two, the board ends with the one the question is about, which is the first one named.
         return [_explain(place, move) for place, move in reversed(named[:MOST])]
+    if taken := _taking(message, parsed):
+        return [taken]
     if drawn.meant(message, parsed):
         return [_explain(_Place(parsed.screen, {"fen": parsed.screen.fen()}), m) for m in drawn.to_check(parsed)[:1]]
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":

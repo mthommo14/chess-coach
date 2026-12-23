@@ -41,6 +41,36 @@ def test_a_square_or_a_move_that_is_not_there_runs_nothing(message):
     assert first.calls(message, shown()) == []
 
 
+def after(*moves: str, orientation: str = "white") -> board.BoardState:
+    b, sent = chess.Board(), []
+    for san in moves:
+        move = b.parse_san(san)
+        sent.append({"uci": move.uci(), "san": san, "by": "me"})
+        b.push(move)
+    return shown(start_fen=chess.STARTING_FEN, moves=sent, fen=b.fen(), orientation=orientation)
+
+
+@pytest.mark.parametrize(
+    "message, at, move",
+    [("Why not take the pawn?", after("e4", "e5", "f4", orientation="black"), "exf4"),
+     ("why can't I just take the pawn", after("e4", "d5"), "exd5"),
+     ("what if he takes it?", after("e4", "d5", "Nc3"), "dxe4"),
+     ("what if she takes the pawn?", after("e4", "d5"), None),  # it is White's move, and Black had nothing to take
+     ("What about taking on e5 with the queen?", shown(), "Qxe5+"),
+     ("could I take the pawn on f7", shown(), "Qxf7+"),
+     ("why not take that pawn?", after("e4", "e5", "Nf3", "Nc6", "d4", "Nf6", "d5", orientation="white"), None),
+     ("why not take the pawn?", shown(), None),  # there are three
+     ("can you take a king?", after("e4", "d5"), None),
+     ("why not take that idea further", after("e4", "d5"), None),
+     ("why not take the queen?", after("e4", "d5"), None)],
+)  # fmt: skip
+def test_a_capture_in_words_is_the_move_it_means(message, at, move):
+    found = first._taking(message, at)
+    assert (found and found.args["move"]) == move
+    if move:
+        assert first.calls(message, at) == [found]
+
+
 def test_of_two_moves_the_board_ends_with_the_first_one_named():
     got = first.calls("why is Qxe5+ worse than Nf3?", shown())
     assert [c.args["move"] for c in got] == ["Nf3", "Qxe5+"]
