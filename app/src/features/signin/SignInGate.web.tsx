@@ -3,6 +3,7 @@ import '@/features/desktop/desktop.css';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
+import { choosePlayer, chosenPlayer } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import { KEY as APPEARANCE_KEY, useAppearance } from '@/features/desktop/appearance';
 import { Lockup } from '@/features/desktop/Brand';
@@ -10,29 +11,43 @@ import { cssVariables } from '@/features/desktop/palette';
 import { useScheme } from '@/features/desktop/scheme';
 import { Blank, Btn, Notice } from '@/features/desktop/ui';
 
-import { AGAIN_SECONDS, cleanCode, sendAgainText } from './signInText';
+import { AGAIN_SECONDS, cleanCode, inviteSecret, sendAgainText } from './signInText';
+
+/** How often a server that did not answer is asked again. */
+const AGAIN_MS = 10_000;
 
 /** Shows the app to a browser that may use it. On the player's own computer that is every browser. */
 export function SignInGate({ children }: { readonly children: ReactNode }) {
   const { access } = useSite();
+  const [invite] = useState(() => inviteSecret(window.location.pathname, window.location.hash));
   const [failed, setFailed] = useState<string | null>(null);
   const check = useCallback(
     () =>
       api.health().then(
         (health) => {
           setFailed(null);
-          setSite({ hosted: health.hosted, access: health.signed_in ? 'in' : 'out' });
+          const chosen = chosenPlayer();
+          // The player this browser remembers is not here any more: start again with the usual one.
+          if (health.signed_in && chosen && !health.players.some((player) => player.id === chosen)) return choosePlayer(null);
+          // Someone who is in already has no use for an invite.
+          if (health.signed_in && invite !== null) return window.location.replace('/');
+          setSite({ hosted: health.hosted, access: health.signed_in ? 'in' : 'out', players: health.players });
         },
         // An app that is already open says for itself that the server is away.
         (error: unknown) => setFailed(error instanceof ApiError ? error.message : 'Something went wrong.'),
       ),
-    [],
+    [invite],
   );
   useEffect(() => {
     void check();
   }, [check]);
+  useEffect(() => {
+    if (!failed) return;
+    const again = setInterval(() => void check(), AGAIN_MS);
+    return () => clearInterval(again);
+  }, [failed, check]);
   if (access === 'in') return children;
-  if (access === 'out') return <Page><SignIn /></Page>;
+  if (access === 'out') return <Page>{invite === null ? <SignIn /> : <Join secret={invite} />}</Page>;
   return (
     <Page>
       {failed ? <Blank alert title="ChessBrain is not answering" detail={failed} action={<Btn look="primary" icon="rotate-ccw" onClick={() => void check()}>Try again</Btn>} /> : null}
@@ -76,7 +91,6 @@ function Page({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** Two short steps: where to send the email, then the code that is in it. */
 /** Seconds left of the wait before another email, by the clock, because a phone stops the page while its mail is open. */
 function useCountdown(): readonly [number, () => void] {
   const [until, setUntil] = useState(0);
@@ -97,6 +111,42 @@ function useCountdown(): readonly [number, () => void] {
   return [left, start];
 }
 
+/** One step for someone with an invite link: an address to be known by, and they are in. */
+function Join({ secret }: { readonly secret: string }) {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api.join(secret, email.trim());
+      window.location.replace('/'); // a fresh page, without the secret in its address
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : 'Something went wrong. Try again.');
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="sign-in-card" onSubmit={(event) => void submit(event)}>
+      <Lockup />
+      <div>
+        <h1>You are invited</h1>
+        <p>ChessBrain goes through your Chess.com games with you. Your email address only shows who used this link. Nothing is sent to it.</p>
+      </div>
+      {problem ? <Notice tone="error">{problem}</Notice> : null}
+      <div>
+        <label className="field-label" htmlFor="join-email">Email</label>
+        <input id="join-email" type="email" name="email" autoComplete="email" autoFocus required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+      </div>
+      <Btn type="submit" look="primary" busy={busy}>Open ChessBrain</Btn>
+    </form>
+  );
+}
+
+/** Two short steps: where to send the email, then the code that is in it. */
 function SignIn() {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');

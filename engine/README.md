@@ -24,14 +24,13 @@ No code assumes any other location.
 
 ```
 <data>/
-  raw/                 Chess.com JSON: games/YYYY-MM.json, profile.json, stats.json
+  raw/<username>/      Chess.com JSON: games/YYYY-MM.json, profile.json, stats.json
   parquet/             the pipeline's tables, one parquet file each (the source of truth for coach.duckdb)
   coach.duckdb         analytics database, rebuilt by the pipeline from parquet/
   state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
   lichess/             the Lichess puzzle download and library.duckdb
   openings/            the Lichess opening book, as downloaded
   job_logs/            one log per background job
-  duckdb_extensions/   DuckDB's sqlite extension, used to read state.sqlite from DuckDB
 ```
 
 ## Storage
@@ -41,7 +40,7 @@ There are three databases, split by who writes them and how often.
 | File | Written by | Read by |
 |---|---|---|
 | `coach.duckdb` | every pipeline step, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
-| `state.sqlite` | the API only | the API; the coach's SQL tool reads it read-only |
+| `state.sqlite` | the API only | the API; the coach's SQL tool gets a copy without the conversations |
 | `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
 
 The hosted copy keeps the state in Postgres and fetches the other two (see "The hosted copy").
@@ -51,7 +50,8 @@ A rebuild writes a complete new database next to the old one and renames it into
 On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
 The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running.
 
-The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` opened read-only, the library and state stores attached read-only, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations and the spending, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+One answer is at most 200 rows and about 40,000 characters, and a value over 2,000 characters is cut short and says so.
 On top of that, only a single `SELECT` statement is accepted, results are capped by a row limit and a watchdog interrupts queries that run too long.
 
 ### coach.duckdb tables
@@ -65,11 +65,17 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 
 ### state.sqlite tables
 
+`migrations.py` makes them, in numbered steps, and the table `migrations` says which steps this file has had.
+To change a table, add a step; never edit one that has gone out.
+The steps run when the file is first opened, so a new version needs no command, and they take over a state from before there were steps as it is.
+
 - `puzzle_sets` (`id`, `title`, `rationale`, `created_at`, `session_id`).
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
-- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`).
+- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
-- `lessons` and `lesson_drills`: the opening lessons and how each line was drilled.
+- `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
+  An OpenRouter model's own memory of the conversation is in `chat_messages`, and holds only turns that ended well.
+- `lessons` and `lesson_drills`: the opening lessons and how each line was drilled, with a `write_id` like that of `attempts`.
 - `coach_memory`: goals, sessions and things to check next time.
 - `jobs`: background work and how far it has got.
 - `simulations`: practice games against Stockfish.
@@ -81,7 +87,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 
 | Command | What it does |
 |---|---|
-| `collect [--all]` | Downloads Chess.com data into `<data>/raw/`. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
+| `collect [--all]` | Downloads Chess.com data into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a Perth date. Progress is saved every 10 games. |
 | `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since (default: since the benchmark ended). |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
@@ -91,12 +97,13 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
 | `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
-| `refresh [--days N \| --since YYYY-MM-DD] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. |
+| `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
 | `serve` | Serves the API, the coach and the built web app on `127.0.0.1:8000` (see below). |
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge` | Checks the chess notes: their format, and with Stockfish every position in them. |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
+| `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs and practice games), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -280,6 +287,8 @@ All eight played the same 311 positions, from 73 of Stockfish's own games, and o
 - Sessions: a conversation's first turn creates an Agent SDK session whose id is the `session_id` the app sees; later turns resume it.
   SDK sessions are stored by Claude Code under `~/.claude/projects/`, so a conversation continues after the API restarts.
   A second turn while one is running gets `409`; `POST /api/chat/{session_id}/interrupt` stops the running turn and the stream ends with `done`.
+  A turn goes on when its reader leaves: the request stays open until the answer is finished and kept, and `GET /api/chat/{session_id}` reads it back.
+  The next question ends one nobody is reading.
   The stream sends `: ping` every 10 seconds while a turn runs.
 - When the app sends the board with a message, a short description of it goes before the message (see below).
 
@@ -287,6 +296,7 @@ All eight played the same 311 positions, from 73 of Stockfish's own games, and o
 
 The app's Practice pane holds a board that he and the coach share (`BoardState` and `BoardEvent` in `docs/api.md`).
 The code is in `src/chess_coach/coach/board.py`; the tools share one Stockfish process (`coach/engine.py`).
+A search that takes over a minute, or whose process dies, is done again on a new process (`stockfish.Engine`, which the pipeline uses as well, with five minutes).
 
 From the app to the coach:
 
@@ -400,7 +410,7 @@ uv run pytest
 
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
-Use a throwaway database, because the tests delete its `chess_coach` schema.
+Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
 
 ## The coach on OpenRouter
 
@@ -412,6 +422,24 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
 - `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first (`primeintellect/flex,alibaba`).
 
+## More than one player
+
+`.local/players.json` at the top of the repository, or `CHESS_COACH_MORE_PLAYERS` with the same text, lists the players besides the usual one:
+
+```json
+[{ "id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data" }]
+```
+
+- `id` names their folder and database schema, so it must not change once they have saved work: small letters, digits and `_`.
+- `data` is their data directory, with the layout of `engine/data`; without it, `players/<id>` in the usual one.
+- `players.Choose` reads which player a request names and `config.playing_as` carries it in a context variable, which threads and tasks started by the request inherit.
+  `config.username()`, `player_name()` and `data_dir()` read it, and through them everything else does, `state.connect()` included.
+- With nobody chosen they are the usual player's, so the command line and the MCP server are about that player.
+  To fetch and analyse another player's games from the command line, set `CHESS_COACH_USERNAME` and `CHESS_COACH_DATA_DIR` to theirs.
+- The opening book, the Lichess library and what the coach costs belong to everyone and stay in the usual data directory (`config.shared_dir()`, `state.common()`).
+- A cache of anything read from a player's data must have the player in its key, such as the path of their database.
+  `tests/test_players.py` asks for two players' data in turn and at once.
+
 ## The hosted copy
 
 [README.md](../README.md#put-a-private-copy-online) says how to set one up.
@@ -421,20 +449,27 @@ It is the same API with these switched on, and the local copy uses none of it.
 |---|---|
 | `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and refuses background jobs. The server does not start when a setting it needs is missing. |
 | `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
-| `ALLOWED_EMAIL` | The one address that may sign in. |
+| `ALLOWED_EMAIL` | The one address that may sign in with a code. |
 | `RESEND_API_KEY` | Sends the email with the code. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its sign-in and its file storage. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
 
-- **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, which Supabase's REST API does not serve, with row level security on and no policies.
+- **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
+  `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, each in one transaction under a lock.
+  While a new version goes live the old one still runs on the same tables, so a step only adds.
   The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
-- **Data** (`published.py`): each published file has a hash in its name, and `manifest.json` says which belong together.
+  Spending and sign-ins are in `chess_coach` for everyone.
+- **Data** (`published.py`): each player has a folder in the bucket (`main/`, `<id>/`), and `shared/` has the opening book and the library.
+  Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request, and looks for a newer manifest once a minute.
 - **The part of the library**: ratings 700 to 2000 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
   `publish` prints what it kept and what it left out.
+  With more than one player the ratings reach from the lowest one's range to the highest one's.
 - **Sign-in** (`signin.py`): Supabase makes the code and checks it, `mail.py` sends it, and the server then sets a session cookie of its own.
   The limits on guesses and emails, and the chance they leave a stranger, are beside `LIMITS`.
+- **Guests** (`signin.py`): `chess-coach invite` makes a link with a random secret, of which only a hash is stored.
+  Run it with the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
   `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.

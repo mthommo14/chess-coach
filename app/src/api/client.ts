@@ -4,6 +4,7 @@
 import { fetch as streamingFetch } from 'expo/fetch';
 
 import { apiOrigin } from './origin';
+import { playerHeaders } from './player';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
@@ -56,9 +57,9 @@ function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;
 }
 
-function authHeaders(): Record<string, string> {
+function callerHeaders(): Record<string, string> {
   const token = process.env.EXPO_PUBLIC_CHESS_COACH_TOKEN;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...playerHeaders() };
 }
 
 const ERROR_CODES: ReadonlySet<string> = new Set([
@@ -131,7 +132,7 @@ async function requestJson<T>(
       headers: {
         Accept: 'application/json',
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...authHeaders(),
+        ...callerHeaders(),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: init.signal,
@@ -149,6 +150,8 @@ export const api = {
   /** The hosted copy's sign-in. The session is a cookie the browser keeps, so nothing comes back to hold on to. */
   askForCode: (email: string) => requestJson<OkResponse>('/sign-in/code', { method: 'POST', body: { email } }),
   signIn: (email: string, code: string) => requestJson<OkResponse>('/sign-in', { method: 'POST', body: { email, code } }),
+  /** Opens an invite link: signs this browser in for 30 days. */
+  join: (secret: string, email: string) => requestJson<OkResponse>('/join', { method: 'POST', body: { secret, email } }),
   signOut: () => requestJson<OkResponse>('/sign-out', { method: 'POST' }),
   profile: (signal?: AbortSignal) => requestJson<Profile>('/profile', { signal }),
   puzzleSets: async (signal?: AbortSignal) =>
@@ -206,7 +209,7 @@ export async function streamChat(
       headers: {
         Accept: 'text/event-stream',
         'Content-Type': 'application/json',
-        ...authHeaders(),
+        ...callerHeaders(),
       },
       body: JSON.stringify(request),
       signal,

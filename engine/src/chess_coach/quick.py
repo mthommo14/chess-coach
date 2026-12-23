@@ -11,13 +11,13 @@ from collections.abc import Callable
 import chess
 import chess.engine
 
-from chess_coach import analyse, triage
+from chess_coach import analyse, stockfish, triage
 
 SCAN_DEPTH = 10
 DEEP_DEPTH = 18
 
 
-def analyse_game(engine: chess.engine.SimpleEngine, game: dict, deep: bool = True) -> list[dict]:
+def analyse_game(engine: stockfish.Engine, game: dict, deep: bool = True) -> list[dict]:
     """Move rows for one game. With `deep` False only the scan runs."""
     return look(game, lambda b, depth: analyse.evaluate(engine, b, depth, game["game_id"]),
                 triage.flagged if deep else lambda rows: [])  # fmt: skip

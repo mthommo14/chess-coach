@@ -54,6 +54,8 @@ These come from the original analysis the project grew out of and must stay the 
 - `coach.duckdb` is rebuilt whole by the pipeline and swapped in atomically; `state.sqlite` holds puzzle sets, attempts and chat sessions and is never touched by a rebuild.
 - `state.py` is the only way to the state, because the hosted copy keeps it in Postgres.
   SQL there must work in both, and `tests/test_shared_state.py` compares them.
+- A change to the state's tables is a new step at the end of `migrations.py`.
+  Never edit a step that has gone out, and only add: the version before it still runs while a new one goes live.
 - What the API imports at start must be in `hosting/pyproject.toml`; the pipeline's packages and the Claude SDK are not, and are loaded where they are used.
 - The coach has only its own in-process tools and loads none of this machine's Claude settings, `CLAUDE.md` files, skills or MCP servers.
   Keep it that way.
@@ -77,8 +79,10 @@ These come from the original analysis the project grew out of and must stay the 
 ## Out of scope for now
 
 - EAS builds, TestFlight, app store assets, and anything else that needs a native build or an Apple developer account.
-- More than one user.
-  There is one private hosted copy with one allowed address; everything else is for the owner's machine and a trusted home network, as the README's security section says.
+- Accounts for just anyone.
+  There is one private hosted copy, for its owner and the guests they give a link.
+  Everyone in it can switch between the players it is set up with, and each player's games and saved work are kept apart from the others'.
+  Everything else is for the owner's machine and a trusted home network, as the README's security section says.
 - New features or redesigns, and changes to the puzzle thresholds or the clustering, unless a brief asks for them.
 - A native Stockfish binary, an on-device engine, spaced repetition, and ratings for his own puzzles.
 - Changing Windows Firewall or any other machine setting, and installing global tools.

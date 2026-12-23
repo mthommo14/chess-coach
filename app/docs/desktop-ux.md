@@ -26,6 +26,7 @@ Leaving a layer puts the base back exactly as it was, so nothing tried or shown 
 - Closing a tab can be undone from the message that says so, and closing the last one leaves a new board.
 - Tabs are named after what they hold, and a double click or F2 renames one.
 - Tabs, conversations and drafts are kept in the browser, for each Chess.com account by itself.
+  The menu at the top right names the account that is loaded, and choosing another loads the page again with its games and boards.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
   Two windows add to what is kept and do not overwrite each other.
 

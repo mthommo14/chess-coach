@@ -43,7 +43,7 @@ export function PlayTool({ tab }: { readonly tab: Tab }) {
         </div>
       ) : null}
       {begun ? (
-        <div className="actions">
+        <div className={tab.shared ? 'actions flow' : 'actions'}>
           {over ? (
             <Btn look="primary" icon="plus" onClick={startNewGame}>
               New game

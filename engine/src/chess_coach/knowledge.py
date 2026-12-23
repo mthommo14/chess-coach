@@ -190,7 +190,7 @@ def run() -> None:
     from chess_coach import stockfish
 
     bad = [f"{n.id}: {p}" for n in notes().values() for p in problems(n)]
-    engine = stockfish.open_engine()
+    engine = stockfish.Engine()
     try:
         for n in notes().values():
             bad += check(engine, n)

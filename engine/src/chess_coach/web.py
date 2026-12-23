@@ -1,24 +1,41 @@
-"""The desktop web app, served from the same address as the API once it has been built (`npm run build:web` in app/)."""
+"""The desktop web app, served from the same address as the API once it has been built (`npm run build:web` in app/),
+and the licences of everything in it at /notices.txt."""
 
 import os
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from starlette.exceptions import HTTPException
 from starlette.routing import Match
 
+from chess_coach import stockfish
 from chess_coach.config import ENGINE_ROOT
 
 # The same as hosting/vercel.json. What is under these never changes: its name carries a hash of its contents, or
 # the version of Stockfish.
 FOREVER = ("_expo/", "assets/", "engine/")
 A_WEEK = ("fonts/", "pieces/")
+ROOT = ENGINE_ROOT.parent
+NOTICES = ("NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/inter-OFL.txt",
+           "app/public/fonts/kanit-OFL.txt", "LICENSE")  # fmt: skip
 
 
 def build_dir() -> Path:
     env = os.environ.get("CHESS_COACH_WEB_DIR")
     return Path(env).expanduser().resolve() if env else ENGINE_ROOT.parent / "app" / "dist"
+
+
+def add_notices(app: FastAPI) -> None:
+    """What this program is made of and under which licences, in one page of plain text that anyone may read."""
+
+    @app.get("/notices.txt", include_in_schema=False)
+    def notices() -> PlainTextResponse:
+        # scripts/deploy.sh puts them side by side at the top of what it uploads.
+        files = [ROOT / name if (ROOT / name).is_file() else ROOT / Path(name).name for name in NOTICES]
+        files += [stockfish.BROUGHT_ALONG / "Copying.txt", stockfish.ENGINE_JS.parents[1] / "Copying.txt"]
+        parts = [f"{'=' * 20} {f.name} {'=' * 20}\n\n{f.read_text(encoding='utf-8')}" for f in files if f.is_file()]
+        return PlainTextResponse("\n\n".join(parts))
 
 
 def mount(app: FastAPI) -> bool:

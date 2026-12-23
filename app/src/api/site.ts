@@ -1,28 +1,33 @@
 // Whether this is the hosted copy, and whether this browser may use it. The answer comes from GET /api/health.
 import { useSyncExternalStore } from 'react';
 
+import type { Player } from './types';
+
 export interface Site {
   /** On the internet, behind a sign-in, with no computer of its own to fetch and analyse games on. */
   readonly hosted: boolean;
   /** `checking` is only for a page made for hosting, which shows nothing until it knows. */
   readonly access: 'checking' | 'in' | 'out';
+  /** Whose games are here, the usual player first. */
+  readonly players: readonly Player[];
 }
 
 // scripts/deploy.sh marks the page. Without the mark the app opens at once, as it does on the player's own computer.
 const FOR_HOSTING = typeof document !== 'undefined' && document.documentElement?.dataset?.hosted === 'yes';
 
-let site: Site = { hosted: FOR_HOSTING, access: FOR_HOSTING ? 'checking' : 'in' };
+let site: Site = { hosted: FOR_HOSTING, access: FOR_HOSTING ? 'checking' : 'in', players: [] };
 const listeners = new Set<() => void>();
 
 export function setSite(next: Site) {
-  if (next.hosted === site.hosted && next.access === site.access) return;
+  const same = next.players.map((player) => player.id).join() === site.players.map((player) => player.id).join();
+  if (same && next.hosted === site.hosted && next.access === site.access) return;
   site = next;
   for (const listener of listeners) listener();
 }
 
 /** A request was refused for want of a session: it ran out, or it was ended in another tab. */
 export function sessionEnded() {
-  if (site.hosted) setSite({ hosted: true, access: 'out' });
+  if (site.hosted) setSite({ hosted: true, access: 'out', players: [] });
 }
 
 export const isHosted = () => site.hosted;

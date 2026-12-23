@@ -48,6 +48,14 @@ def test_grading_a_wrong_try_then_the_right_move(ready):
     assert training.next_puzzle(sid)["finished"]
 
 
+def test_an_answer_given_twice_at_once_is_recorded_once(ready, monkeypatch):
+    sid = _set(MISSED)
+    kept = state.attempts
+    monkeypatch.setattr(state, "attempts", lambda: [])  # neither call sees the other's row yet
+    assert training.answer(sid, MISSED, ["Qxf7#"]) == training.answer(sid, MISSED, ["Qxf7#"])
+    assert len(kept()) == 1
+
+
 def test_giving_up_shows_the_solution_and_counts_as_failed(ready):
     sid = _set(MISSED)
     out = training.give_up(sid, MISSED)

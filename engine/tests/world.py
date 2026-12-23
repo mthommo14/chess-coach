@@ -73,7 +73,8 @@ def event(**kw) -> dict:
     return base | kw
 
 
-def build(data_dir) -> None:
+def build(data_dir, opponent: str = "opp", outcome: str = "W") -> None:
+    """The data of whoever `config.playing_as` names. The game ids are always the same; `opponent` tells them apart."""
     pq = config.parquet_dir()
     pq.mkdir(parents=True, exist_ok=True)
     games = [
@@ -87,9 +88,9 @@ def build(data_dir) -> None:
             "my_result": "win",
             "my_color": "w",
             "my_rating": 1134,
-            "opp_username": f"opp{gid}",
+            "opp_username": f"{opponent}{gid}",
             "opp_rating": 1150,
-            "outcome": "W",
+            "outcome": outcome,
             "eco": "C20",
             "opening": "Kings Pawn Opening Wayward Queen Attack",
             "pgn": "1. e4 e5 *",
@@ -124,7 +125,7 @@ def build(data_dir) -> None:
     feats = [{"cluster_id": 1, "rank": 1, "feature": "best_is_mate", "share": 0.9, "lift": 3.2},
              {"cluster_id": 2, "rank": 1, "feature": "phase_endgame", "share": 1.0, "lift": 4.0}]  # fmt: skip
     pl.DataFrame(feats, schema=schemas.CLUSTER_FEATURES).write_parquet(pq / "cluster_features.parquet")
-    game = games[0] | {"opp_username": "opp1"}
+    game = games[0]
     c_missed, c_refute, c_safe = puzzles.candidates(ev)
     rows = [
         puzzles.build(c_missed, {"ok": True, "cp": 9999, "line": ["h5f7"]}, game, 1),
@@ -144,6 +145,8 @@ def build(data_dir) -> None:
     ]
     pl.DataFrame(rows, schema=schemas.PUZZLES).write_parquet(pq / "puzzles.parquet")
     db.build()
+    if config.library_db().exists():  # which all players share
+        return
     library.csv_path().parent.mkdir(parents=True, exist_ok=True)
     library.csv_path().write_bytes(zstandard.ZstdCompressor().compress(LIBRARY_CSV.encode()))
     library.import_csv()

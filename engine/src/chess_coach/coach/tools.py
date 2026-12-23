@@ -33,6 +33,7 @@ from chess_coach import (
     queries,
     review,
     state,
+    stockfish,
     training,
     validate,
 )
@@ -78,6 +79,7 @@ LABELS = {
     "start_practice_game": "Setting up a practice game",
     "play_practice_move": "Playing the move",
 }
+SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
 BOARD_TOOLS = ("show_position", "show_line", "set_find_move", "explain_move")
 
@@ -342,7 +344,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         return {"fen": pos.fen(), "result": pos.result(), "summary": f"Game over: {pos.result()}"}
     lines = max(1, min(int(args.get("lines", 3)), 5))
     depth = max(10, min(int(args.get("depth", 18)), 22))
-    infos = engine.analyse(pos, chess.engine.Limit(depth=depth), multipv=lines)
+    infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
     out = []
     for info in infos:
         cp = info["score"].white().score(mate_score=MATE_CP)
@@ -363,7 +365,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     return {
         "fen": pos.fen(),
         "side_to_move": "white" if pos.turn else "black",
-        "depth": depth,
+        "depth": infos[0].get("depth", depth),
         "lines": out,
         "summary": f"Stockfish prefers {pos.san(infos[0]['pv'][0])}" if infos[0].get("pv") else "Stockfish has no line",
     }
@@ -531,7 +533,7 @@ def _job_text(job: dict) -> dict:
 
 def refresh_games(args: dict) -> dict:
     try:
-        job = jobs.start("refresh", {"days": args.get("days", 7)})
+        job = jobs.start("refresh", {"days": args.get("days", 7), "time_class": args.get("time_class")})
     except jobs.JobError as err:
         raise ToolError(str(err)) from err
     return {"job": _job_text(job), "summary": "Started fetching your new games"}
@@ -747,7 +749,7 @@ def start_session(args: dict) -> dict:
 
 
 # What a tool may refuse with a message the model can act on.
-REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError)
+REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError)
 
 
 # ---------- the registry ----------
@@ -1109,8 +1111,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "refresh_games",
-        "Fetch the player's newest Chess.com games and analyse the new rapid ones with Stockfish. Starts a background "
-        "job and returns at once; follow it with job_status.",
+        "Fetch the player's newest Chess.com games and analyse the new rapid ones with Stockfish, or another "
+        "`time_class` when they play no rapid. Starts a background job and returns at once; follow it with job_status.",
         {
             "type": "object",
             "properties": {
@@ -1119,7 +1121,12 @@ SPECS: list[Spec] = [
                     "minimum": 1,
                     "maximum": jobs.MAX_DAYS,
                     "description": "how far back to analyse, default 7",
-                }
+                },
+                "time_class": {
+                    "type": "string",
+                    "enum": list(jobs.TIME_CLASSES),
+                    "description": "which games to analyse, default rapid",
+                },
             },
         },
         annotations=FETCHES,
@@ -1349,7 +1356,7 @@ def _how_to(tool_name: str, session_id: str | None, *, board: bool) -> dict:
 
 
 def call(spec: Spec, args: dict, session_id: str | None, *, board: bool = False) -> tuple[dict, bool]:
-    """Run a tool. Returns (payload, ok); a problem the model can fix comes back as a message, not an exception.
+    """Run a tool. Returns (payload, ok); whatever goes wrong comes back as a message, never as an exception.
 
     `board` says whether the player has the app's board, which decides what the job's notes tell the coach."""
     payload, ok = _run(spec, args, session_id)
@@ -1370,6 +1377,10 @@ def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
         message = str(err)
     except db.DatabaseMissingError:
         message = "There is no analysed data yet. Start a refresh to fetch and analyse the player's games."
+    except (Exception, SystemExit):  # a fault of ours costs one answer, not the turn; without Node it is a SystemExit
+        log.exception("%s failed", spec.name)
+        broke = f"{spec.name} broke. The same call will not work either. Use another tool, or say you could not look."
+        return {"error": broke, "summary": "That could not be looked up"}, False  # the player reads the summary
     finally:
         log.info("%s took %.1f s", spec.name, time.monotonic() - started)
     return {"error": message, "summary": message}, False

@@ -1,6 +1,6 @@
 """Turn raw Chess.com JSON into parquet.
 
-Stage 1 rebuilds parquet/games.parquet from every file in raw/games/ (one row per game, takes seconds).
+Stage 1 rebuilds parquet/games.parquet from every month in config.raw_dir() (one row per game, takes seconds).
 Stage 2 runs Stockfish 19 lite over every position of the selected games and adds one row per move to
 parquet/moves.parquet. Games already in moves.parquet are skipped, so reruns only analyse new games.
 Progress is saved every 10 games, so an interrupted run loses little.
@@ -10,7 +10,6 @@ Speed: about 1 second per position per worker, so roughly 100 rapid games in 20 
 
 from __future__ import annotations
 
-import contextlib
 import io
 import json
 import math
@@ -27,6 +26,7 @@ import chess.engine
 import chess.pgn
 
 from chess_coach import stockfish
+from chess_coach.collect import played_in
 from chess_coach.config import PERTH, games_parquet, moves_parquet, parquet_dir, raw_dir, username
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
@@ -89,7 +89,10 @@ def game_row(g: dict) -> dict:
 
 def build_games() -> pl.DataFrame:
     paths = sorted((raw_dir() / "games").glob("*.json"))
-    rows = [game_row(g) for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
+    found = [g for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
+    rows = [game_row(g) for g in found if played_in(g)]
+    if n := len(found) - len(rows):  # without the player in it there is no "my colour" and no result
+        print(f"{n} game{'s' * (n > 1)} on disk {'are' if n > 1 else 'is'} not {username()}'s and left out.")
     df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df
@@ -220,7 +223,6 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
 
 def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None,
             on_move: Progress | None = None) -> None:  # fmt: skip
-    cmd = stockfish.command()
     path = moves_parquet()
     done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=schemas.MOVES)
     pending: list[dict] = []
@@ -233,11 +235,8 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
             pending = []
 
     engines: queue.Queue = queue.Queue()
-    started = []
-    for _ in range(workers):
-        e = chess.engine.SimpleEngine.popen_uci(cmd)
-        e.configure({"Hash": stockfish.HASH_MB})
-        started.append(e)
+    started = [stockfish.Engine() for _ in range(workers)]
+    for e in started:
         engines.put(e)
 
     def task(game: dict) -> tuple[dict, list[dict]]:
@@ -267,8 +266,28 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
         save()
         pool.shutdown(wait=False, cancel_futures=True)
         for e in started:
-            with contextlib.suppress(Exception):
-                e.quit()
+            e.quit()
+
+
+def _start(days: int | None, since: str | None) -> datetime:
+    if since:
+        return datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC)
+    return datetime.now(UTC) - timedelta(days=days if days is not None else 30)
+
+
+def none_played(days: int | None = 30, since: str | None = None, time_class: str = "rapid") -> str | None:
+    """What to tell a player who has no such game in that time, or None when there is one."""
+    recent = pl.read_parquet(games_parquet()).filter(
+        (pl.col("rules") == "chess") & (pl.col("end_time") >= _start(days, since))
+    )
+    counts = recent.group_by("time_class").len().sort("len", "time_class", descending=[True, False]).rows()
+    if any(time_class in ("all", kind) for kind, _ in counts):
+        return None
+    when = f"since {since}" if since else "in the last day" if days == 1 else f"in the last {days} days"
+    if not counts:
+        return f"There are no games {when}."
+    *others, last = [f"{n} {kind}" for kind, n in counts]
+    return f"There are no {time_class} games {when}, only {' and '.join(filter(None, (', '.join(others), last)))}."
 
 
 def run(
@@ -287,12 +306,11 @@ def run(
     games = build_games()
     print(f"games.parquet: {games.height} games")
 
-    if since:
-        start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC)
-    else:
-        start = datetime.now(UTC) - timedelta(days=days if days is not None else 30)
+    start = _start(days, since)
     path = moves_parquet()
-    done_ids = pl.read_parquet(path, columns=["game_id"])["game_id"].unique() if path.exists() else []
+    if not path.exists():  # every later step reads it, also when there is nothing to analyse yet
+        write_parquet(pl.DataFrame(schema=schemas.MOVES), path)
+    done_ids = pl.read_parquet(path, columns=["game_id"])["game_id"].unique()
     wanted = pl.col("game_id").is_in(game_ids) if game_ids is not None else pl.col("end_time") >= start
     sel = games.filter(
         (pl.col("rules") == "chess") & wanted & ~pl.col("game_id").is_in(list(done_ids)) & (pl.col("pgn") != "")
@@ -305,9 +323,10 @@ def run(
     else:
         since_text = f"{start.astimezone(PERTH):%Y-%m-%d %H:%M} AWST"
         print(f"engine analysis: {len(todo)} new {time_class} games since {since_text}")
+        if none := none_played(days, since, time_class):
+            print(f"{none} Choose others with --time-class, or look further back with --days.")
     if todo:
         n_workers = workers if workers else max(1, (os.cpu_count() or 2) - 1)
         analyse(todo, depth, min(n_workers, len(todo)), on_progress, on_move)
-    if path.exists():
-        print(f"moves.parquet: {pl.read_parquet(path, columns=['game_id']).height} moves")
+    print(f"moves.parquet: {pl.read_parquet(path, columns=['game_id']).height} moves")
     return len(todo)

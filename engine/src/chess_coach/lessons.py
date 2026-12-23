@@ -27,7 +27,8 @@ from dataclasses import dataclass
 import chess
 import chess.engine
 
-from chess_coach import openings, queries, state, validate
+from chess_coach import openings, queries, state, training, validate
+from chess_coach.config import data_dir
 from chess_coach.openings import Book, GameIndex, Opening, key, move_number
 from chess_coach.stockfish import MATE_CP, win_pct
 
@@ -46,8 +47,6 @@ MAX_NOTE = 160
 MAX_SENTENCES = 3  # in a note; the coach is asked for two
 MAX_LINE_NAME = 60
 
-# The library puzzles of a lesson's set, rated for a player of about 1130 on Chess.com (Lichess runs higher).
-PUZZLE_RATING = (1150, 1550)
 LIBRARY_PUZZLES = 8
 OWN_PUZZLES = 4
 
@@ -583,14 +582,14 @@ def sentences(text: str) -> int:
 # ---------- drafts kept for the coach ----------
 
 _MAX_DRAFTS = 50
-_drafts: OrderedDict[str, dict] = OrderedDict()
+_drafts: OrderedDict[tuple[str, str], dict] = OrderedDict()  # by whose data it is from and its id
 _drafts_lock = threading.Lock()
 
 
 def keep_draft(found: dict) -> str:
     draft_id = state.new_id("draft")
     with _drafts_lock:
-        _drafts[draft_id] = found
+        _drafts[(str(data_dir()), draft_id)] = found
         while len(_drafts) > _MAX_DRAFTS:
             _drafts.popitem(last=False)
     return draft_id
@@ -598,7 +597,7 @@ def keep_draft(found: dict) -> str:
 
 def get_draft(draft_id: str) -> dict | None:
     with _drafts_lock:
-        return _drafts.get(draft_id)
+        return _drafts.get((str(data_dir()), draft_id))
 
 
 # ---------- making a lesson from a draft ----------
@@ -691,13 +690,14 @@ def puzzles_for(lesson: dict, salt: str) -> tuple[list[dict], list[dict], str]:
     puzzles from his own games in the opening. Returns (library, own, the opening as the library tags it)."""
     name = lesson["opening"]["name"]
     variations, families = openings.library_tags(name)
+    level = training.rating_band()
     library: list[dict] = []
     tagged = ""
     for tags in (variations, families):
         if not tags:
             continue
         for min_pop in (80, 50):
-            found = queries.library_by_tags(tags, lesson["side"], *PUZZLE_RATING, min_pop, LIBRARY_PUZZLES, salt)
+            found = queries.library_by_tags(tags, lesson["side"], *level, min_pop, LIBRARY_PUZZLES, salt)
             library += [p for p in found if p["id"] not in {q["id"] for q in library} and validate.is_valid(p)]
             if len(library) >= LIBRARY_PUZZLES:
                 break

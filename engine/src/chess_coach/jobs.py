@@ -9,14 +9,16 @@ No job asks Claude for anything: cluster titles written by a model stay a separa
 import os
 import subprocess
 import sys
+import urllib.error
 from datetime import UTC, datetime, timedelta
 
-from chess_coach import state
+from chess_coach import config, state
 from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet, hosted
 from chess_coach.lazy import pl
 
 MAX_DAYS = 365
 REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise
+TIME_CLASSES = ("rapid", "blitz", "bullet", "daily", "all")
 STALE = timedelta(minutes=2)  # a queued job whose process never reported in
 WAIT_FOR_LOCK = 6 * 3600.0
 
@@ -47,7 +49,10 @@ def start(kind: str, args: dict) -> dict:
         days = int(args.get("days") or REFRESH_DAYS)
         if not 1 <= days <= MAX_DAYS:
             raise JobError(f"Choose 1 to {MAX_DAYS} days.")
-        args = {"days": days}
+        time_class = args.get("time_class") or "rapid"
+        if time_class not in TIME_CLASSES:
+            raise JobError(f"Choose one of {', '.join(TIME_CLASSES)}.")
+        args = {"days": days, "time_class": time_class}
     elif kind == "game":
         args = {"game_id": str(args["game_id"])}
     else:
@@ -69,9 +74,22 @@ def _spawn(job_id: str) -> None:
         # stdin and stdout are never inherited: under the MCP server they carry the protocol.
         proc = subprocess.Popen(
             [sys.executable, "-m", "chess_coach.cli", "job", job_id],
-            cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **detach,
+            cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            env=_environment(), **detach,
         )  # fmt: skip
     state.update_job(job_id, pid=proc.pid)
+
+
+def _environment() -> dict[str, str]:
+    """The job's own process knows no request, so it is told in the settings whose games it is about."""
+    chosen = config.player()
+    if chosen is None:
+        return dict(os.environ)
+    return os.environ | {
+        "CHESS_COACH_USERNAME": chosen.username,
+        "CHESS_COACH_PLAYER_NAME": chosen.name or chosen.username,
+        "CHESS_COACH_DATA_DIR": str(chosen.data),
+    }
 
 
 def _alive(pid: int | None, job_id: str) -> bool:
@@ -144,8 +162,8 @@ def run(job_id: str) -> None:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for another refresh to finish")
         with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
             state.update_job(job_id, status="running", step="Fetching your games from Chess.com")
-            result = _refresh(job_id, job["args"]["days"]) if job["kind"] == "refresh" else _game(job_id, job["args"])
-        state.update_job(job_id, result=result, status="done", step="Finished")
+            result = _refresh(job_id, job["args"]) if job["kind"] == "refresh" else _game(job_id, job["args"])
+        state.update_job(job_id, result=result, status="done", step=result.get("note") or "Finished")
     except BaseException as err:
         state.update_job(job_id, status="failed", error=_plain(err))
         raise
@@ -153,11 +171,14 @@ def run(job_id: str) -> None:
 
 def _plain(err: BaseException) -> str:
     from chess_coach.review import UnknownGameError
+    from chess_coach.stockfish import EngineFailedError
 
-    if isinstance(err, UnknownGameError | JobError):
+    if isinstance(err, UnknownGameError | JobError | EngineFailedError):
         return str(err)
+    if isinstance(err, urllib.error.URLError | ConnectionError | TimeoutError):
+        return "Chess.com could not be reached. Try again in a minute."
     if isinstance(err, OSError):
-        return "Chess.com could not be reached, or a file could not be written. Try again in a minute."
+        return "A file could not be read or written on this computer. The details are in the job log."
     return f"It stopped with an error ({type(err).__name__}). The details are in the job log."
 
 
@@ -185,15 +206,17 @@ def _progress(job_id: str, step: str):
     return report
 
 
-def _refresh(job_id: str, days: int) -> dict:
+def _refresh(job_id: str, args: dict) -> dict:
     from chess_coach import analyse, collect
 
+    days, time_class = args["days"], args.get("time_class", "rapid")
     collect.run()
-    step = "Analysing your new rapid games"
+    step = "Analysing your new games" if time_class == "all" else f"Analysing your new {time_class} games"
     state.update_job(job_id, step=step)
-    new = analyse.run(days=days, on_progress=_progress(job_id, step))
+    new = analyse.run(days=days, time_class=time_class, on_progress=_progress(job_id, step))
     _after_analysis(job_id)
-    return {"new_games": new}
+    none = analyse.none_played(days, time_class=time_class)
+    return {"new_games": new} | ({"note": none} if none else {})
 
 
 def _find(game_id: str) -> dict:
@@ -219,7 +242,7 @@ def _game(job_id: str, args: dict) -> dict:
     analyse.build_games()
     game = _find(game_id)
     state.update_job(job_id, step="Taking a first quick look")
-    engine = stockfish.open_engine()
+    engine = stockfish.Engine()
     try:
         first = review.quick_review(game, quick.analyse_game(engine, game))
     finally:

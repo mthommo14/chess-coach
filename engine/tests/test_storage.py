@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 from datetime import UTC, datetime
@@ -132,13 +133,27 @@ class TestSandbox:
     def test_select_works_across_databases(self, built):
         res = db.run_readonly_query("SELECT count(*) AS n FROM games")
         assert res == {"columns": ["n"], "rows": [[3]], "truncated": False}
-        if db.install_extensions():
-            res = db.run_readonly_query("SELECT title FROM state.puzzle_sets")
-            assert res["rows"] == [["t"]]
+        res = db.run_readonly_query("SELECT title FROM state.puzzle_sets")
+        assert res["rows"] == [["t"]]
 
     def test_row_limit(self, built):
         res = db.run_readonly_query("SELECT * FROM range(10)", max_rows=4)
         assert len(res["rows"]) == 4 and res["truncated"] is True
+
+    def test_a_long_text_is_cut_short_and_says_so(self, built):
+        res = db.run_readonly_query("SELECT repeat('é', 5000) AS a, 'short' AS b, [repeat('x', 5000)] AS c")
+        [[long, short, listed]] = res["rows"]
+        assert long.startswith("é" * 1000) and long.endswith("(cut short, 5000 characters)") and len(long) < 2100
+        assert short == "short" and listed.endswith("(cut short, 5004 characters)") and len(listed) < 2100
+        assert res["truncated"] is False
+
+    def test_a_big_answer_stops_and_says_so(self, built):
+        res = db.run_readonly_query("SELECT repeat('x', 1500) AS a FROM range(100)")
+        assert 0 < len(res["rows"]) < 100 and res["truncated"] is True
+        assert len(json.dumps(res)) < 45_000
+        many = ", ".join(f"repeat('x', 9000) AS c{i}" for i in range(100))
+        one = db.run_readonly_query(f"SELECT {many}")
+        assert len(one["rows"]) == 1 and len(json.dumps(one)) < 50_000
 
     @pytest.mark.parametrize(
         "sql",

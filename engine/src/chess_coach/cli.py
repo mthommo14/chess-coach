@@ -116,7 +116,10 @@ def _refresh(args: argparse.Namespace) -> None:
 
     steps = [
         ("collect", lambda: collect.run()),
-        ("analyse", lambda: analyse.run(days=args.days, since=args.since, workers=args.workers)),
+        (
+            "analyse",
+            lambda: analyse.run(args.days, args.since, time_class=args.time_class, workers=args.workers),
+        ),
         ("openings", openings.refresh),
         ("events", events.run),
         ("classify", classify.run),
@@ -156,6 +159,36 @@ def _publish(args: argparse.Namespace) -> None:
         raise SystemExit(str(err)) from err
 
 
+def _invite(args: argparse.Namespace) -> None:
+    from datetime import UTC, datetime
+
+    from chess_coach import signin
+    from chess_coach.config import PERTH, shared_state
+
+    if not shared_state():
+        raise SystemExit("Invites are for the hosted copy, so this needs CHESS_COACH_STATE=postgres and its settings.")
+
+    def day(at: float) -> str:
+        return f"{datetime.fromtimestamp(at, UTC).astimezone(PERTH):%Y-%m-%d %H:%M} AWST"
+
+    if args.what == "make":
+        if not (args.name or "").startswith("https://"):
+            raise SystemExit("Say which site the link is for: chess-coach invite make https://chess.example.com")
+        invite_id, secret = signin.invite()
+        print(f"{args.name.rstrip('/')}/join#{secret}")
+        print(f"This is shown once. It lets anyone who has it in for {signin.DAYS} days. "
+              f"End it with: chess-coach invite end {invite_id}")  # fmt: skip
+    elif args.what == "end":
+        ended = signin.end_invite(args.name or "")
+        if ended is None:
+            raise SystemExit("There is no such invite. `chess-coach invite list` names them.")
+        print(f"Ended, and {ended} browser{'' if ended == 1 else 's'} signed out.")
+    else:
+        for one in signin.invites():
+            print(f"{one['id']}  made {day(one['created_at'])}, works until {day(one['expires_at'])}, "
+                  f"in use by: {', '.join(one['guests']) or 'nobody'}")  # fmt: skip
+
+
 def _reset_state(args: argparse.Namespace) -> None:
     from pathlib import Path
 
@@ -188,6 +221,9 @@ def _reset_state(args: argparse.Namespace) -> None:
     )
 
 
+TIME_CLASS = "rapid, blitz, bullet, daily, or all (default rapid)"  # what to analyse
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="chess-coach", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -200,7 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games that ended in the last N days (default 30)")
     when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
-    p.add_argument("--time-class", default="rapid", help="rapid, blitz, bullet, daily, or all (default rapid)")
+    p.add_argument("--time-class", default="rapid", help=TIME_CLASS)
     p.add_argument("--depth", type=int, default=18, help="engine search depth (default 18, the benchmark depth)")
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_analyse)
@@ -244,6 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games from the last N days (default 30)")
     when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
+    p.add_argument("--time-class", default="rapid", help=TIME_CLASS)
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_refresh)
 
@@ -273,6 +310,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("publish", help="upload the analysed games and part of the puzzle library for the hosted copy")
     p.add_argument("--no-library", action="store_true", help="leave the library in the bucket as it is")
     p.set_defaults(func=_publish)
+
+    p = sub.add_parser("invite", help="make, list or end the links that let guests in to the hosted copy")
+    p.add_argument("what", choices=["make", "list", "end"])
+    p.add_argument("name", nargs="?", help="the site's address to make one for, or the id of the one to end")
+    p.set_defaults(func=_invite)
 
     p = sub.add_parser(
         "reset-state",

@@ -1,4 +1,5 @@
 import { useSite } from '@/api/site';
+import { usePlayers } from '@/features/players/usePlayers';
 import { signOut } from '@/features/signin/SignInGate';
 
 import { setAppearance } from '../appearance';
@@ -8,7 +9,6 @@ import { useScheme } from '../scheme';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { IconBtn, MenuBtn, type MenuItem } from '../ui';
-import { useAccounts } from './accounts';
 import { PLACES, visit } from './places';
 
 /** Where the licences of everything in the app are, and what the app is. */
@@ -51,11 +51,11 @@ export function Header({ onSearch }: { readonly onSearch: () => void }) {
 
 /** Whose games are loaded, and the others there are. */
 function Account() {
-  const { all, active, choose } = useAccounts();
+  const { players, loaded, choose } = usePlayers();
   const { hosted } = useSite();
-  const name = active?.name ?? 'Account';
+  const name = loaded?.username || 'Account';
   const items: MenuItem[] = [
-    ...all.map((account) => ({ id: account.id, label: account.name, on: account.id === active?.id, run: () => choose(account.id) })),
+    ...players.map((player) => ({ id: player.id, label: player.username || (player.name ?? 'No username'), on: player.id === loaded?.id, run: () => choose(player.id) })),
     { id: 'about', label: 'About and licences', icon: 'info', run: () => void window.open(ABOUT, '_blank', 'noopener') },
     ...(hosted ? [{ id: 'out', label: 'Sign out', icon: 'log-out' as const, run: leave }] : []),
   ];

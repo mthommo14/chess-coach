@@ -119,7 +119,7 @@
   margin-top: 18px;
 }
 /* The least of them stands apart from the rest. */
-.cc .left .actions > .plain:last-child:not(:first-child) {
+.cc .left .actions:not(.flow) > .plain:last-child:not(:first-child) {
   margin-left: auto;
 }
 .cc .small {

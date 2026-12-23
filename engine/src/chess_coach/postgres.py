@@ -5,8 +5,10 @@ knows which database it talks to. Two groups of tables exist only here, because 
 is signed in (`signin.py`), and which conversation is being answered (`turns.py`), as each request may reach another
 copy of the program.
 
-- The tables live in their own schema, which Supabase's public REST API does not serve. Row level security is on
-  with no policy, and Supabase's public roles have no right to the schema.
+- The tables live in a schema of their own, one for each player, which Supabase's public REST API does not serve. Row
+  level security is on with no policy, and Supabase's public roles have no right to the schema.
+- What belongs to no player is in the usual player's schema alone: who is signed in, who was invited, and what the
+  coach has cost.
 - Connections go through Supabase's transaction pooler (port 6543), because its direct address is IPv6 only. The
   pooler gives each transaction any free connection, so nothing may be prepared or set for longer than that.
 """
@@ -14,7 +16,6 @@ copy of the program.
 import atexit
 import contextlib
 import functools
-import hashlib
 import os
 import re
 import threading
@@ -25,34 +26,15 @@ from urllib.parse import urlsplit
 import psycopg
 from psycopg_pool import ConnectionPool
 
-SCHEMA_NAME = "chess_coach"
+from chess_coach import migrations, state
+from chess_coach.config import player
+
+SCHEMA_NAME = "chess_coach"  # the usual player's; any other has their id after it
 PORT = 6543
 LOCK = 7_221_904_118  # any fixed number: the advisory lock behind every look-then-write step
 MAX_CONNECTIONS = 4  # for each copy of the program
 WAIT_SECONDS = 15  # for a free connection
 UnavailableError = psycopg.OperationalError  # the database could not be reached, or no connection came free
-
-ONLY_HERE = """
-CREATE TABLE IF NOT EXISTS chat_turns (
-    session_id  TEXT PRIMARY KEY,         -- the conversation being answered
-    token       TEXT NOT NULL,            -- the request that answers it
-    beat_at     REAL NOT NULL,            -- when that request last said it was alive, in seconds since 1970
-    stop        INTEGER NOT NULL          -- 1 when it has been asked to stop
-);
-CREATE TABLE IF NOT EXISTS sign_ins (
-    token_hash  TEXT PRIMARY KEY,         -- SHA-256 of the cookie, so the table alone lets no one in
-    email_hash  TEXT NOT NULL,            -- the address it was given to
-    created_at  REAL NOT NULL,
-    expires_at  REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sign_in_tries (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    what        TEXT NOT NULL,            -- 'code' asked for one, 'check' entered one
-    who         TEXT NOT NULL,            -- a hash of the network address, or 'owner' for the allowed address
-    at          REAL NOT NULL
-);
-CREATE INDEX IF NOT EXISTS sign_in_tries_who ON sign_in_tries(what, who, at);
-"""
 
 
 def from_sqlite(schema: str) -> str:
@@ -127,12 +109,17 @@ def settings() -> dict:
 
 
 _pool: ConnectionPool | None = None
-_ready = False
+_ready: set[str] = set()  # the schemas whose tables are known to be there
 _opening = threading.Lock()
 
 
-def _connections() -> ConnectionPool:
-    global _pool, _ready
+def schema() -> str:
+    chosen = player()
+    return f"{SCHEMA_NAME}_{chosen.id}" if chosen else SCHEMA_NAME
+
+
+def _connections(name: str) -> ConnectionPool:
+    global _pool
     with _opening:
         if _pool is None:
             _pool = ConnectionPool(
@@ -146,50 +133,57 @@ def _connections() -> ConnectionPool:
                 open=True,
             )
             atexit.register(close)
-        if not _ready:
+        if name not in _ready:
             with _pool.connection() as con:
-                _create_tables(con)
-            _ready = True
+                migrate(con, name)
+            _ready.add(name)
         return _pool
 
 
 def close() -> None:
-    global _pool, _ready
+    global _pool
     with _opening:
         if _pool is not None:
             _pool.close()
-        _pool, _ready = None, False
+        _pool = None
+        _ready.clear()
 
 
-def _create_tables(con: psycopg.Connection) -> None:
-    from chess_coach import state
+def migrate(con: psycopg.Connection, schema: str) -> None:
+    """Take the steps this schema has not had, each in one transaction. It is made if it is not there."""
+    try:
+        had = {r[0] for r in con.execute(f"SELECT number FROM {schema}.migrations")}
+    except psycopg.errors.UndefinedTable:
+        had = set()
+    for step in migrations.MIGRATIONS:
+        if step.number in had:
+            continue
+        with con.transaction():
+            con.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))  # two copies may start together
+            con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+            con.execute(f"SET LOCAL search_path TO {schema}")
+            con.execute(from_sqlite(migrations.TABLE))
+            if con.execute("SELECT 1 FROM migrations WHERE number = %s", (step.number,)).fetchone():
+                continue  # another copy took it meanwhile
+            once = step.hosted_once if schema == SCHEMA_NAME else ""
+            con.execute(from_sqlite(step.everywhere + step.hosted + once))
+            con.execute(_private(schema))
+            con.execute(_sql(migrations.DONE), (step.number, step.name, state.now_iso()))
 
-    tables = from_sqlite(state.SCHEMA + ONLY_HERE)
-    version = hashlib.sha256((tables + _PRIVATE).encode()).hexdigest()
-    look = "SELECT obj_description(oid, 'pg_namespace') FROM pg_namespace WHERE nspname = %s"
-    found = con.execute(look, (SCHEMA_NAME,)).fetchone()
-    if found and found[0] == version:
-        return
-    with con.transaction():
-        con.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))  # two copies may start together
-        con.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA_NAME}")
-        con.execute(f"SET LOCAL search_path TO {SCHEMA_NAME}")
-        con.execute(tables)
-        con.execute(_PRIVATE)
-        con.execute(f"COMMENT ON SCHEMA {SCHEMA_NAME} IS '{version}'")
 
-
-_PRIVATE = f"""
+def _private(schema: str) -> str:
+    """Close every table of the schema to everyone but its owner."""
+    return f"""
 DO $$
 DECLARE name text;
 BEGIN
-    FOR name IN SELECT tablename FROM pg_tables WHERE schemaname = '{SCHEMA_NAME}' LOOP
-        EXECUTE format('ALTER TABLE {SCHEMA_NAME}.%I ENABLE ROW LEVEL SECURITY', name);
+    FOR name IN SELECT tablename FROM pg_tables WHERE schemaname = '{schema}' LOOP
+        EXECUTE format('ALTER TABLE {schema}.%I ENABLE ROW LEVEL SECURITY', name);
     END LOOP;
-    REVOKE ALL ON SCHEMA {SCHEMA_NAME} FROM PUBLIC;
+    REVOKE ALL ON SCHEMA {schema} FROM PUBLIC;
     FOR name IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') LOOP
-        EXECUTE format('REVOKE ALL ON SCHEMA {SCHEMA_NAME} FROM %I', name);
-        EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA {SCHEMA_NAME} FROM %I', name);
+        EXECUTE format('REVOKE ALL ON SCHEMA {schema} FROM %I', name);
+        EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA {schema} FROM %I', name);
     END LOOP;
 END $$;
 """
@@ -198,24 +192,22 @@ END $$;
 @contextlib.contextmanager
 def connect() -> Iterator[Connection]:
     """One transaction: it is kept when the block ends, and undone when the block fails."""
-    with _connections().connection() as con, con.transaction():
-        con.execute(f"SET LOCAL search_path TO {SCHEMA_NAME}")
+    name = schema()
+    with _connections(name).connection() as con, con.transaction():
+        con.execute(f"SET LOCAL search_path TO {name}")
         yield Connection(con)
 
 
 # ---------- the state as the coach's SQL tool sees it ----------
 
-NOT_SHOWN = ("chat_messages", "model_spend")  # the conversations themselves, and what they cost
 
-
-def tables_as_json(names: Sequence[str]) -> dict[str, tuple[list[tuple[str, str]], str]]:
-    """Each table's columns with their types, and its rows as one JSON text."""
+def tables_as_json(names: Sequence[str]) -> state.Shown:
     out = {}
     with connect() as con:
         for name in names:
             columns = con.execute(
                 "SELECT column_name, data_type FROM information_schema.columns "
-                "WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position", (SCHEMA_NAME, name),
+                "WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position", (schema(), name),
             ).fetchall()  # fmt: skip
             rows = con.execute(f"SELECT coalesce(json_agg(t), '[]')::text FROM {name} t").fetchone()[0]
             out[name] = ([(c[0], _TYPES[c[1]]) for c in columns], rows)

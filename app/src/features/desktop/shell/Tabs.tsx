@@ -20,12 +20,23 @@ export function Tabs() {
   useEffect(() => {
     row.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [active, tabs.length]);
+  /** The button that had the keyboard is going away, so the board on show takes it. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current || renaming) return;
+    refocus.current = false;
+    row.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [tabs, renaming]);
+  const close = (id: string) => {
+    refocus.current = true;
+    closeBoard(id);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const at = tabs.findIndex((tab) => tab.id === (event.target as HTMLElement).dataset.tab);
     if (at === -1) return;
     const { id } = tabs[at]!;
     if (event.key === 'F2') setRenaming(id);
-    else if (event.key === 'Delete') closeBoard(id);
+    else if (event.key === 'Delete') close(id);
     else {
       const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[event.key];
       if (to === undefined) return;
@@ -43,16 +54,16 @@ export function Tabs() {
           const name = names[index]!;
           const on = tab.id === active;
           return (
-            <div key={tab.id} className={`tab${on ? ' active' : ''}`} role="presentation" onAuxClick={(event) => event.button === 1 && closeBoard(tab.id)}>
+            <div key={tab.id} className={`tab${on ? ' active' : ''}`} role="presentation" onAuxClick={(event) => event.button === 1 && close(tab.id)}>
               {renaming === tab.id ? (
-                <Rename tab={tab} name={name} onDone={() => setRenaming(null)} />
+                <Rename tab={tab} name={name} onDone={() => setRenaming(null)} onKey={() => (refocus.current = true)} />
               ) : (
                 <button type="button" role="tab" data-tab={tab.id} aria-selected={on} aria-controls="board" tabIndex={on ? 0 : -1} title={name} onClick={() => go(tab.id)} onDoubleClick={() => setRenaming(tab.id)}>
                   <Icon name={!on && workOf(tab.chat) ? 'loader-circle' : ICON[tab.subject.kind]} className={!on && workOf(tab.chat) ? 'spinner' : ''} />
                   <span className="clip">{name}</span>
                 </button>
               )}
-              <button type="button" className="close" aria-label={`Close ${name}`} tabIndex={on ? 0 : -1} onClick={() => closeBoard(tab.id)}>
+              <button type="button" className="close" aria-label={`Close ${name}`} tabIndex={on ? 0 : -1} onClick={() => close(tab.id)}>
                 <Icon name="x" />
               </button>
             </div>
@@ -64,7 +75,7 @@ export function Tabs() {
   );
 }
 
-function Rename({ tab, name, onDone }: { readonly tab: Tab; readonly name: string; readonly onDone: () => void }) {
+function Rename({ tab, name, onDone, onKey }: { readonly tab: Tab; readonly name: string; readonly onDone: () => void; readonly onKey: () => void }) {
   const keep = (text: string) => {
     if (text.trim() !== name) workspace.update((space) => renameTab(space, tab.id, text));
     onDone();
@@ -80,6 +91,7 @@ function Rename({ tab, name, onDone }: { readonly tab: Tab; readonly name: strin
       onBlur={(event) => keep(event.target.value)}
       onKeyDown={(event) => {
         event.stopPropagation();
+        if (event.key === 'Enter' || event.key === 'Escape') onKey();
         if (event.key === 'Enter') event.currentTarget.blur();
         if (event.key === 'Escape') onDone();
       }}

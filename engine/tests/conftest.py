@@ -14,6 +14,7 @@ def player(monkeypatch):
     """A neutral player, so no test depends on this machine's .local/player.json."""
     monkeypatch.setenv("CHESS_COACH_USERNAME", "example_player")
     monkeypatch.setenv("CHESS_COACH_PLAYER_NAME", "Alex")
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", "[]")
 
 
 @pytest.fixture
@@ -27,6 +28,22 @@ def data_dir(tmp_path, monkeypatch):
 def built(data_dir):
     world.build(data_dir)
     return data_dir
+
+
+@pytest.fixture
+def friend(built, tmp_path_factory, monkeypatch):
+    """A second player with a data directory of their own, beside the usual one."""
+    import json
+
+    from chess_coach import config, players
+
+    data = tmp_path_factory.mktemp("friend")
+    one = {"id": "friend", "username": "Example_Friend", "name": "Sam", "data": str(data)}
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", json.dumps([one]))
+    found = players.find("friend")
+    with config.playing_as(found):
+        world.build(data, opponent="pal", outcome="L")
+    return found
 
 
 @pytest.fixture
@@ -56,7 +73,9 @@ def shared(monkeypatch):
     monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(where))
     postgres.close()
     with psycopg.connect(where, autocommit=True) as con:
-        con.execute(f"DROP SCHEMA IF EXISTS {postgres.SCHEMA_NAME} CASCADE")
+        named = "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s"
+        for (name,) in con.execute(named, (f"{postgres.SCHEMA_NAME}%",)).fetchall():
+            con.execute(f"DROP SCHEMA {name} CASCADE")
     yield postgres
     postgres.close()
 

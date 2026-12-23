@@ -21,11 +21,26 @@ If either side needs a change, change this file in the same commit and say so in
 - If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
   A missing or wrong token gets `401` with the error body below.
 - If the variable is unset, no auth is required.
-- The hosted copy (`CHESS_COACH_HOSTED=1`) has a sign-in of its own, for one person.
-  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health` and the `sign-in` endpoints below.
+- The hosted copy (`CHESS_COACH_HOSTED=1`) has a sign-in of its own, for its owner and whoever they invite.
+  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health`, the `sign-in` endpoints and `POST /api/join` below.
   The session is a cookie that scripts cannot read, so the app sends nothing itself; it lasts 30 days.
   A `401` while the app is in use means the session is over: the app shows its sign-in screen.
 - The app reads the token from `EXPO_PUBLIC_CHESS_COACH_TOKEN`.
+
+## Whose games
+
+One server can hold the games of more than one player, and every request is about one of them.
+The header `X-Chess-Player` names one by the `id` from `players` in `GET /api/health`.
+Without the header, or with `main`, a request is about the usual player.
+An id that nobody has gets `404` with `not_found`.
+
+- Each player has their own games, profile, puzzle sets, attempts, chats, lessons, notes and practice games.
+  An id from one player's data means nothing in a request about another.
+- The Lichess library, the opening book and the coach's daily spending limit are shared.
+- Everyone who is signed in can choose any player.
+- `GET /api/health`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
+- The app keeps the choice in the browser and sends the header with every request.
+  Changing it loads the page again, and what the app keeps in the browser is kept for each player apart.
 
 ## Errors
 
@@ -40,6 +55,7 @@ Every non-2xx response has this body:
 
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
+- When Stockfish hangs or stops it is started again and the search repeated; if that fails too, the answer is `503` with `unavailable`.
 - On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 
@@ -516,7 +532,9 @@ Long work in the background.
 
 - `kind` is `refresh` (fetch the newest games and analyse the new rapid ones) or `game` (analyse one game).
 - `status` is `queued`, `running`, `done` or `failed`.
-- `step` says what is happening in words for the player, and `done` of `total` counts what the step works through (games, moves or puzzles) when there is something to count; `total` is 0 otherwise.
+- `step` says what is happening in words for the player.
+  A finished refresh that had no games to look at says so there, such as "There are no rapid games in the last 7 days, only 2 blitz."
+- When there is something to count, `done` of `total` counts what the step works through (games, moves or puzzles); `total` is 0 otherwise.
 - `error` is a sentence that is safe to show, only when `status` is `failed`.
 
 ### PracticeGame
@@ -547,6 +565,11 @@ A game played on against Stockfish from one position.
 
 ## Endpoints
 
+### GET /notices.txt
+
+The licences of ChessBrain and of the work it includes, as one page of plain text.
+It is not under `/api`, and it needs no token and no sign-in, so the app can link to it.
+
 ### GET /api/health
 
 Returns `200`:
@@ -558,6 +581,10 @@ Returns `200`:
   "claude": "ready",
   "hosted": false,
   "signed_in": true,
+  "players": [
+    { "id": "main", "username": "example_player", "name": "Alex" },
+    { "id": "friend", "username": "example_friend", "name": null }
+  ],
   "counts": {
     "games": 3590,
     "analysed_games": 230,
@@ -573,11 +600,13 @@ Returns `200`:
 This endpoint needs no auth so the dev script can poll it.
 `hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games.
 `signed_in` is always `true` when `hosted` is `false`.
-On the hosted copy it says whether this browser has a session, and `counts` is `null` until it does.
+On the hosted copy it says whether this browser has a session, and until it does `counts` is `null` and `players` is empty.
+`players` lists whose games are here, the usual player first; the app offers a switch when there is more than one.
+`counts` is about the usual player.
 
 ### POST /api/sign-in/code
 
-Only on the hosted copy, like the two below.
+Only on the hosted copy, like the three below.
 Request: `{ "email": "alex@example.com" }`.
 Asks for an email with a sign-in code.
 Returns `200` with `{ "ok": true }` for every address, after the same time, whether or not an email was sent.
@@ -594,6 +623,19 @@ Returns `200` with `{ "ok": true }` and sets the session cookie.
 Anything that is not the right code for the right address gets the same `400` with `bad_request`.
 `429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
 Past ten tries an hour or twenty a day for the owner's address, from everywhere together, even the right code gets that `400`.
+
+### POST /api/join
+
+Signs a guest in with an invite link, `https://<the site>/join#<secret>`.
+The secret is after the `#`, so a browser does not send it when it loads the page, and opening the link uses nothing up.
+Request: `{ "secret": "<what follows the #>", "email": "sam@example.com" }`.
+The address can be any; it is only kept to tell the guests apart, and nothing is sent to it.
+Returns `200` with `{ "ok": true }` and sets the same cookie as `POST /api/sign-in`, for 30 days.
+A link that is wrong, has expired or was ended gets the same `400` with `bad_request`.
+`429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
+
+A link works for 30 days, for as many browsers as open it.
+Ending it also ends every session it made; a link that only expires leaves them their own 30 days.
 
 ### POST /api/sign-out
 
@@ -675,8 +717,44 @@ A `board` event follows the `tool_end` of the coach tool that made it (`show_pos
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
-The exception is a turn whose app has gone away (closed, reloaded or cut off mid-reply): the backend is already stopping it, so it waits up to 15 seconds for it to end and then starts the new turn.
+The exception is a turn whose app has gone away (closed, reloaded or cut off mid-reply): the backend stops it, waits up to 15 seconds for it to end and then starts the new turn.
 This is what lets Retry work right after the app is reopened.
+
+When the app goes away and asks nothing new, the turn goes on to its end and the answer is kept.
+`GET /api/chat/{session_id}` reads it back.
+
+### GET /api/chat/{session_id}
+
+The whole conversation, for an app that was closed, reloaded or cut off, or that is opened somewhere else.
+
+```json
+{
+  "session_id": "5f0c1b1e-6c0e-4b57-9f0e-2f1f6f0f3c11",
+  "turns": [
+    {
+      "message": "What do I keep getting wrong?",
+      "board": null,
+      "status": "done",
+      "events": [
+        { "event": "tool_start", "data": { "id": "t1", "name": "get_mistakes", "label": "Looking for repeated mistakes" } },
+        { "event": "tool_end", "data": { "id": "t1", "ok": true, "summary": "Checked your mistakes" } },
+        { "event": "text_delta", "data": { "text": "You leave pieces where they can be taken." } }
+      ],
+      "created_at": "2026-12-23T03:15:00Z"
+    }
+  ]
+}
+```
+
+- `turns` is oldest first. A turn is there from the moment `POST /api/chat` answers `200`.
+- `message` and `board` are what the app sent. `board` is a `BoardState` or `null`.
+- `status` is `running`, `done`, `stopped` (by `interrupt`, or by the next question) or `failed`.
+  A turn whose server stopped in the middle of it is `failed`, with no events.
+- `events` is what the stream sent for that turn, in order, without `session` and `done`, and with text that follows text joined into one `text_delta`.
+  Feeding them to the code that reads the stream rebuilds the answer.
+  It is empty while the turn is `running`: ask again every few seconds until it is not.
+- A conversation from before this route existed has only the turns since.
+- An unknown `session_id` gets `404` with `not_found`.
 
 ### POST /api/chat/{session_id}/interrupt
 
@@ -699,6 +777,7 @@ Records one finished attempt at one puzzle.
 
 ```json
 {
+  "id": "att_mc1x2y3z_1_k3f9a",
   "set_id": "set_01JFZ3M0XK",
   "puzzle_id": "lichess:00sHx",
   "result": "solved",
@@ -709,6 +788,9 @@ Records one finished attempt at one puzzle.
 }
 ```
 
+- `id` is chosen by the app, one for each attempt, up to 120 characters.
+  An attempt sent again under the same `id` gets the same answer and is kept once, so the app can safely repeat one whose answer got lost.
+  It may be left out or `null`, and then every request counts.
 - `result` is `solved`, `failed` (the solution was revealed), or `skipped`.
 - `first_try` is true only when the puzzle was solved with no wrong move, no hint, and no reveal.
 - `set_id` may be `null` for a puzzle played outside a set.
@@ -733,9 +815,10 @@ Returns `200` with a `Lesson`, or `404`.
 Records one finished drill of one line.
 
 ```json
-{ "lesson_id": "lesson_01JFZ3M0XKQ7R2W9C4T6YB8N1D", "line_id": "l2", "mistakes": 1, "completed": true }
+{ "id": "att_mc1x2y3z_2_p7c4d", "lesson_id": "lesson_01JFZ3M0XKQ7R2W9C4T6YB8N1D", "line_id": "l2", "mistakes": 1, "completed": true }
 ```
 
+- `id` works as it does for attempts.
 - `mistakes` is how many wrong moves he played in the drill.
 - The app also sends `id`, as with an attempt.
 - `completed` is true when he played the line to its end; the app sends only those, and the backend counts only those in `drills` and `drilled_lines`.

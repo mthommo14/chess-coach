@@ -3,15 +3,15 @@
 // other: a window saves only the boards it has changed, and takes over what another has saved.
 import { useSyncExternalStore } from 'react';
 
+import { keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
 
-import { accountKey } from '../shell/accounts';
 import type { Tab, Workspace } from './model';
 import { adopt, follow, indexOf, keptTab, mergeOrder, readIndex, readTab, restore } from './persist';
 import { activeTab, change, tabOf } from './tabs';
 
-const INDEX = accountKey('chess-coach.boards.v1');
-const BOARD = accountKey('chess-coach.board.v1');
+const INDEX = keyFor('chess-coach.boards.v1');
+const BOARD = keyFor('chess-coach.board.v1');
 const boardKey = (id: string) => `${BOARD}:${id}`;
 const SAVE_MS = 300;
 
