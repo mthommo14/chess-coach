@@ -242,6 +242,10 @@
 .words li > :is(ul, ol) {
   margin-top: 6px;
 }
+/* The browser's own way to keep a last word from standing alone makes the lines before it short. */
+.words :is(p, li) {
+  text-wrap: wrap;
+}
 .words blockquote {
   padding-left: 14px;
   box-shadow: inset 2px 0 var(--line);
@@ -251,12 +255,25 @@
   font: inherit;
   font-weight: 560;
 }
-.words pre {
-  overflow-x: auto;
-  padding: 10px 14px;
+.code {
+  display: flex;
+  align-items: flex-start;
   border-radius: var(--r-row);
   background: var(--sunk);
+}
+.code pre {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0 10px 14px;
   font: 13px/20px ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code .btn {
+  flex: none;
+  min-width: 72px;
+  height: 32px;
+  margin: 4px;
 }
 .words hr {
   height: 1px;
@@ -462,6 +479,10 @@
 }
 .moves > .branch .num {
   padding: 0;
+}
+/* Under the title, like the numbers of the moves that come. */
+p.moves.aside {
+  padding-inline: 20px;
 }
 .score {
   display: none;

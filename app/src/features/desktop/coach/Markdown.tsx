@@ -4,6 +4,7 @@ import { lexer, type Token, type Tokens } from 'marked';
 import { Fragment, type ReactNode } from 'react';
 
 import { San } from '../ui';
+import { Code } from './Code';
 import { readMoves, type KnownLine, type Piece } from './moves';
 
 export interface Moves {
@@ -72,7 +73,7 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
       case 'blockquote':
         return <blockquote>{blocks((token as Tokens.Blockquote).tokens)}</blockquote>;
       case 'code':
-        return <pre tabIndex={0}>{(token as Tokens.Code).text}</pre>;
+        return <Code text={(token as Tokens.Code).text} />;
       case 'hr':
         return <hr />;
       case 'table': {

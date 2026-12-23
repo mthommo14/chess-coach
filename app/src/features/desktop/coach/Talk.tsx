@@ -53,7 +53,9 @@ export function Talk({ chat, read, entries, choices, ...around }: Around & {
   const said = useSaid(chat, read);
   const last = chat.items.at(-1);
   const thinks = last?.kind === 'assistant' && last.status === 'streaming';
-  const told = useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : [])));
+  const newest = useOnce(thinks ? 'The coach is thinking.' : said);
+  const offered = useOnce(said && choices && !thinks ? ` ${spokenChoices(choices)}` : '');
+  const told = useOnce(useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : []))));
   const now = nowOf(entries, around.onBoard);
   const abouts = aboutByRow(chat.items, around.lines);
   return (
@@ -74,13 +76,27 @@ export function Talk({ chat, read, entries, choices, ...around }: Around & {
       </div>
       {away ? <IconBtn icon="arrow-down" label="To the newest words" className="newest" onClick={toEnd} /> : null}
       <p className="sr-only" aria-live="polite">
-        {thinks ? 'The coach is thinking.' : said}
+        {newest}
         {/* Of its own, so that the words are not read once more when the answers go. */}
-        <span>{said && choices && !thinks ? ` ${spokenChoices(choices)}` : ''}</span>
+        <span>{offered}</span>
       </p>
       <p className="sr-only" aria-live="polite">{told}</p>
     </>
   );
+}
+
+/** So long the words to be read out stay in the page. They were taken over when they came. */
+const TAKEN_MS = 7000;
+
+/** Words to be read out, gone again after a while, because whoever goes through the page would meet them twice. */
+function useOnce(text: string): string {
+  const [last, setLast] = useState({ text, taken: false });
+  if (last.text !== text) setLast({ text, taken: false });
+  useEffect(() => {
+    const timer = setTimeout(() => setLast({ text, taken: true }), TAKEN_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return last.taken ? '' : text;
 }
 
 /** What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened. */

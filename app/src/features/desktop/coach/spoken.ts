@@ -18,6 +18,8 @@ function wordsOf(token: Token): string {
   if (token.type === 'list') return token.items.map((item: Token) => ended(('tokens' in item ? item.tokens! : []).map(wordsOf).join(' '))).join(' ');
   if ('tokens' in token && token.tokens) return token.tokens.map(wordsOf).join('');
   if (token.type === 'br') return ' ';
+  // Sign by sign it says nothing, and there is a button that copies it.
+  if (token.type === 'code') return /^\s*\[\w+ "/.test(token.text) ? 'The game as a PGN, to copy' : 'A text to copy';
   return 'text' in token ? String(token.text) : '';
 }
 const ended = (text: string) => (text === '' || ENDS.test(text) ? text : `${text}.`);
