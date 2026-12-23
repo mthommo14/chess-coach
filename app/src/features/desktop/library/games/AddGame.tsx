@@ -60,7 +60,7 @@ export function AddGame({ onClose }: { readonly onClose: () => void }) {
         <form onSubmit={keep}>
           <h2>{playersOf(read)}</h2>
           <p>
-            {factsOf(read)}.{read.more > 0 ? ` There were ${read.more} more in the text. This is the first.` : ''}
+            {factsOf(read)}.{read.more > 0 ? ` This is the first of ${read.more + 1} games in the text.` : ''}
           </p>
           <Ask question="Which one were you?" options={[{ value: 'white', label: read.white ?? 'White' }, { value: 'black', label: read.black ?? 'Black' }, { value: 'neither', label: 'Neither' }]} value={answers.who} onChange={(who: Who) => setAnswers({ ...answers, who })} />
           {answers.who === 'neither' ? (

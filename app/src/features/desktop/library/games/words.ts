@@ -8,6 +8,22 @@ import { shortOpening } from '../../store/names';
 
 // ---------- the first sentence ----------
 
+/** How a game of so many plies ended, when the board does not show it and the verdict does not say it. */
+export function endedOf({ how, outcome, verdict }: Pick<GameSummary, 'how' | 'outcome' | 'verdict'>, plies: number): string | null {
+  const who = outcome === 'lost' ? 'You' : 'They';
+  const after = `after move ${Math.ceil(plies / 2)}`;
+  switch (how) {
+    case 'timeout': return /on time/i.test(verdict ?? '') ? null : `${who} ran out of time on move ${Math.floor(plies / 2) + 1}.`;
+    case 'resigned': return `${who} resigned ${after}.`;
+    case 'abandoned': return `${who} left the game ${after}.`;
+    case 'agreed': return `You agreed a draw ${after}.`;
+    case 'repetition': return 'It was a draw because the same position came three times.';
+    case '50move': return 'It was a draw after fifty moves without a capture or a pawn move.';
+    case 'timevsinsufficient': return 'Time ran out, and it was a draw because the other side had too few pieces to give mate.';
+    default: return null;
+  }
+}
+
 export interface Lead {
   readonly lead: string;
   readonly about: string;

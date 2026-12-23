@@ -1,7 +1,7 @@
 import type { GameSummary } from '@/api/types';
 import { setTimeZone } from '@/lib/time';
 
-import { jobWords, leadOf, rowOf, sectionsOf, timeLeft } from './words';
+import { endedOf, jobWords, leadOf, rowOf, sectionsOf, timeLeft } from './words';
 
 const game = (changes: Partial<GameSummary> = {}) =>
   ({ id: '1', outcome: 'lost', opponent: 'example_friend', opening: 'Sicilian Defense: Najdorf Variation', verdict: null, ended_at: '2026-12-22T02:53:47Z', ...changes }) as GameSummary;
@@ -93,4 +93,16 @@ describe('work that goes on', () => {
     expect(timeLeft(at(0, 0), at(60, 2), 3)).toBe('less than a minute left');
     expect(timeLeft(at(0, 0), at(600, 2), 30)).toBe('about 2 hours left');
   });
+});
+
+test('how a game ended is said when neither the board nor the verdict says it', () => {
+  const said = (how: string, outcome: 'won' | 'lost' | 'drew', plies: number, verdict: string | null = null) => endedOf({ how, outcome, verdict }, plies);
+  // After 121 plies it is Black's move 61, and after 62 it is White's move 32.
+  expect(said('timeout', 'lost', 121)).toBe('You ran out of time on move 61.');
+  expect(said('timeout', 'won', 62)).toBe('They ran out of time on move 32.');
+  expect(said('timeout', 'won', 62, 'Won on time without a winning position.')).toBeNull();
+  expect(said('resigned', 'won', 41)).toBe('They resigned after move 21.');
+  expect(said('agreed', 'drew', 22)).toBe('You agreed a draw after move 11.');
+  // Checkmate is on the board, and a pasted game does not always say how it was lost.
+  for (const how of ['checkmated', 'stalemate', 'lose']) expect(said(how, 'lost', 9)).toBeNull();
 });

@@ -7,7 +7,7 @@ import { formatLine } from '@/features/puzzle/moveText';
 
 import { firstSentences, plural, plyName } from '../format';
 import { startHere } from '../lessonModel';
-import { jobWords } from '../library/games/words';
+import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
@@ -32,6 +32,8 @@ export interface Known {
   readonly analyses: boolean;
   /** The kinds of mistake there are puzzles for. */
   readonly ideas: readonly TrainingPattern[];
+  /** In how many days a puzzle that went wrong comes back. */
+  readonly backAfter: number | null;
 }
 
 /** Names that keep their capital inside a sentence. */
@@ -60,13 +62,14 @@ const NOT_YET = 'I have not looked at this game yet. Go through it on the board,
 function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): readonly Told[] {
   if (!subject.ready) return [];
   if (!review?.analysed) {
-    const words = !job ? review && NOT_YET : job.status === 'failed' ? (job.error ?? 'Stockfish could not look at this game.') : `${jobWords(job)}. You can go through it already.`;
+    const words = !job ? review && [endedOf(review, review.line.length), NOT_YET].filter(Boolean).join(' ') : job.status === 'failed' ? (job.error ?? 'Stockfish could not look at this game.') : `${jobWords(job)}. You can go through it already.`;
     return words ? [{ id: 'verdict', spot: null, parts: [words] }] : [];
   }
+  const verdict = [review.verdict, endedOf(review, review.moves.length)].filter(Boolean).join(' ');
   const waiting = new Set(subject.toSee ?? []);
   const seen = momentsOf(review).filter((ply) => !waiting.has(ply) && board.line.moves[ply - 1]);
   return [
-    ...(review.verdict ? [{ id: 'verdict', spot: null, parts: [review.verdict] }] : []),
+    ...(verdict ? [{ id: 'verdict', spot: null, parts: [verdict] }] : []),
     ...seen.map((ply): Told => ({
       id: `move ${ply}`,
       spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip: board.side === 'black' },
@@ -212,7 +215,7 @@ export function standsOf(board: Board, known: Known): Told | null {
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.retryOf) : null);
-    case 'puzzles': return aboutMiss(board, known.miss) ?? row(scoreOf(subject));
+    case 'puzzles': return aboutMiss(board, known.miss) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': return row(endOfPlay(board));
     case 'lesson': case 'note': return null;
@@ -239,12 +242,3 @@ function endOfPlay(board: Board): string | null {
   return ENDS[result];
 }
 
-/** Once the set is over: "7 of 10 the first time." and what happens with the others. */
-function scoreOf({ session }: PuzzlesSubject): string | null {
-  const all = session?.set.puzzles.length ?? 0;
-  if (!session || all === 0 || session.index < all) return null;
-  const right = session.set.puzzles.filter(({ id }) => session.progress.results[id]?.firstTry).length;
-  if (right === all) return all === 1 ? 'The first time.' : `All ${all} the first time.`;
-  const missed = all - right;
-  return `${right} of ${all} the first time. ${missed === 1 ? 'The one that got away comes' : `The ${missed} that got away come`} back another day.`;
-}

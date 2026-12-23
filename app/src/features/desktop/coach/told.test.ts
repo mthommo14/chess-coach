@@ -9,7 +9,7 @@ import { gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [] };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [], backAfter: null };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -29,6 +29,7 @@ describe('a game', () => {
   const review = {
     analysed: true,
     verdict: 'Slipped away over several moves.',
+    line: [],
     moments: [{ ply: 2 }, { ply: 3 }],
     moves: [
       move(1, 'e4'),
@@ -88,9 +89,9 @@ describe('puzzles', () => {
     const end = (results: Results) => standsOf(at(3, results), NOTHING)!.parts[0];
     const solved = { result: 'solved', firstTry: true } as const;
     const missed = { result: 'failed', firstTry: false } as const;
-    expect(end({ a: solved, b: solved, c: solved })).toBe('All 3 the first time.');
+    expect(end({ a: solved, b: solved, c: solved })).toBe('All three the first time.');
     expect(end({ a: solved, b: missed, c: solved })).toBe('2 of 3 the first time. The one that got away comes back another day.');
-    expect(end({ a: solved, b: missed, c: missed })).toBe('1 of 3 the first time. The 2 that got away come back another day.');
+    expect(end({ a: solved, b: missed, c: missed })).toBe('1 of 3 the first time. The two that got away come back another day.');
   });
 });
 
@@ -192,7 +193,7 @@ test('a lesson that waits says at which move', () => {
 
 test('a game that is not analysed says so, and what goes on while it is', () => {
   const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, ready: true, toSee: null };
-  const review = { analysed: false, moments: [], moves: [] } as unknown as GameReview;
+  const review = { analysed: false, moments: [], moves: [], line: [] } as unknown as GameReview;
   const job = { kind: 'game', status: 'running', step: 'Analysing it in full', done: 34, total: 80, error: null } as Job;
   const said = (known: Partial<Known>) => words(toldOf(board(subject), { ...NOTHING, ...known }));
   expect(said({ review })).toEqual(['I have not looked at this game yet. Go through it on the board, and ask me about any move.']);
