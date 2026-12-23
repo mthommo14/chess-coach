@@ -48,6 +48,9 @@ def teach(args: dict, session_id: str | None) -> dict:
     says = f"{_about(made)} How would you like it?"
     options = [{"label": label, "message": f"{label}.", "do": {"tool": "teach", "args": args | {"how": way}}}
                for label, way in WAYS]  # fmt: skip
+    if left := walks.left_half_way(made):
+        label, on = "Go on where you were", {"walk_id": left, "to": "again"}
+        options.append({"label": label, "message": f"{label}.", "do": {"tool": "lesson_step", "args": on}})
     return {
         "title": made["title"], "says": says, "summary": f"Found {made['title']}",
         "app": {"choices": {"prompt": None, "options": options}},

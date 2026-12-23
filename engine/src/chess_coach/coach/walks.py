@@ -205,6 +205,19 @@ def summaries() -> list[dict]:
     return [_summary(here) | {"board": _picture(here)} for here in found]
 
 
+def left_half_way(made: dict) -> str | None:
+    """The lesson with this plan that the player began and did not end, by its id."""
+    same = ("title", "opening", "note", "step")
+    for walk in state.list_walks(MOST_LISTED):
+        if all(walk["plan"].get(k) == made.get(k) for k in same):
+            here = _Here(walk | {"level": level.current().name})
+            if here.status == "done":
+                return None
+            if here.index > 0 or here.place["done"] or here.place["found"]:
+                return walk["id"]
+    return None
+
+
 def _picture(here: _Here) -> dict:
     """Where the lesson stands."""
     return pictures.after(here.part["fen"], here.part["moves"][: here.step.end], here.part["side"])

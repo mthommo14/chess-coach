@@ -5,7 +5,7 @@ import json
 import pytest
 
 from chess_coach import level, state
-from chess_coach.coach import board, direct, tools, walks
+from chess_coach.coach import board, direct, plan, tools, walks
 from chess_coach.coach import chat as coach
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
@@ -252,6 +252,22 @@ def test_an_opening_is_taught_without_a_model(stockfish, chat_client):
     kept = chat_client.get(f"/api/chat/{session_id}").json()["turns"]
     assert {t["status"] for t in kept} == {"done"}
     assert kept[0]["events"][-1]["event"] == "choices"
+
+
+def test_a_lesson_that_was_left_half_way_can_be_gone_on_with(stockfish, chat_client):
+    def ways() -> tuple[str, list[dict]]:
+        events = chat(chat_client, "Teach me the Caro-Kann Test Variation")
+        return events[0][1]["session_id"], the(events, "choices")["options"]
+
+    session_id, first = ways()
+    walk_id = the(chat(chat_client, first[0]["message"], session_id=session_id), "board")["walk"]["id"]
+    assert len(ways()[1]) == 3  # nothing was done in it yet
+    walks.go(walk_id, "next")
+    walks.start(plan.of_opening(plan.find_opening("Caro-Kann Test Variation")), "together", None)  # only opened
+    session_id, (*others, on) = ways()
+    assert len(others) == 3 and on["label"] == "Go on where you were"
+    step = the(chat(chat_client, on["message"], session_id=session_id), "board")["walk"]
+    assert (step["id"], step["step"]) == (walk_id, 2)
 
 
 def test_the_coach_hears_what_was_said_without_it(stockfish, chat_client):
