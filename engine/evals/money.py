@@ -1,4 +1,4 @@
-"""What paid models cost: the running total of every run ever, the price list, and what a run will cost before it starts.
+"""What paid models cost: the total of every run ever, the price list, and what a run will cost before it starts.
 
 A name with a slash, such as `qwen/qwen4-35b-a3b`, is a paid model on OpenRouter. Any other runs on the Claude login.
 """
