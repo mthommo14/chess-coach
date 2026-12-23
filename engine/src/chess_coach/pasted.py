@@ -16,7 +16,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from chess_coach import accounts, collect, config, db, endpoints, lichess, openings, review
+from chess_coach import accounts, collect, config, db, endpoints, lichess, openings, review, words
 from chess_coach.analyse import game_row, time_class_of
 from chess_coach.config import CHESS_COM, LICHESS, STUDY
 
@@ -76,7 +76,7 @@ def read(text: str, whose: str | None = None) -> dict:
 
 
 def _header(headers: chess.pgn.Headers, name: str) -> str | None:
-    value = headers.get(name, "").strip()
+    value = words.one_name(headers.get(name, ""))
     return value if value.strip("?.- ") else None
 
 

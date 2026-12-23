@@ -36,6 +36,9 @@ describe('names', () => {
     expect(titleOf(thread(freeBoard('a'), { asked: 'What is a fork?' }))).toBe('What is a fork?');
     expect(titleOf(thread(game(), { asked: 'What is a fork?' }))).toBe('Lost to example_friend');
     expect(titleOf(thread(game(), { name: 'Sunday' }))).toBe('Sunday');
+    // One that was kept before such characters were taken out.
+    expect(titleOf(thread(game(), { name: '\u202eSunday' }))).toBe('Sunday');
+    expect(boardNames([{ ...game(), name: '\u202eRound 4' }])).toEqual(['Round 4']);
     expect(titleOf(thread(positionBoard('p', '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1')))).toBe('A position');
   });
 

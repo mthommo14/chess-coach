@@ -2,6 +2,7 @@
 // workspace, or the same one when there is nothing to change.
 import { IDLE_TURN, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
+import { plainName } from '../format';
 import { nextColor, type ThreadColor } from '../threads';
 import { hold } from './line';
 import { freeBoard, type Board, type LibraryView, type Look, type Subject, type Thread, type Workspace } from './model';
@@ -192,7 +193,7 @@ export function reopenThread(space: Workspace, id: string): Workspace {
   return openThread({ ...space, threads: [...space.threads, back], closed: space.closed.filter((thread) => thread !== back) }, id);
 }
 
-const clean = (name: string): string | null => name.trim().slice(0, LONGEST_NAME) || null;
+const clean = (name: string): string | null => Array.from(plainName(name)).slice(0, LONGEST_NAME).join('').trim() || null;
 
 export const renameThread = (space: Workspace, id: string, name: string): Workspace =>
   changeThread(space, id, (thread) => (thread.name === clean(name) ? thread : { ...thread, name: clean(name) }));

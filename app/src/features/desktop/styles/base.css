@@ -114,6 +114,8 @@ html[data-still] .cc *::after {
 
 .clip {
   min-width: 0;
+  /* A name in Arabic or Hebrew is cut at its own end. */
+  unicode-bidi: plaintext;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

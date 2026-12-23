@@ -30,7 +30,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from chess_coach import accounts, config, state
+from chess_coach import accounts, config, state, words
 from chess_coach.config import ENGINE_ROOT, Coaching, Player
 
 log = logging.getLogger("chess_coach.players")
@@ -171,7 +171,7 @@ def only_on_this_computer(what: str) -> None:
 
 
 def _name(text: str | None) -> str | None:
-    name = " ".join((text or "").split()) or None
+    name = words.one_name(text or "") or None
     if name and len(name) > LONGEST_NAME:
         raise PlayerError(f"A name has at most {LONGEST_NAME} characters.")
     return name

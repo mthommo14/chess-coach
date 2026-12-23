@@ -59,6 +59,11 @@ def test_a_pgn_is_read_and_nothing_is_kept(client):
     assert not pasted.pasted_file().exists()
 
 
+def test_a_name_that_would_turn_the_words_around_it_does_not(client):
+    found = read(client, pgn("1. e4 e5", "\u202eAlex\u0007", "محمد علي", "1-0"))
+    assert (found["white"], found["black"]) == ("Alex", "محمد علي")
+
+
 def test_what_a_pgn_can_look_like(client):
     assert len(read(client, "1. e4 e5 2. Nf3")["moves"]) == 3  # no headers, no result
     assert read(client, "1. e4 e5 2. Nf3")["result"] is None

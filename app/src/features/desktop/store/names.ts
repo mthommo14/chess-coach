@@ -2,7 +2,7 @@
 import type { ChatSummary, Color, GameOutcome } from '@/api/types';
 
 import { drillTurn } from '../drill';
-import { dayText, outcomeText, plural } from '../format';
+import { dayText, outcomeText, plainName, plural } from '../format';
 import { isThreadColor, nextColor, type ThreadColor } from '../threads';
 import { withoutFen } from './fen';
 import { isAsked } from './layers';
@@ -66,7 +66,7 @@ const isLive = ({ subject }: Board): boolean => subject.kind === 'ai' && subject
 export function boardNames(boards: readonly Board[]): readonly string[] {
   const seen = new Map<string, number>();
   return boards.map((board) => {
-    const name = board.name ?? (isLive(board) ? 'Live' : tabOf(board)) ?? 'Board';
+    const name = plainName(board.name ?? (isLive(board) ? 'Live' : tabOf(board)) ?? '') || 'Board';
     const count = (seen.get(name) ?? 0) + 1;
     seen.set(name, count);
     return count === 1 ? name : `${name} ${count}`;
@@ -93,7 +93,7 @@ const titleOfWords = (asked: string): string => cut(withoutFen(asked)) || 'A pos
 
 export function titleOf(thread: Thread): string {
   const main = mainOf(thread);
-  return thread.name ?? nameOf(main) ?? (thread.asked ? titleOfWords(thread.asked) : hasBegun(main) ? 'A position' : NEW_THREAD);
+  return plainName(thread.name ?? nameOf(main) ?? (thread.asked ? titleOfWords(thread.asked) : '')) || (hasBegun(main) ? 'A position' : NEW_THREAD);
 }
 
 const RESULT = { won: 'You won', lost: 'You lost', drew: 'Draw' } as const;
@@ -200,7 +200,7 @@ export interface ThreadRow {
 
 const ABOUT_AWAY = { game: 'Game', ai_game: 'AI game', puzzles: 'Puzzles', lesson: 'Lesson', walk: 'Lesson' } as const;
 
-export const titleAway = (chat: ChatSummary): string => chat.name ?? chat.about?.title ?? (chat.message.trim() ? titleOfWords(chat.message) : 'Question');
+export const titleAway = (chat: ChatSummary): string => plainName(chat.name ?? chat.about?.title ?? (chat.message.trim() ? titleOfWords(chat.message) : '')) || 'Question';
 
 /** The colour a conversation was given, or one that suits when it never had any. */
 export const colorAway = (chat: ChatSummary, threads: readonly Pick<Thread, 'color' | 'used'>[]): ThreadColor => (isThreadColor(chat.color) ? chat.color : nextColor(threads));

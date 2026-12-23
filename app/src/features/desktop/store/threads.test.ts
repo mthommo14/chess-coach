@@ -126,6 +126,8 @@ test('a name the player gives stays, and an empty one goes back to its own', () 
   expect(threadOf(named, 'a')!.name).toBe('Sunday');
   expect(threadOf(renameThread(named, 'a', ' '), 'a')!.name).toBeNull();
   expect(renameThread(named, 'a', 'Sunday')).toBe(named);
+  expect(threadOf(renameThread(named, 'a', '\u202eMonday'), 'a')!.name).toBe('Monday');
+  expect(threadOf(renameThread(named, 'a', '\u202e'), 'a')!.name).toBeNull();
 });
 
 test('a board that is left stops playing by itself, wherever the player goes', () => {

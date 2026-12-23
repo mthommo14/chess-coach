@@ -2,6 +2,15 @@
 import type { GameOutcome, GameSummary } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
+/** Turns what follows it around, or is no letter at all. Joiners stay: names in some scripts are written with them. */
+const NOT_WRITTEN = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g;
+
+/** A name as it can be shown among other words, whoever wrote it. Empty when nothing of it can be seen. */
+export function plainName(name: string): string {
+  const plain = name.replace(/\s+/g, ' ').replace(NOT_WRITTEN, '').trim();
+  return /[^\p{C}\p{Z}]/u.test(plain) ? plain : '';
+}
+
 const MATE = 10000;
 /** Nobody evaluates to 90 pawns, so anything past this is a stored mate. */
 const MATE_FROM = 9000;

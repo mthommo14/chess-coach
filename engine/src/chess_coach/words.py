@@ -1,9 +1,19 @@
 """Chess facts in the words a club coach uses: move lists with numbers, how a game stands, Chess.com's move labels
 and the ideas behind Lichess themes. Used by the puzzle explanations for both sources."""
 
+import re
+
 import chess
 
 from chess_coach.stockfish import MATE_CP
+
+# They turn the words after them around, or are no letters at all. Joiners stay: some scripts write names with them.
+_NOT_WRITTEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]+")
+
+
+def one_name(text: str) -> str:
+    """A name as it can stand among other words, whoever wrote it."""
+    return " ".join(_NOT_WRITTEN.sub("", " ".join(text.split())).split())
 
 
 def numbered(fen: str, ucis: list[str]) -> str:
