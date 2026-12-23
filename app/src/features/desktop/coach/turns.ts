@@ -25,8 +25,9 @@ import { contextOf } from '../store/status';
 import { givesAway, helpedWith, lessonBoard, setBoard, tells } from '../store/subjects';
 import { boardOf, changeThread, openThread, putBoard, threadOf, touch } from '../store/threads';
 import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
-import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, wordsFrom } from '../store/words';
+import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, waitingFor, wordsFrom } from '../store/words';
 import { newId, workspace } from '../store/workspace';
+import { isAsking, myTurn } from './oneAtATime';
 
 /** The server is given this long to end a turn it was asked to stop. */
 const STOP_GRACE_MS = 4000;
@@ -44,6 +45,8 @@ interface Turn {
   /** The second board that this answer has made. */
   second: string | null;
   controller: AbortController | null;
+  /** Another window is asking in the thread, and this question goes out after that one. */
+  waits: boolean;
 }
 
 const turns = new Set<Turn>();
@@ -60,14 +63,38 @@ const reduce = (id: string, action: ChatAction) => workspace.changeThread((threa
 const isOnShow = (id: string, space: Workspace = workspace.get()) => space.active === id && space.library === null;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Waits for the other windows that ask in this thread, and puts the question after theirs. Gives what lets the next one ask. */
+async function lineUp(turn: Turn, user: UserItem, signal: AbortSignal): Promise<() => void> {
+  const { thread: id } = turn;
+  turn.waits = true;
+  const { waited, done } = await myTurn(id, signal).finally(() => (turn.waits = false));
+  workspace.hearSession(id);
+  const session = workspace.thread(id)?.chat.sessionId;
+  // Without them the question goes out all the same.
+  const found = waited && session ? await api.chat(session).catch(() => null) : null;
+  if (found && session) {
+    workspace.changeThread((thread) => {
+      const { chat } = thread;
+      const { assistantId, startedAt } = chat.turn;
+      if (assistantId === null || startedAt === null) return thread;
+      return { ...thread, chat: { ...waitingFor(wordsFrom(session, found, keptItems(chat), user.id), user, { assistantId, startedAt }), turn: chat.turn } };
+    }, id);
+  }
+  return done;
+}
+
 function start(id: string, board: string, user: UserItem) {
   unsent.delete(id);
-  const turn: Turn = { thread: id, board, second: null, controller: null };
+  const turn: Turn = { thread: id, board, second: null, controller: null, waits: false };
+  let done: (() => void) | null = null;
   turns.add(turn);
   void runTurn(
     {
       sessionId: () => workspace.thread(id)?.chat.sessionId ?? null,
       dispatch: (action) => reduce(id, action),
+      ready: async (signal) => {
+        done = await lineUp(turn, user, signal);
+      },
       onStart: (controller) => {
         turn.controller = controller;
       },
@@ -77,6 +104,9 @@ function start(id: string, board: string, user: UserItem) {
     false,
   ).finally(() => {
     turns.delete(turn);
+    // Whoever is next goes on from what this one has written down.
+    workspace.keepNow();
+    done?.();
     const failed = workspace.thread(id)?.chat.error?.kind;
     if (failed === 'unreachable') unsent.add(id);
     if (failed === 'signed_out') coachIs('unavailable');
@@ -136,15 +166,19 @@ async function read(id: string) {
     if (!workspace.thread(id) || turnOn(id)) return;
     const last = found?.at(-1);
     const mine = last !== undefined && question?.kind === 'user' && last.message === question.text;
+    // The window it was asked in is still there, and sends it when it can.
+    const later = !mine && question?.kind === 'user' && (await isAsking(id)) ? question : null;
+    if (!workspace.thread(id) || turnOn(id)) return;
     workspace.changeThread((thread) => {
       const kept = thread.words === 'here' ? keptItems(thread.chat) : thread.chat.items;
       const lost = thread.chat.sessionId !== null && session === null;
       const chat = found && session ? wordsFrom(session, found, kept, asked, thread.chat.error) : together(lost ? withNotice(thread) : INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
       // What was said here after the newest answer has its own.
       const choices = found && chat.items.at(-1)?.local === undefined ? choicesFrom(found) : thread.choices;
+      if (later) return { ...thread, chat: waitingFor(chat, later, { assistantId: `${later.id}:a`, startedAt: later.createdAt }), words: 'here', cut: asked, choices };
       return { ...thread, chat, words: 'here', cut: mine ? asked : null, choices };
     }, id);
-    if (last?.status === 'running') {
+    if (later || last?.status === 'running') {
       await wait(READ_MS);
       if (!workspace.thread(id) || turnOn(id)) return;
       continue;
@@ -164,7 +198,7 @@ async function showRest(id: string, answer: ChatTurn, asked: string) {
   // Another window has shown it, and this one has taken that over.
   if (thread?.cut !== asked || turnOn(id)) return;
   workspace.changeThread((now) => ({ ...now, cut: null }), id);
-  const turn: Turn = { thread: id, board: thread.active, second: null, controller: null };
+  const turn: Turn = { thread: id, board: thread.active, second: null, controller: null, waits: false };
   for (const event of [...answer.events, { event: 'done', data: {} } as const]) onEvent(turn, event);
 }
 
@@ -398,7 +432,7 @@ export function stopIn(id: string) {
   if (!chat || !canStop(chat.turn, Date.now())) return;
   reduce(id, { type: 'stop_requested' });
   const controller = turn?.controller;
-  if (!chat.sessionId) {
+  if (!chat.sessionId || turn?.waits) {
     controller?.abort();
     return;
   }
