@@ -9,6 +9,7 @@ related: tactics/skewer, mates/legal
 
 A pinned piece cannot move without exposing something more valuable behind it.
 When the king is behind it the pin is absolute and moving is illegal.
+It still attacks its squares, so it still gives check to the other king.
 A pinned piece is a poor defender, so check whether whatever it seems to protect is really protected.
 The usual way to profit is to attack the pinned piece again with something cheaper, often a pawn.
 
