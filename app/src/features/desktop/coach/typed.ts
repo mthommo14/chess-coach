@@ -51,14 +51,18 @@ export function playTyped(board: Board, text: string): string | null {
 }
 
 const SHAPE = /^([KQRBN]?)([a-h]?)([1-8]?)([a-h][1-8])[QRBN]?$/;
+/** A slip of the finger: written like a move, to a square that no board has. */
+const NOWHERE = /^[KQRBN]?[a-h]?[1-8]?([a-z]\d)$/i;
 
 /** Why the move typed in a game cannot be played now, and null when the words are no move or the board waits for none. */
 export function whyNotTyped(board: Board, text: string): string | null {
   const words = bare(written(text)).replace(/^([a-h][1-8])-/i, '$1');
   const castles = words.startsWith('O-O');
   const shape = [words, words.charAt(0).toUpperCase() + words.slice(1), words.toLowerCase()].map((one) => SHAPE.exec(one)).find((one) => one);
-  if (!castles && !shape) return null;
+  const nowhere = shape ? null : NOWHERE.exec(words);
+  if (!castles && !shape && !nowhere) return null;
   if (!isMyMove(board)) return isAgainst(board) && isGame(board) ? 'It is Stockfish’s move. Type yours once it has moved.' : null;
+  if (nowhere) return `There is no square ${nowhere[1]!.toLowerCase()}.`;
   const fen = shownFen(board);
   const chess = new Chess(fen);
   if (!shape) return chess.inCheck() ? 'You are in check, and that does not help.' : 'You cannot castle here.';

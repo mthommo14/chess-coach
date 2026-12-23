@@ -36,6 +36,8 @@ test('a move that cannot be played in a game is answered on the spot, and is no 
   expect(whyNotTyped(board, 'O-O')).toBe('You cannot castle here.');
   expect(whyNotTyped(board, 'exd5')).toBe('The pawn cannot go to d5.');
   for (const text of ['f3f6', 'e7-e6']) expect(whyNotTyped(board, text)).toBe('That is not a move here.');
+  expect(whyNotTyped(board, 'Nf9')).toBe('There is no square f9.');
+  expect(whyNotTyped(board, 'e2-e0')).toBe('There is no square e0.');
   for (const text of ['why e4?', 'Nf3?', 'help', 'is e5 good', 'a']) expect(whyNotTyped(board, text)).toBeNull();
 });
 
