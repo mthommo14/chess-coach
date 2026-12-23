@@ -9,6 +9,7 @@ import { Library } from '../library/Library';
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
 import { Rename } from '../shell/Rename';
+import { Toaster } from '../shell/Toaster';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
 import { sessionOf } from '../store/subjects';
@@ -56,6 +57,7 @@ export function Coach({ title, two, moves }: { readonly title: string; readonly 
           )}
         </ErrorBoundary>
       </div>
+      <Toaster />
       <Composer />
       {columns ? (
         <aside className="score" aria-label="Moves">

@@ -457,15 +457,15 @@
 }
 .sheet.two {
   display: grid;
-  grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr) 248px;
+  grid-template: 52px minmax(0, 1fr) auto auto / minmax(0, 1fr) 248px;
 }
-.sheet.two > :is(header, .middle, .foot) {
+.sheet.two > :is(header, .middle, .toaster, .foot) {
   grid-column: 1;
 }
 .sheet.two > .score {
   display: flex;
   flex-direction: column;
-  grid-area: 1 / 2 / 4 / 3;
+  grid-area: 1 / 2 / 5 / 3;
   min-height: 0;
   border-left: 1px solid var(--line);
 }

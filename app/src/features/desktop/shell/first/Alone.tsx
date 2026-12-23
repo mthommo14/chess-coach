@@ -51,9 +51,9 @@ export function Alone({ board, under, foot, children }: {
         <div className="middle">
           <div className="scroll" tabIndex={-1}>{children}</div>
         </div>
+        <Toaster />
         {foot}
       </section>
-      <Toaster />
       <Tip />
     </div>
   );

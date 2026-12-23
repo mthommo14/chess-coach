@@ -37,7 +37,6 @@ import { sidePlaces } from './places';
 import { Search } from './Search';
 import { Side } from './Side';
 import { Skips } from './Skips';
-import { Toaster } from './Toaster';
 import { useViewport } from './viewport';
 
 export function Workspace() {
@@ -172,7 +171,6 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
       {over === 'search' ? <Search places={places} onPaste={() => setOver('paste')} onClose={close('search')} /> : null}
       {over === 'paste' ? <Paste onPaste={pasteBoard} onClose={close('paste')} /> : null}
       <Table />
-      <Toaster />
       <Tip />
     </>
   );

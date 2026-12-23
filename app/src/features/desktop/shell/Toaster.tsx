@@ -1,6 +1,6 @@
 import { hideToast, holdToast, letToastGo, useToast } from '../toast';
 
-/** The message in the middle under the board. It waits while the pointer or the focus is on it. */
+/** The message over the text box. It waits while the pointer or the focus is on it. */
 export function Toaster() {
   const toast = useToast();
   return (

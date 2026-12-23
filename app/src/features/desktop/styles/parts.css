@@ -693,29 +693,26 @@ kbd {
   pointer-events: none;
   animation: arrive var(--quick) var(--out);
 }
+/* It has a place of its own over the text box, and the talk gives it the room: anywhere else it lay on something to press. */
 .toaster {
-  position: fixed;
-  z-index: 50;
-  /* At the end of the row of tabs, level with the board: under the board it lay on the buttons. */
-  top: 6px;
-  right: calc(var(--sheet-width, 0px) + 32px);
-  width: max-content;
-  max-width: calc(100vw - 16px);
+  flex: none;
+  padding: 0 12px;
 }
 .toast {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 40px;
+  margin-bottom: 8px;
   padding: 4px 8px 4px 16px;
   border-radius: var(--r-box);
   background: var(--ink);
   color: var(--room);
   font: var(--t-ui);
-  box-shadow: var(--float);
   animation: arrive var(--move) var(--out);
 }
 .toast > span {
+  flex: 1;
   padding: 6px 8px 6px 0;
 }
 .toast button {
@@ -824,16 +821,9 @@ kbd {
     padding: 11px 8px;
   }
   .toaster {
-    top: auto;
-    right: auto;
-    bottom: 84px;
-    left: 50%;
-    transform: translateX(-50%);
+    padding: 0 8px;
   }
-}
-/* On its side the board has the left half, and a message stands over the sheet. */
-@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
-  .toaster {
-    left: calc((100vw + var(--b, 0px) + 20px) / 2);
+  .toast button {
+    height: 40px;
   }
 }
