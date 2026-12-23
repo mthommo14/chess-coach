@@ -63,8 +63,9 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): string {
   const missed = missOf(board) !== null;
   const begins = session?.puzzle?.phase === 'solving' && board.line.moves.length <= 1 && !missed;
   const over = sayMoves(strip.left);
-  // After a wrong try the move before it is not news, and a move that is said to be checkmate has said it.
-  return sentences([begins ? `Puzzle ${session.index + 1}` : '', missed ? '' : move, move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]);
+  // The move is no news after a wrong try, nor where the coach has looked at it since. One that mates has said so itself.
+  const known = missed || (board.subject.kind === 'walk' && phaseOf(board) === 'answered');
+  return sentences([begins ? `Puzzle ${session.index + 1}` : '', known ? '' : move, move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]);
 }
 
 const ORDER = 'KQRBNP';

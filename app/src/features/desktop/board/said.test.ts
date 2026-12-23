@@ -1,4 +1,4 @@
-import type { Puzzle, PuzzleSet } from '@/api/types';
+import type { Puzzle, PuzzleSet, Walk, WalkReply } from '@/api/types';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
@@ -8,6 +8,7 @@ import { freeBoard, START_FEN, type Board } from '../store/model';
 import { move } from '../store/moves';
 import { stripOf } from '../store/status';
 import { actOnPuzzle, noteBoards, setBoard, setLoaded } from '../store/subjects';
+import { walkBoard, walkStep, walkTried } from '../store/walk';
 import { piecesOf, saidOn } from './said';
 
 const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
@@ -28,6 +29,16 @@ describe('a puzzle', () => {
     expect(said(second)).toMatch(/^Black, king h8\. White to play/);
     expect(said(actOnPuzzle(second, { type: 'move', uci: FORK.solution[2]!.uci, now: 3 }))).toBe('White, knight takes c8. Solved.');
   });
+});
+
+test('the right move of a lesson is said when it is made, and then only that it goes on', () => {
+  const board = { kind: 'find_move', fen: START_FEN, orientation: 'white', moves: [], arrows: [], highlights: [], answers: [{ uci: 'g1f3', san: 'Nf3' }], prompt: 'Move your knight.' };
+  const lesson = { id: 'w', title: 'The knight', how: 'together', part: '1', parts: [], step: 1, steps: 1, status: 'going', says: '', choices: null, board } as unknown as Walk;
+  const asked = walkStep(walkBoard('b', lesson), lesson, { plays: true });
+  const looking = move(asked, 'g1f3', 0);
+  expect([said(asked), said(looking)]).toEqual(['', 'White, knight f3']);
+  const right = { result: 'right', says: '', line: [], arrows: [], highlights: [], tries: 1, choices: null } as unknown as WalkReply;
+  expect(said(walkTried(looking, 'g1f3', right))).toBe('Go on when you like.');
 });
 
 test('that a move mates is said once', () => {
