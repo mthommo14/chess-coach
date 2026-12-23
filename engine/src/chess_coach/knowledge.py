@@ -12,6 +12,8 @@ A note starts with a small header:
 The text may have a `Moves:` line: an opening's own moves, or a whole game. A `## Boards` section holds lines of the
 form `- FEN | claim | moves | text`, with the FEN (or `start`) in backquotes and the moves left out when there are none.
 What a claim can be is in `_CLAIM`, and `check()` proves every one with the rules, an endgame tablebase or Stockfish.
+A lesson for somebody who has never played says everything in its own words, without the names of squares. Its boards
+have `name: ...` and `ask: ...` before the text. The last sentence of `ask` is what to do, and it asks for one move.
 A `## Practise` section says what to do with the idea.
 
 The notes are original writing, listed in NOTICE.md. `notesearch.py` finds them.
@@ -31,8 +33,13 @@ import chess.engine
 from chess_coach.config import USER_AGENT
 
 ROOT = Path(__file__).with_name("knowledge")
+FIRST_STEPS = "first-steps"
 # In the order to show them.
 TOPICS = {
+    FIRST_STEPS: (
+        "From the very beginning",
+        "Eight short lessons for somebody who has never played, in their order.",
+    ),
     "rules": ("The rules", "How the game works, with the odd cases that surprise people."),
     "pieces": ("The pieces", "What each piece is good at, and what it is worth."),
     "tactics": ("Tactics", "How pieces win material or give mate."),
@@ -76,6 +83,8 @@ class Board:
     claim: str | None  # None for an opening's own moves and for a whole game
     moves: tuple[str, ...]  # SAN
     text: str
+    name: str | None = None
+    ask: str | None = None  # what to say before the move, which is then the player's to find
 
     @cached_property
     def positions(self) -> list[chess.Board]:
@@ -94,7 +103,9 @@ class Board:
 
     @property
     def answer(self) -> dict | None:
-        """The move to find, when the claim is a best move."""
+        """The move to find, when the board asks for one or claims a best move."""
+        if self.ask:
+            return self.line[0]
         return _move(self.positions[0], self._named) if self.claim and self.claim.startswith("best ") else None
 
     @property
@@ -104,7 +115,7 @@ class Board:
     @property
     def verdict(self) -> str | None:
         """What the board shows, in a few words."""
-        if self.claim is None or self.claim.startswith("best "):
+        if self.claim is None or self.answer:
             return None
         mover, other = ("White", "Black") if self.positions[0].turn else ("Black", "White")
         if self.claim.startswith("mate in "):
@@ -220,8 +231,9 @@ def _board(line: str) -> Board:
     if not found:
         raise ValueError(f"not a board: {line}")
     claim, *moves, text = found.group(2).split(" | ")
+    said = {k: moves.pop().removeprefix(f"{k}: ") for k in ("ask", "name") if moves and moves[-1].startswith(f"{k}: ")}
     start = chess.STARTING_FEN if found.group(1) == "start" else found.group(1)
-    return Board(start, claim, _sans(moves[0]) if moves else (), text)
+    return Board(start, claim, _sans(moves[0]) if moves else (), text, **said)
 
 
 def _read(path: Path) -> Note:
@@ -238,10 +250,15 @@ def _read(path: Path) -> Note:
 
 @lru_cache(maxsize=1)
 def notes() -> dict[str, Note]:
-    """Every note by id, in the order to show them: by topic, then who they are for, then title."""
+    """Every note by id, in the order to show them: by topic, then who they are for, then title. The first lessons
+    have their place in their id."""
     found = map(_read, ROOT.glob("*/*.md"))
     topics = list(TOPICS)
-    return {n.id: n for n in sorted(found, key=lambda n: (topics.index(n.topic), LEVELS.index(n.level), n.title))}
+
+    def place(n: Note) -> tuple:
+        return topics.index(n.topic), LEVELS.index(n.level), n.id if n.topic == FIRST_STEPS else n.title
+
+    return {n.id: n for n in sorted(found, key=place)}
 
 
 # ---------- proving the notes ----------
@@ -306,6 +323,8 @@ def _wrong(board: Board) -> list[str]:
         first.parse_san(board._named)
     if board.claim.startswith("best ") and board.moves and board.line[0] != board.answer:
         ok = False
+    if board.ask and len(board.moves) != 1:
+        return [f"{board.start} asks for one move and has {len(board.moves)}"]
     return [] if ok else [f"{board.start} is not {board.claim}"]
 
 

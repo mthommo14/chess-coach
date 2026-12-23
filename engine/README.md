@@ -539,6 +539,7 @@ It uses a made-up player whose data is known, and never the real one.
 
 `src/chess_coach/knowledge/` holds short original notes, one idea each, in Markdown.
 They cover the rules, tactics, mates, endgames, plans, openings, study, tournaments, chess words, famous games and players, and each says who it is for.
+The eight under `first-steps` are lessons for somebody who has never played, and the walks teach them in their own words (`coach/first_steps.py`).
 The API gives them to the app (`GET /api/encyclopedia`), and the coach and the MCP server look things up in them.
 The format is at the top of `src/chess_coach/knowledge.py`.
 

@@ -55,7 +55,7 @@ def read(note: Note) -> dict:
 
 def _board(board: Board, orientation: str) -> dict:
     return {"start_fen": board.start, "moves": board.line, "orientation": orientation, "verdict": board.verdict,
-            "answer": board.answer, "text": board.text}  # fmt: skip
+            "answer": board.answer, "name": board.name, "question": board.ask, "text": board.text}  # fmt: skip
 
 
 def _opening(note: Note) -> dict | None:
