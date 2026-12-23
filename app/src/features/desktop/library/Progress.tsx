@@ -25,7 +25,7 @@ import { Accuracy } from './progress/Accuracy';
 import { OneMistake } from './progress/OneMistake';
 import { newestSight } from './progress/sights';
 import { ideaSight, usePractice, type Practice } from './progress/usePractice';
-import { countedOnly, daysWords, ideasOf, leadOf, oftenWords } from './progress/words';
+import { countedOnly, daysWords, ideasOf, leadOf, lookWords, oftenWords } from './progress/words';
 import { useSight, useThreadColors } from './sight';
 
 export function Progress() {
@@ -148,7 +148,7 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
       const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
       return (
         <>
-          <Btn look="ink" busy={going} onClick={() => void refreshGames(more?.days)}>{more ? `Look at ${more.games} more` : 'Look for new games'}</Btn>
+          <Btn look="ink" busy={going} onClick={() => void refreshGames(more?.days)}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</Btn>
           {how}
         </>
       );

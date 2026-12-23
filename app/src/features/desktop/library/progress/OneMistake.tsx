@@ -30,7 +30,7 @@ export function OneMistake({ mistake, report, practice }: { readonly mistake: Pr
         </Section>
         <Section title="How it is counted">
           <p>{COUNTED}</p>
-          <p>{ACCURACY}</p>
+          {report.over_time.blocks.length > 0 ? <p>{ACCURACY}</p> : null}
         </Section>
         <Section title="Where it happened" about={data && games.length === 0 ? `In none of your newest ${data.games.length} games.` : null}>
           {data ? <Games games={games} colorOf={(id) => colorOf('game', id)} shown={shown ?? null} onPoint={(game) => void point(gameSight(game, mistake.pattern))} onOpen={(game) => openThere(game, mistake.pattern)} /> : error ? <Failed onRetry={() => reload('games:newest')}>{error}</Failed> : <Skeleton label="Loading the games" rows={3} />}

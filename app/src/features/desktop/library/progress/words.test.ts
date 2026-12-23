@@ -1,6 +1,6 @@
 import type { ProgressMistake, ProgressReport, PuzzleStarts } from '@/api/types';
 
-import { accuracyWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, marksOf, oftenWords } from './words';
+import { accuracyWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, lookWords, marksOf, oftenWords } from './words';
 
 const mistake = (pattern: string, title: string, set: Partial<ProgressMistake> = {}): ProgressMistake => ({
   pattern,
@@ -86,6 +86,10 @@ describe('the first sentence', () => {
     expect(countedOnly(report(), { analysed_games: 230 })).toBeNull();
     expect(countedOnly(report(), null)).toBeNull();
   });
+});
+
+test('the button says how many games would be looked at', () => {
+  expect([lookWords(5, 0, 5), lookWords(1, 0, 1), lookWords(20, 0, 412), lookWords(1, 0, 9), lookWords(8, 12, 412)]).toEqual(['Look at them', 'Look at it', 'Look at the newest 20', 'Look at the newest', 'Look at 8 more']);
 });
 
 describe('accuracy', () => {

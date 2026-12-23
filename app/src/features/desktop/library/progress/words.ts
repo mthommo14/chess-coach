@@ -56,6 +56,13 @@ export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_ne
   return { lead: `You ${didWhat(trend)} ${inHowMany(trend.recent.affected, trend.recent.games)}.`, about: before(trend), does: 'work', mistake };
 }
 
+/** What the button says that has Stockfish look at `more` games, of the `here` there are. */
+export function lookWords(more: number, seen: number, here: number): string {
+  if (seen > 0) return `Look at ${more.toLocaleString('en')} more`;
+  if (more < here) return more === 1 ? 'Look at the newest' : `Look at the newest ${more.toLocaleString('en')}`;
+  return here === 1 ? 'Look at it' : 'Look at them';
+}
+
 /** Which games are counted, where others were looked at too. */
 export const countedOnly = ({ analysed_games: seen, time_class: kind }: Pick<ProgressReport, 'analysed_games' | 'time_class'>, player: Pick<PlayerDetails, 'analysed_games'> | null): string | null =>
   player && player.analysed_games > seen ? `Only your ${kind} games count here.` : null;
