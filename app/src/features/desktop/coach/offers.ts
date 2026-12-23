@@ -11,7 +11,7 @@ import { lineToDrill } from '../library/lessons/shelf';
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
-import { isAgainst, playEnding } from '../store/play';
+import { isAgainst, isGame, playEnding } from '../store/play';
 import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
@@ -159,9 +159,12 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
   };
 }
 
-function afterPuzzle({ session }: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
-  // The set is over.
-  if (session && !session.puzzle && !session.set.endless) return { prompt: null, options: [say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
+/** Every puzzle of the set was on the board. */
+const isDone = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'puzzles' && subject.session !== null && !subject.session.puzzle && !subject.session.set.endless;
+
+function afterPuzzle(subject: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
+  const { session } = subject;
+  if (isDone({ subject })) return { prompt: null, options: [say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
   const state = session?.puzzle;
   if (!state || !isFinished(state) || state.phase === 'skipped') return null;
   const { puzzle } = state;
@@ -266,14 +269,18 @@ const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some(
 
 /**
  * What the app offers on this board, until something is said. A lesson that waits on another board of the thread is
- * always one press away. Null when there is nothing to add.
+ * always one press away, and after the last puzzle of a set a game that was left for it. Null when there is nothing to add.
  */
 export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'boards' | 'active' | 'chat'>): Offers | null {
   if (board.show) return null;
   const offers = withLesson(onBoard(board, known, thread.chat.items), thread.chat.items);
   const set = newSet(thread, board);
   const lesson = walkOf(thread);
-  const back = lesson && lesson.id !== board.id ? [does('Back to the lesson', { kind: 'board', id: lesson.id })] : [];
+  const game = isDone(board) ? thread.boards.findLast((one) => isGame(one) && one.line.moves.length > 0) : undefined;
+  const back = [
+    ...(lesson && lesson.id !== board.id ? [does('Back to the lesson', { kind: 'board', id: lesson.id })] : []),
+    ...(game ? [does('Back to your game', { kind: 'board', id: game.id })] : []),
+  ];
   if (!set && back.length === 0) return offers;
   // Nobody is offered more of what waits already.
   const rest = (offers?.options ?? []).filter(({ label }) => !set || !label.startsWith('Three more'));

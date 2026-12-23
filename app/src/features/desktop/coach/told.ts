@@ -1,7 +1,7 @@
 // What the app itself says in the talk about the board on show, in the coach's voice: the first words of a thread, the
 // verdict on a game and its moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each
 // time from what the server already said, without a model, and nothing of it is kept. Pure.
-import type { AiGame, GameReview, Job, Lesson, Note, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, LevelName, Note, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
@@ -14,6 +14,7 @@ import { colorName, START_FEN, turnOf, type Board, type GameSubject, type Lesson
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
 import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
+import { mateWords } from './mate';
 import type { Told } from './messages';
 import { scoreWords } from './setEnd';
 
@@ -29,6 +30,8 @@ export interface Known {
   readonly miss: WrongMoveAnswer | null;
   /** Which of Stockfish's steps is near the player's own level. */
   readonly strength: Strength | null;
+  /** How well the player plays, which decides how much a mate has to be explained. */
+  readonly level: LevelName | null;
   /** The analysis of the game on the board, while it goes on or when it failed. */
   readonly job: Job | null;
   /** Stockfish can be asked to analyse a game. */
@@ -244,7 +247,7 @@ export function standsOf(board: Board, known: Known): Told | null {
     case 'puzzles': return aboutMiss(board, known.miss) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': {
-      const end = row(endOfPlay(board));
+      const end = row(endOfPlay(board, known.level));
       return end && { ...end, ended: playFen(board) };
     }
     case 'lesson': case 'note': return null;
@@ -261,13 +264,14 @@ function aboutMiss(board: Board, miss: WrongMoveAnswer | null): Told | null {
 
 const ENDS = { won: 'You won this one.', lost: 'Stockfish won this one.', drew: 'Nobody won this one.' } as const;
 
-/** How a game against Stockfish or between two people came out. */
-function endOfPlay(board: Board): string | null {
+/** How a game against Stockfish or between two people came out, and after a checkmate of the player's own why it is one. */
+function endOfPlay(board: Board, level: LevelName | null): string | null {
   const winner = isTwo(board) ? winnerOf(board) : null;
   if (winner) return winner === 'nobody' ? ENDS.drew : `${colorName(winner)} won this one.`;
   const result = isAgainst(board) ? resultOf(board) : null;
   if (!result) return null;
   if (playEnding(board) === 'resigned') return `You gave up at move ${playFen(board).split(' ')[5]}.`;
-  return ENDS[result];
+  const why = result === 'won' ? mateWords(playFen(board), level) : null;
+  return why ? `${level === 'new' ? 'Checkmate, and the game is yours.' : ENDS.won} ${why}` : ENDS[result];
 }
 

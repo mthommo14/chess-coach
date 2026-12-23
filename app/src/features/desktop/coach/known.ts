@@ -1,7 +1,7 @@
 // What the server knows about a board, for what is said and offered about it.
 import { useSite } from '@/api/site';
 
-import { useAiGame, useGone, useLesson, useMiss, useNote, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useAiGame, useGone, useLesson, useMiss, useNote, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import type { Known } from './told';
@@ -26,6 +26,7 @@ export function useKnown(board: Board): Known {
     gone: useGone(board),
     miss: useMiss(board).data,
     strength: useStrength().data,
+    level: usePlayer().data?.level.name ?? null,
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
     // The hosted copy has no computer for it.
     analyses: !useSite().hosted,

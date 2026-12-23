@@ -15,7 +15,7 @@ const review = {
   moments: [{ ply: 2 }, { ply: 3 }],
   moves: [move(1), move(2, { by: 'opponent', label: 'Mistake' }), move(3, { label: 'Blunder', puzzles: ['p'] }), move(4)],
 } as unknown as GameReview;
-const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
+const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
 const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [2, 3] };
 const at = (cursor: number, set: Partial<Board> = {}) => newBoard('b', subject, { line: { ...LINE, cursor }, ...set });
 const inThread = (board: Board, items: readonly TranscriptItem[] = [], ...others: readonly Board[]) => ({ boards: [board, ...others], active: board.id, chat: { ...INITIAL_CHAT_STATE, items } });
@@ -58,6 +58,11 @@ test('after the last puzzle of a set there are more of them, and a set that wait
   const offers = offersOf(over, KNOWN, inThread(over, [], waiting))!;
   expect(offers.options.map(({ label }) => label)).toEqual(['Start them', 'Put a set together']);
   expect(offers.options[0]!.act).toEqual({ kind: 'board', id: 'two' });
+  // A game that was left for them is one press away, and one that is over is not.
+  const left = gameFrom('mine', { level: 3 });
+  const game = { ...left, line: LINE };
+  expect(labels(over, [], KNOWN, game)).toEqual([null, 'Three more like these', 'Put a set together', 'Back to your game']);
+  for (const other of [left, resign(game)]) expect(labels(over, [], KNOWN, other)).not.toContain('Back to your game');
   // Once it was begun, it is a board like any other.
   expect(labels(over, [], KNOWN, set('two', { phase: 'solving' }, { b: { result: 'failed' } }))).toContain('Three more like these');
 });

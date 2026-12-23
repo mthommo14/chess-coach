@@ -9,7 +9,7 @@ import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -207,7 +207,9 @@ describe('a board of the player\'s own', () => {
     expect(said(gameForTwo('b', { turns: false }))).toEqual(['White and Black take turns on this board. I say nothing unless you ask me.']);
     const mate = lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
     expect(standsOf({ ...played, line: mate }, NOTHING)!.parts).toEqual(['Stockfish won this one.']);
-    expect(standsOf({ ...played, line: mate, side: 'black' }, NOTHING)!.parts).toEqual(['You won this one.']);
+    expect(standsOf({ ...played, line: mate, side: 'black' }, NOTHING)!.parts).toEqual(['You won this one. The queen on h4 gives check, and the king has nowhere to go.']);
+    expect(standsOf({ ...played, line: mate, side: 'black' }, { ...NOTHING, level: 'new' })!.parts[0]).toMatch(/^Checkmate, and the game is yours\. The queen on h4 gives check/);
+    expect(standsOf({ ...played, line: mate, side: 'black' }, { ...NOTHING, level: 'strong' })!.parts).toEqual(['You won this one. Mate with the queen on h4.']);
     expect(standsOf({ ...played, line: mate, opponent: null }, NOTHING)).toBeNull();
   });
 });
