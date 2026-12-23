@@ -11,7 +11,7 @@ from pathlib import Path
 import chess
 import pytest
 
-from chess_coach import api, cli, jobs, stockfish
+from chess_coach import api, cli, jobs, level, stockfish
 from chess_coach.coach import engine, tools
 
 FAKE = str(Path(__file__).with_name("uci_fake.py"))
@@ -65,6 +65,24 @@ def test_a_search_is_done_again_on_a_new_process(program, way, limit):
     assert engine.play(chess.Board(), limit, {"Skill Level": 3}).uci() == "e2e4"
     assert pids() == [first, second]  # and it is kept
     assert listed(second)
+
+
+@pytest.mark.parametrize("said, depth", [("club", 18), ("strong", 22)])
+def test_a_strong_player_is_told_what_was_looked_at_deep_enough(data_dir, monkeypatch, said, depth):
+    """The coach said that a line kept a pawn, from moves at its end that the search had hardly looked at."""
+    asked, line = [], ["d4", "Nf6", "c4", "e6", "g3", "d5", "Bg2", "dxc4"]
+
+    def analyse(b, limit, multipv=None):
+        asked.append(limit.depth)
+        c = b.copy()
+        score = chess.engine.PovScore(chess.engine.Cp(30), chess.WHITE)
+        return [{"score": score, "pv": [c.push_san(san) for san in line], "depth": limit.depth}]
+
+    monkeypatch.setattr(engine, "analyse", analyse)
+    level.say(said)
+    told = tools.analyse_position({})
+    assert asked == [depth] and told["lines"][0]["line"] == "1. d4 Nf6 2. c4 e6 3. g3 d5"
+    assert (f"depth {depth}" in told.get("next", "")) == (said == "strong")
 
 
 def test_one_that_goes_wrong_twice_says_so_and_the_next_search_starts_afresh(program):

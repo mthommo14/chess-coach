@@ -422,12 +422,16 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     if pos.is_game_over():
         return {"fen": pos.fen(), "result": pos.result(), "summary": f"Game over: {pos.result()}"}
     lines = max(1, min(int(args.get("lines", 3)), 5))
-    depth = max(10, min(int(args.get("depth", 18)), 22))
+    voice = facts.Voice(None, by_number=level.reads_scores())
+    depth = max(10, min(int(args.get("depth") or explain.deep_enough(pos)), 22))
+    if voice.by_number:  # they check what they are told, and play the lines on their own board
+        depth = 22
     infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
-    out, voice = [], facts.Voice(None, by_number=level.reads_scores())
+    out = []
     for info in infos:
         cp = info["score"].white().score(mate_score=MATE_CP)
-        pv = info.get("pv", [])[:8]
+        # The end of a line was hardly looked at: with every move of it the search had less depth left.
+        pv = info.get("pv", [])[: 8 if info["score"].is_mate() else 6]
         # Positions along Stockfish's lines may go on the board later in this conversation.
         line_board = pos.copy(stack=False)
         for move in pv:
@@ -446,6 +450,11 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         "side_to_move": "white" if pos.turn else "black",
         "depth": infos[0].get("depth", depth),
         "lines": out,
+        **(
+            {"next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes after "
+                     "the last move of a line, and for a move that is not here, call this again with `moves`."}
+            if voice.by_number else {}
+        ),
         "summary": f"Stockfish prefers {pos.san(infos[0]['pv'][0])}" if infos[0].get("pv") else "Stockfish has no line",
     }
 
@@ -1305,7 +1314,12 @@ SPECS: list[Spec] = [
                 "moves": _STR_LIST
                 | {"description": "moves (SAN or UCI) to play first, from the FEN or else from the start of a game"},
                 "lines": {"type": "integer", "minimum": 1, "maximum": 5, "description": "default 3"},
-                "depth": {"type": "integer", "minimum": 10, "maximum": 22, "description": "default 18"},
+                "depth": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 22,
+                    "description": "leave it out: 18, and 22 in an ending and for a strong player",
+                },
             },
         },
         annotations=READ_ONLY,
