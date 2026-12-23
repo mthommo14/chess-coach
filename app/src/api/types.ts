@@ -152,7 +152,8 @@ export interface Player {
 export interface Health {
   readonly ok: boolean;
   readonly version: string;
-  readonly claude: 'ready' | 'unavailable';
+  /** Unknown until the server has found out, some seconds after it starts. */
+  readonly claude: 'ready' | 'unavailable' | 'unknown';
   /** The copy on the internet, which cannot fetch or analyse games. */
   readonly hosted: boolean;
   /** Always true when it is not hosted. */
@@ -558,7 +559,8 @@ export interface ToldMove extends Move {
 /** What a wrong answer to a puzzle runs into: the move, then the reply until the damage is done. */
 export interface WrongMoveAnswer extends Move {
   readonly fen: string;
-  readonly label: MoveLabel;
+  /** `null` for a sound move that is not the answer: nothing a puzzle refuses is called good. */
+  readonly label: MoveLabel | null;
   readonly win_before: number;
   readonly win_after: number;
   readonly comment: string;

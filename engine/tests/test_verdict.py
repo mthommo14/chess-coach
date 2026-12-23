@@ -159,8 +159,17 @@ def test_the_better_move_is_not_given_away_a_move_later(monkeypatch):
 
 def test_a_harmless_answer_is_not_called_bad(built):
     out = verdict.runs_into(chess.STARTING_FEN, "Nf3")
-    assert out["label"] in ("Best", "Excellent", "Good") and "win chance" not in out["comment"]
-    assert len(out["line"]) == 2
+    assert out["label"] is None and "win chance" not in out["comment"]
+    assert [m["san"] for m in out["line"]] == ["Nf3"]
+
+
+@pytest.mark.parametrize("less, label", [(0, None), (30, None), (50, None), (60, "Inaccuracy"), (150, "Mistake")])
+def test_a_move_that_a_puzzle_refuses_is_never_called_good(monkeypatch, less, label):
+    """The puzzle's search and this one can disagree close to the limit, and then the puzzle's word counts."""
+    _fixed(monkeypatch, HANGS, (100, ["Qd1"]), (100 - less, ["Nf6"]))
+    out = verdict.runs_into(HANGS, "Qh4")
+    assert out["label"] == label and len(out["line"]) == (2 if label else 1)
+    assert ("better one" in out["comment"]) == (label is None)
 
 
 @pytest.mark.parametrize("fen, move", [

@@ -935,7 +935,9 @@ Returns `200`:
 }
 ```
 
-`claude` is `ready` or `unavailable`.
+`claude` says whether the coach can answer: `ready`, `unavailable`, or `unknown` until that has been found out.
+The server asks once when it starts, which takes some seconds, and every question the player asks settles it again.
+So the app warns only on `unavailable`, and even then the player can still ask, because an answer turns it to `ready`.
 This endpoint needs no auth so the dev script can poll it.
 `hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games, adding and removing players, and changing a name.
 `signed_in` is always `true` when `hosted` is `false`.
@@ -1721,7 +1723,9 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 - Nothing in the answer names Stockfish's choice: `comment` only says what the wrong move allows, and `line` stops before the player would play that choice a move later.
 - `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
 - `fen` is the position after the move, `says` and `attacks` mean what they do on a `ReviewMove`, and the win chances are those of the side that moved.
-- `label` can be a good one, for a move that is sound but is not the answer; `comment` then says so.
+- `label` is `Inaccuracy`, `Mistake` or `Blunder`, and `null` for a move that is sound but is not the answer.
+  A puzzle is checked with another search than this one, so close to its limit it can refuse a move that this one likes, and nothing that was refused is called good.
+  `comment` then says that there is a better one, and `line` has only the move itself, because there is nothing bad to show.
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
