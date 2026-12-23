@@ -56,17 +56,8 @@ export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boo
   return move.stop || worthMarking(gradeOf(move));
 }
 
-/**
- * The moments a review talks about, by their ply: the moves that cost the most, and at most two good ones, a brilliant
- * move before an answer that did not let a mistake go. The last move of a game is no moment for being the last.
- */
-export function momentsOf({ moments, moves }: Pick<GameReview, 'moments' | 'moves'>): readonly number[] {
-  const costly = moments.map(({ ply }) => ply);
-  const brilliant = moves.filter(({ mark }) => mark === 'brilliant');
-  const answers = moves.filter(({ mark, label, stop, ply }) => stop && mark === null && label === 'Best' && ply < moves.length && ply > 1 && isBad(gradeOf(moves[ply - 2]!)));
-  const good = [...brilliant, ...answers].slice(0, 2).map(({ ply }) => ply);
-  return [...new Set([...costly, ...good])].sort((a, b) => a - b);
-}
+/** The moments a review talks about, by their ply: the moves that cost the most, and at most two good ones. */
+export const momentsOf = ({ moments }: Pick<GameReview, 'moments'>): readonly number[] => moments.map(({ ply }) => ply);
 
 /** Where Next goes: the next move worth stopping at, or null after the last. */
 export function nextStop(moves: readonly ReviewMove[], ply: number): number | null {

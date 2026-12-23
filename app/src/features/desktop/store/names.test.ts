@@ -61,6 +61,8 @@ test('the second line says what kind of thing it is and how far it is', () => {
   expect(says(freeBoard('a'), { asked: 'Why?' })).toBe('Question');
   expect(says(game())).toBe('Game, 20 December');
   expect(says(about<'game'>(game(), { toSee: [3, 9] }))).toBe('2 moments to look at');
+  // The same number as beside the board, where it says "Moment 1 of 3".
+  expect(says(about<'game'>(game(), { moments: [2, 3, 9], toSee: [3, 9] }))).toBe('1 of 3 moments seen');
   expect(says(about<'puzzles'>(setBoard('s', 'set', 'Forks'), { count: 8, done: 2 }))).toBe('Puzzles, 2 of 8 done');
   const against = gameFrom('p', { title: 'The ending', level: 3 });
   expect(says(against)).toBe('Move 1');

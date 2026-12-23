@@ -1,6 +1,6 @@
 import type { GameReview, ReviewMove } from '@/api/types';
 
-import { gradeName, gradeOf, isBad, isMarked, momentsOf, nextStop, previousStop } from './reviewModel';
+import { gradeName, gradeOf, isBad, isMarked, nextStop, previousStop } from './reviewModel';
 
 const move = (ply: number, by: 'you' | 'opponent', more: Partial<ReviewMove> = {}): ReviewMove => ({
   ply, san: 'e4', uci: 'e2e4', fen_before: '', label: 'Best', by, eval_cp: 20, win: 52, best: null, clock_s: null, spent_s: null, puzzles: [],
@@ -17,14 +17,6 @@ test('the list marks the stops, the slips and the brilliant moves', () => {
   expect(MOVES.map(isMarked)).toEqual([false, true, true]);
   expect(isMarked({ label: 'Best', mark: 'brilliant', stop: false })).toBe(true);
   expect(isMarked({ label: 'Inaccuracy', mark: null, stop: false })).toBe(true);
-});
-
-test('the moments are what cost the most, and at most two good ones', () => {
-  const at = (...plies: number[]) => plies.map((ply) => ({ ply })) as unknown as GameReview['moments'];
-  // The answer to the mistake is one, and the last move is not for being the last.
-  expect(momentsOf({ moments: at(2), moves: [...MOVES, move(4, 'opponent', { label: 'Mistake', stop: true }), move(5, 'you', { stop: true })] })).toEqual([2, 3]);
-  const brilliant = [6, 7, 8].map((ply) => move(ply, 'you', { mark: 'brilliant', stop: true }));
-  expect(momentsOf({ moments: at(2), moves: [...MOVES, move(4, 'you'), move(5, 'you'), ...brilliant] })).toEqual([2, 6, 7]);
 });
 
 test('Next goes from stop to stop', () => {

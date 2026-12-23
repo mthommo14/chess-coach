@@ -104,7 +104,11 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
   const { subject, line } = main;
   switch (subject.kind) {
     case 'game':
-      if (subject.toSee?.length) return `${plural(subject.toSee.length, 'moment')} to look at`;
+      if (subject.toSee?.length) {
+        const all = subject.moments?.length ?? 0;
+        const seen = all - subject.toSee.length;
+        return seen > 0 ? `${seen} of ${plural(all, 'moment')} seen` : `${plural(subject.toSee.length, 'moment')} to look at`;
+      }
       return subject.endedAt ? `Game, ${dayText(subject.endedAt, now)}` : 'Game';
     case 'puzzles':
       // A practice without an end has no count.
