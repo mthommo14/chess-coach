@@ -281,7 +281,10 @@ def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = Fals
 def _own(one: dict, record: Record) -> Task:
     tries = [t for t in record.tries if t.mine]
     count = one["count"]
-    kind_of = {"label": f"{count} puzzles from your own games", "start": {"count": count, "source": "mine", "go_on": True}}
+    kind_of = {
+        "label": f"{count} puzzles from your own games",
+        "start": {"count": count, "source": "mine", "go_on": True},
+    }
     return _from_tries(tries, one.get("right", OF), count, record, kind_of)
 
 
