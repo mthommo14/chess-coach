@@ -7,7 +7,7 @@ import chess
 import pytest
 
 from chess_coach import knowledge, level, queries, state
-from chess_coach.coach import board, engine, first, tools
+from chess_coach.coach import board, chat, engine, first, tools
 from chess_coach.coach.sse import Translator
 from tests import games, world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -373,7 +373,7 @@ def test_the_board_goes_to_the_coach_before_the_message(chat_client):
     body = {"message": "What if I take here?", "board": board_json(moves=moves(("e2e4", "me")), fen=world.AFTER_E4)}
     assert chat_client.post("/api/chat", json=body).status_code == 200
     prompt = FakeClient.instances[0].prompt
-    assert prompt.startswith("[The Practice board") and prompt.endswith("]\n\nWhat if I take here?")
+    assert prompt.startswith("[The Practice board") and prompt.endswith(f"]\n\nWhat if I take here?\n\n{chat.SHORT}")
     assert "1.e4 (the player)" in prompt
 
 

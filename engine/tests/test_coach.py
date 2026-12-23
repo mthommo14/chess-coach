@@ -288,13 +288,19 @@ def test_chat_stream_end_to_end(chat_client):
     FakeClient.script = [*text_block_events("Again."), result()]
     resp = chat_client.post("/api/chat", json={"session_id": sid, "message": "more"})
     assert [e[0] for e in parse_stream(resp.text)] == ["session", "text_delta", "done"]
-    assert FakeClient.instances[1].options.resume == "s" and FakeClient.instances[1].prompt == "more"
+    assert FakeClient.instances[1].options.resume == "s" and FakeClient.instances[1].prompt == f"more\n\n{chat.SHORT}"
 
 
 def test_chat_without_a_board_sends_the_message_as_it_is(chat_client):
     FakeClient.script = [result()]
     chat_client.post("/api/chat", json={"message": "why?"})
-    assert FakeClient.instances[0].prompt == "why?"
+    assert FakeClient.instances[0].prompt == f"why?\n\n{chat.SHORT}"
+
+
+def test_somebody_in_trouble_is_not_answered_in_35_words(chat_client, monkeypatch):
+    assert chat._prompt("I keep losing and I don't want to be alive", None, "s1").endswith("alive")
+    monkeypatch.setenv("CHESS_COACH_PROVIDER", "openrouter")  # its answers are counted when they arrive
+    assert chat._prompt("why?", None, "s1") == "why?"
 
 
 def test_chat_error_event_then_done(chat_client):

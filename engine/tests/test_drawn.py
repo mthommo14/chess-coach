@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from chess_coach.coach import board, drawn, engine, first, plan, walks
+from chess_coach.coach import board, chat, drawn, engine, first, plan, walks
 from tests import world
 from tests.chat_fakes import FakeClient, result, text_block_events
 
@@ -127,7 +127,7 @@ def test_the_drawing_goes_with_the_message_and_is_kept_with_it(chat_client):
     body = {"session_id": None, "message": "what about this?", "board": sent("h5e5", squares=["e5"])}
     assert chat_client.post("/api/chat", json=body).status_code == 200
     asked = FakeClient.instances[0].prompt
-    assert "from h5 to e5" in asked and asked.endswith("what about this?")
+    assert "from h5 to e5" in asked and asked.endswith(f"what about this?\n\n{chat.SHORT}")
     [session] = [c["session_id"] for c in chat_client.get("/api/chats").json()["chats"]]
     [turn] = chat_client.get(f"/api/chat/{session}").json()["turns"]
     assert turn["board"]["drawn"] == body["board"]["drawn"]

@@ -6,6 +6,7 @@ import pytest
 
 from chess_coach import level, state
 from chess_coach.coach import board, direct, tools, walks
+from chess_coach.coach import chat as coach
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
 from tests.test_board import board_json, state_puzzles
@@ -234,9 +235,9 @@ def test_the_coach_hears_what_was_said_without_it(stockfish, chat_client):
     chat(chat_client, "Is it any good?", session_id=session_id)
     prompt = FakeClient.instances[-1].prompt
     assert "The player: Teach me the Caro-Kann\nThe app, for you: " in prompt
-    assert prompt.endswith("\n\nIs it any good?")
+    assert prompt.endswith(f"\n\nIs it any good?\n\n{coach.SHORT}")
     chat(chat_client, "Sure?", session_id=session_id)
-    assert FakeClient.instances[-1].prompt == "Sure?"  # it was told once
+    assert FakeClient.instances[-1].prompt == f"Sure?\n\n{coach.SHORT}"  # it was told once
 
 
 def test_a_button_of_an_older_answer_is_only_words(stockfish, chat_client):
@@ -320,7 +321,8 @@ def test_a_game_from_here_starts_on_the_board_and_not_in_the_text(stockfish, mon
     asked = {"fen": world.FEN, "color": "white", "level": 3, "place": "second"}
     here = use("start_practice_game", asked)
     assert here["play"] == {"id": here["play"]["id"], "title": "Play on against Stockfish", "fen": world.FEN,
-                            "color": "white", "level": 3, "goal": None, "place": "second"}  # fmt: skip
+                            "color": "white", "level": 3, "goal": None, "place": "second", "clock": None}  # fmt: skip
+    assert use("start_practice_game", asked | {"clock": {"minutes": 30}})["play"]["clock"] == {"minutes": 30, "seconds": 0}
     assert "board_text" not in here
     text = use("start_practice_game", asked, app=False)
     assert "play" not in text and "game" not in text

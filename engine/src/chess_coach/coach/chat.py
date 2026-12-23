@@ -35,6 +35,9 @@ PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
 MAX_TURNS = 30
 TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to stop
 UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
+# The rules say so too, but Claude wrote 56 words at the median until it stood beside the question: then 36, with more
+# of it right. A model from OpenRouter has its answers counted instead (`proof.py`).
+SHORT = "[Answer in one or two sentences, under 35 words, unless they ask for more.]"
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
 
 
@@ -93,7 +96,8 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
         parts.append(typed.describe(message, session_id, check=not first.is_live(message)))
     except Exception as err:
         log.warning("could not describe what was pasted: %s", err)
-    return "\n\n".join(p for p in (*parts, message) if p)
+    short = "" if openrouter.enabled() or first.in_trouble(message) else SHORT
+    return "\n\n".join(p for p in (*parts, message, short) if p)
 
 
 def _claudes_own(session_id: str) -> str | None:

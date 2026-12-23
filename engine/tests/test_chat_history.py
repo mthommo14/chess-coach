@@ -204,12 +204,14 @@ def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(clie
     asked = FakeClient.instances[-1]
     assert asked.options.resume is None and asked.options.session_id not in ("s", sid)
     assert "The player: What do I keep getting wrong?\nYou: Let me look. You hang pieces." in asked.prompt
-    assert asked.prompt.endswith("\n\nHow do I stop that?")
+    assert asked.prompt.endswith(f"\n\nHow do I stop that?\n\n{chat.SHORT}")
     assert [t["status"] for t in read(client, sid)] == ["done", "done"]
 
     FakeClient.sessions.add("s")
     ask(client, "Thanks.", sid)
-    assert FakeClient.instances[-1].options.resume == "s" and FakeClient.instances[-1].prompt == "Thanks."
+    assert (
+        FakeClient.instances[-1].options.resume == "s" and FakeClient.instances[-1].prompt == f"Thanks.\n\n{chat.SHORT}"
+    )
 
 
 def test_a_long_conversation_is_told_again_from_its_end(client):
