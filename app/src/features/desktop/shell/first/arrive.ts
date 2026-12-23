@@ -21,6 +21,7 @@ import { AGAINST } from '../../store/play';
 import { setBoard } from '../../store/subjects';
 import { boardOf, newThread, putBoard } from '../../store/threads';
 import { newId, workspace } from '../../store/workspace';
+import { sayFirstWords } from './aloud';
 import { keepSought } from './sought';
 import { BEGIN_PAWN, doingWords, FIRST_LESSON, laterWords, PLAY_FIRST, PUZZLES_MEANWHILE, readingItem, SUITS, suits, type Sought } from './told';
 import { hasPlayed } from './visit';
@@ -132,6 +133,7 @@ function show(player: PlayerDetails, goOn: () => void) {
     setTimeZone(player.time_zone);
     setPlayer(player);
     requestAnimationFrame(goOn);
+    sayFirstWords(workspace.active());
   };
   window.history.replaceState(null, '', '/');
   if (typeof document.startViewTransition !== 'function' || reducedMotion()) return open();

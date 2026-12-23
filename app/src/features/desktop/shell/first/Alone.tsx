@@ -11,6 +11,7 @@ import { Name } from '../../Brand';
 import { layoutOf } from '../../geometry';
 import { Tip } from '../../Tip';
 import { Toaster } from '../Toaster';
+import { Skips } from '../Skips';
 import { useViewport } from '../viewport';
 
 /** While somebody types, a question and its field need this much more room than the text box alone. */
@@ -35,6 +36,7 @@ export function Alone({ board, under, foot, children }: {
   } as CSSProperties;
   return (
     <div className="cc app first" data-typing={typing ? '' : undefined} style={sizes}>
+      {foot ? <Skips /> : null}
       <header className={phone ? 'phonebar' : 'brand'}>
         <Name />
       </header>

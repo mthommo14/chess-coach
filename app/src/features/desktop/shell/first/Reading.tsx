@@ -1,5 +1,6 @@
 // While a new player's games are being read: how far it is, in the words that stand in their first thread; what the newest
-// game turned on, as soon as it is known; and another try at an account whose site did not answer. It draws nothing.
+// game turned on, as soon as it is known; and another try at an account whose site did not answer. It shows nothing, and
+// has the first words of the coach read out.
 import { useEffect } from 'react';
 
 import { api, ApiError } from '@/api/client';
@@ -13,6 +14,7 @@ import { invalidate } from '../../resource';
 import type { Thread } from '../../store/model';
 import { useWorkspace, workspace } from '../../store/workspace';
 import { showToast } from '../../toast';
+import { useFirstWords } from './aloud';
 import { keepSought, readSought } from './sought';
 import { AGAIN, doingWords, FOUND, foundIn, isYours, noGamesItem, PLAY_FIRST, READING, readItem, stoppedItem } from './told';
 import { factsOf, SITE_NAME } from './visit';
@@ -117,5 +119,5 @@ function useSought() {
 export function Reading() {
   useReading();
   useSought();
-  return null;
+  return <p className="sr-only" aria-live="polite">{useFirstWords()}</p>;
 }
