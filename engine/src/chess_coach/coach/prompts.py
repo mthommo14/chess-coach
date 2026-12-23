@@ -16,7 +16,7 @@ PLAYBOOK = Path(__file__).with_name("playbook")
 TEXT_ONLY = "\n# In a text chat\n"  # a job's last section, for a coach with no board
 NO_FOCUS = "No coaching focus has been agreed with the player yet."
 
-NO_ACCOUNT = "a player who has no account on a chess site here, so there are no games of theirs to look at"
+NO_ACCOUNT = "a player without an account on a chess site, so none of their games are here"
 SUITS = {  # how to speak to somebody on each step of `level.STEPS`
     "new": 'new to chess. Say a move in words ("the knight to f3"), explain every chess word, and keep to one idea',
     "beginner": "a beginner. Name the piece with its square, explain any word beyond fork and castling, and look one "
@@ -51,7 +51,7 @@ def fill(text: str) -> str:
     if name:
         rule = f"The player's name is {name}. You do not need it in every reply."
     else:
-        rule = "You do not know the player's name, so do not address them by one."
+        rule = "You have not been told the player's name, so do not address them by one."
     text = text.replace("{{PLAYER}}", _player()).replace("{{LEVEL}}", _level()).replace("{{NAME_RULE}}", rule)
     if "{{TIME_ZONE}}" in text or "{{FOCUS}}" in text:
         goes_by = coaching()

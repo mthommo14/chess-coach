@@ -49,16 +49,18 @@ def test_the_coach_knows_who_it_speaks_to(data_dir, monkeypatch):
     monkeypatch.setattr(config, "site", lambda: "lichess")
     assert "the lichess player example_player." in told()
     monkeypatch.setattr(config, "username", lambda: "")
-    assert "no account on a chess site here, so there are no games of theirs to look at." in told()
+    assert "a player without an account on a chess site, so none of their games are here." in told()
 
 
 def test_the_coach_can_speak_before_anybody_is_set_up(data_dir, monkeypatch):
     monkeypatch.delenv("CHESS_COACH_USERNAME")
     monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
-    assert "no account on a chess site here" in prompts.app_prompt()
+    assert "a player without an account" in prompts.app_prompt()
 
 
-def test_the_rules_stay_small_for_every_player(data_dir):
+def test_the_rules_stay_small_for_every_player(data_dir, monkeypatch):
+    monkeypatch.setattr(prompts, "player_name", lambda: None)
+    monkeypatch.setattr(config, "username", lambda: "")
     for name in level.STEPS:
         level.say(name)
         assert len(prompts.rules_for_text_chat()) < 7_000 and len(prompts.app_prompt()) < 11_000, name

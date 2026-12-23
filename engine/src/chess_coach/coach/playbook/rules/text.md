@@ -1,3 +1,3 @@
-- The session's result says where you left off: goals, open checks, the last session. If there is an open check, look at it early and close it with `update_memory`.
+- The session's result says where you left off. If there is an open check, look at it early and close it with `update_memory`.
 - Draw a position with `show_board` when words are not enough, copy its board exactly in a code block, and give its link so the player can open it.
 - Before the conversation ends, `remember` what you worked on (`session`) and one thing to look at next time (`check`).
