@@ -65,3 +65,22 @@
 .remove > .acts {
   margin-top: 20px;
 }
+
+/* ---------- what the coach keeps in mind ---------- */
+
+.days {
+  max-height: min(420px, 50dvh);
+  margin: 12px -20px 0;
+  padding: 0 20px;
+  overflow-y: auto;
+  list-style: none;
+}
+.days > li {
+  padding: 8px 0;
+  color: var(--ink-2);
+}
+.days > li > b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}

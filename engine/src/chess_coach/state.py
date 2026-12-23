@@ -632,6 +632,39 @@ def update_memory(memory_id: str, text: str | None, status: str | None, outcome:
     return get_memory(memory_id)
 
 
+def delete_memory(memory_id: str) -> bool:
+    """For the player, who sees the notes: gone for good."""
+    with connect() as con:
+        return con.execute("DELETE FROM coach_memory WHERE id = ?", (memory_id,)).rowcount > 0
+
+
+# ---------- the plan (training_plan.py) ----------
+
+
+def keep_plan(title: str, days_json: str) -> None:
+    """The new plan takes the place of the one there was."""
+    ts = now_iso()
+    with connect() as con:
+        con.execute("UPDATE plans SET ended_at = ? WHERE ended_at IS NULL", (ts,))
+        con.execute(
+            "INSERT INTO plans (id, title, days_json, created_at) VALUES (?, ?, ?, ?)",
+            (new_id("plan"), title, days_json, ts),
+        )
+
+
+def current_plan() -> dict | None:
+    with connect() as con:
+        row = con.execute(
+            "SELECT * FROM plans WHERE ended_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1"
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_plan(plan_id: str) -> bool:
+    with connect() as con:
+        return con.execute("DELETE FROM plans WHERE id = ?", (plan_id,)).rowcount > 0
+
+
 # ---------- the days the player came ----------
 
 
@@ -845,7 +878,7 @@ def save_walk_place(walk_id: str, place: dict) -> str:
 # Every table a player has, and the order `reset` empties them in: one that points at another comes before it.
 STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
-                "simulations", "puzzle_mistakes", "player_settings", "walks")  # fmt: skip
+                "simulations", "puzzle_mistakes", "player_settings", "walks", "plans")  # fmt: skip
 
 
 # What was said, what it cost, and moves that `coach/walks.py` tells better.

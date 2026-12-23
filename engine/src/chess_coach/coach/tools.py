@@ -45,6 +45,7 @@ from chess_coach import (
     state,
     stockfish,
     training,
+    training_plan,
     validate,
 )
 from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, walks
@@ -78,6 +79,7 @@ LABELS = {
     "create_opening_lesson": "Creating the lesson",
     "correct_opening_lesson": "Correcting the lesson",
     "write_pgn": "Writing the PGN",
+    "training_plan": "Looking at your plan",
     "list_games": "Looking at your games",
     "review_game": "Reviewing the game",
     "get_mistakes": "Looking for repeated mistakes",
@@ -117,7 +119,7 @@ SHOWN = {
     **dict.fromkeys(("opening_puzzles", "more_like_it"), ("set",)),
     **dict.fromkeys(("teach", "lesson_step"), ("board", "choices")),
     "create_opening_lesson": ("lesson",),
-    "write_pgn": ("under",),
+    **dict.fromkeys(("write_pgn", "training_plan"), ("under",)),
     "start_practice_game": ("play",),
     "offer_choices": ("choices",),
     "watch_solving": ("watch",),
@@ -984,6 +986,31 @@ def update_memory(args: dict) -> dict:
     return {"memory": _memory_text(changed), "summary": "Updated the note"}
 
 
+def the_plan(args: dict) -> dict:
+    """The plan for the coming days: kept, told or dropped."""
+    if days := args.get("days"):
+        _to_the_player(" ".join([args.get("title") or "", *days]))
+        kept = training_plan.keep(
+            args.get("title") or "Your plan", days, args.get("starts") or "today", args.get("repeats", False)
+        )
+        return {
+            "plan": kept, "summary": "Kept your plan",
+            "app": {"under": {"text": training_plan.whole(kept)},
+                    "next": "The plan stands under your answer by itself, with the date of every day, and it is kept "
+                            "for later. Do not write it out. Say in one or two sentences how it is built."},
+            "text": {"next": "It is kept for later. Write it out with these dates."},
+        }  # fmt: skip
+    found = training_plan.current()
+    if found is None:
+        return {"plan": None, "summary": "There is no plan yet"}
+    if args.get("drop"):
+        state.delete_plan(found["id"])
+        return {"says": f'I dropped the plan "{found["title"]}".', "summary": "Dropped the plan"}
+    tell = args.get("tell")
+    says = training_plan.whole(found) if tell == "all" else training_plan.says(found, 1 if tell == "tomorrow" else 0)
+    return {"plan": found, "says": says, "summary": "Looked at your plan"}
+
+
 # ---------- practice games ----------
 
 
@@ -1033,7 +1060,15 @@ def whats_next(args: dict, session_id: str | None) -> dict:
     elif found["kind"] == "desk":
         says, options = found["says"], [_press(s["title"], start=s["id"]) for s in found["steps"]]
     else:
-        return out | {"says": found["says"]}
+        says, options = found["says"], []
+    kept = None if args.get("path") else training_plan.current()
+    if kept and (today := training_plan.on(kept)):  # what they agreed on goes before what the path would say
+        out["plan_for_today"] = today
+        says = f'From your plan "{kept["title"]}". {training_plan.says(kept)}'
+        first = {"label": "Start today's part", "message": f"Start today's part of my plan: {today}", "do": None}
+        options = [first, _press("Show me my path", path=True)]
+    if not options:
+        return out | {"says": says}
     return out | {"says": says, "app": {"choices": {"prompt": None, "options": options}}}
 
 
@@ -1143,7 +1178,8 @@ def start_session(args: dict) -> dict:
 
 # What a tool may refuse with a message the model can act on.
 REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
-            pgn.PgnError, plan.PlanError, walks.WalkError, setups.SetupError, path.UnknownStepError)  # fmt: skip
+            pgn.PgnError, plan.PlanError, training_plan.PlanError, walks.WalkError, setups.SetupError,
+            path.UnknownStepError)  # fmt: skip
 
 
 # ---------- the registry ----------
@@ -1822,6 +1858,31 @@ SPECS: list[Spec] = [
         run=lambda args, _: update_memory(args),
     ),
     Spec(
+        "training_plan",
+        "The plan you and the player made for the coming days or weeks. Call it with nothing to read it, with what it "
+        "says for today and tomorrow. To make one, look at `get_memory` and what they told you first, then give one "
+        "text for each day here: it is kept at once, in the place of the old one, and shown with its dates.",
+        {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "maxLength": 60, "description": "Two weeks before your tournament"},
+                "days": _STR_LIST
+                | {
+                    "minItems": 1,
+                    "maxItems": training_plan.MOST_DAYS,
+                    "description": "one text for each day in order, a day off too, with what to do and for how long. "
+                    "No dates or weekdays in it",
+                },
+                "starts": {"type": "string", "description": "today (default), tomorrow or a date: 2027-01-31"},
+                "repeats": {"type": "boolean", "description": "true: it starts over after the last day"},
+                "tell": {"type": "string", "enum": ["today", "tomorrow", "all"], "description": "what `says` tells"},
+                "drop": {"type": "boolean", "description": "true: they do not want it any more"},
+            },
+        },
+        annotations=WRITES,
+        run=lambda args, _: the_plan(args),
+    ),
+    Spec(
         "start_practice_game",
         "Let the player play Stockfish: a whole game when you give no position, or on from one: game_id with ply for "
         "one of their games, a FEN, or an endgame that is set up for them and checked.",
@@ -1968,6 +2029,7 @@ SPECS: list[Spec] = [
                 },
                 "skip": {"type": "string", "description": "the id of a step they do not want"},
                 "take_up": {"type": "string", "description": "the id of a skipped step they want after all"},
+                "path": {"type": "boolean", "description": "their path also on a day their plan has something for"},
             },
         },
         annotations=WRITES,

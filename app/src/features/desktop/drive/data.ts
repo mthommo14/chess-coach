@@ -1,6 +1,6 @@
 // What the workspace reads from the server, each under one name so that every part shares it. A null id loads nothing.
 import { api } from '@/api/client';
-import type { LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
+import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 
 import { useResource } from '../resource';
@@ -85,6 +85,9 @@ export const usePath = () => useResource('path', () => api.path());
 
 /** Who the page is about, with their level. */
 export const usePlayer = () => useResource<PlayerDetails>('player', () => api.player());
+
+/** What the coach keeps in mind about them. */
+export const useKept = () => useResource<Kept>('kept', () => api.kept());
 
 // ---------- Stockfish as an opponent ----------
 

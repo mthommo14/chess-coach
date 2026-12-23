@@ -21,6 +21,7 @@ import { useArrival } from './arrive';
 import { Page, Rows, Section } from './Page';
 import { useExampleBoard } from './you/board';
 import { Change } from './you/Change';
+import { InMind } from './you/InMind';
 import { Looks } from './you/Looks';
 import { Remove } from './you/Remove';
 import { detailOf, fetchingWords, gamesWords, LEVEL_NAME, levelWords } from './you/words';
@@ -91,6 +92,7 @@ function Mine() {
             />
           </Section>
         ) : null}
+        <InMind />
         <Looks />
         <Section title="More">
           <Rows label="More" rows={rows} />

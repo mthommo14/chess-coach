@@ -1072,6 +1072,33 @@ Send only what changes:
 - The usual player can be changed like any other.
   Their file in `.local` is left as it is, and what was changed in the app is used instead of it.
 
+### GET /api/notes
+
+What the coach keeps about the player between conversations, for them to read and to delete.
+
+```json
+{
+  "plan": {
+    "id": "plan_01J...", "title": "Two weeks before your tournament", "repeats": false,
+    "days": [{ "on": "2026-12-24", "what": "30 minutes of hard tactics" }, { "on": "2026-12-25", "what": "Rest" }],
+    "today": "2026-12-24", "created_at": "..."
+  },
+  "notes": [{ "id": "mem_01J...", "kind": "goal", "text": "You want to reach 1300 rapid", "created_at": "..." }]
+}
+```
+
+- `plan` is the one plan they have, which the coach's tool `training_plan` keeps, or `null`.
+  `days` follow one another, and `today` is the date in the player's time zone.
+  One that `repeats` starts over after its last day, and `days` are then those of the round that today is in.
+- `notes` are the open ones, newest first.
+  `kind` is `goal`, `session` (what was worked on), `check` (what to look at next time) or `preference` (how they want to be spoken to).
+  They speak to the player as "you".
+
+### DELETE /api/notes/{id}
+
+Deletes a note or the plan for good.
+Returns `200 { "ok": true }`, or `404` with `not_found`.
+
 ### DELETE /api/player
 
 Removes the player the request is about, with everything saved for them, and stops their jobs.

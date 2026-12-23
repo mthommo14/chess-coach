@@ -1,6 +1,6 @@
 import type { Job, PlayerDetails } from '@/api/types';
 
-import { accountTrouble, detailOf, fetchedWords, fetchingWords, gamesWords, levelChoices, levelWords, pickedLevel, removing } from './words';
+import { accountTrouble, dayWords, detailOf, fetchedWords, fetchingWords, gamesWords, levelChoices, levelWords, pickedLevel, planWords, removing } from './words';
 
 const player: PlayerDetails = {
   id: 'main',
@@ -115,5 +115,19 @@ describe('an account for somebody who is here already', () => {
 
   test('a name that is not there can be on the other site', () => {
     expect(accountTrouble(visit, { code: 'not_found', message: '', status: 404 }).remedies).toEqual(['other_site']);
+  });
+});
+
+describe('a plan that is kept', () => {
+  const days = [{ on: '2026-12-25', what: 'Rest' }, { on: '2026-12-26', what: 'Tactics' }];
+
+  it('names a day, whatever time zone the reader is in', () => {
+    expect(dayWords('2026-12-26')).toBe('Saturday 26 December');
+  });
+
+  it('says what it has for today, or when it begins or ended', () => {
+    expect(planWords({ days, today: '2026-12-26' })).toBe('Today: Tactics');
+    expect(planWords({ days, today: '2026-12-24' })).toBe('Begins on Friday 25 December');
+    expect(planWords({ days, today: '2026-12-27' })).toBe('Ended on Saturday 26 December');
   });
 });

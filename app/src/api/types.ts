@@ -396,6 +396,31 @@ export interface PlayerDetails extends Player {
   readonly job: Job | null;
 }
 
+/** The plan the player and the coach made. Its days follow one another, and `today` is the date where the player is. */
+export interface TrainingPlan {
+  readonly id: string;
+  readonly title: string;
+  readonly repeats: boolean;
+  readonly days: readonly { readonly on: string; readonly what: string }[];
+  readonly today: string;
+  readonly created_at: IsoTimestamp;
+}
+
+export type NoteKind = 'goal' | 'session' | 'check' | 'preference';
+
+/** Something the coach keeps in mind about the player, written to them. */
+export interface KeptNote {
+  readonly id: string;
+  readonly kind: NoteKind;
+  readonly text: string;
+  readonly created_at: IsoTimestamp;
+}
+
+export interface Kept {
+  readonly plan: TrainingPlan | null;
+  readonly notes: readonly KeptNote[];
+}
+
 export type WatchReason = 'second_miss' | 'stuck' | 'hard' | 'missed' | 'set_done';
 
 export interface WatchRequest {

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.openapi.utils import get_openapi
 
-from chess_coach import config, library, openings, pasted, play, players, review, state
+from chess_coach import config, library, openings, pasted, play, players, review, state, training_plan
 from chess_coach.coach import plan, walks
 from tests import world
 
@@ -25,7 +25,7 @@ OWN = {
     "/api/jobs": {}, "/api/jobs/{job_id}": {"job_id": "job"}, "/api/progress": {}, "/api/strength": {},
     "/api/brilliant": {}, "/api/player": {}, "/api/chat/{session_id}": {"session_id": "chat"},
     "/api/chats": {}, "/api/walks": {}, "/api/walks/{walk_id}": {"walk_id": "walk"}, "/api/path": {},
-    "/api/training-options": {}, "/api/training-starts": {},
+    "/api/training-options": {}, "/api/training-starts": {}, "/api/notes": {},
 }  # fmt: skip
 WORDS = {"main": "Quokka", "friend": "Numbat", "added": "Bilby"}
 
@@ -48,6 +48,7 @@ def _fill(who: str) -> dict:
     turn = state.add_chat_turn(f"chat_{word}", f"{word} question", None)
     state.end_chat_turn(turn, "done", [])
     state.add_memory("goal", f"{word} goal")
+    training_plan.keep(f"{word} plan", [word])
     job, _ = state.add_job("game", {"game_id": word})
     game = pasted.keep(f'[White "{word}"]\n[Black "{word}s friend"]\n\n1. e4 e5 1-0', "white", True)
     walk = walks.start(plan.of_line(world.START, ["e2e4", "e7e5"], f"{word} walk", "white"), "together", None)
@@ -116,7 +117,7 @@ def test_no_address_tells_one_player_about_another(three):
         about = {path for path, text in answers.items() if WORDS[who].lower() in text.lower()}
         expected = {"/api/puzzle-sets", "/api/lessons", "/api/games", "/api/games/{game_id}", "/api/progress",
                     "/api/player", "/api/jobs/{job_id}", "/api/chat/{session_id}", "/api/chats", "/api/walks",
-                    "/api/walks/{walk_id}"}  # fmt: skip
+                    "/api/walks/{walk_id}", "/api/notes"}  # fmt: skip
         assert expected & set(answers) <= about, "or this would prove nothing"
 
     review._review.cache_clear()

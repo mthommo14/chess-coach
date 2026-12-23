@@ -50,6 +50,8 @@ const DONE: Readonly<Record<string, string>> = {
   get_memory: 'remembered where we were',
   remember: 'made a note',
   update_memory: 'updated the notes',
+  training_plan: 'looked at your plan',
+  write_pgn: 'wrote the PGN',
   start_practice_game: 'set up a practice game',
   play_practice_move: 'played the move',
 };

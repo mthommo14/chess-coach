@@ -33,6 +33,7 @@ import type {
   Health,
   Job,
   JobRequest,
+  Kept,
   KeepGame,
   Lesson,
   LessonProgressRequest,
@@ -279,6 +280,10 @@ export const api = {
   /** The player the page is about, with their level. */
   player: (signal?: AbortSignal) => requestJson<PlayerDetails>('/player', { signal }),
   changePlayer: (change: PlayerChange) => requestJson<PlayerDetails>('/player', { method: 'PATCH', body: change }),
+  /** What the coach keeps about the player: the plan, and its notes. */
+  kept: (signal?: AbortSignal) => requestJson<Kept>('/notes', { signal }),
+  /** A note or the plan, for good. */
+  deleteKept: (id: string) => requestJson<OkResponse>(`/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** Nothing is erased: `restorePlayer` brings them back. */
   removePlayer: () => requestJson<{ id: string }>('/player', { method: 'DELETE' }),
   restorePlayer: (id: string) => post<PlayerDetails>('/players/restore', { id }),

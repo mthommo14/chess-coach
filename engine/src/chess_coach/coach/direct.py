@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import level, openings, state
+from chess_coach import level, openings, state, training_plan
 from chess_coach.coach import board as practice
 from chess_coach.coach import doing, first, plan, tools, walks, watch
 
@@ -71,6 +71,16 @@ _WHATS_NEXT = _any(
     r"(?:what(?:'s| is)|show me) (?:my )?(?:path|next step)", r"where (?:am|do) i (?:stand|up to|on (?:the|my) path)",
     r"what (?:should|do) i (?:learn|study)",
 )  # fmt: skip
+# "The plan" alone may be the plan of the game on the board, which is for the coach.
+_PLAN = {
+    "today": _any(r"what(?:'s| is)(?: on)?(?: in)? (?:the|my) (?:training )?plan (?:for )?today",
+                  r"what(?:'s| is) on (?:for )?today", r"today's (?:plan|training)"),
+    "tomorrow": _any(r"what(?:'s| is)(?: on)?(?: in)? (?:the|my) (?:training )?plan (?:for )?tomorrow",
+                     r"what(?:'s| is) on (?:for )?tomorrow", r"tomorrow's (?:plan|training)",
+                     r"what (?:should|do|am) i (?:do|doing|train|study|practi[sc]e|learn) tomorrow"),
+    "all": _any(r"(?:what(?:'s| is)|show me|tell me|give me) (?:again )?(?:my|our) (?:training )?plan(?: again)?",
+                r"(?:what(?:'s| is)|show me) the training plan"),
+}  # fmt: skip
 _TEACH = re.compile(
     r"(?:teach me|show me|walk me through|take me through|i(?:'d like| want| would like)? to learn|learn me|learn)"
     r"(?: about| how to play| to play)?\s+(?P<name>.+)"
@@ -96,6 +106,9 @@ def find(message: str, parsed: practice.BoardState | None, session_id: str) -> D
         return Do("whats_next", {})
     if rated := level.named(message, alone=True):
         return Do("set_level", {"rating": rated[0]} | ({"site": rated[1]} if rated[1] else {}))
+    for day, asked in _PLAN.items():
+        if asked.fullmatch(text) and (parsed is None or not parsed.moves) and training_plan.current():
+            return Do("training_plan", {"tell": day})
     return _to_teach(text)
 
 

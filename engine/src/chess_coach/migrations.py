@@ -292,4 +292,17 @@ ALTER TABLE chat_sessions ADD COLUMN deleted_at TEXT;  -- it can be brought back
 ALTER TABLE puzzle_sets ADD COLUMN goes_on TEXT;       -- JSON: what its next puzzles should be like (practice.py)
 """,
     ),
+    Migration(
+        10,
+        "the plan the player and the coach made",
+        """
+CREATE TABLE plans (
+    id          TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    days_json   TEXT NOT NULL,            -- what each day is for, and when the first one is (training_plan.py)
+    created_at  TEXT NOT NULL,
+    ended_at    TEXT                      -- when another one took its place
+);
+""",
+    ),
 )

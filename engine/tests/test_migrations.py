@@ -86,7 +86,7 @@ def test_a_state_from_before_there_were_steps_is_taken_as_it_is(before):
     ]
     invited = {"invites", "guest_sign_ins"} if before == "postgres" else set()  # only the hosted copy has guests
     assert set(tables(before)) - set(was) == {
-        "migrations", "chat_history", "model_spend_by", "player_settings", "walks",
+        "migrations", "chat_history", "model_spend_by", "player_settings", "walks", "plans",
     } | invited  # fmt: skip
     [made] = state.list_sets()
     assert (made["title"], made["count"], made["attempted"], made["solved_first_try"]) == ("100% forks?", 2, 2, 1)

@@ -9,7 +9,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from chess_coach import config, state
+from chess_coach import config, state, training_plan
 from chess_coach.config import coaching, hosted, player_name
 
 PLAYBOOK = Path(__file__).with_name("playbook")
@@ -55,6 +55,14 @@ def _wishes() -> str:
     return f"\n  They asked this of you, so do it in every reply, before any other rule here: {kept}" if kept else ""
 
 
+def _agreed() -> str:
+    """That there is a plan, in a line: a conversation that does not know of it makes another one."""
+    if not (plan := training_plan.current()):
+        return ""
+    today = f" Today: {what}." if (what := training_plan.on(plan)) else ""
+    return f'\n  You made a plan with them, "{plan["title"]}".{today} `training_plan` has every day of it.'
+
+
 def fill(text: str) -> str:
     name = player_name()
     if name:
@@ -62,7 +70,9 @@ def fill(text: str) -> str:
     else:
         rule = "You have not been told the player's name, so do not address them by one."
     text = (
-        text.replace("{{PLAYER}}", _player()).replace("{{LEVEL}}", _level() + _wishes()).replace("{{NAME_RULE}}", rule)
+        text.replace("{{PLAYER}}", _player())
+        .replace("{{LEVEL}}", _level() + _wishes() + _agreed())
+        .replace("{{NAME_RULE}}", rule)
     )
     if "{{TIME_ZONE}}" in text or "{{FOCUS}}" in text:
         goes_by = coaching()

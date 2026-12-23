@@ -306,7 +306,7 @@ function onDone({ thread: id, board: about }: Turn) {
     change((board) => tells(board, says, asked), about);
   }
   // It can have made sets and lessons, saved a note or started an analysis on the way.
-  for (const kind of ['sets', 'lesson', 'progress', 'walks', 'path']) invalidate(kind);
+  for (const kind of ['sets', 'lesson', 'progress', 'walks', 'path', 'kept']) invalidate(kind);
   resumeJobs();
   if (isOnShow(id) || !workspace.thread(id)) return;
   workspace.changeThread((thread) => ({ ...thread, unread: true }), id);
