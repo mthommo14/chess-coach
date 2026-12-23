@@ -147,7 +147,7 @@ function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
 }
 
 /** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
-export function stripOf(board: Board, { review = null, ai = null, gone = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean } = {}): Strip {
+export function stripOf(board: Board, { review = null, ai = null, gone = false, left = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean; /** Seen from a page, and not in its thread. */ readonly left?: boolean } = {}): Strip {
   const who = controllerOf(board);
   const { subject, trial, line } = board;
   const fen = shownFen(board);
@@ -183,6 +183,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false }
       return strip(toMove(fen), 'engine', turnOf(fen));
     }
     case 'walk':
+      if (left && ['paused', 'waiting', 'answered'].includes(phaseOf(board)!)) return strip('Where you stopped');
       switch (phaseOf(board)) {
         case 'showing':
           return strip('The coach is showing you');

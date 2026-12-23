@@ -49,7 +49,7 @@ export function leadOf({ walks, path, due }: { readonly walks: readonly WalkSumm
   if (walk) return { kind: 'walk', walk, title: `Carry on with ${ended(inSentence(walk.title))}`, about: whereStopped(walk) };
   const step = stepNow(path);
   const todo = step && nextOf(step);
-  if (step && todo) return { kind: 'step', step, todo, title: `${step.state === 'shaky' ? 'Once more' : 'Next'}: ${ended(lowerFirst(inSentence(step.title)))}`, about: `${step.progress ?? step.why} ${minutes(step.minutes)}` };
+  if (step && todo) return { kind: 'step', step, todo, title: `${step.state === 'shaky' ? 'Once more' : 'Next'}: ${ended(lowerFirst(inSentence(step.title)))}`, about: `${todo.kind === 'play' ? ended(todo.label) : (step.progress ?? step.why)} ${minutes(step.minutes)}` };
   const [first] = due;
   if (first) return { kind: 'due', due: first, title: due.length === 1 ? 'One line is due.' : `${plural(due.length, 'line')} are due.`, about: `You played ${inSentence(first.title)}, ${lowerFirst(first.name)}, some time ago. See whether you still know it.` };
   return { kind: 'none', title: path ? path.title : 'What would you like to learn?', about: path?.says ?? 'Pick something, or ask below.' };
@@ -76,8 +76,14 @@ export function stepWord(step: Pick<PathStep, 'id' | 'state' | 'skipped'>, now: 
 
 const SHORT = 4;
 
-/** A few steps from the one to do next, or all of them. */
-export function stepsShown({ steps, now }: Pick<Path, 'steps' | 'now'>, all: boolean): readonly PathStep[] {
+/** Whether the path begins with the six pieces, one lesson after another. They stand in a row, and what follows as steps. */
+export const beginsWithPieces = (path: Pick<Path, 'level'> | null): boolean => path?.level === 'new';
+
+const teaches = (step: PathStep, note: string) => step.do.some((todo) => todo.kind === 'walk' && todo.start.note === note);
+
+/** A few steps from the one to do next, or all of them. Those in `row` stand above them already. */
+export function stepsShown({ steps: every, now }: Pick<Path, 'steps' | 'now'>, all: boolean, row: readonly FirstLesson[] = []): readonly PathStep[] {
+  const steps = all ? every : every.filter((step) => !row.some((one) => one.step === step.id));
   if (all || steps.length <= SHORT + 1) return steps;
   const from = Math.max(0, steps.findIndex((step) => step.id === now));
   return steps.slice(Math.min(from, steps.length - SHORT), Math.min(from, steps.length - SHORT) + SHORT);
@@ -99,16 +105,34 @@ export interface FirstLesson {
   readonly piece: (typeof PIECES)[string] | null;
   readonly name: string;
   readonly about: string;
-  readonly state: 'done' | 'next' | 'later';
+  /** The step of the path it belongs to, when the path begins with these lessons. */
+  readonly step: string | null;
+  readonly done: boolean;
+  readonly next: boolean;
 }
 
-/** The first lessons in their order, and which of them comes next. */
-export function firstLessons(notes: readonly NoteSummary[], walks: readonly WalkSummary[]): readonly FirstLesson[] {
-  const done = new Set(walks.filter((walk) => walk.status === 'done').map((walk) => walk.note));
-  const next = notes.find((note) => !done.has(note.id))?.id;
+/**
+ * The first lessons in their order, and which of them comes next: the one that was left half way, or else the one the
+ * path is at, so that the page never points at two things.
+ */
+export function firstLessons(notes: readonly NoteSummary[], path: Path | null, walks: readonly WalkSummary[]): readonly FirstLesson[] {
+  const isDone = (note: NoteSummary) => path?.taught.includes(note.id) ?? false;
+  const steps = beginsWithPieces(path) ? path!.steps : null;
+  const now = steps?.find((step) => step.id === path!.now);
+  const at = steps ? notes.filter((note) => now && teaches(now, note.id)) : notes;
+  const left = leftHalfWay(walks);
+  const next = notes.find((note) => note.id === left?.note) ?? (left && steps ? undefined : (at.find((note) => !isDone(note)) ?? (steps ? at.at(-1) : undefined)));
   return notes.map((note) => {
     const name = note.title.replace(/^The /, '');
-    return { note, piece: PIECES[name.toLowerCase()] ?? null, name: name.charAt(0).toUpperCase() + name.slice(1), about: ABOUT[note.id] ?? note.about, state: done.has(note.id) ? 'done' : note.id === next ? 'next' : 'later' };
+    return {
+      note,
+      piece: PIECES[name.toLowerCase()] ?? null,
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      about: ABOUT[note.id] ?? note.about,
+      step: steps?.find((step) => teaches(step, note.id))?.id ?? null,
+      done: isDone(note),
+      next: note === next,
+    };
   });
 }
 

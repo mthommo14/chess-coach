@@ -210,7 +210,7 @@ def _boards(one: dict, record: Record) -> Task:
     if runs and not known:
         says = f"{runs[-1]['asked'] - runs[-1]['slips']} of {asked} boards right at the first try. It takes {need}."
     else:
-        says = "The boards are for another day than the lesson." if taught and not known else None
+        says = "The lesson is done. Do its boards without help on another day." if taught and not known else None
     return Task("walk", f"{_count(asked, 'board')} without help", {"step": one["id"], "how": "you_play"},
                 begun=bool(runs), known=known, shaky=known and not fair[-1],
                 rests=record.today in {*taught, *(x["on"] for x in runs)}, says=says,
@@ -576,10 +576,15 @@ def _current(record: Record) -> dict:
     return {
         "level": level, "kind": "path", "title": table()[level]["title"],
         "says": _says(steps, record, offered, why is not None, away, through=levels.index(level) > own),
-        "now": offered.id if offered else None,
+        "now": offered.id if offered else None, "taught": _taught(record),
         "steps": [_shown(one, steps, record, offered=_warm_up(one) if why and one is offered else one.next,
                          why=why if one is offered else None) for one in steps],
     }  # fmt: skip
+
+
+def _taught(record: Record) -> list[str]:
+    """The notes whose lesson was gone through to the end, however long ago."""
+    return sorted({x["note"] for x in record.lessons if x["note"]})
 
 
 def _warm_up(one: Step) -> int:
@@ -620,6 +625,6 @@ def _desk(level: str, steps: list[Step], record: Record) -> dict:
     return {
         "level": level, "kind": "desk", "title": table()[level]["title"],
         "says": "There is no course here for a player as strong as you. These are ways to work, in no order.",
-        "now": None,
+        "now": None, "taught": _taught(record),
         "steps": [_shown(one, steps, record, offered=0) | {"state": "open", "progress": None} for one in steps],
     }  # fmt: skip

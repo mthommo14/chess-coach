@@ -17,7 +17,7 @@ import { useSetMaker } from '../practise';
 import { noteSight, pictureSight, useSight, type Sight } from '../sight';
 import { beginWords, nextOf, stepNow, stepWord, todoKind } from './shelf';
 
-const placeOf = (id: string) => `step:${id}`;
+export const placeOf = (id: string) => `step:${id}`;
 
 /** The step's own position, or the first board of the first note that goes with it. */
 export function sightOfStep({ id, title, board, notes }: PathStep): Sight | null {

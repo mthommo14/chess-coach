@@ -860,6 +860,8 @@ export interface Path {
   readonly says: string;
   /** The step to offer, by its id. */
   readonly now: string | null;
+  /** The notes whose lesson was gone through to the end, however long ago. */
+  readonly taught: readonly string[];
   readonly steps: readonly PathStep[];
 }
 

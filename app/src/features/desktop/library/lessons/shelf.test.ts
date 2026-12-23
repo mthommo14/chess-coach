@@ -12,7 +12,7 @@ const walk = (set: Partial<WalkSummary> = {}) =>
   ({ id: 'w1', title: 'The Alien Gambit', opening: { name: 'Caro-Kann Defense: Alien Gambit', eco: 'B15' }, note: 'openings/alien-gambit', side: 'white', parts: PARTS, part: 'moves', step: 6, steps: 7, status: 'going', ...set }) as WalkSummary;
 const step = (set: Partial<PathStep> = {}) =>
   ({ id: 'fork', title: 'Two at once', can: 'Attack two things.', minutes: 10, state: 'open', skipped: false, why: '18 of your last 60 games had a fork.', progress: null, next: 0, do: [{ kind: 'walk', label: 'The lesson: Forks', done: false, start: { note: 'tactics/fork', how: 'together' } }], notes: [], board: null, ...set }) as PathStep;
-const path = (steps: readonly PathStep[], now: string | null = steps[0]?.id ?? null) => ({ level: 'club', kind: 'path', title: 'What costs you most', says: 'There are 3 steps.', now, steps }) as Path;
+const path = (steps: readonly PathStep[], now: string | null = steps[0]?.id ?? null) => ({ level: 'club', kind: 'path', title: 'What costs you most', says: 'There are 3 steps.', now, taught: [], steps }) as Path;
 const note = (id: string, title: string, level: NoteSummary['level'] = 'beginner', has_board = true): NoteSummary => ({ id, topic: id.split('/')[0]!, title, about: `About ${title}.`, level, has_board });
 const due = { lesson_id: 'l1', title: 'The Vienna Gambit', line_id: 'b', name: 'Main line', last_at: '', last_mistakes: 1 } as never;
 
@@ -70,13 +70,45 @@ test('a few steps are shown from the next one on, and never fewer than fit', () 
 
 test('the first lessons are the six pieces and two more, and the first that is not done is next', () => {
   const notes = [note('first-steps/1-pawn', 'The pawn'), note('first-steps/2-rook', 'The rook'), note('first-steps/7-check-and-mate', 'Check, checkmate and stalemate')];
-  const first = firstLessons(notes, [walk({ note: 'first-steps/1-pawn', status: 'done' }), walk({ note: 'first-steps/2-rook', status: 'going' })]);
-  expect(first.map(({ name, piece, state }) => [name, piece, state])).toEqual([
-    ['Pawn', 'P', 'done'],
-    ['Rook', 'R', 'next'],
-    ['Check, checkmate and stalemate', null, 'later'],
+  const first = firstLessons(notes, { ...path([step()]), taught: ['first-steps/1-pawn'] }, []);
+  expect(first.map(({ name, piece, done, next }) => [name, piece, done, next])).toEqual([
+    ['Pawn', 'P', true, false],
+    ['Rook', 'R', false, true],
+    ['Check, checkmate and stalemate', null, false, false],
   ]);
   expect(first[2]!.about).toBe('How a game ends');
+});
+
+describe('a path that begins with the pieces', () => {
+  const lesson = (id: string, note: string) => step({ id, do: [{ kind: 'walk', label: '', done: false, start: { note, how: 'together' } }] });
+  const notes = [note('first-steps/1-pawn', 'The pawn'), note('first-steps/3-bishop', 'The bishop'), note('first-steps/4-queen', 'The queen')];
+  const both = step({ id: 'bishop-queen', do: [...lesson('', notes[1]!.id).do, ...lesson('', notes[2]!.id).do] });
+  const at = (now: string | null, ...taught: string[]) => ({ ...path([lesson('pawn', notes[0]!.id), both, step({ id: 'mate' }), step({ id: 'game' })], now), level: 'new', taught }) as Path;
+  const next = (...from: Parameters<typeof at>) => firstLessons(notes, at(...from), []).filter((one) => one.next).map((one) => one.name);
+
+  test('has them in a row, and only what follows as steps', () => {
+    const now = at('pawn');
+    expect(stepsShown(now, false, firstLessons(notes, now, [])).map((one) => one.id)).toEqual(['mate', 'game']);
+    expect(stepsShown(now, true, firstLessons(notes, now, []))).toHaveLength(4);
+  });
+
+  test('points at the piece whose step it is at, also when only its boards or its game are left', () => {
+    expect(next('pawn')).toEqual(['Pawn']);
+    expect(next('pawn', notes[0]!.id)).toEqual(['Pawn']);
+    expect(next('bishop-queen', notes[0]!.id, notes[1]!.id)).toEqual(['Queen']);
+    expect(next('mate')).toEqual([]);
+  });
+
+  test('points at what was left half way before that, as the head of the page does', () => {
+    const left = (id: string) => firstLessons(notes, at('pawn'), [walk({ note: id, status: 'going' })]).filter((one) => one.next).map((one) => one.name);
+    expect(left(notes[2]!.id)).toEqual(['Queen']);
+    expect(left('openings/vienna')).toEqual([]);
+  });
+});
+
+test('a game that is next says what it is', () => {
+  const todo = { kind: 'play', label: 'Pawns only: be the first to make a queen', done: false, start: {} } as unknown as PathStep['do'][number];
+  expect(leadOf({ walks: [], path: path([step({ title: 'The pawn, and a first game', progress: 'The lesson is done.', do: [todo] })]), due: [] })).toMatchObject({ title: 'Next: the pawn, and a first game.', about: 'Pawns only: be the first to make a queen. It takes about 10 minutes.' });
 });
 
 test('each lesson is on one shelf, once, and says how far it is', () => {

@@ -2030,6 +2030,7 @@ No model has a part in it, and the coach's tool `whats_next` reads the same, so 
   "now": "fork",
   "steps": [PathStep, ...]
 }
+  "taught": ["first-steps/1-pawn", "tactics/fork"],
 ```
 
 - `level` is the level the path is for.
@@ -2039,6 +2040,7 @@ No model has a part in it, and the coach's tool `whats_next` reads the same, so 
 - `now` is the id of the step to offer, with its button, or `null` when there is nothing to do before tomorrow; `says` then says so.
 - `steps` are in the order to take them.
   Someone with 20 analysed games or more gets, from `beginner` up, the steps first that cost them most in their own games.
+- `taught` has the ids of all notes whose lesson was gone through to the end, however long ago.
   Steps that need what the player does not have, such as games of their own, are left out.
 
 A `PathStep`:

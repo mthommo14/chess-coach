@@ -248,6 +248,15 @@ def test_boards_count_on_another_day_than_the_lesson(life):
     assert alex.later().lesson(step="rook", how="you_play").step("rook")["state"] == "known"
 
 
+def test_every_lesson_that_was_finished_is_named_and_the_boards_of_a_step_are_none(life):
+    alex = life("new")
+    assert alex.path()["taught"] == []
+    alex.lesson(note="first-steps/2-rook").lesson(step="rook", how="you_play")
+    for _ in range(40):
+        alex.lesson(note="tactics/fork")
+    assert alex.path()["taught"] == ["first-steps/2-rook", "tactics/fork"]
+
+
 def test_when_today_was_enough_the_path_goes_on_with_the_next_step(life):
     alex = life("new")
     alex.lesson(note="first-steps/1-pawn").play("pawn", moves=("e2e4", "e7e8q"), result=None)
@@ -413,7 +422,7 @@ def client(built, monkeypatch):
 def test_the_path_is_read_and_a_step_skipped(client):
     level.say("new")
     found = client.get("/api/path").json()
-    assert set(found) == {"level", "kind", "title", "says", "now", "steps"}
+    assert set(found) == {"level", "kind", "title", "says", "now", "taught", "steps"}
     assert set(found["steps"][0]) == {
         "id", "title", "can", "minutes", "state", "skipped", "why", "progress", "next", "do", "notes", "board",
     }  # fmt: skip

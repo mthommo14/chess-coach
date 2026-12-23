@@ -7,6 +7,7 @@ import { startTrial } from './layers';
 import { go, hold, lineFrom, shownFen } from './line';
 import { freeBoard, START_FEN, type Board } from './model';
 import { move } from './moves';
+import { stripOf } from './status';
 import { makeThread } from './threads';
 import { choicesNow, phaseOf, walkBoard, walkGoing, walkHelped, walkOf, walkOfEvent, walkQuestion, walkStep, walkTried } from './walk';
 
@@ -195,6 +196,12 @@ test('the coach is told of a lesson that is over while it is on show, because wh
   expect(boardForCoach(over, makeThread('t', 'teal', [over])).walk).toEqual({ id: 'w' });
   const free = freeBoard('f');
   expect(boardForCoach(free, { ...makeThread('t', 'teal', [over, free]), active: 'f' }).walk).toBeNull();
+});
+
+test('a lesson that waits says so in its thread, and where it was left on a page', () => {
+  expect(stripOf(run(begun())).left).toBe('Go on when you like.');
+  expect(stripOf(run(begun()), { left: true }).left).toBe('Where you stopped');
+  expect(stripOf(begun(QUESTION, { plays: false }), { left: true }).left).toBe('Your move. What attacks the pawn?');
 });
 
 test('nothing can be pressed while the step is still being played', () => {

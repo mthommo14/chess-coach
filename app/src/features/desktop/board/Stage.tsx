@@ -16,7 +16,7 @@ import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { isGame, playFen } from '../store/play';
 import { conceals, controllerOf, isLoading, stripOf, type Fact } from '../store/status';
-import { useBoard } from '../store/workspace';
+import { useBoard, useWorkspace } from '../store/workspace';
 import { controlsOf } from './controlTable';
 import { DeskBoard } from './DeskBoard';
 import { Drive } from './Drive';
@@ -47,6 +47,7 @@ export function Controls() {
 
 export function Stage({ size }: { readonly size: number }) {
   const board = useBoard();
+  const { library } = useWorkspace();
   const review = useReview(board).data;
   const ai = useAiGame(board).data;
   const gone = useGone(board);
@@ -56,7 +57,7 @@ export function Stage({ size }: { readonly size: number }) {
   const hidden = conceals(board);
   useEffect(listenForTouch, []);
 
-  const strip = stripOf(board, { review, ai, gone });
+  const strip = stripOf(board, { review, ai, gone, left: library === 'lessons' });
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;

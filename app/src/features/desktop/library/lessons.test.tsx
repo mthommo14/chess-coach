@@ -32,7 +32,7 @@ const book = {
   ],
 } as unknown as Book;
 const step = { id: 'forks', title: 'Forks, yours and theirs', can: 'See a fork.', minutes: 10, state: 'open', skipped: false, why: '9 of your last 44 games had one.', progress: null, next: 0, board: null, notes: [{ id: FORKS.id, title: 'Forks' }], do: [{ kind: 'puzzles', label: '8 puzzles: Fork', done: false, start: { count: 8 } }] } as unknown as PathStep;
-const path = { kind: 'path', title: 'What costs you most, first', says: '', now: 'forks', steps: [step] } as unknown as Path;
+const path = { kind: 'path', title: 'What costs you most, first', says: '', now: 'forks', taught: [PAWN.id], steps: [step] } as unknown as Path;
 const walk = { id: 'w1', title: 'The pawn', note: PAWN.id, opening: null, side: 'white', parts: [], part: null, step: 1, steps: 4, status: 'done', board: null } as unknown as WalkSummary;
 
 const page = (what: 'lessons' | 'encyclopedia', at: string | null = null) => {
@@ -57,6 +57,17 @@ test('the page of lessons begins with one thing to do, its reason and one button
   expect(html.match(/btn ink/g)).toHaveLength(1);
   expect(html).toContain('aria-label="The pawn, done"');
   expect(html).toContain('aria-label="The rook, next"');
+});
+
+test('for somebody new the pieces are the beginning of the path, and stand there once', () => {
+  const lesson = { ...step, id: 'rook', title: 'Move a rook', do: [{ kind: 'walk', label: 'The lesson: The rook', done: false, start: { note: ROOK.id, how: 'together' } }] };
+  provide('path', { ...path, level: 'new', title: 'From nothing to a whole game', now: 'rook', steps: [lesson, step] });
+  const html = page('lessons');
+  expect(html).not.toContain('From the very beginning');
+  expect(html.match(/aria-label="The six pieces"/g)).toHaveLength(1);
+  expect(html).toContain('aria-label="The rook, next"');
+  expect(html.match(/Move a rook|move a rook/g)).toHaveLength(1);
+  expect(html).toContain('All 2 steps');
 });
 
 test('a step of the path says why, what there is to do and what to read', () => {
