@@ -12,15 +12,14 @@ It includes or uses the work below.
 | [Lichess puzzle database](https://database.lichess.org/#puzzles) | CC0 | Downloaded when you import the library. Only the evals' small sample is in this repository. |
 | [Lichess game database](https://database.lichess.org) | CC0 | Read once by `engine/experiments/triage.py` to measure the quick look. Not in this repository. |
 | [Lichess chess-openings](https://github.com/lichess-org/chess-openings) | CC0 | Downloaded when it is needed. Not in this repository. |
-| Chess pieces by Colin M.L. Burnett | BSD (3-clause option) | In `app/assets/pieces/cburnett/`. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
+| Chess pieces by Colin M.L. Burnett | BSD (3-clause option) | In `app/assets/pieces/cburnett/`. The browser's Classic set and the little pieces in written moves are drawn from them. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | Chess pieces: Celtic, Fantasy and Spatial by Maurizio Monge | MIT | In `app/public/pieces/`, from Lichess's repository. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | Chess pieces: Chessnut by Alexis Luengas | Apache-2.0 | In `app/public/pieces/chessnut/`, from Lichess's repository, with the licence. |
 | [T3 Code](https://github.com/pingdotgg/t3code) | MIT | The design of the chat and of the desktop's controls was adapted from it. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
-| [Inter](https://github.com/rsms/inter) by the Inter Project Authors | SIL Open Font License 1.1 | The web app's typeface, a Latin subset in `app/public/fonts/` with its licence. |
-| [Kanit](https://github.com/cadsondemak/kanit) by the Kanit Project Authors | SIL Open Font License 1.1 | The letters of the ChessBrain wordmark, as outlines in `Brand.tsx`. The licence is in `app/public/fonts/`. |
+| [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) by the Schibsted Grotesk Project Authors | SIL Open Font License 1.1 | The web app's typeface, in `app/public/fonts/` with its licence. |
 | [Lucide](https://lucide.dev) by Lucide Contributors | ISC, and MIT for the parts from Feather | The web app's icons, copied into `app/src/features/desktop/icons.ts`. Full notice in [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | MIT | A Python dependency. Not in this repository. |
 | [Interpretable Context Methodology](https://github.com/RinDig/Interpretable-Context-Methodology) by Jake Van Clief | MIT | The idea of layered context behind `engine/src/chess_coach/coach/playbook/`. The files themselves were written for this project. |
 | The puzzle sample in `engine/evals/player/library.csv.zst` | CC0 | 6,000 puzzles from the Lichess puzzle database, for the evals. |
 | Chess notes in `engine/src/chess_coach/knowledge/` | Same as ChessBrain | Written for this project from general chess knowledge. No book or course was copied. What they claim about a position was checked with Stockfish or Lichess's endgame tablebase. The moves of famous games are taken from the public page each note names. |
-| The flat chess pieces, the move marks, and the ChessBrain mark | Same as ChessBrain | Drawn for this project. In `app/public/pieces/flat/`, and in `GradeMark.tsx` and `Brand.tsx` in `app/src/features/desktop/`. The favicon and the app's icons are drawn from the same mark. |
+| The flat chess pieces, the move marks, and the ChessBrain sign | Same as ChessBrain | Drawn for this project. In `app/public/pieces/flat/`, and in `GradeMark.tsx` and `Brand.tsx` in `app/src/features/desktop/`. The favicon and the app's icons are drawn from the same sign. |

@@ -18,14 +18,16 @@ export function aboutPage() {
     <title>About ChessBrain</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
-      :root { color-scheme: light dark; --ground: #f4f5f7; --text: #1a1d23; --soft: #5b616d; --line: #d9dce2; --link: #1f5fd0; }
-      @media (prefers-color-scheme: dark) { :root { --ground: #111316; --text: #eceef2; --soft: #a3a9b5; --line: #2a2e36; --link: #88b3ff; } }
-      @font-face { font-family: Inter; src: url(/fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
-      body { max-width: 680px; margin: 0 auto; padding: 40px 20px 80px; background: var(--ground); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; overflow-wrap: anywhere; }
-      h1 { margin: 24px 0 8px; font-size: 26px; line-height: 1.2; }
-      h2 { margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 17px; }
-      a { color: var(--link); }
-      pre { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--soft); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+      :root { color-scheme: light dark; --room: #f1f1f1; --sheet: #fdfdfd; --ink: #1e1e1e; --ink-2: #494949; --accent: #356bb1; }
+      @media (prefers-color-scheme: dark) { :root { --room: #111111; --sheet: #1a1a1a; --ink: #ededed; --ink-2: #bebebe; --accent: #5f9bec; } }
+      @font-face { font-family: 'Schibsted Grotesk'; src: url(/fonts/schibsted-grotesk.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+      body { max-width: 640px; margin: 0 auto; padding: 32px 20px 80px; background: var(--room); color: var(--ink); font: 430 15px/23px 'Schibsted Grotesk', system-ui, sans-serif; overflow-wrap: anywhere; }
+      h1 { margin: 32px 0 8px; font: 620 24px/30px 'Schibsted Grotesk', system-ui, sans-serif; letter-spacing: -0.012em; }
+      h2 { margin: 32px 0 8px; font: 620 17px/24px 'Schibsted Grotesk', system-ui, sans-serif; }
+      p { margin: 0 0 12px; }
+      a { color: var(--accent); }
+      a:focus-visible { outline: 2px solid; outline-offset: 2px; }
+      pre { margin: 12px 0; padding: 16px; border-radius: 14px; background: var(--sheet); color: var(--ink-2); font-size: 12px; line-height: 18px; white-space: pre-wrap; }
       code { font-size: 0.92em; }
     </style>
   </head>

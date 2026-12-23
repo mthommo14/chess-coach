@@ -6,14 +6,16 @@
     <title>About ChessBrain</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
-      :root { color-scheme: light dark; --ground: #f4f5f7; --text: #1a1d23; --soft: #5b616d; --line: #d9dce2; --link: #1f5fd0; }
-      @media (prefers-color-scheme: dark) { :root { --ground: #111316; --text: #eceef2; --soft: #a3a9b5; --line: #2a2e36; --link: #88b3ff; } }
-      @font-face { font-family: Inter; src: url(/fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
-      body { max-width: 680px; margin: 0 auto; padding: 40px 20px 80px; background: var(--ground); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; overflow-wrap: anywhere; }
-      h1 { margin: 24px 0 8px; font-size: 26px; line-height: 1.2; }
-      h2 { margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 17px; }
-      a { color: var(--link); }
-      pre { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--soft); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+      :root { color-scheme: light dark; --room: #f1f1f1; --sheet: #fdfdfd; --ink: #1e1e1e; --ink-2: #494949; --accent: #356bb1; }
+      @media (prefers-color-scheme: dark) { :root { --room: #111111; --sheet: #1a1a1a; --ink: #ededed; --ink-2: #bebebe; --accent: #5f9bec; } }
+      @font-face { font-family: 'Schibsted Grotesk'; src: url(/fonts/schibsted-grotesk.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+      body { max-width: 640px; margin: 0 auto; padding: 32px 20px 80px; background: var(--room); color: var(--ink); font: 430 15px/23px 'Schibsted Grotesk', system-ui, sans-serif; overflow-wrap: anywhere; }
+      h1 { margin: 32px 0 8px; font: 620 24px/30px 'Schibsted Grotesk', system-ui, sans-serif; letter-spacing: -0.012em; }
+      h2 { margin: 32px 0 8px; font: 620 17px/24px 'Schibsted Grotesk', system-ui, sans-serif; }
+      p { margin: 0 0 12px; }
+      a { color: var(--accent); }
+      a:focus-visible { outline: 2px solid; outline-offset: 2px; }
+      pre { margin: 12px 0; padding: 16px; border-radius: 14px; background: var(--sheet); color: var(--ink-2); font-size: 12px; line-height: 18px; white-space: pre-wrap; }
       code { font-size: 0.92em; }
     </style>
   </head>
@@ -55,8 +57,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 </code></pre>
 <h2>Chess pieces: Colin M.L. Burnett (Cburnett)</h2>
-<p>The phone app&#39;s pieces, and the “Classic” set in the browser, are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from <code>https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces</code>.
+<p>The phone app&#39;s pieces are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from <code>https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces</code>.
 The original files are kept unchanged in <code>app/assets/pieces/cburnett/</code> (<code>Chess_klt45.svg</code> and the other eleven), and <code>app/dev/build-pieces.mjs</code> converts them into <code>app/src/features/board/pieceSvgs.ts</code>, turning inline styles into attributes and changing nothing else.</p>
+<p>The “Classic” set in the browser, and the little pieces that stand in for letters in a written move, are drawn from the same shapes with thinner lines and other colours.
+<code>app/dev/build-pieces.mjs</code> draws them into <code>app/src/features/desktop/board/pieceArt.ts</code>.</p>
 <p>The licence was checked at the source on 2026-12-20.
 Every one of the twelve file pages carries the licence template <code>{{self|GFDL|migration=relicense|BSD|GPL}}</code>: the author offers the files under the GFDL, the BSD licence, or the GPL, at the user&#39;s choice.
 Wikimedia Commons&#39; <code>BSD</code> template defaults to the 3-clause BSD licence.
@@ -105,14 +109,10 @@ It is the single-threaded lite build of Stockfish 19 in the npm package <code>st
 Its net is by Chris Bao (sscg13).
 Its source is at <code>https://github.com/nmrugg/stockfish.js</code> under the tag of that version, and Stockfish&#39;s own at <code>https://github.com/official-stockfish/Stockfish</code>.
 It is in <code>app/public/engine/19.0.1/</code> with the full licence, <code>COPYING.txt</code>, beside it.</p>
-<h2>Inter</h2>
-<p>The web app&#39;s typeface is Inter, copyright 2016 The Inter Project Authors (<a href="https://github.com/rsms/inter">https://github.com/rsms/inter</a>), licensed under the SIL Open Font License, Version 1.1.
-The file is cut down to the Latin characters the app shows and compressed to WOFF2.
-It is in <code>app/public/fonts/</code> with the full licence.</p>
-<h2>Kanit</h2>
-<p>The letters of the ChessBrain wordmark are outlines from Kanit, copyright 2020 The Kanit Project Authors (<a href="https://github.com/cadsondemak/kanit">https://github.com/cadsondemak/kanit</a>), licensed under the SIL Open Font License, Version 1.1.
-The font itself is not included.
-The licence is <code>app/public/fonts/kanit-OFL.txt</code>.</p>
+<h2>Schibsted Grotesk</h2>
+<p>The web app&#39;s typeface is Schibsted Grotesk, copyright 2023 The Schibsted Grotesk Project Authors (<a href="https://github.com/schibsted/schibsted-grotesk">https://github.com/schibsted/schibsted-grotesk</a>), licensed under the SIL Open Font License, Version 1.1.
+The two files are the Latin and the extended Latin part of it, compressed to WOFF2.
+They are in <code>app/public/fonts/</code> with the full licence, <code>schibsted-grotesk-OFL.txt</code>.</p>
 <h2>Lucide</h2>
 <p>The web app&#39;s icons are paths from Lucide (<a href="https://lucide.dev">https://lucide.dev</a>), copied into <code>app/src/features/desktop/icons.ts</code>.</p>
 <p>Licence text:</p>

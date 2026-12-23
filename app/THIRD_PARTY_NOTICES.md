@@ -40,8 +40,11 @@ SOFTWARE.
 
 ## Chess pieces: Colin M.L. Burnett (Cburnett)
 
-The phone app's pieces, and the “Classic” set in the browser, are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from `https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces`.
+The phone app's pieces are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from `https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces`.
 The original files are kept unchanged in `app/assets/pieces/cburnett/` (`Chess_klt45.svg` and the other eleven), and `app/dev/build-pieces.mjs` converts them into `app/src/features/board/pieceSvgs.ts`, turning inline styles into attributes and changing nothing else.
+
+The “Classic” set in the browser, and the little pieces that stand in for letters in a written move, are drawn from the same shapes with thinner lines and other colours.
+`app/dev/build-pieces.mjs` draws them into `app/src/features/desktop/board/pieceArt.ts`.
 
 The licence was checked at the source on 2026-12-20.
 Every one of the twelve file pages carries the licence template `{{self|GFDL|migration=relicense|BSD|GPL}}`: the author offers the files under the GFDL, the BSD licence, or the GPL, at the user's choice.
@@ -101,17 +104,11 @@ Its net is by Chris Bao (sscg13).
 Its source is at `https://github.com/nmrugg/stockfish.js` under the tag of that version, and Stockfish's own at `https://github.com/official-stockfish/Stockfish`.
 It is in `app/public/engine/19.0.1/` with the full licence, `COPYING.txt`, beside it.
 
-## Inter
+## Schibsted Grotesk
 
-The web app's typeface is Inter, copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the SIL Open Font License, Version 1.1.
-The file is cut down to the Latin characters the app shows and compressed to WOFF2.
-It is in `app/public/fonts/` with the full licence.
-
-## Kanit
-
-The letters of the ChessBrain wordmark are outlines from Kanit, copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit), licensed under the SIL Open Font License, Version 1.1.
-The font itself is not included.
-The licence is `app/public/fonts/kanit-OFL.txt`.
+The web app's typeface is Schibsted Grotesk, copyright 2023 The Schibsted Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk), licensed under the SIL Open Font License, Version 1.1.
+The two files are the Latin and the extended Latin part of it, compressed to WOFF2.
+They are in `app/public/fonts/` with the full licence, `schibsted-grotesk-OFL.txt`.
 
 ## Lucide
 

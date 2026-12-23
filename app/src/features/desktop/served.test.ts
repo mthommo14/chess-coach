@@ -32,7 +32,21 @@ test('every piece set has all twelve pieces, and the licence of who drew it', ()
 });
 
 test('the page has its ground before the app has loaded', () => {
-  expect(read('public/index.html')).toContain(KEY);
+  const page = read('public/index.html');
+  expect(page).toContain(KEY);
+  const tokens = read('src/features/desktop/styles/tokens.css');
+  for (const theme of ['light', 'dark']) {
+    const room = new RegExp(`\\[data-theme='${theme}'\\] \\[data-thread='blue'\\] \\{[^}]*--room: (#\\w+);`).exec(tokens)![1]!;
+    expect(page).toContain(`background: ${room};`);
+  }
+});
+
+test('every file that a page or a style asks for is there', () => {
+  const texts = [read('public/index.html'), read('public/about.html'), read('src/features/desktop/styles/tokens.css')];
+  const files = texts.flatMap((text) => [...text.matchAll(/["'(](\/[\w/-]+\.(?:woff2|svg|png))["')]/g)].map(([, file]) => file!));
+  expect(files).toContain('/fonts/schibsted-grotesk.woff2');
+  for (const file of files) expect([file, existsSync(join(app, 'public', file))]).toEqual([file, true]);
+  expect(existsSync(join(app, 'public/fonts/schibsted-grotesk-OFL.txt'))).toBe(true);
 });
 
 test('the About page has every notice (npm run about)', () => {

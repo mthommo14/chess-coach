@@ -2,11 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>ChessBrain</title>
+    <meta name="description" content="A chess coach you can talk to, with a board." />
+    <meta name="theme-color" content="#eaecef" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -25,7 +27,17 @@
         flex: 1;
       }
     </style>
-    <!-- The right background before the app has loaded, so a dark page does not open with a white flash. -->
+    <!-- The right ground before the app has loaded, so a dark page does not open with a white flash. -->
+    <style>
+      html {
+        background: #eaecef;
+        color-scheme: light;
+      }
+      html[data-theme='dark'] {
+        background: #15171b;
+        color-scheme: dark;
+      }
+    </style>
     <script>
       (function () {
         var theme = null;
@@ -33,15 +45,15 @@
           theme = (JSON.parse(localStorage.getItem('chess-coach.desktop-appearance.v1')) || {}).theme;
         } catch (e) {}
         var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.style.background = dark ? '#111316' : '#f4f5f7';
-        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#15171b';
       })();
     </script>
   </head>
 
   <body>
     <!-- Use static rendering with Expo Router to support running without JavaScript. -->
-    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <noscript>ChessBrain needs JavaScript. Turn it on in the browser's settings, and load the page again.</noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
   </body>
