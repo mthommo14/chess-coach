@@ -1,7 +1,8 @@
 """Long work in the background: fetching and analysing games, with a status anyone can read.
 
 A job is a row in state.sqlite and a separate process (`chess-coach job <id>`), so a tool call returns at once and the
-work carries on when the app, the chat or the MCP client goes away. Jobs run one at a time under the pipeline lock.
+work carries on when the app, the chat or the MCP client goes away. One player's jobs run one at a time under their
+pipeline lock. Those of different players run side by side, so that nobody waits for somebody else's hundred games.
 
 No job asks Claude for anything: cluster titles written by a model stay a separate, explicit step (`label`).
 """
@@ -75,7 +76,10 @@ def start(kind: str, args: dict) -> dict:
 def _spawn(job_id: str) -> None:
     logs = data_dir() / "job_logs"
     logs.mkdir(parents=True, exist_ok=True)
-    detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    if sys.platform == "win32":  # below normal, with all it starts: the player may be using the machine
+        detach = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
+    else:  # `run` does the same there
+        detach = {"start_new_session": True}
     with (logs / f"{job_id}.log").open("wb") as log:
         # stdin and stdout are never inherited: under the MCP server they carry the protocol.
         proc = subprocess.Popen(
