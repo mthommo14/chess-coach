@@ -8,6 +8,7 @@ import { useDraft } from '../drive/data';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
 import { activeThread, boardOf } from '../store/threads';
+import type { Board } from '../store/model';
 import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
@@ -25,7 +26,15 @@ import { offerTyped, playTyped, whyNotTyped } from './typed';
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
 
-export function Composer() {
+/** What stands right over the sheet of a phone as a button is not offered in it once more. */
+function notTwice(offers: Offers | null, board: Board): Offers | null {
+  if (!offers || board.trial) return offers;
+  const options = offers.options.filter(({ act }) => act?.kind !== 'again');
+  return options.length > 0 ? { ...offers, options } : null;
+}
+
+/** `talk` is whether the talk is over it. What the coach asks belongs to that, and leaves the moves their room. */
+export function Composer({ talk, phone }: { readonly talk: boolean; readonly phone: boolean }) {
   const space = useWorkspace();
   const draft = useDraft();
   const [pasting, setPasting] = useState(false);
@@ -34,10 +43,12 @@ export function Composer() {
   const board = boardOf(thread);
   const known = useKnown(board);
   const { status } = thread.chat.turn;
+  const own = offersOf(board, known, thread);
+  const byItself = phone ? notTwice(own, board) : own;
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
-  const choices = library === null ? choicesNow(thread) : null;
+  const choices = library === null && talk ? choicesNow(thread) : null;
   const asked = choices && withLesson(choices, thread.chat.items);
-  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
+  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (talk && status === 'idle' && thread.choices === null ? byItself : null));
   const choose = (offer: Offer, typed: boolean) => {
     if (typed) write('');
     press(offer);

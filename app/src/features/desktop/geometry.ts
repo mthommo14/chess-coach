@@ -14,6 +14,11 @@ const SIDEWAYS_MAX_HEIGHT = 480;
 /** Up to this height a phone leaves out the strip and the line of moves. */
 const SMALL_MAX_HEIGHT = 640;
 
+/** The least a board has on a phone, and what it has from a height on where the talk keeps its three lines beside that. */
+const LEAST_BOARD = 264;
+const EASY_BOARD = 280;
+const EASY_HEIGHT = 660;
+
 /** Up to this height the first visit has a smaller board, so that all four answers are seen. `first.css` has the same. */
 const FIRST_MAX_HEIGHT = 720;
 
@@ -66,7 +71,9 @@ export function layoutOf(width: number, height: number, { typing = null, first =
       return { ...phone, kind: 'side', board, sheet: width - board - 20 - MARGIN, low: true };
     }
     const low = height <= SMALL_MAX_HEIGHT;
-    return { ...phone, kind: 'phone', board: first && height <= FIRST_MAX_HEIGHT ? 224 : squares(Math.min(width - 6, Math.max(height - 416 - lines, 264))), low };
+    // The talk gives up some of its room for that, because it can be pulled up over the board.
+    const least = height >= EASY_HEIGHT && lines === 0 ? EASY_BOARD : LEAST_BOARD;
+    return { ...phone, kind: 'phone', board: first && height <= FIRST_MAX_HEIGHT ? 224 : squares(Math.min(width - 6, Math.max(height - 416 - lines, least))), low };
   }
   const low = height <= LOW_MAX_HEIGHT;
   const around = (low ? 184 : 228) + lines;

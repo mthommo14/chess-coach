@@ -19,6 +19,7 @@ import { useWorkspace } from '../store/workspace';
 import { Failed, IconBtn, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
 import { useKnown, useWaits } from './known';
+import { Pull } from './Pull';
 import { entriesOf, type Spot } from './messages';
 import { Scoresheet } from './Scoresheet';
 import { Start } from './Start';
@@ -32,15 +33,26 @@ export interface Moves {
   readonly onToggle: () => void;
 }
 
-/** `two` has the moves in a column of their own. `moves` is null where there are none: on a page of the library. */
-export function Coach({ title, two, moves }: { readonly title: string; readonly two: boolean; readonly moves: Moves | null }) {
+export interface Raised {
+  /** It covers the board. */
+  readonly up: boolean;
+  readonly onUp: (up: boolean) => void;
+}
+
+/**
+ * `two` has the moves in a column of their own. `moves` is null where there are none: on a page of the library. `raised`
+ * is null where the sheet is beside the board.
+ */
+export function Coach({ title, two, moves, raised }: { readonly title: string; readonly two: boolean; readonly moves: Moves | null; readonly raised: Raised | null }) {
   const space = useWorkspace();
   const thread = activeThread(space);
   const board = boardOf(thread);
   const { library } = space;
   const columns = two && library === null;
+  const inPlace = moves?.on === true && !columns;
   return (
-    <section className={`sheet${columns ? ' two' : ''}`} aria-label={library ? title : 'Coach'}>
+    <section className={`sheet${columns ? ' two' : ''}`} aria-label={library ? title : 'Coach'} data-up={raised?.up || undefined}>
+      {raised ? <Pull {...raised} label={library ? 'More of the page' : inPlace ? 'More of the moves' : 'More of the talk'} /> : null}
       <Head key={library ?? thread.id} title={title} thread={library ? null : thread} moves={columns ? null : moves} />
       <div className="middle">
         <ErrorBoundary key={library ?? thread.id}>
@@ -48,7 +60,7 @@ export function Coach({ title, two, moves }: { readonly title: string; readonly 
             <div className="scroll" tabIndex={-1}>
               <Library view={library} />
             </div>
-          ) : moves?.on && !columns ? (
+          ) : inPlace ? (
             <div className="scroll" tabIndex={-1}>
               <Score board={board} />
             </div>
@@ -58,7 +70,7 @@ export function Coach({ title, two, moves }: { readonly title: string; readonly 
         </ErrorBoundary>
       </div>
       <Toaster />
-      <Composer />
+      <Composer talk={!inPlace} phone={raised !== null} />
       {columns ? (
         <aside className="score" aria-label="Moves">
           <h2>Moves</h2>

@@ -5,6 +5,7 @@ import '../styles/page.css';
 import '../styles/side.css';
 import '../styles/stage.css';
 import '../styles/sheet.css';
+import '../styles/pull.css';
 
 import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 
@@ -13,11 +14,13 @@ import { newGame, setUp } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { Controls, Stage } from '../board/Stage';
 import { Coach } from '../coach/Coach';
+import { sightOf, staysUp, type Sight } from '../coach/raised';
 import { focusComposer } from '../coach/TextBox';
 import { addBoard, closeBoard, deleteThread, flip, goBack, leaveLibrary, newThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, stepBy, stepThread, toEnd, toStart, visit } from '../drive/actions';
 import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
 import { Drivers } from '../drive/Drivers';
 import { layoutOf, type Layout } from '../geometry';
+import { useOver } from '../over';
 import { usePage } from '../page';
 import { shownFen } from '../store/line';
 import type { LibraryView } from '../store/model';
@@ -93,6 +96,14 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
   const moves = library ? null : { on: movesOf === thread.id, onToggle: () => setMovesOf((now) => (now === thread.id ? null : thread.id)) };
   const phone = layout.kind === 'phone' || layout.kind === 'side';
 
+  /** What was on show when the sheet of a phone was pulled up over the board. Null while it is under the board. */
+  const [raisedOver, setRaisedOver] = useState<Sight | null>(null);
+  const sight = sightOf(space);
+  if (raisedOver && (Object.keys(sight) as (keyof Sight)[]).some((key) => sight[key] !== raisedOver[key])) setRaisedOver(staysUp(raisedOver, space) ? sight : null);
+  const up = raisedOver !== null && layout.kind === 'phone';
+  const lower = () => setRaisedOver(null);
+  useOver(up ? 1 : 0, lower);
+
   const [here, setHere] = useState({ at: library ?? thread.id, moved: false });
   if (here.at !== (library ?? thread.id)) setHere({ at: library ?? thread.id, moved: true });
 
@@ -115,8 +126,8 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
     end: toEnd,
     type: focusComposer,
     turn: flip,
-    // Out of what was entered last: what lies over the board, then the page.
-    leave: library && wayBack(board) === null ? leaveLibrary : goBack,
+    // Out of what was entered last: the sheet over the board, what lies on the board, then the page.
+    leave: up ? lower : library && wayBack(board) === null ? leaveLibrary : goBack,
   };
   usePageKeys(acts);
   const kept = useFocusKept(board.id);
@@ -160,7 +171,7 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
       ) : (
         side(layout.kind === 'rail' ? 'rail' : 'wide')
       )}
-      <main className="stage" id="board" aria-label="Board" data-thread={worn} {...kept}>
+      <main className="stage" id="board" aria-label="Board" data-thread={worn} inert={up} {...kept}>
         {phone ? null : (
           <BoardTabs
             boards={boards}
@@ -173,7 +184,7 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
           <Stage size={layout.board} />
         </ErrorBoundary>
       </main>
-      <Coach title={title} two={layout.two} moves={moves} />
+      <Coach title={title} two={layout.two} moves={moves} raised={layout.kind === 'phone' ? { up, onUp: (yes) => setRaisedOver(yes ? sight : null) } : null} />
       {over === 'threads' && phone ? <Drawer onClose={close('threads')}>{side('drawer')}</Drawer> : null}
       {over === 'search' ? <Search places={places} onPaste={() => setOver('paste')} onClose={close('search')} /> : null}
       {over === 'paste' ? <Paste onPaste={pasteBoard} onClose={close('paste')} /> : null}

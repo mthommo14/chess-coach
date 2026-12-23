@@ -108,10 +108,13 @@ The sheet takes what is left.
 | 1280 to 1599 | 256 | 440 | 228 high, 64 wide |
 | 1280 and over, 779 high or less | 240 | 440 | 184 high, 64 wide |
 | 901 to 1279 | 64, small boards only | 360, then up to 440 | 228 high, or 184 when 779 high or less, 48 wide |
-| 900 and less | In a drawer | Under the board, as wide as the window | 416 high, 6 wide |
+| 900 and less | In a drawer | Under the board, as wide as the window | 416 high, 6 wide; the board has 264 at least, and 280 from a height of 660 |
 
 - A sheet of 688 or wider has the moves of a game in a column of their own.
 - A phone on its side has the board at the left and the sheet at the right.
+- The sheet under a phone's board is pulled up by its handle, or by a press on it, and then covers the board.
+  It comes down by the handle, by Escape, by the browser's Back, and by itself when something is put on the board.
+- While it is low, the answers to press are one row that is pushed sideways, so that the coach's words always have three lines.
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
 - Everything to press is 44 high on a phone.
 

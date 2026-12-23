@@ -48,6 +48,12 @@ test('the lines of Stockfish have their height kept free, and only a phone with 
   expect(layoutOf(390, 844, { over: 3, typing: 500 })).toMatchObject({ board: 320, lines: 0 });
 });
 
+test('a phone in its browser has squares that a finger hits with ease', () => {
+  expect(layoutOf(390, 664).board).toBe(280);
+  expect(layoutOf(360, 616).board).toBe(264);
+  expect(layoutOf(390, 664, { over: 3 }).board).toBe(264);
+});
+
 test('the keyboard and the first visit make the board of a phone smaller', () => {
   expect(layoutOf(390, 844, { typing: 500 }).board).toBe(320);
   expect(layoutOf(390, 844, { typing: 250 }).board).toBe(160);

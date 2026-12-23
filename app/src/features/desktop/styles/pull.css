@@ -1,0 +1,133 @@
+/* The sheet under the board of a phone (coach/Pull.tsx): its handle, and what is there while it is low and pulled up. */
+
+/* Pulled up it covers the board, down to the bar at the top. */
+.sheet:has(> .pull) {
+  z-index: 1;
+}
+.sheet[data-up] {
+  position: absolute;
+  inset: 48px 0 0;
+}
+.app[data-typing] > .sheet[data-up] {
+  top: 0;
+}
+.sheet:has(> .pull)::before {
+  display: none;
+}
+.pull {
+  position: relative;
+  flex: none;
+  height: 14px;
+  cursor: grab;
+  touch-action: none;
+}
+.pull::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edge);
+}
+/* A finger needs more of it than can be seen, but only in the middle, so that the words beside it stay their own. */
+.pull::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: -4px calc(50% - 72px) -26px;
+}
+
+/* ---------- the answers ---------- */
+
+/* Under the board the answers are one row that is pushed sideways, so that the coach's words always have three lines. */
+.pull ~ .foot .opts {
+  display: flex;
+  flex: 1 1 220px;
+  gap: 6px;
+  min-width: 0;
+  margin-right: -8px;
+  padding-right: 8px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.pull ~ .foot .ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding: 4px 8px 4px;
+}
+.pull ~ .foot .ask > h3 {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 2px 4px;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pull ~ .foot .opt {
+  flex: none;
+  width: auto;
+  max-width: 280px;
+  padding: 4px 14px;
+  background: var(--sunk);
+  white-space: nowrap;
+}
+.pull ~ .foot .opt.pressed {
+  background: var(--tint);
+}
+.pull ~ .foot .opt:only-child {
+  flex: 1;
+  max-width: none;
+}
+.pull ~ .foot .opt > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pull ~ .foot .opt small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Half on the box, where the words fade out, it covers next to nothing of them. */
+.app > .sheet:has(> .pull) > .middle > .newest {
+  bottom: -20px;
+  z-index: 1;
+  background: none;
+  box-shadow: none;
+}
+.app > .sheet:has(> .pull) > .middle > .newest::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--float);
+}
+.pull ~ .foot .answers {
+  border-radius: calc(var(--r-box) - 1px) calc(var(--r-box) - 1px) 0 0;
+  overflow: clip;
+}
+/* Pulled up there is room for all of them at once. */
+.sheet[data-up] > .foot .opts {
+  display: grid;
+  margin-right: 0;
+  padding-right: 0;
+}
+.sheet[data-up] > .foot :is(.opt, .opt:only-child) {
+  width: 100%;
+  max-width: none;
+  padding: 6px 8px;
+  background: none;
+  white-space: normal;
+}
+
+/* While it is low there are three lines to be seen, and the last of them is one to be read. */
+.sheet:not([data-up]) > .pull ~ .middle > .scroll {
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
+}

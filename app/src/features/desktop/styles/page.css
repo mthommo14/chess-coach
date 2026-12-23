@@ -23,6 +23,10 @@
     display: flex;
     flex-direction: column;
   }
+  /* What has the focus never pushes the page up under the edge. */
+  .app {
+    overflow: clip;
+  }
 }
 
 /* On its side the board fills the left, and the bar stands over the sheet. */
@@ -47,6 +51,7 @@
 /* The keyboard is open: only the board, the last words and the text box are left, in the room over it. Whoever types does
    not press an answer. */
 .app[data-typing] :is(.phonebar, .above, .line, .drive, .answers),
+.app[data-typing] > .sheet > .pull,
 .app[data-typing] > .sheet::before {
   display: none;
 }

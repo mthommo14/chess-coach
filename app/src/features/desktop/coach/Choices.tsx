@@ -1,5 +1,5 @@
 // The answers to press, on top of the text box. They are never the only way: whatever is typed is an answer too.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { Choices as Offer } from '../store/model';
 import { useNumberKeys } from './numberKeys';
@@ -20,6 +20,11 @@ export function Choices<One extends Offer>({ choices, question = null, waits = f
     setKept(choices);
     setPressed(null);
   }
+  const row = useRef<HTMLDivElement>(null);
+  // Where they are one row that is pushed sideways, new ones begin at the first.
+  useLayoutEffect(() => {
+    if (row.current) row.current.scrollLeft = 0;
+  }, [kept]);
   const press = (index: number, typed = false) => {
     const option = choices?.options[index];
     if (!option) return;
@@ -33,15 +38,17 @@ export function Choices<One extends Offer>({ choices, question = null, waits = f
       <div>
         <div className="ask" role="group" aria-label={kept.prompt ?? question ?? 'Answers'}>
           {kept.prompt ? <h3>{kept.prompt}</h3> : question ? <h3 className="again" aria-hidden>{question}</h3> : null}
-          {kept.options.map((option, index) => (
-            <button key={index} type="button" className={`opt${pressed === index || aimed === index ? ' pressed' : ''}`} onClick={() => press(index)}>
-              <kbd aria-hidden>{index + 1}</kbd>
-              <span>
-                {option.label}
-                {option.detail ? <small>{option.detail}</small> : null}
-              </span>
-            </button>
-          ))}
+          <div ref={row} className="opts">
+            {kept.options.map((option, index) => (
+              <button key={index} type="button" className={`opt${pressed === index || aimed === index ? ' pressed' : ''}`} onClick={() => press(index)}>
+                <kbd aria-hidden>{index + 1}</kbd>
+                <span>
+                  {option.label}
+                  {option.detail ? <small>{option.detail}</small> : null}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
