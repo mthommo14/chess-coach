@@ -1,40 +1,59 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 
+import type { Color } from '@/api/types';
+import { squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { PieceImage } from './pieces';
 
-const PROMOTIONS = ['q', 'n', 'r', 'b'] as const;
+const PIECES = ['q', 'n', 'r', 'b'] as const;
 const NAMES = { q: 'queen', n: 'knight', r: 'rook', b: 'bishop' } as const;
 
-/** Asks which piece the pawn becomes. Escape and a press beside it leave the pawn where it was. */
-export function Promotion({ color, onChoose, onCancel }: { readonly color: 'w' | 'b'; readonly onChoose: (piece: (typeof PROMOTIONS)[number]) => void; readonly onCancel: () => void }) {
-  const card = useRef<HTMLDivElement>(null);
-  useEffect(() => card.current?.querySelector('button')?.focus(), []);
-  useEffect(() => {
-    const onEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopImmediatePropagation();
-      onCancel();
-    };
-    document.addEventListener('keydown', onEscape, true);
-    return () => document.removeEventListener('keydown', onEscape, true);
-  }, [onCancel]);
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    const buttons = [...card.current!.querySelectorAll('button')];
-    const step = event.key === 'ArrowRight' || (event.key === 'Tab' && !event.shiftKey) ? 1 : event.key === 'ArrowLeft' || event.key === 'Tab' ? -1 : 0;
-    if (step === 0) return;
+/**
+ * Asks which piece the pawn becomes, in a column over its file: the queen on the last square, the rest inwards.
+ * The first letter of a piece chooses it. Escape and a press beside the column put the pawn back.
+ */
+export function Promotion(props: {
+  readonly square: string;
+  readonly orientation: Color;
+  readonly onChoose: (piece: (typeof PIECES)[number]) => void;
+  readonly onCancel: () => void;
+}) {
+  const { square, orientation, onChoose, onCancel } = props;
+  const column = useRef<HTMLDivElement>(null);
+  useEffect(() => column.current?.querySelector('button')?.focus({ preventScroll: true }), []);
+  const { col, row } = squareToCell(square, orientation);
+  const up = row === 7;
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const { key } = event;
+    const named = PIECES.find((piece) => piece === key.toLowerCase());
+    const down = key === 'ArrowDown' || (key === 'Tab' && !event.shiftKey);
+    const step = down || key === 'ArrowUp' || key === 'Tab' ? (down === up ? -1 : 1) : 0;
+    if (named) onChoose(named);
+    else if (key === 'Escape') onCancel();
+    else if (step !== 0) {
+      const buttons = [...column.current!.querySelectorAll('button')];
+      const now = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      buttons[(now + step + buttons.length) % buttons.length]?.focus();
+    } else return;
     event.preventDefault();
-    const now = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    buttons[(now + step + buttons.length) % buttons.length]?.focus();
+    event.stopPropagation();
   };
   return (
-    <div className="promotion" onPointerDown={(event) => event.stopPropagation()} onClick={onCancel} onKeyDown={onKeyDown}>
-      <div ref={card} role="dialog" aria-modal aria-label="Promote the pawn" onClick={(event) => event.stopPropagation()}>
-        {PROMOTIONS.map((piece) => (
-          <button key={piece} type="button" aria-label={`Promote to ${NAMES[piece]}`} onClick={() => onChoose(piece)}>
-            <PieceImage code={`${color}${piece.toUpperCase()}` as PieceCode} />
+    <div className="promotion" onPointerDown={onCancel} onContextMenu={(event) => event.preventDefault()} onKeyDown={onKeyDown}>
+      <div
+        ref={column}
+        className={up ? 'up' : undefined}
+        role="dialog"
+        aria-modal
+        aria-label="What does the pawn become?"
+        style={{ left: `${col * 12.5}%` }}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        {PIECES.map((piece) => (
+          <button key={piece} type="button" aria-label={NAMES[piece]} onClick={() => onChoose(piece)}>
+            <PieceImage code={`${square[1] === '8' ? 'w' : 'b'}${piece.toUpperCase()}` as PieceCode} />
           </button>
         ))}
       </div>

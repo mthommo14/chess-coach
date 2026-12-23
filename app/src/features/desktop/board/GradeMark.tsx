@@ -1,33 +1,38 @@
-import type { ReactNode } from 'react';
-
-import { Icon } from '../Icon';
 import type { Grade } from '../reviewModel';
 
-/** A king: standing when it got away with it, lying down when it is the player's own. */
-const KING = (
-  <svg className="icon" viewBox="0 0 24 24" aria-hidden>
-    <path fill="currentColor" d="M11 2h2v2h3v2h-3v3q9-1 5 8v4H6v-4Q2 8 11 9V6H8V4h3z" />
-  </svg>
-);
+type Badge = 'brilliant' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'blunder';
 
-const SYMBOL: Record<Grade, ReactNode> = {
-  brilliant: '!!',
-  best: <Icon name="check-check" />,
-  excellent: '!',
-  good: <Icon name="check" />,
-  book: <Icon name="book-open" />,
-  inaccuracy: '?!',
-  mistake: '?',
-  blunder: '??',
-  missed_mate: KING,
-  allowed_mate: KING,
+/** The ten grades as six badges: the finer words are in the talk. */
+const BADGE: Record<Grade, Badge> = {
+  brilliant: 'brilliant',
+  best: 'good',
+  excellent: 'good',
+  good: 'good',
+  book: 'book',
+  inaccuracy: 'inaccuracy',
+  mistake: 'mistake',
+  blunder: 'blunder',
+  missed_mate: 'mistake',
+  allowed_mate: 'blunder',
 };
+const SIGN = { brilliant: '!!', inaccuracy: '?!', mistake: '?', blunder: '??' } as const;
 
-/** A grade's symbol on a disc of its colour. The grade is always named in words or a label beside it. */
+/** A grade as a round badge: a sign on its colour, so it is told by shape as well. It is always named in words beside it. */
 export function GradeMark({ grade }: { readonly grade: Grade }) {
+  const badge = BADGE[grade];
   return (
-    <span className={`grade ${grade}`} aria-hidden>
-      {SYMBOL[grade]}
+    <span className={`badge ${badge}`} aria-hidden>
+      <svg viewBox="0 0 20 20">
+        {badge === 'good' ? (
+          <path d="M5.5 10.5l3 3 6-6.5" />
+        ) : badge === 'book' ? (
+          <path d="M10 6.7v7.8M10 6.7Q7.6 5.3 4.8 5.5v7.6q3-.1 5.2 1.4 2.2-1.5 5.2-1.4V5.5Q12.4 5.3 10 6.7Z" />
+        ) : (
+          <text x="10" y="14" textAnchor="middle">
+            {SIGN[badge]}
+          </text>
+        )}
+      </svg>
     </span>
   );
 }

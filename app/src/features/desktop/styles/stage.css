@@ -1,0 +1,440 @@
+/* The board and all that stands around it. Colours, sizes and times are those of tokens.css; what belongs to the board
+   alone has its number here. Every square and piece is placed by a transform in whole pixels. */
+
+/* ---------- the board ---------- */
+
+.board-wrap {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  border-radius: var(--r-board);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 16%),
+    0 14px 32px -16px color-mix(in oklab, var(--mark) 55%, transparent);
+  /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
+  --deep-brilliant: #02717a;
+  --deep-good: #27713d;
+  --deep-inaccuracy: #8a650d;
+  --deep-mistake: #ad5610;
+  --deep-blunder: #b63039;
+  /* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
+  --drawn: #e88a00;
+}
+.desk {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--r-board);
+  background: conic-gradient(var(--sq-dark) 90deg, var(--sq-light) 0 180deg, var(--sq-dark) 0 270deg, var(--sq-light) 0) 0 0 / 25% 25%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  contain: layout style paint;
+}
+.desk.pen {
+  cursor: crosshair;
+}
+.sq,
+.pc,
+.ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cell);
+  height: var(--cell);
+}
+
+/* ---------- squares ---------- */
+
+.sq {
+  pointer-events: none;
+}
+.sq.last.on-l {
+  background: var(--last-light);
+}
+.sq.last.on-d,
+.sq.held {
+  background: var(--last-dark);
+}
+/* A move that waits for its turn: the same hue, and hatched, so it is not taken for one that was played. */
+.sq.lined {
+  background: repeating-linear-gradient(135deg, var(--last-dark) 0 3px, var(--last-light) 3px 7px);
+}
+.sq.point {
+  box-shadow:
+    inset 0 0 0 4px var(--mark),
+    inset 0 0 0 5.5px rgb(255 255 255 / 75%);
+}
+.sq.check {
+  background: color-mix(in oklab, var(--deep-blunder) 45%, var(--sq-light));
+  box-shadow:
+    inset 0 0 0 4px var(--deep-blunder),
+    inset 0 0 0 5.5px rgb(255 255 255 / 75%);
+}
+.desk .rank,
+.desk .file {
+  position: absolute;
+  font: 600 11px/1 var(--font);
+  pointer-events: none;
+}
+.desk .rank {
+  left: 4px;
+  margin-top: 4px;
+}
+.desk .file {
+  bottom: 4px;
+  width: 12.5%;
+  padding-right: 4px;
+  text-align: right;
+}
+.desk b.on-l {
+  color: color-mix(in oklab, var(--mark) 85%, #000);
+}
+.desk b.on-d {
+  color: #fff;
+}
+
+/* ---------- pieces ---------- */
+
+.pc img,
+.ghost img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%));
+}
+.pc {
+  transition: transform var(--move) var(--out);
+}
+.desk.still .pc,
+.pc.put {
+  transition: none;
+}
+.pc.moved {
+  z-index: 1;
+}
+.pc.taken {
+  animation: stage-out 90ms linear 50ms forwards;
+}
+.pc.lifted {
+  opacity: 0.3;
+}
+.pc.mine {
+  cursor: grab;
+}
+.pen .pc.mine {
+  cursor: inherit;
+}
+.desk.dragging,
+.desk.dragging * {
+  cursor: grabbing;
+}
+.ghost {
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform;
+}
+.ghost img {
+  transform: scale(1.08);
+}
+/* A fingertip hides a square, so the piece is held above it and larger; the ring says which square it is over. */
+.ghost.finger img {
+  transform: translateY(-52%) scale(1.7);
+}
+@keyframes stage-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- where it can go ---------- */
+
+.desk:not(.dragging) :is(.sq.dot, .sq.take) {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.sq.dot::after,
+.sq.take::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.55;
+}
+.sq.dot::after {
+  inset: 36%;
+  background: var(--mark);
+}
+.sq.take::after {
+  inset: 5%;
+  border: max(3px, min(5px, calc(var(--cell) * 0.07))) solid var(--mark);
+}
+.sq:is(.dot, .take).on {
+  background: color-mix(in oklab, var(--mark) 55%, transparent);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 75%);
+}
+.sq:is(.dot, .take).on::after {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .desk:not(.dragging) .sq.dot:hover::after {
+    inset: 30%;
+    opacity: 0.8;
+  }
+  .desk:not(.dragging) .sq.take:hover::after {
+    opacity: 0.9;
+  }
+}
+
+/* ---------- arrows ---------- */
+
+.over {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.over :is(path, circle) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arrow {
+  opacity: 0.92;
+  animation: stage-in var(--quick) linear;
+}
+.arrow .case {
+  stroke: #fff;
+  stroke-width: 0.2;
+  stroke-opacity: 0.6;
+}
+.arrow .case.tip {
+  stroke-width: 0.05;
+}
+.arrow .shaft {
+  stroke: var(--mark);
+  stroke-width: 0.15;
+}
+.arrow .head {
+  fill: var(--mark);
+}
+.arrow.warns .shaft {
+  stroke: var(--deep-blunder);
+  stroke-dasharray: 0.2 0.24;
+}
+.arrow.warns .head {
+  fill: var(--deep-blunder);
+}
+.stroke {
+  color: var(--drawn);
+}
+.stroke.good {
+  color: var(--deep-good);
+}
+.stroke.bad {
+  color: var(--deep-blunder);
+}
+.stroke :is(path, circle) {
+  stroke: currentColor;
+  stroke-width: 0.1;
+}
+.stroke .case {
+  stroke: #fff;
+  stroke-width: 0.16;
+  stroke-opacity: 0.8;
+}
+.stroke.live {
+  opacity: 0.75;
+}
+
+/* ---------- badges ---------- */
+
+.sq.at-badge {
+  z-index: 2;
+}
+.badge {
+  position: absolute;
+  top: -8%;
+  right: -8%;
+  display: grid;
+  width: min(30px, 38%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  animation: stage-in var(--quick) linear 90ms backwards;
+}
+.badge.brilliant {
+  background: var(--deep-brilliant);
+}
+.badge.good {
+  background: var(--deep-good);
+}
+.badge.book {
+  background: #5a5a5a;
+}
+.badge.inaccuracy {
+  background: var(--deep-inaccuracy);
+}
+.badge.mistake {
+  background: var(--deep-mistake);
+}
+.badge.blunder {
+  background: var(--deep-blunder);
+}
+.badge svg {
+  width: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.badge.book svg {
+  stroke-width: 1.4;
+}
+.badge text {
+  font: 700 11px var(--font);
+  fill: #fff;
+  stroke: none;
+}
+
+/* ---------- who has the pieces ----------
+   By shape: nothing for the player, four corners for both, a whole frame for the coach. */
+
+.board-wrap.coach::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid var(--accent);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--accent);
+  pointer-events: none;
+}
+.corner.a {
+  left: -4px;
+  top: -4px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 14px;
+}
+.corner.b {
+  right: -4px;
+  top: -4px;
+  border-left: 0;
+  border-bottom: 0;
+  border-top-right-radius: 14px;
+}
+.corner.c {
+  left: -4px;
+  bottom: -4px;
+  border-right: 0;
+  border-top: 0;
+  border-bottom-left-radius: 14px;
+}
+.corner.d {
+  right: -4px;
+  bottom: -4px;
+  border-left: 0;
+  border-top: 0;
+  border-bottom-right-radius: 14px;
+}
+
+/* ---------- what a pawn becomes ---------- */
+
+.promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+.promotion > div {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--cell);
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--float);
+  animation: stage-in var(--quick) linear;
+}
+.promotion > div.up {
+  top: auto;
+  bottom: 0;
+  flex-direction: column-reverse;
+}
+.promotion button {
+  display: block;
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.promotion button:is(:hover, :focus-visible) {
+  background: var(--tint);
+}
+.promotion button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.promotion img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- the squares as the keyboard and a screen reader have them ---------- */
+
+.desk .grid {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  pointer-events: none;
+}
+.desk .grid > div {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+.desk .grid [role='gridcell']:focus {
+  outline: none;
+}
+.desk .grid [role='gridcell']:focus-visible {
+  outline: 3px solid #1e1e1e;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #fff;
+}
+
+@media (max-width: 900px) {
+  .desk .rank,
+  .desk .file {
+    font-size: 9px;
+  }
+  .desk .rank {
+    left: 2px;
+    margin-top: 2px;
+  }
+  .desk .file {
+    bottom: 2px;
+    padding-right: 2px;
+  }
+}
