@@ -528,7 +528,11 @@ def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False)
 
 def _pattern_text(p: dict, analysed: int) -> dict:
     """One kind of mistake in a sentence with its numbers in it, so that none of them is mixed up on the way."""
-    often = [f"{c['context'].replace('_', ' ')} ({c['count']} of {p['count']})" for c in p["often"][:2]]
+    # "Mostly" is said of more than half, and not of what the title says already.
+    often = [
+        f"{c['context'].replace('_', ' ')} ({c['count']} of {p['count']})" for c in p["often"]
+        if 2 * c["count"] > p["count"] and c["context"] not in p["title"].lower()
+    ][:2]  # fmt: skip
     return {
         "pattern": p["pattern"], "title": p["title"], "meaning": p["meaning"], "habit": classify.HABITS[p["pattern"]],
         "in_numbers": f"{p['count']} times, in {p['games']} of your {analysed} analysed games; "

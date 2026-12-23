@@ -5,9 +5,16 @@ import pytest
 from claude_agent_sdk import AssistantMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
 
 from chess_coach import state, stockfish, validate
-from chess_coach.coach import board, chat, tools
+from chess_coach.coach import board, chat, engine, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+
+
+@pytest.fixture(scope="module", autouse=True)
+def stop_engine():
+    yield
+    engine.close()
+
 
 SET = {"id": "set_1", "title": "Forks", "rationale": "r", "created_at": "2026-12-20T03:15:00Z", "count": 2,
        "attempted": 0, "solved_first_try": 0}  # fmt: skip
@@ -404,3 +411,13 @@ def test_a_line_from_the_start_of_a_game_needs_no_fen():
     assert named.fen() == out["fen"]
     out, ok = tools.call(spec, {"fen": "rnb1kb1r/pp2ppp/p2ppn2/8 w - - 0 1"}, None)
     assert not ok and "leave the position out" in out["error"]
+
+
+def test_mostly_is_said_of_more_than_half_and_not_of_what_the_title_says():
+    pattern = {
+        "pattern": "quiet_mistake", "title": "Slipped in the middlegame", "meaning": "", "count": 37, "games": 15,
+        "share_of_loss": 0.31, "examples": [], "train_themes": [],
+        "often": [{"context": "middlegame", "count": 37}, {"context": "after_their_mistake", "count": 21},
+                  {"context": "while_ahead", "count": 17}],
+    }  # fmt: skip
+    assert tools._pattern_text(pattern, 24)["mostly_when"] == ["after their mistake (21 of 37)"]
