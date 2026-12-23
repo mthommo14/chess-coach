@@ -80,3 +80,10 @@
     padding-block: 6px;
   }
 }
+/* What was found needs the room more than the board does, and most of all with a keyboard on the screen. */
+@media (max-width: 900px) and (min-height: 481px) {
+  .app:has(.lookup > .results) > .stage,
+  .app[data-typing]:has(.lookup > .results) .foot {
+    display: none;
+  }
+}
