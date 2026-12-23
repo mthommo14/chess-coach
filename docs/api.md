@@ -174,6 +174,7 @@ A `Player` plus:
     "my_color": "white",
     "move_no": 9
   },
+  "brilliant": null,
   "explanation": "After 8...Bg7, 9.Nxc6 wins (+2.1). The idea is a fork. The engine goes on 9...bxc6 10.Bh6. You played 9.O-O-O and the game was about level (+0.3)."
 }
 ```
@@ -210,11 +211,89 @@ Field rules:
 - `phase` is `opening`, `middlegame`, or `endgame`.
 - `cluster` is the error cluster this puzzle belongs to, or `null`.
 - `game` is filled for `mine` and `null` for `library`.
+- `brilliant` is a `Brilliant` when the answer is a brilliant move, and `null` otherwise.
+  It gives the answer away, so the app shows it only after the puzzle is finished.
 - `explanation` is two to four short sentences built from engine output, never written by a language model at request time.
   For a tactic it says what the first move achieves, the idea when the themes name one, the engine's line after the solution, and for his own games what he played and how the game stood after it.
   For a `safe_move` puzzle it names the best move and how many moves count, the engine's line after the best move, and what his move did.
   It does not repeat the solution, the accepted moves or the rating, which the app shows next to it.
   The app shows it only after the puzzle is finished.
+
+### Brilliant
+
+What makes a move brilliant, by our own rule.
+It is a rule of this app: no other site's exact rule is public, so never say that a move would be called brilliant elsewhere.
+
+```json
+{
+  "kind": "queen",
+  "title": "Queen sacrifice",
+  "gives": "queen",
+  "square": "d1",
+  "cost": 5,
+  "score": 64,
+  "reasons": ["The piece that can be taken is not the one that moves.", "The knight was pinned to the queen."]
+}
+```
+
+A move is brilliant when all of this is true:
+
+1. It gives something up: if the other side takes, they are at least 2 points of material ahead on the exchange, after everything that can be taken straight back.
+   A pawn is 1 point, a knight or bishop 3, a rook 5 and a queen 9.
+2. It is a choice: another legal move would have cost at least 2 points less.
+3. It is clearly the best move: it is within 2 points of win chance of Stockfish's choice, and the best other move is at least 10 points worse.
+4. It is sound: the side that plays it has a win chance of 50 or more against the best defence.
+5. The game was not won anyway: the best other move leaves a win chance under 85.
+
+A pawn that becomes a rook, bishop or knight where a queen would be worse passes the first two by passing up the queen.
+
+| `kind`, the first that fits | `title` | What it is |
+|---|---|---|
+| `underpromotion` | Underpromotion | A pawn becomes something less than a queen |
+| `queen` | Queen sacrifice | The queen can be taken |
+| `left` | Piece left hanging | The piece that can be taken is not the one that moved |
+| `exchange` | Exchange sacrifice | A rook takes a knight or a bishop and can be taken |
+| `check` | Sacrifice with check | The piece that moved gives check and can be taken |
+| `capture` | Sacrifice by capture | The piece that moved took something worth less than itself |
+| `quiet` | Quiet sacrifice | The piece that moved gives no check, takes nothing, and can be taken |
+
+- `gives` is the piece that can be taken, or `null` for an underpromotion that gives nothing up, and `square` is where it stands after the move.
+- `cost` is how many points the other side is ahead if they take it.
+- `score` is how hard the move is to see, from 0 to 100, from what makes puzzles of this kind hard for the people who solved them on Lichess.
+  It says nothing about how hard the rest of the puzzle is: that is the puzzle's `rating`.
+- `reasons` are one to four short sentences on what makes it hard to see.
+
+### BrilliantMove
+
+A brilliant move from one of the player's own games: one that they played, or one that they missed.
+
+```json
+{
+  "game": {
+    "id": "143211223344",
+    "url": "https://www.chess.com/game/live/143211223344",
+    "ended_at": "2026-11-12T10:41:00Z",
+    "opponent": "someone",
+    "opponent_rating": 1150,
+    "my_color": "white",
+    "move_no": 5
+  },
+  "ply": 9,
+  "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+  "uci": "f3e5",
+  "san": "Nxe5",
+  "found": true,
+  "played": { "uci": "f3e5", "san": "Nxe5" },
+  "win_after": 68.6,
+  "win_otherwise": 58.4,
+  "brilliant": Brilliant,
+  "puzzle_id": null
+}
+```
+
+- `uci` and `san` are the brilliant move, `fen` is the position before it, and `played` is what the player played there.
+- `win_after` is their win chance after the brilliant move, and `win_otherwise` after the best other move, both at depth 18.
+- `puzzle_id` is their own puzzle that asks for this move, or `null`.
 
 ### PuzzleSetSummary
 
@@ -668,6 +747,7 @@ A `GameSummary` plus everything the review screen shows.
       "spent_s": 1.1,
       "puzzles": [],
       "mark": "book",
+      "brilliant": null,
       "comment": "A book move: King's Pawn Game.",
       "best_comment": null,
       "best_line": [],
@@ -689,10 +769,12 @@ A `GameSummary` plus everything the review screen shows.
   A mate is stored as 10000 centipawns less the distance: `9998` is mate in 2 for White.
   `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
   `puzzles` lists the ids of the player's own puzzles made from that move.
-  `mark` is `book` while the game follows a named opening line, `brilliant` for a move within 2 points of Stockfish's best that leaves material to be taken while the game is open, and `null` otherwise.
+  `mark` is `book` while the game follows a named opening line, `brilliant` for a brilliant move of either side, and `null` otherwise.
   It is `missed_mate` or `allowed_mate` when the move missed or allowed a mate but the label is a good one, because the game was already won or lost: the app shows that in place of the label, and counts the move under its label.
+  `brilliant` is the `Brilliant` of a move marked so, and `null` for every other move.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
+  It says so when that move was a brilliant one that the player missed.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
   Every move has one, by fixed rules from the position, never written by a model.
@@ -1436,6 +1518,7 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
   "fen": "2kr1r2/ppp2p2/3p4/N5qp/4Pp2/2QP4/P5P1/5RK1 w - - 4 25",
   "label": "Best",
   "mark": null,
+  "brilliant": null,
   "eval_cp": -576,
   "comment": "You keep the advantage.",
   "reply_line": [{ "uci": "d3d4", "san": "d4", "says": "They play the pawn to d4.", "attacks": [] }],
@@ -1443,7 +1526,7 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
 }
 ```
 
-- `label`, `mark`, `eval_cp`, `comment` and `reply_line` mean what they do on a `ReviewMove`.
+- `label`, `mark`, `brilliant`, `eval_cp`, `comment` and `reply_line` mean what they do on a `ReviewMove`.
 - `played` is true when it is the move from the game.
 - The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so.
 - An illegal move or a ply without an analysed move gets `400` with `bad_request`.
@@ -1507,15 +1590,117 @@ Request, every field optional:
 - A theme that names a trick, such as `fork` or `mateIn2`, never brings a position from the player's games where that trick is the thing to avoid.
 - `source` is `mix` (up to half from the player's games, or more when the library has too few), `mine` or `library`.
 - `harder` moves the library rating band by 200 points a step, from -2 to 2.
+- `level` is one of the `levels` of `GET /api/brilliant`, and takes that level's ratings in place of the player's own.
+- `brilliant` is `any` or a `kind` of `Brilliant`, for puzzles whose answer is a brilliant move.
+- `again` is `true` for a set of only the puzzles that are due to come back, see below.
 - `just_seen` is a move of one of the player's games that they have just looked at, such as the position on the home page.
   The set leaves out the puzzles from that move, unless nothing else fits.
+- A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
+- A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.
+  After the third time it is done with, and a wrong answer on the way starts it over.
+  Up to one in five puzzles of a set are due ones that fit what was asked for, and the `rationale` says how many.
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
 - `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
   It gets `404` with `not_found` when there is no such game or no puzzle from it.
 
 ### GET /api/training-options
 
-Returns `{ "patterns": [{ "pattern": "missed_mate", "title": "Missed a forced mate", "meaning": "..." }, ...] }`.
+```json
+{
+  "patterns": [{ "pattern": "missed_mate", "title": "Missed a forced mate", "meaning": "..." }],
+  "again": { "due": 4, "next_at": "2026-12-25T09:30:00Z" }
+}
+```
+
+- `again.due` is how many puzzles that went wrong are due to come back now, and `next_at` when the next one after those is, or `null`.
+
+### GET /api/brilliant
+
+What the Brilliant section shows.
+
+```json
+{
+  "rule": ["It gives something up on purpose.", "It is clearly the best move, and it works against the best defence.", "The game was not won anyway."],
+  "kinds": [{ "kind": "queen", "title": "Queen sacrifice", "meaning": "The queen can be taken, and it works anyway.", "count": 41234 }],
+  "levels": [{ "level": "club", "low": 1200, "high": 1699, "count": 61234, "kinds": { "queen": 9876, "quiet": 5432 } }],
+  "level": "club",
+  "today": {
+    "date": "2026-12-23",
+    "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+    "orientation": "white",
+    "rating": 1523,
+    "set_id": null,
+    "result": null
+  },
+  "tried": 20,
+  "solved_first_try": 12,
+  "mine": {
+    "found": { "count": 14, "moves": [BrilliantMove] },
+    "missed": { "count": 61, "moves": [BrilliantMove] }
+  }
+}
+```
+
+- `kinds` and `levels` count the puzzles of the library, in the order to show them.
+  `low` and `high` are Lichess puzzle ratings, which run higher than game ratings.
+  Start a set with `POST /api/training-sets` and `{ "brilliant": "queen", "level": "club" }`.
+- `level` is the one to choose first for this player.
+- `today` is the brilliant move of the day at the player's level, in their time zone.
+  `set_id` is its set once it was started, and `result` is `solved`, `failed`, `skipped` or `null`, from their first try at it.
+  It is `null` when the puzzle library is not installed.
+- `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try.
+- `mine` has the newest 12 of each kind from the player's analysed games: `found` are brilliant moves they played, and `missed` ones they could have played.
+
+### POST /api/brilliant/today
+
+Starts the brilliant move of the day, or finds it when it was started.
+Returns the `PuzzleSetSummary` of a set with that one puzzle.
+Without the puzzle library the answer is `503` with `unavailable`.
+
+### POST /api/brilliant/why
+
+Whether a move is brilliant, why it works, and what happens when the piece is taken and when it is not.
+Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5", "move": "Nxe5" }`, with the move in UCI or SAN.
+
+```json
+{
+  "uci": "f3e5",
+  "san": "Nxe5",
+  "fen": "rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5",
+  "brilliant": Brilliant,
+  "comment": "Nxe5 leaves the queen on d1 to be taken, and it works whether they take it or not.",
+  "if_taken": [
+    {
+      "uci": "g4d1",
+      "san": "Bxd1",
+      "comment": "If the bishop takes the queen, you mate in 2.",
+      "line": [
+        { "uci": "g4d1", "san": "Bxd1", "says": "Their bishop takes your queen on d1.", "attacks": [] },
+        { "uci": "c4f7", "san": "Bxf7+", "says": "Your bishop takes their pawn on f7, with check.", "attacks": [] },
+        { "uci": "e8e7", "san": "Ke7", "says": "Their king gets out of check.", "attacks": [] },
+        { "uci": "c3d5", "san": "Nd5#", "says": "Checkmate.", "attacks": [] }
+      ]
+    }
+  ],
+  "if_refused": {
+    "uci": "d6e5",
+    "san": "dxe5",
+    "comment": "If they leave the queen, you win a pawn.",
+    "line": [
+      { "uci": "d6e5", "san": "dxe5", "says": "Their pawn takes your knight on e5.", "attacks": [] },
+      { "uci": "d1g4", "san": "Qxg4", "says": "Your queen takes their bishop on g4.", "attacks": [] }
+    ]
+  }
+}
+```
+
+- `if_taken` has every way to take the piece, the best one for the other side first, at most 4.
+- `if_refused` is their best move that does not take it, and `null` when every legal move takes it.
+- `line` starts with their move, from the `fen` of the answer, and goes on until the point is made.
+  `says` and `attacks` mean what they do on a `ReviewMove`, said to the side that played the move.
+- When the move is not brilliant, `brilliant` is `null`, `comment` says which part of the rule it fails, `if_taken` is empty and `if_refused` is `null`.
+- It takes Stockfish a few seconds, so ask for it when the player opens the explanation.
+- An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### POST /api/practice-games
 
