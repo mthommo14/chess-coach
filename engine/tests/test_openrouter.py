@@ -37,6 +37,15 @@ class Number(str):
     """A reply to that. Without one among the replies the model says 0: none of them."""
 
 
+def covers(messages: list[dict]) -> bool:
+    """Whether a call asks if the checked answer says what they wanted to know."""
+    return messages[0]["content"] == known.COVERS
+
+
+class Fit(str):
+    """A reply to that. Without one among the replies the model says that it does."""
+
+
 def rereads(messages: list[dict]) -> bool:
     """Whether a call holds an answer to the board, before the player gets it."""
     return messages[0]["content"] == reread.SYSTEM
@@ -53,8 +62,9 @@ def server(chat_client, monkeypatch):
 
     def answer(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        if sorts(body["messages"]) or rereads(body["messages"]):
-            kind, said = (Number, "0") if sorts(body["messages"]) else (Reading, "OK")
+        asides = {sorts: (Number, "0"), covers: (Fit, "YES"), rereads: (Reading, "OK")}
+        if aside := next((usual for asks_it, usual in asides.items() if asks_it(body["messages"])), None):
+            kind, said = aside
             said = replies.pop(0) if replies and isinstance(replies[0], kind) else said
             return (
                 httpx.Response(503) if said == "fails" else httpx.Response(200, text=stream({"content": said}, cost=0))
@@ -151,6 +161,24 @@ def test_a_question_the_notes_know_gets_the_checked_answer_word_for_word(server)
     replies.append(stream({"content": "Yes, a pawn forks two pieces as well."}))
     ask(client, "can a pawn do that too", events[0][1]["session_id"])
     assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool", "assistant", "user"]
+
+
+@pytest.mark.parametrize("fit", ["NO", "", "fails"])
+def test_a_checked_answer_that_leaves_out_what_they_asked_is_only_a_note(server, fit):
+    client, replies, sent = server
+    which = _number("He took my pawn without landing on it. Is that legal? What is en passant?")
+    replies += [which, Fit(fit), stream({"content": "No, that is allowed: en passant."})]
+    events = ask(client, "he took my pawn sideways, is that cheating")
+    assert [d["text"] for n, d in events if n == "text_delta"] == ["No, that is allowed: en passant."]
+    assert json.loads(sent[0]["messages"][-1]["content"])["id"] == "rules/en-passant"
+
+
+def test_a_question_in_its_very_words_needs_no_second_look(server):
+    client, replies, sent = server
+    replies += [_number("What is a fork?"), Fit("NO")]
+    events = ask(client, "what is a fork")
+    asked = dict(knowledge.notes()["tactics/fork"].asked)
+    assert dict(events)["text_delta"]["text"] == asked["What is a fork?"] and replies == ["NO"] and not sent
 
 
 def test_two_questions_at_once_get_both_answers(server):

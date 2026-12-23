@@ -261,7 +261,21 @@ class OpenRouterClient:
         self._first = [First("read_knowledge", {"id": i}) for i in dict.fromkeys(k.note for k in found)]
         if not in_english or await asyncio.to_thread(state.list_memory, "preference", limit=1):
             return ""
-        return "\n\n".join(k.answer for k in found)
+        answer = "\n\n".join(k.answer for k in found)
+        return answer if known.is_the_same(self._question, found) or await self._covers(answer) else ""
+
+    async def _covers(self, answer: str) -> bool:
+        """Whether the checked answer says what they asked. When nobody can tell, the coach words its own."""
+        body = self._body(
+            known.covers(self._question, self._before(), answer), effort="low", most=known.THINKING
+        )  # fmt: skip
+        try:
+            async with asyncio.timeout(known.PATIENCE):
+                reply = await self._send(body)
+        except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
+            log.warning("Nobody said whether the answer fits: %r", err)
+            return False
+        return (reply["content"] or "").strip().upper().startswith("YES")
 
     async def _reread(self, text: str) -> str:
         """The answer once more, before the player gets it: a second call holds every sentence to the board and to

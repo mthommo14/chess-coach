@@ -4,6 +4,11 @@ The notes hold what people ask and what to say to it (`## Asked`, and the openin
 small model that reads the right note and words the answer itself still gets about one in seven wrong, and it often
 reads the wrong note. Here it does the one thing it is good at: it says which question this is, by its number. Code
 says the answer, so that nothing false can be added to it.
+
+A true answer to a question close by is no answer: on questions these were not written for, four in ten left out what
+was asked ("is that cheating?"). So the model is asked once more, whether this answer says it. When it does not, the
+coach words its own, with the note before it. On 139 answers that were judged it kept 121 of the 130 that answered,
+and caught 5 of the 9 that did not.
 """
 
 import re
@@ -15,9 +20,19 @@ from chess_coach import knowledge
 MOST = 2  # answers to one message: "what's an elo. is 400 bad" asks two things
 LONGEST = 60  # words of a message that may be a plain question; a longer one tells of something the coach has to read
 MAX_TOKENS = 16  # of the reply: a number or two
+THINKING = 800  # tokens to find out whether an answer covers the question: without any, it refused one good one in five
 PATIENCE = 6.0  # seconds for the number; after that the coach goes on without it
 MOST_WORDS = 48  # of a note's opening, where the note has no questions of its own
 NOT_ASKED = ("first-steps", "openings")  # lessons, and the openings: the model tells those with the moves on the board
+
+COVERS = """You are given what a player wrote to a chess coach, and an answer from a book. Would the player have what they asked for, if they got that answer and nothing else?
+
+Look for what they want to know: yes or no, whether it is allowed, who, when, how many, which one, what to do, why. Every part of the question counts. The answer must say it, or it must follow from the answer at once.
+- YES when the answer says it. It may say more, and in other words.
+- NO when it is about the same subject and leaves open what they asked, or a part of it.
+- NO when it answers another question, or for somebody else: another side, another piece, another opening, another level.
+
+Reply with YES or NO and nothing else."""  # noqa: E501 - prose, one rule per line
 
 _SENTENCE = re.compile(r'(?<=[.!?])(?<!\.\.\.)\s+(?=[A-Z"0-9])')
 _WHO = "people"
@@ -81,6 +96,21 @@ def asked(question: str, before: tuple[str, str] | None = None, *, on_the_board:
     if before:
         lines += [f"They asked before: {before[0]}", f"The coach said: {before[1]}", "Now they write:"]
     return "\n".join([*lines, question])
+
+
+def is_the_same(question: str, found: list[Known]) -> bool:
+    """Whether they asked it in the very words that it stands in, as a button does. Then there is nothing to ask."""
+    return len(found) == 1 and _plain(question) == _plain(found[0].question)
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def covers(question: str, before: tuple[str, str] | None, answer: str) -> list[dict]:
+    """What the model gets to say whether an answer is one to what they wrote."""
+    asks = f"What the player wrote:\n{asked(question, before)}\n\nThe answer from the book:\n{answer}"
+    return [{"role": "system", "content": COVERS}, {"role": "user", "content": asks}]
 
 
 def chosen(reply: str) -> tuple[list[Known], bool]:
