@@ -149,6 +149,7 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
     return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
   }
   if (isLoading(board)) return strip(LOADING[subject.kind], null);
+  if (board.caption) return strip(board.caption.left, board.caption.right === null ? 'engine' : fact(board.caption.right));
   switch (subject.kind) {
     case 'play':
       return { who, ...aboutPlay(board) };

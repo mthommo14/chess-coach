@@ -1,0 +1,67 @@
+/* The page about the player (library/You.tsx, library/you/), and the question before one is removed. */
+
+.you h1:focus {
+  outline: 0;
+}
+
+/* ---------- how it looks ---------- */
+
+/* All eight colours in one row where there is room for it. */
+@media (min-width: 1280px) {
+  .you .swatches {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 8px;
+  }
+}
+
+/* Each on a square it can be seen on, by night too. */
+.you .pieces span {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--sq-dark) 50%, var(--sq-light) 50%);
+}
+.you .pieces img {
+  width: 50%;
+  height: 56px;
+  padding: 8px 0;
+  object-fit: contain;
+}
+
+/* ---------- what is known about them ---------- */
+
+.picks {
+  max-width: 640px;
+  margin-inline: -8px;
+}
+.picks > .row > .i {
+  flex: none;
+  color: var(--ink);
+}
+.you .section > :is(.seg, .found) {
+  margin-top: 4px;
+}
+.you form > .seg + .entry {
+  margin-top: 10px;
+}
+.you .section :is(form, .found) > .acts,
+.you .section > .found + .acts {
+  margin-top: 12px;
+}
+
+/* ---------- removing somebody ---------- */
+
+.remove {
+  width: min(400px, calc(100vw - 16px));
+  padding: 20px;
+}
+.remove > p {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+.remove > .problem {
+  color: var(--ink);
+}
+.remove > .acts {
+  margin-top: 20px;
+}

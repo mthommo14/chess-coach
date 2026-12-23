@@ -623,6 +623,10 @@ kbd {
 .notice .btn {
   background: var(--raised);
 }
+/* Under the head of a page, unless the page says how far. */
+:where(.page) > :where(.notice, .skeleton) {
+  margin-top: 24px;
+}
 /* The shape of what is coming, and only when it takes a while. */
 .skeleton {
   display: grid;

@@ -23,6 +23,7 @@ import { shownFen } from '../store/line';
 import type { LibraryView } from '../store/model';
 import { boardNames, titleOf } from '../store/names';
 import { wayBack } from '../store/status';
+import { isUnsolved } from '../store/subjects';
 import { activeThread, boardOf, isLooking, placeOf, tintOf } from '../store/threads';
 import { useWorkspace } from '../store/workspace';
 import { Tip } from '../Tip';
@@ -78,7 +79,8 @@ function Rooms({ layout }: { readonly layout: Layout }) {
   const names = boardNames(place.boards);
   const boards = place.boards.map((one, index) => ({ id: one.id, name: names[index]!, fen: shownFen(one), flip: one.orientation === 'black' }));
   const places = sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
-  const title = library ? places.find((one) => one.view === library)!.label : titleOf(thread);
+  // The page about the player says their name itself.
+  const title = library === 'you' ? 'You' : library ? places.find((one) => one.view === library)!.label : titleOf(thread);
   const moves = library ? null : { on: movesOf === thread.id, onToggle: () => setMovesOf((now) => (now === thread.id ? null : thread.id)) };
   const phone = layout.kind === 'phone' || layout.kind === 'side';
 
@@ -148,7 +150,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
             boards={boards}
             active={board.id}
             onOpen={showBoard}
-            edit={isLooking(space) ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, onPaste: pasteBoard, onGame: () => newGame(), onSetUp: setUp }}
+            edit={isLooking(space) ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, canCopy: !isUnsolved(board), onPaste: pasteBoard, onGame: () => newGame(), onSetUp: setUp }}
           />
         )}
         <ErrorBoundary key={board.id}>

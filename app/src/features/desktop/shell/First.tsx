@@ -273,7 +273,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
         {way?.length ? <div ref={ways} className="acts">{way}</div> : null}
         {before && step !== 'confirm' ? <Btn className="back" icon="chevron-left" onClick={() => turn(before)}>Back</Btn> : null}
         {step === 'start' && others.length > 0 ? (
-          <Btn className="back" icon="chevron-left" onClick={() => choosePlayer(choiceOf(others[0]!.id))}>{`Back to ${calledOf(others[0]!)}`}</Btn>
+          <Btn className="back" icon="chevron-left" onClick={() => choosePlayer(choiceOf(others[0]!.id))}>{others[0]!.name || others[0]!.username ? `Back to ${calledOf(others[0]!)}` : 'Back'}</Btn>
         ) : null}
       </form>
       {pasting ? <Paste onPaste={paste} onClose={() => setPasting(false)} /> : null}

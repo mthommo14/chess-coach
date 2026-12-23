@@ -142,8 +142,9 @@ export function newThread(space: Workspace, ids: { readonly thread: string; read
 /** Starts a thread with these boards, in the place of one that was never used. */
 export function startThread(space: Workspace, id: string, place: Look, now: number, set: Partial<Thread> = {}): Workspace {
   const free = space.threads.find(isUntouched);
-  if (!free) return addThread(space, makeThread(id, nextColor(space.threads), place.boards, { active: place.active, ...set }), now);
-  const filled = changeThread(space, free.id, (thread) => ({ ...thread, ...set, boards: place.boards, active: place.active }));
+  const boards = place.boards.map((board) => (board.caption ? { ...board, caption: undefined } : board));
+  if (!free) return addThread(space, makeThread(id, nextColor(space.threads), boards, { active: place.active, ...set }), now);
+  const filled = changeThread(space, free.id, (thread) => ({ ...thread, ...set, boards, active: place.active }));
   return touch(openThread(filled, free.id), free.id, now);
 }
 

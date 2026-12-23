@@ -46,6 +46,7 @@ export function sentenceFor(board: Board): string | null {
   const { subject, trial, show } = board;
   if (show) return null;
   if (trial) return 'Try whatever you like. It counts for nothing.';
+  if (board.caption) return board.caption.under;
   switch (subject.kind) {
     case 'play':
       return 'Go on, move something. The board is always yours.';

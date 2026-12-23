@@ -22,7 +22,7 @@ const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
 };
 
 /** Those that are made of `Page`, which has its own room around it. The others get it here until they are, and then this goes. */
-const WHOLE: ReadonlySet<LibraryView> = new Set(['games', 'puzzles', 'ai', 'lessons', 'encyclopedia']);
+const WHOLE: ReadonlySet<LibraryView> = new Set(['games', 'puzzles', 'ai', 'lessons', 'encyclopedia', 'you']);
 
 export function Library({ view }: { readonly view: LibraryView }) {
   const Page = PAGES[view];

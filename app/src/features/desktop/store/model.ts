@@ -238,6 +238,15 @@ export interface Drawn {
   readonly strokes: readonly BoardArrow[];
 }
 
+/** What a page of the library says of the board beside it, in place of what is said of a board by itself. */
+export interface Caption {
+  readonly left: string;
+  /** Null leaves the place to Stockfish. */
+  readonly right: string | null;
+  /** Under the board, where its moves would stand. */
+  readonly under: string;
+}
+
 /** A step of Stockfish's strength, 1 to 10, or the one measured to be nearest the player's own. */
 export type Opponent = 'near' | number;
 
@@ -265,6 +274,8 @@ export interface Board {
   readonly revealed: boolean;
   /** The moves of a game are being played through, one after another. */
   readonly runs: boolean;
+  /** Only while a page shows it: in a thread the board speaks for itself. */
+  readonly caption?: Caption;
 }
 
 // ---------- threads ----------

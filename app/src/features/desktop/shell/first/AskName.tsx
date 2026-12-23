@@ -2,13 +2,11 @@
 // first game is over.
 import { useState } from 'react';
 
-import { api } from '@/api/client';
 import { keyFor } from '@/api/player';
-import { setPlayer } from '@/api/site';
+import { changePlayer } from '@/features/players/change';
 import { usePlayers } from '@/features/players/usePlayers';
 
 import { messageOf } from '../../drive/walks';
-import { provide } from '../../resource';
 import type { Board } from '../../store/model';
 import { resultOf } from '../../store/play';
 import { showToast } from '../../toast';
@@ -43,12 +41,8 @@ export function AskName({ board }: { readonly board: Board }) {
     const given = name.trim();
     if (given === '' || busy) return;
     setBusy(true);
-    api.changePlayer({ name: given }).then(
-      (player) => {
-        provide('player', player);
-        setPlayer(player);
-        showToast(`Hello, ${given}`);
-      },
+    changePlayer({ name: given }).then(
+      () => showToast(`Hello, ${given}`),
       (error: unknown) => {
         setBusy(false);
         showToast(messageOf(error), { tone: 'error' });

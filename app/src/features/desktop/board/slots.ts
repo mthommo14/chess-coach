@@ -10,7 +10,8 @@ import type { Board } from '../store/model';
 
 export type SlotKind = 'chapters' | 'graph' | 'pips' | null;
 
-export function slotOf({ subject }: Pick<Board, 'subject'>): SlotKind {
+export function slotOf({ subject, caption }: Pick<Board, 'subject' | 'caption'>): SlotKind {
+  if (caption) return null;
   switch (subject.kind) {
     case 'walk':
       return 'chapters';

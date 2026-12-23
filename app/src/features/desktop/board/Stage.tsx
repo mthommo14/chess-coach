@@ -38,6 +38,8 @@ import { Strip } from './Strip';
 export function Controls() {
   const board = useBoard();
   const { data: ai } = useAiGame(board);
+  // A board that only shows what a page says has nothing to go through.
+  if (board.caption && board.retry === null && !board.trial && !board.show) return null;
   return <Drive row={controlsOf(board, factsOf(board, useReview(board).data))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
 }
 
@@ -129,7 +131,7 @@ function Moves({ board, review, ai }: { readonly board: Board; readonly review: 
     <div className="track">
       <div onFocus={() => setReading(true)} onBlur={() => setReading(false)}>
         <About board={board} review={review} ai={ai} />
-        <Line plies={pliesOf(line, gradesFor(board, review, labels))} at={line.cursor} sentence={sentenceFor(board)} onPick={stepTo} />
+        <Line plies={board.caption && !board.trial && !board.show ? [] : pliesOf(line, gradesFor(board, review, labels))} at={line.cursor} sentence={sentenceFor(board)} onPick={stepTo} />
       </div>
       <Controls />
       <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
