@@ -41,6 +41,7 @@ def test_build_without_parquet_creates_empty_tables(data_dir):
         "opening_moves",
         "mistakes",
         "game_reports",
+        "brilliants",
     }
     assert set(counts.values()) == {0}
     with db.connect() as con:

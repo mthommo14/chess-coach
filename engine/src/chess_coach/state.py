@@ -23,8 +23,12 @@ from chess_coach.config import Player, data_dir, player, playing_as, shared_stat
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
+def iso(when: datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def now_iso() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return iso(datetime.now(UTC))
 
 
 def new_id(prefix: str) -> str:
@@ -222,8 +226,10 @@ def attempts() -> list[dict]:
 
 
 def get_chat_session(session_id: str) -> dict | None:
+    """None for one that is deleted, also while it can still be brought back."""
     with connect() as con:
-        row = con.execute("SELECT * FROM chat_sessions WHERE session_id = ?", (session_id,)).fetchone()
+        sql = "SELECT * FROM chat_sessions WHERE session_id = ? AND deleted_at IS NULL"
+        row = con.execute(sql, (session_id,)).fetchone()
     return dict(row) if row else None
 
 
@@ -277,13 +283,98 @@ def end_chat_turn(turn_id: int, status: str, events: list[dict]) -> None:
 
 def chat_turns(session_id: str) -> list[dict]:
     """The conversation, oldest first. The last turn may say it is running when the program that ran it is gone."""
+    return turns_of([session_id])[session_id]
+
+
+def turns_of(session_ids: list[str]) -> dict[str, list[dict]]:
+    """The same for several conversations."""
+    out: dict[str, list[dict]] = {i: [] for i in session_ids}
     with connect() as con:
-        rows = con.execute("SELECT * FROM chat_history WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
-    return [
-        {"message": r["message"], "board": json.loads(r["board_json"]) if r["board_json"] else None,
-         "status": r["status"], "events": json.loads(r["events_json"]), "created_at": r["created_at"]}
-        for r in rows
-    ]  # fmt: skip
+        sql = f"SELECT * FROM chat_history WHERE session_id IN ({_marks(session_ids)}) ORDER BY id"
+        for r in con.execute(sql, session_ids):
+            out[r["session_id"]].append({
+                "message": r["message"], "board": json.loads(r["board_json"]) if r["board_json"] else None,
+                "status": r["status"], "events": json.loads(r["events_json"]), "created_at": r["created_at"],
+            })  # fmt: skip
+    return out
+
+
+def _marks(values: list) -> str:
+    """The question marks for `IN (...)`. An empty list finds nothing."""
+    return ", ".join("?" * len(values)) or "NULL"
+
+
+def list_chats(limit: int, before: int | None = None, session_id: str | None = None) -> list[dict]:
+    """The conversations in which something was asked, the one used last first. `before` is the `last_turn` of the one
+    to go on after."""
+    where, params = "", []
+    if before is not None:
+        where += " AND h.last_turn < ?"
+        params.append(before)
+    if session_id is not None:
+        where += " AND s.session_id = ?"
+        params.append(session_id)
+    with connect() as con:
+        rows = con.execute(
+            "SELECT s.session_id, s.name, s.color, s.created_at, h.last_turn FROM chat_sessions s JOIN "
+            "(SELECT session_id, max(id) AS last_turn FROM chat_history GROUP BY session_id) h "
+            f"ON h.session_id = s.session_id WHERE s.deleted_at IS NULL{where} ORDER BY h.last_turn DESC LIMIT ?",
+            (*params, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def change_chat(session_id: str, **changes) -> None:
+    """Its `name` or its `color`."""
+    if unknown := set(changes) - {"name", "color"}:
+        raise ValueError(f"unknown fields of a conversation: {', '.join(sorted(unknown))}")
+    with connect() as con:
+        for field, value in changes.items():
+            sql = f"UPDATE chat_sessions SET {field} = ? WHERE session_id = ? AND deleted_at IS NULL"
+            con.execute(sql, (value, session_id))
+
+
+def delete_chat(session_id: str) -> bool:
+    """Put it away, until `forget_chats` deletes it for good. Whether there is one."""
+    with connect() as con:
+        cur = con.execute(
+            "UPDATE chat_sessions SET deleted_at = coalesce(deleted_at, ?) WHERE session_id = ?",
+            (now_iso(), session_id),
+        )
+    return cur.rowcount == 1
+
+
+def restore_chat(session_id: str, since: str) -> None:
+    """Bring it back if it was deleted at `since` or later."""
+    with connect() as con:
+        con.execute(
+            "UPDATE chat_sessions SET deleted_at = NULL WHERE session_id = ? AND deleted_at >= ?", (session_id, since)
+        )
+
+
+def forget_chats(before: str) -> None:
+    """Delete every word of the conversations that were put away before then."""
+    with connect() as con:
+        gone = [r[0] for r in con.execute("SELECT session_id FROM chat_sessions WHERE deleted_at < ?", (before,))]
+        for table in ("chat_messages", "chat_history", "board_events", "chat_sessions") if gone else ():
+            con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
+
+
+_TITLES = {
+    "puzzles": "SELECT id, title FROM puzzle_sets", "lesson": "SELECT id, title FROM lessons",
+    "walk": "SELECT id, plan_json FROM walks",
+}  # fmt: skip
+
+
+def titles(wanted: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """What the puzzle sets, lessons and lessons on the board with these (kind, id) are called."""
+    out = {}
+    with connect() as con:
+        for kind, sql in _TITLES.items():
+            ids = [found for its_kind, found in wanted if its_kind == kind]
+            for row in con.execute(f"{sql} WHERE id IN ({_marks(ids)})", ids):
+                out[kind, row[0]] = json.loads(row[1])["title"] if kind == "walk" else row[1]
+    return out
 
 
 ONE_PLAYERS_PART = 0.6  # of the day's limit, so that with two players neither can leave the other nothing

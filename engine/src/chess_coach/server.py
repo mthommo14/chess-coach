@@ -5,9 +5,9 @@ import contextlib
 import logging
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 
-from chess_coach import api, arena, cache, web
+from chess_coach import api, arena, cache, chats, web
 from chess_coach.coach import engine
 from chess_coach.coach.chat import ChatManager
 from chess_coach.coach.router import chat_router
@@ -34,7 +34,10 @@ def create_app(probe: bool = True) -> FastAPI:
             await asyncio.to_thread(arena.close)
             await asyncio.to_thread(engine.close)
 
-    app = api.create_app(claude_status=lambda: manager.status, chat_router=chat_router(manager), lifespan=lifespan)
+    talk = APIRouter()
+    talk.include_router(chat_router(manager))
+    talk.include_router(chats.router(manager))
+    app = api.create_app(claude_status=lambda: manager.status, chat_router=talk, lifespan=lifespan)
     app.state.chat = manager
     web.add_notices(app)
     if not web.mount(app):

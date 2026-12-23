@@ -133,6 +133,24 @@ def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, 
     return [_summary(r) for r in rows], total
 
 
+_TITLES = {"W": "Win over", "L": "Loss to", "D": "Draw with"}
+
+
+def titles(game_ids: list[str]) -> dict[str, str]:
+    """What to call these games in a list, without the ones that are not here."""
+    if not game_ids or not coach_db().exists():
+        return {}
+    with db.connect() as con:
+        rows = con.execute(
+            "SELECT game_id, outcome, opp_username, rules, regexp_extract(pgn, '\\[White \"([^\"]*)\"', 1), "
+            "regexp_extract(pgn, '\\[Black \"([^\"]*)\"', 1) FROM games WHERE list_contains(?, game_id)", [game_ids],
+        ).fetchall()  # fmt: skip
+    return {
+        game_id: f"{white} against {black}" if rules == STUDY else f"{_TITLES[outcome]} {opponent}"
+        for game_id, outcome, opponent, rules, white, black in rows
+    }
+
+
 def find_game(game_id: str) -> dict:
     """One of the player's games, or a game of others that they pasted for a review."""
     with db.connect() as con:

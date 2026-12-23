@@ -153,6 +153,7 @@ def test_a_game_of_the_players_own_counts_like_the_others(client, quick_engine):
     found = client.get(f"/api/games/{game_id}").json()
     assert (found["outcome"], found["how"], found["opponent"], found["rating"]) == ("lost", "resigned", "Sam", 1100)
     assert (found["url"], found["yours"], found["time_class"]) == (None, True, "rapid")
+    assert review.titles([game_id, "nobody"]) == {game_id: "Loss to Sam"}
     assert found["ended_at"] == "2026-12-20T12:00:00Z" and len(found["moves"]) == 6
     assert [g["id"] for g in client.get("/api/games").json()["games"]] == [game_id]
     assert client.get("/api/progress").json()["analysed_games"] == 1
@@ -171,6 +172,7 @@ def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engin
         "checkmated",
     )
     assert found["ended_at"] == "1858-01-01T12:00:00Z" and found["analysed"] and found["moments"]
+    assert review.titles([game_id])[game_id] == "Morphy against Duke Karl / Count Isouard"
     after = {p: client.get(p).text for p in before}
     assert after == before
     health = client.get("/api/health").json()["counts"]

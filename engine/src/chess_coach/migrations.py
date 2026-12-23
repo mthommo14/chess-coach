@@ -276,4 +276,13 @@ CREATE TABLE walks (
 );
 """,
     ),
+    Migration(
+        8,
+        "conversations with a name and a colour, that can be deleted",
+        """
+ALTER TABLE chat_sessions ADD COLUMN name TEXT;        -- what the player called it
+ALTER TABLE chat_sessions ADD COLUMN color TEXT;       -- one of the app's names for the colours of threads
+ALTER TABLE chat_sessions ADD COLUMN deleted_at TEXT;  -- it can be brought back for a while (chats.py)
+""",
+    ),
 )
