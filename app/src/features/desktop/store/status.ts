@@ -9,7 +9,7 @@ import { drillTurn } from '../drill';
 import { isAsked, isLeading } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
 import { colorName, other, START_FEN, turnOf, type AiSubject, type Board } from './model';
-import { AGAINST, hasBegun, isAgainst, isGame, isPlaying, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
+import { AGAINST, hasBegun, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
 
@@ -243,9 +243,6 @@ function isFinding(board: Board): boolean {
 
 /** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
 export const conceals = (board: Board): boolean => !board.show && !board.revealed && (isFinding(board) || (!board.trial && (isMyAiGame(board) || (isGame(board) && (isTwo(board) || hasBegun(board))))));
-
-/** The moves the engine is shown for: none while it is kept from the player. */
-export const isAnalysis = (board: Board): boolean => !conceals(board) && !(isPlaying(board) && isAgainst(board) && playEnding(board) === null && playFen(board) === START_FEN);
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;
