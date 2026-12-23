@@ -40,7 +40,24 @@ cd ../app
 npm ci
 ```
 
-Then say who you are, in `.local/player.json` at the top of the repository:
+Then import the puzzle library, a 300 MB download that takes a few minutes:
+
+```
+cd ../engine
+uv run chess-coach library
+```
+
+The coach signs in with the Claude Code login on this computer, so Claude Code must be signed in.
+
+Now [start it](#use-it-in-a-browser) and open the page.
+On the first visit it asks how well you play, or for your account on Chess.com or Lichess.
+From an account it fetches your newest games and has Stockfish look at them, and there is something to do meanwhile.
+Everybody who plays on this computer can be added in the same way, under your name at the foot of the sidebar.
+Everything lands in `engine/data/`, which is not committed.
+
+### Setting up a player without the page
+
+One player can be named in `.local/player.json` at the top of the repository instead:
 
 ```json
 {"username": "your_chess_com_username", "name": "what the coach calls you"}
@@ -50,22 +67,17 @@ Then say who you are, in `.local/player.json` at the top of the repository:
 The file can also say when coaching began, what you agreed to work on and your time zone: see [engine/README.md](engine/README.md#what-coaching-goes-by).
 The environment variables `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME` do the same and win over the file.
 
-Then fetch and analyse your last week of games, and import the puzzle library:
+Then fetch and analyse the last week of games:
 
 ```
-cd ../engine
+cd engine
 uv run chess-coach refresh --days 7
-uv run chess-coach library
 ```
 
 Allow about three minutes a game on a small two-core computer.
 It analyses rapid games.
 If you play another speed, add `--time-class blitz` (or `bullet`, `daily` or `all`), and to look further back, `--days 30`.
 Games of every speed can be reviewed and give puzzles, but the rating and the progress numbers count rapid games only.
-The library is a 300 MB download and takes a few minutes more.
-Everything lands in `engine/data/`, which is not committed.
-
-The coach signs in with the Claude Code login on this computer, so Claude Code must be signed in.
 
 ## Use it in a browser
 
