@@ -4,12 +4,15 @@ import { useEffect, useEffectEvent } from 'react';
 import { actOf, type KeyAct } from './keymap';
 
 /** Everything but what only the page itself can do. */
-export type KeyActs = Readonly<Record<Exclude<KeyAct, 'press' | 'blur'>, () => void>>;
+export type KeyActs = Readonly<Record<Exclude<KeyAct, 'press' | 'pause' | 'blur'>, () => void>>;
 
-/** The button that goes on: "Next puzzle", "Go on", "Let me try". There is one at most beside the board. */
-const theInkButton = () => document.querySelector<HTMLButtonElement>('#board .btn.ink:not(:disabled, [aria-disabled="true"])');
+const usable = (button: string) => document.querySelector<HTMLButtonElement>(`#board ${button}:not(:disabled, [aria-disabled="true"])`);
+/** The button that goes on: "Next puzzle", "Back to the game", "Play again". There is one at most beside the board. */
+const theInkButton = () => usable('.btn.ink');
+/** The round one that plays and pauses, so that the key does what the button says. */
+const theRoundButton = () => usable('.ib.main');
 
-export function usePageKeys(acts: KeyActs, plays: () => boolean) {
+export function usePageKeys(acts: KeyActs) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
     const at = event.target instanceof Element ? event.target : document.body;
@@ -18,11 +21,11 @@ export function usePageKeys(acts: KeyActs, plays: () => boolean) {
       typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
       onButton: at.closest('button, a, input, summary, [role=slider], [role=gridcell]') !== null,
       onNothing: at === document.body || at === document.documentElement || at.matches('main, section'),
-      plays: plays(),
+      plays: theRoundButton() !== null,
     });
     if (act === null) return;
-    if (act === 'press') {
-      const button = theInkButton();
+    if (act === 'press' || act === 'pause') {
+      const button = act === 'press' ? theInkButton() : theRoundButton();
       if (!button) return;
       button.click();
     } else if (act === 'blur') (at as HTMLElement).blur();
