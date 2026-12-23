@@ -57,10 +57,12 @@ test('a sacrifice is asked about with the move that led to it', () => {
 });
 
 test('a game against Stockfish that is over can be asked about once', () => {
-  const over = resign({ ...gameFrom('b', {}), line: LINE });
+  const LONG = lineFrom(START_FEN, ['e2e4', 'c7c6', 'd2d4', 'd7d5', 'b1c3', 'd5e4', 'c3e4', 'g8f6', 'e4g5', 'h7h6'].map((uci) => ({ uci })), 'me');
+  const over = resign({ ...gameFrom('b', {}), line: LONG });
   expect(labels(over)).toEqual([null, 'Which of my moves cost the most?']);
+  expect(labels(resign({ ...gameFrom('b', {}), line: LINE }))).toBeNull();
   expect(labels(over, [{ kind: 'user', id: 'u', text: 'Which of my moves cost the most?', createdAt: '' }])).toBeNull();
-  expect(labels({ ...gameFrom('b', {}), line: LINE })).toBeNull();
+  expect(labels({ ...gameFrom('b', {}), line: LONG })).toBeNull();
 });
 
 test('an opening lesson leads from one line to the next', () => {

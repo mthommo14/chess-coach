@@ -180,7 +180,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
       return offers.length > 0 ? { prompt: null, options: offers.map(ofAiGame) } : null;
     }
     case 'play': {
-      if (isAgainst(board) && playEnding(board) !== null) return wasSaid(items, COSTLY) ? null : only(say(COSTLY));
+      if (isAgainst(board) && playEnding(board) !== null) return line.moves.length < WORTH_A_LOOK || wasSaid(items, COSTLY) ? null : only(say(COSTLY));
       if (items.length > 0 || line.moves.length > 0) return null;
       const questions = questionsAbout(fen, side);
       return questions.length === 0 ? null : { prompt: null, options: questions.map((words) => say(words)) };
@@ -202,6 +202,8 @@ function aboutLesson({ drill, branch }: LessonSubject, lesson: Lesson): Offers |
 }
 
 const COSTLY = 'Which of my moves cost the most?';
+/** Moves of both sides together. In a shorter game none cost the most, and the coach has no answer. */
+const WORTH_A_LOOK = 10;
 const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some((item) => item.kind === 'user' && item.text === words);
 
 /**
