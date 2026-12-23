@@ -190,9 +190,16 @@ def test_the_coach_reads_a_game_and_the_moves_around_the_question():
         tools.read_ai_game({"id": "nope"})
 
 
+def test_a_question_about_a_game_the_player_has_a_side_in_says_which(monkeypatch):
+    game = {"id": "aigame_1", "white": {"id": "claude-haiku-5-5"}, "black": {"id": aigame.YOU}}
+    monkeypatch.setattr(aigame, "find", lambda game_id: game)
+    said = board._game_line({"game_id": "aigame_1", "ply": 4})
+    assert "the player has Black in a game against Haiku 5.5" in said and "no side" not in said
+
+
 def test_a_question_about_an_ai_game_names_it_and_its_positions():
     said = board._game_line({"game_id": SAVED, "ply": 67})
-    assert "Opus 5.5 with White" in said and "ply 67" in said
+    assert "Opus 5.5 with White" in said and "ply 67" in said and "no side in it" in said
     position, side = board.game_position(SAVED, 1)
     assert position.fen() == chess.STARTING_FEN and side == "white"
     with pytest.raises(board.Refused):

@@ -186,7 +186,7 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
-.speaker > span:last-child {
+.speaker > span + span {
   margin-left: auto;
 }
 .talk .made {

@@ -96,8 +96,10 @@ export function AiGames() {
     ...words,
     onClick: () => openAiGame(game.id, aiTitle(game)),
   });
-  const waiting = games.filter((game) => isOpen(game) && game !== lead);
-  const over = games.filter((game) => !isOpen(game));
+  const others = games.filter((game) => game !== lead);
+  const isOver = ({ status }: AiGameRow) => status === 'reviewing' || !isOpen({ status });
+  const waiting = others.filter((game) => !isOver(game));
+  const over = others.filter(isOver);
 
   const rest = (
     <>

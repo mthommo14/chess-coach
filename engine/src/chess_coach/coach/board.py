@@ -306,6 +306,14 @@ def _game_line(at: dict | None) -> str | None:
     if not at:
         return None
     if played := aigame.find(at["game_id"]):
+        own = next((color for color in ("white", "black") if played[color]["id"] == aigame.YOU), None)
+        if own:
+            other = "black" if own == "white" else "white"
+            return (
+                f"Mode: the player has {own.capitalize()} in a game against {aigame.name(played[other]['id'])}, and "
+                f"asks at ply {at['ply']}. read_ai_game with id {played['id']} and that ply says what the other side "
+                "said about its moves."
+            )
         return (
             f"Mode: the player is watching a game between two AIs, {aigame.name(played['white']['id'])} with White and "
             f"{aigame.name(played['black']['id'])} with Black, and asks at ply {at['ply']}. The player has no side in "

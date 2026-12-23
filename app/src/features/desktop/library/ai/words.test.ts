@@ -48,7 +48,8 @@ describe('the lead', () => {
 });
 
 test('the rows', () => {
-  expect(finishedRow(game({ result: '1-0', ended_by: 'checkmate', turning_move: '28.Nxc4' }))).toEqual({ title: 'Opus 5.6 beat Opus 5.5', detail: 'Checkmate. It turned on 28.Nxc4.', end: '34 moves' });
+  expect(finishedRow(game({ status: 'reviewing', result: '1-0', ended_by: 'checkmate' })).detail).toBe('Checkmate. Stockfish is looking at it.');
+  expect(finishedRow(game({ status: 'done', result: '1-0', ended_by: 'checkmate', turning_move: '28.Nxc4' }))).toEqual({ title: 'Opus 5.6 beat Opus 5.5', detail: 'Checkmate. It turned on 28.Nxc4.', end: '34 moves' });
   expect(finishedRow(game({ result: '*', ended_by: 'stopped', plies: 1 }))).toEqual({ title: 'Opus 5.6 against Opus 5.5', detail: 'Stopped.', end: '1 move' });
   expect(openRow(game({ status: 'paused' }))).toEqual({ title: 'Opus 5.6 against Opus 5.5', detail: 'At move 34', end: 'Paused' });
   expect(openRow(game({ status: 'your_move', plies: 0, white: YOU }))).toMatchObject({ detail: 'Not begun', end: 'Your move' });

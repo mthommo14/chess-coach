@@ -12,7 +12,7 @@ import { fenAt, moveName } from '../store/line';
 import { colorName, turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
 import { missOf } from '../store/subjects';
-import { endOf, noteOn } from './aiTalk';
+import { endOf, isSilent, noteOn, SILENT } from './aiTalk';
 import type { Told } from './messages';
 
 /** What the server knows about the board, as far as it is here. */
@@ -94,19 +94,22 @@ function aboutLesson(lesson: Lesson | null): readonly Told[] {
 function aboutAiGame(board: Board, game: AiGame | null): readonly Told[] {
   if (!game) return [];
   const { start, moves } = board.line;
-  return game.moves.flatMap((move, index): Told[] => {
+  const silent = isSilent(game);
+  const rows = game.moves.flatMap((move, index): Told[] => {
     const after = moves[index];
-    if (!after) return [];
+    if (!after || (silent && !noteOn(move, start))) return [];
     const before = index === 0 ? start : moves[index - 1]!.fen;
     const color = turnOf(before);
     return [{
       id: `move ${index + 1}`,
-      spot: { kind: 'ply', ply: index + 1, fen: after.fen, flip: false },
-      speaker: { color, name: game[color].name, seconds: move.seconds },
+      spot: { kind: 'ply', ply: index + 1, fen: after.fen, flip: board.subject.kind === 'ai' && board.subject.mine === 'black' },
+      // Stockfish answers in no time.
+      speaker: { color, name: game[color].name, seconds: move.seconds !== null && move.seconds >= 1 ? move.seconds : null },
       parts: [`${moveName(before, move.san)} ${move.said}`.trim()],
       note: noteOn(move, before),
     }];
   });
+  return silent ? [{ id: 'first', spot: null, parts: [SILENT] }, ...rows] : rows;
 }
 
 const HELLO = 'Where shall we start? Ask me anything, or move a piece.';

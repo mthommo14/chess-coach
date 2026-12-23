@@ -67,12 +67,12 @@ export function lastWords(game: Pick<AiGameRow, 'white' | 'black' | 'result' | '
   return `Last time ${outcome.replace(/^You\b/, 'you')}.${game.turning_move ? ` It turned on ${game.turning_move}.` : ''}`;
 }
 
-/** A game that is over, as a row. */
-export function finishedRow(game: Pick<AiGameRow, 'white' | 'black' | 'result' | 'ended_by' | 'turning_move' | 'plies'>): { readonly title: string; readonly detail: string; readonly end: string } {
+/** A game that is over, as a row. Stockfish may still be looking at it. */
+export function finishedRow(game: Pick<AiGameRow, 'status' | 'white' | 'black' | 'result' | 'ended_by' | 'turning_move' | 'plies'>): { readonly title: string; readonly detail: string; readonly end: string } {
   const how = endingWords(game);
   return {
     title: outcomeOf(game) ?? aiTitle(game),
-    detail: [how && `${how}.`, game.turning_move && `It turned on ${game.turning_move}.`].filter(Boolean).join(' '),
+    detail: [how && `${how}.`, game.status === 'reviewing' ? 'Stockfish is looking at it.' : game.turning_move && `It turned on ${game.turning_move}.`].filter(Boolean).join(' '),
     end: plural(moveCount(game.plies), 'move'),
   };
 }
@@ -81,7 +81,7 @@ export function finishedRow(game: Pick<AiGameRow, 'white' | 'black' | 'result' |
 export const openRow = (game: Pick<AiGameRow, 'white' | 'black' | 'status' | 'plies'>): { readonly title: string; readonly detail: string; readonly end: string } => ({
   title: aiTitle(game),
   detail: game.plies === 0 ? 'Not begun' : `At move ${moveCount(game.plies)}`,
-  end: { playing: 'Live', your_move: 'Your move', paused: 'Paused', reviewing: 'Being looked at', done: '' }[game.status],
+  end: { playing: 'Live', your_move: 'Your move', paused: 'Paused', reviewing: '', done: '' }[game.status],
 });
 
 // ---------- starting one ----------
