@@ -44,10 +44,15 @@
   }
 }
 
-/* The keyboard is open: only the board, the last words and the text box are left, in the room over it. */
-.app[data-typing] :is(.phonebar, .above, .line, .drive),
+/* The keyboard is open: only the board, the last words and the text box are left, in the room over it. Whoever types does
+   not press an answer. */
+.app[data-typing] :is(.phonebar, .above, .line, .drive, .answers),
 .app[data-typing] > .sheet::before {
   display: none;
+}
+/* Four lines, so that a long message leaves the board where it is. */
+.app[data-typing] .type textarea {
+  max-height: 88px;
 }
 
 /* While the coach waits for an answer, its words matter more than the line of moves, and on a low phone more than the

@@ -46,10 +46,13 @@ export function Composer() {
     // A move for the game on the board stays there: what was typed can be put right, and the coach is not asked.
     const refused = uci === null && !offer && library === null ? whyNotTyped(board, draft) : null;
     if (refused) return showToast(refused);
-    if (uci === null && !offer) return void ask(draft);
-    write('');
-    if (offer) press(offer);
-    else playOnBoard(uci!);
+    if (uci === null && !offer) ask(draft);
+    else {
+      write('');
+      if (offer) press(offer);
+      else playOnBoard(uci!);
+    }
+    backToText();
   };
   const menu: MenuItem[] = [
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },

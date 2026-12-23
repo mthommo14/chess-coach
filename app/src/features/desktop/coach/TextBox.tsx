@@ -9,11 +9,12 @@ const MOST_HEIGHT = 144;
 export const focusComposer = () => document.querySelector<HTMLTextAreaElement>('.type textarea')?.focus();
 
 /**
- * What was pressed goes away, and the keyboard goes on where the talk does. A finger that pressed it wants to see what comes
- * of it, and not the keyboard over it.
+ * Something was said, and the keyboard goes on where the talk does. On a phone it goes away: whoever said it with a finger
+ * wants to see what comes of it, and not the keyboard over it.
  */
 export function backToText() {
   if (window.matchMedia('(hover: hover)').matches) focusComposer();
+  else (document.activeElement as HTMLElement | null)?.blur();
 }
 
 export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onStop, onPaste, children }: {
@@ -80,7 +81,7 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
               send();
             }}
           />
-          {/* The focus stays in the text, and on a phone the keyboard stays up. */}
+          {/* The focus stays in the text, so on a phone the keyboard stays up for what cannot be sent. */}
           {state === 'ready' ? (
             <button key="send" type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
               <Icon name="arrow-up" size={18} />
