@@ -511,7 +511,10 @@ def _why(one: Step, steps: list[Step], record: Record) -> str:
         return one.back or "You knew this, and the last two went wrong."
     newest = record.analysed[:RECENT]
     if hits := _games_with(one, newest):
-        had = f"{hits} of your last {len(newest)} analysed games had {one.data['shows']['said']}."
+        said = one.data["shows"]["said"]
+        had = f"{hits} of your last {len(newest)} analysed games had {said}."
+        if len(newest) == 1:
+            had = f"Your one analysed game so far had {said}."
         return had if len(newest) >= MIN_GAMES else f"{had} That is a first hint and not a pattern yet."
     if "own" in one.data:
         return f"There are {record.own_puzzles} puzzles made from your own games."
@@ -526,11 +529,12 @@ def _why(one: Step, steps: list[Step], record: Record) -> str:
 
 
 def _board(one: Step) -> dict | None:
-    """A position that stands for the step: the player's own newest mistake, or one the step shows."""
+    """A position that stands for the step: the one before the player's own newest mistake, for them to do better, or one
+    the step shows."""
     data = one.data
     if one.hits:
         m = one.hits[0]
-        return pictures.after(m["fen_before"], [m["uci"]], m["my_color"])
+        return pictures.picture(m["fen_before"], m["my_color"])
     for shown in (*data.get("boards", ()), *data.get("play", ())):
         if shown["fen"] != chess.STARTING_FEN:
             return pictures.picture(shown["fen"], shown.get("color", "white"))

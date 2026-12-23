@@ -342,6 +342,8 @@ def test_a_club_player_who_loses_pieces_to_forks_gets_forks_first(life, data_dir
     found = life("club").path()
     assert found["now"] == "forks" and ids(found)[:2] == ["forks", "a-plan"]
     assert found["steps"][0]["why"] == "30 of your last 30 analysed games had a fork you missed or allowed."
+    shown = found["steps"][0]["board"]  # the position before the mistake: it is the player who has a move to find
+    assert (chess.Board(shown["fen"]).turn == chess.WHITE) == (shown["orientation"] == "white")
 
 
 def test_a_few_games_are_a_hint_and_change_no_order(life, data_dir):

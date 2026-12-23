@@ -67,7 +67,8 @@ function usePointed(onPoint: ((index: number) => void) | undefined) {
   };
   if (!onPoint) return {};
   return {
-    onPointerOver: (event: PointerEvent<HTMLElement>) => {
+    // Only a pointer that moves points: a row can also come up under one that lies still, where something was pressed.
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
       // A finger that scrolls the list points at nothing.
       if (event.pointerType !== 'touch') at(event.target);
     },
