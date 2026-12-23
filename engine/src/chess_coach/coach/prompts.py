@@ -22,8 +22,10 @@ SUITS = {  # how to speak to somebody on each step of `level.STEPS`
     "beginner": "a beginner. Name the piece with its square, explain any word beyond fork and castling, and look one "
                 "move ahead",
     "club": "a club player. Ordinary chess words and lines of two or three moves are fine",
-    "strong": "a strong player. Give the line with its reason, and leave out what a club player knows",
-    "master": "of master strength. Give the critical line and what it is worth, and nothing basic",
+    "strong": 'a strong player. Give the line with its reason, leave out what a club player knows, and put the score '
+              'before its word: "+0.3, about level"',
+    "master": 'of master strength. Give the critical line and its score, then the word for it ("+0.3, about level"), and '
+              "nothing basic",
 }  # fmt: skip
 KNOWN_FROM = {"said": "The player says they are", "rating": "By their rating the player is",
               "unknown": "Nobody has said how well they play, so take them for"}  # fmt: skip

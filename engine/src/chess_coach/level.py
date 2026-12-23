@@ -27,6 +27,7 @@ STEPS: dict[str, Step] = {
     "master": Step(2200, 4000, 2350),
 }
 UNKNOWN = "beginner"  # nothing said and no rating: too easy puts fewer people off than too hard
+BY_NUMBER = ("strong", "master")  # they think in pawns, so for them the score comes first and the word follows from it
 # Lichess ratings run higher. Players of both report from about 100 points to over 300, so this is a rough middle.
 LICHESS_ABOVE = 250
 
@@ -61,6 +62,10 @@ def current() -> Level:
     step = STEPS[name]
     works_with = step.typical if rating is None else min(max(rating, step.lowest), step.highest)
     return Level(name, "said" if said else "rating" if by_rating else "unknown", works_with, by_rating)
+
+
+def reads_scores() -> bool:
+    return current().name in BY_NUMBER
 
 
 def say(name: str | None) -> None:

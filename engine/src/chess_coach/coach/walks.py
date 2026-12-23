@@ -498,7 +498,7 @@ def _prompt(here: _Here) -> str:
 
 
 def _closes(here: _Here) -> list[str]:
-    part, voice = here.part, facts.Voice(here.me)
+    part, voice = here.part, facts.Voice(here.me, by_number=level.reads_scores())
     if part["id"] == "moves" and here.plan["opening"]:
         return [f"That is {_the(here.plan['title'])}.", _verdict(here.plan["win"], voice)]
     if part["id"] == "next":

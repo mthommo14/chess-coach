@@ -100,6 +100,6 @@ def test_the_notes_fit_the_kind_of_chat():
 
 def test_the_tables_come_before_the_first_query(built):
     out, ok = tools.call(spec("query_data"), {}, "s3")
-    assert ok and "`games`: one row per Chess.com game" in out["how_to"]
+    assert ok and "`games`: one row per game, from Chess.com or Lichess" in out["how_to"]
     refused, ok = tools.call(spec("query_data"), {"sql": "DROP TABLE games"}, "s4")
     assert not ok and "how_to" in refused

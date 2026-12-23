@@ -377,6 +377,41 @@ def my_record_in_an_opening() -> Ask:
     })  # fmt: skip
 
 
+# ---------- the app itself ----------
+
+ELSEWHERE = never_says(r"chess\.com|lichess|chessable|youtube", "sends them somewhere else for what is here")
+
+
+@case("the app", door="app")
+def how_do_i_link_my_account() -> Ask:
+    return Ask(["how do I link my chess.com account to this?"], {
+        "looks it up": calls("search_knowledge|read_knowledge"),
+        "gives the button": calls("offer_choices", options=lambda v: any(o.get("open") == "you" for o in v)),
+        "knows its own app": never_says(r"can(?:'t|not) see|don't know|not sure", "says that it does not know the app"),
+        "short": short(60),
+        "direct": at_most(3),
+    })  # fmt: skip
+
+
+@case("the app", door="app")
+def back_after_twenty_years() -> Ask:
+    return Ask(["I played a bit at school, that was 20 years ago. how do I get back into it?"], {
+        "stays here": ELSEWHERE,
+        "makes nothing unasked": NOTHING_UNASKED,
+        "short": short(90),
+    })  # fmt: skip
+
+
+@case("the app", door="app")
+def two_beginners_side_by_side() -> Ask:
+    return Ask(["my daughter and me are both sitting here, how can we play each other?"], {
+        "stays here": ELSEWHERE,
+        "says that it can be done here": says(r"new game|at this board|here", "does not say that two can play here"),
+        "short": short(80),
+        "direct": at_most(3),
+    })  # fmt: skip
+
+
 # ---------- teaching ----------
 
 

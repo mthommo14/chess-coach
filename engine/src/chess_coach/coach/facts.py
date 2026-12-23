@@ -12,16 +12,17 @@ import chess
 import chess.pgn
 
 from chess_coach import analyse, commentary, exchange, words
-from chess_coach.stockfish import MATE_CP
+from chess_coach.stockfish import MATE_CP, win_pct
 
 MATE_FROM = MATE_CP - 1000
 
 
 class Voice:
-    """How each side is called when speaking to the player."""
+    """How each side is called when speaking to the player, and whether a score in pawns means something to them."""
 
-    def __init__(self, player: chess.Color | None):
+    def __init__(self, player: chess.Color | None, *, by_number: bool = False):
         self.player = player
+        self.by_number = by_number
 
     def who(self, color: chess.Color) -> str:
         if self.player is None:
@@ -150,15 +151,40 @@ def change(start: chess.Board, end: chess.Board, voice: Voice) -> str:
             f"at the end, {_counted(after, voice)}.")  # fmt: skip
 
 
+LEVEL = "it is about level"
+# From which win chance on a side is a little better, clearly better and winning. For somebody who reads scores these
+# begin at 0.3, 0.7 and 1.5 pawns: a master told that +1.2 is "a little better" said that it is nearly lost.
+BANDS = (55.0, 70.0, 85.0)
+BANDS_BY_NUMBER = (win_pct(30), win_pct(70), win_pct(150))
+
+
 def standing(win: float, voice: Voice, color: chess.Color) -> str:
     """How good a win chance is for `color`, in words: 72 is "clearly better"."""
+    little, clearly, winning = BANDS_BY_NUMBER if voice.by_number else BANDS
     ahead = max(win, 100 - win)
-    if ahead < 55:
-        return "it is about level"
+    if ahead < little:
+        return LEVEL
     side = color if win >= 50 else not color
-    much = "a little better" if ahead < 70 else "clearly better" if ahead <= 85 else "winning"
+    much = "a little better" if ahead < clearly else "clearly better" if ahead <= winning else "winning"
     verb = "is" if voice.player is None else "are"
     return f"{voice.who(side)} {verb} {much}"
+
+
+def score(cp: int, voice: Voice) -> str:
+    """White's score for somebody who reads them, such as "+0.6" or "mate in 3", and "" for everybody else."""
+    if not voice.by_number:
+        return ""
+    if abs(cp) >= MATE_FROM:
+        return f"mate in {MATE_CP - abs(cp)}"
+    tenths = round(cp / 10)
+    return f"{tenths / 10:+.1f}" if tenths else "0.0"
+
+
+def scored(number: str, stands: str) -> str:
+    """The number first and the word after it: "it is +1.2, and you are clearly better"."""
+    if not number:
+        return stands
+    return f"it is {number}, {stands.removeprefix('it is ')}" if stands == LEVEL else f"it is {number}, and {stands}"
 
 
 # ---------- why ----------
@@ -395,6 +421,7 @@ class Told:
     better_wins: str | None = None  # what it soon wins, when the review has no word for it
     again: bool = False  # the piece that moved is attacked, and moves again in the line
     mate: bool = False  # Stockfish sees a mate, and the line is on the way to it
+    scores: tuple[str, str] = ("", "")  # before the move and after it, as `score` gives them
 
 
 _DOES = re.compile(r"\b(?:takes|attacks|threatens) .*?(?=, check|$)")
@@ -472,10 +499,11 @@ def reason(t: Told, voice: Voice) -> str:
 
 def answer(t: Told, voice: Voice) -> str:
     """Why a move is good or bad, whole and right as it stands."""
-    if t.after == t.before:
-        stands = t.after.replace(" are ", " are still ", 1).replace(" is ", " is still ", 1)
+    before, after = scored(t.scores[0], t.before), scored(t.scores[1], t.after)
+    if after == before:
+        stands = after.replace(" are ", " are still ", 1).replace(" is ", " is still ", 1)
     else:
-        stands = f"{t.before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)} before it; now {t.after}"
+        stands = f"{before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)} before it; now {after}"
     out = [reason(t, voice), f"{capital(stands)}{_at_the_end(t, voice)}."]
     if t.better and not t.fine:
         out.append(better(t))
@@ -498,7 +526,7 @@ def _at_the_end(t: Told, voice: Voice) -> str:
 
 def now(t: Told, voice: Voice) -> str:
     """How the game stands after the move: `You are winning, and at the end of the line you are 4 points ahead.`"""
-    return f"{capital(t.after)}{_at_the_end(t, voice)}."
+    return f"{capital(scored(t.scores[1], t.after))}{_at_the_end(t, voice)}."
 
 
 _LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) win\b")
@@ -507,7 +535,7 @@ _LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) win\b")
 def who_is_better(t: Told, voice: Voice) -> str:
     """The answer to "so who is better, and why?": Stockfish's word for it, and what it comes from. A coach left to
     explain it makes a reason up."""
-    stands = capital(t.after)
+    stands = capital(scored(t.scores[1], t.after))
     why = says_something(t.why)
     if t.mate:
         return f"{stands}: there is a mate coming."
@@ -522,7 +550,7 @@ def who_is_better(t: Told, voice: Voice) -> str:
         if " attacks " in does or " threatens " in does or does.startswith("attacks"):
             return f"{stands}: {replied} comes, and {does}."
     lead = t.lead[1]
-    level = t.after == "it is about level"
+    level = t.after == LEVEL
     if lead == 0:
         said = "and the points are level" if level else "though the points are level"
     else:

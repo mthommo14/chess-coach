@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import chess
 import chess.engine
 
-from chess_coach import aigame, db, queries, review, state
+from chess_coach import aigame, db, level, queries, review, state
 from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine, facts
 from chess_coach.puzzles import (
@@ -590,7 +590,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     path = parsed.path()
     remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
     you = parsed.orientation == "white"  # the app keeps the board on the player's side
-    voice = facts.Voice(you)
+    voice = facts.Voice(you, by_number=level.reads_scores())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
     looking = (parsed.wrong[-1][0] if parsed.wrong else parsed.screen) if asks_for_a_move(parsed) else None
     sit(session_id, you, looking)

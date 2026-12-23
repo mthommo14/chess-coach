@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import config, pasted
+from chess_coach import config, level, pasted
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts
 from chess_coach.words import numbered
@@ -103,7 +103,7 @@ def describe(message: str, session_id: str | None, *, check: bool) -> str:
 def _position(b: chess.Board, check: bool) -> str:
     from chess_coach.coach import explain
 
-    voice = facts.Voice(None)
+    voice = facts.Voice(None, by_number=level.reads_scores())
     better = explain.standing(b, voice) if check else None
     return f"{b.fen()}, {voice.turn(b)}. {facts.count(b, voice)}." + (f" Stockfish: {better}." if better else "")
 

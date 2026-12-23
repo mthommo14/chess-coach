@@ -6,6 +6,7 @@ import chess
 import pytest
 
 from chess_coach.coach import facts
+from chess_coach.stockfish import win_pct
 
 YOU_WHITE, YOU_BLACK, NOBODY = facts.Voice(chess.WHITE), facts.Voice(chess.BLACK), facts.Voice(None)
 
@@ -71,6 +72,27 @@ def test_what_came_off_and_what_it_did_to_the_count():
 )  # fmt: skip
 def test_a_win_chance_in_words(win, said):
     assert facts.standing(win, YOU_WHITE, chess.WHITE) == said
+
+
+def test_a_strong_player_gets_the_number_first_and_the_word_that_follows_from_it():
+    """+1.2 was called "a little better" to a grandmaster, who said that it is nearly lost."""
+    reads = facts.Voice(chess.WHITE, by_number=True)
+
+    def said(cp: int, voice: facts.Voice) -> str:
+        return facts.scored(facts.score(cp, voice), facts.standing(win_pct(cp), voice, chess.WHITE))
+
+    assert said(120, YOU_WHITE) == "you are a little better"
+    assert [said(cp, reads) for cp in (15, -4, 55, 120, -160, 9997)] == [
+        "it is +0.2, about level", "it is 0.0, about level", "it is +0.6, and you are a little better",
+        "it is +1.2, and you are clearly better", "it is -1.6, and they are winning",
+        "it is mate in 3, and you are winning"]  # fmt: skip
+    scores = told(scores=("+1.2", "-0.1"))
+    assert "It was +1.2, and you were clearly better before it; now it is -0.1, about level." in facts.answer(
+        scores, reads
+    )
+    assert facts.now(scores, reads) == "It is -0.1, about level."
+    same = told(scores=("+1.2", "+1.2"), after="you are clearly better")
+    assert "It is still +1.2, and you are still clearly better." in facts.answer(same, reads)
 
 
 def told(**changes) -> facts.Told:

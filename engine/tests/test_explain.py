@@ -1,9 +1,11 @@
 """Why a move is good or bad, with the real Stockfish, as the coach asks for it."""
 
+import re
+
 import chess
 import pytest
 
-from chess_coach import db, state
+from chess_coach import db, level, state
 from chess_coach.coach import board, engine, explain, facts, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
@@ -203,3 +205,18 @@ def test_what_a_quiet_move_wins_soon():
     line = ["a1c2", "g8f7", "c2d4", "f7f6", "d4b5"]
     assert explain._soon_wins(start, line) == "it gets to 3.Nxb5, which wins a pawn"
     assert explain._soon_wins(start, line[:4]) is None
+
+
+def test_a_strong_player_reads_the_score_before_the_word_for_it(built):
+    level.say("master")
+    seat(chess.WHITE)
+    out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1")
+    score = r"-\d\.\d"
+    assert re.fullmatch(
+        rf"Blunder\. 3\.Qxe5\+ takes it from [+-]?\d\.\d to {score}: they are winning\.", out["verdict"]
+    )
+    assert re.match(rf"It is {score}, and they are winning", out["who_is_better"])
+    assert re.search(rf" now it is {score}, and they are winning", out["answer"])
+    spec = next(s for s in tools.specs("app") if s.name == "analyse_position")
+    lines = tools.call(spec, {"fen": HANGS}, "s1", board=True)[0]["lines"]
+    assert all(line["stands"] == "it is about level" or " is " in line["stands"] for line in lines)

@@ -44,7 +44,7 @@ from chess_coach import (
     training,
     validate,
 )
-from chess_coach.coach import board, doing, engine, explain, plan, setups, walks
+from chess_coach.coach import board, doing, engine, explain, facts, plan, setups, walks
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import numbered
@@ -374,7 +374,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     lines = max(1, min(int(args.get("lines", 3)), 5))
     depth = max(10, min(int(args.get("depth", 18)), 22))
     infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
-    out = []
+    out, voice = [], facts.Voice(None, by_number=level.reads_scores())
     for info in infos:
         cp = info["score"].white().score(mate_score=MATE_CP)
         pv = info.get("pv", [])[:8]
@@ -387,6 +387,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
             {
                 "line": pos.variation_san(pv),
                 "eval": board.score_text(cp),
+                "stands": facts.standing(win_pct(cp), voice, chess.WHITE),
                 "white_win_chance": round(win_pct(cp), 1),
             }
         )
@@ -1385,8 +1386,8 @@ SPECS: list[Spec] = [
             "properties": {
                 "game": {
                     "type": "string",
-                    "description": "a Chess.com game address, a game id, "
-                    "or the opponent's name for the newest game against them",
+                    "description": "the address of a game on Chess.com or Lichess, a game id, or the opponent's name "
+                    "for the newest game against them",
                 },
                 "time_class": {
                     "type": "string",
@@ -1438,8 +1439,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "analyse_game",
-        "Analyse one of the player's own games by Chess.com address or id. Starts a background job; job_status gives a "
-        "first look within about a minute and the full analysis later.",
+        "Analyse one of the player's own games by its address on Chess.com or Lichess, or its id. Starts a background "
+        "job; job_status gives a first look within about a minute and the full analysis later.",
         {"type": "object", "properties": {"game": {"type": "string"}}, "required": ["game"]},
         annotations=FETCHES,
         run=lambda args, _: analyse_game(args),
