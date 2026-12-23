@@ -14,13 +14,14 @@ import { Controls, Stage } from '../board/Stage';
 import { Coach } from '../coach/Coach';
 import { focusComposer } from '../coach/TextBox';
 import { addBoard, closeBoard, deleteThread, flip, goBack, leaveLibrary, newThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, stepBy, stepThread, toEnd, toStart, visit } from '../drive/actions';
-import { useAiGames, usePlayer, useRows } from '../drive/data';
+import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
 import { Drivers } from '../drive/Drivers';
 import { layoutOf, type Layout } from '../geometry';
 import { usePage } from '../page';
 import { shownFen } from '../store/line';
 import type { LibraryView } from '../store/model';
 import { boardNames, titleOf } from '../store/names';
+import { wayBack } from '../store/status';
 import { activeThread, boardOf, isLooking, placeOf, tintOf } from '../store/threads';
 import { useWorkspace } from '../store/workspace';
 import { Tip } from '../Tip';
@@ -64,6 +65,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
   const rows = useRows();
   const { data: player } = usePlayer();
   const { data: aiGames } = useAiGames();
+  const { data: training } = useTraining();
   const [over, setOver] = useState<'search' | 'threads' | 'paste' | null>(null);
   /** The thread whose moves stand in place of its talk. Any other shows its talk. */
   const [movesOf, setMovesOf] = useState<string | null>(null);
@@ -74,7 +76,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
   const board = boardOf(place);
   const names = boardNames(place.boards);
   const boards = place.boards.map((one, index) => ({ id: one.id, name: names[index]!, fen: shownFen(one), flip: one.orientation === 'black' }));
-  const places = sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: null, live: Boolean(aiGames?.running) });
+  const places = sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
   const title = library ? places.find((one) => one.view === library)!.label : titleOf(thread);
   const moves = library ? null : { on: movesOf === thread.id, onToggle: () => setMovesOf((now) => (now === thread.id ? null : thread.id)) };
   const phone = layout.kind === 'phone' || layout.kind === 'side';
@@ -93,7 +95,8 @@ function Rooms({ layout }: { readonly layout: Layout }) {
     end: toEnd,
     type: focusComposer,
     turn: flip,
-    leave: library ? leaveLibrary : goBack,
+    // Out of what was entered last: what lies over the board, then the page.
+    leave: library && wayBack(board) === null ? leaveLibrary : goBack,
   };
   usePageKeys(acts);
   useEffect(() => {

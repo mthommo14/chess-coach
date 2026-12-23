@@ -53,6 +53,9 @@ export const useBrilliant = () => useResource('brilliant', () => api.brilliant()
 export const useEncyclopedia = () => useResource('encyclopedia', () => api.encyclopedia());
 export const useProgress = () => useResource('progress', () => api.progress());
 
+/** What a set can be made of, and how many puzzles are due to come back. A puzzle that was solved asks for it again, like the sets. */
+export const useTraining = () => useResource('sets:training', () => api.trainingOptions());
+
 /** Who the page is about, with their level. */
 export const usePlayer = () => useResource<PlayerDetails>('player', () => api.player());
 

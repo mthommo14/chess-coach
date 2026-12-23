@@ -678,6 +678,12 @@ export interface TrainingPattern {
   readonly meaning: string;
 }
 
+export interface TrainingOptions {
+  readonly patterns: readonly TrainingPattern[];
+  /** The puzzles that went wrong and come back: how many are due now, and when the next one is. */
+  readonly again: { readonly due: number; readonly next_at: IsoTimestamp | null };
+}
+
 export interface ProgressMistake extends TrainingPattern {
   readonly count: number;
   readonly games: number;

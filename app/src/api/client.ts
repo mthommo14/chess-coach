@@ -43,6 +43,7 @@ import type {
   PuzzleSetSummary,
   StockfishStep,
   Strength,
+  TrainingOptions,
   TrainingPattern,
   TrainingSetRequest,
   TriedMove,
@@ -233,6 +234,7 @@ export const api = {
   /** The ten steps of Stockfish as an opponent, the same for every player. */
   steps: async (signal?: AbortSignal) => (await requestJson<{ steps: StockfishStep[] }>('/steps', { signal })).steps,
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
+  trainingOptions: (signal?: AbortSignal) => requestJson<TrainingOptions>('/training-options', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,
   tryMove: (game: string, ply: number, move: string) =>
