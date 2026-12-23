@@ -1373,8 +1373,8 @@ When a puzzle has ended it posts the attempt first, because the word at the end 
 {
   "say": {
     "reason": "second_miss",
-    "text": "Bh6 lets them take your knight on d4. Before you move, look at everything they can take.",
-    "choices": { "prompt": null, "options": [{ "label": "Give me a clue", "message": "Give me a clue.", "do": null }] }
+    "text": "Look at everything you can take. One of those captures works.",
+    "choices": { "prompt": null, "options": [{ "label": "Give me another clue", "message": "Give me another clue.", "do": null }] }
   },
   "again_s": null
 }
@@ -1385,7 +1385,8 @@ When a puzzle has ended it posts the attempt first, because the word at the end 
 - `say` is `null` most of the time.
   The app adds `text` to the conversation as the coach's words, without a sound and without taking the board.
 - `choices` work like those of the coach's own words: pressing one sends its `message`, and "Give me a clue", "Show me the answer", "Let me keep looking", "Three more like it" and "More like the ones I missed" are answered at once.
-- `reason` is `second_miss`, `stuck`, `hard` (solved, but with trouble), `missed` (the solution was shown) or `set_done`.
+- What a wrong try runs into (`POST /api/wrong-move`), why the answer works and how many were right are for the app to say, so they are not in `text`.
+- `reason` is `second_miss`, `stuck`, `hard` (solved, but with trouble), `missed` (the solution was shown) or `set_done` (more than half of the missed ones share an idea).
   Somebody counts as stuck after twice the time they usually take for a puzzle, and before eight solved puzzles after a guess by their level.
 - There is at most one remark while a puzzle is being solved and one after it, and after two puzzles in a row with a remark after them the next one passes in silence.
   Nothing gives the answer away: that is for the player to ask.

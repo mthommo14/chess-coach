@@ -2,9 +2,8 @@
 
 import pytest
 
-from chess_coach import state, verdict
+from chess_coach import state
 from chess_coach.coach import board, tools, watch
-from chess_coach.stockfish import EngineFailedError
 from tests import world
 from tests.test_board import board_json, state_puzzles
 
@@ -40,21 +39,18 @@ def test_a_first_wrong_try_passes_in_silence(solving):
     assert out["say"] is None and out["again_s"] == watch.PATIENCE["club"] - 5
 
 
-def test_after_a_second_wrong_try_it_says_what_the_move_runs_into_and_not_the_answer(solving):
-    out = remark(solving(wrong=2))
+def test_after_a_second_wrong_try_it_gives_a_clue_and_not_the_answer(solving):
+    sent = solving(wrong=2)
+    out = remark(sent)
     assert out["again_s"] is None and out["say"]["reason"] == "second_miss"
-    assert out["say"]["text"].startswith("4.Qf3 is not it.") and "Qxf7" not in out["say"]["text"]
+    assert out["say"]["text"] == board.clue(board.parse_state(sent)) and "Qxf7" not in out["say"]["text"]
     assert labels(out["say"]) == ["Give me another clue", "Show me the answer"]
     assert remark(solving(wrong=3), said=[(MISSED, "second_miss")]) == {"say": None, "again_s": None}
 
 
-def test_without_stockfish_it_still_gives_the_clue(solving, monkeypatch):
-    def down(*args):
-        raise EngineFailedError("asleep")
-
-    monkeypatch.setattr(verdict, "runs_into", down)
-    text = remark(solving(wrong=2))["say"]["text"]
-    assert text.startswith("4.Qf3 is not it.") and len(text) > len("4.Qf3 is not it. ")
+def test_without_a_clue_there_is_nothing_to_say(solving, monkeypatch):
+    monkeypatch.setattr(board, "clue", lambda parsed: None)
+    assert remark(solving(wrong=2)) == {"say": None, "again_s": None}
 
 
 def test_somebody_who_is_stuck_is_asked_once(solving):
@@ -83,7 +79,7 @@ def test_a_puzzle_solved_at_once_needs_no_word(solving):
 
 def test_a_hard_one_and_a_missed_one_get_the_idea(solving):
     hard = remark(solving(status="solved", wrong=2))["say"]
-    assert hard["reason"] == "hard" and hard["text"].startswith("You found it in the end.")
+    assert hard["reason"] == "hard" and hard["text"] == "You found it in the end."
     missed = remark(solving(status="failed", wrong=1))["say"]
     assert missed["reason"] == "missed" and labels(missed) == ["Why does it work?", "Three more like it"]
     assert missed["choices"]["options"][0]["message"] == "Why does it work?"
@@ -96,20 +92,19 @@ def test_after_two_remarks_in_a_row_the_next_puzzle_passes_in_silence(solving):
     assert remark(solving(SAFE, "failed"), said=said[1:])["say"]
 
 
-def test_the_end_of_a_set_says_how_it_went_and_what_the_missed_ones_shared(solving):
+def test_the_end_of_a_set_says_what_the_missed_ones_shared(solving):
     for puzzle_id, first in ((MISSED, False), (OTHER, False), (SAFE, True)):
         state.record_attempt(puzzle_id, "solved" if first else "failed", first, 0, 0, 9000, solving.set_id)
     out = remark(solving(None, "summary"))["say"]
-    assert out["reason"] == "set_done" and out["text"].startswith("1 of 3 on the first try.")
-    assert "mostly about mate in 1." in out["text"] and labels(out) == ["More like the ones I missed"]
+    assert out["reason"] == "set_done" and out["text"] == "The ones that got away were mostly about mate in 1."
+    assert labels(out) == ["More like the ones I missed"]
     assert remark(solving(None, "summary"), said=[(None, "set_done")])["say"] is None
 
 
-def test_a_set_without_a_mistake_ends_with_the_count(solving):
+def test_a_set_without_a_mistake_ends_in_silence(solving):
     for puzzle_id in (MISSED, OTHER, SAFE):
         state.record_attempt(puzzle_id, "solved", True, 0, 0, 9000, solving.set_id)
-    assert remark(solving(None, "summary"))["say"] == {
-        "reason": "set_done", "text": "3 of 3 on the first try.", "choices": None}  # fmt: skip
+    assert remark(solving(None, "summary"))["say"] is None
 
 
 def test_a_board_without_a_set_is_left_alone(solving):

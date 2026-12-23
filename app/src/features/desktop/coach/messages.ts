@@ -29,6 +29,8 @@ export interface Told extends Row {
   readonly speaker?: { readonly color: Color; readonly name: string; readonly seconds: number | null };
   /** A quiet line under the words. */
   readonly note?: string | null;
+  /** The wrong try it is about: the puzzle, and how many there were with it. What was said after that try stands after it. */
+  readonly tried?: { readonly puzzle: string; readonly count: number };
 }
 
 export type Entry =
@@ -102,10 +104,11 @@ function rowsOf(item: AssistantItem): readonly Row[] {
 export const answerOf = (item: AssistantItem, stopping = false): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, stopping) });
 
 /**
- * After which of the rows about the board a question stands: the move or the puzzle it was asked at. A puzzle's own row
- * is there only once it is over, so what was asked while it was being solved comes before it. Null when it does not say.
+ * After which of the rows about the board something stands that was asked, or said without being asked: the move or the
+ * puzzle it was about. A puzzle's own row is there only once it is over, so what was said while it was being solved comes
+ * before it. Null when it does not say.
  */
-function placeOf({ board }: UserItem, told: readonly Told[]): number | null {
+function placeOf({ board }: UserItem | AssistantItem, told: readonly Told[]): number | null {
   if (!board) return null;
   const { fen, game, puzzle } = board;
   const upTo = (ply: number) => Math.max(0, told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.ply <= ply));
@@ -117,7 +120,8 @@ function placeOf({ board }: UserItem, told: readonly Told[]): number | null {
 
 /**
  * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
- * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last.
+ * with its answer after the move it was about, so it reads the same after a reload. How it stands now comes last, and what
+ * a wrong try runs into comes before whatever was said after it.
  */
 export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[], stands: Told | null = null): readonly Entry[] {
   const after: Entry[][] = told.map(() => []);
@@ -125,13 +129,22 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   let place = told.length - 1;
   let fen: string | null = null;
   for (const item of items) {
-    if (item.kind === 'user') {
-      place = placeOf(item, told) ?? place;
-      fen = item.board?.fen ?? null;
-    }
+    if (item.kind !== 'notice') place = placeOf(item, told) ?? place;
+    if (item.kind === 'user') fen = item.board?.fen ?? null;
     (after[place] ?? rest).push({ kind: 'item', item, fen });
   }
-  return [...told.flatMap((row, index) => [{ kind: 'told', row } as const, ...after[index]!]), ...rest, ...(stands ? [{ kind: 'told', row: stands } as const] : [])];
+  const said = [...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
+  if (!stands) return said;
+  const { tried } = stands;
+  const since = tried ? said.findIndex((entry) => entry.kind === 'item' && isAfter(entry.item, tried)) : -1;
+  const at = since === -1 ? said.length : since;
+  return [...said.slice(0, at), { kind: 'told', row: stands }, ...said.slice(at)];
+}
+
+/** Whether it was said once that wrong try had been made. */
+function isAfter(item: TranscriptItem, { puzzle, count }: NonNullable<Told['tried']>): boolean {
+  const at = item.kind === 'notice' ? null : item.board?.puzzle;
+  return at?.puzzle_id === puzzle && at.wrong_moves.length >= count;
 }
 
 // ---------- the position a row is about ----------

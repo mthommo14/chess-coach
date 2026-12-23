@@ -77,6 +77,21 @@ test('how it stands comes after everything that was said', () => {
   expect(entriesOf([item([text('So.')])], [], stands).at(-1)).toEqual({ kind: 'told', row: stands });
 });
 
+test('what a wrong try runs into stands before what was said after it, and after what was said before', () => {
+  const stands: Told = { id: 'stands', spot: null, parts: ['1...Qe7 loses the queen.'], tried: { puzzle: 'p', count: 2 } };
+  const said = (id: string, wrong: number, puzzle = 'p') =>
+    ({ ...item([text('So.')]), id, board: { fen: 'x', puzzle: { puzzle_id: puzzle, index: 0, status: 'solving', wrong_moves: Array(wrong).fill({}) } } }) as unknown as AssistantItem;
+  const order = (...items: readonly AssistantItem[]) => entriesOf(items, [], stands).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  expect(order(said('another', 3, 'o'), said('stuck', 1), said('clue', 2), said('more', 2))).toEqual(['another', 'stuck', 'stands', 'clue', 'more']);
+  expect(order(said('stuck', 1))).toEqual(['stuck', 'stands']);
+});
+
+test('a remark nobody asked for stays with its puzzle when more of them are over', () => {
+  const at = (ply: number): Told => ({ id: `p${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] });
+  const remark = { ...item([text('So.')]), id: 'remark', board: { fen: 'x', puzzle: { puzzle_id: 'p', index: 1, status: 'failed', wrong_moves: [] } } } as unknown as AssistantItem;
+  expect(entriesOf([remark], [at(0), at(1), at(2)]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'p1', 'remark', 'p2']);
+});
+
 test('the tools that are left out are tools of the server', () => {
   const server = readFileSync(join(__dirname, '../../../../../engine/src/chess_coach/coach/tools.py'), 'utf8');
   const labels = server.slice(server.indexOf('LABELS = {'), server.indexOf('SEARCH_SECONDS'));

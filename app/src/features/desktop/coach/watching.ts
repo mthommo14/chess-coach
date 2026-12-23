@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 import { api } from '@/api/client';
-import type { WatchAnswer } from '@/api/types';
+import type { BoardState, WatchAnswer } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
@@ -30,11 +30,10 @@ export function watchedAt(board: Board): string | null {
 }
 
 /** Puts a remark into the talk, and notes that it was made: nothing is said twice. */
-function remark(thread: string, board: Board, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
-  const session = sessionOf(board)!;
-  const said = { set: session.set.id, puzzle: session.puzzle?.puzzle.id ?? null, reason, text };
+function remark(thread: string, set: string, about: BoardState, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
+  const said = { set, puzzle: about.puzzle?.puzzle_id ?? null, reason, text };
   const watch = workspace.thread(thread)?.watch;
-  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices), watch: { ...watch, said: [...watch.said, said] } });
+  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices), watch: { ...watch, said: [...watch.said, said] } }, about);
 }
 
 /** What the coach has said in this set so far. */
@@ -67,9 +66,10 @@ export function useWatching() {
       const [now, home] = [workspace.board(boardId), workspace.thread(id)];
       const session = now && sessionOf(now);
       if (over || !now || !home || !session) return;
-      const answer = await api.watch({ board: boardForCoach(now, home), seconds: Math.round((Date.now() - since) / 1000), said: saidIn(home, session.set.id) }).catch(() => null);
+      const about = boardForCoach(now, home);
+      const answer = await api.watch({ board: about, seconds: Math.round((Date.now() - since) / 1000), said: saidIn(home, session.set.id) }).catch(() => null);
       if (over || !answer) return;
-      if (answer.say) remark(id, now, answer.say);
+      if (answer.say) remark(id, session.set.id, about, answer.say);
       else if (answer.again_s !== null) again(answer.again_s);
     };
     void ask();

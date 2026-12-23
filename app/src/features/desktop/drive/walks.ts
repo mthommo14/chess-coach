@@ -1,7 +1,7 @@
 // Lessons on the board, step by step. The server has the steps and judges the moves; this asks it, puts what comes back
 // on the board and into the talk, and offers what can be pressed. It works without the coach.
 import { api, ApiError } from '@/api/client';
-import type { Walk, WalkGo, WalkReply, WalkRequest } from '@/api/types';
+import type { BoardState, Walk, WalkGo, WalkReply, WalkRequest } from '@/api/types';
 import type { AssistantItem, TranscriptItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
@@ -32,7 +32,8 @@ const words = (id: string, text: string): AssistantItem => ({ kind: 'assistant',
 export const tell = (thread: string, items: readonly TranscriptItem[], set: Partial<Thread> = {}) =>
   workspace.changeThread((now) => ({ ...now, ...set, chat: say(now, items) }), thread);
 
-export const tellWords = (thread: string, text: string, set: Partial<Thread> = {}) => tell(thread, text.trim() ? [words(localId('s'), text)] : [], set);
+export const tellWords = (thread: string, text: string, set: Partial<Thread> = {}, about: BoardState | null = null) =>
+  tell(thread, text.trim() ? [{ ...words(localId('s'), text), board: about }] : [], set);
 
 /** A step keeps the id of its event, so one that is shown again is not said twice. */
 function stepItem({ board, says }: Walk): AssistantItem {

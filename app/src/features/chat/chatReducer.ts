@@ -54,6 +54,8 @@ export interface AssistantItem {
   readonly parts: readonly AssistantPart[];
   readonly createdAt: string;
   readonly status: AssistantStatus;
+  /** Set on what the app itself said without being asked: the board it was about. */
+  readonly board?: BoardState | null;
   readonly local?: Local;
 }
 

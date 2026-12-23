@@ -1,18 +1,17 @@
 """When the coach speaks up by itself while the player solves (`POST /api/watch` in docs/api.md).
 
 A good coach is mostly silent. There is something to say after a second wrong try, when somebody is stuck, when a puzzle
-was hard or missed, and at the end of a set. Everything else passes. The words come from Stockfish and the puzzle, and
-none of them gives the answer away before it is asked for. No model is called.
+was hard or missed, and at the end of a set where the missed ones share something. Everything else passes. The app says
+by itself what a wrong try runs into, why the answer works and how many were right, so none of that is said here. The
+words come from the puzzle, and none of them gives the answer away before it is asked for. No model is called.
 """
 
-import contextlib
 from collections import Counter
 from statistics import median
 
-from chess_coach import level, state, training, verdict
+from chess_coach import level, state, training
 from chess_coach.coach import board as practice
-from chess_coach.stockfish import EngineFailedError
-from chess_coach.words import IDEAS, numbered
+from chess_coach.words import IDEAS
 
 # How long somebody looks before the coach asks whether they want help, in seconds. A guess at first, and once there
 # are enough solved puzzles to go by, twice what this player usually takes.
@@ -34,7 +33,7 @@ def remark(parsed: practice.BoardState, seconds: float, said: list[dict]) -> dic
     if parsed.mode != "puzzle" or not puzzle.get("set_id"):
         return _silence()
     if puzzle["puzzle_id"] is None:
-        return _silence() if any(s["reason"] == "set_done" for s in said) else _say(*_set_done(puzzle["set_id"]))
+        return _silence() if any(s["reason"] == "set_done" for s in said) else _set_done(puzzle["set_id"])
     here = {s["reason"] for s in said if s["puzzle_id"] == puzzle["puzzle_id"]}
     if puzzle["status"] == "solving":
         return _silence() if here & {"second_miss", "stuck"} else _while_solving(parsed, seconds)
@@ -59,11 +58,8 @@ def message(label: str) -> str:
 
 def _while_solving(parsed: practice.BoardState, seconds: float) -> dict:
     if len(parsed.wrong) >= TRIES:
-        at, move = parsed.wrong[-1]
-        says = f"{numbered(at.fen(), [move.uci()])} is not it."
-        with contextlib.suppress(EngineFailedError):  # the clue is worth having without it
-            says += f" {verdict.runs_into(at.fen(), move.uci())['comment']}"
-        return _say("second_miss", f"{says} {practice.clue(parsed) or ''}".strip(), ANOTHER, ANSWER)
+        clue = practice.clue(parsed)
+        return _say("second_miss", clue, ANOTHER, ANSWER) if clue else _silence()
     left = patience() - seconds
     if left > 0:
         return _silence(max(1, round(left)))
@@ -94,21 +90,16 @@ def _afterwards(parsed: practice.BoardState, at: dict) -> dict:
     if at["status"] == "failed":
         return _say("missed", f"{puzzle['explanation']} Look at it once more before you go on.", WHY, *more)
     if len(parsed.wrong) >= TRIES or int(at.get("hints") or 0) >= TRIES:
-        return _say("hard", f"You found it in the end. {puzzle['explanation']}", WHY, *more)
+        return _say("hard", "You found it in the end.", WHY, *more)
     return _silence()
 
 
-def _set_done(set_id: str) -> tuple[str, ...]:
-    """How the set went, and what the missed ones had in common when more than half of them share it."""
-    items = state.get_set_items(set_id)
-    last = {a["puzzle_id"]: a for a in state.attempts() if a["set_id"] == set_id}
-    first = sum(bool(a["first_try"]) for a in last.values())
-    text = f"{first} of {len(items)} on the first try."
+def _set_done(set_id: str) -> dict:
+    """What the missed ones had in common, when more than half of them share it."""
     missed = missed_ideas(set_id)
-    if missed:
-        text += f" The ones that got away were mostly about {_called(missed[0])}."
-        return "set_done", text, LIKE_THEM
-    return "set_done", text
+    if not missed:
+        return _silence()
+    return _say("set_done", f"The ones that got away were mostly about {_called(missed[0])}.", LIKE_THEM)
 
 
 def ideas_of(puzzle: dict) -> list[str]:

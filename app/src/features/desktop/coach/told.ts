@@ -12,7 +12,7 @@ import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
-import { missOf } from '../store/subjects';
+import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
 import type { Told } from './messages';
 
@@ -204,7 +204,7 @@ export function standsOf(board: Board, known: Known): Told | null {
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.retryOf) : null);
-    case 'puzzles': return row(missWords(board, known.miss) ?? scoreOf(subject));
+    case 'puzzles': return aboutMiss(board, known.miss) ?? row(scoreOf(subject));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': return row(endOfPlay(board));
     case 'lesson': case 'note': return null;
@@ -212,9 +212,11 @@ export function standsOf(board: Board, known: Known): Told | null {
 }
 
 /** Why the last try is not the move, for as long as the puzzle waits for another. */
-function missWords(board: Board, miss: WrongMoveAnswer | null): string | null {
+function aboutMiss(board: Board, miss: WrongMoveAnswer | null): Told | null {
   const last = missOf(board);
-  return last && miss?.uci === last.uci ? aboutMove(moveName(last.fen, last.san), miss.comment) : null;
+  if (!last || miss?.uci !== last.uci) return null;
+  const { puzzle, wrongMoves } = sessionOf(board)!.puzzle!;
+  return { id: 'stands', spot: null, parts: [aboutMove(moveName(last.fen, last.san), miss.comment)], tried: { puzzle: puzzle.id, count: wrongMoves.length } };
 }
 
 const ENDS = { won: 'You won this one.', lost: 'Stockfish won this one.', drew: 'Nobody won this one.' } as const;

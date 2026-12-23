@@ -78,7 +78,7 @@ describe('puzzles', () => {
     const solving = actOnPuzzle(at(0, {}), { type: 'lead_in_played', now: 0 });
     expect(standsOf(solving, { ...NOTHING, miss })).toBeNull();
     const tried = actOnPuzzle(solving, { type: 'move', uci: 'd2d4', now: 1 });
-    expect(standsOf(tried, { ...NOTHING, miss })!.parts).toEqual(['1.d4 lets them win a pawn.']);
+    expect(standsOf(tried, { ...NOTHING, miss })).toMatchObject({ parts: ['1.d4 lets them win a pawn.'], tried: { puzzle: 'a', count: 1 } });
     expect(standsOf(tried, NOTHING)).toBeNull();
     expect(standsOf(tried, { ...NOTHING, miss: { ...miss, uci: 'a2a3' } })).toBeNull();
   });
