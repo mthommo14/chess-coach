@@ -13,6 +13,11 @@ export interface TableMove {
   readonly onPick: () => void;
 }
 
+/** Brings the move on the board into view, where the pane scrolls by itself. On a short phone that would push the board away. */
+export function showCurrentMove(pane: HTMLElement) {
+  if (pane.scrollHeight > pane.clientHeight) pane.querySelector('.movelist [aria-current]')?.scrollIntoView({ block: 'nearest' });
+}
+
 /** Moves in numbered rows, White's and then Black's. Each is a way to its position. */
 export function MoveTable({ start, moves }: { /** The position before the first move: it says whose that is and its number. */ readonly start: string; readonly moves: readonly TableMove[] }) {
   const offset = turnOf(start) === 'black' ? 1 : 0;
@@ -20,7 +25,8 @@ export function MoveTable({ start, moves }: { /** The position before the first 
   const list = useRef<HTMLDivElement>(null);
   const at = moves.findIndex((move) => move.current);
   useLayoutEffect(() => {
-    list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    const pane = list.current?.closest('section');
+    if (pane) showCurrentMove(pane);
   }, [at]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const buttons = [...list.current!.querySelectorAll('button')];

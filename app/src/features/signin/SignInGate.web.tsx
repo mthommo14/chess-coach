@@ -1,4 +1,6 @@
 import '@/features/desktop/desktop.css';
+import '@/features/desktop/styles/parts.css';
+import '@/features/desktop/styles/sign-in.css';
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 

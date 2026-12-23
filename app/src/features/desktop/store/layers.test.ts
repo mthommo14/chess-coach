@@ -120,10 +120,13 @@ describe('what the coach puts on the board', () => {
   });
 
   test('a move to find is a trial of its own', () => {
-    const asked = showEvent(game(5), { ...event, kind: 'find_move', prompt: 'White to move.', moves: [] }, true);
+    const asked = showEvent({ ...game(5), revealed: true }, { ...event, kind: 'find_move', prompt: 'White to move.', moves: [] }, true);
     expect(asked.trial!.find!.id).toBe('e1');
     expect(shownFen(asked)).toBe(START_FEN);
     expect(endTrial(asked).line.cursor).toBe(5);
+    // Stockfish keeps the answer to itself until a move is played.
+    expect(conceals(asked)).toBe(true);
+    expect(conceals(tryMove(asked, 'e2e4'))).toBe(false);
   });
 });
 

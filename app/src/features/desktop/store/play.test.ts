@@ -1,4 +1,4 @@
-import { newTab, START_FEN, type Tab } from './model';
+import { freePlay, newTab, START_FEN, type Tab } from './model';
 import { move } from './moves';
 import { step } from './line';
 import { startTrial } from './layers';
@@ -22,6 +22,11 @@ test('an answer that comes after the game has moved on is dropped', () => {
   expect(engineMove(taken, asked, 'e7e5')).toBe(taken);
   const again = move(taken, 'd2d4', 0);
   expect(engineMove(again, asked, 'e7e5')).toBe(again);
+});
+
+test('on a phone the game takes the place of an empty chat, but not of a message being written', () => {
+  expect(move(freePlay('a'), 'e2e4', 0).coachUp).toBe(false);
+  expect(move({ ...freePlay('a'), draft: 'Is e4' }, 'e2e4', 0).coachUp).toBe(true);
 });
 
 test('the player moves only their own pieces, in their own turn', () => {

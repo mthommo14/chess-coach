@@ -14,6 +14,7 @@ import { useWorkspace, workspace } from '../store/workspace';
 import { EngineStrip } from './EngineStrip';
 import { EngineTool } from './EngineTool';
 import { LessonTool } from './LessonTool';
+import { showCurrentMove } from './MoveTable';
 import { MovesTool } from './MovesTool';
 import { PlayTool } from './PlayTool';
 import { PuzzleTool } from './PuzzleTool';
@@ -58,8 +59,18 @@ export function LeftPane() {
   const place = tab.pane === 'tool' && library ? library : `${tab.id} ${tab.pane} ${tab.show ? 'show' : tab.trial ? 'trial' : ''}`;
   const panel = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (panel.current) panel.current.scrollTop = places.get(place) ?? 0;
+    if (!panel.current) return;
+    panel.current.scrollTop = places.get(place) ?? 0;
+    showCurrentMove(panel.current);
   }, [place]);
+  // On a short phone, where all of it scrolls, a library comes up over the board, and the board comes back into view
+  // for what is opened from it or shown on it.
+  const covered = tab.pane === 'tool' && library !== null;
+  const scene = `${tab.id} ${covered} ${tab.show !== null}`;
+  useLayoutEffect(() => {
+    const page = panel.current?.closest('main');
+    if (page) page.scrollTop = covered ? page.querySelector<HTMLElement>('.modes')!.offsetTop - page.offsetTop - 10 : 0;
+  }, [scene, covered]);
   return (
     <div className="left">
       <EngineStrip />

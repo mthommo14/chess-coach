@@ -1,4 +1,4 @@
-// Small shared parts of the web app, in plain DOM styled by desktop.css.
+// Small shared parts of the web app, in plain DOM styled by desktop.css and styles/parts.css.
 import { useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import { Mark } from './Brand';

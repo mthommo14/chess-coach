@@ -167,7 +167,7 @@ export function scoreStep(tab: Tab, fen: string, cp: number): Tab {
 /** Something the coach shows in the chat, as a layer over the board it was asked about. */
 export function showEvent(tab: Tab, event: BoardEvent, playing: boolean): Tab {
   if (event.kind === 'find_move') {
-    const asked = { ...tab, show: null, trial: null };
+    const asked = { ...tab, show: null, trial: null, revealed: false };
     const trial: Trial = { line: { start: event.fen, moves: [], cursor: 0 }, before: null, retryOf: null, judged: null, find: event };
     return { ...asked, trial, note: { title: null, text: event.prompt } };
   }

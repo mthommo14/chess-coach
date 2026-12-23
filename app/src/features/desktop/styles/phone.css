@@ -333,11 +333,45 @@
   background: var(--panel);
 }
 
-/* A very small phone. */
+/* A short phone has no room for a pane that scrolls by itself (geometry.ts), so all under the header scrolls, over the
+   text box. While a line is shown only its caption is under the board, and the two are in view together. */
+@media (max-height: 747px) {
+  .cc[data-layout='phone'] main:not(.sign-in) {
+    overflow-y: auto;
+  }
+  .cc[data-layout='phone'] :is(.left > section, .feed, .broken) {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  .cc[data-layout='phone'] .composer {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    background: var(--panel);
+  }
+}
+@media (max-height: 640px) {
+  .cc[data-layout='phone'] main.coach-up:has(.game.coach) :is(.stock, .modes, .mobilepause) {
+    display: none;
+  }
+}
+
+/* A narrow one keeps the turn in words, and the button beside it as its icon. */
 @media (max-width: 359px) {
-  .cc[data-layout='phone'] .ctrls .btn .icon,
   .cc[data-layout='phone'] .mode > .icon:last-child {
     display: none;
+  }
+  .cc[data-layout='phone'] .ctrls .btn {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+  .cc[data-layout='phone'] .ctrls .btn .icon {
+    width: 17px;
+  }
+  .cc[data-layout='phone'] .modes button {
+    font-size: 12px;
   }
   .cc[data-layout='phone'] .profile .clip {
     max-width: 84px;

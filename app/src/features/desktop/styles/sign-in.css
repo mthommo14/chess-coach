@@ -1,0 +1,47 @@
+/* The page before the app: signing in, and an invite. */
+
+.cc .sign-in {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow: auto;
+  padding: 24px 16px;
+}
+.cc .sign-in-card {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 344px;
+  margin: auto;
+}
+.cc .sign-in > .empty {
+  margin: auto;
+}
+/* The off-white letters need a dark ground under them in both themes. */
+.cc .sign-in-card .lockup {
+  justify-self: start;
+  margin-bottom: 6px;
+  padding: 12px 16px 12px 14px;
+  border-radius: 9px;
+  background: #111419;
+}
+.cc .sign-in-card p {
+  margin-top: 6px;
+}
+.cc .sign-in-card :is(input, .btn.primary) {
+  height: 40px;
+}
+/* Smaller than this and a phone zooms the page in when the field takes the focus. */
+.cc .sign-in-card input {
+  font-size: 16px;
+}
+.cc .sign-in-card .code {
+  letter-spacing: 0.24em;
+}
+.cc .sign-in-card .between {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: -8px;
+}

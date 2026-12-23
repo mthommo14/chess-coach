@@ -29,9 +29,11 @@ function add(tab: Tab, uci: string, by: 'me' | 'coach' | 'engine'): Tab {
   return { ...tab, line: following ? line : { ...line, cursor: tab.line.cursor }, note: null, last: null };
 }
 
-/** The player's move, when it is their turn at the end of the game. */
+/** The player's move, when it is their turn at the end of the game. A phone then shows the game, unless there is a chat to go on with. */
 export function playMove(tab: Tab, uci: string): Tab {
-  return atEnd(tab) && turnOf(playFen(tab)) === tab.side ? add(tab, uci, 'me') : tab;
+  if (!atEnd(tab) || turnOf(playFen(tab)) !== tab.side) return tab;
+  const next = add(tab, uci, 'me');
+  return next === tab ? tab : { ...next, coachUp: tab.coachUp && (tab.chat.items.length > 0 || tab.draft !== '') };
 }
 
 /** Stockfish's answer to `fen`. Dropped when the game has moved on, or was taken back, in the meantime. */

@@ -20,6 +20,11 @@ import { promptOf } from './prompt';
 import { retryTurn, showAgain } from './turns';
 import { workOf } from './work';
 
+/** How far from its end, in pixels, the conversation still counts as read to the end. */
+const NEAR_END = 140;
+/** What the text box and some room above it take of a short phone. */
+const SHORT_REST = 100;
+
 export function Feed({ tab }: { readonly tab: Tab }) {
   const { chat, show, note } = tab;
   const box = useRef<HTMLDivElement>(null);
@@ -30,11 +35,21 @@ export function Feed({ tab }: { readonly tab: Tab }) {
   // The newest thing said is in view, from its first line when it is long.
   useLayoutEffect(() => {
     const feed = box.current!;
-    const last = feed.lastElementChild as HTMLElement | null;
-    if (!last || feed.scrollHeight <= feed.clientHeight) return;
-    const top = last.offsetTop - feed.offsetTop;
-    feed.scrollTop = last.offsetHeight > feed.clientHeight - 40 ? top - 16 : feed.scrollHeight;
+    const last = feed.lastElementChild;
+    // On a short phone the conversation scrolls together with the board, which a line being shown keeps in view.
+    const page = feed.closest('main')!;
+    const scroller = feed.scrollHeight > feed.clientHeight ? feed : count > 0 && !caption ? page : null;
+    if (!last || !scroller) return;
+    const { top, height } = last.getBoundingClientRect();
+    const long = height > scroller.clientHeight - (scroller === page ? SHORT_REST : 40);
+    scroller.scrollTop = long ? scroller.scrollTop + top - scroller.getBoundingClientRect().top - 16 : scroller.scrollHeight;
   }, [tab.id, count, work, caption, chat.error]);
+  // A longer caption stays in view too, unless the player has scrolled away to read.
+  const at = show?.at;
+  useLayoutEffect(() => {
+    const feed = box.current!;
+    if (feed.scrollHeight - feed.scrollTop - feed.clientHeight < NEAR_END) feed.scrollTop = feed.scrollHeight;
+  }, [at]);
   return (
     <div ref={box} className="feed" id="coach" role="log" aria-label="Coach" tabIndex={-1}>
       {chat.items.map((item) => (

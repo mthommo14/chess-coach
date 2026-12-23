@@ -1,6 +1,7 @@
 // The web app: a header, the left pane, the board and the coach. It is the same workspace at every width; on a phone
 // the left pane and the coach share the space under the board.
 import '../desktop.css';
+import '../styles/parts.css';
 import '../styles/frame.css';
 import '../styles/board.css';
 import '../styles/left.css';

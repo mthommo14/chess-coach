@@ -94,8 +94,11 @@ export function contextOf(tab: Tab): string {
   }
 }
 
+/** Whether there is a move for the player to find: in a puzzle, in place of a mistake, or one the coach asked for. */
+const isFinding = (tab: Tab): boolean => isUnsolved(tab) || (tab.trial ? tab.trial.find !== null && tab.trial.line.moves.length === 0 : tab.retry !== null);
+
 /** Whether the best line, a mate's distance and the engine's arrows are kept from the player here. */
-export const conceals = (tab: Tab): boolean => (isUnsolved(tab) || (tab.retry !== null && !tab.trial)) && !tab.revealed && !tab.show;
+export const conceals = (tab: Tab): boolean => isFinding(tab) && !tab.revealed && !tab.show;
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;
