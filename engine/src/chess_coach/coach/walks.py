@@ -72,7 +72,9 @@ def _finish_in_the_background(walk_id: str) -> threading.Thread:
 
 def _finish(walk_id: str) -> None:
     try:
-        state.save_walk_plan(walk_id, plan.finish(state.get_walk(walk_id)["plan"]))
+        kept = state.get_walk(walk_id)["plan"]
+        if not plan.finished(kept):  # whoever asked may have read the plan just before it was
+            state.save_walk_plan(walk_id, plan.finish(kept))
     except Exception:
         log.exception("the rest of the lesson %s could not be worked out", walk_id)
     finally:

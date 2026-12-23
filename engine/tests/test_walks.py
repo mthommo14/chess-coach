@@ -366,6 +366,15 @@ def test_a_lesson_gone_through_by_its_choices_is_done_at_its_end(stockfish):
     assert through(walk)[-1]["status"] == "done"
 
 
+def test_the_later_parts_are_worked_out_once(stockfish):
+    """Whoever asks for a later part the moment it is ready still has the plan without it, and has it worked out."""
+    walk = start("Italian Game: Shilling Trick")
+    before = state.get_walk(walk["id"])
+    whole = [p["id"] for p in walks.go(walk["id"], part="trap")["parts"]]
+    walks._whole(before)
+    assert [p["id"] for p in state.get_walk(walk["id"])["plan"]["parts"]] == whole == ["moves", "next", "trap"]
+
+
 def test_a_part_that_was_left_out_comes_after_the_last(stockfish):
     walk = start("Italian Game: Shilling Trick")
     walk = walks.go(walk["id"], part="trap")
