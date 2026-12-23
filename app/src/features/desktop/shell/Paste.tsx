@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { whereItStops } from '../coach/pasted';
 import { Btn } from '../ui';
 import { closeOver, Over } from './Over';
 
@@ -10,14 +11,14 @@ export function Paste({ onPaste, onClose }: {
   readonly onClose: () => void;
 }) {
   const [text, setText] = useState('');
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <Over label="Paste a game or a position" className="paste" onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (onPaste(text.trim())) closeOver();
-          else setProblem(true);
+          else setProblem(whereItStops(text) ?? 'I cannot read that as a game or a position. Copy the whole PGN, or the whole FEN.');
         }}
       >
         <h2>
@@ -31,16 +32,16 @@ export function Paste({ onPaste, onClose }: {
             spellCheck={false}
             placeholder="1. e4 e5 2. Nf3 Nc6"
             value={text}
-            aria-invalid={problem || undefined}
+            aria-invalid={problem !== null || undefined}
             aria-describedby="pasted-about"
             onChange={(event) => {
               setText(event.target.value);
-              setProblem(false);
+              setProblem(null);
             }}
           />
         </div>
         <p id="pasted-about" role={problem ? 'alert' : undefined}>
-          {problem ? 'I cannot read that as a game or a position. Copy the whole PGN, or the whole FEN.' : 'The moves of a game (PGN), or one position (FEN).'}
+          {problem ?? 'The moves of a game (PGN), or one position (FEN).'}
         </p>
         <div className="acts">
           <Btn type="submit" look="ink" disabled={text.trim() === ''}>Put it on the board</Btn>

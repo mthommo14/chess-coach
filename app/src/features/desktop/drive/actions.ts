@@ -12,6 +12,7 @@ import { setAppearance } from '../appearance';
 import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
 import { focusBoard } from '../board/play/open';
 import { lineIn } from '../coach/moves';
+import { CLUE, withoutLateClue } from '../coach/late';
 import { isAboutShown } from '../coach/typed';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
@@ -368,7 +369,7 @@ export function hint() {
     // What to look for comes first, in words, and the piece after it. Without the server there are no words.
     const puzzle = sessionOf(board)?.puzzle;
     const clued = !puzzle || puzzle.clued || puzzle.hintSquare !== null || serverNow().away;
-    if (clued || !ask('Give me a clue')) puzzleAct('hint');
+    if (clued || !ask(CLUE)) puzzleAct('hint');
     return;
   }
   const fen = shownFen(board);
@@ -395,10 +396,14 @@ export function skip() {
   const { subject } = workspace.onShow();
   if (subject.kind === 'walk') nextInWalk(lessonGoesOn());
   // Skipped is gone past: the answer is not told, and the next one is there.
-  else change((board) => openPuzzle(actOnPuzzle(board, { type: 'skip', now: now() }), (sessionOf(board)?.index ?? 0) + 1, now()));
+  else toPuzzle((board) => openPuzzle(actOnPuzzle(board, { type: 'skip', now: now() }), (sessionOf(board)?.index ?? 0) + 1, now()));
 }
 
-export const openPuzzleAt = (index: number) => change((board) => openPuzzle(board, index, now()));
+function toPuzzle(how: (board: Board) => Board) {
+  change(how);
+  workspace.changeThread(withoutLateClue);
+}
+export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {
   const board = workspace.onShow();
   const session = sessionOf(board);

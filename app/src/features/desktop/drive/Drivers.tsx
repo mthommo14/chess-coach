@@ -35,6 +35,7 @@ import { moreKey, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStr
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
 import { beginWaiting } from './waiting';
+import { withoutWalk } from '../store/walk';
 import { goWalk, showWalk } from './walks';
 
 const { change } = workspace;
@@ -66,7 +67,7 @@ function useLoading(board: Board) {
   const lesson = useLesson(board).data;
   const set = useSet(board).data;
   const setWaits = subject.kind === 'puzzles' && subject.session === null;
-  const walk = useWalk(board).data;
+  const { data: walk, missing: walkGone } = useWalk(board);
   const walkWaits = subject.kind === 'walk' && subject.walk === null;
 
   useEffect(() => {
@@ -81,6 +82,9 @@ function useLoading(board: Board) {
   useEffect(() => {
     if (walkWaits && walk) showWalk(id, walk);
   }, [walkWaits, walk, id]);
+  useEffect(() => {
+    if (walkGone) change(withoutWalk, id);
+  }, [walkGone, id]);
 }
 
 // ---------- Stockfish ----------

@@ -40,6 +40,12 @@ export function phaseOf(board: Board): WalkPhase | null {
   return isFound(reply) ? 'answered' : 'asking';
 }
 
+/** A lesson that the server no longer has waits for nobody. Its moves stay on the board. */
+export function withoutWalk(board: Board): Board {
+  const subject = subjectOf(board);
+  return subject?.walk ? { ...board, subject: { ...subject, walk: null, going: false, trying: null, reply: null } } : board;
+}
+
 // ---------- a step ----------
 
 const played = (fen: string, moves: readonly LineMove[]) => {
