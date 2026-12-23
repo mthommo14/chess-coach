@@ -110,10 +110,13 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
   }
   const session = sessionAt({ set, progress, pendingAttempt: resume.pending }, Math.min(resume.index, set.puzzles.length), now);
   const { puzzle } = session;
-  // A finished one keeps the player's own moves and wrong tries. A half-solved one starts again, with what counts against it.
+  // A finished one keeps the player's own moves and wrong tries, and a half-solved one stands where it stood. The time away
+  // is not time spent on it.
   const kept = puzzle && resume.puzzle ? { ...resume.puzzle, puzzle: puzzle.puzzle } : null;
-  const same = kept !== null && puzzle !== null && isFinished(kept) && isFinished(puzzle) && kept.startFen === puzzle.startFen;
-  const again = withPuzzle(board, same ? { ...session, puzzle: kept } : session);
+  const same = kept !== null && puzzle !== null && kept.startFen === puzzle.startFen;
+  const half = same && (kept.phase === 'solving' || kept.phase === 'replying') && kept.ply > 0 && !isFinished(puzzle);
+  const over = same && isFinished(kept) && isFinished(puzzle);
+  const again = withPuzzle(board, over ? { ...session, puzzle: kept } : half ? { ...session, puzzle: { ...kept, openedAt: now, startedAt: now } } : session);
   // What lies over it, and the way the board is turned, stay too.
   return { ...again, orientation: board.orientation, trial: board.trial, show: board.show, last: board.last };
 }

@@ -317,3 +317,18 @@ def test_the_puzzles_follow_the_level_the_player_says_they_have(ready):
     assert training.Wish(level="strong", harder=1).band == (1900, 2399)
     lows, highs = zip(*training.LEVELS.values(), strict=True)
     assert list(training.LEVELS) == list(level.STEPS) and [low - 1 for low in lows[1:]] == list(highs[:-1])
+
+
+def test_a_step_begun_again_goes_on_with_the_puzzles_it_has_left(ready):
+    begun = training.build(count=1, source="mine", title="Step")["id"]
+    assert training.build(count=1, source="mine", title="Step", go_on=True)["id"] == begun
+    assert training.build(count=1, source="mine", title="Step")["id"] != begun
+    assert training.build(count=1, source="mine", title="Another", go_on=True)["id"] != begun
+
+
+def test_a_step_that_is_done_begins_with_other_puzzles(ready):
+    done = _set(MISSED)
+    state.record_attempt(MISSED, "solved", True, 0, 0, 1000, done)
+    assert training._unfinished("Test", training.Wish(1)) is None
+    left = _set(MISSED)
+    assert training._unfinished("Test", training.Wish(1))["id"] == left

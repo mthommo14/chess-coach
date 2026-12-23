@@ -307,11 +307,17 @@ def theme_name(theme: str) -> str:
 
 
 @files_open()
-def build(count: int = 10, *, title: str | None = None, session_id: str | None = None, **wish) -> dict:
-    """Pick and store a set, with the fields of `Wish`. Returns its summary with how many puzzles came from where."""
+def build(
+    count: int = 10, *, title: str | None = None, session_id: str | None = None, go_on: bool = False, **wish
+) -> dict:
+    """Pick and store a set, with the fields of `Wish`. Returns its summary with how many puzzles came from where.
+
+    With `go_on` it is the one from the last time instead, when that has puzzles left."""
     asked = Wish(count, **wish)
-    puzzles = pick(asked)
     name = title or _subject(asked)
+    if go_on and (left := _unfinished(name, asked)):
+        return left
+    puzzles = pick(asked)
     mine = sum(p["source"] == "mine" for p in puzzles)
     rated = [p["rating"] for p in puzzles if p["rating"]]
     rationale = _where_from(mine, len(puzzles) - mine, rated)
@@ -321,6 +327,17 @@ def build(count: int = 10, *, title: str | None = None, session_id: str | None =
     waiting = _untouched(name, puzzles) if asked.first else None
     summary = waiting or state.create_set(free_title(name), rationale, puzzles, session_id)
     return summary | {"from_your_games": mine, "asked_for": count}
+
+
+def _unfinished(name: str, asked: Wish) -> dict | None:
+    """The newest set of that name, when it is not longer than the one asked for and has puzzles left."""
+    newest = next((s for s in state.list_sets() if s["title"].split(" (")[0] == name and not s["endless"]), None)
+    if not newest or newest["count"] > asked.count or newest["attempted"] >= newest["count"]:
+        return None
+    mine = sum(p["source"] == "mine" for p in state.get_set_items(newest["id"]))
+    if asked.source == "mine" and mine < newest["count"]:
+        return None
+    return newest | {"from_your_games": mine, "asked_for": asked.count}
 
 
 def _untouched(name: str, puzzles: list[dict]) -> dict | None:

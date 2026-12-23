@@ -827,7 +827,7 @@ def build_training_set(args: dict, session_id: str | None) -> dict:
         count=args.get("count", 10), pattern=args.get("pattern"), themes=args.get("themes"),
         opening=args.get("opening"), source=args.get("source", "mix"), harder=args.get("harder", 0),
         level=args.get("level"), brilliant=args.get("brilliant"), again=args.get("again", False),
-        title=args.get("title"), session_id=session_id,
+        title=args.get("title"), session_id=session_id, go_on=args.get("go_on", False),
     )  # fmt: skip
     asked = made.pop("asked_for")
     out = {

@@ -86,6 +86,7 @@ class TrainingSetIn(Body):
     just_seen: MoveOfGame | None = None
     first: str | None = Field(None, max_length=120)
     endless: bool = False
+    go_on: bool = False
 
 
 class MorePuzzlesIn(Body):
@@ -329,6 +330,7 @@ def router() -> APIRouter:
             again=body.again,
             seen_move=(body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None,
             first=body.first,
+            go_on=body.go_on,
         )
         return state.get_set_summary(built["id"])
 

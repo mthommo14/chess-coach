@@ -1846,6 +1846,8 @@ Request, every field optional:
   The set leaves out the puzzles from that move, unless nothing else fits.
 - `first` is the id of the puzzle to begin with, for when the player already has its position in front of them.
   With it, a set of the same name and length that begins with that puzzle is returned as it is while none of its puzzles has been done.
+- `go_on` is `true` for what is begun again from the same place, such as a step of the path.
+  The newest set of the same name is then returned when it is not longer than the one asked for and has puzzles left.
 - `endless` is `true` for practice without an end, see below; it goes with `theme`, `brilliant`, `source` and `level`.
 - A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
 - A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.
@@ -2117,7 +2119,7 @@ A `PathStep`:
   "do": [
     { "kind": "walk", "label": "The lesson: Fork", "done": true, "start": { "note": "tactics/fork", "how": "together" } },
     { "kind": "puzzles", "label": "8 easier puzzles: Fork", "done": false,
-      "start": { "count": 8, "theme": "fork", "level": "new", "source": "library" } }
+      "start": { "count": 8, "theme": "fork", "level": "new", "source": "library", "go_on": true } }
   ],
   "notes": [{ "id": "tactics/fork", "title": "Fork" }],
   "board": Picture

@@ -822,6 +822,8 @@ export type TrainingSetRequest =
       readonly brilliant?: BrilliantKind | 'any';
       /** The puzzle to begin with, because the player has its position in front of them. */
       readonly first?: string;
+      /** The newest set of the same name goes on, when it has puzzles left. */
+      readonly go_on?: boolean;
       /** Practice that goes on for as long as the player likes. */
       readonly endless?: boolean;
       /** Only the puzzles that are due to come back. */

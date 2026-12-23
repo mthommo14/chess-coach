@@ -62,6 +62,17 @@ describe('after a reload', () => {
     expect(half.subject).toMatchObject({ session: { puzzle: { phase: 'intro', mistakes: 1 } } });
   });
 
+  test('a puzzle with moves of its answer played stands where it stood', () => {
+    const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.solution.length > 2)!;
+    const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
+    const opened = actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+    const played = actOnPuzzle(move(opened, puzzle.solution[0]!.uci, 0), { type: 'auto_move_played', now: 0 });
+    const half = setLoaded(boardAgain(played), set, sessionOf(played)!.progress, 9000);
+    expect(half.line).toEqual(played.line);
+    // The time it was closed is not time spent on it.
+    expect(half.subject).toMatchObject({ session: { puzzle: { phase: 'solving', ply: 2, startedAt: 9000 } } });
+  });
+
   test('a lesson waits at its step, without the move that was being looked at', () => {
     const board = { id: 'w:1:0', title: '', kind: 'find_move', prompt: 'Which?', fen: START_FEN, moves: [], arrows: [], highlights: [], answers: [], orientation: 'white', caption: '', lead: null, place: null };
     const walk = { id: 'w', title: 'Forks', side: 'white', how: 'together', parts: [], status: 'going', part: '1', step: 0, steps: 1, says: '', board } as unknown as Walk;
