@@ -165,7 +165,23 @@
     line-height: 27px;
   }
 }
-@media (max-width: 900px) and (max-height: 720px) {
+/* Four answers one under the other do not fit below the board of an upright tablet, and two beside two do. */
+@media (min-width: 600px) and (max-width: 900px) {
+  .starts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+  }
+}
+@media (max-width: 389px) and (max-height: 779px) {
+  .hello {
+    padding-bottom: 8px;
+  }
+  .starts > .opt {
+    padding-block: 5px;
+  }
+}
+@media (max-width: 900px) and (max-height: 720px), (max-width: 389px) and (max-height: 779px) {
   .app.first .under-it {
     display: none;
   }
