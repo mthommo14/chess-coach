@@ -513,12 +513,12 @@ def _clock_text(seconds: float) -> str:
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
-def _course(moves: list[dict]) -> dict:
-    """How the game ran: win chance and clock every ten moves, the longest thinks, and what stood at the end."""
 def _side(m: dict) -> str:
     return "White" if chess.Board(m["fen"]).turn else "Black"
 
 
+def _course(moves: list[dict]) -> dict:
+    """How the game ran: win chance and clock every ten moves, the longest thinks, and what stood at the end."""
     if not moves:
         return {}
     mine = [m for m in moves if m["by"] == "you"]
@@ -543,14 +543,12 @@ def _side(m: dict) -> str:
 
 
 def _compact_review(found: dict) -> dict:
+    if found.get("players"):  # a first look can be without
+        return _others_review(found)
     kept = {k: v for k, v in found.items() if k != "moves"}
     return kept | {"course": _course(found["moves"]), "game": _game_text(found["moves"])}
-    if found["players"]:
-        return _others_review(found)
 
 
-def _so_bad(args: dict, session_id: str | None, opening: str, *, show: bool = False) -> tuple[dict, dict | None]:
-    """The move that cost a game, explained with it: `opening`, why it was bad and what was better, and the board."""
 def _others_review(found: dict) -> dict:
     """A game that the player had no part in, told of White and Black. The stored review is from one side."""
     white, moves = found["color"] == "white", found["moves"]
@@ -581,6 +579,8 @@ def _others_review(found: dict) -> dict:
     }  # fmt: skip
 
 
+def _so_bad(args: dict, session_id: str | None, opening: str, *, show: bool = False) -> tuple[dict, dict | None]:
+    """The move that cost a game, explained with it: `opening`, why it was bad and what was better, and the board."""
     why = explain.explain_move(args, session_id, show=show)
     told = {k: v for k, v in why.items() if k not in ("answer", "board", "summary")}
     said = re.sub(rf"^{re.escape(told['move'])} ", "It ", told["in_short"])
