@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>ChessBrain</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -32,7 +33,7 @@
           theme = (JSON.parse(localStorage.getItem('chess-coach.desktop-appearance.v1')) || {}).theme;
         } catch (e) {}
         var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.style.background = dark ? '#080808' : '#fdfdfd';
+        document.documentElement.style.background = dark ? '#111316' : '#f4f5f7';
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
       })();
     </script>
