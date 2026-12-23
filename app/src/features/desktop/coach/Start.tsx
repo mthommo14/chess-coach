@@ -29,7 +29,7 @@ function useWays(): readonly (Way | undefined)[] {
   const space = useWorkspace();
   const facts = {
     walks: known(useWalks(), (walks) => walks),
-    games: known(useGames('all', 0), ({ games }) => games),
+    games: known(useGames(), ({ games }) => games),
     due: known(useTraining(), ({ again }) => again.due),
     path: known(usePath(), (path) => path),
     today: known(useBrilliant(), ({ today }) => today),
