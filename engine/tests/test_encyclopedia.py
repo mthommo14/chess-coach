@@ -43,6 +43,7 @@ def test_every_note_can_be_browsed_and_opened(client):
         note = client.get(f"/api/encyclopedia/{summary['id']}").json()
         assert summary.items() <= note.items() and note["text"]
         assert "Moves:" not in note["text"] and "## " not in note["text"]
+        assert note["has_board"] == bool(note["boards"])
         for board in note["boards"]:
             assert board["verdict"] is None or board["answer"] is None
 
@@ -52,7 +53,7 @@ def test_a_note_comes_with_boards_puzzles_and_related_notes(client):
     assert note["game"]["white"] == "Paul Morphy" and note["game"]["source"].startswith("https://")
     assert note["boards"][0]["moves"][0] == {"uci": "e2e4", "san": "e4"}
     assert note["boards"][-1]["verdict"] == "White mates in 2"
-    assert all(set(r) == {"id", "topic", "title", "about", "level"} for r in note["related"])
+    assert all(set(r) == {"id", "topic", "title", "about", "level", "has_board"} for r in note["related"])
     assert note["puzzles"] == [{"title": "Mate", "theme": "mate", "opening": None, "count": 3}]
     assert note["opening"] is None and note["lessons"] == []
 

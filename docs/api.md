@@ -2093,13 +2093,15 @@ A `NoteSummary` is one note without its text:
   "topic": "endgames",
   "title": "Winning rook endgames: the Lucena position",
   "about": "With your pawn on the seventh rank, your king in front of it and the enemy king cut off, you win by building a bridge.",
-  "level": "club"
+  "level": "club",
+  "has_board": true
 }
 ```
 
 - `topics` come in the order to show them, and so do the notes of a topic.
 - `about` is the note's first sentence.
 - `level` says who the note is mostly for: `beginner` (first games), `improver` (about 800 to 1200), `club` (about 1200 to 1800), `expert` (above that) or `everyone`.
+- `has_board` says whether the note has something to show on a board, and so whether `POST /api/walks` can teach it.
 - The notes are the same for every player.
 
 #### The first lessons

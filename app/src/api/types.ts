@@ -1003,6 +1003,8 @@ export interface NoteSummary {
   readonly title: string;
   readonly about: string;
   readonly level: 'beginner' | 'improver' | 'club' | 'expert' | 'everyone';
+  /** It has something to show on a board, so it can be taught there. */
+  readonly has_board: boolean;
 }
 
 export interface Encyclopedia {

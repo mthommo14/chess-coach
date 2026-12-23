@@ -22,7 +22,8 @@ ENOUGH = 100  # puzzles
 
 
 def summary(note: Note) -> dict:
-    return {"id": note.id, "topic": note.topic, "title": note.title, "about": note.about, "level": note.level}
+    return {"id": note.id, "topic": note.topic, "title": note.title, "about": note.about, "level": note.level,
+            "has_board": bool(note.boards)}  # fmt: skip
 
 
 def topics() -> dict:
