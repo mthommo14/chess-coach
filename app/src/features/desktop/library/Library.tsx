@@ -3,6 +3,7 @@ import { useEffect, type ComponentType } from 'react';
 
 import { toBoard } from '../shell/Skips';
 import type { LibraryView } from '../store/model';
+import { workspace } from '../store/workspace';
 import { AiGames } from './AiGames';
 import { Encyclopedia } from './Encyclopedia';
 import { Games } from './Games';
@@ -23,11 +24,14 @@ const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
 
 export function Library({ view }: { readonly view: LibraryView }) {
   const Page = PAGES[view];
-  // What was pressed goes with the page, and the keyboard goes on at what it opened.
+  // What was pressed goes with the page, and the keyboard goes on at what it opened: a board, or another page.
   useEffect(
     () => () => {
       requestAnimationFrame(() => {
-        if (document.activeElement === document.body) toBoard()?.focus({ preventScroll: true });
+        if (document.activeElement !== document.body) return;
+        const title = workspace.get().library ? document.querySelector<HTMLElement>('.page h1') : null;
+        title?.setAttribute('tabindex', '-1');
+        (title ?? toBoard())?.focus({ preventScroll: true });
       });
     },
     [],
