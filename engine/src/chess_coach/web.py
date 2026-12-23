@@ -38,21 +38,33 @@ def add_notices(app: FastAPI) -> None:
         return PlainTextResponse("\n\n".join(parts))
 
 
+def _files(root: Path) -> dict[str, Path]:
+    """Everything there is to serve, by its address."""
+    return {file.relative_to(root).as_posix(): file for file in root.rglob("*") if file.is_file()}
+
+
 def mount(app: FastAPI) -> bool:
-    """Serve the built app, with index.html for its own routes. False when there is no build."""
+    """Serve the built app, with index.html for its own routes. False when there is no build.
+
+    An address is only ever looked up in the list of files, and never on the disk: on Windows one that starts with two
+    backslashes is a folder on another computer, which would be asked with the player's own account."""
     root = build_dir()
     if not (root / "index.html").is_file():
         return False
+    files = _files(root)
+
+    def find(path: str) -> Path | None:
+        nonlocal files
+        if path not in files or not files[path].is_file():
+            files = _files(root)  # the app may have been built again since
+        return files.get(path)
 
     @app.get("/{path:path}", include_in_schema=False)
     def page(path: str, request: Request) -> FileResponse:
         if path == "api" or path.startswith("api/"):
             other_method = any(route.matches(request.scope)[0] is Match.PARTIAL for route in app.router.routes)
             raise HTTPException(405 if other_method else 404)
-        if "\0" in path:
-            raise HTTPException(404)
-        file = (root / path).resolve()
-        if path and file.is_file() and file.is_relative_to(root):
+        if file := find(path):
             days = 365 if path.startswith(FOREVER) else 7 if path.startswith(A_WEEK) else 0
             rule = f"public, max-age={days * 86400}{', immutable' if days == 365 else ''}" if days else "no-cache"
             return FileResponse(file, headers={"Cache-Control": rule})

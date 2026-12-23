@@ -46,6 +46,8 @@ function createApiProxy(options = {}) {
     }
 
     const headers = forwardableHeaders(req.headers);
+    // The backend compares the page's address with the one that was asked for, so it is told both.
+    headers['x-forwarded-host'] = headers.host;
     headers.host = target.host;
     // Ask for an uncompressed reply so nothing has to buffer it to decode.
     headers['accept-encoding'] = 'identity';

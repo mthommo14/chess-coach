@@ -15,8 +15,7 @@ If either side needs a change, change this file in the same commit and say so in
   The app shows them in the `time_zone` of the player it is about (`players` in `GET /api/health`), which is Perth's (AWST) unless set.
 - Moves are always given as `{ "uci": "e2e4", "san": "e4" }`.
   UCI promotion moves carry the piece letter, for example `e7e8q`.
-
-- Every answer has the header `X-Chess-Build`, a short text that changes when the server's code or the page it serves does, and `GET /api/health` has the same in `build`.
+- Every answer, except one to a request that broke the server (`500`), has the header `X-Chess-Build`, a short text that changes when the server's code or the page it serves does, and `GET /api/health` has the same in `build`.
   The app remembers the first one it gets after the page was loaded, and compares it with that of every later answer, whatever the status.
   When it is another one, the app says once "ChessBrain was updated" and offers to load the page again, because from then on the page and the server may mean different things.
   It means nothing else: there is no newer or older one, and an answer without the header, for example from the dev server's proxy, says nothing.

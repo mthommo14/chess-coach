@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from chess_coach import (
     __version__,
     accounts,
+    build,
     config,
     db,
     desktop,
@@ -178,6 +179,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         return {
             "ok": True,
             "version": __version__,
+            "build": build.current(),
             "claude": claude_status() if claude_status else "unavailable",
             "hosted": hosted,
             "signed_in": inside,

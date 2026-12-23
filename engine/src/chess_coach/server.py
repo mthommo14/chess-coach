@@ -7,7 +7,7 @@ import logging
 import uvicorn
 from fastapi import APIRouter, FastAPI
 
-from chess_coach import api, arena, cache, chats, web
+from chess_coach import api, arena, build, cache, chats, config, guard, web
 from chess_coach.coach import engine
 from chess_coach.coach.chat import ChatManager
 from chess_coach.coach.router import chat_router
@@ -39,6 +39,9 @@ def create_app(probe: bool = True) -> FastAPI:
     talk.include_router(chats.router(manager))
     app = api.create_app(claude_status=lambda: manager.status, chat_router=talk, lifespan=lifespan)
     app.state.chat = manager
+    if not config.hosted():
+        app.add_middleware(guard.OnlyThisComputer)
+    app.add_middleware(build.Stamp)  # outermost, so that a refusal has it too
     web.add_notices(app)
     if not web.mount(app):
         log.info("The desktop web app is not built, so only the API is served.")
