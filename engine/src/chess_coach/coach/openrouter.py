@@ -52,15 +52,15 @@ class Terms:
     completion: float = 0.36
 
 
-# Nearly nine tenths of what we send comes from the provider's cache, so what counts is the price of that. OpenRouter
-# itself goes by the price of fresh text, and picks providers that take hardly anything off.
+# Nearly nine tenths of what we send comes from the provider's cache, so what counts is the price of that. Left to
+# itself, OpenRouter took two providers that are cheap for fresh text and take hardly anything off for cached.
 MODELS = {
     # On 90 questions of the bank they answered equally well. 1,000 answers cost 0.21 dollars, 0.28 (another company,
     # and slower) and 0.57.
     DEFAULT_MODEL: Terms("primeintellect/flex,alibaba,primeintellect/fp8"),
-    # On the 40 quick ones: 0.22, 0.20 and 0.33 dollars, and 0.47 with the two OpenRouter picked. It is right more often
+    # On the 40 quick ones: 0.22, 0.33 and 0.20 dollars, and 0.47 with the two OpenRouter picked. It is right more often
     # than the one above: 74 of 100 held-out answers without a false statement, against 60 (`evals/README.md`).
-    "deepseek/deepseek-v4.1-flash-1214": Terms("fireworks/spot/flex,modelrun/fp4,morph/fp8", 0.08, 0.35),
+    "deepseek/deepseek-v4.1-flash-1214": Terms("fireworks/spot/flex,morph/fp8,modelrun/fp4", 0.08, 0.35),
 }
 DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
