@@ -5,7 +5,7 @@ import type { MoveBy } from '@/api/types';
 import { formatLine } from '@/features/puzzle/moveText';
 import { playUci, type PlayedMove } from '@/features/puzzle/puzzleMachine';
 
-import { turnOf, type Line, type Show, type Tab } from './model';
+import { type Line, type Show, type Tab } from './model';
 
 export interface LastMove {
   readonly from: string;
@@ -111,5 +111,3 @@ export function endingOf(line: Line): Ending | null {
 
 /** Whether a line's last position is one Stockfish can say something about. */
 export const isOver = (fen: string): boolean => new Chess(fen).isGameOver();
-
-export const sideToMove = (tab: Tab) => turnOf(shownFen(tab));

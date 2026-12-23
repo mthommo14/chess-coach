@@ -24,6 +24,10 @@ export interface Turn {
   readonly mine: Color | null;
 }
 
+/** Whether what the board is for has yet to arrive. */
+const isLoading = ({ subject }: Tab): boolean =>
+  (subject.kind === 'game' && !subject.ready) || (subject.kind === 'puzzles' && !subject.session) || (subject.kind === 'lesson' && subject.branch === null);
+
 const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw' } as const;
 
 export function turnText(tab: Tab): Turn {
@@ -38,6 +42,7 @@ export function turnText(tab: Tab): Turn {
     return steps.length > 0 ? over(`Showing ${Math.max(1, at)} of ${steps.length > tab.show.until && at <= tab.show.until ? tab.show.until : steps.length}`) : either;
   }
   if (tab.trial) return tab.trial.find && tab.trial.line.cursor === 0 ? yours() : either;
+  if (isLoading(tab)) return over('Loading');
   if (isPlaying(tab)) {
     const ending = playEnding(tab);
     if (ending) return over(ending === 'checkmate' ? `Checkmate, ${turnOf(playFen(tab)) === tab.side ? 'Stockfish wins' : 'you win'}` : ENDINGS[ending]);
@@ -90,7 +95,7 @@ export function contextOf(tab: Tab): string {
 }
 
 /** Whether the best line, a mate's distance and the engine's arrows are kept from the player here. */
-export const conceals = (tab: Tab): boolean => isUnsolved(tab) && !tab.revealed && !tab.show;
+export const conceals = (tab: Tab): boolean => (isUnsolved(tab) || (tab.retry !== null && !tab.trial)) && !tab.revealed && !tab.show;
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;

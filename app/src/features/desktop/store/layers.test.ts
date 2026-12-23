@@ -2,8 +2,9 @@ import type { BoardEvent } from '@/api/types';
 
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
-import { endShow, endTrial, holdFor, leaveShow, makeShow, pauseShow, playNext, playShow, scoreStep, showEvent, startShow, startTrial, takeOver, tryMove } from './layers';
+import { endShow, endTrial, holdFor, leaveShow, makeShow, pauseShow, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, takeOver, tryMove } from './layers';
 import { newTab, START_FEN, type Tab } from './model';
+import { conceals } from './status';
 
 const moves = (text: string) => text.split(' ').map((uci) => ({ uci }));
 const game = (cursor: number): Tab => ({
@@ -124,4 +125,12 @@ describe('what the coach puts on the board', () => {
     expect(shownFen(asked)).toBe(START_FEN);
     expect(endTrial(asked).line.cursor).toBe(5);
   });
+});
+
+test('the best line is kept back while a move is played again, and shown once one is tried', () => {
+  const again = retryMove({ ...game(5), revealed: true }, 5);
+  expect(conceals(again)).toBe(true);
+  expect(conceals({ ...again, revealed: true })).toBe(false);
+  expect(conceals(tryMove(again, 'd1f3'))).toBe(false);
+  expect(conceals(game(5))).toBe(false);
 });

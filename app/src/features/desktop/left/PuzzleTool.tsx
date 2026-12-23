@@ -66,14 +66,14 @@ function Solving({ tab, session }: { readonly tab: Tab; readonly session: Puzzle
 
 /** A wrong move stays in the puzzle: what it runs into, and another try. */
 function Miss({ miss }: { readonly miss: WrongMove }) {
-  const { data, error } = useResource(`miss:${miss.fen} ${miss.uci}`, () => api.wrongMove(miss.fen, miss.uci));
+  const { data } = useResource(`miss:${miss.fen} ${miss.uci}`, () => api.wrongMove(miss.fen, miss.uci));
   const grade = data ? (data.label.toLowerCase() as Grade) : null;
   return (
     <>
       <h1>
         {moveName(miss.fen, miss.san)} {grade ? <em className={grade}>{gradeName(grade)}</em> : null}
       </h1>
-      <p>{data ? firstSentences(data.comment, 1) : error ? 'Not the one.' : 'Checking…'}</p>
+      <p>{data ? firstSentences(data.comment, 1) : 'Not the one.'}</p>
       <div className="actions">
         {data && data.line.length > 1 ? (
           <Btn look="primary" icon="play" onClick={() => show(missShow(miss.fen, data, plays()))}>

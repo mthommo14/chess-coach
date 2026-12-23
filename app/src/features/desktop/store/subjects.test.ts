@@ -37,6 +37,13 @@ const REVIEW = {
 } as unknown as GameReview;
 const reviewed = () => gameLoaded(gameTab('g', REVIEW), REVIEW);
 
+test('a board says that it is loading until there is something on it', () => {
+  for (const tab of [gameTab('g', REVIEW), setTab('p', 's1'), lessonTab('l', { id: 'l1' })]) {
+    expect(turnText(tab)).toEqual({ text: 'Loading', side: null, mine: null });
+  }
+  for (const tab of [reviewed(), opened(), learning()]) expect(turnText(tab).text).not.toBe('Loading');
+});
+
 describe('a finished game', () => {
   test('opens at the player\'s first move worth stopping at, and keeps its place after that', () => {
     const tab = reviewed();

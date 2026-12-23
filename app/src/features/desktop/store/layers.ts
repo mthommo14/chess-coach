@@ -3,7 +3,7 @@
 import type { BoardEvent, MoveBy, TriedMove } from '@/api/types';
 import { overlook } from '@/features/puzzle/session';
 
-import { extend, fenAt, lineFrom, shownFen } from './line';
+import { extend, lineFrom, shownFen } from './line';
 import type { Show, ShowStep, Tab, Trial } from './model';
 
 // ---------- trying a move ----------
@@ -137,7 +137,7 @@ function plyOf(tab: Tab, show: Show): number | null {
 
 /** Another go at a move of the game, from the position before it. */
 export function retryMove(tab: Tab, ply: number): Tab {
-  return { ...tab, show: null, trial: null, retry: ply, line: { ...tab.line, cursor: ply - 1 } };
+  return { ...tab, show: null, trial: null, retry: ply, revealed: false, line: { ...tab.line, cursor: ply - 1 } };
 }
 
 /** Leaves the demonstration for what it was about, with nothing to have another go at. */
@@ -187,5 +187,3 @@ export function showEvent(tab: Tab, event: BoardEvent, playing: boolean): Tab {
   );
   return startShow(tab, show);
 }
-
-export const trialFen = (trial: Trial): string => fenAt(trial.line);
