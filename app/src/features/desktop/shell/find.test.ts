@@ -84,4 +84,6 @@ test('what somebody means by a few words', () => {
   expect(meaningOf('play the vienna against Stockfish')).toEqual({ verb: 'play', about: 'vienna' });
   expect(meaningOf('player')).toEqual({ verb: null, about: 'player' });
   expect(openingName('Italian Game')).toEqual({ short: 'Italian Game', family: null });
+  expect(openingName('Giuoco Piano Game: ...5.d3 h6')).toEqual({ short: 'Giuoco Piano Game', family: null });
+  expect(openingName('Ruy Lopez: Exchange Variation...5.d4 exd4')).toEqual({ short: 'Exchange Variation', family: 'Ruy Lopez' });
 });

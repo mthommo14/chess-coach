@@ -70,8 +70,9 @@ export function fits(typed: string, ...texts: readonly (string | null | undefine
   return plain(typed).split(/[^\p{L}\p{N}]+/u).filter(Boolean).every((one) => words.some((word) => word.startsWith(one)));
 }
 
-/** "Caro-Kann Defense: Alien Gambit" is the Alien Gambit of the Caro-Kann Defense. */
-export function openingName(name: string): { readonly short: string; readonly family: string | null } {
+/** "Caro-Kann Defense: Alien Gambit" is the Alien Gambit of the Caro-Kann Defense. Moves after a name ("...4.d4 cxd4") are no part of it. */
+export function openingName(whole: string): { readonly short: string; readonly family: string | null } {
+  const name = whole.replace(/:?\s*\.\.\..*$/, '') || whole;
   const at = name.indexOf(': ');
   return at < 0 ? { short: name, family: null } : { short: name.slice(at + 2), family: name.slice(0, at) };
 }
