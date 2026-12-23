@@ -16,13 +16,11 @@ import { useKnown } from './known';
 import { offersOf, type Offer, type Offers } from './offers';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
-import { focusComposer, TextBox } from './TextBox';
+import { backToText, TextBox } from './TextBox';
 import { offerTyped, playTyped } from './typed';
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
 
-/** A finger that pressed an answer wants to see what comes of it, and not the keyboard over it. */
-const hasKeys = () => window.matchMedia('(hover: hover)').matches;
 
 export function Composer() {
   const space = useWorkspace();
@@ -37,8 +35,7 @@ export function Composer() {
   const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? choicesNow(thread) ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
   const choose = (offer: Offer) => {
     press(offer);
-    // The answers go away, and the keyboard stays where the talk goes on.
-    if (hasKeys()) focusComposer();
+    backToText();
   };
   const send = () => {
     const uci = library === null ? playTyped(board, draft) : null;

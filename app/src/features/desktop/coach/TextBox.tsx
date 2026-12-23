@@ -8,6 +8,14 @@ const MOST_HEIGHT = 144;
 
 export const focusComposer = () => document.querySelector<HTMLTextAreaElement>('.type textarea')?.focus();
 
+/**
+ * What was pressed goes away, and the keyboard goes on where the talk does. A finger that pressed it wants to see what comes
+ * of it, and not the keyboard over it.
+ */
+export function backToText() {
+  if (window.matchMedia('(hover: hover)').matches) focusComposer();
+}
+
 export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onStop, onPaste, children }: {
   readonly value: string;
   readonly placeholder: string;

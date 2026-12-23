@@ -16,6 +16,7 @@ import type { ThreadColor } from '../threads';
 import { useWorkspace } from '../store/workspace';
 import { Dots, Mini, Notice, Skeleton, useStops } from '../ui';
 import { useNumberKeys } from './numberKeys';
+import { backToText } from './TextBox';
 import { seenGames, waysOf, type Maybe, type Way } from './ways';
 
 /** What is not known by then is left out: nobody waits for a list of things to do. */
@@ -64,7 +65,9 @@ export function Start({ color }: { readonly color: ThreadColor }) {
   };
   const press = (index: number) => {
     const way = ways[index];
-    if (way && making === null) go(way);
+    if (!way || making !== null) return;
+    go(way);
+    backToText();
   };
   useNumberKeys(ways.length, press);
   return (

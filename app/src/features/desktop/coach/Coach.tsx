@@ -17,7 +17,7 @@ import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { Failed, IconBtn, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
-import { useKnown } from './known';
+import { useKnown, useWaits } from './known';
 import { entriesOf, type Spot } from './messages';
 import { Scoresheet } from './Scoresheet';
 import { Start } from './Start';
@@ -142,6 +142,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   const board = boardOf(thread);
   const about = toldBoard(thread);
   const known = useKnown(about);
+  const waits = useWaits(about);
   // What is being typed takes nothing away.
   if (isUntouched({ ...thread, name: null, draft: '' })) return <div className="scroll" tabIndex={-1}><Start color={color} /></div>;
   if (words === 'failed') return <Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed>;
@@ -156,6 +157,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   // The board on show first: a move without a number is most likely one of its own.
   const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), standsOf(about, known));
+  if (entries.length === 0 && waits) return <Skeleton label="Looking at it" />;
   return <Talk key={thread.id} chat={chat} entries={entries} choices={choicesNow(thread)} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }
 
