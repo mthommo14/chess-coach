@@ -38,8 +38,9 @@ def feed_all(messages) -> list[tuple[str, dict]]:
 
 
 def test_text_deltas_are_streamed_once():
-    events = feed_all([*text_block_events("Hello ", "Alex."), result()])
-    assert events == [("text_delta", {"text": "Hello "}), ("text_delta", {"text": "Alex."})]
+    events = feed_all([*text_block_events("Hello Alex. ", "You hang ", "pieces."), result()])
+    assert events == [("text_delta", {"text": "Hello Alex. You hang "}), ("text_delta", {"text": "pieces."})]
+    assert feed_all([*text_block_events("Hello ", "Alex."), result()]) == [("text_delta", {"text": "Hello Alex."})]
 
 
 def test_whole_text_when_no_partial_events():
@@ -49,7 +50,7 @@ def test_whole_text_when_no_partial_events():
 
 def test_tool_calls_and_puzzle_set():
     msgs = [
-        *text_block_events("Let me look."),
+        *text_block_events("One moment. Let me look."),
         *tool_call("t1", "search_my_puzzles", {"puzzles": [], "summary": "Found 23 of your puzzles"}),
         *tool_call("t2", "create_puzzle_set", {"set": SET, "summary": 'Created "Forks" with 2 puzzles'}),
         *text_block_events("Here you go."),
@@ -57,7 +58,7 @@ def test_tool_calls_and_puzzle_set():
     ]
     events = feed_all(msgs)
     assert events == [
-        ("text_delta", {"text": "Let me look."}),
+        ("text_delta", {"text": "One moment. Let me look."}),
         ("tool_start", {"id": "t1", "name": "search_my_puzzles", "label": "Searching your games"}),
         ("tool_end", {"id": "t1", "ok": True, "summary": "Found 23 of your puzzles"}),
         ("tool_start", {"id": "t2", "name": "create_puzzle_set", "label": "Creating a puzzle set"}),
@@ -65,6 +66,36 @@ def test_tool_calls_and_puzzle_set():
         ("puzzle_set", {"set": SET}),
         ("text_delta", {"text": "\n\nHere you go."}),  # a new paragraph after the tool calls
     ]
+
+
+def test_what_the_coach_says_to_itself_before_a_tool_is_not_for_the_player():
+    """ "Now to move 12." stood in the middle of an answer to a grandmaster."""
+    looked = tool_call("t1", "analyse_position", {"summary": "Stockfish prefers Nf3"})
+    asked = tool_call("t2", "offer_choices", {"choices": {"prompt": None, "options": []}, "summary": "Asked you"})
+
+    def said(*messages) -> str:
+        return "".join(data["text"] for name, data in feed_all([*messages, result()]) if name == "text_delta")
+
+    assert (
+        said(*text_block_events("Now to ", "move 12."), *looked, *text_block_events("Nf3 is best.")) == "Nf3 is best."
+    )
+    assert said(*text_block_events("Nf3 is best."), *looked) == "Nf3 is best."  # nothing else came
+    assert said(*text_block_events("Which side do you play?"), *asked) == "Which side do you play?"
+    whole = "You were better there. The knight had to move."
+    assert said(*text_block_events(whole), *looked, *text_block_events("So move it.")) == f"{whole}\n\nSo move it."
+
+
+def test_a_move_the_coach_copied_wrongly_is_put_right_on_its_way_to_the_player(chat_client):
+    fen = "8/5kpp/4p3/r2b1pP1/5p2/3B2P1/5P1K/R7 w - - 0 38"
+    line = "38.Rxa5 fxg3+ 39.Kxg3 e5 40.Bxf5 g6 41.Bc2"
+    FakeClient.script = [
+        *tool_call("t1", "analyse_position", {"fen": fen, "lines": [{"line": line}], "summary": "Looked"}),
+        *text_block_events("White wins. The line is 38.Rxa5 fx", "g3+ 39.Kxg3 e5 40.Bxf5 g6 41.B", "h8. So take."),
+        result(),
+    ]
+    events = parse_stream(chat_client.post("/api/chat", json={"message": "and here?"}).text)
+    said = [data["text"] for name, data in events if name == "text_delta"]
+    assert "".join(said).strip() == f"White wins. The line is {line}. So take." and len(said) == 3
 
 
 def test_a_training_set_gets_its_card_too():
@@ -271,7 +302,7 @@ def test_query_data_tool(built):
 
 def test_chat_stream_end_to_end(chat_client):
     FakeClient.script = [
-        *text_block_events("Sure."),
+        *text_block_events("Sure. Here they are."),
         *tool_call("t1", "create_puzzle_set", {"set": SET, "summary": "Created"}),
         result(),
     ]
@@ -324,7 +355,12 @@ def test_chat_conflict_and_interrupt(chat_client):
     FakeClient.script = [result()]
     sid = parse_stream(chat_client.post("/api/chat", json={"message": "hi"}).text)[0][1]["session_id"]
 
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, *text_block_events("never sent"), result()]
+    FakeClient.script = [
+        *text_block_events("Thinking. Your"),
+        *["pause"] * 20,
+        *text_block_events("never sent"),
+        result(),
+    ]
     box = {}
     worker = threading.Thread(
         target=lambda: box.update(resp=chat_client.post("/api/chat", json={"session_id": sid, "message": "long"}))
@@ -368,7 +404,7 @@ def test_a_turn_whose_app_went_away_gives_way_to_a_new_one(built, monkeypatch):
 
     monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     FakeClient.instances = []
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 20, result()]
 
     async def scenario():
         manager = chat.ChatManager()
@@ -395,7 +431,7 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
 
     monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     FakeClient.instances = []
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 4, *text_block_events("it over."), result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 4, *text_block_events("it over."), result()]
 
     async def scenario():
         manager = chat.ChatManager()

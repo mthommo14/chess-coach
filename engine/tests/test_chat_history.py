@@ -14,13 +14,13 @@ from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
 SAID = [
-    *text_block_events("Let me ", "look."),
+    *text_block_events("One moment. Let me ", "look."),
     *tool_call("t1", "get_mistakes", {"summary": "Checked your mistakes"}),
     *text_block_events("You hang ", "pieces."),
     result(),
 ]
 KEPT = [
-    {"event": "text_delta", "data": {"text": "Let me look."}},
+    {"event": "text_delta", "data": {"text": "One moment. Let me look."}},
     {"event": "tool_start", "data": {"id": "t1", "name": "get_mistakes", "label": "Looking for repeated mistakes"}},
     {"event": "tool_end", "data": {"id": "t1", "ok": True, "summary": "Checked your mistakes"}},
     {"event": "text_delta", "data": {"text": "\n\nYou hang pieces."}},
@@ -101,7 +101,7 @@ def test_a_conversation_is_read_back_as_it_was_told(client):
 @pytest.mark.parametrize(("part", "spec"), [("look.", "2.3"), ("look.", "2.4"), ("", "2.4")])
 def test_the_answer_is_finished_and_kept_when_the_reader_goes_away(client, part, spec):
     """In the middle of it, or before it began. Servers for ASGI 2.4 say so with an error when something is sent."""
-    FakeClient.script = [*text_block_events("Let me ", "look."), "pause", "pause", *SAID[4:]]
+    FakeClient.script = [*text_block_events("One moment. Let me ", "look."), "pause", "pause", *SAID[4:]]
     client.portal.call(leave_after, client.app, {"message": "What do I get wrong?"}, part, spec)
     [sid] = sessions()
     [turn] = read(client, sid)
@@ -113,7 +113,7 @@ def test_the_answer_is_finished_and_kept_when_the_reader_goes_away(client, part,
 
 
 def test_the_question_is_there_while_it_is_being_answered(client):
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 40, result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 40, result()]
     board = {"mode": "free", "start_fen": "8/8/8/8/8/2k5/8/K6R w - - 0 1", "fen": "8/8/8/8/8/2k5/8/K6R w - - 0 1"}
     worker = threading.Thread(target=ask, args=(client, "long"), kwargs={"board": board})
     worker.start()
@@ -127,7 +127,10 @@ def test_the_question_is_there_while_it_is_being_answered(client):
     client.post(f"/api/chat/{sid}/interrupt")
     worker.join(20)
     [turn] = read(client, sid)
-    assert (turn["status"], turn["events"]) == ("stopped", [{"event": "text_delta", "data": {"text": "Thinking"}}])
+    assert (turn["status"], turn["events"]) == (
+        "stopped",
+        [{"event": "text_delta", "data": {"text": "Thinking. Your"}}],
+    )
 
 
 def test_the_database_is_never_waited_for_where_every_conversation_waits(client, monkeypatch):
@@ -147,7 +150,7 @@ def test_the_database_is_never_waited_for_where_every_conversation_waits(client,
 
 
 def test_an_answer_that_failed_says_so(client):
-    FakeClient.script = [*text_block_events("Let me ", "look."), result(True, 529)]
+    FakeClient.script = [*text_block_events("One moment. Let me ", "look."), result(True, 529)]
     [turn] = read(client, ask(client, "hi"))
     assert turn["status"] == "failed" and [e["event"] for e in turn["events"]] == ["text_delta", "error"]
 
@@ -203,7 +206,7 @@ def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(clie
     ask(client, "How do I stop that?", sid)
     asked = FakeClient.instances[-1]
     assert asked.options.resume is None and asked.options.session_id not in ("s", sid)
-    assert "The player: What do I keep getting wrong?\nYou: Let me look. You hang pieces." in asked.prompt
+    assert "The player: What do I keep getting wrong?\nYou: One moment. Let me look. You hang pieces." in asked.prompt
     assert asked.prompt.endswith(f"\n\nHow do I stop that?\n\n{chat.SHORT}")
     assert [t["status"] for t in read(client, sid)] == ["done", "done"]
 
@@ -250,9 +253,9 @@ def test_a_request_that_ends_before_the_answer_was_passed_on_frees_the_conversat
 
 def test_a_new_question_ends_the_answer_nobody_is_reading(client):
     """Retry right after the app is opened again, from an app that does not read back."""
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 40, result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 40, result()]
     worker = threading.Thread(
-        target=lambda: client.portal.call(leave_after, client.app, {"message": "long"}, "Thinking")
+        target=lambda: client.portal.call(leave_after, client.app, {"message": "long"}, "Thinking. Your")
     )
     worker.start()
     until(lambda: any(t.abandoned for t in client.app.state.chat.turns.values()))
@@ -266,7 +269,7 @@ def test_a_new_question_ends_the_answer_nobody_is_reading(client):
 def test_another_copy_can_end_the_answer_nobody_is_reading(shared, data_dir, monkeypatch):
     monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
     monkeypatch.setattr(turns, "BEAT_SECONDS", 0.05)
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 40, result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 40, result()]
 
     async def scenario() -> None:
         here, there = chat.ChatManager(), chat.ChatManager()

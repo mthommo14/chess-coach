@@ -2,9 +2,10 @@
 server-sent events (docs/api.md)."""
 
 import json
+import re
 from typing import Any
 
-from chess_coach.coach import messages
+from chess_coach.coach import lines, messages
 from chess_coach.coach.messages import ResultMessage, kind
 from chess_coach.coach.tools import LABELS, SERVER, SHOWN
 
@@ -35,6 +36,8 @@ def _tool_payload(content: Any) -> dict:
 
 NAMES = {"set": "puzzle_set"}  # the events that are not called what the field of the tool's result is
 WRAPPED = ("set", "lesson", "level")  # these come as {"set": ...}, the others as they are
+TO_ITSELF = 80  # characters: one sentence so short, and then a tool, is the coach talking to itself ("Now to move 12.")
+MORE = re.compile(r"[.!?:][\"')*]*\s+\S|\n")  # a second sentence has begun
 
 
 class Translator:
@@ -45,7 +48,11 @@ class Translator:
         self.block_streamed = False  # text deltas already sent for the current text block
         self.sent_text = False
         self.tool_since_text = False
+        self.lines: lines.Reader | None = None  # plays the lines in a model's words through before they are passed on
+        self.waiting: str | None = None  # the first words of a text, until it is plain that they are for the player
+        self.to_itself = ""  # words before a tool, for when no others come
         self.interrupted = False
+        self.under = ""  # what goes under the words as a tool wrote it, such as a PGN
         self.choices: dict | None = None  # kept to the end, because they belong to the words that come before them
         self.result: ResultMessage | None = None
         self.problem: str | None = None  # why Claude did not answer, when it says so
@@ -59,6 +66,26 @@ class Translator:
         self.sent_text, self.tool_since_text = True, False
         return [("text_delta", {"text": text})]
 
+    def _streamed(self, text: str) -> list[tuple[str, dict]]:
+        """Words as the model writes them. The first few wait until more follow, a third of a second at the most."""
+        if self.waiting is not None:
+            self.waiting += text
+            if len(self.waiting) <= TO_ITSELF and not MORE.search(self.waiting):
+                return []
+            text, self.waiting = self.waiting, None
+        return self._text(self.lines.feed(text) if self.lines else text)
+
+    def _whole(self, text: str = "") -> list[tuple[str, dict]]:
+        """The last words of a text, with those that were still held back."""
+        text, self.waiting = (self.waiting or "") + text, None
+        return self._text(self.lines.feed(text) + self.lines.end() if self.lines else text)
+
+    def _before(self, tool: str) -> list[tuple[str, dict]]:
+        """A tool follows. A short sentence before it was not for the player, unless its buttons belong to it."""
+        if self.waiting and tool != "offer_choices":
+            self.to_itself, self.waiting = self.waiting, None
+        return self._whole()
+
     def feed(self, msg: Any) -> list[tuple[str, dict]]:
         out: list[tuple[str, dict]] = []
         what = kind(msg)
@@ -66,12 +93,17 @@ class Translator:
         if what == "StreamEvent":
             ev = msg.event
             step = ev.get("type")
-            if step == "content_block_start" and ev.get("content_block", {}).get("type") == "text":
-                self.block_streamed = False
+            block = ev.get("content_block") or {}
+            if step == "content_block_start" and block.get("type") == "text":
+                self.block_streamed, self.waiting = False, ""
+            elif step == "content_block_start" and block.get("type") == "tool_use":
+                out += self._before(short_name(block.get("name", "")))
+            elif step == "message_delta" or (step == "content_block_stop" and self.waiting is None):
+                out += self._whole()
             elif step == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
                 text = ev["delta"].get("text", "")
                 if text:
-                    out += self._text(text)
+                    out += self._streamed(text)
                     self.block_streamed = True
         elif what == "AssistantMessage" and msg.error:
             self.problem = msg.error  # its text is Claude Code's own ("Please run /login"), not the coach's
@@ -79,10 +111,11 @@ class Translator:
             for block in msg.content:
                 if kind(block) == "TextBlock":
                     if not self.block_streamed:  # no partial events for this block: send it whole
-                        out += self._text(block.text)
+                        out += self._whole(block.text)
                     self.block_streamed = False
                 elif kind(block) == "ToolUseBlock":
                     name = short_name(block.name)
+                    out += self._before(name)
                     self.open_tools[block.id] = name
                     self.tool_since_text = True
                     out.append(("tool_start", {"id": block.id, "name": name, "label": LABELS.get(name, "Working")}))
@@ -97,6 +130,8 @@ class Translator:
                     out.append(("tool_end", {"id": block.tool_use_id, "ok": False, "summary": "Stopped"}))
                     continue
                 payload = _tool_payload(block.content)
+                if self.lines:
+                    self.lines.learn({k: v for k, v in payload.items() if k != "how_to"})
                 ok = not block.is_error
                 # What a failed call says is written for the coach, which reads it and tries again.
                 summary = str(payload.get("summary") or "Done")[:160] if ok else "That did not work"
@@ -117,15 +152,23 @@ class Translator:
                 continue
             if field == "choices":
                 self.choices = found
+            elif field == "under":
+                self.under = found["text"]
             else:
                 out.append((NAMES.get(field, field), {field: found} if field in WRAPPED else found))
         return out
 
     def finish(self) -> list[tuple[str, dict]]:
-        """Close tool calls that never got a result (for example after an interrupt), and give the buttons for what was
-        said."""
-        out = [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
+        """Close tool calls that never got a result (for example after an interrupt), and give the last words and the
+        buttons for what was said."""
+        out = self._whole()
+        if not self.sent_text and not self.interrupted:
+            out += self._text(self.to_itself)
+        out += [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
         self.open_tools.clear()
+        if self.under and not self.interrupted:
+            self.tool_since_text = True  # a paragraph of its own
+            out += self._text(self.under)
         if self.choices and self.sent_text and not self.interrupted:
             out.append(("choices", self.choices))
         self.choices = None

@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import state, turns
-from chess_coach.coach import board, direct, first, messages, openrouter, recap, tools, typed
+from chess_coach.coach import board, direct, first, lines, messages, openrouter, recap, tools, typed
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -38,6 +38,7 @@ UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
 # The rules say so too, but Claude wrote 56 words at the median until it stood beside the question: then 36, with more
 # of it right. A model from OpenRouter has its answers counted instead (`proof.py`).
 SHORT = "[Answer in one or two sentences, under 35 words, unless they ask for more.]"
+EARLIER = 10  # turns: the lines told in these may be gone on with
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
 
 
@@ -107,6 +108,18 @@ def _claudes_own(session_id: str) -> str | None:
     row = state.get_chat_session(session_id)
     known = row and row["sdk_session_id"]
     return known if known and sdk.get_session_info(known, directory=str(workdir())) else None
+
+
+def _reader(prompt: str, parsed: board.BoardState | None, session_id: str) -> lines.Reader:
+    """What plays the lines of the answer through, with every position this conversation has been about so far. More
+    come with the results of the tools."""
+    reader = lines.Reader()
+    if parsed is not None:
+        reader.stood([*parsed.path(), parsed.screen, *(b for b, _ in parsed.wrong)])
+    for turn in state.chat_turns(session_id)[-EARLIER:]:
+        reader.learn([turn["message"], *(e["data"] for e in turn["events"])])
+    reader.learn(prompt)
+    return reader
 
 
 def new_client(session_id: str, claudes: str | None):
@@ -352,6 +365,7 @@ class ChatManager:
             client = new_client(turn.session_id, claudes)
             await client.connect()
             turn.client = client
+            tr.lines = await turn.work(_reader, prompt, parsed, turn.session_id)
             try:
                 if turn.stopped.is_set():
                     return

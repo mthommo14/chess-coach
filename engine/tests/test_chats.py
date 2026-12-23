@@ -175,7 +175,7 @@ def test_what_the_coach_made_is_what_it_is_about_and_that_stays(client):
 
 
 def test_it_says_which_are_being_answered(client):
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 40, result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 40, result()]
     worker = threading.Thread(target=ask, args=(client, "long"))
     worker.start()
     until(lambda: listed(client))
@@ -240,7 +240,7 @@ def test_after_a_while_every_word_of_it_is_deleted(client, monkeypatch):
 
 
 def test_deleting_one_stops_its_answer(client):
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 40, result()]
+    FakeClient.script = [*text_block_events("Thinking. Your"), *["pause"] * 40, result()]
     worker = threading.Thread(target=ask, args=(client, "long"))
     worker.start()
     until(lambda: any(c.pausing for c in FakeClient.instances))
