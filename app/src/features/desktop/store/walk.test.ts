@@ -167,6 +167,12 @@ describe('the pace', () => {
     expect(goingOf(found('you_play'), 'normal')).toMatchObject({ does: 'next' });
     expect(goingOf(found('together'), 'normal')).toBeNull();
   });
+
+  test.each([['of the first steps', 'first-steps/1-pawn'], ['of a step of the path', null]])('tells the rest of what happened by itself in a lesson %s', (_, note) => {
+    const first = { ...QUESTION, note, opening: null };
+    const found = walkTried(move(walkStep(run(begun(lesson(MOVES.board, { note, opening: null }))), first, PLAYING), 'g1f3', 0), 'g1f3', reply('right'));
+    expect(goingOf(found, 'normal')).toMatchObject({ does: 'next' });
+  });
 });
 
 test('the coach\'s own step in an answer is the lesson, until the rest of it has been read', () => {

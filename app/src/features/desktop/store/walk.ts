@@ -107,7 +107,7 @@ export function walkOfEvent(event: BoardEvent, known: Walk | null): Walk | null 
 /** Between two moves of a step, and before its first. */
 export const MOVE_MS = 900;
 const FIRST_MS = 500;
-/** After an answer that was right, in a lesson the player plays. */
+/** After an answer that was right, in a lesson the player plays or one of the first steps. */
 const FOUND_MS = 700;
 const LETTER_MS = 60;
 const WORDS_LEAST_MS = 2000;
@@ -115,6 +115,12 @@ const WORDS_MOST_MS = 9000;
 
 /** How much longer or shorter everything takes at each pace the player can choose. */
 export const PACE = { slow: 1.5, normal: 1, fast: 0.6 } as const;
+
+/**
+ * A lesson for somebody new, by its note or as a step of the path. What happened after a move is told in two halves
+ * there, so the second one comes by itself.
+ */
+const isFirstSteps = ({ note, opening }: Walk) => note?.startsWith('first-steps/') || (note === null && opening === null);
 
 /** What the lesson does next without a press, and after how long. Null when it waits for the player. */
 export function walkGoesOn(board: Board, pace: keyof typeof PACE): { readonly does: 'move' | 'next'; readonly ms: number } | null {
@@ -128,7 +134,7 @@ export function walkGoesOn(board: Board, pace: keyof typeof PACE): { readonly do
       if (cursor < moves.length) return { does: 'move', ms: at(cursor === from ? FIRST_MS : MOVE_MS) };
       return { does: 'next', ms: at(Math.min(WORDS_MOST_MS, Math.max(WORDS_LEAST_MS, walk.says.length * LETTER_MS))) };
     case 'answered':
-      return walk.how === 'you_play' ? { does: 'next', ms: at(FOUND_MS) } : null;
+      return walk.how === 'you_play' || isFirstSteps(walk) ? { does: 'next', ms: at(FOUND_MS) } : null;
     default:
       return null;
   }
