@@ -295,6 +295,45 @@ def test_the_first_games_are_there_after_the_first_part(client, sites, quick_eng
     assert client.get("/api/games").json()["total"] == 0  # none of it at the usual player's
 
 
+@pytest.mark.parametrize("step", ["analysis", "puzzles"])
+def test_a_first_job_outlasts_a_minute_without_stockfish(client, sites, quick_engine, no_puzzles, monkeypatch, step):
+    from chess_coach import puzzles
+
+    monkeypatch.setattr(newcomer, "PARTS", (2, 3))
+    waited = []
+    monkeypatch.setattr(newcomer.time, "sleep", waited.append)
+    where, name = (analyse, "analyse") if step == "analysis" else (puzzles, "run")
+    works, failures = getattr(where, name), [1]
+
+    def busy(*args, **kwargs):
+        if failures:
+            failures.pop()
+            raise stockfish.EngineFailedError()
+        return works(*args, **kwargs)
+
+    monkeypatch.setattr(where, name, busy)
+    sites.chess_com["example_friend"] = [
+        chess_com_game(100 + i, "Example_Friend", "opp", NOW - i * HOUR, "rapid", MOVES) for i in range(5)
+    ]
+    friend = add(client, site="chess.com", username="example_friend")
+    run_first(friend)
+    done = client.get(f"/api/jobs/{friend['job']['id']}", headers=as_(friend)).json()
+    assert (done["status"], done["ready"], waited) == ("done", 5, [60])
+
+
+def test_a_stockfish_that_never_answers_ends_the_job(monkeypatch):
+    monkeypatch.setattr(newcomer.time, "sleep", lambda _: None)
+    tries = []
+
+    def broken():
+        tries.append(1)
+        raise stockfish.EngineFailedError()
+
+    with pytest.raises(stockfish.EngineFailedError):
+        newcomer.patiently(broken)
+    assert len(tries) == 2
+
+
 def test_an_account_without_games_is_told_so(client, sites, no_puzzles):
     sites.lichess["example_friend"] = []
     friend = add(client, site="lichess", username="example_friend")

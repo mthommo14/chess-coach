@@ -34,7 +34,7 @@ def lichess_game(game_id: str, white: str, black: str, ended: int, **more) -> di
         "clock": {"initial": 300, "increment": 3, "totalTime": 420},
         "opening": {"eco": "C20", "name": "King's Pawn Game"},
         "pgn": pgn("1. e4 { [%clk 0:05:00] } 1... e5 { [%clk 0:05:00] }", white, black, "1-0", ECO="C20",
-                   Site=f"https://lichess.org/{game_id}"),
+                   Site=f"https://lichess.org/game/{game_id}"),
     } | more  # fmt: skip
 
 

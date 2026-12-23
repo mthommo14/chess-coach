@@ -5,14 +5,21 @@ nothing that is shown changes later. Their mistakes and puzzles follow at once, 
 ones, a part at a time.
 """
 
+import logging
 import os
+import time
+from collections.abc import Callable
+from functools import partial
 
-from chess_coach import analyse, collect, config, jobs, players, state
+from chess_coach import analyse, collect, config, jobs, players, state, stockfish
 from chess_coach.lazy import pl
+
+log = logging.getLogger("chess_coach.newcomer")
 
 FIRST = 4  # as many as are searched side by side on a small computer
 PARTS = (FIRST, 10, 10, 16)
 LOOKED_AT = 100  # the newest games, to see what kind of game the player plays
+PAUSE = 60  # seconds
 
 
 def most_played(games: "pl.DataFrame") -> str:
@@ -20,6 +27,17 @@ def most_played(games: "pl.DataFrame") -> str:
     counts = dict(games.group_by("time_class").len().rows())
     kinds = [kind for kind in config.TIME_CLASSES if counts.get(kind)]
     return max(kinds, key=lambda kind: counts[kind], default=config.TIME_CLASSES[0])
+
+
+def patiently(step: Callable[[], None]) -> None:
+    """Do it, and once more after a pause when Stockfish gives no answer, which a computer that is busy with something
+    else can cause. What was finished is kept, so only the rest is done again."""
+    try:
+        step()
+    except stockfish.EngineFailedError as err:
+        log.warning("Trying again in %d seconds: %s", PAUSE, err)
+        time.sleep(PAUSE)
+        step()
 
 
 def run(job_id: str) -> dict:
@@ -46,8 +64,9 @@ def run(job_id: str) -> dict:
         workers = max(1, cores - 1 if first else cores // 2)  # somebody is waiting for the first part
         step = f"Analysing your newest {kind} games" if first else f"Analysing more of your {kind} games"
         state.update_job(job_id, step=step, done=0, total=len(part))
-        analyse.run(game_ids=part, workers=workers, on_progress=jobs.progress(job_id, step))
+        report = jobs.progress(job_id, step)
+        patiently(partial(analyse.run, game_ids=part, workers=workers, on_progress=report))
         jobs.name_mistakes(job_id)
         state.update_job(job_id, result={"ready": min(start, len(chosen))})
-        jobs.check_puzzles(job_id, workers)
+        patiently(partial(jobs.check_puzzles, job_id, workers))
     return {"ready": len(chosen)}

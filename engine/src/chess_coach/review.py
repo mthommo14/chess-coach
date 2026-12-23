@@ -11,7 +11,7 @@ from chess_coach.lazy import pl
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
 LICHESS_GAME = re.compile(
-    r"lichess\.org/(?:game/export/|embed/(?:game/)?)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:$|[/?#])", re.I
+    r"lichess\.org/(?:game/(?:export/)?|embed/(?:game/)?)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:$|[/?#])", re.I
 )
 _LICHESS_PAGES = {"analysis", "training", "practice", "streamer", "insights", "features"}  # as long as a game's id
 _ID = re.compile(r"\d+|pgn[0-9a-f]{12}")

@@ -92,9 +92,14 @@ def test_too_much_text_is_refused(client):
 
 def test_an_address_on_lichess(client, sites):
     sites.lichess["example_friend"] = [lichess_game("aBcd1234", "Example_Friend", "Opp", NOW)]
-    for address in ("https://lichess.org/aBcd1234", "lichess.org/aBcd1234/black#3", "https://lichess.org/aBcd1234WxYz"):
+    for address in ("https://lichess.org/aBcd1234", "lichess.org/aBcd1234/black#3", "https://lichess.org/aBcd1234WxYz",
+                    "https://lichess.org/game/aBcd1234"):  # fmt: skip
         found = read(client, address)
         assert (found["from"], found["white"], len(found["moves"])) == ("lichess", "Example_Friend", 2)
+        assert found["id"] is None  # not the usual player's game
+    sam = client.post("/api/players", json={"site": "lichess", "username": "example_friend"}).json()
+    mine = client.post("/api/games/read", json={"text": address}, headers={players.HEADER: sam["id"]}).json()
+    assert (mine["id"], mine["yours"]) == ("aBcd1234", "white")
     assert "no game at that address" in refused(
         client.post("/api/games/read", json={"text": "https://lichess.org/zzzzzzzz"}), 404
     )
