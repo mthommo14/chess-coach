@@ -89,6 +89,23 @@ Every non-2xx response has this body:
 { "uci": "g1f3", "san": "Nf3" }
 ```
 
+### Picture
+
+The position that stands for a row in a list, for a small picture beside it.
+It is always in the field `board`, and `null` when there is none.
+
+```json
+{
+  "fen": "r1bq1rk1/pp2ppbp/2Np1np1/8/4P3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 9",
+  "orientation": "white",
+  "last_move": { "uci": "d4c6", "san": "Nxc6" }
+}
+```
+
+- `last_move` is the move that led to `fen`, so it has been played there already, and it can be `null`.
+- `orientation` is the side it is seen from: the player's own, and White's where they have none.
+- `GET /api/chats`, `GameSummary`, `LessonSummary`, `WalkSummary`, the list of AI games and `mistakes` in `GET /api/progress` have one.
+
 ### Player
 
 ```json
@@ -650,6 +667,7 @@ One move of an opening lesson's line.
   "line_count": 5,
   "drilled_lines": 2,
   "puzzle_set_id": "set_01JFZ3M0XK",
+  "board": Picture,
   "created_at": "2026-12-20T03:15:00Z"
 }
 ```
@@ -658,6 +676,7 @@ One move of an opening lesson's line.
 - `side` is the side the player plays, `white` or `black`.
 - `drilled_lines` is how many of the lines have at least one finished drill.
 - `puzzle_set_id` is the lesson's puzzle set, or `null` when no puzzle fitted.
+- `board` is the end of the opening's own moves.
 
 ### Lesson
 
@@ -720,11 +739,14 @@ One of the player's games in a list.
   "mistakes": 1,
   "blunders": 2,
   "patterns": ["missed_mate"],
-  "yours": true
+  "yours": true,
+  "board": Picture
 }
 ```
 
 - `url` is `null` for a game that was pasted without an address.
+- `board` is the position after the move that turned the game (`turning_ply` in the review), and the last position when no move did or the game is not analysed.
+  `last_move` can be `null` in a game that is not analysed.
 - `yours` is `false` for a game of others that was pasted for a review, which is only ever read by its `id`.
   Its `time_class` is `other`, and `color` is the side the review is written for.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
@@ -1217,9 +1239,8 @@ Query: `limit` (1 to 100, default 50) and `before`, the `next` of the answer bef
 - `about` is the first thing the conversation was about, from the boards that were sent and from what the coach opened, or `null` when it was about nothing in particular.
   `kind` is `game` (a reviewed or pasted game), `ai_game`, `puzzles` (a puzzle set), `lesson` (an opening lesson) or `walk` (a lesson on the board), and `id` is the one its own address takes.
   `title` is `null` when the server does not have the thing any more.
-- `board` is the position that the newest board shows, for a small picture: what the coach put on it last, with a line played as far as it plays by itself, and otherwise the board that was sent.
-  `last_move` is the move that led there, or `null`.
-  `board` is `null` when there never was one.
+- `board` is a `Picture` of the position that the newest board shows: what the coach put on it last, with a line played as far as it plays by itself, and otherwise the board that was sent.
+  It is `null` when there never was one.
 - `turns` is how many questions there are, and `status` is that of the newest one, as in `GET /api/chat/{session_id}`.
 - `used_at` is when the last question was asked.
   A new name or colour does not change it.
@@ -1282,7 +1303,7 @@ It waits for no long search, because later parts are worked out afterwards.
 ### GET /api/walks
 
 `200 { "walks": [WalkSummary, ...] }`, the last one used first, at most 30.
-A `WalkSummary` is a `Walk` without `says`, `board` and `choices`.
+A `WalkSummary` is a `Walk` without `says` and `choices`, and its `board` is a `Picture` of where the lesson stands instead of a `BoardEvent`.
 A lesson that was left half way goes on where it was, on any day.
 
 ### GET /api/walks/{id}
@@ -1533,7 +1554,8 @@ What a game can be started with.
 
 ### GET /api/ai-games
 
-Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn` and with `plies`.
+Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn`, and with three more fields.
+`plies` is how many moves were made, `board` is the `Picture` of the last position, and `turning_move` is the name of the move at `turning_ply`, such as `34.g3`, or `null` when that is `null`.
 `running` is the id of the one that is `playing`, or `null`.
 
 ### POST /api/ai-games
@@ -1935,7 +1957,9 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
       "games": 2,
       "points_lost": 1.4,
       "share_of_loss": 0.21,
-      "often": [{ "context": "while_ahead", "count": 2 }]
+      "often": [{ "context": "while_ahead", "count": 2 }],
+      "newest": { "game_id": "143211223344", "ply": 13 },
+      "board": Picture
     }
   ],
   "trend": {
@@ -1992,6 +2016,7 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
 - `days_in_a_row` counts days in the player's time zone with a finished puzzle, a drill, a practice game or a question to the coach, back from today, or from yesterday when there is nothing today yet.
   It is there to look back on: the app shows it from 2 up, and never warns that it could end.
 - `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
+  `newest` is the move with this mistake in the newest game that has one, the costliest of them there, and `board` is the position after it, with that move as `last_move`.
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
   The app must not claim a change from one group.
 - Below `games_needed` analysed games everything here is a first hint and not a settled pattern, and the app says so.
