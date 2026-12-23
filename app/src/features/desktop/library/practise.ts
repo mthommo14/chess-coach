@@ -5,7 +5,7 @@ import { api, ApiError } from '@/api/client';
 import type { PuzzleSetSummary, TrainingSetRequest } from '@/api/types';
 
 import { openSet } from '../drive/actions';
-import { invalidate } from '../resource';
+import { invalidate, provide } from '../resource';
 import { workspace } from '../store/workspace';
 import { showToast } from '../toast';
 
@@ -20,6 +20,8 @@ export function useSetMaker() {
     setError(null);
     try {
       const set = await load();
+      // Its puzzles are there before it opens, so that no empty board comes in between. Where they do not come, its thread says so.
+      await api.puzzleSet(set.id).then((whole) => provide(`set:${set.id}`, whole), () => undefined);
       invalidate('sets');
       const now = workspace.get();
       // Somebody who has gone somewhere else in the meantime is not pulled back.
