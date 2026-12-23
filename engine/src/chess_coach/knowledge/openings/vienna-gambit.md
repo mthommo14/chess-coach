@@ -24,6 +24,6 @@ White has to remember one thing: the f-pawn no longer covers the diagonal from h
 
 ## Boards
 
-- `start` | white better | 1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 | Black took the pawn, and all the pieces are at home.
 - `start` | equal | 1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.Nf3 Be7 6.d4 O-O | The right way for Black.
+- `start` | white better | 1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 | Black took the pawn, and all the pieces are at home.
 - `start` | equal | 1.e4 e5 2.Nc3 Nf6 3.f4 d5 4.fxe5 Nxe4 5.d3 Qh4+ 6.g3 Nxg3 7.Nf3 Qh5 8.Nxd5 | A known trick with the open diagonal, and White's answer to it.

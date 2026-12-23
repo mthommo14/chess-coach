@@ -375,6 +375,32 @@ def test_the_later_parts_are_worked_out_once(stockfish):
     assert [p["id"] for p in state.get_walk(walk["id"])["plan"]["parts"]] == whole == ["moves", "next", "trap"]
 
 
+def test_an_opening_is_taught_against_two_answers_when_its_note_has_them(stockfish):
+    """In the Vienna Gambit they may take the pawn, but the right answer is 3...d5, and that one is the main line."""
+    walk = walks.go(start("Vienna Game: Vienna Gambit", side="white")["id"], part="next")
+    parts = {p["id"]: p["moves"] for p in state.get_walk(walk["id"])["plan"]["parts"]}
+    assert (parts["next"][0], parts["other"][0]) == ("d7d5", "e5f4")
+    while walk["step"] < walk["steps"]:
+        walk = walks.go(walk["id"], "next")
+    assert walk["choices"]["options"][0]["label"] == "Show me another answer"
+    last = [s for s in through(walk) if s["part"] == "other"][-1]
+    assert last["says"].endswith("Black took the pawn, and all the pieces are at home.")
+    # Whoever plays against it chooses their own answer: they are taught the right one, and no second.
+    walk = walks.go(start("Vienna Game: Vienna Gambit", side="black")["id"], part="next")
+    parts = {p["id"]: p["moves"] for p in state.get_walk(walk["id"])["plan"]["parts"]}
+    assert parts["next"][0] == "d7d5" and "other" not in parts
+
+
+def test_what_the_player_must_not_do_is_no_second_answer(stockfish):
+    """The note on the King's Gambit has 2...Bc5 3.fxe5, which gets White mated."""
+    mated = chess.Board()
+    for uci in ucis("1. e4 e5 2. f4 Bc5 3. fxe5 Qh4+ 4. Ke2 Qxe4#"):
+        mated.push_uci(uci)
+    stockfish.lost.add(mated.epd())
+    walk = walks.go(start("King's Gambit")["id"], part="next")
+    assert "other" not in [p["id"] for p in walk["parts"]]
+
+
 def test_a_part_that_was_left_out_comes_after_the_last(stockfish):
     walk = start("Italian Game: Shilling Trick")
     walk = walks.go(walk["id"], part="trap")

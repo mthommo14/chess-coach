@@ -472,7 +472,8 @@ def _opens(here: _Here) -> str:
         return f"You have {side}. Play your moves, and I answer them."
     if here.part["id"].startswith("b") and here.step.asks and not here.part["opens"]:
         return f"You have {side} here."
-    openers = {"next": "Now what usually comes after it.", "trap": "Here is a trap worth knowing."}
+    openers = {"next": "Now what usually comes after it.", "other": "Now another answer that you will meet.",
+               "trap": "Here is a trap worth knowing."}  # fmt: skip
     return here.part["opens"] or openers.get(here.part["id"], "")
 
 
@@ -594,7 +595,8 @@ def _choices(here: _Here) -> dict | None:
         return {"prompt": None, "options": options}
     for after in ids[ids.index(part["id"]) + 1 :][:1]:
         name = _part_of(here.walk, after)["name"]
-        label = {"next": "Show me what comes next", "trap": "Show me a trap"}.get(after, f"On to {name.lower()}")
+        labels = {"next": "Show me what comes next", "other": "Show me another answer", "trap": "Show me a trap"}
+        label = labels.get(after, f"On to {name.lower()}")
         offer(label, "lesson_step", walk_id=walk_id, part=after)
     if part["moves"] and here.place["how"] != "you_play":
         offer("Let me play the moves", "lesson_step", walk_id=walk_id, how="you_play", to="start")

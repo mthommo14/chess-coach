@@ -512,6 +512,7 @@ The steps, their moves and their words are worked out by the server from the ope
 - `parts` are the chapters, in order.
   A part's `steps` is `null` until it is worked out, which happens while the player is in the part before it.
   A part for which there is nothing to show goes away then: not every opening has a trap.
+  An opening with two answers worth knowing gets a part `other`, "Another answer", between `next` and `trap`.
 - `part`, `step` (from 1) and `steps` say where they are.
 - `status` is `going`, `paused` (the player asked for a pause), `part_done` (at the last step of a part, and done with it) or `done` (every part is).
 - `says` is what the coach says at this step, one or two short sentences that suit the player's level.

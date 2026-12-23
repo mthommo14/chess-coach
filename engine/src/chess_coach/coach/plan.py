@@ -270,9 +270,13 @@ def finish(plan: dict) -> dict:
     try:
         found = _Rest(opening, side, lessons.Evaluator(depth=DEPTH))
         out["win"] = round(found.win, 1)
-        if moves := found.follow():
+        if main := found.follow():
+            asks = _asks(found.fen, main, side)
+            out["parts"].append(_part("next", "What comes next", found.fen, main, side, asks=asks))
+        if other := found.other(main):
+            moves, says = other
             asks = _asks(found.fen, moves, side)
-            out["parts"].append(_part("next", "What comes next", found.fen, moves, side, asks=asks))
+            out["parts"].append(_part("other", "Another answer", found.fen, moves, side, asks=asks, closes=says))
         if moves := found.trap():
             fen, moves, slip = _nearer(found.fen, moves, found.slip)
             asks = _asks(fen, moves, side, slip)
@@ -302,12 +306,13 @@ class _Rest:
         self.main: list[str] = []
         self.slip: int | None = None
         note, root = _note_of(opening), list(opening.uci)
-        lines = [[m["uci"] for m in b.line] for b in note.boards if b.start == chess.STARTING_FEN] if note else []
-        self.from_note = [line[len(root) :] for line in lines if line[: len(root)] == root and len(line) > len(root)]
+        boards = [b for b in note.boards if b.start == chess.STARTING_FEN] if note else []
+        lines = [([m["uci"] for m in b.line], b.text) for b in boards]
+        self.from_note = [(x[len(root) :], says) for x, says in lines if x[: len(root)] == root and len(x) > len(root)]
 
     def follow(self) -> list[str]:
         """The main reply and the best play after it, ending with a move of the player's."""
-        line = next((line for line in self.from_note if self._slip_in(line) is None), [])
+        line = next((line for line, _ in self.from_note if self._slip_in(line) is None), [])
         if len(self.opening.uci) >= lessons.MAX_PLIES:
             return line
         index = openings.game_index(self.side)
@@ -323,9 +328,21 @@ class _Rest:
         self.main = list(seq[len(self.opening.uci) :])
         return self.main
 
+    def other(self, main: list[str]) -> tuple[list[str], str] | None:
+        """The note's line against another first answer of theirs, up to a move of the player's, and what it says."""
+        if self.board.turn == self.me:
+            return None
+        for line, says in self.from_note:
+            line = line[: len(line) // 2 * 2]
+            if line[:1] == main[:1] or self._slip_in(line) is not None:
+                continue
+            if self.ev.win(lessons.board_after((*self.opening.uci, *line)), self.me) > self.win - SLIP:
+                return line, says  # and not one that shows what the player must not do
+        return None
+
     def trap(self) -> list[str]:
         """A line in which they play a natural move that loses, and what it loses: the note's, or one found here."""
-        for line in self.from_note:
+        for line, _ in self.from_note:
             if (slip := self._slip_in(line)) is not None:
                 self.slip = slip
                 return line

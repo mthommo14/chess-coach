@@ -15,6 +15,8 @@ BOOK = [
     ("C50", "Italian Game: Shilling Trick", SHILLING),
     ("B12", "Caro-Kann Defense", "1. e4 c6"),
     ("B12", "Caro-Kann Defense: Test Variation", "1. e4 c6 2. d4 d5 3. e5"),
+    ("C30", "King's Gambit", "1. e4 e5 2. f4"),
+    ("C29", "Vienna Game: Vienna Gambit", "1. e4 e5 2. Nc3 Nf6 3. f4"),
 ]
 
 
