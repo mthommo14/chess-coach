@@ -175,7 +175,7 @@ export interface Account {
   readonly player_id: string | null;
 }
 
-/** Somebody to add: an account, or how well they play. */
+/** Somebody to add. Without a level it goes by the rating of the account, and is not known where there is none. */
 export interface NewPlayer {
   readonly site: PlayerSite | null;
   readonly username: string | null;

@@ -95,7 +95,10 @@ def router() -> APIRouter:
     @r.post("/players")
     def add(body: PlayerIn) -> dict:
         players.only_on_this_computer("Adding a player")
-        made = players.add(account(body.site, body.username), body.name, body.level, body.time_zone)
+        who = account(body.site, body.username)
+        if who is None and "level" not in body.model_fields_set:
+            raise players.PlayerError("Without an account, say how well they play, or null when they have not said.")
+        made = players.add(who, body.name, body.level, body.time_zone)
         if made.username:
             return _with_first_games(made)
         with config.playing_as(made):

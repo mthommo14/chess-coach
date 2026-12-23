@@ -36,21 +36,17 @@ export type Arrival =
   /** A game or a position was pasted, and is on the board already. */
   | { readonly kind: 'board' };
 
-/** Who asks or plays before saying anything. The coach finds out more, and puts it right. */
-const UNKNOWN: LevelName = 'beginner';
-
-/** What the server is told of them. */
+/** What the server is told of them: a level only from who has said one. The others go by their games, or are not known yet. */
 export function playerOf(arrival: Arrival, timeZone: string | null): NewPlayer {
-  const nobody = { site: null, username: null, name: null, level: UNKNOWN, time_zone: timeZone };
+  const nobody = { site: null, username: null, name: null, level: null, time_zone: timeZone };
   switch (arrival.kind) {
     case 'learn':
       return { ...nobody, name: arrival.name.trim() || null, level: 'new' };
     case 'rules':
       return { ...nobody, name: arrival.name.trim() || null, level: arrival.level };
     case 'account': {
-      const { site, username, level } = arrival.account;
-      // Their games say how well they play. Without any, somebody has to.
-      return { ...nobody, site, username, level: level === null ? UNKNOWN : null };
+      const { site, username } = arrival.account;
+      return { ...nobody, site, username };
     }
     default:
       return nobody;

@@ -108,6 +108,16 @@ def test_just_let_me_play_takes_no_name_and_the_coach_uses_none(client, body):
     assert client.patch("/api/player", headers=as_(guest), json={"name": None}).json()["name"] is None
 
 
+def test_who_has_not_said_how_well_they_play_goes_by_their_rating_later(client, sites, no_process):
+    guest = add(client, name=None, level=None)
+    assert guest["level"] == {"name": "beginner", "source": "unknown", "rating": 800, "by_rating": None}
+    with config.playing_as(players.find(guest["id"])):
+        assert "Nobody has said how well they play" in prompts.app_prompt()
+    sites.lichess["example_friend"] = []
+    now = client.patch("/api/player", headers=as_(guest), json={"site": "lichess", "username": "example_friend"}).json()
+    assert (now["level"]["source"], now["level"]["name"]) == ("rating", now["level"]["by_rating"])
+
+
 # ---------- accounts ----------
 
 

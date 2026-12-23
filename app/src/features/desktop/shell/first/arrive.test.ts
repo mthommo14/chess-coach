@@ -11,14 +11,15 @@ describe('what the server is told of somebody new', () => {
     expect(playerOf({ kind: 'rules', name: '', level: 'club', sought: null }, ZONE)).toEqual({ site: null, username: null, name: null, level: 'club', time_zone: ZONE });
   });
 
-  it('lets the games of an account say the level, and gives one to an account without any', () => {
-    expect(playerOf({ kind: 'account', account: account('strong') }, null)).toEqual({ site: 'lichess', username: 'example_player', name: null, level: null, time_zone: null });
-    expect(playerOf({ kind: 'account', account: account(null) }, null).level).toBe('beginner');
+  it('lets the games of an account say the level, also when there are none yet', () => {
+    for (const level of ['strong', null] as const) {
+      expect(playerOf({ kind: 'account', account: account(level) }, null)).toEqual({ site: 'lichess', username: 'example_player', name: null, level: null, time_zone: null });
+    }
   });
 
-  it('takes whoever plays or asks first for a beginner without a name', () => {
+  it('claims no level for whoever plays or asks before saying one', () => {
     for (const arrival of [{ kind: 'play' }, { kind: 'ask', words: 'How does a knight move?' }, { kind: 'board' }] as const) {
-      expect(playerOf(arrival, ZONE)).toEqual({ site: null, username: null, name: null, level: 'beginner', time_zone: ZONE });
+      expect(playerOf(arrival, ZONE)).toEqual({ site: null, username: null, name: null, level: null, time_zone: ZONE });
     }
   });
 });

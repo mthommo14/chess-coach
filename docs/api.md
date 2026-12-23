@@ -1039,8 +1039,8 @@ Send an account, or how well they play:
 
 - `time_zone` is the browser's own IANA name, and may be left out.
 - `name` is at most 40 characters, and may be `null`: then the coach uses no name, and `PATCH /api/player` can give it later.
-- `level` is a `name` from [`Level`](#level), or `null` to go by the rating.
-  Without an account it is needed.
+- `level` is a `name` from [`Level`](#level), or `null` when they have not said: then it goes by the rating, as soon as there is one.
+  Without an account it has to be sent, also when it is `null`.
 - With an account, the job `first` has been started and is in `job`.
 - An account that `look-up` showed in the last 10 minutes is taken as it was, and the site is not asked again.
 - The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
