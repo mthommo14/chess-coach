@@ -31,7 +31,8 @@ const arrow = (uci: string): BoardArrow => ({ from: uci.slice(0, 2), to: uci.sli
 function aboutSlip(move: ReviewMove, fen: string, told: readonly number[]): readonly BoardArrow[] {
   if (!isBad(gradeOf(move))) return [];
   const reply = move.reply_line[0];
-  const answers = reply && move.comment.includes(moveName(fen, reply.san));
+  // They name it, or the piece that plays it: "the queen on d7 guarded d5".
+  const answers = reply && [moveName(fen, reply.san), `on ${reply.uci.slice(0, 2)}`].some((name) => move.comment.includes(name));
   const best = tellsBetter(move, told) ? move.best_line[0] : undefined;
   return [...(answers ? [{ ...arrow(reply.uci), tone: 'bad' as const }] : []), ...(best ? [{ ...arrow(best.uci), tone: 'good' as const }] : [])];
 }

@@ -32,6 +32,7 @@ describe('a move of a review that gave something away', () => {
   const better = { ...arrow('d2', 'd4'), tone: 'good' };
   test('shows the answer that the words speak of', () => {
     expect(drawn()).toEqual([reply]);
+    expect(drawn({ comment: 'Lets them win a pawn: the pawn on c7 guarded c5.' })).toEqual([reply]);
     expect(drawn({ comment: 'Leaves the pawn on d4 alone.' })).toEqual([]);
   });
   test('and the better move when it was told, or was the other side’s to find', () => {
