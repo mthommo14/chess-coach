@@ -31,7 +31,6 @@ No code assumes any other location.
   lichess/             the Lichess puzzle download and library.duckdb
   openings/            the Lichess opening book, as downloaded
   job_logs/            one log per background job
-  duckdb_extensions/   DuckDB's sqlite extension, used to read state.sqlite from DuckDB
 ```
 
 ## Storage
@@ -41,7 +40,7 @@ There are three databases, split by who writes them and how often.
 | File | Written by | Read by |
 |---|---|---|
 | `coach.duckdb` | every pipeline step, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
-| `state.sqlite` | the API only | the API; the coach's SQL tool reads it read-only |
+| `state.sqlite` | the API only | the API; the coach's SQL tool gets a copy without the conversations |
 | `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
 
 The hosted copy keeps the state in Postgres and fetches the other two (see "The hosted copy").
@@ -51,7 +50,8 @@ A rebuild writes a complete new database next to the old one and renames it into
 On Windows an open file cannot be replaced: the rebuild retries for 15 seconds and then stops with a clear message, leaving the old database intact, and the command can be run again.
 The API only holds the file for the length of one request, so in practice the swap succeeds while the API is running.
 
-The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` opened read-only, the library and state stores attached read-only, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+The coach's SQL tool (`query_data`) runs in a sandbox: `coach.duckdb` and the library opened read-only, a copy of the state without the conversations and the spending, then all file system access disabled (`enable_external_access = false`) and the configuration locked, so a query cannot read or write any other file, attach anything or install anything.
+One answer is at most 200 rows and about 40,000 characters, and a value over 2,000 characters is cut short and says so.
 On top of that, only a single `SELECT` statement is accepted, results are capped by a row limit and a watchdog interrupts queries that run too long.
 
 ### coach.duckdb tables

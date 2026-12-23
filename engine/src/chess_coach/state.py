@@ -544,6 +544,26 @@ STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", 
                  "puzzle_mistakes")  # fmt: skip
 
 
+NOT_SHOWN = ("chat_messages", "model_spend")  # the conversations themselves, and what they cost
+Shown = dict[str, tuple[list[tuple[str, str]], str]]
+_TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
+
+
+def shown() -> Shown:
+    """The state for the coach's SQL tool: each table's columns with DuckDB's types, and its rows as one JSON text."""
+    names = [t for t in STATE_TABLES if t not in NOT_SHOWN]
+    if shared_state():
+        from chess_coach import postgres
+
+        return postgres.tables_as_json(names)
+    out: Shown = {}
+    with connect() as con:
+        for name in names:
+            columns = [(r["name"], _TYPES[r["type"]]) for r in con.execute(f"PRAGMA table_info({name})")]
+            out[name] = columns, json.dumps([dict(r) for r in con.execute(f"SELECT * FROM {name}")])
+    return out
+
+
 def counts() -> dict[str, int]:
     """Rows in each table of the app state."""
     with connect() as con:

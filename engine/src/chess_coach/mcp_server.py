@@ -38,7 +38,7 @@ from mcp.types import (
     ToolAnnotations,
 )
 
-from chess_coach import __version__, db, knowledge, state
+from chess_coach import __version__, knowledge, state
 from chess_coach.coach import engine, prompts, tools
 
 NAME = "chess-coach"
@@ -120,7 +120,6 @@ def run() -> None:
     # stdout carries the protocol, so everything else goes to stderr.
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     state.init()
-    db.install_extensions()
     try:
         anyio.run(_serve)
     finally:

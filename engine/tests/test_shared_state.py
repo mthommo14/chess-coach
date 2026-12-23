@@ -4,6 +4,7 @@ however many copies of the app are running."""
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
+import duckdb
 import pytest
 
 from chess_coach import db, postgres, state, turns
@@ -97,14 +98,20 @@ def test_the_ceiling_holds_when_calls_arrive_together(shared):
     assert state.spent_today() == pytest.approx(0.05)
 
 
-def test_the_sql_tool_sees_the_state_but_not_the_conversations(shared, built):
+@pytest.mark.parametrize("kept_in", ["sqlite", "postgres"])
+def test_the_sql_tool_sees_the_state_but_not_the_conversations(kept_in, request, built):
+    if kept_in == "postgres":
+        request.getfixturevalue("shared")
     made = state.create_set("Forks", "r", [{"id": "mine:1:2:x"}])
     state.record_attempt("mine:1:2:x", "solved", True, 0, 0, 900, made["id"])
     sql = "SELECT s.title, a.first_try FROM state.attempts a JOIN state.puzzle_sets s ON s.id = a.set_id"
     assert db.run_readonly_query(sql)["rows"] == [["Forks", 1]]
     assert db.run_readonly_query("SELECT count(*) FROM state.lessons")["rows"] == [[0]]
-    with pytest.raises(Exception, match="chat_messages"):
-        db.run_readonly_query("SELECT * FROM state.chat_messages")
+    for hidden in ("chat_messages", "model_spend"):
+        with pytest.raises(duckdb.CatalogException, match=hidden):
+            db.run_readonly_query(f"SELECT * FROM state.{hidden}")
+    rows = db.run_readonly_query("SELECT database_name, table_name FROM duckdb_tables() WHERE 'state' <> ''")["rows"]
+    assert ["state", "attempts"] in rows and not {"chat_messages", "model_spend"} & {name for _, name in rows}
 
 
 def test_a_conversation_is_answered_by_one_copy_at_a_time(shared, monkeypatch):

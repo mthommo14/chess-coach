@@ -7,11 +7,10 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 
-from chess_coach import api, db, web
+from chess_coach import api, web
 from chess_coach.coach import engine
 from chess_coach.coach.chat import ChatManager
 from chess_coach.coach.router import chat_router
-from chess_coach.config import shared_state
 
 log = logging.getLogger("chess_coach.server")
 
@@ -24,8 +23,6 @@ def create_app(probe: bool = True) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
-        if not shared_state():
-            await asyncio.to_thread(db.install_extensions)  # lets the coach's SQL tool read state.sqlite
         task = asyncio.create_task(manager.probe()) if probe else None
         try:
             yield

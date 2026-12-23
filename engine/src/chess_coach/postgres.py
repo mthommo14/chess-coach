@@ -190,11 +190,8 @@ def connect() -> Iterator[Connection]:
 
 # ---------- the state as the coach's SQL tool sees it ----------
 
-NOT_SHOWN = ("chat_messages", "model_spend")  # the conversations themselves, and what they cost
 
-
-def tables_as_json(names: Sequence[str]) -> dict[str, tuple[list[tuple[str, str]], str]]:
-    """Each table's columns with their types, and its rows as one JSON text."""
+def tables_as_json(names: Sequence[str]) -> state.Shown:
     out = {}
     with connect() as con:
         for name in names:
