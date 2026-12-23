@@ -22,7 +22,7 @@ import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
-import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
+import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
@@ -167,8 +167,8 @@ export function pasteBoard(text: string): boolean {
     const { White: white, Black: black } = chess.getHeaders();
     const line = lineFrom(moves[0]!.before, moves.map((one) => ({ uci: one.lan })), 'engine');
     const known = (name: string | undefined) => (name && !/^\?*$/.test(name) ? name : null);
-    const name = known(white) && known(black) ? `${white} against ${black}` : 'A pasted game';
-    addToThread(positionBoard(newId(), line.start, { line: { ...line, cursor: 0 }, name, side: 'white', orientation: 'white' }));
+    const label = known(white) && known(black) ? `${white} against ${black}` : 'A pasted game';
+    addToThread(positionBoard(newId(), line.start, { subject: { ...PLAY, label, pasted: chess.pgn() }, line: { ...line, cursor: 0 }, side: 'white', orientation: 'white' }));
     return true;
   } catch {
     return false;
@@ -192,7 +192,7 @@ export function openGame(game: Parameters<typeof gameBoard>[1] & Pick<GameSummar
 }
 
 /** One that was pasted, with its moves, while Stockfish has yet to look at it. */
-export const openPlayed = (game: Parameters<typeof playedBoard>[1], moves: readonly Move[]) => open(playedBoard(newId(), game, moves));
+export const openPlayed = (game: Parameters<typeof playedBoard>[1], start: string, moves: readonly Move[]) => open(playedBoard(newId(), game, start, moves));
 
 export const openSet = (set: { readonly id: string; readonly title?: string | null }) => open(setBoard(newId(), set.id, set.title ?? null));
 /** A puzzle that has no set yet. When the page shows it already, it stays on its board. */
@@ -474,7 +474,7 @@ export async function goThroughIt() {
   try {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
-    const review = playedBoard(newId(), { id, time_class: 'rapid', outcome, color: board.side, opponent }, board.line.moves);
+    const review = playedBoard(newId(), { id, time_class: 'rapid', outcome, color: board.side, opponent }, board.line.start, board.line.moves);
     update((space) => threads.putBoardAfter(space, thread, board.id, isTwo(board) ? { ...review, name: 'The game again' } : review));
     focusBoard();
   } catch {

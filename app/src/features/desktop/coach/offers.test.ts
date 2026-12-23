@@ -3,8 +3,8 @@ import { INITIAL_CHAT_STATE, type TranscriptItem } from '@/features/chat/chatRed
 
 import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
-import { freeBoard, newBoard, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
-import { gameFrom, resign } from '../store/play';
+import { freeBoard, newBoard, PLAY, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
+import { gameFrom, positionBoard, resign } from '../store/play';
 import { offersOf, questionsAbout } from './offers';
 import type { Known } from './told';
 
@@ -16,7 +16,7 @@ const review = {
   moves: [move(1), move(2, { by: 'opponent', label: 'Mistake' }), move(3, { label: 'Blunder', puzzles: ['p'] }), move(4)],
 } as unknown as GameReview;
 const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
-const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: null, endedAt: null, ready: true, toSee: [2, 3] };
+const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [2, 3] };
 const at = (cursor: number, set: Partial<Board> = {}) => newBoard('b', subject, { line: { ...LINE, cursor }, ...set });
 const inThread = (board: Board, items: readonly TranscriptItem[] = [], ...others: readonly Board[]) => ({ boards: [board, ...others], active: board.id, chat: { ...INITIAL_CHAT_STATE, items } });
 const labels = (board: Board, items: readonly TranscriptItem[] = [], known = KNOWN, ...others: readonly Board[]) => {
@@ -31,6 +31,20 @@ test('a game is gone through from moment to moment', () => {
   expect(labels(at(1, { subject: { ...subject, toSee: [3] } }))).toEqual([null, 'Next moment']);
   expect(labels(at(4))).toBeNull();
   expect(offersOf(at(0), KNOWN, inThread(at(0)))!.options[0]!.act).toEqual({ kind: 'go', ply: 2 });
+});
+
+test('while Stockfish is still looking, the moments that are there can be gone to, and none is the last', () => {
+  const growing = { ...KNOWN, review: { ...review, analysed: false } as GameReview, job: { kind: 'game', status: 'running' } as Job };
+  expect(labels(at(0), [], growing)).toEqual([null, 'Show me the first moment']);
+  expect(labels(at(2), [], growing)).toEqual(['Moment 1', 'Why is it bad?', 'Next moment']);
+  expect(labels(at(3), [], growing)).toEqual(['Moment 2', 'Let me try this one again', 'Why is it bad?']);
+});
+
+test('a pasted game has one thing to do with it, where there is a computer that can look at it', () => {
+  const pasted = positionBoard('b', START_FEN, { subject: { ...PLAY, label: 'Alex against Sam', pasted: '1. e4 c6' }, line: LINE });
+  expect(offersOf(pasted, KNOWN, inThread(pasted))).toMatchObject({ prompt: null, options: [{ label: 'Keep it and look at it', act: { kind: 'keep' } }] });
+  expect(labels(pasted, [{ kind: 'user', id: 'u', text: 'Who is better?', createdAt: '', board: null } as unknown as TranscriptItem])).toEqual([null, 'Keep it and look at it']);
+  expect(labels(pasted, [], { ...KNOWN, analyses: false })).toBeNull();
 });
 
 test('a question that was asked is not offered again', () => {

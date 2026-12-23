@@ -10,7 +10,7 @@ import { conceals } from './status';
 
 const moves = (text: string) => text.split(' ').map((uci) => ({ uci }));
 const game = (cursor: number): Board => ({
-  ...newBoard('g', { kind: 'game', id: '1', speed: 'rapid', outcome: 'lost', opponent: null, endedAt: null, ready: true, toSee: [] }),
+  ...newBoard('g', { kind: 'game', id: '1', speed: 'rapid', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] }),
   line: { ...lineFrom(START_FEN, moves('e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7'), (index) => (index % 2 ? 'engine' : 'me')), cursor },
 });
 const steps = (text: string) => text.split(' ').map((uci) => ({ uci, san: uci, says: `${uci}.`, attacks: [] as string[], cp: null }));

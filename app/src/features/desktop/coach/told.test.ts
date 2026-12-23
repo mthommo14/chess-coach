@@ -31,11 +31,12 @@ test('says that something is no longer here, and what can be done instead', () =
 
 describe('a game', () => {
   const move = (ply: number, san: string, set: Partial<ReviewMove> = {}) =>
-    ({ ply, san, label: 'Best', mark: null, by: 'you', stop: false, comment: 'Keeps the game level.', best: san, best_comment: null, puzzles: [], ...set }) as unknown as ReviewMove;
+    ({ ply, san, fen_before: ply === 1 ? START_FEN : LINE.moves[ply - 2]!.fen, label: 'Best', mark: null, by: 'you', stop: false, comment: 'Keeps the game level.', best: san, best_comment: null, puzzles: [], ...set }) as unknown as ReviewMove;
   const review = {
     analysed: true,
     verdict: 'Slipped away over several moves.',
     line: [],
+    start_fen: START_FEN,
     moments: [{ ply: 2 }, { ply: 3 }],
     moves: [
       move(1, 'e4'),
@@ -44,7 +45,7 @@ describe('a game', () => {
       move(4, 'd5'),
     ],
   } as unknown as GameReview;
-  const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: 'example_friend', endedAt: null, ready: true, toSee: [3] };
+  const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: [3] };
 
   test('says the verdict, and a moment only once the player has come to it', () => {
     expect(words(toldOf(board(subject), { ...NOTHING, review }))).toEqual(['Slipped away over several moves.', '1...c6 gives their advantage away.']);
@@ -58,9 +59,17 @@ describe('a game', () => {
     expect(words(toldOf(board(subject), { ...NOTHING, review: { ...review, analysed: false } }))[0]).toMatch(/^I have not looked at this game yet/);
   });
 
+  test('says the moments that were looked at while Stockfish is still at work', () => {
+    const job = { kind: 'game', status: 'running', step: 'Stockfish is looking at the moves', done: 2, total: 4, ready: null } as Job;
+    const growing = { ...review, analysed: false, verdict: null, moves: review.moves.slice(0, 2), moments: review.moments.slice(0, 1) };
+    const doing = 'Stockfish is looking at the moves, 2 of 4. You can go through it already.';
+    expect(words(toldOf(board({ ...subject, toSee: [2] }), { ...NOTHING, review: growing, job }))).toEqual([doing]);
+    expect(words(toldOf(board({ ...subject, toSee: [] }), { ...NOTHING, review: growing, job }))).toEqual([doing, '1...c6 gives their advantage away.']);
+  });
+
   test('says how another try at a move did, for as long as it is on the board', () => {
     const judged = { san: 'Nf3', comment: 'Keeps the game level.', played: false };
-    const trial = { line: LINE, before: null, retryOf: 3, judged: judged as never, find: null, lead: 0 };
+    const trial = { line: { start: LINE.moves[1]!.fen, moves: [], cursor: 0 }, before: null, retryOf: 3, judged: judged as never, find: null, lead: 0 };
     expect(words([standsOf(board(subject, { trial }), NOTHING)!])).toEqual(['2.Nf3 keeps the game level.']);
     expect(standsOf(board(subject), NOTHING)).toBeNull();
   });
@@ -185,7 +194,7 @@ test('a note says what it is about', () => {
 });
 
 test('the talk stays with the game while a second board is looked at', () => {
-  const game = newBoard('g', { kind: 'game', id: 'g', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, ready: true, toSee: [] });
+  const game = newBoard('g', { kind: 'game', id: 'g', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] });
   const beside = freeBoard('p');
   expect(toldBoard({ boards: [game, beside], active: 'p' })).toBe(game);
   expect(toldBoard({ boards: [game, beside], active: 'g' })).toBe(game);
@@ -204,9 +213,9 @@ test('a lesson that waits says at which move', () => {
 
 
 test('a game that is not analysed says so, and what goes on while it is', () => {
-  const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, ready: true, toSee: null };
-  const review = { analysed: false, moments: [], moves: [], line: [] } as unknown as GameReview;
-  const job = { kind: 'game', status: 'running', step: 'Analysing it in full', done: 34, total: 80, error: null } as Job;
+  const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
+  const review = { analysed: false, moments: [], moves: [], line: [], start_fen: START_FEN } as unknown as GameReview;
+  const job = { kind: 'game', status: 'running', step: 'Stockfish is looking at the moves', done: 34, total: 80, error: null } as Job;
   const said = (known: Partial<Known>) => words(toldOf(board(subject), { ...NOTHING, ...known }));
   expect(said({ review })).toEqual(['I have not looked at this game yet. Go through it on the board, and ask me about any move.']);
   // One that was pasted is on the board before the server has it.

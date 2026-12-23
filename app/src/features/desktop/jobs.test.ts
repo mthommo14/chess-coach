@@ -3,6 +3,7 @@ import type { Job } from '@/api/types';
 
 import { startJob } from './jobs';
 import { invalidate } from './resource';
+import { showToast } from './toast';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
@@ -48,14 +49,56 @@ test('a job the server has forgotten is not waited for, and one it could not be 
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+describe('one game', () => {
+  const at = (changes: Partial<Job>) => job({ kind: 'game', game_id: '5', step: 'Stockfish is looking at the moves', total: 40, ready: null, ...changes });
+  const dropped = () => (invalidate as jest.Mock).mock.calls.flat();
+  const toast = showToast as jest.Mock;
+  const poll = () => jest.advanceTimersByTimeAsync(1000);
+
+  test('is read again as Stockfish gets on, and nothing else is', async () => {
+    start.mockResolvedValue(at({ done: 0 }));
+    read.mockResolvedValueOnce(at({ done: 0 })).mockResolvedValueOnce(at({ done: 7 })).mockResolvedValue(at({ status: 'done', ready: 1 }));
+    await startJob({ kind: 'game', game: '5' });
+    await poll();
+    expect(invalidate).not.toHaveBeenCalled();
+    await poll();
+    expect(dropped()).toEqual(['game:5']);
+    await poll();
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  test('is said to be ready once, when its whole review is there and its puzzles are still to come', async () => {
+    start.mockResolvedValue(at({ done: 39 }));
+    read.mockResolvedValueOnce(at({ step: 'Working out what went wrong', total: 0, ready: 1 })).mockResolvedValue(at({ status: 'done', ready: 1 }));
+    await startJob({ kind: 'game', game: '5' }, 'Alex against Sam');
+    await poll();
+    expect(toast.mock.calls).toEqual([['Analysis ready: Alex against Sam']]);
+    expect(dropped()).toEqual(expect.arrayContaining(['games', 'progress', 'game:5']));
+    jest.mocked(invalidate).mockClear();
+    await poll();
+    // The puzzles came after it.
+    expect(dropped()).toEqual(expect.arrayContaining(['games', 'game:5']));
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  test('that could not be looked at is read again, for what was found of it is gone', async () => {
+    start.mockResolvedValue(at({ done: 7 }));
+    read.mockResolvedValue(at({ done: 7, status: 'failed', error: 'Stockfish stopped.' }));
+    await startJob({ kind: 'game', game: '5' });
+    await poll();
+    expect(dropped()).toEqual(['game:5']);
+    expect(toast).not.toHaveBeenCalled();
+  });
+});
+
 test('a game is read again at each step of its analysis, for it is ready before its puzzles are', async () => {
   const at = (step: string) => job({ kind: 'game', game_id: '5', step });
   start.mockResolvedValue(at('Analysing it in full'));
   read.mockResolvedValueOnce(at('Analysing it in full')).mockResolvedValue(at('Checking new puzzles'));
   await startJob({ kind: 'game', game: '5' });
-  await jest.advanceTimersByTimeAsync(1600);
+  await jest.advanceTimersByTimeAsync(1100);
   expect(invalidate).not.toHaveBeenCalled();
-  await jest.advanceTimersByTimeAsync(1600);
+  await jest.advanceTimersByTimeAsync(1000);
   expect(invalidate).toHaveBeenCalledTimes(1);
   expect(invalidate).toHaveBeenCalledWith('game:5');
 });

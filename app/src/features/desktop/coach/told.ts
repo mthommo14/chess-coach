@@ -5,7 +5,7 @@ import type { AiGame, GameReview, Job, Lesson, Note, ReviewMove, Strength, Train
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
-import { firstSentences, plural, plyName } from '../format';
+import { firstSentences, plural } from '../format';
 import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
@@ -55,30 +55,28 @@ export function aboutMove(name: string, comment: string): string {
 function aboutBest(move: ReviewMove): string | null {
   if (!move.best || !move.best_comment || !isBad(gradeOf(move))) return null;
   const said = move.best_comment;
-  return `${plyName(move.ply, move.best)} was better${DOES.test(said) ? `. It ${lower(said)}` : `: ${lower(said)}`}`;
+  return `${moveName(move.fen_before, move.best)} was better${DOES.test(said) ? `. It ${lower(said)}` : `: ${lower(said)}`}`;
 }
 
-const momentWords = (move: ReviewMove): string => [aboutMove(plyName(move.ply, move.san), move.comment), aboutBest(move)].filter(Boolean).join('\n\n');
+const momentWords = (move: ReviewMove): string => [aboutMove(moveName(move.fen_before, move.san), move.comment), aboutBest(move)].filter(Boolean).join('\n\n');
 
 const NOT_YET = 'I have not looked at this game yet. Go through it on the board, and ask me about any move.';
 
 function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): readonly Told[] {
   if (!subject.ready) return [];
+  const waiting = new Set(subject.toSee ?? []);
+  const seen = (review ? momentsOf(review) : []).filter((ply) => !waiting.has(ply) && board.line.moves[ply - 1]);
+  const moments = seen.map((ply): Told => ({
+    id: `move ${ply}`,
+    spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip: board.side === 'black' },
+    parts: [momentWords(review!.moves[ply - 1]!)],
+  }));
   if (!review?.analysed) {
     const words = !job ? review && [endedOf(review, review.line.length), NOT_YET].filter(Boolean).join(' ') : job.status === 'failed' ? (job.error ?? 'Stockfish could not look at this game.') : `${jobWords(job)}. You can go through it already.`;
-    return words ? [{ id: 'verdict', spot: null, parts: [words] }] : [];
+    return [...(words ? [{ id: 'verdict', spot: null, parts: [words] }] : []), ...moments];
   }
   const verdict = [review.verdict, endedOf(review, review.moves.length)].filter(Boolean).join(' ');
-  const waiting = new Set(subject.toSee ?? []);
-  const seen = momentsOf(review).filter((ply) => !waiting.has(ply) && board.line.moves[ply - 1]);
-  return [
-    ...(verdict ? [{ id: 'verdict', spot: null, parts: [verdict] }] : []),
-    ...seen.map((ply): Told => ({
-      id: `move ${ply}`,
-      spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip: board.side === 'black' },
-      parts: [momentWords(review.moves[ply - 1]!)],
-    })),
-  ];
+  return [...(verdict ? [{ id: 'verdict', spot: null, parts: [verdict] }] : []), ...moments];
 }
 
 /** Each puzzle that is over, at the position it began with. While one is being solved nothing is said that gives it away. */
@@ -211,7 +209,7 @@ const waitsAt = (board: Board, { walk }: WalkSubject): string | null => {
   return `We are at move ${Math.max(1, Number(number) - (turn === 'w' ? 1 : 0))}. Go on when you like.`;
 };
 
-const judgedWords = ({ san, comment, played }: TriedMove, ply: number): string => `${aboutMove(plyName(ply, san), comment)}${played ? ' That is what was played in the game.' : ''}`;
+const judgedWords = ({ san, comment, played }: TriedMove, from: string): string => `${aboutMove(moveName(from, san), comment)}${played ? ' That is what was played in the game.' : ''}`;
 
 /** There is nothing to put on the board any more, and more of the same is one press away. */
 const GONE = {
@@ -231,7 +229,7 @@ export function standsOf(board: Board, known: Known): Told | null {
   if (known.gone) return row(GONE[subject.kind]);
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
-    case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.retryOf) : null);
+    case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.line.start) : null);
     case 'puzzles': return aboutMiss(board, known.miss) ?? row(subject.session && scoreWords(subject.session, known.backAfter, Date.now()));
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': return row(endOfPlay(board));

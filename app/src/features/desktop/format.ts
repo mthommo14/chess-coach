@@ -1,5 +1,5 @@
 // How the desktop screens write scores, clocks, dates and results. Pure.
-import type { GameOutcome } from '@/api/types';
+import type { GameOutcome, GameSummary } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
 const MATE = 10000;
@@ -77,6 +77,8 @@ export const OUTCOME: Record<GameOutcome, string> = { won: 'Win', lost: 'Loss', 
 
 const AGAINST: Record<GameOutcome, string> = { won: 'Beat', lost: 'Lost to', drew: 'Drew with' };
 /** "Lost to Alex". */
+/** What a game is called: who played, for a game of others, and else how it went. */
+export const gameTitle = ({ outcome, opponent, players }: Pick<GameSummary, 'outcome' | 'opponent' | 'players'>) => players ?? outcomeText(outcome, opponent);
 export const outcomeText = (outcome: GameOutcome, opponent: string) => `${AGAINST[outcome]} ${opponent}`;
 
 /** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1. */

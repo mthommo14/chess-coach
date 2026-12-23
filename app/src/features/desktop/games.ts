@@ -6,8 +6,8 @@ import { startJob } from './jobs';
 import { peek, provide, useResource } from './resource';
 
 const PAGE = 25;
-/** Every game, those that ended one way, or those of one speed. */
-export type Filter = 'all' | GameOutcome | TimeClass;
+/** Every game of the player's, those that ended one way, those of one speed, or the ones they kept that others played. */
+export type Filter = 'all' | GameOutcome | TimeClass | 'others';
 
 const OUTCOMES: readonly Filter[] = ['won', 'lost', 'drew'];
 const isOutcome = (filter: Filter): filter is GameOutcome => OUTCOMES.includes(filter);
@@ -22,13 +22,17 @@ const ask = ({ filter, words }: Asked, limit: number, offset: number) =>
   api.games({
     limit,
     offset,
-    speed: filter === 'all' || isOutcome(filter) ? 'all' : filter,
+    speed: filter === 'all' || filter === 'others' || isOutcome(filter) ? 'all' : filter,
+    ...(filter === 'others' ? { yours: false } : {}),
     ...(isOutcome(filter) ? { outcome: filter } : {}),
     ...(words ? { q: words } : {}),
   });
 
 /** The newest games of every speed. */
 export const useGames = () => useResource<GamesPage>('games:first', () => ask({ filter: 'all', words: '' }, PAGE, 0));
+
+/** The newest game of others that was kept, for a page that has none of the player's own to show. */
+export const useOthers = (wanted: boolean) => useResource<GamesPage>(wanted ? 'games:others' : null, () => ask({ filter: 'others', words: '' }, 1, 0));
 
 /** The newest rapid games, as many as the server gives at once: enough to see how far back the analysis has got. */
 export const useNewestGames = () => useResource<GamesPage>('games:newest', () => api.games({ limit: 100 }));

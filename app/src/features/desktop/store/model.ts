@@ -67,6 +67,8 @@ export interface PlaySubject {
   readonly warning: Risk | null;
   /** How many moves there were at the last warning. */
   readonly warned: number | null;
+  /** The text of the game that was pasted on this board, until it is kept. */
+  readonly pasted: string | null;
 }
 
 /** One of the player's games, or one that was pasted. */
@@ -78,9 +80,13 @@ export interface GameSubject {
   /** Null until it is known, for a game opened by its id alone. */
   readonly opponent: string | null;
   readonly endedAt: string | null;
+  /** "Morphy against Duke Karl", when it is a game of others. */
+  readonly players: string | null;
   /** Its moves are on the board. */
   readonly ready: boolean;
-  /** The moments of the review that have not been on the board yet, by their ply. Null while the game is not analysed. */
+  /** The moments that are known, by their ply. They come one after another while Stockfish looks at the game. */
+  readonly moments: readonly number[] | null;
+  /** Those that have not been on the board yet. Null while nothing is known. */
   readonly toSee: readonly number[] | null;
 }
 
@@ -394,7 +400,7 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
   };
 }
 
-export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null };
+export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, pasted: null };
 
 /** A board with every piece at home, for whatever the player does with it. */
 export const freeBoard = (id: string, set: Partial<Board> = {}): Board => newBoard(id, PLAY, set);

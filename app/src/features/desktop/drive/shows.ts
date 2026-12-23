@@ -2,7 +2,7 @@
 // and no words that were not written by fixed rules.
 import type { GameReview, LessonLine, ToldMove, TriedMove, WalkReply, WrongMoveAnswer } from '@/api/types';
 
-import { firstSentences, plyName } from '../format';
+import { firstSentences } from '../format';
 import { makeShow } from '../store/layers';
 import { moveName } from '../store/line';
 import { START_FEN, type Board, type Show } from '../store/model';
@@ -20,7 +20,7 @@ export function whyShow(review: GameReview, ply: number, playing: boolean): Show
   return makeShow(
     {
       kind: 'why',
-      title: plyName(ply, move.san),
+      title: moveName(move.fen_before, move.san),
       ask: whyAsked(move.fen_before, move.san),
       start: move.fen_before,
       startCp: cpBefore(review, ply),

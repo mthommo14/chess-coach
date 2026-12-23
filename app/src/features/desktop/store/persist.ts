@@ -106,6 +106,7 @@ function readSubject(value: unknown): Subject | null {
       game: text(stored.game),
       people: stored.people ? { turns: flag(fields(stored.people).turns) } : null,
       clock: readClock(stored.clock),
+      pasted: text(stored.pasted),
       // A warning is worked out again.
     };
   }
@@ -119,7 +120,9 @@ function readSubject(value: unknown): Subject | null {
         outcome: oneOf(stored.outcome, OUTCOMES, 'drew'),
         opponent: text(stored.opponent),
         endedAt: text(stored.endedAt),
+        players: text(stored.players),
         ready: flag(stored.ready),
+        moments: Array.isArray(stored.moments) ? stored.moments.filter((ply) => typeof ply === 'number') : null,
         toSee: stored.toSee === null ? null : list(stored.toSee).filter((ply) => typeof ply === 'number'),
       };
     case 'puzzles':

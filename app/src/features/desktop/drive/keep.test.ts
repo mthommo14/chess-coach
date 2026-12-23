@@ -1,0 +1,108 @@
+/** A game that is pasted into a thread, from the paste to its review: what is asked of the server and what is on the board. */
+import { api, ApiError } from '@/api/client';
+import type { GameReview, Job, ReadGame } from '@/api/types';
+
+import { closeWindow, useOpen } from '../board/play/open';
+import { followJob } from '../jobs';
+import { START_FEN } from '../store/model';
+import { titleOf } from '../store/names';
+import { stripOf } from '../store/status';
+import { workspace } from '../store/workspace';
+import { hideToast, toastNow } from '../toast';
+import { goTo, newThread, pasteBoard } from './actions';
+import { keepPasted, keepRead } from './keep';
+
+jest.mock('../motion', () => ({ reducedMotion: () => true }));
+jest.mock('../jobs', () => ({ followJob: jest.fn(), startJob: jest.fn(() => Promise.resolve()) }));
+jest.mock('react', () => ({ ...jest.requireActual<object>('react'), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }));
+
+const PGN = '[White "Alex"]\n[Black "Sam"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1';
+const MOVES = [['f2f3', 'f3'], ['e7e5', 'e5'], ['g2g4', 'g4'], ['d8h4', 'Qh4#']].map(([uci, san]) => ({ uci: uci!, san: san! }));
+const read = (set: Partial<ReadGame> = {}) => ({ id: null, white: 'Alex', black: 'Sam', result: '0-1', yours: null, start_fen: START_FEN, moves: MOVES, pgn: PGN, more: 0, ...set }) as ReadGame;
+const job = { id: 'j', kind: 'game', status: 'queued' } as Job;
+const readGame = jest.spyOn(api, 'readGame');
+const keepGame = jest.spyOn(api, 'keepGame');
+const boards = () => workspace.active().boards.length;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  hideToast();
+  closeWindow();
+  global.requestAnimationFrame = () => 0;
+  keepGame.mockResolvedValue({ id: 'pgn1', job });
+  newThread();
+  expect(pasteBoard(PGN)).toBe(true);
+});
+afterEach(hideToast);
+
+test('it is called by who played it, and is nobody\'s yet', () => {
+  expect(workspace.onShow().subject).toMatchObject({ kind: 'play', label: 'Alex against Sam' });
+  expect(titleOf(workspace.active())).toBe('Alex against Sam');
+  expect(keepGame).not.toHaveBeenCalled();
+  // It begins at its start, and its end is said there and not of the player.
+  expect(stripOf(workspace.onShow()).left).toBe('White to move');
+  goTo(4);
+  expect(stripOf(workspace.onShow()).left).toBe('Checkmate. Black won');
+});
+
+test('one that the player is not known in is kept as a game of others, on the board it is on', async () => {
+  readGame.mockResolvedValue(read());
+  const [before, count] = [workspace.onShow(), boards()];
+  goTo(3);
+  await keepPasted(workspace.onShow());
+  expect(readGame).toHaveBeenCalledWith(expect.stringContaining('1. f3 e5 2. g4 Qh4#'));
+  expect(keepGame).toHaveBeenCalledWith({ pgn: PGN, side: 'white', yours: false, result: '0-1' });
+  expect(followJob).toHaveBeenCalledWith(job, 'Alex against Sam');
+  const board = workspace.onShow();
+  expect([board.id, boards(), board.line.cursor]).toEqual([before.id, count, 3]);
+  expect(board.subject).toMatchObject({ kind: 'game', id: 'pgn1', players: 'Alex against Sam', outcome: 'lost', ready: true });
+  expect(toastNow()).toMatchObject({ text: 'Kept as a game of others.', action: { label: 'I played in it' } });
+});
+
+test('it can be put right: then it counts as their own, on the same board', async () => {
+  readGame.mockResolvedValue(read());
+  await keepPasted(workspace.onShow());
+  const { id } = workspace.onShow();
+  toastNow()!.action!.run();
+  expect(useOpen()).toMatchObject({ what: 'keep', board: id });
+  await keepRead(read(), { who: 'black', side: 'white', result: '0-1' }, id);
+  expect(keepGame).toHaveBeenLastCalledWith({ pgn: PGN, side: 'black', yours: true, result: '0-1' });
+  expect(workspace.onShow()).toMatchObject({ id, side: 'black', orientation: 'black', subject: { id: 'pgn1', players: null, opponent: 'Alex', outcome: 'won' } });
+});
+
+test('one with their username on it is theirs, without a question', async () => {
+  readGame.mockResolvedValue(read({ yours: 'black' }));
+  await keepPasted(workspace.onShow());
+  expect(keepGame).toHaveBeenCalledWith({ pgn: PGN, side: 'black', yours: true, result: '0-1' });
+  expect(workspace.onShow().subject).toMatchObject({ players: null, opponent: 'Alex', outcome: 'won' });
+  expect(toastNow()).toBeNull();
+});
+
+test('only a game that does not say how it ended is asked about first', async () => {
+  readGame.mockResolvedValue(read({ result: null }));
+  await keepPasted(workspace.onShow());
+  expect(keepGame).not.toHaveBeenCalled();
+  expect(useOpen()).toMatchObject({ what: 'keep', board: workspace.onShow().id, read: { result: null } });
+});
+
+test('one that is among their games already is that game', async () => {
+  readGame.mockResolvedValue(read({ id: '77', yours: 'white' }));
+  const review = { id: '77', analysed: false, time_class: 'blitz', outcome: 'lost', color: 'white', opponent: 'Sam', players: null, ended_at: '2026-12-20T10:00:00Z', moves: [], moments: [], line: MOVES, start_fen: START_FEN } as unknown as GameReview;
+  const game = jest.spyOn(api, 'game').mockResolvedValue(review);
+  await keepPasted(workspace.onShow());
+  expect(workspace.onShow().subject).toMatchObject({ kind: 'game', id: '77', speed: 'blitz' });
+  newThread();
+  pasteBoard(PGN);
+  game.mockRejectedValue(new ApiError('not_found', 'No game.', 404));
+  readGame.mockResolvedValue(read({ id: '78', yours: 'white' }));
+  await keepPasted(workspace.onShow());
+  expect(workspace.onShow().subject).toMatchObject({ kind: 'game', id: '78', players: null });
+  expect(keepGame).not.toHaveBeenCalled();
+});
+
+test('nothing changes when it could not be kept', async () => {
+  readGame.mockRejectedValue(new ApiError('unavailable', 'Down.', null));
+  const before = workspace.onShow();
+  await expect(keepPasted(before)).rejects.toThrow('Down.');
+  expect(workspace.onShow()).toBe(before);
+});

@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 
 import type { GameOutcome, KeepGame, PlayedGame } from '@/api/types';
 
-import { START_FEN, type Board } from '../../store/model';
+import type { Board } from '../../store/model';
 import { isAgainst, opponentStep, playEnding, winnerOf } from '../../store/play';
 
 /** A game against Stockfish with its moves so far, or null when there is nothing to keep. Out of time counts as given up. */
@@ -16,8 +16,8 @@ export function playedGame(board: Board): PlayedGame | null {
   return { fen: line.start, color: side, level: opponent, moves: line.moves.map(({ uci }) => uci), resigned: lost };
 }
 
-/** Whether Stockfish can look at the whole game on the server. It takes games from the usual start, and only when they are over. */
-export const canLookThrough = (board: Board): boolean => board.line.start === START_FEN && board.line.moves.length > 0 && playEnding(board) !== null;
+/** Whether Stockfish can look at the whole game on the server. It takes them only when they are over. */
+export const canLookThrough = (board: Board): boolean => board.line.moves.length > 0 && playEnding(board) !== null;
 
 const RESULTS = { white: '1-0', black: '0-1', nobody: '1/2-1/2' } as const;
 const ENDS = { time: 'on time', resigned: 'by resignation' } as const;
@@ -31,7 +31,7 @@ export function lookedAt(board: Board): { readonly opponent: string; readonly ou
 
 /** The game to be looked at, from the player's side, or White's when two people played. It counts as none of the player's own. */
 export function keepGame(board: Board, at: Date): KeepGame {
-  const chess = new Chess();
+  const chess = new Chess(board.line.start);
   for (const { uci } of board.line.moves) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   const { opponent } = lookedAt(board);
   const mine = isAgainst(board) ? 'You' : 'White';

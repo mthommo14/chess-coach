@@ -1,6 +1,7 @@
 import type { GameSummary } from '@/api/types';
 import { setTimeZone } from '@/lib/time';
 
+import { START_FEN } from '../../store/model';
 import { endedOf, jobWords, leadOf, rowOf, sectionsOf, timeLeft } from './words';
 
 const game = (changes: Partial<GameSummary> = {}) =>
@@ -78,8 +79,10 @@ describe('work that goes on', () => {
   test('says what is done and how far it has got', () => {
     expect(jobWords({ kind: 'refresh', step: 'Analysing your new rapid games', done: 3, total: 12 })).toBe('Analysing your new rapid games, 3 of 12');
     expect(jobWords({ kind: 'refresh', step: null, done: 0, total: 0 })).toBe('Looking for new games');
-    expect(jobWords({ kind: 'game', step: 'Analysing it in full', done: 34, total: 80 })).toBe('Stockfish is looking at the moves, 34 of 80');
-    expect(jobWords({ kind: 'game', step: 'Taking a first quick look', done: 0, total: 0 })).toBe('Taking a first quick look');
+    expect(jobWords({ kind: 'game', step: 'Stockfish is looking at the moves', done: 34, total: 80 })).toBe('Stockfish is looking at the moves, 34 of 80');
+    // Its last steps count something else.
+    expect(jobWords({ kind: 'game', step: 'Checking new puzzles from your games', done: 1, total: 4 })).toBe('Checking new puzzles from your games, 1 of 4');
+    expect(jobWords({ kind: 'game', step: null, done: 0, total: 0 })).toBe('Waiting for Stockfish');
   });
 
   test('promises no time before this computer has shown how fast it is', () => {
@@ -96,13 +99,18 @@ describe('work that goes on', () => {
 });
 
 test('how a game ended is said when neither the board nor the verdict says it', () => {
-  const said = (how: string, outcome: 'won' | 'lost' | 'drew', plies: number, verdict: string | null = null) => endedOf({ how, outcome, verdict }, plies);
+  const said = (how: string, outcome: 'won' | 'lost' | 'drew', plies: number, verdict: string | null = null, start = START_FEN) => endedOf({ how, outcome, verdict, start_fen: start }, plies);
   // After 121 plies it is Black's move 61, and after 62 it is White's move 32.
   expect(said('timeout', 'lost', 121)).toBe('You ran out of time on move 61.');
   expect(said('timeout', 'won', 62)).toBe('They ran out of time on move 32.');
   expect(said('timeout', 'won', 62, 'Won on time without a winning position.')).toBeNull();
   expect(said('resigned', 'won', 41)).toBe('They resigned after move 21.');
   expect(said('agreed', 'drew', 22)).toBe('You agreed a draw after move 11.');
+  // A game that began in the middle goes on counting from there, and Black can have the first move.
+  const middle = '8/8/4k3/8/8/4K3/4P3/8 b - - 0 40';
+  expect(said('resigned', 'won', 1, null, middle)).toBe('They resigned after move 40.');
+  expect(said('resigned', 'won', 2, null, middle)).toBe('They resigned after move 41.');
+  expect(said('timeout', 'lost', 1, null, middle)).toBe('You ran out of time on move 41.');
   // Checkmate is on the board, and a pasted game does not always say how it was lost.
   for (const how of ['checkmated', 'stalemate', 'lose']) expect(said(how, 'lost', 9)).toBeNull();
 });

@@ -35,6 +35,7 @@ function nameOf(board: Board): string | null {
       if (subject.label !== null && subject.label !== AGAINST) return subject.label;
       return isAgainst(board) && (subject.label !== null || board.line.moves.length > 0) ? `${AGAINST}${opponentStep(board)}` : null;
     case 'game':
+      if (subject.players !== null) return subject.players;
       return subject.opponent === null ? (subject.ready ? OUTCOMES[subject.outcome] : 'A game') : outcomeText(subject.outcome, subject.opponent);
     case 'puzzles':
       return subject.title ?? 'Puzzles';

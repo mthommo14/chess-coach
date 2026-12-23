@@ -2,23 +2,25 @@
 // moves while Stockfish looks at it.
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { api, ApiError } from '@/api/client';
+import { api } from '@/api/client';
 import type { GameResult, ReadGame } from '@/api/types';
 
-import { openGame, openPlayed } from '../../drive/actions';
+import { keepRead, openOwn } from '../../drive/keep';
 import { messageOf } from '../../drive/walks';
-import { followJob, startJob } from '../../jobs';
-import { provide } from '../../resource';
 import { closeOver, Over } from '../../shell/Over';
-import { colorName, other } from '../../store/model';
+import { colorName } from '../../store/model';
 import { Btn, Segment } from '../../ui';
-import { factsOf, firstAnswers, isAnswered, outcomeOf, playersOf, sideOf, type Answers, type Who } from './add';
+import { factsOf, firstAnswers, isAnswered, playersOf, type Answers, type Who } from './add';
 
 /** Mounted while it is open. */
-export function AddGame({ onClose }: { readonly onClose: () => void }) {
+export function AddGame({ known, onClose }: {
+  /** The game when it is read already, and the board it is on. */
+  readonly known?: { readonly read: ReadGame; readonly board: string };
+  readonly onClose: () => void;
+}) {
   const [text, setText] = useState('');
-  const [read, setRead] = useState<ReadGame | null>(null);
-  const [answers, setAnswers] = useState<Answers>({ who: null, side: 'white', result: null });
+  const [read, setRead] = useState<ReadGame | null>(known?.read ?? null);
+  const [answers, setAnswers] = useState<Answers>(known ? firstAnswers(known.read) : { who: null, side: 'white', result: null });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -38,7 +40,7 @@ export function AddGame({ onClose }: { readonly onClose: () => void }) {
   const look = work(async () => {
     const found = await api.readGame(text.trim());
     if (found.id !== null) {
-      await openOwn(found, found.id);
+      await openOwn(found, found.id, null);
       closeOver();
       return;
     }
@@ -47,10 +49,7 @@ export function AddGame({ onClose }: { readonly onClose: () => void }) {
   });
   const keep = work(async () => {
     if (!read || !isAnswered(answers)) return;
-    const side = sideOf(answers);
-    const { id, job } = await api.keepGame({ pgn: read.pgn, side, yours: answers.who !== 'neither', result: answers.result });
-    followJob(job, playersOf(read));
-    openPlayed(boardOf(read, id, side, answers.result), read.moves);
+    await keepRead(read, answers, known?.board ?? null);
     closeOver();
   });
 
@@ -72,7 +71,7 @@ export function AddGame({ onClose }: { readonly onClose: () => void }) {
           {problem ? <p role="alert">{problem}</p> : null}
           <div className="acts">
             <Btn type="submit" look="ink" busy={busy} disabled={!isAnswered(answers)}>Look at it</Btn>
-            <Btn onClick={() => setRead(null)}>Back</Btn>
+            {known ? <Btn onClick={closeOver}>Cancel</Btn> : <Btn onClick={() => setRead(null)}>Back</Btn>}
           </div>
         </form>
       ) : (
@@ -127,25 +126,4 @@ function Ask<T extends string>({ question, options, value, onChange }: {
       <Segment label={question} value={value} options={options} onChange={onChange} />
     </div>
   );
-}
-
-const boardOf = (read: ReadGame, id: string, side: 'white' | 'black', result: GameResult) => ({
-  id,
-  time_class: 'rapid' as const,
-  outcome: outcomeOf(result, side),
-  color: side,
-  opponent: read[other(side)] ?? colorName(other(side)),
-});
-
-/** One of the player's own games: its review when it is here, and else the game while it is fetched and looked at. */
-async function openOwn(read: ReadGame, id: string) {
-  try {
-    const review = await api.game(id);
-    provide(`game:${id}`, review);
-    openGame(review);
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.code !== 'not_found') throw error;
-    await startJob({ kind: 'game', game: id }, playersOf(read));
-    openPlayed(boardOf(read, id, read.yours ?? 'white', read.result ?? '1/2-1/2'), read.moves);
-  }
 }

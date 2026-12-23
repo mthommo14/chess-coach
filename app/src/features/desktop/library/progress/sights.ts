@@ -4,6 +4,7 @@ import type { GameReview, GameSummary, ProgressMistake } from '@/api/types';
 
 import { openGame } from '../../drive/actions';
 import { retryMove } from '../../store/layers';
+import { shownFen } from '../../store/line';
 import { colorName, type Board } from '../../store/model';
 import { gameBoard, gameLoaded } from '../../store/subjects';
 import { newId } from '../../store/workspace';
@@ -18,7 +19,7 @@ export function mistakeBoard(id: string, review: GameReview, ply: number): Board
   return {
     ...board,
     name: 'Where it happened',
-    caption: { left: `${colorName(board.side)} to play`, right: `Against ${review.opponent}, move ${Math.ceil(ply / 2)}`, under: 'What would you play here instead?' },
+    caption: { left: `${colorName(board.side)} to play`, right: `Against ${review.opponent}, move ${shownFen(board).split(' ')[5]}`, under: 'What would you play here instead?' },
   };
 }
 

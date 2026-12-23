@@ -285,10 +285,10 @@ export const api = {
   /** Whether an account exists, and who it is, before anything is added. */
   lookUp: (site: PlayerSite, username: string, signal?: AbortSignal) => post<Account>('/players/look-up', { site, username }, signal),
   addPlayer: (player: NewPlayer) => post<PlayerDetails>('/players', player),
-  /** `q` is words to find: an opponent, an opening. */
-  games: (query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
+  /** `q` is words to find: an opponent, an opening. `yours` false gives the games of others that were kept. */
+  games: (query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly yours?: boolean; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
     requestJson<GamesPage>(
-      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
+      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.yours === false ? '&yours=false' : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
       { signal },
     ),
   game: (id: string, signal?: AbortSignal) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`, { signal }),

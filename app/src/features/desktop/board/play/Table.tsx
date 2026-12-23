@@ -1,7 +1,8 @@
-// What the board has besides itself: the window of a new game, the one a position is set up in, and the words that say a
-// game has begun. They are said here because this stays where it is while one board gives way to another.
+// What the board has besides itself: the window of a new game, the one a position is set up in, the one that asks about a
+// pasted game, and the words that say a game has begun. They are said here because this stays where it is while one board gives way to another.
 import { useEffect, useState } from 'react';
 
+import { AddGame } from '../../library/games/AddGame';
 import { useBoard } from '../../store/workspace';
 import { NewGame } from './NewGame';
 import { closeWindow, useOpen } from './open';
@@ -24,6 +25,7 @@ export function Table() {
       <span className="sr-only" role="status">{said ? beginningOf(board) : ''}</span>
       {open?.what === 'game' ? <NewGame fen={open.fen} onClose={closeWindow} /> : null}
       {open?.what === 'setup' ? <SetUpWindow onClose={closeWindow} /> : null}
+      {open?.what === 'keep' ? <AddGame known={open} onClose={closeWindow} /> : null}
     </>
   );
 }

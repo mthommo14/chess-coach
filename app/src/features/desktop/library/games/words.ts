@@ -1,19 +1,25 @@
 // What the page of games says: its first sentence, its sections by time, its rows and what goes on. Pure.
-import type { GameSummary, Job } from '@/api/types';
+import type { GameReview, GameSummary, Job } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
-import { firstSentences, outcomeText, plural } from '../../format';
+import { firstSentences, gameTitle, plural } from '../../format';
 import type { Filter } from '../../games';
 import { shortOpening } from '../../store/names';
 
 // ---------- the first sentence ----------
 
+/** The number of the move that comes after so many plies of a game. */
+function numberAfter(start: string, plies: number): number {
+  const [, turn, , , , first] = start.split(' ');
+  return Number(first) + Math.floor((plies + (turn === 'b' ? 1 : 0)) / 2);
+}
+
 /** How a game of so many plies ended, when the board does not show it and the verdict does not say it. */
-export function endedOf({ how, outcome, verdict }: Pick<GameSummary, 'how' | 'outcome' | 'verdict'>, plies: number): string | null {
+export function endedOf({ how, outcome, verdict, start_fen: start }: Pick<GameReview, 'how' | 'outcome' | 'verdict' | 'start_fen'>, plies: number): string | null {
   const who = outcome === 'lost' ? 'You' : 'They';
-  const after = `after move ${Math.ceil(plies / 2)}`;
+  const after = `after move ${numberAfter(start, plies - 1)}`;
   switch (how) {
-    case 'timeout': return /on time/i.test(verdict ?? '') ? null : `${who} ran out of time on move ${Math.floor(plies / 2) + 1}.`;
+    case 'timeout': return /on time/i.test(verdict ?? '') ? null : `${who} ran out of time on move ${numberAfter(start, plies)}.`;
     case 'resigned': return `${who} resigned ${after}.`;
     case 'abandoned': return `${who} left the game ${after}.`;
     case 'agreed': return `You agreed a draw ${after}.`;
@@ -113,9 +119,9 @@ export function sectionsOf<Game extends Pick<GameSummary, 'ended_at'>>(games: re
 // ---------- a row ----------
 
 /** `whole` says the opening with its line, so that a search shows what it found. */
-export function rowOf({ outcome, opponent, opening, verdict }: Pick<GameSummary, 'outcome' | 'opponent' | 'opening' | 'verdict'>, whole = false): { readonly title: string; readonly detail: string } {
+export function rowOf({ opening, verdict, ...game }: Pick<GameSummary, 'outcome' | 'opponent' | 'players' | 'opening' | 'verdict'>, whole = false): { readonly title: string; readonly detail: string } {
   const how = verdict ? firstSentences(verdict, 1) : 'Not looked at yet';
-  return { title: outcomeText(outcome, opponent), detail: opening ? `${whole ? opening : shortOpening(opening)}. ${how}` : how };
+  return { title: gameTitle(game), detail: opening ? `${whole ? opening : shortOpening(opening)}. ${how}` : how };
 }
 
 // ---------- the filter ----------
@@ -129,6 +135,7 @@ export const FILTERS: readonly { readonly value: Filter; readonly label: string;
   { value: 'blitz', label: 'Blitz' },
   { value: 'bullet', label: 'Bullet' },
   { value: 'daily', label: 'Daily' },
+  { value: 'others', label: 'Other games', head: 'Counts for nothing' },
 ];
 
 export const filterName = (filter: Filter): string => FILTERS.find(({ value }) => value === filter)!.label;
@@ -137,7 +144,6 @@ export const filterName = (filter: Filter): string => FILTERS.find(({ value }) =
 
 /** What a job is doing, with how far it has got where that is known. */
 export function jobWords({ kind, step, done, total }: Pick<Job, 'kind' | 'step' | 'done' | 'total'>): string {
-  if (kind === 'game' && total > 0) return `Stockfish is looking at the moves, ${done} of ${total}`;
   const what = step ?? (kind === 'game' ? 'Waiting for Stockfish' : 'Looking for new games');
   return total > 0 ? `${what}, ${done} of ${total}` : what;
 }

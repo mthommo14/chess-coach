@@ -594,6 +594,8 @@ export interface GameSummary {
   readonly patterns: readonly string[];
   /** Played by the player, and not a game of others that was pasted. */
   readonly yours: boolean;
+  /** "Morphy against Duke Karl", for a game of others. */
+  readonly players: string | null;
   /** Where it turned, or its last position. */
   readonly board: Picture | null;
 }
@@ -706,6 +708,8 @@ export interface GameReview extends GameSummary {
   readonly line: readonly Move[];
   /** The longest opening of the book that was played, by the name a lesson on it starts with. */
   readonly opening_played: string | null;
+  /** Where it began, which can be a set-up position. */
+  readonly start_fen: string;
   readonly depth: number | null;
   readonly player: string;
 }
@@ -754,7 +758,7 @@ export interface Job {
   readonly done: number;
   readonly total: number;
   readonly error: string | null;
-  /** How many analysed games are on the screens already, for `first`. */
+  /** How many analysed games are on the screens already, for `first`. For `game` it is 1 once its whole review is there. */
   readonly ready: number | null;
   readonly created_at: IsoTimestamp;
   readonly updated_at: IsoTimestamp;

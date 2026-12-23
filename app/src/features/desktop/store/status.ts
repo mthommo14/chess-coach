@@ -9,7 +9,7 @@ import { drillTurn } from '../drill';
 import { isAsked, isLeading } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
 import { colorName, other, START_FEN, turnOf, type AiSubject, type Board } from './model';
-import { AGAINST, hasBegun, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
+import { AGAINST, hasBegun, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
 
@@ -125,15 +125,16 @@ export function howItEnded(board: Board): string | null {
   if (ending === null) return null;
   const winner = winnerOf(board);
   if (winner === null || winner === 'nobody') return ENDINGS[ending];
-  if (isTwo(board)) return `${ending === 'resigned' ? `${colorName(other(winner))} gave up` : ENDINGS[ending]}. ${colorName(winner)} won`;
+  if (!isAgainst(board)) return `${ending === 'resigned' ? `${colorName(other(winner))} gave up` : ENDINGS[ending]}. ${colorName(winner)} won`;
   if (ending === 'resigned') return ENDINGS.resigned;
   return `${ENDINGS[ending]}. ${winner === board.side ? 'You' : 'Stockfish'} won`;
 }
 
 function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
-  const ended = howItEnded(board);
-  if (ended) return { side: null, left: ended, right: 'engine' };
   const { subject, line } = board;
+  // On a board of one's own the end is a position like any other. A game that was played stays over while it is looked back at.
+  const ended = isAgainst(board) || isTwo(board) || line.cursor === line.moves.length ? howItEnded(board) : null;
+  if (ended) return { side: null, left: ended, right: 'engine' };
   if (subject.kind === 'play' && subject.warning) return { side: null, left: riskTitle(subject.warning), right: null };
   const now = line.cursor === line.moves.length;
   const checked = now && checkSquare(playFen(board)) !== null;
@@ -164,7 +165,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false }
       return { who, ...aboutPlay(board) };
     case 'game':
       if (board.retry !== null) return strip(`Your move again, in place of ${nameAt(line, board.retry)}`, null);
-      return strip(review?.opponent ?? subject.opponent ?? 'Your game');
+      return strip(subject.players ?? review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
       const { session, waits } = subject;
       if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null);

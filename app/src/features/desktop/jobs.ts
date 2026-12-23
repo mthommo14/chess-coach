@@ -8,6 +8,8 @@ import { invalidate } from './resource';
 import { showToast } from './toast';
 
 const POLL_MS = 1500;
+/** Somebody waits for each moment of a game. */
+const GAME_POLL_MS = 1000;
 const SLOW_POLL_MS = 6000;
 
 /** Jobs still going, and failed ones until they are started again. */
@@ -29,15 +31,32 @@ function put(job: Job) {
   set([...jobs.filter((other) => other.id !== job.id && !sameWork(other, job)), job]);
 }
 
-function finished(job: Job) {
-  set(jobs.filter((other) => other.id !== job.id));
+/** What it changed is read again. */
+function changed(job: Job) {
   for (const prefix of ['games', 'progress', 'patterns', 'path', 'strength']) invalidate(prefix);
   // A refresh can analyse any game, so none that is kept can be trusted.
   invalidate(job.game_id ? `game:${job.game_id}` : 'game:');
+}
+
+const sayReady = (job: Job) => showToast(names.has(job.id) ? `Analysis ready: ${names.get(job.id)}` : 'Analysis ready');
+
+function finished(job: Job, before: Job) {
+  set(jobs.filter((other) => other.id !== job.id));
+  changed(job);
   if (job.kind === 'refresh') showToast('Your games are up to date');
   // The first of them were ready long ago, and an account without games has none to announce.
   else if (job.kind === 'first') showToast(job.ready ? 'All your newest games are ready' : 'There are no games to read yet');
-  else showToast(names.has(job.id) ? `Analysis ready: ${names.get(job.id)}` : 'Analysis ready');
+  else if (!before.ready) sayReady(job);
+}
+
+/** News of a job that goes on, or that failed. The review of a game grows while it is looked at, and is whole before its puzzles are. */
+function went(job: Job, before: Job) {
+  put(job);
+  if (job.kind !== 'game') return;
+  if (job.ready && !before.ready) {
+    changed(job);
+    sayReady(job);
+  } else if (job.step !== before.step || job.done !== before.done || job.status !== before.status) invalidate(`game:${job.game_id}`);
 }
 
 async function poll() {
@@ -52,13 +71,8 @@ async function poll() {
       if (result.reason instanceof ApiError && result.reason.code === 'not_found') set(jobs.filter((job) => job.id !== active[index]!.id));
       else failed = true;
     }
-    else if (result.value.status === 'done') finished(result.value);
-    else {
-      const { game_id: game, step } = result.value;
-      put(result.value);
-      // A game can be read before the last of its puzzles is checked.
-      if (game && step !== active[index]!.step) invalidate(`game:${game}`);
-    }
+    else if (result.value.status === 'done') finished(result.value, active[index]!);
+    else went(result.value, active[index]!);
   }
   misses = failed ? misses + 1 : 0;
   schedule();
@@ -66,7 +80,7 @@ async function poll() {
 
 function schedule() {
   if (timer || !jobs.some(going)) return;
-  timer = setTimeout(() => void poll(), misses > 2 ? SLOW_POLL_MS : POLL_MS);
+  timer = setTimeout(() => void poll(), misses > 2 ? SLOW_POLL_MS : jobs.some((job) => job.kind === 'game' && going(job)) ? GAME_POLL_MS : POLL_MS);
 }
 
 /** Picks up work that was already going, for example after a reload. */

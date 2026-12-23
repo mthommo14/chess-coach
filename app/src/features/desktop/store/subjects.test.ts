@@ -28,7 +28,7 @@ const LESSON = { id: 'l1', side: 'white', opening: { name: 'Vienna Game', eco: '
 const learning = () => lessonLoaded(lessonBoard('l', { id: 'l1' }), LESSON, VIENNA);
 
 const REVIEW = {
-  id: 'g1', analysed: true, time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z', moments: [{ ply: 2 }, { ply: 3 }],
+  id: 'g1', analysed: true, time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', players: null, start_fen: START_FEN, line: [], ended_at: '2026-12-20T10:00:00Z', moments: [{ ply: 2 }, { ply: 3 }],
   moves: [
     { uci: 'e2e4', san: 'e4', by: 'you' },
     { uci: 'e7e5', san: 'e5', by: 'opponent' },
@@ -74,9 +74,42 @@ describe('a finished game', () => {
     expect(later.line.cursor).toBe(2);
     expect(later.subject).toMatchObject({ toSee: [3] });
     // One that was pasted has them before the server does.
-    const pasted = playedBoard('g', REVIEW, line);
+    const pasted = playedBoard('g', REVIEW, START_FEN, line);
     expect(pasted.line).toEqual(board.line);
     expect(gameLoaded(pasted, early)).toBe(pasted);
+  });
+
+  test('shows its moments as they come, and those that were looked at stay looked at', () => {
+    const line = REVIEW.moves.map(({ uci, san }) => ({ uci, san }));
+    const upTo = (plies: number, ...moments: number[]) => ({ ...REVIEW, analysed: false, line, moves: REVIEW.moves.slice(0, plies), moments: moments.map((ply) => ({ ply })) }) as unknown as GameReview;
+    const start = playedBoard('g', REVIEW, START_FEN, line);
+    const quiet = gameLoaded(start, upTo(1));
+    expect(quiet.subject).toMatchObject({ moments: [], toSee: [] });
+    const first = gameLoaded(quiet, upTo(2, 2));
+    expect(first.line).toBe(start.line);
+    expect(first.subject).toMatchObject({ moments: [2], toSee: [2] });
+    const seen = step(first, 2);
+    expect(seen.subject).toMatchObject({ toSee: [] });
+    expect(gameLoaded(seen, upTo(2, 2))).toBe(seen);
+    const more = gameLoaded(seen, upTo(3, 2, 3));
+    expect(more.subject).toMatchObject({ moments: [2, 3], toSee: [3] });
+    // A costlier one took its place, and in the end nothing is asked twice.
+    expect(gameLoaded(more, upTo(3, 3)).subject).toMatchObject({ moments: [3], toSee: [3] });
+    expect(gameLoaded(more, { ...REVIEW, moments: [{ ply: 2 }, { ply: 3 }] } as unknown as GameReview).subject).toMatchObject({ toSee: [3] });
+    // One that comes up where the player is looking at that moment is on the board already.
+    expect(gameLoaded(step(quiet, 2), upTo(2, 2)).subject).toMatchObject({ moments: [2], toSee: [] });
+  });
+
+  test('from a set-up position has the player on the side that moves first there', () => {
+    const start = '8/8/4k3/8/8/4K3/4P3/8 b - - 0 40';
+    const board = playedBoard('g', { ...REVIEW, color: 'black' }, start, [{ uci: 'e6e5', san: 'Ke5' }, { uci: 'e3f3', san: 'Kf3' }]);
+    expect(board.line).toMatchObject({ start, moves: [{ san: 'Ke5', by: 'me' }, { san: 'Kf3', by: 'engine' }] });
+    expect(contextOf(step(board, 1))).toBe('40...Ke5');
+  });
+
+  test('of others is called by who played it', () => {
+    const board = gameLoaded(gameBoard('g', REVIEW), { ...REVIEW, players: 'Alex against Sam' });
+    expect(stripOf(board, { review: REVIEW }).left).toBe('Alex against Sam');
   });
 
   test('that was opened by its id alone is turned to the player\'s side once it is known', () => {

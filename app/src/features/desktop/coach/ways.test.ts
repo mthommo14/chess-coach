@@ -73,7 +73,7 @@ test('the sentence and the second line say what is so', () => {
 });
 
 test('a game counts as looked at when any thread is about it, here or on another device', () => {
-  const about = newBoard('b', { kind: 'game', id: 'here', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, ready: false, toSee: [] });
+  const about = newBoard('b', { kind: 'game', id: 'here', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, players: null, ready: false, moments: null, toSee: [] });
   const threads = [makeThread('t', 'blue', [freeBoard('a', { line: { start: START_FEN, moves: [], cursor: 0 } }), about])];
   const known = [{ about: { kind: 'game', id: 'there', title: '' } }, { about: null }] as never;
   expect([...seenGames({ threads, known })]).toEqual(['here', 'there']);

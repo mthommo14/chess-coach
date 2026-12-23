@@ -45,5 +45,6 @@ export const firstAnswers = ({ yours, result }: Pick<ReadGame, 'yours' | 'result
 /** The side the review is written for. */
 export const sideOf = ({ who, side }: Pick<Answers, 'who' | 'side'>): Color => (who === null || who === 'neither' ? side : who);
 
-/** Whether all is said that has to be known. */
-export const isAnswered = (answers: Answers): answers is Answers & { readonly who: Who; readonly result: GameResult } => answers.who !== null && answers.result !== null;
+/** All that has to be known. */
+export type Answered = Answers & { readonly who: Who; readonly result: GameResult };
+export const isAnswered = (answers: Answers): answers is Answered => answers.who !== null && answers.result !== null;

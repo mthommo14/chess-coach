@@ -27,6 +27,14 @@ test('more of a list are the ones after those that are here, with the same words
   expect(peek<GameList>(listKey(asked))!.games).toHaveLength(120);
 });
 
+test('the games of others are asked for by themselves', async () => {
+  const asked = { filter: 'others', words: '' } as const;
+  provide(listKey(asked), page(0, 50));
+  games.mockResolvedValue(page(50, 1));
+  await moreGames(asked);
+  expect(games).toHaveBeenLastCalledWith({ limit: 50, offset: 50, speed: 'all', yours: false });
+});
+
 test('a speed is asked for as one, and not as a result', async () => {
   const asked = { filter: 'blitz', words: '' } as const;
   provide(listKey(asked), page(0, 50));

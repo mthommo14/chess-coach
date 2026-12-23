@@ -46,7 +46,8 @@ function named(fen: string, ucis: readonly string[]): Move[] {
 export function storedFor(board: Board, review: GameReview | null): { readonly cp: number; readonly line: readonly Move[] } | null {
   const { subject, line, trial, show } = board;
   if (subject.kind !== 'game' || trial || show || review?.id !== subject.id) return null;
-  const move = review.moves[line.cursor - 1];
+  // Before it is analysed, not every move was searched deeply enough for that.
+  const move = review.analysed ? review.moves[line.cursor - 1] : undefined;
   if (!move || typeof move.eval_cp !== 'number') return null;
   return { cp: move.eval_cp, line: move.reply_line };
 }

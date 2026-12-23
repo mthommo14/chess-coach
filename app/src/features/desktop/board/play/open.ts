@@ -1,5 +1,8 @@
-// Which window of the board is open: the one that begins a game, or the one a position is set up in.
+// Which window of the board is open: the one that begins a game, the one a position is set up in, or the one that asks about
+// a pasted game.
 import { useSyncExternalStore } from 'react';
+
+import type { ReadGame } from '@/api/types';
 
 import { closeOver } from '../../shell/Over';
 import { toBoard } from '../../shell/Skips';
@@ -7,7 +10,9 @@ import { toBoard } from '../../shell/Skips';
 export type Open =
   /** `fen` is where the game begins, when that is known already. */
   | { readonly what: 'game'; readonly fen: string | null }
-  | { readonly what: 'setup' };
+  | { readonly what: 'setup' }
+  /** What has to be known of a pasted game that is on a board. */
+  | { readonly what: 'keep'; readonly read: ReadGame; readonly board: string };
 
 let open: Open | null = null;
 const listeners = new Set<() => void>();
@@ -19,6 +24,7 @@ function set(next: Open | null) {
 
 export const newGame = (fen: string | null = null) => set({ what: 'game', fen });
 export const setUp = () => set({ what: 'setup' });
+export const askAbout = (read: ReadGame, board: string) => set({ what: 'keep', read, board });
 export const closeWindow = () => set(null);
 
 /** Goes to the board that has just come, when what was pressed for it is gone. */

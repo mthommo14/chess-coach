@@ -40,7 +40,7 @@ function readSubject(value: unknown): Subject | null {
   if (id === null) return null;
   switch (stored.kind) {
     case 'game':
-      return { kind: 'game', id, speed: oneOf(stored.speed, SPEEDS, 'rapid'), outcome: oneOf(stored.outcome, OUTCOMES, 'drew'), opponent: null, endedAt: null, ready: flag(stored.ready), toSee: [] };
+      return { kind: 'game', id, speed: oneOf(stored.speed, SPEEDS, 'rapid'), outcome: oneOf(stored.outcome, OUTCOMES, 'drew'), opponent: null, endedAt: null, players: null, ready: flag(stored.ready), moments: null, toSee: [] };
     case 'puzzles': {
       const session = fields(stored.session);
       const { puzzle: _, ...puzzle } = fields(session.puzzle);

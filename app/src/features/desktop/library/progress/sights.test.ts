@@ -1,6 +1,7 @@
 import type { GameReview } from '@/api/types';
 
 import { shownFen } from '../../store/line';
+import { START_FEN } from '../../store/model';
 import { canMove } from '../../store/moves';
 import { stripOf } from '../../store/status';
 import { mistakeBoard, plyOf } from './sights';
@@ -16,6 +17,8 @@ const review = {
   outcome: 'lost',
   ended_at: '2026-12-19T10:00:00Z',
   analysed: true,
+  start_fen: START_FEN,
+  line: [],
   moves: [
     ['e2e4', 'e4'], ['e7e5', 'e5'], ['g1f3', 'Nf3'], ['b8c6', 'Nc6'], ['f1c4', 'Bc4'], ['c6d4', 'Nd4'],
   ].map(([uci, san], index) => ({ ply: index + 1, uci, san, win: 50, eval_cp: 30, label: 'Best', mark: null, stop: false })),

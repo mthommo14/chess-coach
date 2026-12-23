@@ -9,7 +9,7 @@ import type { GameReview, GameSummary, Job } from '@/api/types';
 
 import { lookAt, openGame, playStockfish } from '../drive/actions';
 import { useGame, usePlayer } from '../drive/data';
-import { listKey, moreGames, refreshGames, useGameList, useGames, type Asked, type Filter as Kind, type GameList } from '../games';
+import { listKey, moreGames, refreshGames, useGameList, useGames, useOthers, type Asked, type Filter as Kind, type GameList } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
@@ -69,7 +69,8 @@ export function Games() {
   const jobs = useJobs();
   const [adding, setAdding] = useState(false);
   const newest = data?.games[0] ?? null;
-  const board = useBoardOf(newest);
+  const other = useOthers(data !== null && newest === null).data?.games[0] ?? null;
+  const board = useBoardOf(newest ?? other);
 
   if (!data) return <Page lead="Your games">{error ? <Failed onRetry={() => reload('games:first')}>{error}</Failed> : <Skeleton label="Loading your games" rows={6} />}</Page>;
 
@@ -110,7 +111,7 @@ export function Games() {
         }
       >
         {fetching ? <Fetching key={`${fetching.id} ${fetching.step}`} job={fetching} /> : null}
-        {newest ? <List jobs={jobs} {...board} /> : null}
+        {newest || other ? <List jobs={jobs} first={newest ? lastFilter : 'others'} {...board} /> : null}
       </Page>
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>
@@ -129,13 +130,15 @@ function Fetching({ job }: { readonly job: Job }) {
 
 const TYPING_MS = 250;
 
-function List({ jobs, shown: current, onPoint }: {
+function List({ jobs, first, shown: current, onPoint }: {
   readonly jobs: readonly Job[];
+  /** What it begins with. */
+  readonly first: Kind;
   /** The game that is on the board. */
   readonly shown: string | null;
   readonly onPoint: (game: GameSummary) => void;
 }) {
-  const [filter, setFilter] = useState(lastFilter);
+  const [filter, setFilter] = useState(first);
   /** What is typed; null while nobody looks for anything. */
   const [typed, setTyped] = useState<string | null>(null);
   const [words, setWords] = useState('');
@@ -211,7 +214,7 @@ function List({ jobs, shown: current, onPoint }: {
         </Section>
       ) : parts.length === 0 ? (
         <Section title="Your games" filter={finders}>
-          <Blank title="Nothing fits that." action={<Btn look="quiet" onClick={everything}>All games</Btn>} />
+          <Blank title={filter === 'others' && words === '' ? 'You have kept no games of others.' : 'Nothing fits that.'} action={<Btn look="quiet" onClick={everything}>All games</Btn>} />
         </Section>
       ) : (
         <div className={`games${data ? '' : ' old'}`} aria-busy={!data || undefined}>
@@ -253,7 +256,8 @@ function Dated({ part, filter, current, colorOf, jobs, whole, onPoint }: {
       flip: game.board?.orientation === 'black',
       color: colorOf('game', game.id),
       title,
-      detail: job ? jobWords(job) : detail,
+      // Once its review is there, that says more than what is still done.
+      detail: job && !job.ready ? jobWords(job) : detail,
       end,
       current: game.id === current,
       onClick: () => openGame(game),

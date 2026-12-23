@@ -7,24 +7,36 @@ import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
 import { momentsOf } from '../reviewModel';
 import { extend, fenAt, lineFrom } from './line';
-import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type LessonSubject, type NoteSubject, type PuzzlesSubject } from './model';
+import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type NoteSubject, type PuzzlesSubject } from './model';
 
 // ---------- a finished game ----------
 
-export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'time_class' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at'>>): Board =>
+export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'time_class' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at' | 'players'>>): Board =>
   newBoard(
     id,
-    { kind: 'game', id: game.id, speed: game.time_class, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, ready: false, toSee: null },
+    { kind: 'game', id: game.id, speed: game.time_class, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, players: game.players ?? null, ready: false, moments: null, toSee: null },
     { side: game.color, orientation: game.color },
   );
 
-const gameLine = (moves: readonly Move[], color: Color, start = START_FEN) => lineFrom(start, moves, (index) => ((index % 2 === 0) === (color === 'white') ? 'me' : 'engine'));
+const gameLine = (start: string, moves: readonly Move[], color: Color) => lineFrom(start, moves, (index) => ((index % 2 === 0) === (color === turnOf(start)) ? 'me' : 'engine'));
 
 /** A game whose moves are known before the server has it: one that was pasted. */
-export const playedBoard = (id: string, game: Parameters<typeof gameBoard>[1], moves: readonly Move[]): Board => {
+export const playedBoard = (id: string, game: Parameters<typeof gameBoard>[1], start: string, moves: readonly Move[]): Board => {
   const board = gameBoard(id, game);
-  return board.subject.kind === 'game' ? { ...board, subject: { ...board.subject, ready: true }, line: gameLine(moves, game.color) } : board;
+  return board.subject.kind === 'game' ? { ...board, subject: { ...board.subject, ready: true }, line: gameLine(start, moves, game.color) } : board;
 };
+
+/**
+ * What of the moments is still to be seen, on a board whose place in the game is `cursor`. One that was not known before
+ * is, and one that was known only when it was still waiting.
+ */
+function toSeeOf({ moments: known, toSee }: Pick<GameSubject, 'moments' | 'toSee'>, moments: readonly number[], cursor: number): readonly number[] {
+  // A board from before the moments were kept knows only what is left of them.
+  if (known === null && toSee !== null) return toSee;
+  return moments.filter((ply) => ply !== cursor && (!known?.includes(ply) || toSee?.includes(ply)));
+}
+
+const sameList = (a: readonly number[] | null, b: readonly number[] | null) => String(a) === String(b);
 
 /**
  * Puts the game's moves on its board, at the first of its moments, or at `ply`. A board that has them keeps its place, and
@@ -33,21 +45,23 @@ export const playedBoard = (id: string, game: Parameters<typeof gameBoard>[1], m
 export function gameLoaded(board: Board, review: GameReview, ply?: number): Board {
   if (board.subject.kind !== 'game' || board.subject.id !== review.id) return board;
   const { subject } = board;
-  const { time_class: speed, outcome, opponent, ended_at: endedAt, moves, color } = review;
-  const played = moves.length > 0 ? moves : review.line;
-  const moments = review.analysed ? momentsOf(review) : null;
-  const known = { ...subject, speed, outcome, opponent, endedAt, ready: true };
+  const { time_class: speed, outcome, opponent, ended_at: endedAt, players, moves, color } = review;
+  // While Stockfish looks at it, there is something about its first moves only.
+  const played = review.line.length > 0 ? review.line : moves;
+  const moments = moves.length > 0 ? momentsOf(review) : subject.moments;
+  const known = { ...subject, speed, outcome, opponent, endedAt, players, ready: true };
   const placed = subject.ready && board.line.moves.length === played.length;
   if (placed && ply === undefined) {
-    const toSee = subject.toSee ?? moments?.filter((at) => at !== board.line.cursor) ?? null;
-    return subject.opponent === opponent && toSee === subject.toSee ? board : { ...board, subject: { ...known, toSee } };
+    const toSee = moments && toSeeOf(subject, moments, board.line.cursor);
+    const nothingNew = subject.opponent === opponent && sameList(moments, subject.moments) && sameList(toSee, subject.toSee);
+    return nothingNew ? board : { ...board, subject: { ...known, moments, toSee } };
   }
-  const line = gameLine(played, color, moves[0]?.fen_before);
+  const line = gameLine(review.start_fen, played, color);
   const cursor = Math.min(line.moves.length, ply ?? moments?.[0] ?? 0);
-  const toSee = (placed ? (subject.toSee ?? moments) : moments)?.filter((at) => at !== cursor) ?? null;
+  const toSee = moments && toSeeOf(placed ? subject : { moments: null, toSee: null }, moments, cursor).filter((at) => at !== cursor);
   return {
     ...board,
-    subject: { ...known, toSee },
+    subject: { ...known, moments, toSee },
     line: { ...line, cursor },
     // A game opened by its id alone is only now known to be the player's as one colour.
     ...(subject.opponent === null ? { side: color, orientation: color } : {}),

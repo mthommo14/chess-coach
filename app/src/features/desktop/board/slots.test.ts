@@ -9,7 +9,8 @@ const review = {
     { ply: 3, san: 'd4', eval_cp: 110, label: 'Good', mark: null },
     { ply: 4, san: 'g5', eval_cp: 9999, label: 'Blunder', mark: 'allowed_mate' },
     { ply: 5, san: 'Qh5#', eval_cp: 10000, label: 'Best', mark: null },
-  ],
+  ].map((move) => ({ ...move, fen_before: `8/8/8/8/8/8/8/8 ${move.ply % 2 ? 'w' : 'b'} - - 0 ${Math.ceil(move.ply / 2)}` })),
+  line: [],
   moments: [{ ply: 2 }, { ply: 4 }],
 } as unknown as Parameters<typeof courseOfGame>[0];
 
@@ -46,6 +47,12 @@ describe('the course of a game', () => {
       { ply: 2, grade: 'mistake', name: '1...f6, mistake' },
       { ply: 4, grade: 'allowed_mate', name: '2...g5, allowed mate' },
     ]);
+  });
+
+  test('has room for the moves that Stockfish has not come to yet', () => {
+    const growing = courseOfGame({ ...review, moves: review.moves.slice(0, 2), line: review.moves });
+    expect([growing.shares.length, growing.total]).toEqual([3, 5]);
+    expect(growing.moments.map(({ ply }) => ply)).toEqual([2]);
   });
 
   test('a place on it is the nearest move, and beside a moment the moment', () => {

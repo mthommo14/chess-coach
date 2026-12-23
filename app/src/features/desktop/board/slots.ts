@@ -5,6 +5,7 @@ import type { AiGame, GameReview, Walk } from '@/api/types';
 import type { PuzzleSession } from '@/features/puzzle/session';
 
 import { barPercent, plyName } from '../format';
+import { moveName } from '../store/line';
 import { gradeName, gradeOf, type Grade } from '../reviewModel';
 import type { Board } from '../store/model';
 
@@ -64,18 +65,19 @@ export interface Course {
   readonly names: readonly string[];
 }
 
-export function courseOfGame(review: Pick<GameReview, 'moves' | 'moments'>): Course {
+/** While Stockfish looks at the game, the graph has room for the moves that follow. */
+export function courseOfGame(review: Pick<GameReview, 'moves' | 'moments' | 'line'>): Course {
   const { moves } = review;
   return {
     shares: [50, ...moves.map((move) => barPercent(move.eval_cp))],
-    total: moves.length,
+    total: Math.max(moves.length, review.line.length),
     moments: review.moments.flatMap(({ ply }) => {
       const move = moves[ply - 1];
       if (!move) return [];
       const grade = gradeOf(move);
-      return [{ ply, grade, name: `${plyName(ply, move.san)}, ${gradeName(grade).toLowerCase()}` }];
+      return [{ ply, grade, name: `${moveName(move.fen_before, move.san)}, ${gradeName(grade).toLowerCase()}` }];
     }),
-    names: moves.map((move) => plyName(move.ply, move.san)),
+    names: moves.map((move) => moveName(move.fen_before, move.san)),
   };
 }
 
