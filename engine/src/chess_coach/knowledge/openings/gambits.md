@@ -1,8 +1,10 @@
 ---
 title: Playing gambits
-keywords: pawn sacrifice, initiative, compensation
+level: improver
+keywords: pawn sacrifice, initiative, compensation, is it good to play gambits, best gambits, sacrifice a pawn in the opening
 patterns: opening_slip
 themes: opening
+related: terms/compensation, terms/initiative
 ---
 
 A gambit gives a pawn for time, open lines or a safer king than the opponent's.

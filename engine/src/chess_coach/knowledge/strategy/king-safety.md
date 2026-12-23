@@ -1,8 +1,10 @@
 ---
 title: King safety
-keywords: castling, pawn shield, open file near king
+level: beginner
+keywords: castling, pawn shield, open file near king, is my king safe, keep my king safe, pawns in front of my king
 patterns: walked_into_mate, allowed_tactic
 themes: exposedKing, kingsideAttack
+related: rules/castling, tactics/back-rank, strategy/opposite-castling
 ---
 
 Castle early unless you have a clear reason not to, and connect the rooks behind it.

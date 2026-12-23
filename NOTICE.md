@@ -22,5 +22,5 @@ It includes or uses the work below.
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | MIT | A Python dependency. Not in this repository. |
 | [Interpretable Context Methodology](https://github.com/RinDig/Interpretable-Context-Methodology) by Jake Van Clief | MIT | The idea of layered context behind `engine/src/chess_coach/coach/playbook/`. The files themselves were written for this project. |
 | The puzzle sample in `engine/evals/player/library.csv.zst` | CC0 | 6,000 puzzles from the Lichess puzzle database, for the evals. |
-| Chess notes in `engine/src/chess_coach/knowledge/` | Same as ChessBrain | Written for this project from general chess knowledge. No book or course was copied. Every position in them was checked with Stockfish. |
+| Chess notes in `engine/src/chess_coach/knowledge/` | Same as ChessBrain | Written for this project from general chess knowledge. No book or course was copied. What they claim about a position was checked with Stockfish or Lichess's endgame tablebase. The moves of famous games are taken from the public page each note names. |
 | The flat chess pieces, the move marks, and the ChessBrain mark | Same as ChessBrain | Drawn for this project. In `app/public/pieces/flat/`, and in `GradeMark.tsx` and `Brand.tsx` in `app/src/features/desktop/`. The favicon and the app's icons are drawn from the same mark. |

@@ -1,11 +1,22 @@
 ---
 title: The Sicilian Defence
-keywords: 1.e4 c5, open Sicilian
+level: improver
+opening: Sicilian Defense
+side: black
+keywords: sicilian, 1...c5, open sicilian, sisilian, cicilian
 patterns: opening_slip
 themes: opening
+related: openings/najdorf, openings/dragon, openings/smith-morra, openings/alapin, openings/closed-sicilian
 ---
 
 Moves: 1.e4 c5
-Black fights for d4 with a side pawn and keeps both central pawns.
-In the open lines White gets faster development and Black gets the half-open c-file and long-term chances.
-It leads to sharp games where one tempo counts, so king safety comes before pawn hunting.
+Black fights for d4 with a side pawn and keeps both centre pawns.
+In the open lines White develops faster, and Black gets the half-open c-file and long-term chances.
+It leads to sharp games in which one tempo counts, so king safety comes before pawn hunting.
+It is the most popular answer to 1.e4 among strong players and fully sound.
+It suits fighters who will spend time on it, because White has many different ways to play.
+
+## Boards
+
+- `start` | equal | 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 | The open Sicilian. Black now chooses a system: 5...a6, 5...g6 or 5...Nc6.
+- `start` | black winning | 1.e4 c5 2.d4 cxd4 3.Nf3 e5 4.Nxe5 Qa5+ | A trap for White: the pawn on e5 was bait, and the queen picks up the knight.

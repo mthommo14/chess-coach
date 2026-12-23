@@ -1,7 +1,9 @@
 ---
 title: Moves played too fast
-keywords: blitzing, impulsive, autopilot
+level: improver
+keywords: blitzing, impulsive, autopilot, I move too fast, play too quickly, think before moving
 patterns: hung_moved_piece, missed_free_material
+related: training/blunder-check, training/blitz-or-rapid
 ---
 
 A move played in two seconds is a move that was not checked.

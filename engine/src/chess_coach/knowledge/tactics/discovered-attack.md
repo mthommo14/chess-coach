@@ -1,8 +1,10 @@
 ---
 title: Discovered attacks
-keywords: discovered check, double check, unmasking
+level: improver
+keywords: discovered check, double check, unmasking, move one piece and the one behind attacks, discovered check
 patterns: missed_tactic, allowed_tactic
 themes: discoveredAttack, doubleCheck
+related: tactics/windmill, tactics/pin
 ---
 
 Moving one piece can open a line for another behind it.
@@ -10,7 +12,7 @@ The moving piece is then free to do damage of its own, because the opponent has 
 A discovered check is stronger still, and against a double check the king has to move.
 When an enemy rook, bishop or queen is lined up with your king or queen, treat the piece in between as if it could jump anywhere.
 
-## Position
+## Boards
 
 - `4k3/8/8/2q5/4N3/8/8/4R1K1 w - - 0 1` | best Nxc5+ | The knight takes the queen and opens the e-file for a check at the same time.
 

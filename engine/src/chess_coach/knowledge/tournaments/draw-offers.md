@@ -1,0 +1,13 @@
+---
+title: Offering a draw
+level: beginner
+keywords: how do I offer a draw, accept a draw, agree a draw, polite draw offer, how to offer a draw, accept a draw, say no to a draw
+related: rules/draws, rules/resigning, tournaments/first-tournament
+---
+
+Make your move, say "I offer a draw", and press the clock.
+The offer stands until your opponent says no or touches a piece to move it.
+Do not repeat it unless something has changed, because pestering is against the rules.
+You need not explain a refusal: just make your next move.
+Some tournaments do not allow agreed draws before a certain move.
+When someone offers you one, look at the position first and at the rating of the opponent never.

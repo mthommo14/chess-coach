@@ -1,8 +1,10 @@
 ---
 title: Defending a worse position
-keywords: swindle, resist, losing
+level: improver
+keywords: swindle, resist, losing, how to defend, I am being attacked, under attack, opponent is attacking my king
 patterns: allowed_tactic, lost_material, quiet_mistake
 themes: defensiveMove
+related: endgames/fortress, tactics/perpetual-check, rules/resigning
 ---
 
 When you are worse, make the opponent find moves.

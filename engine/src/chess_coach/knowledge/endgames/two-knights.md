@@ -1,0 +1,17 @@
+---
+title: Two knights cannot force mate
+level: club
+keywords: two knights checkmate, KNN, king and two knights, two knights against a pawn
+patterns: endgame_slip
+themes: knightEndgame
+related: rules/not-enough-material, endgames/bishop-and-knight-mate
+---
+
+Two knights and a king cannot force mate against a lone king.
+A mate exists on the board, but only if the defender walks into it.
+So do not trade down into this ending when you need a win.
+Oddly, a pawn for the defender can lose for him: he has a spare move, and that takes the stalemate away.
+
+## Boards
+
+- `7k/8/5NNK/8/8/8/8/8 b - - 0 1` | mate | The mate is there, but Black could have avoided it one move before.

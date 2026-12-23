@@ -1,8 +1,10 @@
 ---
 title: How to learn an opening
-keywords: repertoire, memorise, study
+level: everyone
+keywords: repertoire, memorise, study, memorise openings, learn openings by heart, how do I study openings, how much theory, how many openings to know
 patterns: opening_slip
 themes: opening
+related: openings/principles, openings/first-openings
 ---
 
 Pick one opening for White and one defence each against 1.e4 and 1.d4, and keep them for at least 20 games.

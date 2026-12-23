@@ -1,8 +1,10 @@
 ---
 title: Back-rank mates
-keywords: back rank, luft, escape square
+level: beginner
+keywords: back rank, luft, escape square, rook mates on the back rank, own pawns block the king, mate on the first row, make luft, king has no escape square, king stuck behind his pawns
 patterns: walked_into_mate, missed_mate
 themes: backRankMate
+related: mates/ladder-mate, strategy/king-safety
 ---
 
 A king shut in by its own pawns is mated by any rook or queen that reaches the back rank.
@@ -10,7 +12,7 @@ The danger starts when the last rook leaves the back rank, or when it is tied to
 One quiet pawn move that makes an escape square often solves the problem for the rest of the game.
 Make it when nothing urgent is happening, and check that it does not weaken the squares around the king.
 
-## Position
+## Boards
 
 - `6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1` | best Rd8# | The pawns on f7, g7 and h7 take every escape square.
 

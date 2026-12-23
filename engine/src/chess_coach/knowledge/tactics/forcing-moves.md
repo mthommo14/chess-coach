@@ -1,7 +1,9 @@
 ---
 title: Checks, captures and threats
-keywords: calculation, candidate moves, blunder check
+level: beginner
+keywords: calculation, candidate moves, blunder check, checks captures threats, what to look for each move, how do I find tactics
 patterns: missed_check, missed_free_material, missed_mate, quiet_mistake
+related: training/calculation, training/blunder-check
 ---
 
 Look at forcing moves first, because they leave the opponent the fewest replies.

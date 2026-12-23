@@ -1,7 +1,9 @@
 ---
 title: Getting more from puzzles
-keywords: tactics training, accuracy, spaced repetition
+level: everyone
+keywords: tactics training, accuracy, spaced repetition, how many puzzles a day, should I do puzzles, puzzles fast or slow, do puzzles make you better, do puzzles help
 patterns: missed_tactic, missed_mate
+related: training/calculation, training/blunder-check
 ---
 
 Solve for accuracy first and speed later.

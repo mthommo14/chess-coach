@@ -1,0 +1,13 @@
+---
+title: Time controls
+level: beginner
+keywords: what does 15+10 mean, 10 minute game, increment, delay, bullet blitz rapid classical, 3+2, 90+30, 5+0, how long is a chess game, what does 10+5 mean, 3+2, increment
+related: time/clock-budget, rules/flag-fall, training/blitz-or-rapid
+---
+
+The first number is the minutes each player gets, and the second is the seconds added for every move.
+So 15+10 means fifteen minutes each, plus ten seconds a move.
+To compare two of them, add sixty times the second number: 15+10 is worth about twenty-five minutes.
+By that count over-the-board chess calls ten minutes or less blitz, more than ten and less than sixty rapid, and an hour or more standard or classical.
+Websites draw the lines a little differently, and call the very shortest games bullet.
+With an increment you can always finish a won game; without one the clock is a weapon.

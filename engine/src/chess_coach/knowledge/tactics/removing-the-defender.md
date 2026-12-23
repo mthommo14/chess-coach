@@ -1,8 +1,10 @@
 ---
 title: Removing the defender
-keywords: deflection, overload, overworked, capture the defender
+level: improver
+keywords: deflection, overload, overworked, capture the defender, take the guard away, capture the piece that protects, get rid of the defender
 patterns: missed_tactic, missed_free_material
 themes: capturingDefender, deflection
+related: tactics/deflection, tactics/overloading
 ---
 
 When a target is defended once, attack the defender instead.

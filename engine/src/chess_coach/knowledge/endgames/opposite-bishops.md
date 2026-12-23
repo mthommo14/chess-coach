@@ -1,8 +1,10 @@
 ---
 title: Opposite-coloured bishops
+level: club
 keywords: drawing chances, bishop endgame
 patterns: endgame_slip
 themes: bishopEndgame
+related: endgames/fortress, endgames/same-colour-bishops
 ---
 
 With one bishop each on different colours, the defender can often block on a colour the attacker's bishop cannot touch.

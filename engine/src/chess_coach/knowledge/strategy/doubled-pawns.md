@@ -1,0 +1,14 @@
+---
+title: Doubled pawns
+level: improver
+keywords: are doubled pawns bad, two pawns on the same file, tripled pawns, ruined pawn structure, two pawns on the same file
+patterns: quiet_mistake
+themes: middlegame
+related: strategy/pawn-structure, endgames/pawn-majority, openings/ruy-lopez
+---
+
+Two pawns of one colour on the same file cannot protect each other.
+That matters most in the endgame, when they make it hard to create a passed pawn.
+In the middlegame they can be good: the capture that doubled them opened a file for a rook, and may have added a guard in the centre.
+So taking back towards the centre is the usual rule.
+Before you worry, ask whether anything can attack them.

@@ -101,7 +101,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
 | `serve` | Serves the API, the coach and the built web app on `127.0.0.1:8000` (see below). |
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
-| `knowledge` | Checks the chess notes: their format, and with Stockfish every position in them. |
+| `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
@@ -429,8 +429,18 @@ It uses a made-up player whose data is known, and never the real one.
 ## Chess notes
 
 `src/chess_coach/knowledge/` holds short original notes, one idea each, in Markdown.
-Each says which mistake patterns and puzzle themes it belongs to, which is how the coach finds it.
-Every position in a note has its best move checked by Stockfish (`chess-coach knowledge`).
+They cover the rules, tactics, mates, endgames, plans, openings, study, tournaments, chess words, famous games and players, and each says who it is for.
+The API gives them to the app (`GET /api/encyclopedia`), and the coach and the MCP server look things up in them.
+The format is at the top of `src/chess_coach/knowledge.py`.
+
+A board in a note makes a claim, such as `best Nxe5`, `mate in 2`, `draw` or `white better`.
+`chess-coach knowledge` proves every one: by the rules, with Lichess's endgame tablebase up to seven pieces, and with Stockfish at depth 22 for the rest.
+All of them take a long time, so `chess-coach knowledge openings/vienna` checks only the notes whose id starts with that.
+The moves of a famous game come from the public page that its note names.
+
+The search needs no model and no service.
+It is SQLite's full-text search, with everyday words and misspellings put right (`src/chess_coach/notesearch.py`).
+`tests/data/questions.tsv` holds over four hundred questions as people ask them, and a test says how many must find the right note.
 Do not copy a book or a paid course into them.
 
 ## Conventions

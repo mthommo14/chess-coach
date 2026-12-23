@@ -1,8 +1,10 @@
 ---
 title: Active rooks
-keywords: rook endgame, passed pawn, rook behind pawn
+level: improver
+keywords: rook endgame, passed pawn, rook behind pawn, rook endgame a pawn up, rook ending
 patterns: endgame_slip
 themes: rookEndgame
+related: strategy/seventh-rank, endgames/lucena
 ---
 
 In rook endgames an active rook is often worth more than a pawn.

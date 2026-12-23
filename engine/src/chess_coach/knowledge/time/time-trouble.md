@@ -1,7 +1,9 @@
 ---
 title: Playing short of time
-keywords: time trouble, under a minute, scramble
+level: improver
+keywords: time trouble, under a minute, scramble, run out of time, always short of time, lose on time, always lose on time, low on time
 patterns: hung_moved_piece, walked_into_mate, endgame_slip
+related: time/clock-budget, rules/flag-fall
 ---
 
 Under a minute, safety beats quality: choose the move that leaves nothing hanging.

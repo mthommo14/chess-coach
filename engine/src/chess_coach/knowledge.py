@@ -1,203 +1,386 @@
-"""The coach's chess knowledge: short notes in `knowledge/<topic>/<note>.md`, searched on demand.
+"""What the coach knows: short chess notes in `knowledge/<topic>/<note>.md`, one idea each, with boards to show.
 
-One idea per note, so the coach loads what the question needs and nothing else. Each note starts with a small header
-(`title`, `keywords`, `patterns` from classify.PATTERNS, `themes` in Lichess's names). A `## Position` section holds
-lines of the form `- `FEN` | claim | text`, where the claim is `best <SAN>`, `win`, `draw` or `loss` for the side to
-move, and `openings` notes may name their `Moves:`. `check()` proves every claim with Stockfish; the notes are
-original writing, listed in NOTICE.md.
+A note starts with a small header:
+
+- `title`, and `level`, who it is mostly for (LEVELS).
+- `keywords`: other names for the idea and the words people ask with. Only the search reads them.
+- `patterns` from classify.PATTERNS and `themes` in Lichess's names: the mistakes and the puzzles that go with it.
+- `related`: the ids of other notes.
+- `opening`: the name in the Lichess opening book. `side: black` turns the boards when the note is for Black.
+- `game`: `White - Black | event | year | result`, with `source`, a public page that has the moves.
+
+The text may have a `Moves:` line: an opening's own moves, or a whole game. A `## Boards` section holds lines of the
+form `- FEN | claim | moves | text`, with the FEN (or `start`) in backquotes and the moves left out when there are none.
+What a claim can be is in `_CLAIM`, and `check()` proves every one with the rules, an endgame tablebase or Stockfish.
+A `## Practise` section says what to do with the idea.
+
+The notes are original writing, listed in NOTICE.md. `notesearch.py` finds them.
 """
 
+import json
 import re
-import sqlite3
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import chess
 import chess.engine
 
+from chess_coach.config import USER_AGENT
+
 ROOT = Path(__file__).with_name("knowledge")
+# In the order to show them.
 TOPICS = {
-    "tactics": "Tactical patterns: how pieces win material or give mate.",
-    "endgames": "Endgame technique and the positions worth knowing by heart.",
-    "strategy": "What to do when nothing is forced.",
-    "time": "Using the clock.",
-    "openings": "Opening ideas. For exact lines use find_openings and draft_opening_lesson.",
-    "training": "Habits, routines and how to study.",
+    "rules": ("The rules", "How the game works, with the odd cases that surprise people."),
+    "pieces": ("The pieces", "What each piece is good at, and what it is worth."),
+    "tactics": ("Tactics", "How pieces win material or give mate."),
+    "mates": ("Checkmate patterns", "The mating pictures worth knowing by sight."),
+    "endgames": ("Endgames", "Endgame technique and the positions worth knowing by heart."),
+    "strategy": ("Strategy", "What to do when nothing is forced."),
+    "openings": ("Openings", "The ideas, traps and honest worth of each opening."),
+    "time": ("The clock", "Using your time."),
+    "training": ("Getting better", "Habits, routines and how to study."),
+    "tournaments": ("Tournaments and ratings", "Playing over the board, ratings and titles."),
+    "computers": ("Computers", "What the numbers and symbols on the screen mean."),
+    "terms": ("Chess words", "Words that players and commentators use."),
+    "games": ("Famous games", "Games to play through, and what each one teaches."),
+    "people": ("Players and history", "Who the great players were, and where the game comes from."),
 }
-_POSITION = re.compile(r"^- `([^`]+)` \| (best \S+|win|draw|loss) \| (.+)$", re.M)
+LEVELS = ("beginner", "everyone", "improver", "club", "expert")  # in the order a topic shows its notes
+
+_HEADER = re.compile(r"^([a-z]+): (.+)$")
+_BOARD = re.compile(r"^- `([^`]+)` \| (.+)$")
 _MOVES = re.compile(r"^Moves: (.+)$", re.M)
-_WORD = re.compile(r"[a-z0-9]+")
-_STOP = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "by",
-        "do",
-        "for",
-        "from",
-        "how",
-        "i",
-        "in",
-        "is",
-        "it",
-        "my",
-        "of",
-        "on",
-        "or",
-        "the",
-        "this",
-        "to",
-        "what",
-        "when",
-        "why",
-        "with",
-        "you",
-    ]
+_NUMBER = re.compile(r"^\d+\.+")
+_SENTENCE = re.compile(r".+?[.!?](?=\s|$)")
+_FIELDS = {"title", "level", "keywords", "patterns", "themes", "related", "opening", "side", "game", "source"}
+_SECTIONS = {"Boards", "Practise"}
+
+# What a board can claim. `win`, `draw` and `loss` are for the side to move at the start, and must still be true after
+# the moves. `best` and `mate in` are about the start, `legal` and `illegal` name a move there, and the rest is about
+# the end.
+_STANDING = {"white winning": "White is winning", "white better": "White is better", "equal": "About equal",
+             "black better": "Black is better", "black winning": "Black is winning"}  # fmt: skip
+_CLAIM = re.compile(
+    r"best \S+|win|draw|loss|mate in \d+|mate|stalemate|dead|legal \S+|illegal \S+|" + "|".join(_STANDING)
 )
+
+
+@dataclass(frozen=True)
+class Board:
+    """A position of a note, or a line to play through from it."""
+
+    start: str  # FEN
+    claim: str | None  # None for an opening's own moves and for a whole game
+    moves: tuple[str, ...]  # SAN
+    text: str
+
+    @cached_property
+    def positions(self) -> list[chess.Board]:
+        """Every position, from the start to the end of the moves. Raises ValueError on an illegal move."""
+        board = chess.Board(self.start)
+        out = [board.copy(stack=False)]
+        for san in self.moves:
+            board.push_san(san)
+            out.append(board.copy(stack=False))
+        return out
+
+    @cached_property
+    def line(self) -> list[dict]:
+        """The moves as the API gives them."""
+        return [_move(b, san) for b, san in zip(self.positions, self.moves, strict=False)]
+
+    @property
+    def answer(self) -> dict | None:
+        """The move to find, when the claim is a best move."""
+        return _move(self.positions[0], self._named) if self.claim and self.claim.startswith("best ") else None
+
+    @property
+    def _named(self) -> str:
+        return self.claim.split()[-1]
+
+    @property
+    def verdict(self) -> str | None:
+        """What the board shows, in a few words."""
+        if self.claim is None or self.claim.startswith("best "):
+            return None
+        mover, other = ("White", "Black") if self.positions[0].turn else ("Black", "White")
+        if self.claim.startswith("mate in "):
+            return f"{mover} mates in {self._named}"
+        if self.claim.startswith("legal "):
+            return f"{self._named} is allowed"
+        if self.claim.startswith("illegal "):
+            return f"{self._named} is not allowed"
+        return _STANDING.get(self.claim) or {
+            "win": f"{mover} wins", "loss": f"{other} wins", "draw": "Draw", "mate": "Checkmate",
+            "stalemate": "Stalemate", "dead": "Draw: neither side can give mate",
+        }[self.claim]  # fmt: skip
+
+
+def _move(board: chess.Board, san: str) -> dict:
+    move = board.parse_san(san)
+    return {"uci": move.uci(), "san": board.san(move)}
 
 
 @dataclass(frozen=True)
 class Note:
     id: str  # "<topic>/<file name>"
     topic: str
-    title: str
-    keywords: str
-    patterns: tuple[str, ...]
-    themes: tuple[str, ...]
+    header: dict[str, str]
     body: str
 
     @property
-    def positions(self) -> list[tuple[str, str, str]]:
-        return _POSITION.findall(self.body)
+    def title(self) -> str:
+        return self.header["title"]
 
     @property
-    def moves(self) -> str | None:
+    def level(self) -> str:
+        return self.header["level"]
+
+    @property
+    def keywords(self) -> str:
+        return self.header.get("keywords", "")
+
+    @property
+    def opening(self) -> str | None:
+        return self.header.get("opening")
+
+    @property
+    def orientation(self) -> str:
+        return self.header.get("side", "white")
+
+    @cached_property
+    def patterns(self) -> tuple[str, ...]:
+        return _split(self.header.get("patterns", ""))
+
+    @cached_property
+    def themes(self) -> tuple[str, ...]:
+        return _split(self.header.get("themes", ""))
+
+    @cached_property
+    def related(self) -> tuple[str, ...]:
+        return _split(self.header.get("related", ""))
+
+    @property
+    def game(self) -> dict | None:
+        """The players and the event of a famous game."""
+        if "game" not in self.header:
+            return None
+        players, event, year, result = (p.strip() for p in self.header["game"].split("|"))
+        white, black = players.split(" - ")
+        return {"white": white, "black": black, "event": event, "year": int(year), "result": result,
+                "source": self.header.get("source")}  # fmt: skip
+
+    @cached_property
+    def _sections(self) -> dict[str, str]:
+        """The parts of the body by heading; the text before the first heading is under ''."""
+        first, *rest = re.split(r"^## ", self.body, flags=re.M)
+        return {"": first.strip()} | {h.strip(): t.strip() for h, _, t in (part.partition("\n") for part in rest)}
+
+    @cached_property
+    def text(self) -> str:
+        return _MOVES.sub("", self._sections[""]).strip()
+
+    @property
+    def practise(self) -> str | None:
+        return self._sections.get("Practise")
+
+    @property
+    def about(self) -> str:
+        """The first sentence."""
+        first = self.text.splitlines()[0] if self.text else ""
+        found = _SENTENCE.match(first)
+        return found.group() if found else first
+
+    @property
+    def moves(self) -> tuple[str, ...]:
         found = _MOVES.search(self.body)
-        return found.group(1).strip() if found else None
+        return _sans(found.group(1)) if found else ()
 
-    @property
-    def first_line(self) -> str:
-        return next(ln for ln in self.body.splitlines() if ln and not ln.startswith(("#", "-", "Moves:")))
+    @cached_property
+    def boards(self) -> list[Board]:
+        """The note's own moves first, then its boards."""
+        own = [Board(chess.STARTING_FEN, None, self.moves, self.title)] if self.moves else []
+        return own + [_board(ln) for ln in self._sections.get("Boards", "").splitlines()]
 
 
 def _split(text: str) -> tuple[str, ...]:
     return tuple(t.strip() for t in text.split(",") if t.strip())
 
 
+def _sans(text: str) -> tuple[str, ...]:
+    """'1.e4 e5 2.Nf3' -> ('e4', 'e5', 'Nf3')."""
+    return tuple(t for t in (_NUMBER.sub("", token) for token in text.split()) if t)
+
+
+def _board(line: str) -> Board:
+    found = _BOARD.match(line)
+    if not found:
+        raise ValueError(f"not a board: {line}")
+    claim, *moves, text = found.group(2).split(" | ")
+    start = chess.STARTING_FEN if found.group(1) == "start" else found.group(1)
+    return Board(start, claim, _sans(moves[0]) if moves else (), text)
+
+
 def _read(path: Path) -> Note:
     _, header, body = path.read_text(encoding="utf-8").split("---\n", 2)
-    fields = dict(line.split(": ", 1) for line in header.strip().splitlines() if ": " in line)
+    fields = {}
+    for line in header.strip().splitlines():
+        found = _HEADER.match(line)
+        if not found or found.group(1) not in _FIELDS:
+            raise ValueError(f"{path}: {line!r} is not a field of a note")
+        fields[found.group(1)] = found.group(2).strip()
     topic = path.parent.name
-    return Note(f"{topic}/{path.stem}", topic, fields["title"], fields.get("keywords", ""),
-                _split(fields.get("patterns", "")), _split(fields.get("themes", "")), body.strip())  # fmt: skip
+    return Note(f"{topic}/{path.stem}", topic, fields, body.strip())
 
 
 @lru_cache(maxsize=1)
 def notes() -> dict[str, Note]:
-    return {n.id: n for n in map(_read, sorted(ROOT.glob("*/*.md")))}
-
-
-def index() -> dict[str, list[dict]]:
-    """Every topic with its notes, to choose from without reading them."""
-    return {t: [{"id": n.id, "title": n.title} for n in notes().values() if n.topic == t] for t in TOPICS}
-
-
-def _query(text: str) -> str | None:
-    """An FTS5 query matching any of the words, by their start, so "fork" finds "forks" and "forking"."""
-    words = [w for w in _WORD.findall(text.lower()) if w not in _STOP]
-    return " OR ".join(f'"{w}"*' for w in dict.fromkeys(words)) or None
-
-
-def search(text: str = "", topic: str | None = None, pattern: str | None = None, limit: int = 5) -> list[Note]:
-    """The best notes for a question, optionally within a topic or for one of the mistake patterns."""
-    pool = [n for n in notes().values() if (not topic or n.topic == topic) and (not pattern or pattern in n.patterns)]
-    query = _query(text)
-    if query is None:
-        return pool[:limit]
-    con = sqlite3.connect(":memory:")
-    try:
-        con.execute(
-            "CREATE VIRTUAL TABLE t USING fts5(id UNINDEXED, title, keywords, body, tokenize='porter unicode61')"
-        )
-        con.executemany("INSERT INTO t VALUES (?, ?, ?, ?)", [(n.id, n.title, n.keywords, n.body) for n in pool])
-        hits = con.execute("SELECT id FROM t WHERE t MATCH ? ORDER BY bm25(t, 0, 8, 5, 1), id LIMIT ?",
-                           (query, limit)).fetchall()  # fmt: skip
-    finally:
-        con.close()
-    return [notes()[h[0]] for h in hits]
+    """Every note by id, in the order to show them: by topic, then who they are for, then title."""
+    found = map(_read, ROOT.glob("*/*.md"))
+    topics = list(TOPICS)
+    return {n.id: n for n in sorted(found, key=lambda n: (topics.index(n.topic), LEVELS.index(n.level), n.title))}
 
 
 # ---------- proving the notes ----------
 
-WIN_CP, DRAW_CP = 300, 60
+WIN_CP, EDGE_CP = 300, 60  # a win, and where "about equal" ends
+SAME_CP = 15  # a move this close to the engine's choice is as good
+SLACK_CP = 20  # a score moves this much from one search to the next, so a claim this near its limit still holds
+DEPTH = 22
+TABLEBASE_PIECES = 7
+TABLEBASE = "https://tablebase.lichess.ovh/standard?"
 
 
 def problems(note: Note) -> list[str]:
-    """What is wrong with a note without asking the engine: names, legality, and moves that cannot be played."""
+    """What is wrong with a note without asking the engine: names, moves that cannot be played, and rules."""
     from chess_coach.classify import PATTERNS
 
     out = [f"unknown pattern {p}" for p in note.patterns if p not in PATTERNS]
-    if note.topic not in TOPICS:
-        out.append(f"unknown topic {note.topic}")
-    if not note.title or not note.body:
-        out.append("no title or text")
-    for fen, claim, _ in note.positions:
+    out += [f"unknown note {i}" for i in note.related if i not in notes() or i == note.id]
+    out += [f"unknown section {s}" for s in note._sections if s and s not in _SECTIONS]
+    if not note.text:
+        out.append("no text")
+    if note.orientation not in ("white", "black"):
+        out.append(f"unknown side {note.orientation}")
+    if (note.topic == "games") != (note.game is not None and bool(note.header.get("source")) and bool(note.moves)):
+        out.append("a famous game needs its players, moves and source")
+    try:
+        boards = note.boards
+    except ValueError as err:
+        return [*out, str(err)]
+    for board in boards:
         try:
-            board = chess.Board(fen)
-            if not board.is_valid():
-                out.append(f"{fen} is not legal")
-            elif claim.startswith("best "):
-                board.parse_san(claim.removeprefix("best "))
+            out += _wrong(board)
         except ValueError as err:
-            out.append(f"{fen}: {err}")
-    if note.moves:
-        from chess_coach.openings import parse_pgn_moves
-
-        try:
-            parse_pgn_moves(note.moves)
-        except ValueError as err:
-            out.append(f"moves: {err}")
+            out.append(f"{board.start}: {err}")
     return out
 
 
-def check(engine: chess.engine.SimpleEngine, note: Note, depth: int = 22) -> list[str]:
-    """What Stockfish disagrees with in a note's positions."""
-    out = []
-    for fen, claim, _ in note.positions:
-        board = chess.Board(fen)
-        info = engine.analyse(board, chess.engine.Limit(depth=depth), game=object())
-        cp = info["score"].pov(board.turn).score(mate_score=10_000)
-        if claim.startswith("best "):
-            want = board.parse_san(claim.removeprefix("best "))
-            ok = info["pv"][0] == want
-            got = f"best is {board.san(info['pv'][0])}"
-        else:
-            ok = {"win": cp >= WIN_CP, "loss": cp <= -WIN_CP, "draw": abs(cp) <= DRAW_CP}[claim]
-            got = f"score {cp / 100:+.2f}"
-        if not ok:
-            out.append(f"{note.id}: {fen} claims {claim}, but {got}")
-    return out
+def _wrong(board: Board) -> list[str]:
+    """What the rules alone say against a board."""
+    first, last = board.positions[0], board.positions[-1]
+    if not first.is_valid():
+        return [f"{board.start} is not a legal position"]
+    if board.claim is None:
+        return []
+    if not _CLAIM.fullmatch(board.claim):
+        return [f"unknown claim {board.claim}"]
+    ok = True
+    if board.claim in ("mate", "stalemate", "dead"):
+        ends = {"mate": last.is_checkmate, "stalemate": last.is_stalemate, "dead": last.is_insufficient_material}
+        ok = ends[board.claim]()
+    elif board.claim.startswith("illegal "):
+        try:
+            first.parse_san(board._named)
+            ok = False
+        except chess.IllegalMoveError:
+            pass
+    elif board.claim.startswith(("legal ", "best ")):
+        first.parse_san(board._named)
+    if board.claim.startswith("best ") and board.moves and board.line[0] != board.answer:
+        ok = False
+    return [] if ok else [f"{board.start} is not {board.claim}"]
 
 
-def run() -> None:
-    """`chess-coach knowledge`: check every note, with Stockfish for the positions."""
+def _tablebase(fen: str) -> str:
+    """win, draw or loss for the side to move with perfect play, from the tablebase that Lichess serves to everyone.
+
+    An engine sees no win in some won endgames, and a plus in some drawn ones.
+    """
+    asked = urllib.request.Request(TABLEBASE + urllib.parse.urlencode({"fen": fen}), headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(asked, timeout=30) as answer:
+        return json.load(answer)["category"]
+
+
+def check(engine: chess.engine.SimpleEngine, note: Note, depth: int = DEPTH) -> list[str]:
+    """What Stockfish disagrees with in a note's boards."""
+    found = ((b, _disagrees(engine, b, depth)) for b in note.boards if b.claim)
+    return [f"{note.id}: {b.start} {' '.join(b.moves)} claims {b.claim}, but {why}" for b, why in found if why]
+
+
+def _disagrees(engine: chess.engine.SimpleEngine, board: Board, depth: int) -> str | None:
+    first, last = board.positions[0], board.positions[-1]
+
+    def look(at: chess.Board, **only) -> chess.engine.InfoDict:
+        return engine.analyse(at, chess.engine.Limit(depth=depth), game=object(), **only)
+
+    def score(at: chess.Board, pov: chess.Color, **only) -> int:
+        if at.is_game_over():
+            result = at.outcome().winner
+            return 0 if result is None else 10_000 if result == pov else -10_000
+        return look(at, **only)["score"].pov(pov).score(mate_score=10_000)
+
+    if board.claim.startswith("best "):
+        found, want = look(first), first.parse_san(board._named)
+        best = found["score"].pov(first.turn).score(mate_score=10_000)
+        if found["pv"][0] == want or score(first, first.turn, root_moves=[want]) >= best - SAME_CP:
+            return None
+        return f"the best move is {first.san(found['pv'][0])}"
+    if board.claim.startswith("mate in "):
+        mate = look(first)["score"].pov(first.turn).mate()
+        return None if mate == int(board._named) else f"Stockfish says mate in {mate}"
+    if board.claim in ("win", "draw", "loss"):
+        for at in dict.fromkeys([first.fen(), last.fen()]):
+            now = chess.Board(at)
+            if len(now.piece_map()) <= TABLEBASE_PIECES and not now.is_game_over():
+                known = _tablebase(at)
+                if known != (
+                    board.claim if now.turn == first.turn else {"win": "loss", "loss": "win"}.get(board.claim, "draw")
+                ):
+                    return f"the tablebase says {known} at {at}"
+                continue
+            cp = score(now, first.turn)
+            if not {"win": cp >= WIN_CP, "loss": cp <= -WIN_CP, "draw": abs(cp) <= EDGE_CP}[board.claim]:
+                return f"the score is {cp / 100:+.2f} at {at}"
+    if board.claim in _STANDING:
+        cp = score(last, chess.WHITE)
+        side = -cp if board.claim.startswith("black") else cp
+        low, high = {"equal": (-EDGE_CP, EDGE_CP), "better": (EDGE_CP, WIN_CP), "winning": (WIN_CP, 10_000)}[
+            board._named
+        ]
+        if not low - SLACK_CP <= side <= high + SLACK_CP:
+            return f"the score for White is {cp / 100:+.2f}"
+    return None
+
+
+def run(only: str = "") -> None:
+    """`chess-coach knowledge`: check every note whose id starts with `only`, with Stockfish and a tablebase."""
     from chess_coach import stockfish
 
-    bad = [f"{n.id}: {p}" for n in notes().values() for p in problems(n)]
-    engine = stockfish.Engine()
-    try:
-        for n in notes().values():
-            bad += check(engine, n)
-    finally:
-        engine.quit()
-    total = sum(len(n.positions) for n in notes().values())
-    print(f"{len(notes())} notes, {total} positions checked, {len(bad)} problems")
+    chosen = [n for n in notes().values() if n.id.startswith(only)]
+    bad = [f"{n.id}: {p}" for n in chosen for p in problems(n)]
+    if not bad:  # Stockfish cannot look at a position that is not legal
+        engine = stockfish.Engine()
+        try:
+            for n in chosen:
+                bad += check(engine, n)
+        finally:
+            engine.quit()
+    boards = sum(len(n.boards) for n in chosen)
+    print(f"{len(chosen)} notes, {boards} boards checked, {len(bad)} problems")
     for line in bad:
         print(f"  {line}")
     if bad:

@@ -260,8 +260,8 @@ def test_a_library_puzzle_may_be_named_as_lichess_names_it(built):
 
 
 def test_a_position_from_a_note_can_go_on_the_board(built):
-    note = next(n for n in knowledge.notes().values() if n.positions)
-    fen = note.positions[0][0]
+    note = knowledge.notes()["tactics/fork"]
+    fen = note.boards[0].start
     args = {"fen": fen, "caption": "From the note."}
     with pytest.raises(board.Refused):
         board.show_position(args, "s1")

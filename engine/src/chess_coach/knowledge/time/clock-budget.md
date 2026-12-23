@@ -1,7 +1,9 @@
 ---
 title: A budget for the clock
-keywords: time management, pace, move 20
+level: improver
+keywords: time management, pace, move 20, ten minute game, 10 minute game, how to use my time, how long should I think, minutes per move
 patterns: endgame_slip, quiet_mistake
+related: time/time-trouble, tournaments/time-controls
 ---
 
 Decide before the game roughly where your clock should be at move 10, 20 and 30, and check it there.

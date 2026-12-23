@@ -1,8 +1,10 @@
 ---
 title: Pawn structure
+level: improver
 keywords: isolated, doubled, backward, passed pawn, pawn weakness
 patterns: quiet_mistake
 themes: advancedPawn
+related: strategy/isolated-queen-pawn, strategy/doubled-pawns, strategy/backward-pawn, strategy/passed-pawns
 ---
 
 Pawns cannot move back, so each pawn move is a long-term decision.

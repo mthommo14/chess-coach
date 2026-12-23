@@ -1,8 +1,10 @@
 ---
 title: Piece activity
-keywords: worst piece, outpost, bad bishop
+level: improver
+keywords: worst piece, outpost, bad bishop, my pieces do nothing, bad pieces, improve my worst piece
 patterns: quiet_mistake
 themes: quietMove
+related: strategy/making-a-plan, strategy/outposts, strategy/good-and-bad-bishops
 ---
 
 When nothing is forced, find your least useful piece and improve it.

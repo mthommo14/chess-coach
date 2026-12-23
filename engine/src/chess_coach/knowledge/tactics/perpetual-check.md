@@ -1,0 +1,17 @@
+---
+title: Perpetual check
+level: improver
+keywords: endless checks, keep checking, draw by checks, save a lost game, forever check, keep checking forever, never ending checks
+patterns: endgame_slip
+themes: equality
+related: rules/threefold, strategy/defending, tactics/mating-attack
+---
+
+If you can keep giving check for ever, the game is a draw, because the position comes back three times.
+It is the best way out of a lost position, and the queen is the best piece for it.
+It works when the enemy king has lost its pawns and has nowhere to hide.
+If you are the one who is ahead, bring your king to shelter before you go hunting for more.
+
+## Boards
+
+- `6k1/6p1/8/7Q/8/8/qr4PP/7K w - - 0 1` | draw | Qe8+ Kh7 Qh5+ Kg8 Qe8+ | White is a rook down and facing mate, but the queen checks from e8 and h5 for ever.

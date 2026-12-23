@@ -1,7 +1,9 @@
 ---
 title: When to trade
-keywords: exchange, simplify, exchanges
+level: improver
+keywords: exchange, simplify, exchanges, when should I trade pieces, is this trade good, trade when ahead
 patterns: quiet_mistake
+related: strategy/trading-queens, endgames/converting
 ---
 
 Ask what is left on the board after the trade, and not only whether the pieces are worth the same.

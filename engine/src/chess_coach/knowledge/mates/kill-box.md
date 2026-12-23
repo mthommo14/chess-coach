@@ -1,0 +1,17 @@
+---
+title: Queen and rook box the king in
+level: improver
+keywords: kill box mate, triangle mate, queen and rook mate
+patterns: missed_mate
+themes: killBoxMate, triangleMate
+related: mates/ladder-mate, tactics/mating-attack
+---
+
+A rook next to the king gives mate when the queen protects it from two squares away on the diagonal.
+Together the two cover a box of three by three squares, and the king is in it.
+It is the most common way for a queen and a rook to finish a king that has been driven out.
+
+## Boards
+
+- `8/8/R7/k7/2Q5/8/8/6K1 b - - 0 1` | mate | The queen protects the rook from two squares away, and the king is shut in the box between them.
+- `3R4/4kp2/3Q4/8/8/8/8/6K1 b - - 0 1` | mate | The triangle mate: queen and rook around the king, whose own pawn takes the last square.

@@ -1,8 +1,10 @@
 ---
 title: Trapped pieces
-keywords: no escape squares, queen trap
+level: improver
+keywords: no escape squares, queen trap, piece has nowhere to go, no safe squares
 patterns: allowed_tactic, missed_tactic
 themes: trappedPiece
+related: pieces/queen, tactics/hanging-pieces
 ---
 
 A piece with no safe square is lost as soon as something cheaper attacks it.

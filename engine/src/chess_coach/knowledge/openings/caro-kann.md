@@ -1,11 +1,24 @@
 ---
 title: The Caro-Kann Defence
-keywords: 1.e4 c6, solid defence
+level: improver
+opening: Caro-Kann Defense
+side: black
+keywords: caro kann, carokann, karo kann, 1...c6, solid defence
 patterns: opening_slip
 themes: opening
+related: openings/alien-gambit, openings/french, openings/scandinavian, mates/reti
 ---
 
 Moves: 1.e4 c6
 Black supports ...d5 with the c-pawn and keeps the light-squared bishop free to come out.
 The structure is sound and the plans are easy to remember.
-When White pushes the e-pawn past, Black's usual breaks are ...c5 and sometimes ...f6.
+When White pushes the e-pawn past, bring the bishop to f5 and break with ...c5.
+In the main lines Black is a little behind in development and very hard to beat.
+It suits players who like to be safe first and to win later.
+There is one accident to avoid: with the knight on d7, look at the square d6 before you move the other knight.
+
+## Boards
+
+- `start` | equal | 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Bf5 5.Ng3 Bg6 6.h4 h6 7.Nf3 Nd7 | The classical line.
+- `start` | equal | 1.e4 c6 2.d4 d5 3.e5 Bf5 4.Nf3 e6 5.Be2 c5 | The Advance Variation, today's main battleground.
+- `start` | mate | 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nd7 5.Qe2 Ngf6 6.Nd6# | The accident: the pawn on e7 is pinned, and it is mate.

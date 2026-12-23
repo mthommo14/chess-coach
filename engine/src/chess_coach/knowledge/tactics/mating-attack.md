@@ -1,8 +1,10 @@
 ---
 title: Attacking the king
-keywords: mate, king hunt, sacrifice, castled king
+level: improver
+keywords: mate, king hunt, sacrifice, castled king, how to attack the king, attacking the castled king, bring more pieces to the king
 patterns: missed_mate, walked_into_mate
 themes: mateIn2, exposedKing
+related: tactics/greek-gift, strategy/pawn-storm, mates/smothered-mate
 ---
 
 An attack works when more of your pieces reach the king than the opponent has defenders there.

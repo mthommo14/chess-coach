@@ -1,22 +1,101 @@
-from chess_coach import classify, knowledge
+from pathlib import Path
+
+import chess
+import pytest
+
+from chess_coach import classify, knowledge, notesearch
+
+QUESTIONS = [
+    (question, wanted.split(","))
+    for question, wanted in (
+        line.split("\t")
+        for line in Path(__file__).with_name("data").joinpath("questions.tsv").read_text("utf-8").splitlines()
+    )
+]
 
 
 def test_every_note_is_well_formed():
     notes = knowledge.notes()
-    assert len(notes) >= 40
-    assert [p for n in notes.values() for p in knowledge.problems(n)] == []
+    assert len(notes) >= 300
+    assert [f"{n.id}: {p}" for n in notes.values() for p in knowledge.problems(n)] == []
+    assert {n.topic for n in notes.values()} == set(knowledge.TOPICS)
 
 
 def test_every_kind_of_mistake_has_a_note():
     for pattern in classify.PATTERNS:
-        assert knowledge.search(pattern=pattern), pattern
+        assert notesearch.search(pattern=pattern), pattern
+
+
+def test_every_opening_is_told_from_its_own_moves():
+    """An opening's note names a line of the opening book, whose moves come first and are never judged."""
+    for note in knowledge.notes().values():
+        assert bool(note.opening) == bool(note.topic == "openings" and note.moves), note.id
+        if note.opening:
+            assert note.boards[0].moves == note.moves and note.boards[0].verdict is None
+
+
+def _note(header: str = "", body: str = "One idea.") -> knowledge.Note:
+    fields = {"title": "T", "level": "everyone"} | dict(ln.split(": ", 1) for ln in header.splitlines())
+    return knowledge.Note("tactics/made-up", "tactics", fields, body)
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong"),
+    [
+        ("`start` | equal | 1.e4 e5 | Fine.", None),
+        ("`start` | equal | 1.e4 e4 | Not a move.", "illegal"),
+        ("`start` | legal e5 | Not White's move.", "illegal"),
+        ("`start` | illegal e4 | It is legal.", "is not illegal e4"),
+        ("`start` | mate | 1.f3 e5 2.g4 Qh4# | Fool's mate.", None),
+        ("`start` | mate | 1.f3 e5 | No mate.", "is not mate"),
+        ("`start` | brilliant | No such claim.", "unknown claim"),
+        ("`8/8/8/8/8/8/8/K7 w - - 0 1` | draw | No black king.", "not a legal position"),
+        ("`8/8/8/8/8/8/8/K1k5 w - - 0 1` | dead | Two kings.", None),
+        ("start | equal | No quotes.", "not a board"),
+    ],
+)
+def test_a_wrong_board_is_noticed(line, wrong):
+    found = knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n- {line}\n"))
+    assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0])
+
+
+def test_what_a_board_shows_is_said_in_words():
+    fork = "4k3/8/8/8/8/1q6/8/R3K3 w - - 0 1"
+    boards = _note(
+        body=f"One idea.\n\n## Boards\n\n- `{fork}` | best Ra8+ | 1.Ra8+ Kd7 | Look for a check.\n"
+        "- `start` | mate in 2 | A joke.\n- `start` | white better | 1.e4 | So they say.\n"
+    ).boards
+    assert boards[0].answer == {"uci": "a1a8", "san": "Ra8+"} and boards[0].verdict is None
+    assert boards[0].line[1]["uci"] == "e8d7"
+    assert boards[1].verdict == "White mates in 2" and boards[2].verdict == "White is better"
+    assert boards[2].positions[-1].turn == chess.BLACK
 
 
 def test_search_finds_the_note_a_player_would_mean():
-    assert knowledge.search("how do I win with a rook and king")[0].topic == "endgames"
-    assert "fork" in knowledge.search("knight fork")[0].id
-    assert knowledge.search('"; DROP TABLE t; --') is not None  # search text is never a query language
-    assert knowledge.search("zzzzqqq") == []
+    assert notesearch.search("how do I win with a rook and king")[0].topic == "endgames"
+    assert "fork" in notesearch.search("knight fork")[0].id
+    assert notesearch.search('"; DROP TABLE t; --') is not None  # search text is never a query language
+    assert notesearch.search("zzzzqqq") == []
+
+
+def test_search_understands_how_people_ask():
+    """How many of over four hundred everyday questions find the right note: see data/questions.tsv."""
+    ids = knowledge.notes()
+    assert len(QUESTIONS) > 400 and all(i in ids for _, wanted in QUESTIONS for i in wanted)
+    first = top = 0
+    for question, wanted in QUESTIONS:
+        found = [n.id for n in notesearch.search(question, limit=3)]
+        first += bool(found) and found[0] in wanted
+        top += any(i in wanted for i in found)
+    assert first / len(QUESTIONS) >= 0.9
+    assert top / len(QUESTIONS) >= 0.96
+
+
+def test_moves_and_filters_narrow_the_search():
+    assert notesearch.search("what is 1.e4 c6 called?")[0].id == "openings/caro-kann"
+    assert notesearch.search("d4 d5 c4")[0].id == "openings/queens-gambit"
+    assert {n.topic for n in notesearch.search("king", topic="endgames")} == {"endgames"}
+    assert {n.level for n in notesearch.search("king", level="beginner")} == {"beginner"}
 
 
 def test_a_note_finds_the_players_own_mistakes_on_it(built):

@@ -1,0 +1,18 @@
+---
+title: En passant
+level: beginner
+keywords: takes sideways with the pawn, pawn took my pawn without landing on it, pawn captures the pawn beside it, in passing, on passant, weird pawn move, is that legal, cheating pawn, google en passant
+related: rules/pawns
+themes: enPassant
+---
+
+When a pawn goes two squares and lands right beside an enemy pawn, that enemy pawn may take it as if it had gone only one.
+The capturing pawn moves diagonally to the square that was skipped, and the pawn that went two squares comes off the board.
+It has to be done on the very next move, or the chance is gone.
+Only a pawn can do it, and only to a pawn.
+It is an ordinary legal move, not a trick: the name is French for "in passing".
+
+## Boards
+
+- `4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2` | legal exd6 | Black has just played d7-d5. White's pawn may take it by moving to d6.
+- `4k3/8/8/3pP3/8/8/8/4K3 w - - 0 2` | illegal exd6 | The same pawns, but Black's last move was something else, so it is too late.

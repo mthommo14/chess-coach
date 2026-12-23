@@ -19,6 +19,7 @@ from chess_coach import (
     config,
     db,
     desktop,
+    encyclopedia,
     endpoints,
     lessons,
     pasted,
@@ -238,6 +239,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
 
     api.include_router(desktop.router())
     api.include_router(players_api.router())
+    api.include_router(encyclopedia.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

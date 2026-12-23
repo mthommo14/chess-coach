@@ -1,8 +1,10 @@
 ---
 title: The check before every move
-keywords: routine, habit, thinking process, safety check
+level: beginner
+keywords: routine, habit, thinking process, safety check, keep losing pieces, keep losing my queen, keep giving pieces away, careless mistakes, blunder every game, stop blundering
 patterns: hung_moved_piece, left_piece_hanging, allowed_tactic, walked_into_mate, lost_material
 themes: hangingPiece, defensiveMove
+related: tactics/hanging-pieces, tactics/forcing-moves
 ---
 
 Most games between club players are decided by moves that a five-second check would have stopped.

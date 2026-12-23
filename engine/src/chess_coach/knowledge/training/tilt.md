@@ -1,7 +1,9 @@
 ---
 title: Losing streaks
-keywords: tilt, mental game, stop playing, motivation
+level: everyone
+keywords: tilt, mental game, stop playing, motivation, lose many games in a row, angry after losing, losing streak, get angry when I lose, frustrated, keep losing
 patterns: hung_moved_piece
+related: training/plateau, time/instant-moves
 ---
 
 Results swing by chance, and a run of losses says little about your level.

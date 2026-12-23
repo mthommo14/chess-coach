@@ -67,6 +67,7 @@ class TrainingSetIn(Body):
     count: int = Field(10, ge=1, le=training.MAX_SET)
     pattern: str | None = Field(None, max_length=60)
     theme: str | None = Field(None, max_length=60)
+    opening: str | None = Field(None, max_length=120)
     source: Literal["mix", "mine", "library"] = "mix"
     harder: int = Field(0, ge=-2, le=2)
     game_id: str | None = Field(None, max_length=40)  # that game's puzzles, or with `ply` that move's
@@ -315,7 +316,14 @@ def router() -> APIRouter:
         themes = [body.theme] if body.theme else None
         seen_move = (body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None
         built = attempt(
-            training.build, body.count, body.pattern, themes, None, body.source, body.harder, seen_move=seen_move
+            training.build,
+            body.count,
+            body.pattern,
+            themes,
+            body.opening,
+            body.source,
+            body.harder,
+            seen_move=seen_move,
         )
         return state.get_set_summary(built["id"])
 

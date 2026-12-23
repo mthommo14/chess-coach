@@ -1,8 +1,10 @@
 ---
 title: The centre
-keywords: central pawns, space, break
+level: beginner
+keywords: central pawns, space, break, control the centre, why the middle matters
 patterns: opening_slip, quiet_mistake
 themes: opening
+related: strategy/pawn-breaks, strategy/space, openings/principles
 ---
 
 Pieces in the centre reach both sides of the board, so control of it decides who can act faster.

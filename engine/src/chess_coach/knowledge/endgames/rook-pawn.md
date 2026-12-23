@@ -1,0 +1,18 @@
+---
+title: The pawn on the edge
+level: improver
+keywords: a-pawn, h-pawn, rook's pawn, edge pawn draw, king in the corner
+patterns: endgame_slip
+themes: pawnEndgame
+related: endgames/wrong-bishop, endgames/key-squares, rules/stalemate
+---
+
+A pawn on the a-file or h-file is the worst one to win with.
+If the defending king reaches the corner in front of it, it cannot be driven out: the end is stalemate.
+Even with your own king in front of the pawn it is a draw, when the enemy king holds the two squares beside it.
+So when you trade down, avoid being left with an edge pawn, and when you defend, run for that corner.
+
+## Boards
+
+- `k7/8/1K6/P7/8/8/8/8 w - - 0 1` | draw | The king sits in the corner and cannot be forced out.
+- `1k6/8/1K6/1P6/8/8/8/8 b - - 0 1` | loss | One file further in, the same picture is a win for White.

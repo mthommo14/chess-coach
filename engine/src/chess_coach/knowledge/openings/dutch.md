@@ -1,0 +1,22 @@
+---
+title: The Dutch Defence
+level: club
+opening: Dutch Defense
+side: black
+keywords: dutch, 1...f5, leningrad dutch, stonewall dutch, classical dutch
+patterns: opening_slip, walked_into_mate
+themes: opening
+related: strategy/stonewall, mates/fools-mate, openings/against-d4
+---
+
+Moves: 1.d4 f5
+Black takes the square e4 at once and aims for play on the kingside.
+There are three set-ups: the Stonewall with a wall of pawns, the Leningrad with a bishop on g7, and the classical with ...e6 and ...d6.
+The f-pawn leaves Black's king a little open, and White gets a small plus with g3 and Bg2.
+It is playable at all levels and suits players who want to win with Black.
+Be careful in the first moves, because the diagonal to e8 is open.
+
+## Boards
+
+- `start` | equal | 1.d4 f5 2.g3 Nf6 3.Bg2 g6 4.Nf3 Bg7 5.O-O O-O 6.c4 d6 | The Leningrad.
+- `start` | mate | 1.d4 f5 2.Bg5 h6 3.Bh4 g5 4.e4 gxh4 5.Qh5# | An early disaster: Black took the bishop and opened the diagonal.

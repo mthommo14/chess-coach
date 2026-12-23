@@ -29,6 +29,7 @@ from chess_coach import (
     jobs,
     knowledge,
     lessons,
+    notesearch,
     openings,
     play,
     queries,
@@ -41,6 +42,7 @@ from chess_coach import (
 from chess_coach.coach import board, engine, explain
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
+from chess_coach.words import numbered
 
 log = logging.getLogger("chess_coach.tools")
 
@@ -653,11 +655,31 @@ def build_training_set(args: dict, session_id: str | None) -> dict:
 # ---------- knowledge and memory ----------
 
 
-def search_knowledge(args: dict) -> dict:
-    found = knowledge.search(args.get("query", ""), args.get("topic"), args.get("pattern"), args.get("limit", 5))
-    out = {"notes": [{"id": n.id, "title": n.title, "about": n.first_line} for n in found]}
+def _note_text(note: knowledge.Note, session_id: str | None) -> dict:
+    """A note as the coach reads it. Its boards may then go on the player's board."""
+    board.remember(session_id, [b for shown in note.boards for b in shown.positions])
+    out = {
+        "id": note.id, "title": note.title, "for": note.level, "text": note.text, "practise": note.practise,
+        "game": note.game, "opening": note.opening,
+        "boards": [
+            {"fen": b.start, "line": numbered(b.start, [m["uci"] for m in b.line]) or None,
+             "best_move": b.answer["san"] if b.answer else None, "shows": b.verdict, "text": b.text}
+            for b in note.boards
+        ],
+        "related": [{"id": i, "title": knowledge.notes()[i].title} for i in note.related],
+        "train_themes": list(note.themes),
+    }  # fmt: skip
+    return {k: v for k, v in out.items() if v}
+
+
+def search_knowledge(args: dict, session_id: str | None) -> dict:
+    query = args.get("query", "")
+    found = notesearch.search(query, args.get("topic"), args.get("pattern"), args.get("limit", 5), args.get("level"))
+    out = {"notes": [{"id": n.id, "title": n.title, "about": n.about, "for": n.level} for n in found]}
+    if found and query.strip():
+        out["best"] = _note_text(found[0], session_id)
     if not found:
-        out["topics"] = knowledge.index()
+        out["topics"] = {t: title for t, (title, _) in knowledge.TOPICS.items()}
     return out | {"summary": f"Found {len(found)} notes" if found else "No note on that"}
 
 
@@ -665,12 +687,11 @@ def read_knowledge(args: dict, session_id: str | None) -> dict:
     note = knowledge.notes().get(args["id"])
     if note is None:
         raise ToolError(f"There is no note {args['id']}. Use an id from search_knowledge.")
-    # So that the coach can put them on the board.
-    board.remember(session_id, [chess.Board(fen) for fen, _, _ in note.positions])
-    return {"id": note.id, "title": note.title, "text": note.body, "train_themes": list(note.themes),
-            # An opening's own record comes with `find_openings`.
-            "in_your_games": review.examples(note.themes, note.patterns) if note.topic != "openings" else None,
-            "summary": f"Read the note on {note.title.lower()}"}  # fmt: skip
+    out = _note_text(note, session_id)
+    # An opening's own record comes with `find_openings`.
+    if (note.themes or note.patterns) and note.topic != "openings":
+        out["in_your_games"] = review.examples(note.themes, note.patterns)
+    return out | {"summary": f"Read the note on {note.title}"}
 
 
 def _memory_text(m: dict) -> dict:
@@ -1268,22 +1289,26 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "search_knowledge",
-        "Find chess teaching notes by question, topic or mistake pattern. Returns titles; read the one you need.",
+        "Look up anything about chess in the checked notes: rules, terms, tactics, mates, endgames, plans, openings "
+        "and gambits, study, tournaments, famous games and players. Ask in the player's own words; spelling does not "
+        "matter. `best` is the closest note in full, with boards you may show; `notes` lists the closest ones, to read "
+        "another when `best` is about something else.",
         {
             "type": "object",
             "properties": {
                 "query": {"type": "string"},
                 "topic": {"type": "string", "enum": list(knowledge.TOPICS)},
                 "pattern": {"type": "string", "enum": list(classify.PATTERNS)},
+                "level": {"type": "string", "enum": list(knowledge.LEVELS), "description": "only notes for this level"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "default 5"},
             },
         },
         annotations=READ_ONLY,
-        run=lambda args, _: search_knowledge(args),
+        run=search_knowledge,
     ),
     Spec(
         "read_knowledge",
-        "Read one teaching note by its id.",
+        "Read one note in full by its id, with the player's own mistakes on what it teaches.",
         {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
         annotations=READ_ONLY,
         run=read_knowledge,

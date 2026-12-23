@@ -1,8 +1,10 @@
 ---
 title: The king is a fighting piece
-keywords: active king, centralise, endgame plan
+level: improver
+keywords: active king, centralise, endgame plan, should the king come out in the endgame, bring the king to the middle, king is strong in the endgame
 patterns: endgame_slip
 themes: endgame
+related: endgames/opposition, pieces/king
 ---
 
 With the queens and most pieces gone, the king is safe enough to come out and strong enough to matter.
