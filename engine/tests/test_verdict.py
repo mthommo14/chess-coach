@@ -75,6 +75,37 @@ def test_only_the_worst_suspects_are_searched_in_full(monkeypatch):
     assert searched.count(verdict.DEPTH) <= 2 * verdict.SUSPECTS + 2
 
 
+def test_a_mistake_the_scan_misses_is_still_found(monkeypatch):
+    b = chess.Board()
+    b.push_san("f3")
+    after = b.fen()
+    b.push_san("e5")
+
+    def evaluate(at, depth, game_id):
+        seen = depth == verdict.DEPTH and at.fen() == after
+        return (-200 if seen else 20), None, [next(iter(at.legal_moves))]
+
+    monkeypatch.setattr(verdict, "evaluate", evaluate)
+    assert verdict.costliest(b, "white")["move"] == "1.f3"
+
+
+def test_the_smallest_slip_is_only_named_from_a_full_search(monkeypatch):
+    b = chess.Board()
+    for san in ("Nf3", "Nf6", "Ng1", "Ng8", "Nc3", "Nc6", "Nb1", "Nb8", "Nh3", "Nh6"):
+        b.push_san(san)
+    # The scan sees White lose a little with every move, a full search sees nothing lost.
+    monkeypatch.setattr(
+        verdict,
+        "evaluate",
+        lambda at, depth, game_id: (
+            0 if depth == verdict.DEPTH else 10 if at.turn == chess.WHITE else -10,
+            None,
+            [next(iter(at.legal_moves))],
+        ),
+    )
+    assert verdict.costliest(b, "white") is None and verdict.smallest_slip(b, "white") is None
+
+
 def test_a_wrong_answer_shows_what_it_runs_into(built):
     out = verdict.runs_into(HANGS, "Qxe5+")
     assert out["label"] == "Blunder" and out["win_after"] < out["win_before"] - 20

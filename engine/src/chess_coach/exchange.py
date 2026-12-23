@@ -55,19 +55,27 @@ class Swing:
         return 0
 
 
-def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
-    b = board.copy(stack=False)
-    start = balance(b, color)
-    points: list[tuple[int, int]] = []
+def settled(board: chess.Board, line: list[str]) -> list[tuple[int, chess.Board]]:
+    """The points of a line where a count means something: how many moves in, and the position there."""
+    b, points = board.copy(stack=False), []
     for i, uci in enumerate(line):
         b.push_uci(uci)
         following = chess.Move.from_uci(line[i + 1]) if i + 1 < len(line) else None
         if b.is_check() or (following is not None and b.is_capture(following)) or offered(b) > 0:
             continue
-        points.append((i + 1, balance(b, color) - start))
+        points.append((i + 1, b.copy(stack=False)))
+    return points
+
+
+def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
+    start = balance(board, color)
+    points = [(ply, balance(b, color) - start) for ply, b in settled(board, line)]
     if not points:
         return Swing()
     last = points[-1][1]
+    b = board.copy(stack=False)
+    for uci in line:
+        b.push_uci(uci)
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 

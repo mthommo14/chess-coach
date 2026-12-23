@@ -356,14 +356,37 @@ def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
 
 def _lets(m: _Move, their: str, verb: str, ply: int | None = None) -> str:
     """What the reply wins by `ply` moves into the line, or by where it settles, and what the move overlooked: the piece
-    that guarded its square, or the reply itself."""
+    that guarded its square, what it stopped doing where it stood, or the reply itself."""
     idea = _idea(m.row, m.reply, -m.cp_after)
     won = m.haul([m.row["uci"], *m.reply], ply or m.played.ply, not m.me, m.run > 0)
     text = f"{verb} {their} win {won}{_with(idea)}"
     reply = chess.Move.from_uci(m.reply[0])
     if reply.to_square == m.move.to_square and idea is None:
         return f"{text}: {_piece_on(m.after, reply.from_square)} guarded {chess.square_name(reply.to_square)}"
-    return f"{text}, starting with {words.numbered(m.after.fen(), m.reply[:1])}"
+    text = f"{text}, starting with {words.numbered(m.after.fen(), m.reply[:1])}"
+    because = _left_behind(m, reply) if idea is None else None
+    return f"{text}: {because}" if because else text
+
+
+def _left_behind(m: _Move, reply: chess.Move) -> str | None:
+    """What the moved piece did where it stood for the piece the line takes: it was in the way, or guarded it."""
+    left = m.move.from_square
+    if m.board.is_castling(m.move):
+        return None
+    b = m.after.copy(stack=False)
+    for i, uci in enumerate(m.reply[: SOON - 1]):
+        taking = chess.Move.from_uci(uci)
+        if i % 2 == 0 and b.is_capture(taking) and taking.to_square != m.move.to_square:
+            lost = m.board.piece_at(taking.to_square)
+            if lost is None or lost.color != m.me or lost != b.piece_at(taking.to_square):
+                return None
+            if i == 0 and left in chess.SquareSet.between(taking.from_square, taking.to_square):
+                return f"{_piece_on(m.board, left)} was in its way"
+            if taking.to_square in m.board.attacks(left) and taking.to_square not in m.after.attacks(m.move.to_square):
+                return f"{_piece_on(m.board, left)} was guarding {chess.square_name(taking.to_square)}"
+            return None
+        b.push(taking)
+    return None
 
 
 def _new_threat(m: _Move) -> str | None:

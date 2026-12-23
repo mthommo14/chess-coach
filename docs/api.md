@@ -284,13 +284,15 @@ The Practice board as the app sends it with a chat message.
   It tells the coach which game is meant when there are several against the same opponent; an unknown `game_id` is ignored.
 - `start_fen` and `moves` are what happened on the board since the coach last saw it.
   `start_fen` is the position the coach last saw, or, if the board has started something new since, the position that started.
-  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
+  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `engine` (Stockfish's reply in a game against it), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
+  A question about a game played on against Stockfish carries that whole game: `start_fen` is where it started and `moves` are all its moves by `me` and `engine`, so the coach can say which of the player's moves cost the most.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
-- `orientation` is the side at the bottom of the board.
+- `orientation` is the player's own side: their colour in a game or against Stockfish, the side to solve for in a puzzle, the lesson's side, and `white` when nothing says otherwise.
+  It is not the flipped view, because the coach reads it as who "you" is.
 - `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.
   The backend grades it against the answers it stored with that event and tells the coach whether it was right.
   An `answer` for an event the backend does not know gets `400`.
@@ -698,7 +700,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | Event | Data | Meaning |
 |---|---|---|
 | `session` | `{ "session_id": "..." }` | Always first. |
-| `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. |
+| `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. With an OpenRouter model the whole answer comes in one, after it has been checked, so the app shows that the coach is working until then. |
 | `tool_start` | `{ "id": "...", "name": "search_my_puzzles", "label": "Searching your games" }` | A tool call began. `label` is short, present tense, and readable. |
 | `tool_end` | `{ "id": "...", "ok": true, "summary": "Found 23 of your puzzles" }` | The matching tool call finished. `summary` is a short result line in plain words, such as "Checked your mistakes", never a row count. A failed call says only that it did not work. |
 | `puzzle_set` | `{ "set": PuzzleSetSummary }` | The coach created a puzzle set, or found one the player asked for. The app shows a card that opens it. |
@@ -710,7 +712,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
-A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move` or `explain_move`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move`, `explain_move` or `find_thrown_games`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.

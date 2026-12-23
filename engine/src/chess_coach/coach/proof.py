@@ -1,0 +1,278 @@
+"""Reads the coach's answer before the player does.
+
+The facts come from the tools, but a small model still slips when it puts them in its own words: a move nobody
+returned, a piece given to the wrong side, a percentage from nowhere. Those can be checked by code. An answer with one
+of them goes back to the model once, with what is wrong; what is still wrong after that is cut out by the sentence.
+"""
+
+import json
+import re
+from dataclasses import dataclass, field
+
+import chess
+
+from chess_coach import exchange
+
+MOVE = re.compile(
+    r"(?<![A-Za-z0-9])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][18]=[QRBN])"
+)
+NUMBERED_PAWN = re.compile(r"\d+\.(?:\.\.)?\s?([a-h][1-8])\b")
+SQUARE = re.compile(r"\b[a-h][1-8]\b")
+PERCENT = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s?(?:%|percent\b|per cent\b)")
+NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+PIECE_ON = re.compile(
+    r"\b(your|their|white's|black's) (king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I
+)
+TAKES = re.compile(
+    r"\b(your|their|white's|black's) (king|queen|rook|bishop|knight|pawn) (?:takes?|captures?|grabs?|wins?) "
+    r"(your|their|white's|black's|the|a) (queen|rook|bishop|knight|pawn)\b", re.I
+)  # fmt: skip
+INSIDE = re.compile(r"\b(FEN|centipawns?|ply|cluster|game_id|puzzle_id|expected points|tool|the block)\b")
+OFFER = re.compile(
+    r"\b(want me to|let me know|shall i|would you like|do you want me|if you(?:'d| would)? (?:like|want),? i)\b", re.I
+)
+_SIDE = r"\b(?P<side>you|they|white|black)(?:(?:'re| are| is| were| was| stay| stays| remain| come out| end up)\b)"
+BETTER = re.compile(
+    _SIDE + r"(?: still| now| only| just| already| even)*"
+    r" (?P<much>a little better|slightly better|a bit better|clearly better|much better|winning)\b", re.I
+)  # fmt: skip
+_COUNTS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+           "nine": 9}  # fmt: skip
+_N = r"(?:\d+|" + "|".join(_COUNTS) + ")"
+POINTS = re.compile(rf"\b(?P<n>{_N}) points?\b", re.I)
+_VALUES = {"queen": 9, "rook": 5, "bishop": 3, "knight": 3, "piece": 3, "pawn": 1}
+_THING = rf"{_N} (?:extra )?(?:{'|'.join(_VALUES)})s?"
+_THINGS = rf"(?P<{{}}>{_THING}(?: and {_THING})?)"
+_WAY = r"(?:down|up|ahead|behind)"
+# "a knight and a pawn down", "up a rook": who has more, told in pieces.
+AHEAD_BY = re.compile(
+    rf"\b{_THINGS.format('before')} {_WAY}\b(?! to)"
+    rf"|(?<!gave )(?<!give )(?<!gives )(?<!given )(?<!giving )\b{_WAY} {_THINGS.format('after')}\b", re.I
+)  # fmt: skip
+_ONE_THING = re.compile(rf"({_N}) (?:extra )?({'|'.join(_VALUES)})", re.I)
+# "a rook for a bishop": what was traded for what.
+TRADE = re.compile(
+    rf"\b(?P<won>{_THING}(?: and {_THING})?) for (?:just |only )?(?P<paid>{_THING}(?: and {_THING})?)\b", re.I
+)
+EVEN = re.compile(
+    r"\bneither (?:side|of you) has more\b|\bmaterial (?:is |stays |remains )?(?:even|level|equal)\b"
+    r"|\b(?:even|level|equal) (?:in |on )?(?:material|points)\b|\b(?:the )?same material\b"
+    r"|\bpoints (?:are|stay) (?:even|level|equal)\b", re.I
+)  # fmt: skip
+# "The line is on your board now." and nothing more.
+STAGE = re.compile(
+    r"(?:(?:the|that|this) (?:line|board|version)\b[^,:;]*\b(?:board|shows?|plays?|playing)\b"
+    r"|it(?:'s| is) playing (?:out )?(?:now |on )|step through |watch (?:it|the line)\b)[^,:;]*", re.I
+)  # fmt: skip
+_LEVELS = {"a little better": 1, "slightly better": 1, "a bit better": 1, "clearly better": 2, "much better": 2}
+# The end of a sentence. "3. Qxe5" and "3...Nxe5" are move numbers, not ends.
+END = re.compile(r"(?<!\d\.)(?<=[.!?])[\"')*]*\s+|(?<=\d\.)\s+(?![KQRBNO]|[a-h][x1-8])|\n+")
+MOST_WORDS = 60
+EMPTY = "[From the app, not the player. Your answer came back empty. Answer what they asked in one or two sentences.]"
+
+
+@dataclass
+class Seen:
+    """Everything an answer may repeat: what the tools and the app said, and what the player wrote."""
+
+    text: str = ""
+    boards: list[chess.Board] = field(default_factory=list)
+    ends: list[tuple[int, int]] = field(default_factory=list)  # White's lead before each line and at its end
+    side: chess.Color | None = None
+
+    def add(self, text: str) -> None:
+        self.text += "\n" + text
+        for start, line in _lines(text):
+            self.boards += line
+            self.ends.append((exchange.balance(start, chess.WHITE), exchange.balance(line[-1], chess.WHITE)))
+
+    def leads(self) -> set[int]:
+        """Every lead in points at the end of a line, and what each line changed, without whose it is."""
+        return {n for start, end in self.ends for n in (abs(end), abs(end - start)) if n or not end}
+
+
+_POSITION = re.compile(r"(?:[1-8pnbrqkPNBRQK]+/){7}[1-8pnbrqkPNBRQK]+ [wb] \S+ \S+(?: \d+ \d+)?")
+
+
+def _lines(text: str) -> list[tuple[chess.Board, list[chess.Board]]]:
+    """The positions a tool result is about: every FEN in it, and the ones along the lines it tells, each line with
+    the position it starts from."""
+    out = []
+    for fen in dict.fromkeys(_POSITION.findall(text)):
+        try:
+            out.append((chess.Board(fen), [chess.Board(fen)]))
+        except ValueError:
+            continue
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return out
+    for told in _told(payload):
+        for start in {b.fen(): b for b, _ in out}.values():
+            boards, b = [], start.copy(stack=False)
+            for step in told:
+                m = re.match(r"\d+\.(?:\.\.)?(\S+?):", step)
+                try:
+                    b.push_san(m[1])  # type: ignore[index]
+                except (TypeError, ValueError):
+                    break
+                boards.append(b.copy(stack=False))
+            if boards:
+                out.append((start, boards))
+    return out
+
+
+def _told(value) -> list[list[str]]:
+    if isinstance(value, dict):
+        own = [value["what_follows"]] if isinstance(value.get("what_follows"), list) else []
+        return own + [t for v in value.values() for t in _told(v)]
+    return []
+
+
+def _owner(word: str, side: chess.Color | None) -> chess.Color | None:
+    word = word.lower()
+    if word.startswith(("white", "black")):
+        return word.startswith("white")
+    if side is None or word not in ("your", "their"):
+        return None
+    return side if word == "your" else not side
+
+
+def _claims(text: str) -> set[tuple[str, int]]:
+    """Who is called better, and how much: ("you", 2) for "you are clearly better"."""
+    return {(m["side"].lower(), _LEVELS.get(m["much"].lower(), 3)) for m in BETTER.finditer(text)}
+
+
+def _n(word: str) -> int:
+    return _COUNTS.get(word.lower()) or int(word)
+
+
+def _points(text: str) -> set[int]:
+    return {_n(m["n"]) for m in POINTS.finditer(text)}
+
+
+def _worth(things: str) -> int:
+    """ "a knight and a pawn" is 4 points."""
+    return sum(_n(n) * _VALUES[thing.lower()] for n, thing in _ONE_THING.findall(things))
+
+
+def _trades(text: str) -> set[tuple[int, int]]:
+    """Every trade that is named, as what each half of it is worth: a rook for a bishop is (5, 3)."""
+    return {(_worth(m["won"]), _worth(m["paid"])) for m in TRADE.finditer(text)}
+
+
+def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
+    """Who is better and who has more, where a tool has said it: the model likes to round both up."""
+    out: list[tuple[str, str]] = []
+    if better := _claims(seen.text):
+        for m in BETTER.finditer(text):
+            if not _claims(m[0]) <= better:
+                out.append((m[0], f'"{m[0]}" is not what a tool said about who is better. Use its words for that.'))
+    if points := _points(seen.text):
+        for m in POINTS.finditer(text):
+            if _n(m["n"]) not in points:
+                out.append((m[0], f'"{m[0]}" is not the count in any tool result.'))
+    if trades := _trades(seen.text):
+        for m in TRADE.finditer(text):
+            if not _trades(m[0]) <= trades:
+                out.append((m[0], f'"{m[0]}" is not the trade in any tool result. Say it as `count` does.'))
+    if leads := seen.leads():
+        for m in AHEAD_BY.finditer(text):
+            if _worth(m["before"] or m["after"]) not in leads:
+                out.append((m[0], f'"{m[0]}" is not the count at the end of any line. Say it as `count` does.'))
+        if 0 not in leads:
+            for m in EVEN.finditer(text):
+                out.append((m[0], f'"{m[0]}" is wrong: one side has more. Say it as `count` does.'))
+    return out
+
+
+def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
+    """What in `text` cannot be right: the words, and what is wrong with them in a line for the model."""
+    out: list[tuple[str, str]] = []
+    known_text = seen.text.replace("+", "").replace("#", "")
+    known = set(MOVE.findall(known_text)) | set(SQUARE.findall(known_text))
+    for move in dict.fromkeys(MOVE.findall(text) + NUMBERED_PAWN.findall(text)):
+        if move not in known:
+            out.append((move, f"{move} is not in anything a tool returned, so do not name it."))
+    numbers = {abs(float(n)) for n in NUMBER.findall(known_text)}
+    allowed = {round(n) for n in numbers} | {round(100 - n) for n in numbers if n <= 100}
+    allowed |= {round(100 * n) for n in numbers if n <= 1}
+    for p in dict.fromkeys(PERCENT.findall(text)):
+        if round(float(p)) not in allowed:
+            out.append((p, f"{p}% is not a number any tool returned."))
+    if seen.boards:
+        for m in PIECE_ON.finditer(text):
+            owner, kind = _owner(m[1], seen.side), chess.PIECE_NAMES.index(m[2].lower())
+            at = chess.parse_square(m[3].lower())
+            there = {(p.color, p.piece_type) for b in seen.boards if (p := b.piece_at(at))}
+            if owner is not None and (owner, kind) not in there:
+                out.append((m[0], f'"{m[0]}" is wrong: no such piece stands there in any of these positions.'))
+    if seen.boards and seen.side is not None:
+        for m in TAKES.finditer(text):
+            if m[1].lower() == m[3].lower():
+                out.append((m[0], f'"{m[0]}" is wrong: a side does not take its own pieces.'))
+    out += _wrong_claims(text, seen)
+    for m in INSIDE.finditer(text):
+        out.append((m[0], f'Do not use the word "{m[0]}": the player does not know it.'))
+    return out
+
+
+def sentences(text: str) -> list[str]:
+    """`text` in its sentences, each with the space after it, so that they join up to the same text again."""
+    out, at = [], 0
+    for m in END.finditer(text):
+        out.append(text[at : m.end()])
+        at = m.end()
+    return [*out, text[at:]] if at < len(text) else out
+
+
+def cut(text: str, bad: list[tuple[str, str]]) -> str:
+    """`text` without the sentences that hold something wrong. Empty when nothing is left."""
+    return "".join(s for s in sentences(text) if not any(words in s for words, _ in bad)).strip()
+
+
+def explained(messages: list[dict]) -> list[dict]:
+    """The moves `explain_move` told about, as it told them, the latest last."""
+    out = []
+    for m in messages:
+        if m["role"] != "tool":
+            continue
+        try:
+            told = json.loads(m["content"])
+        except ValueError:
+            continue
+        if isinstance(told, dict) and "why_it_was_so_bad" in told:
+            told = {"answer": told.get("answer"), **told["why_it_was_so_bad"]}
+        if isinstance(told, dict) and told.get("move") and "what_follows" in told:
+            out.append(told)
+    return out
+
+
+def plainly(messages: list[dict]) -> str:
+    """The answer in the words of the last move explained, for when none of the model's own could stand."""
+    told = next(reversed(explained(messages)), {})
+    return told.get("answer") or (f"{told['move']}: {told['why']}" if told.get("why") else "")
+
+
+def without_offer(text: str) -> str:
+    """The answer without what only talks about the board they are looking at, and without an offer at its end."""
+    parts = [s for s in sentences(text.strip()) if not _only_stage(s)] or sentences(text.strip())
+    while len(parts) > 1 and (OFFER.search(parts[-1]) or not parts[-1].strip()):
+        parts.pop()
+    return "".join(parts).strip()
+
+
+def _only_stage(sentence: str) -> bool:
+    """ "The line is on your board now." says nothing they do not see, and is wrong when it is another line."""
+    return bool(STAGE.fullmatch(sentence.strip())) and not SQUARE.search(sentence)
+
+
+def note(bad: list[tuple[str, str]], words: int, most: int) -> str:
+    """What the model is told when its answer has to be written again."""
+    lines = [f"- {why}" for _, why in bad]
+    if words > most:
+        lines.append(f"- It is {words} words long. Say it in {most // 2} words or fewer: one or two sentences.")
+    return (
+        "[From the app, not the player. Your answer was not shown yet. Write it again with these put right, and add "
+        "nothing about the change:\n" + "\n".join(lines) + "]"
+    )

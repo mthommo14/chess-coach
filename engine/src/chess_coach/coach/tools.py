@@ -67,6 +67,7 @@ LABELS = {
     "list_games": "Looking at your games",
     "review_game": "Reviewing the game",
     "get_mistakes": "Looking for repeated mistakes",
+    "find_thrown_games": "Looking for games that got away",
     "refresh_games": "Fetching your new games",
     "analyse_game": "Analysing the game",
     "job_status": "Checking the analysis",
@@ -81,7 +82,7 @@ LABELS = {
 }
 SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
-BOARD_TOOLS = ("show_position", "show_line", "set_find_move", "explain_move")
+BOARD_TOOLS = ("show_position", "show_line", "set_find_move", "explain_move", "find_thrown_games")
 
 
 class ToolError(Exception):
@@ -495,10 +496,52 @@ def review_game(args: dict) -> dict:
     )
 
 
+def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False) -> dict:
+    """The games that got away, and the worst of them explained on the board, because that is what comes next."""
+    found = review.thrown_away(args.get("limit", 3), args.get("time_class") or "rapid")
+    if not found:
+        return {"games": [], "summary": "No game was lost from a winning position"}
+
+    def said(r: dict) -> dict:
+        spent = f"{r['spent_s']:.0f} seconds" if r["spent_s"] is not None else "an unknown time"
+        left = f" with {_clock_text(r['clock_s'])} left" if r["clock_s"] is not None else ""
+        return {
+            "game_id": r["game_id"], "ply": r["ply"], "against": r["opp_username"], "date": f"{r['end_time']:%d %B %Y}",
+            "result": {"L": "you lost", "D": "you drew"}.get(r["outcome"], r["outcome"]),
+            "the_move": f"{openings.move_number(r['ply'] - 1, r['san'])}: your win chance went from "
+                        f"{r['mover_win_before']:.0f}% to {r['mover_win_after']:.0f}%, after {spent} of thought{left}",
+        }  # fmt: skip
+
+    worst = found[0]
+    args = {"game_id": worst["game_id"], "ply": worst["ply"], "move": worst["san"]}
+    why = explain.explain_move(args, session_id, show=show)
+    out = {"worst": said(worst), "why_it_was_so_bad": {k: v for k, v in why.items() if k not in ("board", "summary")},
+           "others": [said(r) for r in found[1:]],
+           "summary": f"Found your costliest slip, against {worst['opp_username']}"}  # fmt: skip
+    at, answer = out["worst"], out["why_it_was_so_bad"].pop("answer")
+    out = {"answer": f"Against {at['against']} on {at['date']}, {at['the_move']}. {answer}"} | out
+    return out | ({"board": why["board"]} if show else {})
+
+
+def _pattern_text(p: dict, analysed: int) -> dict:
+    """One kind of mistake in a sentence with its numbers in it, so that none of them is mixed up on the way."""
+    often = [f"{c['context'].replace('_', ' ')} ({c['count']} of {p['count']})" for c in p["often"][:2]]
+    return {
+        "pattern": p["pattern"], "title": p["title"], "meaning": p["meaning"],
+        "in_numbers": f"{p['count']} times, in {p['games']} of your {analysed} analysed games; "
+                      f"{100 * p['share_of_loss']:.0f}% of all the points you lost",
+        "mostly_when": often, "examples": p["examples"], "train_themes": p["train_themes"],
+    }  # fmt: skip
+
+
 def get_mistakes(args: dict) -> dict:
     found = review.mistakes(args.get("days"), args.get("time_class") or "rapid")
     if found["patterns"]:
-        found["patterns"] = found["patterns"][: args.get("limit", 5)]
+        shown = found["patterns"][: args.get("limit", 5)]
+        found["patterns"] = [_pattern_text(p, found["analysed_games"]) for p in shown]
+        worst = found["patterns"][0]
+        often = f" Mostly {worst['mostly_when'][0]}." if worst["mostly_when"] else ""
+        found = {"answer": f"{worst['title']}: {worst['in_numbers']}.{often} {worst['meaning']}"} | found
         summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
     else:
         summary = "No mistakes on record yet"
@@ -1071,6 +1114,36 @@ SPECS: list[Spec] = [
         },
         annotations=READ_ONLY,
         run=lambda args, _: list_games(args),
+    ),
+    Spec(
+        "find_thrown_games",
+        "The games the player was winning and did not win, the worst first, with the move that threw each one away. "
+        "The worst is explained, and played out on the Practice board.",
+        {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 10, "description": "default 3"},
+                "time_class": {"type": "string", "enum": ["rapid", "blitz", "bullet", "daily"]},
+            },
+        },
+        annotations=WRITES,
+        run=lambda args, session: find_thrown_games(args, session, show=True),
+        where="app",
+    ),
+    Spec(
+        "find_thrown_games",
+        "The games the player was winning and did not win, the worst first, with the move that threw each one away. "
+        "The worst is explained.",
+        {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 10, "description": "default 3"},
+                "time_class": {"type": "string", "enum": ["rapid", "blitz", "bullet", "daily"]},
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, session: find_thrown_games(args, session),
+        where="mcp",
     ),
     Spec(
         "review_game",

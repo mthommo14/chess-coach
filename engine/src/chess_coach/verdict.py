@@ -17,6 +17,7 @@ from chess_coach.stockfish import MATE_CP
 
 DEPTH = explain.DEPTH  # as deep as the game review, so the two can be compared
 SUSPECTS = 5  # moves of a practice game searched in full, because the player is waiting for the answer
+FEWEST = 3  # searched in full even when the scan finds nothing: it misses a mistake now and then
 SHOWN = 1 + 2 * 3  # the move itself, then the best three moves by each side
 LONGEST = 1 + 2 * 5  # a wrong answer's line goes on until the damage is done, a mate in 5 at the most
 
@@ -105,18 +106,33 @@ def runs_into(fen: str, text: str) -> dict:
     }  # fmt: skip
 
 
+def _played(b: chess.Board, color: str, game_id: str | None) -> list[dict]:
+    """Review rows for the moves that led to `b`. As in `quick`, a scan of every position finds the moves worth a full
+    search; here those are only the player's own, the worst FEWEST to SUSPECTS of them."""
+
+    def suspects(rows: list[dict]) -> list[int]:
+        mine = sorted((i for i, r in enumerate(rows) if r["mine"]), key=lambda i: rows[i]["loss"], reverse=True)
+        flagged = sum(rows[i]["mine"] for i in triage.flagged(rows))
+        return mine[: min(SUSPECTS, max(FEWEST, flagged))]
+
+    return quick.look(_as_game(b, color == "white"), lambda p, depth: evaluate(p, depth, game_id), suspects)
+
+
+def smallest_slip(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
+    """For a game with no bad move: the one of `color` that gave the most away, and how many points of win chance."""
+    rows = [r for r in _played(b, color, game_id) if r["mine"] and r["depth"] == DEPTH]
+    worst = max(rows, key=lambda r: r["loss"], default=None)
+    if worst is None or worst["loss"] < 0.01:
+        return None
+    return {"move": words.numbered(worst["fen_before"], [worst["uci"]]), "san": worst["san"],
+            "fen": worst["fen_before"], "cost": round(100 * worst["loss"])}  # fmt: skip
+
+
 def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
     """The move of `color` that lost the most on the way to `b`, or None when none was worse than Good.
 
-    `b` carries the moves that led to it. As in `quick`, a scan of every position finds the moves worth a full search;
-    here those are only the player's own, and at most the worst SUSPECTS of them. `game_id` is the game
-    the practice game started from."""
-
-    def suspects(rows: list[dict]) -> list[int]:
-        mine = [i for i in triage.flagged(rows) if rows[i]["mine"]]
-        return sorted(mine, key=lambda i: rows[i]["loss"], reverse=True)[:SUSPECTS]
-
-    rows = quick.look(_as_game(b, color == "white"), lambda p, depth: evaluate(p, depth, game_id), suspects)
+    `b` carries the moves that led to it, and `game_id` is the game the practice game started from."""
+    rows = _played(b, color, game_id)
     bad = [i for i, r in enumerate(rows) if r["mine"] and r["depth"] == DEPTH and r["cls"] in commentary.BAD]
     if not bad:
         return None

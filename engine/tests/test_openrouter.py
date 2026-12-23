@@ -51,7 +51,7 @@ def test_a_turn_runs_the_tool_and_the_next_one_remembers_it(server):
     client, replies, sent = server
     replies += [stream(*asks("list_games", '{"limit": 1}')), stream({"content": "You "}, {"content": "won."})]
     events = ask(client, "How did my last game go?")
-    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "text_delta", "done"]
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
     assert events[2][1]["ok"] and "".join(d["text"] for n, d in events if n == "text_delta") == "You won."
     told = sent[1]["messages"]
     assert [m["role"] for m in told] == ["system", "user", "assistant", "tool"]
@@ -61,6 +61,88 @@ def test_a_turn_runs_the_tool_and_the_next_one_remembers_it(server):
     ask(client, "Sure?", events[0][1]["session_id"])
     assert [m["role"] for m in sent[2]["messages"]][-3:] == ["tool", "assistant", "user"]
     assert state.spent_today() == pytest.approx(0.0012)
+
+
+def test_a_plain_question_has_its_answer_before_the_model_is_asked(server):
+    client, replies, sent = server
+    replies.append(stream({"content": "You leave pieces where they can be taken."}))
+    events = ask(client, "What should I work on this week?")
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
+    assert events[1][1]["name"] == "get_mistakes" and len(sent) == 1
+    assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool"]
+
+
+def test_an_answer_with_a_made_up_move_is_written_again(server):
+    client, replies, sent = server
+    replies += [
+        stream({"content": "You should have taken with Rxh7 there."}),
+        stream({"content": "You left a piece where it could be taken."}),
+    ]
+    events = ask(client, "How did my last game go?")
+    said = [d["text"] for n, d in events if n == "text_delta"]
+    assert said == ["You left a piece where it could be taken."]
+    note = sent[1]["messages"][-1]
+    assert note["role"] == "user" and "Rxh7 is not in anything a tool returned" in note["content"]
+    assert sent[1]["tool_choice"] == "none"
+    # What went back and forth about it is not part of the conversation.
+    kept = state.chat_messages(events[0][1]["session_id"])
+    assert [m["role"] for m in kept] == ["user", "assistant"] and "Rxh7" not in json.dumps(kept)
+
+
+def test_what_is_still_wrong_the_second_time_is_cut(server):
+    client, replies, _ = server
+    replies += [stream({"content": "Rxh7 wins."}), stream({"content": "Look at every capture first. Rxh7 wins."})]
+    events = ask(client, "How did my last game go?")
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == "Look at every capture first."
+
+
+def test_an_empty_answer_is_asked_for_again_and_never_shown(server):
+    client, replies, sent = server
+    replies += [stream({"content": ""}), stream({"content": "That is from 44 games."})]
+    events = ask(client, "how many games is that from")
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == "That is from 44 games."
+    assert "came back empty" in sent[1]["messages"][-1]["content"]
+
+    replies += [stream({"content": ""}), stream({"content": ""})]
+    events = ask(client, "how many games is that from")
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == openrouter.NO_ANSWER
+
+
+def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    board = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+             "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
+    body = {"session_id": None, "message": "why is 3.Qxe5+ bad?", "board": board}
+    events = parse_stream(client.post("/api/chat", json=body).text)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert said.startswith("3.Qxe5+ lets them win a queen for a pawn: their knight on c6 guarded e5. ")
+    assert sent == [] and state.spent_today() == 0
+
+    follow_up = body | {"session_id": events[0][1]["session_id"], "message": "so whos better?"}
+    events = parse_stream(client.post("/api/chat", json=follow_up).text)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert said.startswith("After 3.Qxe5+, they are ") and "a queen for a pawn" in said and sent == []
+
+
+def test_a_long_answer_is_made_short_once(server):
+    client, replies, sent = server
+    replies += [stream({"content": "word " * 80}), stream({"content": "Short."})]
+    events = ask(client, "How did my last game go?")
+    assert dict(events)["text_delta"]["text"] == "Short." and "80 words long" in sent[1]["messages"][-1]["content"]
+
+
+def test_the_model_never_gets_the_board_meant_for_the_app(server, built):
+    client, replies, sent = server
+    replies.append(stream({"content": "That loses the queen."}))
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    shown = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+             "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
+    body = {"session_id": None, "message": "explain why Qxe5+ is bad", "board": shown}
+    events = parse_stream(client.post("/api/chat", json=body).text)
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
+    told = json.loads(sent[0]["messages"][-1]["content"])
+    assert "board" not in told and told["what_follows"][1] == "3...Nxe5: their knight takes your queen on e5"
 
 
 def test_the_route_and_the_price_are_fixed(server):

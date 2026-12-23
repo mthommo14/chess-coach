@@ -139,7 +139,12 @@ async def talk(turns: list, door: str, model: str, effort: str | None = None, sh
             out.turns.append(now)
             waiting: dict[str, Call] = {}
             started = time.monotonic()
-            await client.query(now.sent)
+            if "/" in model:
+                from chess_coach.coach import board, first
+
+                await client.query(now.sent, *first.ready_for(asked, board.parse_state(shown) if shown else None))
+            else:
+                await client.query(now.sent)
             async for msg in client.receive_response():
                 if kind(msg) == "SystemMessage" and msg.subtype == "init":
                     if msg.data.get("apiKeySource") not in PLAN_SOURCES:
