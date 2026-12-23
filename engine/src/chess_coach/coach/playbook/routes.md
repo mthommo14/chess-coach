@@ -10,7 +10,7 @@ Start with the job's first tool, and follow the notes (`how_to`) that come with 
 | A plan for days or weeks, new or theirs | `training_plan` |
 | What they keep getting wrong, what to work on | `get_mistakes` |
 | A won game they threw away | `find_thrown_games` |
-| Whether they are improving, clock use, ratings | `get_profile` |
+| Whether they are improving, clock use, ratings, their best opening | `get_profile` |
 | A count or anything else about their games | `query_data` |
 | New puzzles | `build_training_set` |
 | Brilliant moves, played or missed | `find_brilliant_moves` |

@@ -152,6 +152,7 @@ def get_profile() -> dict:
         "by_time_spent": queries.by_time_spent(),
         "clusters": clusters,
         "most_played_openings": queries.top_openings(5),
+        "by_first_moves": queries.by_first_moves(),
         "summary": "Read your profile",
     }
 
@@ -1284,7 +1285,8 @@ _EXPLAIN_ARGS = {k: POSITION_SOURCE[k] for k in POSITION_NAMES} | {
 SPECS: list[Spec] = [
     Spec(
         "get_profile",
-        "The player's rating, KPI summary, coaching focus, analysed span, what costs them most and main openings.",
+        "The player's rating, KPI summary, coaching focus, analysed span, what costs them most, main openings, and how "
+        "they score as White and as Black by the first moves.",
         {"type": "object", "properties": {}},
         annotations=READ_ONLY,
         run=lambda args, _: get_profile(),

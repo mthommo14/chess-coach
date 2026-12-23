@@ -200,6 +200,49 @@ def top_openings(limit: int = 5) -> list[dict]:
     return [{"opening_family": f, "games": n} for f, n in ranked]
 
 
+ENOUGH_GAMES = 10  # fewer that began the same way say nothing
+MOST_BEGINNINGS = 8
+
+
+def by_first_moves() -> dict | None:
+    """How the player scores by the moves their games began with, in the kind of game they play most: two moves for
+    their games as Black, three as White. The names cannot be counted for this, because games that began with quite
+    different moves get the same one. None when no beginning has enough games."""
+    kind = time_class()
+    with db.connect() as con:
+        if not con.execute("SELECT 1 FROM information_schema.tables WHERE table_name = 'opening_moves'").fetchone():
+            return None
+        rows = con.execute(
+            "WITH begun AS (SELECT game_id, max(san) FILTER (ply = 1) AS a, max(san) FILTER (ply = 2) AS b, "
+            "max(san) FILTER (ply = 3) AS c FROM opening_moves WHERE ply < 4 GROUP BY game_id) "
+            "SELECT my_color, CASE my_color WHEN 'b' THEN '1.' || a || ' ' || b "
+            "ELSE '1.' || a || ' ' || b || ' 2.' || c END AS moves, count(*) AS games, "
+            "100 * avg(CASE outcome WHEN 'W' THEN 1 WHEN 'D' THEN 0.5 ELSE 0 END) AS score "
+            "FROM games JOIN begun USING (game_id) WHERE time_class = ? AND outcome IS NOT NULL "
+            "GROUP BY ALL ORDER BY games DESC, score DESC",
+            [kind],
+        ).fetchall()
+
+    def side(color: str) -> list[dict]:
+        found = [
+            {"moves": moves, "games": n, "score_pct": round(score)}
+            for of, moves, n, score in rows
+            if of == color and moves and n >= ENOUGH_GAMES
+        ]
+        return found[:MOST_BEGINNINGS]
+
+    white, black = side("w"), side("b")
+    if not white and not black:
+        return None
+    return {
+        "what": f"all {sum(n for *_, n, _ in rows)} {kind} games, analysed or not; a draw counts half",
+        "as_white": white,
+        "as_black": black,
+        "note": "Under 30 games a score can be luck: say how many games it is. The moves are theirs and the other "
+        "side's; only the player's own are their choice.",
+    }
+
+
 # Chess.com writes opening names without apostrophes or hyphens ("Kings Pawn", "Caro Kann").
 _READABLE = {"Kings": "King's", "Queens": "Queen's", "Bishops": "Bishop's", "Alekhines": "Alekhine's",
              "Petrovs": "Petrov's", "Owens": "Owen's", "Birds": "Bird's", "Larsens": "Larsen's"}  # fmt: skip
