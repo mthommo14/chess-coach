@@ -21,7 +21,7 @@ export function Found() {
       <Back view="puzzles">Puzzles</Back>
       {found ? (
         <Page lead={found.count === 1 ? 'You have played one brilliant move.' : `You have played ${found.count.toLocaleString('en')} brilliant moves.`} about={found.count > moves.length ? `The newest ${moves.length} are here.` : 'By the rule of this app: something was given up on purpose, and it was the best move.'}>
-          <div className="found">
+          <div className="best">
             <Rows
               label="The brilliant moves you played"
               rows={moves.map(({ move, sight }) => ({
