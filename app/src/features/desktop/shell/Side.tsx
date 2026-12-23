@@ -13,7 +13,7 @@ import { useRowMotion } from './rowMotion';
 export type ThreadState = 'Not sent' | 'Thinking' | 'New answer' | 'Your move' | 'Paused' | 'Live';
 /** In these there is something to see or to do now, which the rail says with a dot. */
 const CALLS: readonly (ThreadState | null)[] = ['Not sent', 'New answer', 'Your move', 'Live'];
-/** The rest are found with the search. */
+/** How many are listed until the older ones are asked for. In the rail those are found with the search. */
 const MOST_ROWS = 30;
 
 export interface SideThread {
@@ -104,7 +104,8 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
   /** The row that takes the focus when the one that had it is gone or has its button back. */
   const next = useRef<string | null>(null);
 
-  const newest = threads.slice(0, MOST_ROWS);
+  const [all, setAll] = useState(false);
+  const newest = all ? threads : threads.slice(0, MOST_ROWS);
   const shown = threads.find((one) => one.id === open);
   const rows = shown && !newest.includes(shown) ? [...newest, shown] : newest;
   const at = rows.findIndex((one) => one.id === open);
@@ -208,6 +209,18 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
           </div>
         ))}
       </div>
+      {kind !== 'rail' && rows.length < threads.length ? (
+        <button
+          type="button"
+          className="go"
+          onClick={() => {
+            next.current = threads.find((one) => !rows.includes(one))?.id ?? null;
+            setAll(true);
+          }}
+        >
+          {`Show ${threads.length - rows.length} older`}
+        </button>
+      ) : null}
       <Menu handle={menu} title="Thread" bare items={items} />
     </div>
   );
