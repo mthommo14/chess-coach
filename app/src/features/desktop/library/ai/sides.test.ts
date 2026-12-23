@@ -20,6 +20,8 @@ test.each([
   ['stockfish at step 3 plays stockfish, step 10', 'stockfish-3 stockfish-10'],
   ['Stockfish against Opus', 'stockfish-10 claude-opus-5-6'],
   ['me against haiku', 'you claude-haiku-5-5'],
+  ['You against Opus 5.6', 'you claude-opus-5-6'],
+  ['Can you show me Opus against Haiku', 'claude-opus-5-6 claude-haiku-5-5'],
   ['I want Opus to play Stockfish 4', 'claude-opus-5-6 stockfish-4'],
   ['Opus with black against Haiku', 'claude-haiku-5-5 claude-opus-5-6'],
   ['Opus against Haiku with white', 'claude-haiku-5-5 claude-opus-5-6'],

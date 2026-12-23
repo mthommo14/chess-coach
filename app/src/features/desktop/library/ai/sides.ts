@@ -7,7 +7,7 @@ interface Named {
   readonly to: number;
 }
 
-const ME = /\b(?:me|myself|i)\b/g;
+const ME = /\b(?:me|myself|i|you)\b/g;
 const STOCKFISH = /\bstockfish(?:,?\s*(?:at\s+)?(?:step|level)?\s*(10|[1-9])(?![\d.]))?/g;
 
 /** Everybody who is named, in the order of the words. A model without its number is the newest of that name. */
@@ -30,8 +30,8 @@ const JOINS = /\b(?:v|vs|versus|against|and|plays?|playing|with|to)\b/;
 export function sidesIn(typed: string, players: readonly Player[]): Sides | null {
   const words = typed.trim().toLowerCase();
   const all = named(words, players);
-  // "I want Opus to play Stockfish" is about those two.
-  const [first, second, more] = all.length === 3 && all[0]!.id === 'you' ? all.slice(1) : all;
+  // "Can you let Opus play Stockfish" is about those two.
+  const [first, second, more] = all.length > 2 ? all.filter(({ id }) => id !== 'you') : all;
   if (ASKS.test(words) || !first || !second || more || !JOINS.test(words.slice(first.to, second.from))) return null;
   const known = (id: string) => players.some((player) => player.id === id);
   if (!known(first.id) || !known(second.id) || (first.id === 'you' && second.id === 'you')) return null;
