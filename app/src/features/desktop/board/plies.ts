@@ -4,6 +4,7 @@ import type { GameReview } from '@/api/types';
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import { START_FEN, type Board, type Line } from '../store/model';
 import { brilliantAt } from '../store/subjects';
+import { chaptersOf } from './slots';
 
 export interface Ply {
   /** How many moves are on the board after it. */
@@ -58,10 +59,14 @@ export function sentenceFor(board: Board): string | null {
     case 'lesson':
       return subject.drill ? 'Play the first move of the line.' : null;
     case 'note':
-      return (subject.answer ? subject.question : subject.text) || null;
+      return subject.answer ? subject.question || 'Find the best move.' : subject.text || null;
     case 'puzzles':
       return subject.waits ? 'This is live. Make your move, or pick another one.' : null;
-    case 'walk':
-      return null;
+    case 'walk': {
+      // Where there is room the parts stand over the line and say it themselves.
+      const parts = subject.walk ? chaptersOf(subject.walk) : [];
+      const now = parts.findIndex((part) => part.current);
+      return now < 0 ? null : `Part ${now + 1} of ${parts.length}: ${parts[now]!.name}`;
+    }
   }
 }

@@ -684,6 +684,10 @@
 .line[data-after] {
   --rest: 20px;
 }
+/* The parts of a lesson are written right over it. */
+.slot:has(.chapters) + .line > .clip {
+  visibility: hidden;
+}
 /* Room after the last move, so that it stands where every other one does. */
 .line:has(.ply)::after {
   content: '';
@@ -803,6 +807,9 @@
   .drive .far,
   .drive kbd {
     display: none;
+  }
+  .slot:has(.chapters) + .line > .clip {
+    visibility: visible;
   }
   .line {
     height: 34px;

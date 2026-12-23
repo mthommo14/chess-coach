@@ -318,6 +318,9 @@ dialog.drawer[data-leaving]::backdrop {
 .which > .icon {
   color: var(--ink-3);
 }
+.which > .icon:first-child {
+  color: var(--ink);
+}
 
 /* ---------- the boards of a thread ---------- */
 

@@ -1,7 +1,7 @@
 // What a phone has at its top instead of the threads: a menu, the thread on show, and its moves.
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 
-import { Icon } from '../Icon';
+import { Icon, type IconName } from '../Icon';
 import { Mini } from '../Mini';
 import type { ThreadColor } from '../threads';
 import { IconBtn } from '../ui';
@@ -10,6 +10,8 @@ export interface BarProps {
   /** The thread on show; null on a page of the library, which has only its title. */
   readonly thread: { readonly fen: string; readonly flip: boolean; readonly color: ThreadColor } | null;
   readonly title: string;
+  /** The sign of the page of the library, as it has it in the list. */
+  readonly icon?: IconName;
   readonly onMenu: () => void;
   /** The moves in place of the talk. Left out where there are none. */
   readonly moves?: { readonly on: boolean; readonly onToggle: () => void };
@@ -17,7 +19,7 @@ export interface BarProps {
   readonly controls?: ReactNode;
 }
 
-export function Bar({ thread, title, onMenu, moves, controls }: BarProps) {
+export function Bar({ thread, title, icon, onMenu, moves, controls }: BarProps) {
   return (
     <header className="phonebar">
       <IconBtn icon="menu" label="Threads and library" onClick={onMenu} />
@@ -26,6 +28,8 @@ export function Bar({ thread, title, onMenu, moves, controls }: BarProps) {
           <span data-thread={thread.color}>
             <Mini fen={thread.fen} flip={thread.flip} size={24} />
           </span>
+        ) : icon ? (
+          <Icon name={icon} />
         ) : null}
         <b className="clip">{title}</b>
         <Icon name="chevron-down" />

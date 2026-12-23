@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { sayMove } from '../format';
 import { gradeName, GRADE_SYMBOL } from '../reviewModel';
@@ -7,6 +7,16 @@ import type { Ply } from './plies';
 
 /** Where in the width of the line the move on the board stands: most of what is seen has been played. */
 const HERE = 0.72;
+
+const currentIn = (line: HTMLElement) => line.querySelector<HTMLElement>('[aria-current]');
+
+function place(line: HTMLElement) {
+  const now = currentIn(line);
+  line.scrollLeft = now ? now.offsetLeft - line.clientWidth * HERE : 0;
+  // What is cut off fades out at that end.
+  line.toggleAttribute('data-before', line.scrollLeft > 0);
+  line.toggleAttribute('data-after', line.scrollLeft + line.clientWidth < line.scrollWidth - 1);
+}
 
 /**
  * The moves on one line, the one on the board filled. It scrolls by itself. The Tab key stops once, at the move on the
@@ -24,13 +34,15 @@ export function Line({ plies, at, sentence, onPick }: {
   const count = plies.length;
   useLayoutEffect(() => {
     const line = root.current!;
-    const now = line.querySelector<HTMLElement>('[aria-current]');
-    line.scrollLeft = now ? now.offsetLeft - line.clientWidth * HERE : 0;
-    // What is cut off fades out at that end.
-    line.toggleAttribute('data-before', line.scrollLeft > 0);
-    line.toggleAttribute('data-after', line.scrollLeft + line.clientWidth < line.scrollWidth - 1);
-    if (now && line.contains(document.activeElement)) now.focus({ preventScroll: true });
+    place(line);
+    if (line.contains(document.activeElement)) currentIn(line)?.focus({ preventScroll: true });
   }, [at, count]);
+  // Another width puts another part of it in sight.
+  useEffect(() => {
+    const watch = new ResizeObserver(() => place(root.current!));
+    watch.observe(root.current!);
+    return () => watch.disconnect();
+  }, []);
   const stop = at === 0 ? 1 : at;
   return (
     <div ref={root} className="line" role={count > 0 ? 'group' : undefined} aria-label={count > 0 ? 'Moves' : undefined}>

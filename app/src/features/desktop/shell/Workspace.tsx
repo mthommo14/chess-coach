@@ -82,10 +82,14 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
   const names = boardNames(place.boards);
   const boards = place.boards.map((one, index) => ({ id: one.id, name: names[index]!, fen: shownFen(one), flip: one.orientation === 'black' }));
   const places = sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
+  const page = places.find((one) => one.view === library);
   // The page about the player says their name itself.
-  const title = library === 'you' ? 'You' : library ? places.find((one) => one.view === library)!.label : titleOf(thread);
+  const title = library === 'you' ? 'You' : page ? page.label : titleOf(thread);
   const moves = library ? null : { on: movesOf === thread.id, onToggle: () => setMovesOf((now) => (now === thread.id ? null : thread.id)) };
   const phone = layout.kind === 'phone' || layout.kind === 'side';
+
+  const [here, setHere] = useState({ at: library ?? thread.id, moved: false });
+  if (here.at !== (library ?? thread.id)) setHere({ at: library ?? thread.id, moved: true });
 
   const search = () => setOver('search');
   /** The next thing is to say something. On a phone that would bring up the keyboard, over a board that can be played on. */
@@ -136,10 +140,13 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
     <>
       <Drivers />
       <Skips />
+      {/* Where one is now, for who does not see that another thread or page has come. */}
+      <span className="sr-only" role="status">{here.moved ? title : ''}</span>
       {phone ? (
         <Bar
           thread={library ? null : { fen: shownFen(board), flip: board.orientation === 'black', color: wornColor(look, thread.color) }}
           title={title}
+          icon={page?.icon}
           onMenu={() => setOver('threads')}
           moves={moves ?? undefined}
           controls={layout.kind === 'side' ? <Controls /> : undefined}
