@@ -807,6 +807,10 @@
   .line {
     height: 34px;
   }
+  /* The words are enough, and three buttons beside the pencil have to fit. */
+  .drive .btn.bare .icon {
+    display: none;
+  }
   .drive {
     height: 44px;
     margin: 4px -3px 0;
