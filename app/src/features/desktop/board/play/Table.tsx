@@ -5,11 +5,17 @@ import { useEffect, useState } from 'react';
 import { AddGame } from '../../library/games/AddGame';
 import { useBoard } from '../../store/workspace';
 import { NewGame } from './NewGame';
-import { closeWindow, useOpen } from './open';
+import { closeWindow, focusBoard, useOpen } from './open';
 import { beginningOf } from './said';
 import { SetUpWindow } from './SetUpWindow';
 
 import '../../styles/play.css';
+
+/** What opened it can be gone by now, such as the button of a message. */
+function close() {
+  closeWindow();
+  focusBoard();
+}
 
 export function Table() {
   const open = useOpen();
@@ -23,9 +29,9 @@ export function Table() {
   return (
     <>
       <span className="sr-only" role="status">{said ? beginningOf(board) : ''}</span>
-      {open?.what === 'game' ? <NewGame fen={open.fen} onClose={closeWindow} /> : null}
-      {open?.what === 'setup' ? <SetUpWindow onClose={closeWindow} /> : null}
-      {open?.what === 'keep' ? <AddGame known={open} onClose={closeWindow} /> : null}
+      {open?.what === 'game' ? <NewGame fen={open.fen} onClose={close} /> : null}
+      {open?.what === 'setup' ? <SetUpWindow onClose={close} /> : null}
+      {open?.what === 'keep' ? <AddGame known={open} onClose={close} /> : null}
     </>
   );
 }
