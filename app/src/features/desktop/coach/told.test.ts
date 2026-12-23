@@ -9,7 +9,7 @@ import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [], backAfter: null };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -21,6 +21,12 @@ test('a move and what the server says about it read as one sentence', () => {
   expect(aboutMove('8.b4', 'Your opponent took on c3, and you did not take back.')).toBe('8.b4: your opponent took on c3, and you did not take back.');
   expect(aboutMove('8.b4', 'Stockfish likes this move as much as any.')).toBe('8.b4: Stockfish likes this move as much as any.');
   expect(aboutMove('35.Re2', 'The game is already lost here.')).toBe('35.Re2: the game is already lost here.');
+});
+
+test('says that something is no longer here, and what can be done instead', () => {
+  const set = board({ kind: 'puzzles', id: 's', title: 'Forks', count: 8, done: 0, session: null, resume: null, waits: null });
+  expect(standsOf(set, NOTHING)).toBeNull();
+  expect(words([standsOf(set, { ...NOTHING, gone: true })!])).toEqual(['I no longer have these puzzles. Choose others, or tell me what you want to practise.']);
 });
 
 describe('a game', () => {

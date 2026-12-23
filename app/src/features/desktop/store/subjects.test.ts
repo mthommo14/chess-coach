@@ -9,7 +9,7 @@ import { step } from './line';
 import { freeBoard, START_FEN, type Board } from './model';
 import { canMove, move } from './moves';
 import { engineMove, gameFrom, playFen, positionBoard } from './play';
-import { conceals, contextOf, controllerOf, isLoading, stripOf, wayBack } from './status';
+import { conceals, contextOf, controllerOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
   actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
@@ -41,6 +41,8 @@ test('a board says that it is loading until there is something on it', () => {
   for (const board of [gameBoard('g', REVIEW), setBoard('p', 's1'), lessonBoard('l', { id: 'l1' })]) {
     expect(isLoading(board)).toBe(true);
     expect(stripOf(board).left).toMatch(/^Getting the /);
+    expect(stripOf(board, { gone: isGone(board, true) })).toMatchObject({ left: expect.stringMatching(/ no longer here$/), right: null });
+    expect(isGone(board, false)).toBe(false);
   }
   for (const board of [reviewed(), opened(), learning()]) expect(isLoading(board)).toBe(false);
 });

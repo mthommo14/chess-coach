@@ -23,6 +23,8 @@ export interface Known {
   readonly lesson: Lesson | null;
   readonly ai: AiGame | null;
   readonly note: Note | null;
+  /** The server no longer has what the board is about. */
+  readonly gone: boolean;
   /** What the last wrong try at the puzzle on the board runs into. */
   readonly miss: WrongMoveAnswer | null;
   /** Which of Stockfish's steps is near the player's own level. */
@@ -211,10 +213,22 @@ const waitsAt = (board: Board, { walk }: WalkSubject): string | null => {
 
 const judgedWords = ({ san, comment, played }: TriedMove, ply: number): string => `${aboutMove(plyName(ply, san), comment)}${played ? ' That is what was played in the game.' : ''}`;
 
+/** There is nothing to put on the board any more, and more of the same is one press away. */
+const GONE = {
+  game: 'I no longer have this game. Choose another one, or paste this one again.',
+  puzzles: 'I no longer have these puzzles. Choose others, or tell me what you want to practise.',
+  lesson: 'I no longer have this lesson. Choose another one, or tell me what you want to learn.',
+  walk: 'I no longer have this lesson. Choose another one, or tell me what you want to learn.',
+  ai: 'I no longer have this game. Choose another one, or start a new one.',
+  play: null,
+  note: null,
+} as const;
+
 /** How it stands now, after everything else that was said. It goes when it is no longer so. */
 export function standsOf(board: Board, known: Known): Told | null {
   const { subject, trial } = board;
   const row = (words: string | null): Told | null => (words ? { id: 'stands', spot: null, parts: [words] } : null);
+  if (known.gone) return row(GONE[subject.kind]);
   switch (subject.kind) {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.retryOf) : null);

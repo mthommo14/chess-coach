@@ -22,6 +22,8 @@ interface Entry {
 }
 
 const EMPTY: Resource<never> = { data: null, error: null, missing: false, loading: true };
+/** Nothing was asked for, so nothing is on its way. */
+const NOTHING: Resource<never> = { ...EMPTY, loading: false };
 const entries = new Map<string, Entry>();
 
 function publish(entry: Entry, value: Resource<unknown>) {
@@ -105,8 +107,8 @@ export function useResource<T>(key: string | null, load: () => Promise<T>): Reso
         entry.listeners.delete(listener);
       };
     },
-    () => (key === null ? EMPTY : (entries.get(key)?.value ?? EMPTY)),
-    () => EMPTY,
+    () => (key === null ? NOTHING : (entries.get(key)?.value ?? EMPTY)),
+    () => (key === null ? NOTHING : EMPTY),
   );
   useEffect(() => {
     if (key === null) return;

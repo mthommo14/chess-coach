@@ -8,7 +8,7 @@ import { isMyAiGame } from '../store/subjects';
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
   | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'through'
-  | 'close' | 'white' | 'black';
+  | 'close' | 'white' | 'black' | 'others';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
 export interface Control {
@@ -42,6 +42,8 @@ export interface Facts {
   readonly graded: boolean;
   /** The moves of a game are being played one after another. */
   readonly playing: boolean;
+  /** The server no longer has what the board is about. */
+  readonly gone: boolean;
 }
 
 const HINT: Control = { act: 'hint', look: 'quiet', label: 'Hint', icon: 'lightbulb' };
@@ -65,6 +67,9 @@ const steps = ({ can }: Facts, main: Control | null): Control[] => [
 /** A game that is over is played through, from its start again when it stands at its end. */
 const runs = ({ line }: Board, { playing }: Facts): Control => (playing ? STOP : off(PLAY, line.moves.length === 0));
 
+/** Where there is more of what a board was about. */
+const OTHERS = { game: 'Other games', puzzles: 'Other puzzles', lesson: 'Other lessons', walk: 'Other lessons', ai: 'Other AI games', play: '', note: '' } as const;
+
 const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 'Enter' };
 
 export function controlsOf(board: Board, facts: Facts): ControlRow {
@@ -77,6 +82,9 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
     if (!show || show.steps.length === 0) return { left: steps(facts, null), right };
     return { left: steps(facts, show.playing ? PAUSE : off(GO_ON, show.at === show.steps.length)), right };
   }
+
+  // The moves that are on the board can still be gone through, and the way on is to another one.
+  if (facts.gone) return { left: line.moves.length > 0 ? steps(facts, null) : [], right: [{ act: 'others', look: 'ink', label: OTHERS[subject.kind] }] };
 
   switch (subject.kind) {
     case 'walk': {

@@ -12,7 +12,7 @@ import { homeOf, isLooking, putBoard } from '../store/threads';
 import { phaseOf, untried, walkBoard, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
 import { asChoices, say, sayStep, sayWords } from '../store/words';
 import { newId, workspace } from '../store/workspace';
-import { invalidate, provide } from '../resource';
+import { invalidate, provide, reload } from '../resource';
 import { showToast } from '../toast';
 
 /** Lessons whose next step is being asked for: a second press waits for the first. */
@@ -24,6 +24,12 @@ export const messageOf = (error: unknown) => (error instanceof ApiError ? error.
 export function plays(board: string): boolean {
   const space = workspace.get();
   return !isLooking(space) && space.library === null && workspace.onShow().id === board && !reducedMotion();
+}
+
+/** Says what went wrong. A lesson that the server no longer has is asked for again, so that its board says so. */
+function failed(error: unknown, lesson: string) {
+  showToast(messageOf(error), { tone: 'error' });
+  if (error instanceof ApiError && error.code === 'not_found') reload(`walk:${lesson}`);
 }
 
 const words = (text: string) => sayWords(localId('s'), text, new Date().toISOString());
@@ -72,7 +78,7 @@ export async function goWalk(id: string, go: WalkGo) {
     if (go.to === 'next' && lesson.walk?.status === 'paused' && walk.board.id === lesson.walk.board.id && walk.status === 'going') walk = await api.goWalk(lesson.id, go);
     showWalk(id, walk, go.to === 'again' || go.to === 'start');
   } catch (error) {
-    showToast(messageOf(error), { tone: 'error' });
+    failed(error, lesson.id);
   } finally {
     busy.delete(lesson.id);
   }
@@ -104,7 +110,7 @@ export async function tryInWalk(id: string) {
     tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply) });
   } catch (error) {
     workspace.change(untried, id);
-    showToast(messageOf(error), { tone: 'error' });
+    failed(error, lesson.id);
   }
 }
 
@@ -120,6 +126,6 @@ export async function helpInWalk(id: string, show: boolean) {
     workspace.change((now) => walkHelped(now, reply), id);
     tellWords(home.id, reply.says, { choices: choicesOf(reply) });
   } catch (error) {
-    showToast(messageOf(error), { tone: 'error' });
+    failed(error, lesson.id);
   }
 }

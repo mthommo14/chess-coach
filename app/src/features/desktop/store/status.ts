@@ -61,6 +61,14 @@ export function isLoading({ subject }: Board): boolean {
   }
 }
 
+const GONE = { game: 'This game is no longer here', puzzles: 'These puzzles are no longer here', lesson: 'This lesson is no longer here', walk: 'This lesson is no longer here', ai: 'This game is no longer here' } as const;
+
+/**
+ * What the board is for cannot come any more: the server does not have it. A game with its moves on the board can still be
+ * too new for the server, and a board of its own or of a note needs nothing from it.
+ */
+export const isGone = (board: Board, missing: boolean): boolean => missing && board.subject.kind in GONE && (board.subject.kind !== 'game' || isLoading(board));
+
 const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', time: 'Time is up', resigned: 'You gave up' } as const;
 /** The themes that say that the answer wins. */
 const WINS = /^(crushing|advantage|mate)/;
@@ -137,7 +145,7 @@ function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
 }
 
 /** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
-export function stripOf(board: Board, { review = null, ai = null }: { readonly review?: GameReview | null; readonly ai?: AiGame | null } = {}): Strip {
+export function stripOf(board: Board, { review = null, ai = null, gone = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean } = {}): Strip {
   const who = controllerOf(board);
   const { subject, trial, line } = board;
   const fen = shownFen(board);
@@ -148,6 +156,7 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
     if (isLeading(trial)) return strip('The coach is showing you', null);
     return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
   }
+  if (gone) return { who: 'you', side: null, left: GONE[subject.kind as keyof typeof GONE], right: null };
   if (isLoading(board)) return strip(LOADING[subject.kind], null);
   if (board.caption) return strip(board.caption.left, board.caption.right === null ? 'engine' : fact(board.caption.right));
   switch (subject.kind) {

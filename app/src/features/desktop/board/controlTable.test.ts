@@ -1,7 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, type Control, type Facts } from './controlTable';
 
-const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false };
+const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false };
 const MOVES = [
   { uci: 'e2e4', san: 'e4', by: 'me', fen: '', note: null },
   { uci: 'e7e5', san: 'e5', by: 'engine', fen: '', note: null },
@@ -51,6 +51,16 @@ describe('a game', () => {
     expect(row(game, { can: { back: false, on: true } })).toBe('To the start (off), Back one move (off), Play, On one move, To the end | ');
     expect(row(game, { can: { back: true, on: false } })).toBe('To the start, Back one move, Play, On one move (off), To the end (off) | ');
   });
+});
+
+describe('what the server no longer has', () => {
+  test('leads on to more of the same', () => {
+    expect(row(board({ kind: 'puzzles', session: null }), { gone: true })).toBe(' | Other puzzles (ink)');
+    expect(row(board({ kind: 'game', ready: false }), { gone: true })).toBe(' | Other games (ink)');
+    expect(row(board({ kind: 'walk' }), { gone: true, phase: 'asking' })).toBe(' | Other lessons (ink)');
+  });
+  test('and the moves that are here can still be gone through', () => expect(row(board({ kind: 'lesson', drill: null }, { line: at(1) }), { gone: true })).toBe(`${steps('')} | Other lessons (ink)`));
+  test('but first out of what is laid over it', () => expect(row(board({ kind: 'walk' }, { show: { steps: [] } as unknown as Show }), { gone: true, back: 'Back to the lesson' })).toBe(`${steps('')} | Back to the lesson (ink)`));
 });
 
 describe('a puzzle', () => {

@@ -6,7 +6,7 @@ import type { AiGame, GameReview } from '@/api/types';
 import { evaluationFor, useAppearance } from '../appearance';
 import { act, factsOf } from '../drive/acts';
 import { draw, flip, goPart, goTo, pause, playOnBoard, stepTo } from '../drive/actions';
-import { useAiGame, usePlayer, useReview } from '../drive/data';
+import { useAiGame, useGone, usePlayer, useReview } from '../drive/data';
 import type { Evaluation } from '../drive/evaluation';
 import { useEvaluation } from '../drive/useEvaluation';
 import { analysisOf, useEngine } from '../engine/engine';
@@ -39,22 +39,24 @@ export function Controls() {
   const board = useBoard();
   const { data: ai } = useAiGame(board);
   const review = useReview(board).data;
+  const gone = useGone(board);
   // A board that only shows what a page says has nothing to go through.
   if (board.caption && board.retry === null && !board.trial && !board.show) return null;
-  return <Drive row={controlsOf(board, factsOf(board, review))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
+  return <Drive row={controlsOf(board, factsOf(board, review, gone))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
 }
 
 export function Stage({ size }: { readonly size: number }) {
   const board = useBoard();
   const review = useReview(board).data;
   const ai = useAiGame(board).data;
+  const gone = useGone(board);
   const evaluation = useEvaluation();
   const level = usePlayer().data?.level.name ?? null;
   const shown = evaluationFor(useAppearance(), level);
   const hidden = conceals(board);
   useEffect(listenForTouch, []);
 
-  const strip = stripOf(board, { review, ai });
+  const strip = stripOf(board, { review, ai, gone });
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
@@ -69,7 +71,7 @@ export function Stage({ size }: { readonly size: number }) {
       />
       <div className="play">
         <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
-        <Position board={board} review={review} ai={ai} evaluation={evaluation} size={size} onRefuse={refuse} />
+        <Position board={board} review={review} ai={ai} evaluation={evaluation} gone={gone} size={size} onRefuse={refuse} />
       </div>
       <Moves board={board} review={review} ai={ai} />
     </>
@@ -77,11 +79,13 @@ export function Stage({ size }: { readonly size: number }) {
 }
 
 /** The board itself, with what is drawn on it. */
-function Position({ board, review, ai, evaluation, size, onRefuse }: {
+function Position({ board, review, ai, evaluation, gone, size, onRefuse }: {
   readonly board: Board;
   readonly review: GameReview | null;
   readonly ai: AiGame | null;
   readonly evaluation: Evaluation;
+  /** What it is about is no longer there, so a move would be an answer to nobody. */
+  readonly gone: boolean;
   readonly size: number;
   readonly onRefuse: (says: string) => void;
 }) {
@@ -102,10 +106,10 @@ function Position({ board, review, ai, evaluation, size, onRefuse }: {
       orientation={board.orientation}
       size={size}
       lastMove={shownMove(board)}
-      interactive={ahead === null && canMove(board)}
+      interactive={!gone && ahead === null && canMove(board)}
       onMove={playOnBoard}
       ahead={ahead}
-      frame={who === 'you' ? null : who}
+      frame={gone || who === 'you' ? null : who}
       grade={over.grade}
       arrows={over.arrows}
       squares={over.squares}

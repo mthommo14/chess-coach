@@ -6,6 +6,7 @@ import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { useResource } from '../resource';
 import type { Board, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
+import { isGone } from '../store/status';
 import { missOf, wantsMore } from '../store/subjects';
 import { activeThread } from '../store/threads';
 import { waitingOf } from '../store/waiting';
@@ -27,6 +28,12 @@ export const useWalk = (board: Board) => useOne('walk', idOf(board, 'walk'), api
 export const useAiGame = (board: Board) => useOne('ai-game', idOf(board, 'ai'), api.aiGame);
 export const useNote = (id: string | null) => useOne('note', id, api.note);
 export const useLessonOf = (id: string | null) => useOne('lesson', id, api.lesson);
+
+/** Whether the server no longer has what the board is about. */
+export function useGone(board: Board): boolean {
+  const asked = [useReview(board), useLesson(board), useSet(board), useWalk(board), useAiGame(board)];
+  return isGone(board, asked.some(({ missing }) => missing));
+}
 
 export const missKey = ({ fen, uci }: Pick<WrongMove, 'fen' | 'uci'>) => `miss:${fen} ${uci}`;
 /** What is wrong with the last try at the puzzle on the board. */
