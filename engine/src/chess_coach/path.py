@@ -210,7 +210,12 @@ def _boards(one: dict, record: Record) -> Task:
     if runs and not known:
         says = f"{runs[-1]['asked'] - runs[-1]['slips']} of {asked} boards right at the first try. It takes {need}."
     else:
-        says = "The lesson is done. Do its boards without help on another day." if taught and not known else None
+        finished = set(one["teach"]) <= {x["note"] for x in record.lessons}
+        says = (
+            "The lesson is done. Do its boards without help on another day."
+            if taught and finished and not known
+            else None
+        )
     return Task("walk", f"{_count(asked, 'board')} without help", {"step": one["id"], "how": "you_play"},
                 begun=bool(runs), known=known, shaky=known and not fair[-1],
                 rests=record.today in {*taught, *(x["on"] for x in runs)}, says=says,

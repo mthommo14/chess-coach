@@ -248,6 +248,12 @@ def test_boards_count_on_another_day_than_the_lesson(life):
     assert alex.later().lesson(step="rook", how="you_play").step("rook")["state"] == "known"
 
 
+def test_a_lesson_is_not_called_done_before_both_of_its_step_are(life):
+    alex = life("new").lesson(note="first-steps/3-bishop")
+    assert alex.step("bishop-queen")["progress"] is None
+    assert alex.lesson(note="first-steps/4-queen").step("bishop-queen")["progress"].startswith("The lesson is done.")
+
+
 def test_every_lesson_that_was_finished_is_named_and_the_boards_of_a_step_are_none(life):
     alex = life("new")
     assert alex.path()["taught"] == []
