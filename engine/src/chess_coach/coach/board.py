@@ -644,7 +644,8 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     if better := _who_is_better(parsed.screen, voice):
         lines.append(f"Stockfish on that position: {better}.")
     if danger := _in_danger(parsed, voice):
-        lines.append(f"In danger now: {danger}. Asked about this position, say this too: they may not have seen it.")
+        lines.append(f"In danger now: {danger}. Only when the question is about this position, warn the player, who "
+                     "may have overlooked it.")  # fmt: skip
     lines += drawn.describe(parsed, voice, session_id)
     if parsed.answer is not None and parsed.answer_event is not None:
         event = parsed.answer_event
