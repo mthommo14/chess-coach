@@ -58,13 +58,12 @@ def test_tool_calls_and_puzzle_set():
     ]
     events = feed_all(msgs)
     assert events == [
-        ("text_delta", {"text": "One moment. Let me look."}),
         ("tool_start", {"id": "t1", "name": "search_my_puzzles", "label": "Searching your games"}),
         ("tool_end", {"id": "t1", "ok": True, "summary": "Found 23 of your puzzles"}),
         ("tool_start", {"id": "t2", "name": "create_puzzle_set", "label": "Creating a puzzle set"}),
         ("tool_end", {"id": "t2", "ok": True, "summary": 'Created "Forks" with 2 puzzles'}),
         ("puzzle_set", {"set": SET}),
-        ("text_delta", {"text": "\n\nHere you go."}),  # a new paragraph after the tool calls
+        ("text_delta", {"text": "Here you go."}),
     ]
 
 
@@ -83,6 +82,8 @@ def test_what_the_coach_says_to_itself_before_a_tool_is_not_for_the_player():
     assert said(*text_block_events("Which side do you play?"), *asked) == "Which side do you play?"
     noted = text_block_events("A term: search ", "knowledge first.")  # beside a lesson, asked what a fork is
     assert said(*noted, *looked, *text_block_events("A fork hits two.")) == "A fork hits two."
+    noted = text_block_events("Need black record by opening. ", "Query data.")  # two of them, on his own games
+    assert said(*noted, *looked, *text_block_events("1...Nc6 scores best.")) == "1...Nc6 scores best."
     whole = "You were better there. The knight had to move."
     assert said(*text_block_events(whole), *looked, *text_block_events("So move it.")) == f"{whole}\n\nSo move it."
 
@@ -99,12 +100,12 @@ def test_a_move_the_coach_copied_wrongly_is_put_right_on_its_way_to_the_player(c
     line = "38.Rxa5 fxg3+ 39.Kxg3 e5 40.Bxf5 g6 41.Bc2"
     FakeClient.script = [
         *tool_call("t1", "analyse_position", {"fen": fen, "lines": [{"line": line}], "summary": "Looked"}),
-        *text_block_events("White wins. The line is 38.Rxa5 fx", "g3+ 39.Kxg3 e5 40.Bxf5 g6 41.B", "h8. So take."),
+        *text_block_events("You are winning. The line is 38.Rxa5 fx", "g3+ 39.Kxg3 e5 40.Bxf5 g6 41.B", "h8. So take."),
         result(),
     ]
     events = parse_stream(chat_client.post("/api/chat", json={"message": "and here?"}).text)
     said = [data["text"] for name, data in events if name == "text_delta"]
-    assert "".join(said).strip() == f"White wins. The line is {line}. So take." and len(said) == 3
+    assert "".join(said).strip() == f"You are winning. The line is {line}. So take." and len(said) == 3
 
 
 def test_a_training_set_gets_its_card_too():
@@ -311,7 +312,7 @@ def test_query_data_tool(built):
 
 def test_chat_stream_end_to_end(chat_client):
     FakeClient.script = [
-        *text_block_events("Sure. Here they are."),
+        *text_block_events("Sure. Here are 10 for you."),
         *tool_call("t1", "create_puzzle_set", {"set": SET, "summary": "Created"}),
         result(),
     ]

@@ -58,7 +58,7 @@ class Terms:
 MODELS = {
     # Right more often than the one below: 74 of 100 held-out answers without a false statement, against 60. With the
     # answers from the notes and the second reading it is 88 (`evals/README.md`). Relace writes twice as fast as
-    # Fireworks for nearly the same money, and one morning Fireworks was too slow for 48 second readings in 178 questions.
+    # Fireworks for nearly the same money, and one morning Fireworks was too slow for 48 second readings of 178 answers.
     DEFAULT_MODEL: Terms("relace/prime,fireworks/spot/flex,cloudflare", 0.08, 0.35),
     "qwen/qwen4-35b-a3b": Terms("primeintellect/flex,primeintellect/fp8"),
 }

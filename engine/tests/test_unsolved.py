@@ -65,7 +65,7 @@ def test_who_has_found_the_move_is_told_to_play_it():
 
 def test_an_answer_about_a_wrong_move_goes_out_sentence_by_sentence():
     tr = Translator()
-    tr.guard, tr.waiting = unsolved.Guard(MATE, "Why not h3?"), ""
+    tr.guard = unsolved.Guard(MATE, "Why not h3?")
     first = tr._streamed("h3 is too slow. Their rook ")
     assert [d["text"] for _, d in first] == ["h3 is too slow. "]
     rest = tr._streamed("on e8 comes in first.") + tr.whole()

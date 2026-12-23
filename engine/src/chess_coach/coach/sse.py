@@ -36,8 +36,10 @@ def _tool_payload(content: Any) -> dict:
 
 NAMES = {"set": "puzzle_set"}  # the events that are not called what the field of the tool's result is
 WRAPPED = ("set", "lesson", "level")  # these come as {"set": ...}, the others as they are
-TO_ITSELF = 80  # characters: one sentence so short, and then a tool, is the coach talking to itself ("Now to move 12.")
-MORE = re.compile(r"[.!?][\"')*]*\s+\S|\n")  # a second sentence has begun; after a colon it is still the first
+TO_ITSELF = 80  # characters: words so short, and then a tool, are the coach talking to itself ("Now to move 12.")
+# Unless there is a second sentence and they speak to the player. After a colon it is still the first.
+MORE = re.compile(r"[.!?][\"')*]*\s+\S|\n")
+TO_THE_PLAYER = re.compile(r"\byou", re.I)
 
 
 class Translator:
@@ -72,7 +74,8 @@ class Translator:
         """Words as the model writes them. The first few wait until more follow, a third of a second at the most."""
         if self.waiting is not None:
             self.waiting += text
-            if len(self.waiting) <= TO_ITSELF and not MORE.search(self.waiting):
+            spoken = MORE.search(self.waiting) and TO_THE_PLAYER.search(self.waiting)
+            if len(self.waiting) <= TO_ITSELF and not spoken:
                 return []
             text, self.waiting = self.waiting, None
         text = self.lines.feed(text) if self.lines else text
