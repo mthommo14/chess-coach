@@ -183,7 +183,7 @@ def test_a_judge_that_says_yes_to_everything_gets_no_credit():
     assert "| true | 75% | 0.00 | 1 | 0 | 0 |" in lenient and "| true | 100% | 1.00 | 1 | 1 | 0 |" in right
 
 
-def test_a_finished_run_can_be_marked_again_with_todays_checks(tmp_path, monkeypatch):
+def test_a_finished_run_can_be_marked_again_with_todays_checks(data_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(money, "OUT", tmp_path)
     asked = bank_cases.rows("quick")[0]
     kept = {

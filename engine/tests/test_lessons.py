@@ -282,7 +282,7 @@ def test_apply_text_shares_a_note_between_lines_and_refuses_bad_ones(book, data_
             lessons.apply_text(found, "Vienna Gambit", "White attacks early.", [note | bad], {})
 
 
-def test_a_book_move_met_by_another_order_of_moves_is_not_called_book(book):
+def test_a_book_move_met_by_another_order_of_moves_is_not_called_book(book, data_dir):
     """The Caro-Kann's draft was refused by its own check: two lines met, and only one of them is named."""
     evaluator = lessons.Evaluator(FakeEngine())
     d = lessons.Drafter(book, None, evaluator, book.by_name("Vienna Game: Vienna Gambit"), "white")

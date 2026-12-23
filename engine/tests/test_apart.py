@@ -14,10 +14,11 @@ from chess_coach import config, library, openings, pasted, play, players, review
 from chess_coach.coach import plan, walks
 from tests import world
 
-# The same for everyone, and nothing in them is about a player.
+# The same for everyone. Who plays on this computer, and who was removed, is nobody's own either.
 SHARED = {
     "/api/health", "/api/steps", "/api/ai-players", "/api/ai-games", "/api/ai-games/{game_id}",
     "/api/encyclopedia", "/api/encyclopedia/search", "/api/encyclopedia/{topic}/{name}",
+    "/api/players/removed",
 }  # fmt: skip
 OWN = {
     "/api/profile": {}, "/api/puzzle-sets": {}, "/api/puzzle-sets/{set_id}": {"set_id": "set"}, "/api/lessons": {},

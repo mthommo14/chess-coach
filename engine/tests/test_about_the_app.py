@@ -51,7 +51,7 @@ def test_where_something_is_can_be_looked_up(question):
     assert notesearch.search(question, limit=1)[0].id == "computers/find-your-way"
 
 
-def test_the_coach_is_sent_to_that_page_and_to_the_button():
+def test_the_coach_is_sent_to_that_page_and_to_the_button(data_dir):
     assert "this app, its keys, their account | `search_knowledge`" in prompts.app_prompt()
     assert "`offer_choices` with `open`" in prompts.app_prompt()
     assert "`open`" not in prompts.rules_for_text_chat()

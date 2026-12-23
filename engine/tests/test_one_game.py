@@ -237,7 +237,7 @@ def test_nobody_waits_for_another_job_to_read_a_review(client, no_later_steps, m
     assert client.get(f"/api/jobs/{job_id}").json()["step"] == "Adding it to the other games"  # what the app goes by
 
 
-def test_a_game_that_somebody_waits_for_gets_its_share_of_a_busy_machine(monkeypatch):
+def test_a_game_that_somebody_waits_for_gets_its_share_of_a_busy_machine(data_dir, monkeypatch):
     started = []
     monkeypatch.setattr(jobs, "sys", SimpleNamespace(platform="win32", executable="python"))
     for name, flag in (("CREATE_NEW_PROCESS_GROUP", 1), ("BELOW_NORMAL_PRIORITY_CLASS", 2)):
