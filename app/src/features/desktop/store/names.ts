@@ -48,11 +48,14 @@ function nameOf(board: Board): string | null {
   }
 }
 
+/** Two AIs are playing on it at this moment. */
+const isLive = ({ subject }: Board): boolean => subject.kind === 'ai' && subject.status === 'playing' && subject.mine === null;
+
 /** The name on each board's tab, in order. The second with a name is numbered, and so on. */
 export function boardNames(boards: readonly Board[]): readonly string[] {
   const seen = new Map<string, number>();
   return boards.map((board) => {
-    const name = board.name ?? nameOf(board) ?? 'Board';
+    const name = board.name ?? (isLive(board) ? 'Live' : nameOf(board)) ?? 'Board';
     const count = (seen.get(name) ?? 0) + 1;
     seen.set(name, count);
     return count === 1 ? name : `${name} ${count}`;

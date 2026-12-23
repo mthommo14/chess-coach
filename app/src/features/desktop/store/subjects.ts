@@ -205,12 +205,15 @@ export function endDrill(board: Board, lesson: Lesson): Board {
 // ---------- a game between AIs ----------
 
 export const aiBoard = (id: string, game: { readonly id: string; readonly title: string }): Board =>
-  newBoard(id, { kind: 'ai', id: game.id, title: game.title, status: null });
+  newBoard(id, { kind: 'ai', id: game.id, title: game.title, status: null, mine: null });
 
 /** Which side the player has in it, or null when they only watch. */
 export const aiSide = (game: Pick<AiGame, 'white' | 'black'>): Board['side'] | null => (game.white.id === 'you' ? 'white' : game.black.id === 'you' ? 'black' : null);
 
-export const aiTitle = (game: Pick<AiGame, 'white' | 'black'>): string => `${game.white.name} against ${game.black.name}`;
+export const aiTitle = ({ white, black }: Pick<AiGame, 'white' | 'black'>): string => `${white.name} against ${black.id === 'you' ? 'you' : black.name}`;
+
+/** The player has a side in it and it is not over, so nobody tells them how they stand. */
+export const isMyAiGame = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'ai' && subject.mine !== null && subject.status !== 'reviewing' && subject.status !== 'done';
 
 /**
  * The game as the server has it now. Who is at the newest move goes on following it, and who looks back stays there. A
@@ -220,8 +223,8 @@ export function aiLoaded(board: Board, game: AiGame, anyway = false): Board {
   const { subject, line } = board;
   if (subject.kind !== 'ai' || subject.id !== game.id || (game.moves.length < line.moves.length && !anyway)) return board;
   const mine = aiSide(game);
-  const next: AiSubject = { kind: 'ai', id: game.id, title: aiTitle(game), status: game.status };
-  const same = subject.status === next.status && subject.title === next.title && line.moves.length === game.moves.length;
+  const next: AiSubject = { kind: 'ai', id: game.id, title: aiTitle(game), status: game.status, mine };
+  const same = subject.status === next.status && subject.title === next.title && subject.mine === mine && line.moves.length === game.moves.length;
   if (same && subject.status !== null) return board;
   const made = lineFrom(game.start_fen, game.moves, (index) => (mine !== null && (turnOf(game.start_fen) === mine) === (index % 2 === 0) ? 'me' : 'engine'));
   const last = made.moves.length;

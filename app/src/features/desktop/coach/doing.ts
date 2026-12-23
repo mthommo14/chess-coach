@@ -4,7 +4,7 @@ import type { BoardEvent, BrilliantLine, BrilliantWhy, Color } from '@/api/types
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
-import { choose, goTo, playStockfish, retry, showBoard, showMiss, showTried, showTry, teach, visit } from '../drive/actions';
+import { choose, endAiGame, goOn, goTo, playStockfish, retry, showBoard, showMiss, showTried, showTry, teach, visit } from '../drive/actions';
 import { messageOf, tell } from '../drive/walks';
 import { invalidate } from '../resource';
 import { boardForCoach } from '../store/forCoach';
@@ -83,6 +83,8 @@ function happens({ subject, trial }: Board) {
   else showMiss();
 }
 
+const tellGame = (what: 'resume' | 'stop') => (what === 'stop' ? endAiGame() : goOn());
+
 function act(one: Act, words: string) {
   const thread = workspace.active();
   const board = workspace.onShow();
@@ -95,6 +97,7 @@ function act(one: Act, words: string) {
     case 'happens': return happens(board);
     case 'brilliant': return void whyBrilliant(thread, board, words, one.move);
     case 'board': return showBoard(one.id);
+    case 'tell': return tellGame(one.what);
     case 'teach': return teach({ note: one.note }, one.title);
   }
 }

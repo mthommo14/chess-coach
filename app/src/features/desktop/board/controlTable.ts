@@ -1,11 +1,13 @@
 // What stands under the board: the table of SPEC section 10 as one function from a board to its buttons. Pure.
 import type { IconName } from '../Icon';
+import { fenAt, isOver } from '../store/line';
 import type { Board } from '../store/model';
+import { isMyAiGame } from '../store/subjects';
 
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
   | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'through'
-  | 'white' | 'black';
+  | 'close' | 'white' | 'black';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
 export interface Control {
@@ -133,14 +135,17 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
 
     case 'ai': {
       const { status } = subject;
-      const sides: Control = { act: 'sides', look: 'quiet', label: 'Take a side', icon: 'hand' };
+      // Nobody can go on from a position that is over.
+      const sides: Control = off({ act: 'sides', look: 'quiet', label: 'Take a side', icon: 'hand' }, isOver(fenAt(line)));
       const looksBack = line.cursor < line.moves.length;
       // The two are only drawn once it is known how the game stands.
       if (status === null) return { left: steps(facts, off(PLAY, true)), right: [] };
       if (status === 'done' || status === 'reviewing') return { left: steps(facts, runs(board, facts)), right: [sides] };
-      const main: Control = status === 'paused' ? { ...GO_ON, label: 'Go on with the game' } : { ...PAUSE, label: 'Pause the game' };
+      // Nobody thinks while it is the player's own move, so there is nothing to pause.
+      const main: Control = status === 'paused' ? { ...GO_ON, label: 'Go on with the game' } : off({ ...PAUSE, label: 'Pause the game' }, status === 'your_move');
       // Whoever plays in it themselves has a side already.
-      return { left: steps(facts, main), right: looksBack ? [NOW] : status === 'your_move' ? [] : [sides] };
+      const mine = isMyAiGame(board);
+      return { left: steps(facts, main), right: looksBack ? [NOW] : mine ? [{ act: 'close', look: 'bare', label: 'End it', icon: 'flag' }] : [sides] };
     }
 
     case 'note':

@@ -3,7 +3,7 @@
 import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
-import type { BoardEvent, ChatSummary, Color, GameReview, GameSummary, LessonLine, LineMove, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
+import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, LessonLine, LineMove, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
@@ -11,6 +11,7 @@ import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, 
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { reducedMotion } from '../motion';
+import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek } from '../resource';
 import { endTrial, judge, leaveShow, makeShow, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
@@ -267,7 +268,7 @@ export const goBack = () => change((board) => (board.show || board.retry !== nul
 export function pause() {
   const { subject } = workspace.onShow();
   change((board) => hold(pauseShow(board)));
-  if (subject.kind === 'ai' && subject.status === 'playing') tellAiGame(subject.id, 'pause');
+  if (subject.kind === 'ai' && subject.status === 'playing') void tellAiGame(subject.id, 'pause');
 }
 
 /** On with it, from where it was stopped. A game that is over is played through, one move after another. */
@@ -276,7 +277,7 @@ export function goOn() {
   if (show) return change(playShow);
   if (trial) return goBack();
   if (subject.kind === 'walk') return nextInWalk(id);
-  if (subject.kind === 'ai' && subject.status === 'paused') return tellAiGame(subject.id, 'resume');
+  if (subject.kind === 'ai' && subject.status === 'paused') return void tellAiGame(subject.id, 'resume');
   if (subject.kind === 'game' || subject.kind === 'ai') change(run);
 }
 
@@ -384,8 +385,41 @@ export const goThroughIt = toStart;
 
 // ---------- AI games ----------
 
-function tellAiGame(id: string, what: 'pause' | 'resume' | 'stop') {
-  api.tellAiGame(id, what).then((game) => putAiGame(game), failed);
+/** False when it could not be done, and then the player has been told why. */
+export async function tellAiGame(id: string, what: 'pause' | 'resume' | 'stop'): Promise<boolean> {
+  try {
+    putAiGame(await api.tellAiGame(id, what));
+    return true;
+  } catch (error) {
+    failed(error);
+    return false;
+  }
+}
+
+/** The game on the board ends where it stands, and Stockfish looks at what was played. */
+export function endAiGame() {
+  const { subject } = workspace.onShow();
+  if (subject.kind === 'ai') void tellAiGame(subject.id, 'stop');
+}
+
+/** False when it did not begin, and then the player has been told why. */
+export async function startAiGame(request: AiGameRequest): Promise<boolean> {
+  try {
+    const game = await api.startAiGame(request);
+    invalidate('ai-games');
+    openAiGame(game.id, aiTitle(game));
+    return true;
+  } catch (error) {
+    failed(error);
+    return false;
+  }
+}
+
+/** "Opus 5.6 against Stockfish 8", typed on the page of AI games, puts the two there, ready to start: the coach cannot start a game. */
+function pairUp(words: string): boolean {
+  const sides = sidesIn(words, peek<AiPlayers>('ai-players')?.players ?? []);
+  if (sides) update((space) => ({ ...threads.openLibrary(space, 'ai', `${sides.white} ${sides.black}`), draft: '' }));
+  return sides !== null;
 }
 
 /** Sends the move that is on the board already. */
@@ -404,15 +438,15 @@ function playInAiGame(id: string, uci: string) {
   );
 }
 
-/** A new game from the move on the board, with the player on one side. The first stays as it is. */
+/** A new game from the move on the board, with the player on one side. The first stays as it is, and waits if it was going on. */
 export async function takeSide(color: Color) {
   const { subject, line } = workspace.onShow();
   if (subject.kind !== 'ai') return;
   try {
     const game = await api.aiGame(subject.id);
-    const started = await api.startAiGame({ white: color === 'white' ? 'you' : game.white.id, black: color === 'black' ? 'you' : game.black.id, from: { id: game.id, ply: line.cursor } });
-    invalidate('ai-games');
-    openAiGame(started.id, aiTitle(started));
+    // Only one game goes on at a time.
+    if (game.status === 'playing' && !(await tellAiGame(game.id, 'pause'))) return;
+    await startAiGame({ white: color === 'white' ? 'you' : game.white.id, black: color === 'black' ? 'you' : game.black.id, effort: game.effort, from: { id: game.id, ply: line.cursor } });
   } catch (error) {
     failed(error);
   }
@@ -424,6 +458,7 @@ export async function takeSide(color: Color) {
 export function ask(words: string): boolean {
   if (!words.trim()) return false;
   const space = workspace.get();
+  if (space.library === 'ai' && pairUp(words)) return true;
   if (threads.isLooking(space)) settle();
   else if (space.library !== null) update((before) => ({ ...threads.newThread(before, { thread: newThreadId(), board: newId() }, now()), draft: '' }));
   return askIn(workspace.get().active, words);

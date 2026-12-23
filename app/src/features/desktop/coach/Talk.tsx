@@ -138,7 +138,14 @@ function useFollow(mine: string | null) {
     const count = list.current!.childElementCount;
     const { current: before } = last;
     last.current = { now, count };
-    if (now && now !== before?.now && (before === null || count === before.count)) now.scrollIntoView({ block: 'nearest' });
+    // All that is said about a board comes at once when it has loaded. The board can be anywhere in it, and that is where to read.
+    const arrived = before === null || (before.now === null && count > before.count + 1);
+    if (!now || now === before?.now || (!arrived && count !== before.count)) return;
+    now.scrollIntoView({ block: 'nearest' });
+    if (!arrived) return;
+    const box = scroller.current!;
+    along.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
+    went.current = box.scrollTop;
   });
   const toEnd = () => scroller.current!.scrollTo({ top: scroller.current!.scrollHeight, behavior: reducedMotion() ? 'instant' : 'smooth' });
   return { scroller, list, away, toEnd };

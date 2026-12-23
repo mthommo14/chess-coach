@@ -151,7 +151,8 @@ function AiGraph({ board, ai }: { readonly board: Board; readonly ai: AiGame }) 
   const engine = useEngine();
   const { lines } = useAppearance();
   const { moves, cursor } = board.line;
-  const found = moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? null);
+  // Who plays in it is not told how they stand.
+  const found = conceals(board) ? [] : moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? null);
   return <Graph course={courseOfAiGame(ai, found)} ply={cursor} onSeek={goTo} />;
 }
 

@@ -8,10 +8,11 @@ import { formatLine } from '@/features/puzzle/moveText';
 import { firstSentences, plural, plyName } from '../format';
 import { startHere } from '../lessonModel';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
-import { fenAt, moveName, nameAt } from '../store/line';
+import { fenAt, moveName } from '../store/line';
 import { turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, playEnding, playFen, resultOf } from '../store/play';
 import { missOf } from '../store/subjects';
+import { endOf, noteOn } from './aiTalk';
 import type { Told } from './messages';
 
 /** What the server knows about the board, as far as it is here. */
@@ -103,7 +104,7 @@ function aboutAiGame(board: Board, game: AiGame | null): readonly Told[] {
       spot: { kind: 'ply', ply: index + 1, fen: after.fen, flip: false },
       speaker: { color, name: game[color].name, seconds: move.seconds },
       parts: [`${moveName(before, move.san)} ${move.said}`.trim()],
-      note: move.refused.length > 0 ? `Tried ${move.refused.join(' and ')} first, which is not allowed.` : null,
+      note: noteOn(move, before),
     }];
   });
 }
@@ -186,7 +187,7 @@ export function standsOf(board: Board, known: Known): Told | null {
     case 'walk': return row(waitsAt(board, subject));
     case 'game': return row(trial?.judged && trial.retryOf !== null ? judgedWords(trial.judged, trial.retryOf) : null);
     case 'puzzles': return row(missWords(board, known.miss) ?? scoreOf(subject));
-    case 'ai': return row(endOfAiGame(board, known.ai));
+    case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': return row(endOfPlay(board));
     case 'lesson': case 'note': return null;
   }
@@ -216,14 +217,4 @@ function scoreOf({ session }: PuzzlesSubject): string | null {
   if (right === all) return all === 1 ? 'The first time.' : `All ${all} the first time.`;
   const missed = all - right;
   return `${right} of ${all} the first time. ${missed === 1 ? 'The one that got away comes' : `The ${missed} that got away come`} back another day.`;
-}
-
-function endOfAiGame(board: Board, game: AiGame | null): string | null {
-  if (game?.status !== 'done') return null;
-  const how = game.ended_by ? `: ${game.ended_by}` : '';
-  if (game.result === '1/2-1/2') return `A draw${how}.`;
-  const winner = game.result === '1-0' ? game.white : game.result === '0-1' ? game.black : null;
-  if (!winner) return `The game stopped before anybody won${how}.`;
-  const turned = game.turning_ply === null ? null : nameAt(board.line, game.turning_ply);
-  return `${winner.name} won${how}.${turned ? ` It turned on ${turned}.` : ''}`;
 }

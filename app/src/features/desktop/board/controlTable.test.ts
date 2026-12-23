@@ -1,4 +1,4 @@
-import { newBoard, PLAY, type Board, type Show, type Subject } from '../store/model';
+import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, type Control, type Facts } from './controlTable';
 
 const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false };
@@ -77,12 +77,21 @@ describe('against Stockfish', () => {
 });
 
 describe('a game between AIs', () => {
-  const ai = (status: string | null, cursor = 2) => board({ kind: 'ai', status }, { line: at(cursor) });
+  const ai = (status: string | null, cursor = 2, mine: string | null = null) => board({ kind: 'ai', status, mine }, { line: { start: START_FEN, moves: MOVES.map((move) => ({ ...move, fen: START_FEN })), cursor } });
   test('at its newest move', () => expect(row(ai('playing'))).toBe(`${steps('Pause the game')} | Take a side`));
   test('looking back does not pause it', () => expect(row(ai('playing', 1))).toBe(`${steps('Pause the game')} | Go to now`));
   test('paused', () => expect(row(ai('paused'))).toBe(`${steps('Go on with the game')} | Take a side`));
   test('over: it is played through like any game', () => expect(row(ai('done', 1))).toBe(`${steps('Play')} | Take a side`));
-  test('who plays in it has a side', () => expect(row(ai('your_move'))).toBe(`${steps('Pause the game')} | `));
+  test('who plays in it has a side, and can end it', () => {
+    expect(row(ai('your_move', 2, 'white'))).toBe(`${steps('Pause the game (off)')} | End it`);
+    expect(row(ai('playing', 2, 'white'))).toBe(`${steps('Pause the game')} | End it`);
+    expect(row(ai('done', 1, 'white'))).toBe(`${steps('Play')} | Take a side`);
+  });
+  test('nobody takes a side in a position that is over', () => {
+    const mate = 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3';
+    const line = { ...at(2), moves: [MOVES[0], { ...MOVES[1], fen: mate }] };
+    expect(row(board({ kind: 'ai', status: 'done', mine: null }, { line }))).toBe(`${steps('Play')} | Take a side (off)`);
+  });
 });
 
 test('a line of an opening, and a board of a note', () => {

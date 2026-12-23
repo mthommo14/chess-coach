@@ -6,6 +6,7 @@ import { playUci } from '@/features/puzzle/puzzleMachine';
 import { analysisOf, FULL_DEPTH, STEP_DEPTH, type EngineState, type Look } from '../engine/engine';
 import { endingOf, isOver, shownFen, showStep } from '../store/line';
 import { turnOf, type Board } from '../store/model';
+import { isMyAiGame } from '../store/subjects';
 
 const MATED = 10_000;
 /** Enough for a line that is 36 high. */
@@ -83,8 +84,9 @@ export function evaluationOf(board: Board, engine: EngineState, review: GameRevi
 const COURSE = 240;
 
 /** A game between AIs that is still going on gets its graph from the engine here, from the start on, when it has nothing else to do. */
-function coursePositions({ subject, line, trial }: Board): Look[] {
-  if (subject.kind !== 'ai' || subject.status === null || subject.status === 'done' || trial) return [];
+function coursePositions(board: Board): Look[] {
+  const { subject, line, trial } = board;
+  if (subject.kind !== 'ai' || subject.status === null || subject.status === 'done' || trial || isMyAiGame(board)) return [];
   return line.moves.slice(0, COURSE).filter((move) => !isOver(move.fen)).map((move) => ({ fen: move.fen, lines: 1, depth: COURSE_DEPTH }));
 }
 

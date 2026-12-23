@@ -128,6 +128,8 @@ export interface AiSubject {
   readonly id: string;
   readonly title: string;
   readonly status: AiGameStatus | null;
+  /** The side the player has in it. Null when they only watch. */
+  readonly mine: Color | null;
 }
 
 /** A board of a note in the encyclopedia. */

@@ -13,6 +13,7 @@ import type { Board, Choice, Choices, GameSubject, PuzzlesSubject, Thread } from
 import { isAgainst, playEnding } from '../store/play';
 import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
+import { aiOffers, type AiOffer } from './aiTalk';
 import type { Known } from './told';
 
 /** A move, the position it was played in and the move that led there: what the server is asked about a sacrifice. */
@@ -39,6 +40,8 @@ export type Act =
   | { readonly kind: 'brilliant'; readonly move: Sacrifice }
   /** To another board of this thread. */
   | { readonly kind: 'board'; readonly id: string }
+  /** The game between AIs on the board goes on, or ends. */
+  | { readonly kind: 'tell'; readonly what: 'resume' | 'stop' }
   /** The note as a lesson on the board. */
   | { readonly kind: 'teach'; readonly note: string; readonly title: string };
 
@@ -114,9 +117,11 @@ const runsInto = (board: Board, miss: WrongMoveAnswer | null): boolean => {
   return last !== null && miss?.uci === last.uci && miss.line.length > 1;
 };
 
+const ofAiGame = (one: AiOffer): Offer => (one.kind === 'say' ? say(one.label) : does(one.label, one));
+
 const only = (offer: Offer): Offers => ({ prompt: null, options: [offer] });
 
-function onBoard(board: Board, { review, miss, note }: Known, items: readonly TranscriptItem[]): Offers | null {
+function onBoard(board: Board, { review, miss, note, ai }: Known, items: readonly TranscriptItem[]): Offers | null {
   const { subject, line, side } = board;
   if (board.trial) return afterTry(board);
   if (board.retry !== null) return null;
@@ -132,10 +137,13 @@ function onBoard(board: Board, { review, miss, note }: Known, items: readonly Tr
       return note && subject.answer === null ? only(does('Teach me this', { kind: 'teach', note: subject.id, title: note.title })) : null;
     case 'lesson':
       return null;
-    case 'ai':
+    case 'ai': {
+      const offers = aiOffers(board, ai, (words) => wasSaid(items, words));
+      return offers.length > 0 ? { prompt: null, options: offers.map(ofAiGame) } : null;
+    }
     case 'play': {
       if (isAgainst(board) && playEnding(board) !== null) return wasSaid(items, COSTLY) ? null : only(say(COSTLY));
-      if (items.length > 0 || (subject.kind === 'play' && line.moves.length > 0)) return null;
+      if (items.length > 0 || line.moves.length > 0) return null;
       const questions = questionsAbout(fen, side);
       return questions.length === 0 ? null : { prompt: null, options: questions.map((words) => say(words)) };
     }

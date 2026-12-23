@@ -1,5 +1,5 @@
 // The small shared parts of the web app, in plain DOM. styles/parts.css draws them.
-import { useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { Fragment, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 
 import { Icon, type IconName } from './Icon';
 import { Mini } from './Mini';
@@ -215,6 +215,8 @@ export interface MenuItem {
   readonly more?: string;
   /** The key that does the same. */
   readonly hotkey?: string;
+  /** A heading over it, where another group of choices begins. */
+  readonly head?: string;
   readonly run: () => void;
 }
 
@@ -278,23 +280,25 @@ function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: Men
     >
       {bare ? null : <small>{title}</small>}
       {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role={item.on === undefined ? 'menuitem' : 'menuitemradio'}
-          aria-checked={item.on}
-          tabIndex={-1}
-          onClick={() => {
-            listRef.current!.hidePopover();
-            item.run();
-          }}
-        >
-          {item.icon ? <Icon name={item.icon} /> : null}
-          <span className="grow clip">{item.label}</span>
-          {item.more ? <small>{item.more}</small> : null}
-          {item.hotkey ? <kbd>{item.hotkey}</kbd> : null}
-          {item.on ? <Icon name="check" /> : null}
-        </button>
+        <Fragment key={item.id}>
+          {item.head ? <small>{item.head}</small> : null}
+          <button
+            type="button"
+            role={item.on === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={item.on}
+            tabIndex={-1}
+            onClick={() => {
+              listRef.current!.hidePopover();
+              item.run();
+            }}
+          >
+            {item.icon ? <Icon name={item.icon} /> : null}
+            <span className="grow clip">{item.label}</span>
+            {item.more ? <small>{item.more}</small> : null}
+            {item.hotkey ? <kbd>{item.hotkey}</kbd> : null}
+            {item.on ? <Icon name="check" /> : null}
+          </button>
+        </Fragment>
       ))}
     </div>
   );

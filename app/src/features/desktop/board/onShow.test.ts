@@ -27,7 +27,7 @@ describe('when a move can be lined up', () => {
   });
   test('in a game between AIs only for who plays in it', () => {
     const game = (white: string) => ({ id: 'g', white: { id: white }, black: { id: 'opus' } }) as unknown as AiGame;
-    const ai = (status: string) => board({ kind: 'ai', id: 'g', status }, { line: line('e2e4') });
+    const ai = (status: string) => board({ kind: 'ai', id: 'g', status, mine: null }, { line: line('e2e4') });
     expect(aheadOf(ai('playing'), game('you'))).toBe('white');
     expect(aheadOf(ai('playing'), game('fable'))).toBeNull();
     expect(aheadOf(ai('paused'), game('you'))).toBeNull();

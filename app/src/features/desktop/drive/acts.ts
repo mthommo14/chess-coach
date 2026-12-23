@@ -9,6 +9,7 @@ import { isAgainst, playEnding } from '../store/play';
 import { wayBack } from '../store/status';
 import { phaseOf } from '../store/walk';
 import {
+  endAiGame,
   goBack,
   goOn,
   goThroughIt,
@@ -49,6 +50,7 @@ const DOES: Record<Act, () => void> = {
   resign,
   playAgain,
   through: goThroughIt,
+  close: endAiGame,
   white: () => void takeSide('white'),
   black: () => void takeSide('black'),
 };
