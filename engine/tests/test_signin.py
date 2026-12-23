@@ -63,7 +63,7 @@ def test_every_route_is_closed_except_sign_in_and_health(site):
     assert set(open_) == signin.OPEN
     assert {("POST", "/api/chat"), ("GET", "/api/games/{game_id}"), ("POST", "/api/sign-out")} < set(checked)
     contract = (config.ENGINE_ROOT.parent / "docs" / "api.md").read_text(encoding="utf-8")
-    written = set(re.findall(r"^### (GET|POST) (/api\S*)$", contract, re.M))
+    written = set(re.findall(r"^### (GET|POST|PATCH|PUT|DELETE) (/api\S*)$", contract, re.M))
     plain = {(method, re.sub(r"\{\w+\}", "{}", path)) for method, path in checked}
     assert plain == {(method, re.sub(r"\{\w+\}", "{}", path)) for method, path in written}
 
@@ -90,7 +90,9 @@ def test_other_methods_on_an_open_route_are_closed(site):
 
 def test_health_says_little_to_a_stranger(site, supabase):
     supabase.away = True  # and it does not fetch the player's data for one
-    assert site.get("/api/health").json() == {
+    said = site.get("/api/health").json()
+    assert re.fullmatch(r"[0-9a-f]{12}", said.pop("build"))  # which page this server goes with
+    assert said == {
         "ok": True, "version": "0.1.0", "claude": "unknown", "hosted": True, "signed_in": False, "players": [],
         "counts": None,
     }  # fmt: skip
