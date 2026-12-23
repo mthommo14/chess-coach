@@ -452,6 +452,9 @@
   align-items: center;
   min-width: 0;
 }
+.stage:focus {
+  outline: none;
+}
 .stage > * {
   flex: none;
   width: calc(var(--b) + 18px);

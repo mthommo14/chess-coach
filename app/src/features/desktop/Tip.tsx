@@ -31,8 +31,14 @@ export function Tip() {
         setOn(target);
       }, performance.now() - left < STILL_READING_MS ? 0 : after);
     };
+    /** Where the pointer last pressed: a button that comes up there was not looked for. */
+    let pressed = '';
+    const placeOf = ({ clientX, clientY }: PointerEvent) => `${clientX} ${clientY}`;
     const onOver = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') show(event, WAIT_MS);
+      if (event.pointerType !== 'touch' && placeOf(event) !== pressed) show(event, WAIT_MS);
+    };
+    const onDown = (event: PointerEvent) => {
+      pressed = placeOf(event);
     };
     const onOut = (event: PointerEvent) => {
       const target = (event.target as Element | null)?.closest('[data-tip]');
@@ -45,6 +51,7 @@ export function Tip() {
       if (closed && !closed.contains(target)) return;
       if (target.matches(':focus-visible')) show(event, 0);
     };
+    document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('pointerover', onOver);
     document.addEventListener('pointerout', onOut);
     document.addEventListener('focusin', onFocus);
@@ -56,6 +63,7 @@ export function Tip() {
     for (const name of ['focusout', 'pointerdown', 'keydown', 'scroll'] as const) document.addEventListener(name, drop, true);
     return () => {
       hide();
+      document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('pointerout', onOut);
       document.removeEventListener('focusin', onFocus);
