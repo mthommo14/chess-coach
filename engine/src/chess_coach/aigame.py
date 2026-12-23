@@ -24,7 +24,7 @@ import chess.pgn
 
 from chess_coach import analyse, commentary, rules, steps, stockfish
 from chess_coach.coach import messages
-from chess_coach.config import ENGINE_ROOT, shared_dir
+from chess_coach.config import ENGINE_ROOT, player, shared_dir
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
 from chess_coach.words import numbered
@@ -198,7 +198,7 @@ def new(game_id: str, white: str, black: str, effort: str = "medium", max_moves:
         "max_moves": max_moves, "max_minutes": max_minutes,
         "started_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "start_fen": (start or chess.Board()).fen(), "from": origin, "pause": None, "result": None, "ended_by": None,
-        "gave_up": [], "analysis": None,
+        "gave_up": [], "analysis": None, "player": _whose() if YOU in (white, black) else None,
         "moves": [{k: m[k] for k in ("ply", "san", "uci", "said", "seconds", "refused")} for m in moves or []],
     }  # fmt: skip
 
@@ -331,7 +331,8 @@ _files = threading.Lock()  # Windows does not replace a file that is being read,
 
 
 def live_folder() -> Path:
-    """Where the games go that are started in the app. They are about no player, so everyone here has the same ones."""
+    """Where the games go that are started in the app. Everyone here has the same ones, except for those a player sits
+    in: they are only for that player."""
     return shared_dir() / "ai-games"
 
 
@@ -355,9 +356,30 @@ def read(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _whose() -> str | None:
+    """Who the work at hand is about, as a game keeps it: None is the usual player."""
+    who = player()
+    return who.id if who else None
+
+
+def _to_see(game: dict) -> bool:
+    return YOU not in (game["white"]["id"], game["black"]["id"]) or game.get("player") == _whose()
+
+
 def find(game_id: str) -> dict | None:
-    """A game by its id. One that is not finished is only looked for among those of the app: in the repository's
-    folder it belongs to whoever is playing it on the command line."""
+    """A game by its id, unless another player sits in it."""
+    game = kept(game_id)
+    return game if game and _to_see(game) else None
+
+
+def every() -> list[dict]:
+    """All games but those of other players, newest first."""
+    return [game for game in all_kept() if _to_see(game)]
+
+
+def kept(game_id: str) -> dict | None:
+    """A game by its id, whoever plays in it. One that is not finished is only looked for among those of the app: in the
+    repository's folder it belongs to whoever is playing it on the command line."""
     for folder in (live_folder(), FOLDER):
         path = next((p for p in folder.glob("*.json") if p.stem == game_id), None)
         if path is not None:
@@ -366,10 +388,10 @@ def find(game_id: str) -> dict | None:
     return None
 
 
-def every() -> list[dict]:
-    """All games, newest first."""
+def all_kept() -> list[dict]:
+    """Everybody's games, newest first."""
     ids = {p.stem for folder in (live_folder(), FOLDER) for p in folder.glob("*.json")}
-    return sorted((g for i in ids if (g := find(i))), key=lambda g: (g["started_at"], g["id"]), reverse=True)
+    return sorted((g for i in ids if (g := kept(i))), key=lambda g: (g["started_at"], g["id"]), reverse=True)
 
 
 def numbers(game: dict) -> dict[int, str]:

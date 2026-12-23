@@ -159,8 +159,8 @@ def _write(game: dict) -> None:
 
 
 def _pause(game_id: str, why: str, message: str) -> None:
-    game = _find(game_id)
-    if game["result"] is None:
+    game = aigame.kept(game_id)
+    if game and game["result"] is None:
         game["pause"] = {"why": why, "message": message}
         _write(game)
 
@@ -173,7 +173,7 @@ def _ended(run: _Playing) -> None:
             _playing = None
         if _waiting is run:
             _waiting = None
-    game = aigame.find(run.game["id"])
+    game = aigame.kept(run.game["id"])
     if game and game["result"] and not game["analysis"]:
         _review(game["id"])
 
@@ -224,7 +224,7 @@ def _run_review(game_id: str) -> None:
 
     try:
         with _one_review:
-            game = _find(game_id)
+            game = aigame.kept(game_id)
             aigame.review(game, engine, count)
             _write(game)
     except Exception as err:  # it is tried again at the next start
@@ -237,7 +237,7 @@ def _run_review(game_id: str) -> None:
 def recover() -> None:
     """At the start of the server: review the games that ended without one."""
     if why_not() is None:
-        for game in aigame.every():
+        for game in aigame.all_kept():
             if game["result"] and not game["analysis"]:
                 _review(game["id"])
 
@@ -256,6 +256,7 @@ def close() -> None:
 
 
 def _find(game_id: str) -> dict:
+    """For a request. What runs by itself is about nobody, and takes `aigame.kept`."""
     game = aigame.find(game_id)
     if game is None:
         raise UnknownAiGameError("There is no such AI game.")
@@ -408,6 +409,7 @@ def stop(game_id: str) -> dict:
 def move(game_id: str, text: str, seen: int | None = None) -> dict:
     """The player's move. The other side then thinks about its own."""
     _allowed()
+    _find(game_id)
     if (run := _run_of(game_id)) and _view(_find(game_id))["status"] == "your_move":
         run.idle.wait(STOP_SECONDS)  # the other side has moved, and will be waiting in a moment
     with _lock:

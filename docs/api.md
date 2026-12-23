@@ -1479,7 +1479,8 @@ Returns `200 { "ok": true }`.
 
 Two sides play a whole game while the player watches: Claude models on this machine's Claude login, Stockfish at one of its steps, or the player.
 The models get no engine and no tools, only the position, the moves so far and the legal moves.
-A game is about no player, so `X-Chess-Player` changes nothing here.
+A game between two others is about no player, and everyone here has the same ones.
+A game that a player sits in is only theirs: for anybody else it is not in the list, and its `id` gets `404`.
 Finished games also come from `ai-games/` in the repository, and those are read the same way.
 
 An `AiGame`:

@@ -7,7 +7,7 @@ import chess
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import aigame, api, arena, commentary, steps
+from chess_coach import aigame, api, arena, commentary, players, steps
 
 
 class Side:
@@ -198,6 +198,26 @@ def test_the_other_side_stays_seated_while_the_player_thinks(client):
     assert client.post(f"/api/ai-games/{game['id']}/pause").json()["status"] == "your_move"
     client.post(f"/api/ai-games/{game['id']}/stop")
     assert Side.seated == 0
+
+
+def test_a_game_somebody_plays_in_is_only_theirs(client, friend):
+    Side.gate.set()
+    them = {players.HEADER: "friend"}
+    for who, other in (({}, them), (them, {})):
+        mine = client.post("/api/ai-games", json=AGAINST_ME, headers=who).json()
+        url = f"/api/ai-games/{mine['id']}"
+        assert client.get(url, headers=who).json()["status"] == "your_move"
+        assert mine["id"] in [g["id"] for g in client.get("/api/ai-games", headers=who).json()["games"]]
+        assert mine["id"] not in [g["id"] for g in client.get("/api/ai-games", headers=other).json()["games"]]
+        refused(client.get(url, headers=other), 404, "not_found")
+        for way, body in (("moves", {"move": "e2e4"}), ("pause", None), ("resume", None), ("stop", None)):
+            refused(client.post(f"{url}/{way}", json=body, headers=other), 404, "not_found")
+        taken = {"white": "claude-opus-5-5", "black": "you", "from": {"id": mine["id"], "ply": 0}}
+        refused(client.post("/api/ai-games", json=taken, headers=other), 404, "not_found")
+        assert client.post(f"{url}/moves", json={"move": "e2e4"}, headers=who).status_code == 200
+        assert client.post(f"{url}/stop", headers=who).json()["ended_by"] == "stopped"
+    watched = client.post("/api/ai-games", json=OPUS | {"max_moves": 1}).json()
+    assert client.get(f"/api/ai-games/{watched['id']}", headers=them).status_code == 200
 
 
 def test_a_player_who_takes_long_can_still_move(client, monkeypatch):
