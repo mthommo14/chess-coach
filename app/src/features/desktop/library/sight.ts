@@ -52,7 +52,7 @@ export function useSight(view: LibraryView, first: Sight | null) {
 }
 
 /** Reads one thing once. It is under the same name as when a board loads it itself. */
-async function readOne<T>(key: string, load: () => Promise<T>): Promise<T> {
+export async function readOne<T>(key: string, load: () => Promise<T>): Promise<T> {
   const known = peek<T>(key);
   if (known) return known;
   const one = await load();

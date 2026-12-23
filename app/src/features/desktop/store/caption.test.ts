@@ -4,7 +4,7 @@ import { slotOf } from '../board/slots';
 import { startTrial } from './layers';
 import { START_FEN, type Subject } from './model';
 import { positionBoard } from './play';
-import { stripOf } from './status';
+import { stripOf, wayBack } from './status';
 import { startThread } from './threads';
 import { workspace } from './workspace';
 
@@ -30,6 +30,13 @@ test('who takes the pieces is told what that means', () => {
   const trial = startTrial(board);
   expect(sentenceFor(trial)).toBe('Try whatever you like. It counts for nothing.');
   expect(stripOf(trial).left).not.toBe('Black to play');
+});
+
+test('it stands where it is meant to, and only what was played on it leads back', () => {
+  const asked = { ...board, retry: 1 };
+  expect(wayBack(asked)).toBeNull();
+  expect(wayBack({ ...asked, caption: undefined })).toBe('Back to the position');
+  expect(wayBack(startTrial(asked))).toBe('Back to the position');
 });
 
 test('in a thread the board speaks for itself', () => {

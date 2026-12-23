@@ -70,10 +70,10 @@ const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 
 export function controlsOf(board: Board, facts: Facts): ControlRow {
   const { subject, line, show } = board;
 
+  const right: Control[] = facts.back === null ? [] : [{ act: 'leave', look: 'ink', label: facts.back, icon: 'undo-2', hotkey: 'Esc' }];
+  // A move of the game that is tried again can be asked about, like a puzzle.
+  if (board.retry !== null && !board.trial && !show) return { left: [HINT, SHOW], right };
   if (facts.back !== null) {
-    const right: Control[] = [{ act: 'leave', look: 'ink', label: facts.back, icon: 'undo-2', hotkey: 'Esc' }];
-    // A move of the game that is tried again can be asked about, like a puzzle.
-    if (board.retry !== null && !board.trial && !show) return { left: [HINT, SHOW], right };
     if (!show || show.steps.length === 0) return { left: steps(facts, null), right };
     return { left: steps(facts, show.playing ? PAUSE : off(GO_ON, show.at === show.steps.length)), right };
   }

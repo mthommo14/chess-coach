@@ -1,0 +1,168 @@
+import type { ProgressMistake, ProgressReport, PuzzleStarts } from '@/api/types';
+
+import { accuracyWords, countedOnly, daysWords, factsOf, ideasOf, leadOf, marksOf, oftenWords } from './words';
+
+const mistake = (pattern: string, title: string, set: Partial<ProgressMistake> = {}): ProgressMistake => ({
+  pattern,
+  title,
+  meaning: 'What it is.',
+  count: 40,
+  games: 31,
+  points_lost: 9,
+  share_of_loss: 0.19,
+  often: [],
+  newest: { game_id: 'g', ply: 29 },
+  board: null,
+  ...set,
+});
+const hanging = mistake('left_piece_hanging', 'Left a piece hanging');
+const tactic = mistake('missed_tactic', 'Missed a tactic', { games: 27 });
+const report = (set: Partial<ProgressReport> = {}): ProgressReport => ({
+  analysed_games: 230,
+  games_needed: 20,
+  time_class: 'rapid',
+  mistakes: [tactic, hanging],
+  trend: { pattern: 'left_piece_hanging', title: 'Left a piece hanging', games_needed: 20, analysed: 230, recent: { games: 20, affected: 6 }, previous: { games: 20, affected: 9 } },
+  over_time: { games_each: 20, blocks: [], change: null, says: null },
+  puzzles: { tried: 0, first_try: 0, rate: null, enough: 10, themes: [] },
+  lessons: { lines: 0, learned: 0, due: [], next_due_at: null },
+  days_in_a_row: 0,
+  ...set,
+});
+const trend = (recent: number, previous: number | null) => ({ ...report().trend!, recent: { games: 20, affected: recent }, previous: previous === null ? null : { games: 20, affected: previous } });
+
+describe('the first sentence', () => {
+  test('says the two counts, and that they can be luck', () => {
+    expect(leadOf(report(), 400, 412)).toEqual({
+      lead: 'You left a piece hanging in 6 of your last 20 games.',
+      about: 'It was 9 of the 20 before. That can still be luck.',
+      does: 'work',
+      mistake: hanging,
+    });
+  });
+
+  test('leaves luck out only where chance is very unlikely to be all of it', () => {
+    const about = (recent: number, previous: number) => leadOf(report({ trend: trend(recent, previous) }), 400, 412).about;
+    expect(about(4, 11)).toBe('It was 11 of the 20 before. That can still be luck.');
+    expect(about(4, 12)).toBe('It was 12 of the 20 before.');
+    expect(about(12, 4)).toBe('It was 4 of the 20 before.');
+    expect(about(2, 0)).toBe('It was none of the 20 before. That can still be luck.');
+  });
+
+  test('the same as before is neither luck nor a change', () => {
+    expect(leadOf(report({ trend: trend(6, 6) }), 400, 412).about).toBe('It was 6 of the 20 before as well.');
+  });
+
+  test('none and all are words', () => {
+    expect(leadOf(report({ trend: trend(0, 5) }), 400, 412).lead).toBe('You left a piece hanging in none of your last 20 games.');
+    expect(leadOf(report({ trend: trend(20, 5) }), 400, 412).lead).toBe('You left a piece hanging in all of your last 20 games.');
+  });
+
+  test('claims nothing from one group', () => {
+    expect(leadOf(report({ analysed_games: 26, trend: trend(6, null) }), 400, 412).about).toBe('There are no 20 before them yet to compare with.');
+  });
+
+  test('below twenty games there is a hint and no pattern', () => {
+    const few = report({ analysed_games: 12, mistakes: [mistake('left_piece_hanging', 'Left a piece hanging', { games: 4 })], trend: { ...report().trend!, recent: null, previous: null } });
+    expect(leadOf(few, 400, 412)).toMatchObject({ lead: '12 of the 20 games it takes to see a pattern.', about: 'A first hint: you left a piece hanging in 4 of them. That can still be luck.', does: 'look' });
+    expect(leadOf({ ...few, mistakes: [], trend: null }, 400, 412).about).toBe('I have found no costly mistake in them so far.');
+  });
+
+  test('without games it says how to begin', () => {
+    const none = report({ analysed_games: 0, mistakes: [], trend: null });
+    expect(leadOf(none, 0, 0)).toEqual({ lead: 'No games yet.', about: 'Play one, or bring yours.', does: 'begin', mistake: null });
+    expect(leadOf(none, 5, 5)).toMatchObject({ lead: 'I have not looked at your games yet.', does: 'look' });
+    expect(leadOf(none, 1, 1).lead).toBe('I have not looked at your game yet.');
+    expect(leadOf({ ...none, time_class: 'daily' }, 0, 40)).toMatchObject({ lead: 'There are no daily games here yet.', does: 'kind' });
+  });
+
+  test('somebody whose games have no costly mistake is told so', () => {
+    expect(leadOf(report({ mistakes: [], trend: null }), 400, 412)).toMatchObject({ lead: 'I found no costly mistake in the 230 games I have looked at.', mistake: null });
+  });
+
+  test('games of another kind that were looked at are not in these numbers', () => {
+    expect(countedOnly(report(), { analysed_games: 260 })).toBe('Only your rapid games count here.');
+    expect(countedOnly(report(), { analysed_games: 230 })).toBeNull();
+    expect(countedOnly(report(), null)).toBeNull();
+  });
+});
+
+describe('accuracy', () => {
+  const block = (to: string, accuracy: number, margin: number) => ({ from: `${to}-from`, to, games: 20, accuracy, margin, mistakes_per_game: 3, affected: 6 });
+  const blocks = [block('2026-09-02T10:00:00Z', 71.4, 3.1), block('2026-12-19T10:00:00Z', 74, 2.8)];
+
+  test('a mark stands in the middle of its box, and a higher number stands higher', () => {
+    const [first, second] = marksOf(blocks);
+    expect(first!.middle).toBeCloseTo(first!.top + first!.height / 2);
+    expect(second!.middle).toBeLessThan(first!.middle);
+    expect([first!.left, second!.left]).toEqual([25, 75]);
+    expect(first).toMatchObject({ value: '71', day: '2 Sep' });
+    expect(first!.says).toBe('71.4 until 2 September, give or take 3.1');
+  });
+
+  test('a small difference does not fill the picture, and a large one stays in it', () => {
+    const [first, second] = marksOf(blocks);
+    expect(first!.middle - second!.middle).toBeCloseTo((2.6 / 18) * 100);
+    const wide = marksOf([block('2026-09-02T10:00:00Z', 40, 10), block('2026-12-19T10:00:00Z', 90, 5)]);
+    expect(Math.min(...wide.map(({ top }) => top))).toBeCloseTo(0);
+    expect(Math.max(...wide.map(({ top, height }) => top + height))).toBeCloseTo(100);
+  });
+
+  test('what is said of it is word for word the server’s', () => {
+    const says = 'Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does.';
+    expect(accuracyWords({ games_each: 20, blocks, change: 'unclear', says })).toBe(says);
+  });
+
+  test('one group is only itself, and none is nothing', () => {
+    expect(accuracyWords({ games_each: 20, blocks: [blocks[0]!], change: null, says: null })).toBe('Your last 20 games were 71 accurate on average, give or take 3. There are no 20 before them yet to compare with.');
+    expect(accuracyWords({ games_each: 20, blocks: [], change: null, says: null })).toBeNull();
+    expect(marksOf([])).toEqual([]);
+  });
+});
+
+describe('a mistake', () => {
+  test('how often it was', () => {
+    expect(oftenWords(hanging, 230)).toBe('In 31 of 230 games');
+  });
+
+  test('what it cost and when it happens, without what its name says already', () => {
+    const slipped = mistake('quiet_mistake', 'Slipped in the middlegame', {
+      count: 41,
+      games: 26,
+      share_of_loss: 0.152,
+      often: [{ context: 'middlegame', count: 41 }, { context: 'after_a_long_think', count: 19 }, { context: 'while_ahead', count: 17 }, { context: 'right_after_their_mistake', count: 15 }],
+    });
+    expect(factsOf(slipped, 44, 'rapid')).toEqual([
+      '41 times, in 26 of the 44 rapid games I have looked at.',
+      'That is 15% of all the win chance your mistakes gave away.',
+      'Of these, 19 came after a long think and 17 while you were ahead.',
+    ]);
+  });
+
+  test('of a few there is nothing to say about when', () => {
+    const few = mistake('missed_mate', 'Missed a forced mate', { count: 2, games: 2, share_of_loss: 0.004, often: [{ context: 'while_ahead', count: 1 }] });
+    expect(factsOf(few, 44, 'blitz')).toEqual(['2 times, in 2 of the 44 blitz games I have looked at.']);
+  });
+});
+
+describe('puzzles by idea', () => {
+  const start = { puzzle_id: 'lichess:1', fen: '8/8/8/8/8/8/8/K1k5 w - - 0 1', orientation: 'white', rating: 1100, last_move: null } as const;
+  const starts: PuzzleStarts = { kinds: {}, themes: { fork: start } };
+
+  test('a share only of enough of them, and a puzzle to begin with where there is one', () => {
+    const themes = [
+      { theme: 'fork', title: 'Fork', tried: 12, first_try: 5, rate: 0.42 },
+      { theme: 'zugzwang', title: 'Zugzwang', tried: 3, first_try: 0, rate: null },
+    ];
+    expect(ideasOf({ themes }, starts)).toEqual([
+      { id: 'theme:fork', theme: 'fork', title: 'Forks', detail: '5 of 12 the first time', start },
+      { id: 'theme:zugzwang', theme: 'zugzwang', title: 'Zugzwang', detail: '3 tried so far', start: null },
+    ]);
+  });
+});
+
+test('days in a row are looked back on from two', () => {
+  expect(daysWords(0)).toBeNull();
+  expect(daysWords(1)).toBeNull();
+  expect(daysWords(4)).toBe('You have been here 4 days in a row.');
+});

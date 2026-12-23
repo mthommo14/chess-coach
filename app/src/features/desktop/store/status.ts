@@ -203,6 +203,8 @@ const WAY_BACK = { play: 'Back to the game', game: 'Back to the game', puzzles: 
 /** Out of what lies over the board, in words. Null when nothing does. */
 export function wayBack(board: Board): string | null {
   if (!board.show && !board.trial && board.retry === null) return null;
+  // On a page of the library it stands where it is meant to stand.
+  if (board.caption && !board.show && !board.trial) return null;
   return board.subject.kind === 'play' && !isGame(board) ? 'Back to the position' : WAY_BACK[board.subject.kind];
 }
 

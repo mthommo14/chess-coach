@@ -1,0 +1,164 @@
+// What the page of progress says, and no more than the numbers can carry. Pure.
+import type { PlayerDetails, ProgressBlock, ProgressMistake, ProgressReport, PuzzleStart, PuzzleStarts, TimeClass } from '@/api/types';
+import { formatDate } from '@/lib/time';
+
+import { dayText, plural } from '../../format';
+import { THEMES } from '../../themes';
+
+/** How far apart two groups of twenty have to be: chance does that less than once in thirty times. */
+const NOT_LUCK = 8;
+
+const low = (words: string) => words[0]!.toLowerCase() + words.slice(1);
+/** "left a piece hanging", for after "you". */
+export const didWhat = ({ title }: Pick<ProgressMistake, 'title'>): string => low(title);
+
+// ---------- the first sentence ----------
+
+/** What the buttons under it do: work on the mistake, look at more games, begin with a first one, or count another kind. */
+export type Does = 'work' | 'look' | 'begin' | 'kind';
+
+export interface Lead {
+  readonly lead: string;
+  readonly about: string | null;
+  readonly does: Does;
+  /** The mistake it is about, which the board shows. */
+  readonly mistake: ProgressMistake | null;
+}
+
+/** "in 6 of your last 20 games" */
+function inHowMany(affected: number, games: number): string {
+  if (affected === 0) return `in none of your last ${games} games`;
+  return affected === games ? `in all of your last ${games} games` : `in ${affected} of your last ${games} games`;
+}
+
+function before({ recent, previous, games_needed: needed }: NonNullable<ProgressReport['trend']>): string {
+  if (!recent || !previous) return `There are no ${needed} before them yet to compare with.`;
+  const same = recent.affected === previous.affected;
+  const was = `It was ${previous.affected === 0 ? 'none' : previous.affected} of the ${previous.games} before${same ? ' as well' : ''}.`;
+  return same || Math.abs(recent.affected - previous.affected) >= NOT_LUCK ? was : `${was} That can still be luck.`;
+}
+
+/** `here` is how many games of the kind that counts are here, looked at or not. */
+export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number): Lead {
+  const { analysed_games: seen, games_needed: needed, mistakes, trend, time_class: kind } = report;
+  const mistake = mistakes.find(({ pattern }) => pattern === trend?.pattern) ?? mistakes[0] ?? null;
+  if (seen === 0) {
+    if (all === 0) return { lead: 'No games yet.', about: 'Play one, or bring yours.', does: 'begin', mistake: null };
+    if (here === 0) return { lead: `There are no ${kind} games here yet.`, about: 'This page counts one kind of game, and you can say which.', does: 'kind', mistake: null };
+    return { lead: here === 1 ? 'I have not looked at your game yet.' : 'I have not looked at your games yet.', about: `It takes ${needed} of them to see a pattern.`, does: 'look', mistake: null };
+  }
+  if (seen < needed) {
+    const hint = mistake ? `A first hint: you ${didWhat(mistake)} in ${mistake.games} of them. That can still be luck.` : 'I have found no costly mistake in them so far.';
+    return { lead: `${seen} of the ${needed} games it takes to see a pattern.`, about: hint, does: 'look', mistake };
+  }
+  if (!mistake) return { lead: `I found no costly mistake in the ${seen} games I have looked at.`, about: null, does: 'look', mistake: null };
+  if (!trend?.recent) return { lead: `You ${didWhat(mistake)} in ${mistake.games} of ${seen} games.`, about: null, does: 'work', mistake };
+  return { lead: `You ${didWhat(trend)} ${inHowMany(trend.recent.affected, trend.recent.games)}.`, about: before(trend), does: 'work', mistake };
+}
+
+/** Which games are counted, where others were looked at too. */
+export const countedOnly = ({ analysed_games: seen, time_class: kind }: Pick<ProgressReport, 'analysed_games' | 'time_class'>, player: Pick<PlayerDetails, 'analysed_games'> | null): string | null =>
+  player && player.analysed_games > seen ? `Only your ${kind} games count here.` : null;
+
+// ---------- accuracy ----------
+
+export interface Mark {
+  readonly id: string;
+  /** All in percent of the picture: across, and down from its top. */
+  readonly left: number;
+  readonly top: number;
+  readonly middle: number;
+  readonly height: number;
+  readonly value: string;
+  readonly day: string;
+  readonly says: string;
+}
+
+/** The least that the height stands for, so that a small difference does not look like a large one. */
+const LEAST_SPAN = 18;
+
+/** One mark for each group of games: its average, in a box as high as what is known about it. */
+export function marksOf(blocks: readonly ProgressBlock[]): readonly Mark[] {
+  if (blocks.length === 0) return [];
+  const bottom = Math.min(...blocks.map(({ accuracy, margin }) => accuracy - margin));
+  const top = Math.max(...blocks.map(({ accuracy, margin }) => accuracy + margin));
+  const span = Math.max(LEAST_SPAN, top - bottom);
+  const highest = (top + bottom) / 2 + span / 2;
+  const down = (value: number) => ((highest - value) / span) * 100;
+  return blocks.map(({ from, to, accuracy, margin }, index) => ({
+    id: from,
+    left: ((index + 0.5) / blocks.length) * 100,
+    top: down(accuracy + margin),
+    middle: down(accuracy),
+    height: ((2 * margin) / span) * 100,
+    value: accuracy.toFixed(0),
+    day: formatDate(to).slice(0, -5),
+    says: `${accuracy.toFixed(1)} until ${low(dayText(to))}, give or take ${margin.toFixed(1)}`,
+  }));
+}
+
+/** Under the picture. Of one group there is only the group itself to say. */
+export function accuracyWords({ blocks, says, games_each: each }: ProgressReport['over_time']): string | null {
+  const [one] = blocks;
+  if (!one) return null;
+  return says ?? `Your last ${each} games were ${one.accuracy.toFixed(0)} accurate on average, give or take ${one.margin.toFixed(0)}. There are no ${each} before them yet to compare with.`;
+}
+
+// ---------- mistakes ----------
+
+/** "In 31 of 230 games" */
+export const oftenWords = ({ games }: Pick<ProgressMistake, 'games'>, analysed: number): string => `In ${games.toLocaleString('en')} of ${plural(analysed, 'game')}`;
+
+const WHEN: Readonly<Record<string, string>> = {
+  opening: 'in the opening',
+  middlegame: 'in the middlegame',
+  endgame: 'in the endgame',
+  under_a_minute: 'with less than a minute left',
+  played_instantly: 'when you moved at once',
+  after_a_long_think: 'after a long think',
+  while_ahead: 'while you were ahead',
+  while_behind: 'while you were behind',
+  right_after_their_mistake: 'right after a mistake of theirs',
+};
+/** Fewer than this say nothing about when it happens. */
+const FEW = 5;
+
+/** How often it was, what it cost, and when: "Of these, 18 came right after a mistake of theirs and 16 while you were ahead." */
+export function factsOf({ count, games, share_of_loss: share, often }: Pick<ProgressMistake, 'count' | 'games' | 'share_of_loss' | 'often'>, analysed: number, kind: TimeClass): readonly string[] {
+  const facts = [`${plural(count, 'time')}, in ${games.toLocaleString('en')} of the ${plural(analysed, `${kind} game`)} I have looked at.`];
+  if (share >= 0.01) facts.push(`That is ${Math.round(share * 100)}% of all the win chance your mistakes gave away.`);
+  // What is so of every one of them is in its name already.
+  const when = often.filter((one) => WHEN[one.context] !== undefined && one.count < count && one.count * 4 >= count).slice(0, 2);
+  if (count >= FEW && when.length > 0) facts.push(`Of these, ${when.map((one, index) => `${one.count}${index === 0 ? ' came' : ''} ${WHEN[one.context]}`).join(' and ')}.`);
+  return facts;
+}
+
+/** How a mistake is counted, and what accuracy is (engine/README.md, "Error events" and the formulas). */
+export const COUNTED = 'Stockfish looks at every move you played. A move counts when it takes 10 points or more off your win chance, or 5 right after a mistake of theirs. In a game that is already won or lost nothing counts.';
+export const ACCURACY = 'In a game with an accuracy of 100 no move gave anything away. A box is as high as the range the true average lies in, nineteen times in twenty.';
+
+// ---------- puzzles ----------
+
+export interface PuzzleIdea {
+  readonly id: string;
+  readonly theme: string;
+  readonly title: string;
+  readonly detail: string;
+  /** A puzzle of it to begin with, when there is one at the player's level. */
+  readonly start: PuzzleStart | null;
+}
+
+const IDEAS = 6;
+
+/** The ideas they have tried most. A share is only worth saying of enough puzzles. */
+export const ideasOf = ({ themes }: Pick<ProgressReport['puzzles'], 'themes'>, starts: PuzzleStarts | null): readonly PuzzleIdea[] =>
+  themes.slice(0, IDEAS).map(({ theme, title, tried, first_try: first, rate }) => ({
+    id: `theme:${theme}`,
+    theme,
+    title: THEMES.find((one) => one.theme === theme)?.title ?? title,
+    detail: rate === null ? `${tried} tried so far` : `${first} of ${tried} the first time`,
+    start: starts?.themes[theme] ?? null,
+  }));
+
+/** Days with something done on each of them. One is not a row, and nothing is said about how it could end. */
+export const daysWords = (days: number): string | null => (days < 2 ? null : `You have been here ${days} days in a row.`);
