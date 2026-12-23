@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { Puzzle, PuzzleSet } from '@/api/types';
 import { PieceGlyph } from '@/features/board/Board';
 import { haptics } from '@/lib/haptics';
-import { formatPerthDateTime } from '@/lib/time';
+import { formatDateTime, timeZoneLabel } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -246,7 +246,7 @@ export function ResultPanel(props: {
             Your game vs {game.opponent} ({game.opponent_rating})
           </AppText>
           <AppText textRole="footnote" color={colors.foregroundSecondary}>
-            {formatPerthDateTime(game.ended_at)} Perth time · you had {game.my_color === 'white' ? 'White' : 'Black'}
+            {formatDateTime(game.ended_at)} {timeZoneLabel()} · you had {game.my_color === 'white' ? 'White' : 'Black'}
           </AppText>
           {played ? <AppText textRole="footnote">{played}</AppText> : null}
           {canPlayOut ? (

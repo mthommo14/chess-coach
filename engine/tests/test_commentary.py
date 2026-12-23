@@ -226,3 +226,24 @@ def test_the_best_move_says_what_it_would_have_done():
     assert commentary.best_comment([quiet, after(quiet, "Kd7 Kd3")], 0) is None  # nothing particular to say
     played = row(HANGS, "c3d5", 300, 300, "Nxd5 Kd7 Kd2")
     assert commentary.best_comment([played], 0) is None
+
+
+@pytest.mark.parametrize(
+    "fen, uci, reply, said",
+    [
+        # The knight stood between the bishop and the rook.
+        ("7r/8/3k1n2/8/8/8/1B6/6K1 b - - 0 1", "f6e4", "Bxh8 Kd5", "Lets them win a rook, starting with 2.Bxh8: the "
+         "knight on f6 was in its way."),
+        ("6k1/8/2n5/4N3/8/5N2/6P1/6K1 w - - 0 1", "f3h4", "Nxe5 Kf2", "Lets them win a knight, starting with "
+         "1...Nxe5: the knight on f3 was guarding e5."),
+        # The rook left the pawn that falls two moves later.
+        ("6k1/8/4p3/8/7R/2r4P/8/K7 w - - 0 1", "h4e4", "Rxh3 Kb2", "Lets them win a pawn, starting with 1...Rxh3: the "
+         "rook on h4 was guarding h3."),
+        # The king did nothing for the knight, so there is no reason to give.
+        ("4k3/8/8/4p3/8/5N1B/8/4K3 w - - 0 1", "e1d1", "e4 Ke2 exf3+ Kxf3", "Lets them win a knight for "
+         "a pawn, starting with 1...e4. "),
+    ],
+)  # fmt: skip
+def test_a_piece_that_falls_comes_with_the_reason(fen, uci, reply, said):
+    r = row(fen, uci, 0, -400)
+    assert commentary.runs_into([r, after(r, reply)], 0)[0].startswith(said)

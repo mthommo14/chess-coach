@@ -97,9 +97,32 @@ def test_describe_a_free_board():
     text = board.describe(parsed, "s1")
     assert text.startswith("[The Practice board") and text.endswith("]")
     assert "the player's own board, for free play" in text
-    assert f"from {world.START}: 1.e4 (the player), 1...e5 (you)." in text
-    assert f"On screen: {AFTER_E4_E5}, White to move, white at the bottom." in text
+    assert 'The player has White: "you" and "your" mean White' in text
+    assert f"from {world.START}: 1.e4 (the player), 1...e5 (shown by the coach)." in text
+    assert f"On screen: {AFTER_E4_E5}, your move (White). You have 1 queen" in text and "level in points." in text
+    assert "Stockfish on that position: it is about level." in text
     assert "—" not in text
+
+
+def test_describe_a_puzzle_in_progress_marks_the_answer_as_secret(built):
+    s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
+    puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "solving"}
+    shown = board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+    text = board.describe(board.parse_state(shown), "s1")
+    assert "THE ANSWER, never to be said or hinted at" in text
+    assert board.is_solving("s1", chess.Board(world.FEN))
+
+
+def test_describe_a_game_played_on_from_a_position(built):
+    """Every move by its owner, and the one that cost the most, so nobody has to work out who played what."""
+    played = moves(("h5e5", "me"), ("c6e5", "engine"))
+    hangs = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    end = chess.Board(hangs)
+    for uci in ("h5e5", "c6e5"):
+        end.push_uci(uci)
+    text = board.describe(board.parse_state(board_json(start_fen=hangs, moves=played, fen=end.fen())), "s1")
+    assert "The player's own moves were 3.Qxe5+; every other move was Stockfish's." in text
+    assert "The player's move that cost the most: 3.Qxe5+, a blunder" in text
 
 
 def test_describe_says_when_he_stepped_back():
@@ -133,10 +156,12 @@ def test_describe_a_failed_puzzle_with_his_wrong_tries(built):
     text = board.describe(parsed, "s1")
     assert 'puzzle 1 of 1 in the set "Mates"' in text
     assert "the player did not solve it and the solution was shown" in text
-    assert "(1 hint)" in text and "Puzzle (from the database)" in text and '"flavour": "missed_chance"' in text
+    assert "(1 hint)" in text and "Its puzzle_id is mine:1:7:missed_chance." in text
+    assert "The answer: 4.Qxf7#: your queen takes their pawn on f7, checkmate." in text
+    assert "THE ANSWER" not in text and "It is from the player's own game" in text
     assert "The player's wrong tries, which never stayed on the board: 4.Qf3." in text
-    assert "About 4.Qf3: After it Stockfish gives" in text
-    assert "3...Nf6 (puzzle), 4.Qxf7# (puzzle)" in text
+    assert "About 4.Qf3: " in text
+    assert "3...Nf6 (the puzzle), 4.Qxf7# (the puzzle)" in text
     assert "the player stepped back to the position after 3...Nf6" in text
 
 

@@ -4,7 +4,7 @@ tools: query_data
 # The `query_data` tool
 
 One read-only SQL query (DuckDB dialect, SELECT only) over these tables.
-Timestamps are UTC; Perth time is UTC+8.
+Timestamps are UTC; the player is in {{TIME_ZONE}}.
 
 - `games`: one row per Chess.com game. `game_id`, `url`, `end_time`, `time_class` (`rapid`, `blitz`, ...), `rules` (`chess`), `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `my_result`, `outcome` (`W`/`D`/`L`), `eco`, `opening`.
 - `moves`: one row per analysed move (both players). `game_id`, `ply`, `move_no`, `mine` (the player's move), `san`, `uci`, `fen_before`, `best_san`, `best_line`, `eval_before_cp`, `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (0-1), `cls` (Best, Excellent, Good, Inaccuracy, Mistake, Blunder), `accuracy`, `clock_s`, `spent_s`.
@@ -28,4 +28,4 @@ List columns work with `list_contains(themes, 'fork')` and `unnest(themes)`.
   Positions already decided (win chance under 15, or still over 85 after the move) are skipped.
 - Error clusters group the events into patterns found by unsupervised clustering.
   Each cluster has a title, size, number of games, share of all expected points lost, and its most over-represented features with lift (how many times more common the feature is in the cluster than overall).
-- Coaching focus agreed with the player: a per-move check (what did their move change, what checks and captures do I have, is my destination square safe), reaching move 20 with 6:00 or more on the clock, and simplifying when winning.
+- {{FOCUS}}

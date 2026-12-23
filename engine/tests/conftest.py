@@ -5,6 +5,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from chess_coach import config
 from tests import world
 from tests.chat_fakes import FakeClient
 
@@ -15,6 +16,8 @@ def player(monkeypatch):
     monkeypatch.setenv("CHESS_COACH_USERNAME", "example_player")
     monkeypatch.setenv("CHESS_COACH_PLAYER_NAME", "Alex")
     monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", "[]")
+    for name in config.COACHING_VARIABLES.values():
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
@@ -35,7 +38,7 @@ def friend(built, tmp_path_factory, monkeypatch):
     """A second player with a data directory of their own, beside the usual one."""
     import json
 
-    from chess_coach import config, players
+    from chess_coach import players
 
     data = tmp_path_factory.mktemp("friend")
     one = {"id": "friend", "username": "Example_Friend", "name": "Sam", "data": str(data)}

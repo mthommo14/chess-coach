@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useSite } from '@/api/site';
 import type { GameSummary } from '@/api/types';
-import { formatPerthTime } from '@/lib/time';
+import { formatTime } from '@/lib/time';
 
 import { openGame } from '../drive/actions';
 import { dayText, OUTCOME, timeText } from '../format';
@@ -87,7 +87,7 @@ export function GameRow({ game, onClick }: { readonly game: GameSummary; readonl
       tone={tone}
       title={colorName(game.color)}
       label={about}
-      extra={`${timeText(game.time_control)} · ${game.analysed ? formatPerthTime(game.ended_at) : 'not analysed'}`}
+      extra={`${timeText(game.time_control)} · ${game.analysed ? formatTime(game.ended_at) : 'not analysed'}`}
       onClick={onClick ?? (() => openGame(game))}
     />
   );

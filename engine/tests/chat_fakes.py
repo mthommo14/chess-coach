@@ -49,7 +49,7 @@ class FakeClient:
     async def connect(self):
         pass
 
-    async def query(self, prompt):
+    async def query(self, prompt, *ready):
         self.prompt = prompt
 
     async def receive_response(self):

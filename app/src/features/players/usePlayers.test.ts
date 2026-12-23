@@ -4,8 +4,8 @@ import { playersOf } from './usePlayers';
 
 jest.mock('@/api/player', () => ({ choosePlayer: jest.fn(), chosenPlayer: () => null }));
 
-const ALEX = { id: 'main', username: 'example_player', name: 'Alex' };
-const FRIEND = { id: 'friend', username: 'example_friend', name: null };
+const ALEX = { id: 'main', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth' };
+const FRIEND = { id: 'friend', username: 'example_friend', name: null, time_zone: 'Europe/London' };
 const BOTH = [ALEX, FRIEND];
 
 describe('usePlayers', () => {

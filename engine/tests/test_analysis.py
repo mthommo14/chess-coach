@@ -1,8 +1,10 @@
+import contextlib
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
-from chess_coach import analyse, config, kpis
+from chess_coach import analyse, config, kpis, queries
 from chess_coach.stockfish import win_pct
 
 
@@ -101,10 +103,48 @@ def test_kpis_per_game():
 
 
 def test_kpis_without_a_benchmark_still_prints(built, monkeypatch, capsys):
-    """Someone who began playing after the benchmark ended has no games in it."""
-    past = datetime(2001, 1, 1, tzinfo=UTC)
-    monkeypatch.setattr(kpis, "BENCH_START", past)
-    monkeypatch.setattr(kpis, "BENCH_END", past)
+    """Someone who began playing after their coaching began has no games in it."""
+    monkeypatch.setenv("CHESS_COACH_COACHING_START", "2001-01-01T00:00")
     kpis.run()
     out = capsys.readouterr().out
     assert "Benchmark (0" in out and "Accuracy" in out
+
+
+def _report(monkeypatch, days: list[int], **settings):
+    """The report on games that ended at noon in Perth on these days of November 2026, one a day."""
+    for name, value in settings.items():
+        monkeypatch.setenv(f"CHESS_COACH_{name.upper()}", value)
+    games = [{"game_id": str(d), "end_time": datetime(2026, 11, d, 4, tzinfo=UTC), "rules": "chess"} for d in days]
+    monkeypatch.setattr(kpis.db, "fetch_dicts", lambda result: result)
+    asked = iter([games, []])
+    fake = SimpleNamespace(execute=lambda *_: next(asked))
+    monkeypatch.setattr(kpis.db, "connect", lambda: contextlib.nullcontext(fake))
+    monkeypatch.setattr(kpis, "per_game", lambda _: {str(d): {"err_rate": 0.1} for d in days if d != 2})
+    return kpis.compute()
+
+
+def test_with_a_coaching_start_the_month_before_it_is_the_benchmark(monkeypatch):
+    rep = _report(monkeypatch, list(range(1, 29)), coaching_start="2026-11-20T12:00")
+    assert [g["game_id"] for g in rep.before] == [str(d) for d in range(1, 21) if d != 2]
+    assert rep.missing == 1 and [g["game_id"] for g in rep.recent] == [str(d) for d in range(20, 29)]
+    assert rep.benchmark == (datetime(2026, 10, 21, 4, tzinfo=UTC), datetime(2026, 11, 20, 4, tzinfo=UTC))
+
+
+def test_without_one_the_last_twenty_are_compared_with_those_before(monkeypatch):
+    rep = _report(monkeypatch, list(range(1, 29)))
+    assert rep.benchmark is None and rep.missing == 0
+    assert [g["game_id"] for g in rep.recent] == [str(d) for d in range(9, 29)]
+    assert [g["game_id"] for g in rep.before] == [str(d) for d in range(1, 9) if d != 2]
+    few = _report(monkeypatch, [1, 3, 4])
+    assert few.before == [] and len(few.recent) == 3
+
+
+def test_the_coach_is_told_which_comparison_it_is(built, monkeypatch):
+    found = queries.kpi_summary()
+    assert "benchmark" not in found and found["last_games"]["games"] and "no benchmark" in found["note"]
+    assert found["coaching_focus"] is None
+    monkeypatch.setenv("CHESS_COACH_COACHING_START", "2001-01-01")
+    monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "Look twice.")
+    found = queries.kpi_summary()
+    assert found["benchmark"] is None and found["since_benchmark"]["games"] and "last_games" not in found
+    assert found["coaching_focus"] == "Look twice."

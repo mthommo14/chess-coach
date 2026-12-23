@@ -184,6 +184,21 @@ def mistakes(days: int | None = None, time_class: str = "rapid") -> dict:
     }  # fmt: skip
 
 
+def thrown_away(limit: int = 3, time_class: str = "rapid") -> list[dict]:
+    """Games the player was winning and did not win, the biggest drop first, each with the move that did it."""
+    with db.connect() as con:
+        rows = queries.fetch_dicts(con.execute(
+            "SELECT m.game_id, m.ply, m.move_no, m.san, m.fen_before, m.uci, m.best_san, m.mover_win_before, "
+            "m.mover_win_after, m.spent_s, m.clock_s, g.opp_username, g.end_time, g.outcome FROM moves m "
+            "JOIN games g USING (game_id) WHERE m.mine AND g.time_class = ? AND g.outcome <> 'W' "
+            "AND m.mover_win_before >= 70 AND m.mover_win_after <= 50 "
+            "QUALIFY row_number() OVER "
+            "(PARTITION BY m.game_id ORDER BY m.mover_win_before - m.mover_win_after DESC) = 1 "
+            "ORDER BY m.mover_win_before - m.mover_win_after DESC, m.game_id LIMIT ?", [time_class, limit],
+        ))  # fmt: skip
+    return rows
+
+
 def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2) -> dict:
     """The player's costliest mistakes on what a note teaches: by its themes, or by its patterns when it names none."""
     named = [t for t in themes if t not in ("opening", "endgame", "advantage")]

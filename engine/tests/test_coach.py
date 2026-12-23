@@ -137,13 +137,11 @@ def test_system_prompt_rules():
         "Alex",
         "em dash",
         "Be honest about small samples",
-        "phone",
-        "under 90 words",
+        "under 35 words",
         "No headings",
-        "No closing offer",
-        "do not repeat them",
-        "Prefer showing to describing",
-        "Never put a position or a move on the board that did not come from a tool, the player's games",
+        "No offers and no closing question",
+        "do not list the moves",
+        "Every position and move on the board comes from a tool, a game, a puzzle or the block",
     ):
         assert rule in text
     assert "\u2014" not in text

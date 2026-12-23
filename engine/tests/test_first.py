@@ -1,0 +1,90 @@
+"""Which tool runs before the coach speaks. A question no rule knows runs none, and the coach chooses."""
+
+import chess
+import pytest
+
+from chess_coach.coach import board, first
+from tests import world
+
+HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+
+
+def shown(**changes) -> board.BoardState:
+    state = {
+        "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+        "start_fen": HANGS, "moves": [], "fen": HANGS, "answer": None,
+    }  # fmt: skip
+    return board.parse_state(state | changes)
+
+
+@pytest.fixture(autouse=True)
+def fresh_memory():
+    board.forget_all()
+    yield
+    board.forget_all()
+
+
+@pytest.mark.parametrize(
+    "message, move",
+    [("why is Qxe5+ bad?", "Qxe5+"), ("what about 3.Nf3 here", "Nf3"), ("what if I play d4", "d4"),
+     ("why not 3. Bc4", "Bc4")],
+)  # fmt: skip
+def test_a_named_move_is_explained_where_it_was_played(message, move):
+    assert first.calls(message, shown()) == [first.First("explain_move", {"fen": HANGS, "move": move})]
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["what is my knight on e5 doing", "how do I castle", "thanks!", "why is Ng5 bad?", "why is 3...Qxe5 bad?"],
+)
+def test_a_square_or_a_move_that_is_not_there_runs_nothing(message):
+    assert first.calls(message, shown()) == []
+
+
+def test_of_two_moves_the_board_ends_with_the_first_one_named():
+    got = first.calls("why is Qxe5+ worse than Nf3?", shown())
+    assert [c.args["move"] for c in got] == ["Nf3", "Qxe5+"]
+
+
+def test_why_after_a_wrong_try_is_about_that_try():
+    puzzle = {"set_id": "s", "puzzle_id": "p", "index": 0, "status": "solving",
+              "wrong_moves": [{"fen": HANGS, "uci": "h5e5", "san": "Qxe5+"}]}  # fmt: skip
+    at = shown(mode="puzzle", puzzle=puzzle)
+    assert first.calls("why is that wrong?", at) == [first.First("explain_move", {"fen": HANGS, "move": "Qxe5+"})]
+    assert first.calls("give me a hint", at) == []
+
+
+def test_a_game_played_on_starts_from_its_costliest_move(monkeypatch):
+    monkeypatch.setattr(board, "costliest_move", lambda parsed: {"fen": HANGS, "san": "Qxe5+"})
+    b = chess.Board(HANGS)
+    for uci in ("h5e5", "c6e5"):
+        b.push_uci(uci)
+    moves = [{"uci": "h5e5", "san": "Qxe5+", "by": "me"}, {"uci": "c6e5", "san": "Nxe5", "by": "engine"}]
+    at = shown(moves=moves, fen=b.fen())
+    assert first.calls("how did I do?", at) == [first.First("explain_move", {"fen": HANGS, "move": "Qxe5+"})]
+
+
+@pytest.mark.parametrize(
+    "message, tool",
+    [("show me one where i was winning and threw it", "find_thrown_games"),
+     ("which game did I throw away from a winning position", "find_thrown_games"),
+     ("What should I work on this week?", "get_mistakes"), ("why do I keep losing", "get_mistakes"),
+     ("whats my biggest weakness", "get_mistakes")],
+)  # fmt: skip
+def test_questions_about_all_the_games_need_no_board(message, tool):
+    assert [c.tool for c in first.calls(message, None)] == [tool]
+
+
+def test_a_move_of_the_reviewed_game_is_named_by_the_game(built):
+    # The board stands after the first move; the question names the move that was just played.
+    at = shown(game={"game_id": "1", "ply": 1}, start_fen=world.AFTER_E4, fen=world.AFTER_E4)
+    got = first.calls("why was 1.e4 bad", at)
+    assert got == [first.First("explain_move", {"game_id": "1", "ply": 1, "move": "e4"})]
+
+
+def test_a_lesson_is_answered_from_its_own_line():
+    at = board.BoardState(
+        mode="lesson", event_id=None, puzzle=None, orientation="white", start=chess.Board(), moves=[],
+        screen=chess.Board(), wrong=[], lesson={"lesson_id": "x"}, game=None,
+    )  # fmt: skip
+    assert first.calls("why e4?", at) == []

@@ -88,8 +88,8 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | Command | What it does |
 |---|---|
 | `collect [--all]` | Downloads Chess.com data into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
-| `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a Perth date. Progress is saved every 10 games. |
-| `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since (default: since the benchmark ended). |
+| `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a day in the player's time zone. Progress is saved every 10 games. |
+| `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since, or the last 20 games against the ones before for a player who has no benchmark. |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |
 | `openings` | Downloads the Lichess opening book into `<data>/openings/` and indexes the opening moves of every game. |
 | `classify` | Names the kind of each mistake and the story of each game by fixed rules (see "Naming mistakes and games"). |
@@ -277,7 +277,7 @@ All eight played the same 311 positions, from 73 of Stockfish's own games, and o
 
 `POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
 
-- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), and the three board tools described under "The shared board".
+- Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), `find_thrown_games` (games the player was winning and did not win, with the move that did it), and the three board tools described under "The shared board".
   For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
 - What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
   The system prompt holds who the coach is, the rules that always hold and which tool each question starts with.
@@ -292,6 +292,28 @@ All eight played the same 311 positions, from 73 of Stockfish's own games, and o
   The stream sends `: ping` every 10 seconds while a turn runs.
 - When the app sends the board with a message, a short description of it goes before the message (see below).
 
+### Keeping a small model right
+
+The hosted copy talks through a small, cheap model, which words an answer well and works out a chess position badly.
+So everything that can be worked out is worked out by code, and the model is asked only what code cannot answer.
+
+- `coach/facts.py` says what happens on a board from the player's side: "your queen takes their knight on d5", who has what, who is ahead and by how much.
+  From that it writes the whole answer to "why is this move bad": what the move gives up, what comes next, who is better before and after, and what was better and why.
+  The board block and `explain_move` use it, so no model has to work out who "Black" is or add up pieces.
+- `coach/first.py` runs the tool that a question plainly needs before the model is asked: the move that is named, the last wrong try, the costliest move of a game played on, the mistakes that repeat, the games thrown away.
+  It goes by fixed rules, and a question that no rule knows runs nothing: the model then picks its tools itself.
+- `coach/ready.py` answers a plain question from that result, and the model is not asked at all.
+  Plain means one of a few kinds: why a move is bad, which of two is better, whether they can just take, who is better, what is left, what comes next, how a game played on went.
+  A small model asked to repeat those answers often added a wrong reason of its own.
+  Anything longer or more open, such as a clue, a plan or "how do I stop doing this", goes to the model with the same facts.
+- `coach/proof.py` reads the model's answer before the player does.
+  A move, a percentage, a count, a claim about who is better or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
+  A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.
+  An answer over 60 words goes back once to be made shorter, unless the player asked for detail.
+
+The last three apply to OpenRouter models only (`coach/openrouter.py`).
+Claude gets the same facts and picks its own tools.
+
 ### The shared board
 
 The app's Practice pane holds a board that he and the coach share (`BoardState` and `BoardEvent` in `docs/api.md`).
@@ -303,7 +325,8 @@ From the app to the coach:
 - Every message can carry the board: what it is used for, the moves played since the coach last saw it with who played each, the position on screen, and his answer to a find-the-move.
 - `parse_state` checks it with python-chess: every FEN legal and every move legal in order, or the request gets `400`.
 - `describe` turns it into a block of a few lines that goes before his message: the mode (for a puzzle, the set, its place, how it went and the puzzle as the database has it), his wrong tries, the moves since the coach last looked, the position on screen and whether he stepped back.
-  For his last wrong try in a puzzle and for an answer to a find-the-move, it adds what Stockfish says after the move (depth 14), so the coach can explain without another tool call.
+  It says which side the player has, what each side has on the board and who is better, all in "you" and "they".
+  For the last wrong try in a puzzle it adds what the move runs into, for a game played on the move that cost the most, and for an answer to a find-the-move what Stockfish says after it (depth 14).
 - An answer is graded by the backend against the answers stored with the event, never by the app's word.
 
 From the coach to the board, three tools, each checked before the app sees anything:
@@ -314,7 +337,7 @@ From the coach to the board, three tools, each checked before the app sees anyth
 | `show_line` | A line of 1 to 16 moves from a position, with an optional note of at most 80 characters per move. | Every move legal. Returns each move's Chess.com label from Stockfish at depth 12, so a bad move in the line is never described as good. |
 | `set_find_move` | A move for him to find, with a prompt of at most 100 characters. | The answers come from Stockfish by the puzzle rules: every mate in one if there is one; otherwise, at depth 18, one clearly best move (+2.00 or a mate and 35 points of win chance above the second best); otherwise every move within 5 points of the best (depth-12 scan, then depth 18 on the 16 nearest), refused when more than a quarter of the legal moves count. A position from a puzzle keeps the puzzle's answers. |
 
-| `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, at most 8 seconds each. Returns the label, both win chances, what each move of the line takes, what is won or lost along it, and the better move. The notes on the board are written by fixed rules from the same facts. |
+| `explain_move` | One move the player asks about, from any position the board accepts, with the 5 moves by each side that Stockfish expects after it (1 to 7). | The move is legal there. Depth 18 before and after the move, at most 8 seconds each. Returns the verdict, the review's own sentence on why, what each move of the line does, what it costs each side, and the same for the better move, which is held back while the player is still solving. The line is told only as far as it makes its point, and stops where a count of the pieces means something. The notes on the board are the same words. |
 
 The coach names a position by `game_id` and `ply` (the position before that move, from the `moves` table), by `puzzle_id`, or by FEN, and can play `moves` from it first.
 A FEN is accepted only if the position is in his games or the puzzles, or the coach has seen it in this conversation: in a board he sent, a Stockfish line from `analyse_position`, or an earlier board event.
@@ -395,10 +418,23 @@ Do not copy a book or a paid course into them.
 - Per-move accuracy uses Lichess's published formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's point of view.
   Accuracy will therefore not match Chess.com's exactly.
 - Move labels use Chess.com's published expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
-- Benchmark: the 98 rapid games that ended in the 30 days before 2026-11-01 11:45 AWST, when coaching started.
-- Coaching focus: a per-move check (what did their move change, what checks and captures do I have, is my destination square safe), reaching move 20 with 6:00 or more on the clock, and simplifying when winning.
+- Benchmark: the rapid games that ended in the 30 days before the player's coaching began, which is a setting ([below](#what-coaching-goes-by)).
+  For a player who has none, their last 20 games are compared with the ones before.
 - A single game is noise; about 20 games are needed before calling a change.
-- Timestamps are stored in UTC and shown to the player in Perth time (AWST, UTC+8).
+- Timestamps are stored in UTC and shown in the player's time zone, which is Perth's (AWST, UTC+8) unless set.
+
+## What coaching goes by
+
+These are optional settings of a player: in `.local/player.json` for the usual one, or in their entry of `.local/players.json`.
+
+| Setting | Variable | What it is |
+|---|---|---|
+| `coaching_start` | `CHESS_COACH_COACHING_START` | When coaching began, such as `2026-11-01T11:45` in the player's time zone. The 30 days before it are the benchmark. |
+| `coaching_focus` | `CHESS_COACH_COACHING_FOCUS` | What they agreed to work on, in a sentence the coach is given. |
+| `time_zone` | `CHESS_COACH_TIME_ZONE` | Such as `Europe/London`; `Australia/Perth` unless set. |
+
+The variables win over the file, and the file is left out when `CHESS_COACH_USERNAME` names somebody else than it does.
+`publish` sends the settings along in `shared/manifest.json`, and the hosted copy takes them from there.
 
 ## Development
 
@@ -420,6 +456,7 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `CHESS_COACH_PROVIDER=openrouter` turns it on; having a key does not.
 - `OPENROUTER_API_KEY` is the key.
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
+  With more than one player, each can use at most 60% of it (`state.ONE_PLAYERS_PART`).
 - `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first (`primeintellect/flex,alibaba`).
 
 ## More than one player
@@ -435,7 +472,8 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `players.Choose` reads which player a request names and `config.playing_as` carries it in a context variable, which threads and tasks started by the request inherit.
   `config.username()`, `player_name()` and `data_dir()` read it, and through them everything else does, `state.connect()` included.
 - With nobody chosen they are the usual player's, so the command line and the MCP server are about that player.
-  To fetch and analyse another player's games from the command line, set `CHESS_COACH_USERNAME` and `CHESS_COACH_DATA_DIR` to theirs.
+  On the hosted copy that is an error (`NobodyChosenError`), so a way in that forgets to choose shows nothing.
+  To fetch and analyse another player's games from the command line, set `CHESS_COACH_USERNAME`, `CHESS_COACH_PLAYER_NAME` and `CHESS_COACH_DATA_DIR` to theirs.
 - The opening book, the Lichess library and what the coach costs belong to everyone and stay in the usual data directory (`config.shared_dir()`, `state.common()`).
 - A cache of anything read from a player's data must have the player in its key, such as the path of their database.
   `tests/test_players.py` asks for two players' data in turn and at once.
@@ -469,6 +507,8 @@ It is the same API with these switched on, and the local copy uses none of it.
 - **Sign-in** (`signin.py`): Supabase makes the code and checks it, `mail.py` sends it, and the server then sets a session cookie of its own.
   The limits on guesses and emails, and the chance they leave a stranger, are beside `LIMITS`.
 - **Guests** (`signin.py`): `chess-coach invite` makes a link with a random secret, of which only a hash is stored.
+  It is a guest's only way in, so it works in all their browsers for its 30 days, for the address it was first opened with.
+  `decide` alone says what a link is worth: `open`, `used` by someone else, `expired`, `revoked` or `unknown`.
   Run it with the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.

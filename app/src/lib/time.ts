@@ -1,11 +1,40 @@
-// Perth (AWST) is UTC+8 all year, with no daylight saving, so the conversion is a fixed
-// offset. Doing it by hand avoids depending on time-zone data in the JavaScript engine.
+// Days and times as the player reads them, in their own time zone and not the device's. The server says which it is
+// (`players` in GET /api/health); until then, and where nothing else is set, it is Perth's.
+const USUAL = 'Australia/Perth';
+// Perth is UTC+8 all year, with no daylight saving, so its conversion is a fixed offset. Doing it by hand avoids
+// depending on time-zone data in the JavaScript engine.
 const PERTH_OFFSET_MS = 8 * 60 * 60 * 1000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function perthParts(iso: string) {
+let zone = USUAL;
+let clock: Intl.DateTimeFormat | null = null; // null for Perth
+
+/** Whose clock is shown from now on. A name this engine does not know changes nothing. Set it before a time is drawn. */
+export function setTimeZone(name: string) {
+  if (name === zone) return;
+  try {
+    clock =
+      name === USUAL
+        ? null
+        : new Intl.DateTimeFormat('en-GB', { timeZone: name, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    zone = name;
+  } catch {
+    // Not a zone here.
+  }
+}
+
+export const timeZone = (): string => zone;
+
+/** "Perth time", for beside a time. */
+export const timeZoneLabel = (): string => `${zone.split('/').pop()!.replaceAll('_', ' ')} time`;
+
+function partsOf(iso: string) {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return null;
+  if (clock) {
+    const found = new Map(clock.formatToParts(ms).map((part) => [part.type, Number(part.value)]));
+    return { year: found.get('year')!, month: found.get('month')! - 1, day: found.get('day')!, hours: found.get('hour')!, minutes: found.get('minute')! };
+  }
   const date = new Date(ms + PERTH_OFFSET_MS);
   return {
     year: date.getUTCFullYear(),
@@ -16,25 +45,25 @@ function perthParts(iso: string) {
   };
 }
 
-/** "3:42 pm" in Perth time. */
-export function formatPerthTime(iso: string): string {
-  const parts = perthParts(iso);
+/** "3:42 pm". */
+export function formatTime(iso: string): string {
+  const parts = partsOf(iso);
   if (!parts) return '';
   const hour12 = parts.hours % 12 === 0 ? 12 : parts.hours % 12;
   return `${hour12}:${String(parts.minutes).padStart(2, '0')} ${parts.hours < 12 ? 'am' : 'pm'}`;
 }
 
-/** "12 Nov 2026" in Perth time. */
-export function formatPerthDate(iso: string): string {
-  const parts = perthParts(iso);
+/** "12 Nov 2026". */
+export function formatDate(iso: string): string {
+  const parts = partsOf(iso);
   if (!parts) return '';
   return `${parts.day} ${MONTHS[parts.month]} ${parts.year}`;
 }
 
-/** "12 Nov 2026, 6:41 pm" in Perth time. */
-export function formatPerthDateTime(iso: string): string {
-  const date = formatPerthDate(iso);
-  return date ? `${date}, ${formatPerthTime(iso)}` : '';
+/** "12 Nov 2026, 6:41 pm". */
+export function formatDateTime(iso: string): string {
+  const date = formatDate(iso);
+  return date ? `${date}, ${formatTime(iso)}` : '';
 }
 
 /** Whole seconds as "12s", "1m 05s". */

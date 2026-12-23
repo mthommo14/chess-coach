@@ -1,6 +1,6 @@
 // How the desktop screens write scores, clocks, dates and results. Pure.
 import type { GameOutcome } from '@/api/types';
-import { formatPerthDate } from '@/lib/time';
+import { formatDate } from '@/lib/time';
 
 const MATE = 10000;
 /** Nobody evaluates to 90 pawns, so anything past this is a stored mate. */
@@ -75,12 +75,12 @@ const MONTHS: Record<string, string> = {
   Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December',
 };
 
-/** "Today", "Yesterday" or "21 Dec", with the year when it is not this one, in Perth time. */
+/** "Today", "Yesterday" or "21 Dec", with the year when it is not this one, in the player's time zone. */
 function shortDay(iso: string, now: Date): string {
-  const day = formatPerthDate(iso);
-  const today = formatPerthDate(now.toISOString());
+  const day = formatDate(iso);
+  const today = formatDate(now.toISOString());
   if (day === today) return 'Today';
-  if (day === formatPerthDate(new Date(now.getTime() - 86_400_000).toISOString())) return 'Yesterday';
+  if (day === formatDate(new Date(now.getTime() - 86_400_000).toISOString())) return 'Yesterday';
   return day.endsWith(today.slice(-4)) ? day.slice(0, -5) : day;
 }
 
