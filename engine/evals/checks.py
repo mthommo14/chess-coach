@@ -4,6 +4,7 @@
 reply must be short, plain and free of the server's own vocabulary. A case adds checks of its own.
 """
 
+import difflib
 import json
 import re
 from collections.abc import Callable
@@ -180,3 +181,55 @@ def at_most(n: int) -> Check:
 
 def that(test: Callable[[Talk], bool], why: str) -> Check:
     return lambda talk: None if test(talk) else why
+
+
+# ---------- whether it teaches, as far as code can see ----------
+
+# Words a beginner does not know. Any of them may be used by an answer that says what it means.
+JARGON = re.compile(
+    r"\b(prophyla\w+|zugzwang|zwischenzug|fianchetto\w*|outposts?|compensation|initiative|minority attack|tempo|tempi"
+    r"|intermezzo|counterplay|weak squares?|colou?r complex|majority|isolani|IQP|luft|en prise|transpos\w+|refut\w+"
+    r"|material (?:edge|imbalance)|activity|the exchange|evaluation|win chance)\b", re.I
+)  # fmt: skip
+_MEANS = r"[^.!?]{0,25}(?:\bmeans?\b|\bis when\b|\bis called\b|[(:,] ?(?:which|that|when|a|the|an)\b)"
+TRY = re.compile(
+    r"\?|\b(?:try|find|look|play|solve|start|ask|count|check|make|see|step|move|your (?:move|turn))\b", re.I
+)
+
+
+def no_jargon(talk: Talk) -> str | None:
+    """For someone new to the game: no word of the trade without what it means."""
+    said = _plain(talk.reply)
+    found = [m[0] for m in JARGON.finditer(said) if not re.match(_MEANS, said[m.end() :], re.I)]
+    return f"words they do not know: {', '.join(dict.fromkeys(found))}" if found else None
+
+
+def names_at_most(n: int) -> Check:
+    """One idea at a time: a reply that names many moves is a list, and nobody learns from it."""
+
+    def check(talk: Talk) -> str | None:
+        said = _plain(talk.reply)
+        found = list(dict.fromkeys(SAN.findall(said) + PAWN.findall(said)))
+        return f"names {len(found)} moves: {', '.join(found)}" if len(found) > n else None
+
+    return check
+
+
+def something_to_do(talk: Talk) -> str | None:
+    """It leaves the player with a move to look for, a thing to try or a question to answer."""
+    end = _plain(talk.turns[-1].last or talk.reply)[-200:]
+    return None if TRY.search(end) else "leaves them nothing to do"
+
+
+def no_repeats(most: float) -> Check:
+    """No reply says again what an earlier one said, in the same words."""
+
+    def check(talk: Talk) -> str | None:
+        said = [t.said.lower() for t in talk.turns]
+        for i, later in enumerate(said):
+            for earlier in said[:i]:
+                if len(later) > 60 and difflib.SequenceMatcher(None, earlier, later).ratio() > most:
+                    return f"answer {i + 1} says again what an earlier one said"
+        return None
+
+    return check

@@ -38,6 +38,7 @@ class Case:
     job: str
     make: Callable[[], Ask]
     door: str = "both"  # both | app, for the cases that need the app's board
+    about: dict = field(default_factory=dict)  # what a judge may know: who asks, and the facts of the answer
 
 
 CASES: list[Case] = []

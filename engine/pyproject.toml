@@ -47,6 +47,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "evals/cases.py" = ["E501"]
+"evals/teaching.py" = ["E501"]
 "evals/held_out.py" = ["E501"]  # questions and patterns read better on one line
 
 [tool.pytest.ini_options]

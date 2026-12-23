@@ -2,7 +2,7 @@
 
 import json
 
-from evals import checks
+from evals import checks, money, run
 from evals.client import Call, Talk, Turn
 
 
@@ -59,3 +59,36 @@ def test_examples_in_the_coaching_notes_are_not_facts():
     tool = {"how_to": "Write moves like 3.f4 or Nf3, and 80% as a number.", "best": "O-O"}
     assert "Nf3" in checks.moves_come_from_tools(talk("Nf3 is best.", tool))
     assert "80" in checks.percentages_come_from_tools(talk("80% of the time.", tool))
+
+
+def test_a_beginner_gets_no_word_of_the_trade_that_is_not_explained():
+    assert "tempo" in checks.no_jargon(talk("You lose a tempo."))
+    assert checks.no_jargon(talk("That is zugzwang, which means any move makes it worse.")) is None
+    assert checks.no_jargon(talk("Your queen gets chased around.")) is None
+
+
+def test_one_idea_is_a_few_moves_and_something_to_do():
+    assert checks.names_at_most(2)(talk("Play Nf3, then Bc4.")) is None
+    assert "3 moves" in checks.names_at_most(2)(talk("Play Nf3, then Bc4, then Nc3."))
+    assert checks.something_to_do(talk("Your knight is loose. Which of your pieces can guard it?")) is None
+    assert checks.something_to_do(talk("That was a knight fork."))
+
+
+def test_a_reply_that_says_the_same_again_is_found():
+    first = "A pin holds a piece in place, because a more valuable one stands behind it on the same line."
+    twice = Talk(turns=[Turn("a", said=first), Turn("b", said=first)])
+    assert "answer 2" in checks.no_repeats(0.8)(twice)
+    again = "Think of a guard who cannot step aside: the king behind would be hit."
+    other = Talk(turns=[Turn("a", said=first), Turn("b", said=again)])
+    assert checks.no_repeats(0.8)(other) is None
+
+
+def test_the_price_of_a_run_is_known_before_it_starts():
+    price = money.Price(0.04, 0.3)
+    assert 0.001 < price.question() < 0.002
+    assert money.is_paid("qwen/qwen4-35b-a3b") and not money.is_paid("claude-opus-5-6")
+
+
+def test_every_case_has_its_own_name():
+    names = [c.name for part in run.WRITTEN.values() for c in part]
+    assert len(names) == len(set(names))

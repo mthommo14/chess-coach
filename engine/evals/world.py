@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import time
 from pathlib import Path
 
@@ -34,9 +35,14 @@ def stop_jobs() -> None:
     from chess_coach import jobs
 
     for job in jobs.active():
-        if job["pid"]:
+        if not job["pid"]:
+            continue
+        # a job starts its own process group, engine included
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(job["pid"])], capture_output=True, check=False)
+        else:
             with contextlib.suppress(ProcessLookupError):
-                os.killpg(job["pid"], signal.SIGTERM)  # a job starts its own process group, engine included
+                os.killpg(job["pid"], signal.SIGTERM)
 
 
 def games() -> list[dict]:

@@ -1,41 +1,44 @@
-"""Runs the questions and writes down what held.
+"""Asks the coach the questions and writes down what held.
 
-    uv run python -m evals.run                      every case once, over MCP
-    uv run python -m evals.run --door app --only training --repeat 3
+    uv run python -m evals.run                                every case once, over MCP
+    uv run python -m evals.run --door app --only training     one job, through the app's own chat
+    uv run python -m evals.run --door app --part quick --model qwen/qwen4-35b-a3b --budget 1
 
 The conversations go to `.scratch_evals/<name>/`, one file each; the scores go to `scores.json` beside them.
+`python -m evals.judge <name>` then marks what code cannot, and `python -m evals.compare <before> <after>` puts two
+runs of the same questions side by side.
 """
 
 import argparse
 import asyncio
+import collections
 import dataclasses
 import json
+import multiprocessing
+import os
 import shutil
 import statistics
 import sys
 import time
 import traceback
+from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from pathlib import Path
 
-from chess_coach import state
-from chess_coach.config import ENGINE_ROOT
-from evals import client, world
+from evals import bank_cases, client, money, world
 from evals.cases import CASES, Case
 from evals.checks import EVERY, MCP_ONLY
 from evals.held_out import HELD_OUT
+from evals.teaching import TEACHING
 
-OUT = ENGINE_ROOT.parent / ".scratch_evals"
-PAID = OUT / "paid.txt"
+OUT = money.OUT
+WRITTEN = {"cases": CASES, "held-out": HELD_OUT, "teaching": TEACHING}
+BANK = ("quick", "tuning", "held_out")
+MOST_A_TALK = 0.05  # dollars: the coach's own daily limit, and each conversation has a day of its own
+WAIT_SECONDS = 900  # for one conversation, engine and all
 
 
-def paid() -> float:
-    """Dollars spent on paid models by every run so far."""
-    return float(PAID.read_text()) if PAID.exists() else 0.0
-
-
-def _pay(usd: float) -> None:
-    if usd:
-        PAID.write_text(f"{paid() + usd:.6f}\n")
+def load(part: str) -> list[Case]:
+    return bank_cases.cases(part) if part in BANK else WRITTEN[part]
 
 
 def _transcript(case: Case, talk: client.Talk, failed: dict[str, str]) -> str:
@@ -49,45 +52,75 @@ def _transcript(case: Case, talk: client.Talk, failed: dict[str, str]) -> str:
     return "\n".join(out)
 
 
-async def run_case(case: Case, template: Path, folder: Path, door: str, model: str, effort: str | None, n: int) -> dict:
-    data = folder / "data"
+async def run_case(
+    case: Case,
+    template: Path,
+    folder: Path,
+    door: str,
+    model: str,
+    effort: str | None,
+    price: money.Price | None,
+    n: int,
+) -> dict:
+    from chess_coach import state
+    from chess_coach.coach import engine
+
+    data = folder / f"data-{os.getpid()}"
     shutil.rmtree(data, ignore_errors=True)
     shutil.copytree(template, data)
     world.use(data)
+    os.environ["CHESS_COACH_DAILY_USD"] = str(MOST_A_TALK)
+    row = {"case": case.name, "job": case.job, "level": case.about.get("level"), "n": n, "checks": 1, "failed": {},
+           "seconds": 0, "calls": 0, "refused": 0, "tool_tokens": 0, "words": 0, "usage": {}}  # fmt: skip
     try:
         ask = case.make()
-        try:
-            talk = await client.talk(ask.turns, door, model, effort, ask.board)
-        finally:
-            _pay(state.spent_today())  # the data is new for each conversation, so this is what it cost
+        talk = await asyncio.wait_for(client.talk(ask.turns, door, model, effort, ask.board, price), WAIT_SECONDS)
         checks = EVERY | (MCP_ONLY if door == "mcp" else {}) | ask.checks
         failed = {name: why for name, check in checks.items() if (why := check(talk))}
+        (folder / f"{case.name}.{n}.md").write_text(_transcript(case, talk, failed), encoding="utf-8")
+        kept = dataclasses.asdict(talk) | {"case": case.name, "job": case.job, "about": case.about}
+        (folder / f"{case.name}.{n}.json").write_text(json.dumps(kept, indent=1), encoding="utf-8")
+        row |= {
+            "checks": len(checks), "failed": failed,
+            "seconds": round(sum(t.seconds for t in talk.turns) / len(talk.turns), 1), "calls": len(talk.calls),
+            "refused": sum(c.failed for c in talk.calls), "tool_tokens": sum(len(c.text) for c in talk.calls) // 4,
+            "words": len(talk.turns[-1].said.split()), "usage": talk.usage,
+        }  # fmt: skip
+    except client.Billed:
+        raise
+    except Exception as err:
+        traceback.print_exc()
+        row["failed"] = {"ran": f"stopped with an error: {type(err).__name__}"}
     finally:
-        from chess_coach.coach import engine
-
         engine.close()  # it was opened for this case's data
         world.stop_jobs()
-    (folder / f"{case.name}.{n}.md").write_text(_transcript(case, talk, failed), encoding="utf-8")
-    (folder / f"{case.name}.{n}.json").write_text(json.dumps(dataclasses.asdict(talk), indent=1), encoding="utf-8")
-    shutil.rmtree(data, ignore_errors=True)
-    return {
-        "case": case.name, "job": case.job, "n": n, "checks": len(checks), "failed": failed,
-        "seconds": round(sum(t.seconds for t in talk.turns) / len(talk.turns), 1), "calls": len(talk.calls),
-        "refused": sum(c.failed for c in talk.calls), "tool_tokens": sum(len(c.text) for c in talk.calls) // 4,
-        "words": len(talk.turns[-1].said.split()), "usage": talk.usage,
-    }  # fmt: skip
+        row["usd"] = state.spent_today()  # the data is new for each conversation, so this is what it cost
+        shutil.rmtree(data, ignore_errors=True)
+    return row
+
+
+def _one(part: str, name: str, *rest) -> dict:
+    """In a process of its own, because the coach reads whose data to use from the environment."""
+    case = next(c for c in load(part) if c.name == name)
+    return asyncio.run(run_case(case, *rest))
 
 
 def summary(rows: list[dict]) -> dict:
     checks = sum(r["checks"] for r in rows)
     missed = sum(len(r["failed"]) for r in rows)
+    used: collections.Counter = collections.Counter()
+    for r in rows:
+        used.update(r["usage"])
+
+    def middle(of: str) -> float:
+        return statistics.median(r[of] for r in rows) if rows else 0
+
     return {
         "conversations": len(rows), "clean": sum(not r["failed"] for r in rows),
         "checks_held": round(100 * (checks - missed) / checks, 1) if checks else 0.0,
-        "refused_calls": sum(r["refused"] for r in rows),
-        "median_seconds": statistics.median(r["seconds"] for r in rows) if rows else 0,
-        "median_calls": statistics.median(r["calls"] for r in rows) if rows else 0,
-        "median_tool_tokens": statistics.median(r["tool_tokens"] for r in rows) if rows else 0,
+        "refused_calls": sum(r["refused"] for r in rows), "median_seconds": middle("seconds"),
+        "median_calls": middle("calls"), "median_tool_tokens": middle("tool_tokens"), "median_words": middle("words"),
+        "tokens": dict(used), "usd": round(sum(r["usd"] for r in rows), 5),
     }  # fmt: skip
 
 
@@ -100,54 +133,91 @@ def table(rows: list[dict]) -> str:
                    f"| {statistics.median(r['seconds'] for r in mine):.0f} "
                    f"| {statistics.median(r['calls'] for r in mine):.0f} "
                    f"| {statistics.median(r['tool_tokens'] for r in mine):.0f} | {why} |")  # fmt: skip
+    out.append("")
+    for by in ("job", "level"):
+        for value in sorted({r[by] for r in rows if r[by]}):
+            mine = [r for r in rows if r[by] == value]
+            out.append(f"- {by} {value}: {sum(not r['failed'] for r in mine)} of {len(mine)} clean")
     return "\n".join(out)
 
 
-async def main() -> None:
+def _arguments() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--door", choices=["mcp", "app"], default="mcp")
     ap.add_argument("--model", default="claude-opus-5-6")
-    ap.add_argument("--effort", choices=["low", "medium", "high"])
+    ap.add_argument("--effort", choices=["none", "low", "medium", "high"])
+    ap.add_argument("--part", choices=[*WRITTEN, *BANK], default="cases",
+                    help="which questions; held-out and held_out are kept apart from tuning")  # fmt: skip
     ap.add_argument("--only", nargs="*", default=[], help="case names or jobs")
-    ap.add_argument("--held-out", action="store_true", help="the questions kept apart from tuning")
+    ap.add_argument("--first", type=int, help="only this many of them")
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--workers", type=int, default=1, help="conversations at the same time")
     ap.add_argument("--name", default=time.strftime("%m%d-%H%M"))
-    ap.add_argument(
-        "--budget", type=float, default=0.5, help="stop once paid models have cost this many dollars, all runs"
-    )
-    args = ap.parse_args()
+    ap.add_argument("--budget", type=float, help="needed for a paid model: the most all paid runs ever may have cost")
+    return ap.parse_args()
 
+
+def _price(args: argparse.Namespace, questions: int) -> money.Price | None:
+    """Say what the run will cost before it starts. Ends the program when it may not start."""
+    if not money.is_paid(args.model):
+        print(f"{questions} questions to {args.model} on the Claude login, which costs no money.", flush=True)
+        return None
+    if args.budget is None:
+        sys.exit("Give --budget for a paid model: the most that all paid runs together, ever, may have cost.")
+    price = money.price(args.model)
+    most = questions * price.question()
+    print(f"{questions} questions to {args.model}: at most about ${most:.3f}. "
+          f"Spent before this: ${money.spent():.4f} of the ${args.budget:.2f} allowed.", flush=True)  # fmt: skip
+    if money.spent() + most > args.budget:
+        sys.exit("That could go over the budget. Ask fewer questions with --first or --only.")
+    return price
+
+
+def main() -> None:
+    args = _arguments()
     template = OUT / "world"
     if not (template / "coach.duckdb").exists():
         world.build(template)
-    chosen = [c for c in (HELD_OUT if args.held_out else CASES) if c.door in ("both", args.door)
-              and (not args.only or c.name in args.only or c.job in args.only)]  # fmt: skip
+    chosen = [c for c in load(args.part) if c.door in ("both", args.door)
+              and (not args.only or c.name in args.only or c.job in args.only)][: args.first]  # fmt: skip
+    todo = collections.deque((c, n) for n in range(1, args.repeat + 1) for c in chosen)
+    price = _price(args, sum(len(c.about.get("turns") or [1]) for c in chosen) * args.repeat)
     folder = OUT / args.name
     folder.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
-    for n in range(1, args.repeat + 1):
-        for c in chosen:
-            if "/" in args.model and paid() >= args.budget - 0.01:
-                sys.exit(f"Stopped: paid models have cost ${paid():.4f} of the ${args.budget:.2f} allowed.")
-            try:
-                row = await run_case(c, template, folder, args.door, args.model, args.effort, n)
-            except client.Billed as err:
-                sys.exit(str(err))
-            except Exception:
-                traceback.print_exc()
-                row = {"case": c.name, "job": c.job, "n": n, "checks": 1, "failed": {"ran": "stopped with an error"},
-                       "seconds": 0, "calls": 0, "refused": 0, "tool_tokens": 0, "words": 0, "usage": {}}  # fmt: skip
-            rows.append(row)
-            print(f"{'ok ' if not row['failed'] else 'NO '} {c.name} {row['seconds']}s {row['calls']} calls "
-                  + "; ".join(f"{k}: {v}" for k, v in row["failed"].items()), flush=True)  # fmt: skip
-            meta = {"door": args.door, "model": args.model, "effort": args.effort, "summary": summary(rows)}
-            (folder / "scores.json").write_text(json.dumps(meta | {"rows": rows}, indent=1), encoding="utf-8")
+    running: set[Future] = set()
+    # A new process every few conversations, so that nothing a coach leaves open piles up.
+    with ProcessPoolExecutor(args.workers, multiprocessing.get_context("spawn"), max_tasks_per_child=10) as pool:
+        while todo or running:
+            while todo and len(running) < args.workers:
+                if price and money.spent() + MOST_A_TALK * (len(running) + 1) > args.budget:
+                    print("Stopped: the next question could go over the budget.", flush=True)
+                    todo.clear()
+                    break
+                c, n = todo.popleft()
+                rest = (template, folder, args.door, args.model, args.effort, price, n)
+                running.add(pool.submit(_one, args.part, c.name, *rest))
+            finished, running = wait(running, return_when=FIRST_COMPLETED)
+            for done in finished:
+                try:
+                    row = done.result()
+                except client.Billed as err:
+                    pool.shutdown(cancel_futures=True)
+                    sys.exit(str(err))
+                money.pay(row["usd"])
+                rows.append(row)
+                print(f"{'NO ' if row['failed'] else 'ok '} {row['job']} {row['case']} {row['seconds']}s "
+                      f"{row['calls']} calls " + "; ".join(f"{k}: {v}" for k, v in row["failed"].items()),
+                      flush=True)  # fmt: skip
+                meta = {"door": args.door, "model": args.model, "effort": args.effort, "part": args.part}
+                kept = meta | {"summary": summary(rows), "rows": rows}
+                (folder / "scores.json").write_text(json.dumps(kept, indent=1), encoding="utf-8")
     text = f"{json.dumps(summary(rows))}\n\n{table(rows)}\n"
     (folder / "scores.md").write_text(text, encoding="utf-8")
     print(text)
-    if "/" in args.model:
-        print(f"Paid so far, all runs: ${paid():.4f}")
+    if price:
+        print(f"Paid so far, all runs: ${money.spent():.4f}")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
