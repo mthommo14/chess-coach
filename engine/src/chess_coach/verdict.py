@@ -105,18 +105,31 @@ def runs_into(fen: str, text: str) -> dict:
     }  # fmt: skip
 
 
-def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
-    """The move of `color` that lost the most on the way to `b`, or None when none was worse than Good.
-
-    `b` carries the moves that led to it. As in `quick`, a scan of every position finds the moves worth a full search;
-    here those are only the player's own, and at most the worst SUSPECTS of them. `game_id` is the game
-    the practice game started from."""
+def _played(b: chess.Board, color: str, game_id: str | None) -> list[dict]:
+    """Review rows for the moves that led to `b`. As in `quick`, a scan of every position finds the moves worth a full
+    search; here those are only the player's own, and at most the worst SUSPECTS of them."""
 
     def suspects(rows: list[dict]) -> list[int]:
         mine = [i for i in triage.flagged(rows) if rows[i]["mine"]]
         return sorted(mine, key=lambda i: rows[i]["loss"], reverse=True)[:SUSPECTS]
 
-    rows = quick.look(_as_game(b, color == "white"), lambda p, depth: evaluate(p, depth, game_id), suspects)
+    return quick.look(_as_game(b, color == "white"), lambda p, depth: evaluate(p, depth, game_id), suspects)
+
+
+def smallest_slip(b: chess.Board, color: str, game_id: str | None = None) -> tuple[str, int] | None:
+    """For a game with no bad move: the one of `color` that gave the most away, and how many points of win chance."""
+    rows = [r for r in _played(b, color, game_id) if r["mine"]]
+    worst = max(rows, key=lambda r: r["loss"], default=None)
+    if worst is None or worst["loss"] < 0.01:
+        return None
+    return words.numbered(worst["fen_before"], [worst["uci"]]), round(100 * worst["loss"])
+
+
+def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
+    """The move of `color` that lost the most on the way to `b`, or None when none was worse than Good.
+
+    `b` carries the moves that led to it, and `game_id` is the game the practice game started from."""
+    rows = _played(b, color, game_id)
     bad = [i for i, r in enumerate(rows) if r["mine"] and r["depth"] == DEPTH and r["cls"] in commentary.BAD]
     if not bad:
         return None

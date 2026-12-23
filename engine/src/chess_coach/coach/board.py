@@ -465,7 +465,11 @@ def _played_on(parsed: BoardState, voice: facts.Voice) -> list[str]:
            f"The player's own moves were {', '.join(own)}; every other move was Stockfish's."]  # fmt: skip
     worst = costliest_move(parsed)
     if worst is None:
+        from chess_coach import verdict
+
         out.append("None of the player's own moves lost much: each was Good or better.")
+        if slip := verdict.smallest_slip(b, parsed.orientation):
+            out.append(f"The one that gave the most away was {slip[0]}, only {slip[1]}% of win chance.")
     else:
         out.append(f"The player's move that cost the most: {worst['move']}, a {worst['label'].lower()}, from "
                    f"{worst['win_before']:.0f}% to {worst['win_after']:.0f}%. {worst['comment']}")  # fmt: skip

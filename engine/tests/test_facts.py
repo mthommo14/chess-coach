@@ -71,6 +71,34 @@ def test_a_win_chance_in_words(win, said):
     assert facts.standing(win, YOU_WHITE, chess.WHITE) == said
 
 
+def test_a_whole_answer_to_why_a_move_is_bad():
+    said = facts.answer(
+        "22.Qf3", False, "you are clearly better", "it is about level", "Gives your advantage away.",
+        "22...f6: their pawn goes to f6 and attacks your knight on e5", (1, 1),
+        ("22.Qh5", "Attacks their pawn on f7."), YOU_WHITE,
+    )  # fmt: skip
+    assert said == (
+        "It gives your advantage away. Next comes 22...f6: their pawn attacks your knight on e5. "
+        "Before it, you were clearly better; after it, it is about level. "
+        "22.Qh5 was better: it attacks their pawn on f7."
+    )
+
+
+def test_a_whole_answer_leaves_out_what_says_nothing():
+    said = facts.answer(
+        "26...Nc3", False, "you are clearly better", "you are clearly better",
+        "There was a quiet move that was better.",
+        "27.Ne3: their knight goes to e3", (2, 2), ("26...Kd7", "You keep the advantage."), YOU_BLACK,
+    )  # fmt: skip
+    assert said == "You are still clearly better. 26...Kd7 was better: you stay clearly better."
+
+
+def test_a_whole_answer_to_a_move_that_is_fine():
+    said = facts.answer("3.Nf3", True, "it is about level", "it is about level", "Develops the knight.", None, (0, 0),
+                        None, YOU_WHITE)  # fmt: skip
+    assert said == "3.Nf3 is fine. It develops the knight. It is still about level."
+
+
 @pytest.mark.parametrize(
     "said, told",
     [("Lets them win a queen for a knight.", "Lets you win a queen for a knight."),

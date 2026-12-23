@@ -516,12 +516,14 @@ def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False)
     out = {"worst": said(worst), "why_it_was_so_bad": {k: v for k, v in why.items() if k not in ("board", "summary")},
            "others": [said(r) for r in found[1:]],
            "summary": f"Found your costliest slip, against {worst['opp_username']}"}  # fmt: skip
+    at, answer = out["worst"], out["why_it_was_so_bad"].pop("answer")
+    out = {"answer": f"Against {at['against']} on {at['date']}, {at['the_move']}. {answer}"} | out
     return out | ({"board": why["board"]} if show else {})
 
 
 def _pattern_text(p: dict, analysed: int) -> dict:
     """One kind of mistake in a sentence with its numbers in it, so that none of them is mixed up on the way."""
-    often = [f"{c['context']} ({c['count']} of {p['count']})" for c in p["often"][:2]]
+    often = [f"{c['context'].replace('_', ' ')} ({c['count']} of {p['count']})" for c in p["often"][:2]]
     return {
         "pattern": p["pattern"], "title": p["title"], "meaning": p["meaning"],
         "in_numbers": f"{p['count']} times, in {p['games']} of your {analysed} analysed games; "
@@ -535,6 +537,9 @@ def get_mistakes(args: dict) -> dict:
     if found["patterns"]:
         shown = found["patterns"][: args.get("limit", 5)]
         found["patterns"] = [_pattern_text(p, found["analysed_games"]) for p in shown]
+        worst = found["patterns"][0]
+        often = f" Mostly {worst['mostly_when'][0]}." if worst["mostly_when"] else ""
+        found = {"answer": f"{worst['title']}: {worst['in_numbers']}.{often} {worst['meaning']}"} | found
         summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
     else:
         summary = "No mistakes on record yet"

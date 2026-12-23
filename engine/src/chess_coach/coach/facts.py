@@ -186,6 +186,23 @@ def verdict_rows(
 _CHANGE = re.compile(r"\s*(Your|Their) win chance (went|would go) from \d+% to \d+%\.")
 
 
+_ON = re.compile(r"\bthe (king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])\b")
+
+
+def _with_owners(said: str, boards: list[chess.Board], voice: Voice) -> str:
+    """ "the rook on f3" says nothing about whose it is, and a reader who guesses is wrong half the time."""
+
+    def owner(m: re.Match) -> str:
+        kind, at = chess.PIECE_NAMES.index(m[1]), chess.parse_square(m[2])
+        for b in boards:
+            piece = b.piece_at(at)
+            if piece and piece.piece_type == kind:
+                return f"{voice.whose(piece.color)} {m[1]} on {m[2]}"
+        return m[0]
+
+    return _ON.sub(owner, said)
+
+
 def why(rows: list[dict], voice: Voice, *, solving: bool = False) -> str | None:
     """The review's sentence on a move, naming both sides rightly. `solving` keeps the better move out of it."""
     mover = rows[0]["color"] == "w"
@@ -195,7 +212,8 @@ def why(rows: list[dict], voice: Voice, *, solving: bool = False) -> str | None:
         return None
     if voice.player is None or voice.player != mover:
         said = _other_side(said, voice, mover)
-    return said
+    before = chess.Board(rows[0]["fen_before"])
+    return _with_owners(said, [chess.Board(rows[1]["fen_before"]), before], voice)
 
 
 def _other_side(said: str, voice: Voice, mover: chess.Color) -> str:
@@ -215,3 +233,59 @@ def _object(voice: Voice, color: chess.Color) -> str:
     if voice.player is None:
         return "White" if color else "Black"
     return "you" if color == voice.player else "them"
+
+
+# ---------- the whole answer ----------
+
+_VERB = re.compile(
+    r"(?:Allows|Attacks|Castles|Completes|Develops|Does|Forks|Gets|Gives|Holds|Keeps|Lets|Loses|Makes|Misses|Moves"
+    r"|Protects|Sets|Takes|Threatens|Wins)\b"
+)
+_SAYS_HOW = re.compile(r"\b(win|wins|won|mate|Forks|which|guarded|under attack|take back|chance to)\b", re.I)
+_SAYS_NOTHING = re.compile(
+    r"There was|Castling was better|Fine, though|(?:You|They|White|Black) keeps? the|Keeps the|Holds on"
+    r"|The best there is|Completely winning|The game is already lost"
+)
+_ONLY_GOES = re.compile(r" goes to [a-h][1-8](?: and(?= attacks| threatens))?")
+
+
+def sentence(said: str) -> str:
+    """The review leaves out who does it ("Lets them win a pawn."), which reads as a note and not as speech."""
+    return f"It {said[0].lower()}{said[1:]}" if _VERB.match(said) else said
+
+
+def _reason(said: str | None, stands: str) -> str:
+    """Why the better move was better, as the end of a sentence: what it does, or else how the game then stands."""
+    if said is None or _SAYS_NOTHING.match(said):
+        return stands.replace(" are ", " stay ", 1).replace(" is ", " stays ", 1)
+    text = sentence(said).rstrip(".")
+    return text[0].lower() + text[1:]
+
+
+def answer(
+    move: str, fine: bool, before: str, after: str, why: str | None, reply: str | None, lead: tuple[int, int],
+    better: tuple[str, str | None] | None, voice: Voice,
+) -> str:  # fmt: skip
+    """Why a move is good or bad, whole and right as it stands. The coach only has to put it in its own voice.
+
+    `before` and `after` are how the game stood, `lead` is the count before the line and at its end, `reply` is what
+    the other side plays and what that does, and `better` is the better move with what it does."""
+    why = None if why and _SAYS_NOTHING.match(why) else why
+    out = [f"{move} is fine."] if fine else []
+    if why:
+        out.append(sentence(why))
+    if not fine and reply and not (why and _SAYS_HOW.search(why)):
+        san, _, does = reply.partition(": ")
+        does = _ONLY_GOES.sub("", does)
+        if len(does.split()) > 2:  # "their pawn" alone: it goes somewhere, and nothing can be seen to happen
+            out.append(f"Next comes {san}: {does}.")
+    if after == before:
+        stands = after.replace(" are ", " are still ", 1).replace(" is ", " is still ", 1)
+    else:
+        stands = f"before it, {before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)}; after it, {after}"
+    if lead[0] != lead[1] and not fine:
+        stands += f", and {_lead(lead[1], voice) if lead[1] else 'the points are level'}"
+    out.append(f"{capital(stands)}.")
+    if better:
+        out.append(f"{better[0]} was better: {_reason(better[1], before)}.")
+    return " ".join(out)

@@ -222,16 +222,21 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     rows = facts.verdict_rows(start, move, (sign * cp_before, pv), (sign * cp_after, reply_moves))
     rows[0]["cls"] = label  # the same rounding of a second search as above
     result = exchange.swing(start, played, mover)
+    fine = label not in commentary.BAD
+    what_follows = facts.line(start, played, voice)
+    because = facts.why(rows, voice, solving=solving)
     out = {
+        "answer": "",
         "move": san,
         "by": voice.side(mover),
         "verdict": _verdict(label, win_before, win_after, voice, mover),
-        "why": facts.why(rows, voice, solving=solving),
-        "what_follows": facts.line(start, played, voice),
+        "why": because,
+        "what_follows": what_follows,
         "count": facts.change(start, line_boards[-1], voice),
         "at_the_end": facts.count(line_boards[-1], voice),
         "how_it_ends": _end(line_boards[-1], sign * cp_after, voice),
     }
+    better = None
     if solving:
         out["better"] = "Kept back: they are still solving this. Do not say what it is."
     elif move != best:
@@ -243,6 +248,13 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
             "count": facts.change(start, best_boards[-1], voice),
             "how_it_ends": _end(best_boards[-1], sign * cp_before, voice),
         }
+        better = (out["better"]["move"], out["better"]["why"])
+    first = chess.WHITE if voice.player is None else voice.player
+    out["answer"] = facts.answer(
+        san, fine, facts.standing(win_before, voice, mover), facts.standing(win_after, voice, mover), because,
+        what_follows[1] if len(what_follows) > 1 else None,
+        (exchange.balance(start, first), exchange.balance(line_boards[-1], first)), None if fine else better, voice,
+    )  # fmt: skip
     out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
             "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:
