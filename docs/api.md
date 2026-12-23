@@ -1144,6 +1144,82 @@ The whole conversation, for an app that was closed, reloaded or cut off, or that
 - A conversation from before this route existed has only the turns since.
 - An unknown `session_id` gets `404` with `not_found`.
 
+### GET /api/chats
+
+The player's conversations, the one used last first, for the list of threads.
+
+Query: `limit` (1 to 100, default 50) and `before`, the `next` of the answer before.
+
+```json
+{
+  "chats": [
+    {
+      "session_id": "5f0c1b1e-6c0e-4b57-9f0e-2f1f6f0f3c11",
+      "name": null,
+      "color": "teal",
+      "message": "Why was 7.Bxg8 so bad?",
+      "about": { "kind": "game", "id": "143211223344", "title": "Loss to example_friend" },
+      "board": {
+        "fen": "r1bq1rk1/pp2ppbp/2Np1np1/8/4P3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 9",
+        "orientation": "white",
+        "last_move": { "uci": "d4c6", "san": "Nxc6" }
+      },
+      "turns": 4,
+      "status": "done",
+      "started_at": "2026-12-23T03:15:00Z",
+      "used_at": "2026-12-23T04:02:00Z"
+    }
+  ],
+  "next": null
+}
+```
+
+- `next` is `null` when these are all there are.
+  Otherwise there are older ones, and `GET /api/chats?before=<next>` gives them.
+- `name` and `color` are what `PATCH` kept, or `null`.
+- `message` is the first thing the player said, cut at 200 characters.
+  It is empty when the conversation began with a move that answered the coach.
+- `about` is the first thing the conversation was about, from the boards that were sent and from what the coach opened, or `null` when it was about nothing in particular.
+  `kind` is `game` (a reviewed or pasted game), `ai_game`, `puzzles` (a puzzle set), `lesson` (an opening lesson) or `walk` (a lesson on the board), and `id` is the one its own address takes.
+  `title` is `null` when the server does not have the thing any more.
+- `board` is the position that the newest board shows, for a small picture: what the coach put on it last, a line at its end, and otherwise the board that was sent.
+  `last_move` is the move that led there, or `null`.
+  `board` is `null` when there never was one.
+- `turns` is how many questions there are, and `status` is that of the newest one, as in `GET /api/chat/{session_id}`.
+- `used_at` is when the last question was asked.
+  A new name or colour does not change it.
+- A conversation is in the list from the moment its first `POST /api/chat` answers `200`.
+  A board that nobody has asked about is known only to the browser it is open in.
+
+### PATCH /api/chat/{session_id}
+
+Keeps the name the player gave the conversation, and its colour, so that they are the same on every device.
+Send only what changes:
+
+```json
+{ "name": "My Alien Gambit", "color": "teal" }
+```
+
+- `name` is at most 80 characters, and `null` or only spaces takes it away.
+- `color` is one of the app's own names for the colours of threads, in small letters, or `null`.
+  The server keeps it and does not read it.
+
+Returns the conversation as `GET /api/chats` has it, or `404` with `not_found`.
+
+### DELETE /api/chat/{session_id}
+
+Deletes the conversation, and stops the answer when one is being written.
+Returns `200 { "ok": true }`, also when it is deleted already, or `404` with `not_found` when there is none.
+
+It is gone from every address at once, and `POST /api/chat/{session_id}/restore` brings it back for 10 minutes.
+After that every word of it is deleted for good, the next time a list of conversations is asked for.
+What the coach made in it stays: puzzle sets, lessons, and lessons on the board.
+
+### POST /api/chat/{session_id}/restore
+
+Undoes `DELETE`.
+Returns the conversation as `GET /api/chats` has it, with its name and colour, or `404` with `not_found` when it is too late.
+
 ### POST /api/chat/{session_id}/interrupt
 
 Stops the running turn for that session.
@@ -1812,8 +1888,6 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
 {
   "analysed_games": 12,
   "games_needed": 20,
-  "through": "2026-12-20T03:15:00Z",
-  "note": "Only 12 analysed games. About 20 are needed, so this is a first hint, not a settled pattern.",
   "mistakes": [
     {
       "pattern": "missed_mate",
@@ -1826,7 +1900,6 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
       "often": [{ "context": "while_ahead", "count": 2 }]
     }
   ],
-  "stories": [{ "story": "comeback", "title": "Came back from a losing position", "games": 2 }],
   "trend": {
     "pattern": "missed_mate",
     "title": "Missed a forced mate",
@@ -1835,9 +1908,7 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
     "recent": null,
     "previous": null
   },
-  "clock": { "seconds": 360, "move": 20, "eligible": 7, "met": 4 },
-  "goals": [],
-  "checks": [],
+
   "time_class": "rapid",
   "over_time": {
     "games_each": 20,
@@ -1848,8 +1919,7 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
         "mistakes_per_game": 2.7, "affected": 6 }
     ],
     "change": "unclear",
-    "says": "Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does.",
-    "games": [{ "id": "143211223344", "ended_at": "2026-12-19T10:00:00Z", "accuracy": 74.2 }]
+    "says": "Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does."
   },
   "puzzles": {
     "tried": 64,
@@ -1865,7 +1935,7 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
               "last_at": "2026-12-12T03:15:00Z", "last_mistakes": 1 }],
     "next_due_at": "2026-12-27T03:15:00Z"
   },
-  "days": { "last_28": [false, true], "this_week": 3, "in_a_row": 2 }
+  "days_in_a_row": 2
 }
 ```
 
@@ -1874,7 +1944,7 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
   `affected` is how many of the games have the mistake named in `trend`.
   `change` is `better`, `worse` or `unclear`, from the accuracy of the last two groups, and `null` with fewer than two.
   It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
-  `games` are the newest 120 with their accuracy, oldest first, for a chart of dots.
+
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
   `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is or where it comes from.
@@ -1883,14 +1953,12 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
   It is due again 1, 3, 7, 16, 35 and then every 75 days after that drill, one step for each day it was drilled without a mistake since the last mistake; a line whose last drill had mistakes is due the next day.
   `due` is the longest waiting first, and lines that were never drilled are not in it.
   `next_due_at` is when the next of the others is due, or `null`.
-- `days` are days in the player's time zone with a finished puzzle, a drill, a practice game or a question to the coach.
-  `last_28` ends with today, `this_week` counts the last 7, and `in_a_row` counts back from today, or from yesterday when there is nothing today yet.
-  It is there to look back on: the app shows `in_a_row` from 2 up, and never warns that it could end.
+- `days_in_a_row` counts days in the player's time zone with a finished puzzle, a drill, a practice game or a question to the coach, back from today, or from yesterday when there is nothing today yet.
+  It is there to look back on: the app shows it from 2 up, and never warns that it could end.
 - `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
   The app must not claim a change from one group.
-- `clock` counts 10-minute games without increment that reached move 20 with a recorded clock, and how many still had `seconds` left.
-- `goals` and `checks` are what the coach wrote down with the player, newest first, each `{ "id", "kind", "text", "evidence", "status", "outcome", "created_at", "updated_at" }`.
+- Below `games_needed` analysed games everything here is a first hint and not a settled pattern, and the app says so.
 
 ### GET /api/strength
 
