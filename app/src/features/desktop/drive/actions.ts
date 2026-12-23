@@ -374,7 +374,8 @@ export function playAgain() {
   const before = workspace.onShow();
   const drill = drillOf(before);
   if (drill) return drillLine(drill.line);
-  change((board) => again(board));
+  const game = newId();
+  change((board) => again(board, game));
   if (before.line.moves.length > 0 && isAgainst(before)) showToast('A new game.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 

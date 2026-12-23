@@ -9,7 +9,7 @@ import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { isThreadColor, nextColor } from '../threads';
 import { count, fields, flag, known, list, oneOf, text } from './check';
 import { hold } from './line';
-import { newBoard, type Board, type Choice, type Choices, type LibraryView, type Opponent, type Subject, type Thread, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Watch, type Workspace } from './model';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readLine, readMarks, readResume, readShow, readTrial, SPEEDS } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
@@ -77,11 +77,28 @@ function readWalk(value: unknown, id: string): Walk | null {
   return walk.id === id && readEvent(walk.board) && Array.isArray(walk.parts) && text(walk.status) && text(walk.how) ? (value as Walk) : null;
 }
 
+/** A clock comes back standing: nobody was at the board in between. */
+function readClock(value: unknown): Clock | null {
+  const { base, add, white, black } = fields(value);
+  return count(base) > 0 ? { base: count(base), add: count(add), white: count(white), black: count(black), since: null } : null;
+}
+
 function readSubject(value: unknown): Subject | null {
   const stored = fields(value);
   const id = text(stored.id);
   const title = text(stored.title);
-  if (stored.kind === 'play') return { kind: 'play', label: text(stored.label), goal: GOALS.find((goal) => goal === stored.goal) ?? null, resigned: flag(stored.resigned) };
+  if (stored.kind === 'play') {
+    return {
+      ...PLAY,
+      label: text(stored.label),
+      goal: GOALS.find((goal) => goal === stored.goal) ?? null,
+      resigned: flag(stored.resigned),
+      game: text(stored.game),
+      people: stored.people ? { turns: flag(fields(stored.people).turns) } : null,
+      clock: readClock(stored.clock),
+      // A warning is worked out again.
+    };
+  }
   if (id === null) return null;
   switch (stored.kind) {
     case 'game':

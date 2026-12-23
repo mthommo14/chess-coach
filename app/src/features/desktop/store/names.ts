@@ -6,8 +6,8 @@ import { dayText, outcomeText, plural } from '../format';
 import { isThreadColor, nextColor, type ThreadColor } from '../threads';
 import { isAsked } from './layers';
 import { shownFen } from './line';
-import { START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
-import { AGAINST, hasBegun, isAgainst, isGame, opponentStep, playFen, resultOf } from './play';
+import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
+import { AGAINST, hasBegun, isAgainst, isGame, isTwo, opponentStep, playFen, resultOf, winnerOf } from './play';
 import { drillOf, isUnsolved, sessionOf } from './subjects';
 import { boardOf } from './threads';
 import { phaseOf } from './walk';
@@ -95,6 +95,8 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
     case 'play': {
       const result = resultOf(main);
       if (result) return RESULT[result];
+      const winner = isTwo(main) ? winnerOf(main) : null;
+      if (winner) return winner === 'nobody' ? RESULT.drew : `${colorName(winner)} won`;
       if (isGame(main)) return `Move ${playFen(main).split(' ')[5]}`;
       if (thread.asked !== null) return 'Question';
       return line.moves.length > 0 || hasBegun(main) ? 'Board' : 'Say something, or move a piece';
@@ -109,7 +111,7 @@ export function isMyMove(board: Board): boolean {
   const { subject, line } = board;
   switch (subject.kind) {
     case 'play':
-      return isGame(board) && turnOf(playFen(board)) === board.side;
+      return isAgainst(board) && isGame(board) && turnOf(playFen(board)) === board.side;
     case 'puzzles':
       return sessionOf(board) ? isUnsolved(board) : subject.count > 0 && subject.done < subject.count;
     case 'lesson': {

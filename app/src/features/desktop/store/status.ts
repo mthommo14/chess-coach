@@ -1,12 +1,14 @@
 // What is said beside the board: who has the pieces, whose turn it is, and what the coach is asked about. Pure.
 import type { AiGame, Color, GameReview } from '@/api/types';
+import { checkSquare } from '@/features/board/pieces';
 import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 
+import { riskTitle } from '../board/play/risk';
 import { drillTurn } from '../drill';
 import { isAsked, isLeading } from './layers';
 import { fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
 import { colorName, other, START_FEN, turnOf, type Board } from './model';
-import { AGAINST, hasBegun, isAgainst, isGame, isPlaying, opponentStep, owesMove, playEnding, playFen, resultOf } from './play';
+import { AGAINST, hasBegun, isAgainst, isGame, isPlaying, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
 
@@ -58,7 +60,7 @@ export function isLoading({ subject }: Board): boolean {
   }
 }
 
-const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', resigned: 'You gave up' } as const;
+const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', time: 'Time is up', resigned: 'You gave up' } as const;
 /** The themes that say that the answer wins. */
 const WINS = /^(crushing|advantage|mate)/;
 
@@ -80,16 +82,28 @@ function aboutPuzzle({ puzzle, phase }: PuzzleState, missed: boolean): Pick<Stri
 
 const opponentName = (board: Board): string => `Stockfish${opponentStep(board)}`;
 
-function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
-  const theirs = other(board.side);
-  const result = resultOf(board);
-  if (result) {
-    const how = ENDINGS[playEnding(board)!];
-    return { side: null, left: result === 'drew' ? how : result === 'won' ? `${how}. You won` : how === ENDINGS.resigned ? how : `${how}. Stockfish won`, right: 'engine' };
-  }
-  if (isGame(board)) return { side: theirs, left: opponentName(board), right: owesMove(board) ? fact('thinking') : fact('Evaluation hidden while you play') };
+/** "Checkmate. You won", or null while the board can be played on. */
+export function howItEnded(board: Board): string | null {
   const ending = playEnding(board);
-  if (ending) return { side: null, left: ENDINGS[ending], right: 'engine' };
+  if (ending === null) return null;
+  const winner = winnerOf(board);
+  if (winner === null || winner === 'nobody') return ENDINGS[ending];
+  if (isTwo(board)) return `${ending === 'resigned' ? `${colorName(other(winner))} gave up` : ENDINGS[ending]}. ${colorName(winner)} won`;
+  if (ending === 'resigned') return ENDINGS.resigned;
+  return `${ENDINGS[ending]}. ${winner === board.side ? 'You' : 'Stockfish'} won`;
+}
+
+function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
+  const ended = howItEnded(board);
+  if (ended) return { side: null, left: ended, right: 'engine' };
+  const { subject, line } = board;
+  if (subject.kind === 'play' && subject.warning) return { side: null, left: riskTitle(subject.warning), right: null };
+  const now = line.cursor === line.moves.length;
+  const checked = now && checkSquare(playFen(board)) !== null;
+  if (isTwo(board)) return { side: turnOf(shownFen(board)), left: `${toMove(shownFen(board))}${checked ? ', and in check' : ''}`, right: null };
+  if (isGame(board) && checked && !owesMove(board)) return { side: null, left: 'You are in check. Your move', right: HIDDEN };
+  const theirs = other(board.side);
+  if (isGame(board)) return { side: theirs, left: opponentName(board), right: owesMove(board) ? fact('thinking') : fact('Evaluation hidden while you play') };
   return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
 }
 
@@ -204,7 +218,7 @@ function isFinding(board: Board): boolean {
 }
 
 /** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
-export const conceals = (board: Board): boolean => !board.show && !board.revealed && (isFinding(board) || (!board.trial && isGame(board) && hasBegun(board)));
+export const conceals = (board: Board): boolean => !board.show && !board.revealed && (isFinding(board) || (!board.trial && isGame(board) && (isTwo(board) || hasBegun(board))));
 
 /** The moves the engine is shown for: none while it is kept from the player. */
 export const isAnalysis = (board: Board): boolean => !conceals(board) && !(isPlaying(board) && isAgainst(board) && playEnding(board) === null && playFen(board) === START_FEN);

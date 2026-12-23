@@ -1,0 +1,115 @@
+// A position that is put together by hand: the pieces on the board, who is to move, and which castling is still
+// possible. Pure. What it says is wrong is what the rules of the game do not allow.
+import { Chess } from 'chess.js';
+
+import type { Color } from '@/api/types';
+import { placementFromFen } from '@/features/board/pieces';
+import type { PieceCode } from '@/features/board/pieceSvgs';
+
+import { colorName, other, START_FEN } from '../../store/model';
+
+/** Castling as a FEN writes it: White's kingside and queenside, then Black's. */
+export type Right = 'K' | 'Q' | 'k' | 'q';
+
+export interface Setup {
+  readonly pieces: Readonly<Record<string, PieceCode>>;
+  readonly turn: Color;
+  /** Castling that the player has ruled out. */
+  readonly lost: readonly Right[];
+}
+
+const FILES = 'abcdefgh';
+const MOST_PIECES = 16;
+const MOST_PAWNS = 8;
+
+/** Where the king and the rook of each castling have to stand. */
+const HOMES: Readonly<Record<Right, readonly [string, PieceCode, string, PieceCode]>> = {
+  K: ['e1', 'wK', 'h1', 'wR'],
+  Q: ['e1', 'wK', 'a1', 'wR'],
+  k: ['e8', 'bK', 'h8', 'bR'],
+  q: ['e8', 'bK', 'a8', 'bR'],
+};
+export const RIGHTS: readonly { readonly right: Right; readonly label: string }[] = [
+  { right: 'K', label: 'White, kingside' },
+  { right: 'Q', label: 'White, queenside' },
+  { right: 'k', label: 'Black, kingside' },
+  { right: 'q', label: 'Black, queenside' },
+];
+
+export const EMPTY: Setup = { pieces: {}, turn: 'white', lost: [] };
+
+export function setupFrom(fen: string): Setup {
+  const [, turn, rights = '-'] = fen.split(' ');
+  const pieces = Object.fromEntries(placementFromFen(fen).map(({ square, code }) => [square, code]));
+  const setup: Setup = { pieces, turn: turn === 'b' ? 'black' : 'white', lost: [] };
+  return { ...setup, lost: possible(setup).filter((right) => !rights.includes(right)) };
+}
+
+/** Puts a piece on a square, or takes away what is there. Each side has one king, so a second one is the first one moved. */
+export function put(setup: Setup, square: string, code: PieceCode | null): Setup {
+  const pieces = Object.fromEntries(Object.entries(setup.pieces).filter(([at, one]) => at !== square && !(code?.[1] === 'K' && one === code)));
+  return { ...setup, pieces: code ? { ...pieces, [square]: code } : pieces };
+}
+
+/** Takes a piece to another square, or off the board. */
+export function shift(setup: Setup, from: string, to: string | null): Setup {
+  const code = setup.pieces[from];
+  if (!code || from === to) return setup;
+  const lifted = put(setup, from, null);
+  return to ? put(lifted, to, code) : lifted;
+}
+
+/** The castling that is possible with the pieces where they stand. */
+export const possible = ({ pieces }: Setup): readonly Right[] =>
+  RIGHTS.map(({ right }) => right).filter((right) => {
+    const [king, isKing, rook, isRook] = HOMES[right];
+    return pieces[king] === isKing && pieces[rook] === isRook;
+  });
+
+export const allows = (setup: Setup, right: Right): boolean => possible(setup).includes(right) && !setup.lost.includes(right);
+
+export const toggle = (setup: Setup, right: Right): Setup => ({
+  ...setup,
+  lost: setup.lost.includes(right) ? setup.lost.filter((one) => one !== right) : [...setup.lost, right],
+});
+
+export function fenOf(setup: Setup): string {
+  const rows = [8, 7, 6, 5, 4, 3, 2, 1].map((rank) =>
+    [...FILES]
+      .map((file) => {
+        const code = setup.pieces[`${file}${rank}`];
+        return code ? (code[0] === 'w' ? code[1]! : code[1]!.toLowerCase()) : '1';
+      })
+      .join('')
+      .replace(/1+/g, (empty) => String(empty.length)),
+  );
+  const rights = RIGHTS.flatMap(({ right }) => (allows(setup, right) ? [right] : [])).join('') || '-';
+  return `${rows.join('/')} ${setup.turn === 'white' ? 'w' : 'b'} ${rights} - 0 1`;
+}
+
+/** The pieces at home. */
+export const FULL: Setup = setupFrom(START_FEN);
+
+/** What cannot be so in a game, in one sentence, or null when it is a position. */
+export function problemOf(setup: Setup): string | null {
+  const all = Object.entries(setup.pieces);
+  if (!all.some(([, code]) => code[1] === 'K')) return 'Each side needs a king.';
+  for (const side of ['white', 'black'] as const) {
+    const mine = all.filter(([, code]) => code[0] === side[0]);
+    if (!mine.some(([, code]) => code[1] === 'K')) return `${colorName(side)} needs a king.`;
+    if (mine.filter(([, code]) => code[1] === 'P').length > MOST_PAWNS) return `${colorName(side)} has more than eight pawns.`;
+    if (mine.length > MOST_PIECES) return `${colorName(side)} has more than sixteen pieces.`;
+  }
+  if (all.some(([square, code]) => code[1] === 'P' && (square[1] === '1' || square[1] === '8'))) return 'A pawn cannot stand on the first or the last row.';
+  const waits = other(setup.turn);
+  if (new Chess(fenOf({ ...setup, turn: waits })).inCheck()) return `${colorName(waits)} is in check, so ${colorName(waits)} has to be the one to move.`;
+  return null;
+}
+
+/** How a position that can be so has ended already, or null when there is something to play. */
+export function endOf(setup: Setup): string | null {
+  const chess = new Chess(fenOf(setup));
+  if (chess.isCheckmate()) return 'This is checkmate.';
+  if (chess.isStalemate()) return 'This is stalemate.';
+  return chess.isInsufficientMaterial() ? 'Neither side can win this.' : null;
+}

@@ -22,6 +22,7 @@ import type { ChatState } from '@/features/chat/chatReducer';
 import type { PlayedMove, PuzzleState } from '@/features/puzzle/puzzleMachine';
 import type { PuzzleSession } from '@/features/puzzle/session';
 
+import type { Risk } from '../board/play/risk';
 import type { Drill } from '../drill';
 import type { ThreadColor } from '../threads';
 
@@ -36,13 +37,33 @@ export interface Line {
   readonly cursor: number;
 }
 
-/** Any position to move on, alone or against Stockfish (`Board.opponent`). `label` names where it came from. */
+/** The time of the side to move goes down from `since`, and stands while that is null. In milliseconds. */
+export interface Clock {
+  /** What each side began with, and what every move adds. */
+  readonly base: number;
+  readonly add: number;
+  readonly white: number;
+  readonly black: number;
+  readonly since: number | null;
+}
+
+/** Any position to move on, alone, against Stockfish (`Board.opponent`) or by two people. `label` names where it came from. */
 export interface PlaySubject {
   readonly kind: 'play';
   readonly label: string | null;
   /** What the position was chosen for, when the coach set it up. */
   readonly goal: 'win' | 'draw' | null;
+  /** The player has given up, or in a game of two people the side to move has. */
   readonly resigned: boolean;
+  /** What the server knows the game as. The board's own id until there is a second game on it. */
+  readonly game: string | null;
+  /** Two people play at this board, and it turns to whoever is to move when they want it to. */
+  readonly people: { readonly turns: boolean } | null;
+  readonly clock: Clock | null;
+  /** The piece that the player's last move leaves to be taken. Stockfish waits until they have said what they want. */
+  readonly warning: Risk | null;
+  /** How many moves there were at the last warning. */
+  readonly warned: number | null;
 }
 
 /** One of the player's games, or one that was pasted. */
@@ -318,7 +339,7 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
   };
 }
 
-export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false };
+export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null };
 
 /** A board with every piece at home, for whatever the player does with it. */
 export const freeBoard = (id: string, set: Partial<Board> = {}): Board => newBoard(id, PLAY, set);

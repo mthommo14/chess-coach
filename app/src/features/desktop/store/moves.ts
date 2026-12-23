@@ -42,7 +42,7 @@ export function move(board: Board, uci: string, now: number): Board {
   if (board.trial || board.show) return tryMove(board, uci);
   const { subject, line } = board;
   const atEnd = line.cursor === line.moves.length;
-  if (isPlaying(board) && atEnd) return playMove(board, uci);
+  if (isPlaying(board) && atEnd) return playMove(board, uci, now);
   if (sessionOf(board)?.puzzle?.phase === 'solving') return actOnPuzzle(board, { type: 'move', uci, now });
   if (phaseOf(board) === 'asking') return walkTry(board, uci);
   if (isMyAiMove(board)) return aiMove(board, uci);
