@@ -6,8 +6,8 @@ import re
 import httpx
 import pytest
 
-from chess_coach import state
-from chess_coach.coach import chat, openrouter, proof, tools
+from chess_coach import knowledge, state
+from chess_coach.coach import chat, first, known, openrouter, proof, tools
 from tests import world
 from tests.chat_fakes import parse_stream
 
@@ -28,13 +28,28 @@ def asks(name: str, args: str) -> list[dict]:
     ]
 
 
+def sorts(messages: list[dict]) -> bool:
+    """Whether a call asks which of the known questions this is, and not for an answer."""
+    return messages[0]["content"] == known.instructions()
+
+
+class Number(str):
+    """A reply to that. Without one among the replies the model says 0: none of them."""
+
+
 @pytest.fixture
 def server(chat_client, monkeypatch):
     """The app with the coach on OpenRouter. `replies` are handed out in order, `sent` is what was asked."""
     replies, sent = [], []
 
     def answer(request: httpx.Request) -> httpx.Response:
-        sent.append(json.loads(request.content))
+        body = json.loads(request.content)
+        if sorts(body["messages"]):
+            said = replies.pop(0) if replies and isinstance(replies[0], Number) else "0"
+            return (
+                httpx.Response(503) if said == "fails" else httpx.Response(200, text=stream({"content": said}, cost=0))
+            )
+        sent.append(body)
         reply = replies.pop(0)
         return httpx.Response(reply) if isinstance(reply, int) else httpx.Response(200, text=reply)
 
@@ -106,6 +121,65 @@ def test_a_plain_question_has_its_answer_before_the_model_is_asked(server):
     assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
     assert events[1][1]["name"] == "get_mistakes" and len(sent) == 1
     assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool"]
+
+
+def _number(question: str) -> Number:
+    return Number(next(n for n, k in enumerate(known.questions(), 1) if k.question == question))
+
+
+def test_a_question_the_notes_know_gets_the_checked_answer_word_for_word(server):
+    client, replies, sent = server
+    replies.append(_number("What is a fork?"))
+    events = ask(client, "whats a fork, it keeps saying i missed one")
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
+    assert events[1][1]["name"] == "read_knowledge" and events[2][1]["ok"] and not sent
+    asked = dict(knowledge.notes()["tactics/fork"].asked)
+    assert events[3][1]["text"] == asked["What is a fork?"]
+
+    # The model has the question, the note and the answer for what they ask after it.
+    replies.append(stream({"content": "Yes, a pawn forks two pieces as well."}))
+    ask(client, "can a pawn do that too", events[0][1]["session_id"])
+    assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool", "assistant", "user"]
+
+
+def test_two_questions_at_once_get_both_answers(server):
+    client, replies, sent = server
+    first, second = "What is Elo, and how do ratings work?", "Is my rating good? Is 400, 1000 or 1500 good?"
+    replies.append(Number(f"{_number(first)}, {_number(second)}"))
+    events = ask(client, "whats an elo. is 400 bad")
+    asked = dict(knowledge.notes()["tournaments/elo"].asked)
+    assert [d["text"] for n, d in events if n == "text_delta"] == [f"{asked[first]}\n\n{asked[second]}"] and not sent
+
+
+def test_another_language_and_a_wish_get_the_note_in_the_coachs_own_words(server):
+    client, replies, sent = server
+    replies += [Number(_number("What is a fork?") + "*"), stream({"content": "Een vork valt twee stukken aan."})]
+    ask(client, "wat is een vork bij schaken")
+    assert json.loads(sent[0]["messages"][-1]["content"])["id"] == "tactics/fork"
+
+    state.add_memory("preference", "You want short words, as you are eight years old.", None)
+    replies += [_number("What is a fork?"), stream({"content": "One piece hits two at once."})]
+    events = ask(client, "what is a fork")
+    assert [d["text"] for n, d in events if n == "text_delta"] == ["One piece hits two at once."] and len(sent) == 2
+
+
+def test_the_coach_answers_when_nobody_says_which_question_it_is(server, caplog):
+    client, replies, sent = server
+    for said in ("I think it is question 12.", "999", ""):
+        replies += [Number(said), stream({"content": "It hits two pieces at once."})]
+        ask(client, "what is a fork")
+    assert len(sent) == 3
+
+    replies += [Number("fails"), stream({"content": "It hits two pieces at once."})]
+    assert ask(client, "what is a fork")[-1][0] == "done"
+    assert "Nobody said which question it is" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "message", ["What should I work on this week?", "i want to die", "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 what is this"]
+)
+def test_what_a_rule_knows_is_not_sorted_again(message):
+    assert not first.ready_for(message, None)["general"]
 
 
 def test_an_answer_with_a_made_up_move_is_written_again(server):

@@ -7,8 +7,8 @@ Four steps, all in memory and without a model:
 3. A word that is in no note is taken as the start of one ("zugz"), or as a misspelling of one from a title, the
    keywords or an opening's name.
 4. SQLite's full-text search ranks the notes by those words and by the pairs that stand together, a title before
-   keywords before the text. A note with one title or keyword phrase that says the whole question comes before one that
-   has the words here and there.
+   keywords before the text. A note with one title, keyword phrase or question people ask (`## Asked`) that says the
+   whole question comes before one that has the words here and there.
 """
 
 import difflib
@@ -87,13 +87,16 @@ class _Index:
 
     `stems` matches a word in any form ("losing" finds "lose"), and `exact` puts the notes with the very word first, so
     that "opposition" is not "opposite". Both hold the notes without the words that say nothing, so that "lose queen" is
-    a pair in "losing my queen". `phrases` has a row for each title, keyword phrase and opening.
+    a pair in "losing my queen". `phrases` has a row for each title, keyword phrase, opening and question people ask.
     """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._con = sqlite3.connect(":memory:", check_same_thread=False)
-        rows = [(n.id, *(" ".join(_words(part)) for part in (n.title, _keywords(n), n.text))) for n in notes().values()]
+        rows = [
+            (n.id, *(" ".join(_words(part)) for part in (n.title, _keywords(n), " ".join([n.text, *_questions(n)]))))
+            for n in notes().values()
+        ]
         for table, tokenizer in (("stems", "porter unicode61"), ("exact", "unicode61")):
             self._con.execute(
                 f"CREATE VIRTUAL TABLE {table} USING fts5(id UNINDEXED, title, keywords, body, tokenize='{tokenizer}')"
@@ -102,7 +105,11 @@ class _Index:
         self._con.execute("CREATE VIRTUAL TABLE phrases USING fts5(id UNINDEXED, words, tokenize='porter unicode61')")
         self._con.executemany(
             "INSERT INTO phrases VALUES (?, ?)",
-            [(n.id, " ".join(_words(p))) for n in notes().values() for p in (n.title, *_keywords(n).split(","))],
+            [
+                (n.id, " ".join(_words(p)))
+                for n in notes().values()
+                for p in (n.title, *_keywords(n).split(","), *_questions(n))
+            ],
         )
         # What a misspelt word may have been meant as.
         self._names = sorted({w for r in rows for w in f"{r[1]} {r[2]}".split() if len(w) > 3})
@@ -165,6 +172,10 @@ def _words(text: str) -> list[str]:
 
 def _keywords(note: Note) -> str:
     return f"{note.keywords}, {note.opening or ''}"
+
+
+def _questions(note: Note) -> list[str]:
+    return [question for question, _ in note.asked]
 
 
 @lru_cache(maxsize=1)

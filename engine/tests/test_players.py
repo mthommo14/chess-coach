@@ -9,7 +9,7 @@ import pytest
 from chess_coach import config, db, jobs, lessons, openings, players, review, state
 from chess_coach.coach import openrouter
 from tests.chat_fakes import parse_stream
-from tests.test_openrouter import asks, stream
+from tests.test_openrouter import asks, sorts, stream
 
 MINE, THEIRS = {}, {players.HEADER: "friend"}
 # What only one player's data holds: usernames, names, opponents, and the word `_fill` marks their saved work with.
@@ -168,6 +168,8 @@ def talking(both, monkeypatch):
 
     def answer(request: httpx.Request) -> httpx.Response:
         messages = json.loads(request.content)["messages"]
+        if sorts(messages):
+            return httpx.Response(200, text=stream({"content": "0"}, cost=0))
         sent.append(messages)
         since = len(messages) - max(i for i, m in enumerate(messages) if m["role"] == "user") - 1
         tools = [("list_games", '{"limit": 2}'), ("get_memory", "{}"),

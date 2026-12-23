@@ -348,14 +348,14 @@ class ChatManager:
                 return
             claudes = await turn.work(_claudes_own, turn.session_id)
             prompt = await turn.work(_prompt, message, parsed, turn.session_id, claudes is not None)
-            ready = await turn.work(first.ready_for, message, parsed) if openrouter.enabled() else ()
+            ready = await turn.work(first.ready_for, message, parsed) if openrouter.enabled() else {}
             client = new_client(turn.session_id, claudes)
             await client.connect()
             turn.client = client
             try:
                 if turn.stopped.is_set():
                     return
-                await client.query(prompt, *ready)
+                await client.query(prompt, **ready)
                 async for msg in _while_it_speaks(client.receive_response()):
                     await emit(tr.feed(msg))
                     if kind(msg) == "ResultMessage":

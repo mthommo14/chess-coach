@@ -14,7 +14,7 @@ import chess
 
 from chess_coach import brilliant, notesearch
 from chess_coach.coach import board as practice
-from chess_coach.coach import drawn, typed
+from chess_coach.coach import drawn, known, typed
 from chess_coach.words import numbered
 
 MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
@@ -321,9 +321,24 @@ def opening(message: str, parsed: practice.BoardState | None) -> str:
     return "You played it as well as Stockfish would have: none of your moves gave anything away."
 
 
-def ready_for(message: str, parsed: practice.BoardState | None) -> tuple[str, list[First], str]:
+def _may_be_known(message: str, parsed: practice.BoardState | None, found: Sequence[First], told: str) -> bool:
+    """Whether the notes may hold the whole answer (`known.py`): when no rule has found what the question is about,
+    and nothing is going on that every message belongs to."""
+    if told or in_trouble(message) or any(f.tool != "search_knowledge" for f in found):
+        return False
+    if parsed and (parsed.mode == "lesson" or (parsed.puzzle and parsed.puzzle.get("status") == "solving")):
+        return False
+    return len(message.split()) <= known.LONGEST and _in_a_paste(message) is None
+
+
+def ready_for(message: str, parsed: practice.BoardState | None) -> dict:
     """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
-    return message, calls(message, parsed), opening(message, parsed)
+    found, told = calls(message, parsed), opening(message, parsed)
+    return {
+        "question": message, "first": found, "opening": told,
+        "general": _may_be_known(message, parsed, found, told),
+        "on_the_board": parsed is not None and parsed.screen.board_fen() != chess.STARTING_BOARD_FEN,
+    }  # fmt: skip
 
 
 def asked_for(first: First) -> str:

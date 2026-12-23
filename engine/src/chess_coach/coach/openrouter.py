@@ -25,7 +25,7 @@ import httpx
 from chess_coach import state
 from chess_coach.coach import board as practice
 from chess_coach.coach import first as rules
-from chess_coach.coach import proof, ready, tools
+from chess_coach.coach import known, proof, ready, tools
 from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
     AssistantMessage,
@@ -122,7 +122,7 @@ class OpenRouterClient:
         self._first: list[First] = []
         self._aside: list[dict] = []  # an answer that was sent back and why; it is never stored
         self._question = self._opening = ""
-        self._detail = False
+        self._detail = self._general = self._on_the_board = False
         self._stop = asyncio.Event()
 
     async def connect(self) -> None:
@@ -138,10 +138,14 @@ class OpenRouterClient:
         if self._http is not None:
             await self._http.aclose()
 
-    async def query(self, prompt: str, question: str, first: Sequence[First], opening: str) -> None:
+    async def query(
+        self, prompt: str, question: str, first: Sequence[First], opening: str,
+        *, general: bool = False, on_the_board: bool = False,
+    ) -> None:  # fmt: skip
         """`prompt` is the player's `question` with the board described before it. `first` are the tools the question
         plainly needs (`first.py`): they run before the model is asked. When they answer it, with `opening` before
-        them, the model is not asked at all (`ready.py`)."""
+        them, the model is not asked at all (`ready.py`). A `general` question may have its answer in the notes
+        (`known.py`)."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt, "question": question}]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
@@ -152,6 +156,7 @@ class OpenRouterClient:
         self._first = [f for f in first if not (goes_on and f.tool == "search_knowledge")]
         self._question, self._opening = question, opening
         self._detail = bool(MORE.search(self._question))
+        self._general, self._on_the_board = general, on_the_board
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -164,6 +169,7 @@ class OpenRouterClient:
             habit = ""
             if not self._first and (own := await self._example()):
                 self._first, habit = [own[0]], own[1]
+            answers = await self._known() if self._general and not habit else ""
             for first in self._first:
                 call = {"id": f"first_{uuid.uuid4().hex[:12]}", "type": "function",
                         "function": {"name": first.tool, "arguments": json.dumps(first.args)}}  # fmt: skip
@@ -176,7 +182,7 @@ class OpenRouterClient:
             if habit and fresh:
                 text = f"Here is one from your games. {fresh[-1]['answer']} {habit}"
             else:
-                text = ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
+                text = answers or ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
                 text = text or ready.answer(self._question, fresh, earlier, self._opening)
             said = [m["content"] for m in self._messages if m["role"] == "assistant" and m.get("content")]
             text = text or ready.about_the_player(self._question, proof.results(self._new), said)
@@ -230,6 +236,36 @@ class OpenRouterClient:
     async def _example(self) -> tuple[First, str] | None:
         return await asyncio.to_thread(rules.example, self._question, proof.results(self._messages))
 
+    async def _known(self) -> str:
+        """The checked answer to a question the notes know, once the model has said which one it is. The note is read
+        first, for what they ask after it. When it has to be put in other words, for somebody who writes in another
+        language or has said how they want to be spoken to, the model gets the note and says it."""
+        turns = [i for i, m in enumerate(self._messages) if m["role"] == "user"]
+        before = None
+        if turns:
+            asked, said = self._messages[turns[-1]], self._messages[-1]
+            before = (asked.get("question") or asked["content"], said.get("content") or "")
+        body = self._body(
+            [
+                {"role": "system", "content": known.instructions()},
+                {"role": "user", "content": known.asked(self._question, before, on_the_board=self._on_the_board)},
+            ],
+            effort="none", most=known.MAX_TOKENS,
+        )  # fmt: skip
+        try:
+            async with asyncio.timeout(known.PATIENCE):
+                reply = await self._send(body)
+        except (TimeoutError, httpx.HTTPError) as err:
+            log.warning("Nobody said which question it is: %r", err)
+            return ""
+        found, in_english = known.chosen(reply["content"] or "")
+        if not found or self._stop.is_set():
+            return ""
+        self._first = [First("read_knowledge", {"id": i}) for i in dict.fromkeys(k.note for k in found)]
+        if not in_english or await asyncio.to_thread(state.list_memory, "preference", limit=1):
+            return ""
+        return "\n\n".join(k.answer for k in found)
+
     async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
         """Run the tools of one reply. The app gets everything they return; the model does not get the board, which
         only repeats for the app what the rest of the result says in words."""
@@ -272,20 +308,23 @@ class OpenRouterClient:
         return (text, proof.note(bad, words, most)) if bad or words > most else (text, None)
 
     async def _complete(self, use_tools: bool) -> dict:
-        """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`)."""
+        """The next message of the coach: words, or the tools it wants."""
+        messages = [
+            {"role": "system", "content": self.system},
+            *_sent(self._messages),
+            *_sent(self._new),
+            *self._aside,
+        ]
+        body = self._body(messages, effort=os.environ.get("CHESS_COACH_EFFORT") or "medium", most=MAX_TOKENS)
+        return await self._send(body | {"tools": _tools(), "tool_choice": "auto" if use_tools else "none"})
+
+    def _body(self, messages: list[dict], *, effort: str, most: int) -> dict:
         body = {
             "model": model(),
-            "messages": [
-                {"role": "system", "content": self.system},
-                *_sent(self._messages),
-                *_sent(self._new),
-                *self._aside,
-            ],
-            "tools": _tools(),
-            "tool_choice": "auto" if use_tools else "none",
+            "messages": messages,
             "stream": True,
-            "max_tokens": MAX_TOKENS,
-            "reasoning": {"effort": os.environ.get("CHESS_COACH_EFFORT") or "medium"},
+            "max_tokens": most,
+            "reasoning": {"effort": effort},
             "provider": {
                 "allow_fallbacks": True,
                 "max_price": {"prompt": terms().prompt, "completion": terms().completion},
@@ -293,6 +332,10 @@ class OpenRouterClient:
         }
         if route := os.environ.get("CHESS_COACH_ROUTE") or terms().providers:
             body["provider"]["order"] = route.split(",")
+        return body
+
+    async def _send(self, body: dict) -> dict:
+        """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`)."""
         reserved = state.reserve_spend(_most(body), daily_usd())
         if reserved is None:
             raise OverBudgetError
