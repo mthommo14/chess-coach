@@ -124,7 +124,6 @@ function readSubject(value: unknown): Subject | null {
         ready: flag(stored.ready),
         moments: Array.isArray(stored.moments) ? stored.moments.filter((ply) => typeof ply === 'number') : null,
         toSee: stored.toSee === null ? null : list(stored.toSee).filter((ply) => typeof ply === 'number'),
-        told: list(stored.told).filter((ply) => typeof ply === 'number'),
       };
     case 'puzzles':
       return { kind: 'puzzles', id, title, count: count(stored.count), done: count(stored.done), session: null, resume: readResume(stored.resume), waits: readWaits(stored.waits) };
@@ -266,13 +265,10 @@ export function restore(index: Index | null, found: readonly Thread[], fresh: { 
  */
 export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread; readonly turns: number | null }): Thread {
   const theirs = { ...thread, boards: thread.boards.map(hold) };
-  // Two that ask at once are one conversation, also for the window that has not heard its id yet.
-  const sessionId = mine.chat.sessionId ?? theirs.chat.sessionId;
-  if (mine.chat.turn.status !== 'idle') return { ...theirs, chat: mine.chat.sessionId === sessionId ? mine.chat : { ...mine.chat, sessionId }, words: mine.words, cut: theirs.cut && mine.cut, choices: mine.choices };
+  if (mine.chat.turn.status !== 'idle') return { ...theirs, chat: mine.chat, words: mine.words, cut: theirs.cut && mine.cut, choices: mine.choices };
   const known = keptThread(mine);
   const same = known.session === theirs.chat.sessionId && (turns === null || turns === known.turns) && known.cut === theirs.cut && JSON.stringify(known.items) === JSON.stringify(theirs.chat.items);
-  if (same) return { ...theirs, chat: mine.chat, words: mine.words };
-  return { ...theirs, chat: { ...theirs.chat, sessionId: theirs.chat.sessionId ?? sessionId }, unread: mine.unread || theirs.unread };
+  return same ? { ...theirs, chat: mine.chat, words: mine.words } : { ...theirs, unread: mine.unread || theirs.unread };
 }
 
 /** The order to save: this window's, with the threads others opened since it last looked. */

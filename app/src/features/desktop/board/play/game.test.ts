@@ -69,13 +69,13 @@ describe('a word before a piece is lost', () => {
     expect([warningOf(board), board.clue, warningOffers(board)]).toEqual([null, null, null]);
   });
 
-  test('left as it is, Stockfish answers, and nothing is said again for a few moves', () => {
+  test('left as it is, Stockfish answers, and for a few moves only the queen is worth another', () => {
     const left = letStand(warned());
     expect(owesMove(left)).toBe(true);
     expect(toCheck(left)).toBeNull();
     const soon = plays(left, 'f8a3 b1a3 g8f6 g1f3');
-    expect(toCheck(soon)).toBeNull();
-    expect(toCheck(plays(soon, 'b8c6 e2e3 a7a6 d2d3'))).not.toBeNull();
+    expect(toCheck(soon)).toMatchObject({ soon: true });
+    expect(toCheck(plays(soon, 'b8c6 e2e3 a7a6 d2d3'))).toMatchObject({ soon: false });
   });
 
   test('one that comes late is dropped', () => {

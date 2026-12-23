@@ -48,3 +48,14 @@ test('a move that loses nothing, or a player who wants no warning, waits for not
   expect(answer).toHaveBeenCalledTimes(2);
   expect(play).not.toHaveBeenCalled();
 });
+
+test('soon after another warning a rook is given away in silence, and the queen is not', () => {
+  const answer = jest.fn(() => () => undefined);
+  jest.mocked(engine.play).mockClear();
+  firstWarn('rnbqkbnr/pppp1ppp/8/4p3/P7/8/1PPPPPPP/RNBQKBNR w KQkq - 0 2|a1a3|soon', 'x', 'b1', answer);
+  expect(answer).toHaveBeenCalledTimes(1);
+  // The queen takes a knight that a pawn guards.
+  firstWarn('rnbqkb1r/pp1pp1pp/5n2/2p5/P7/5Q2/1PPP1PPP/1NB1KBNR w Kkq - 0 6|f3f6|soon', 'x', 'b1', answer);
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(engine.play).toHaveBeenCalledTimes(1);
+});

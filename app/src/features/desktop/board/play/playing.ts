@@ -35,19 +35,19 @@ const useSeen = () => useSyncExternalStore(watchPage, () => document.visibilityS
 
 // ---------- before Stockfish answers ----------
 
-/** The player's last move and the position before it, "fen|uci", where it has to be looked at. Null where nobody wants that. */
+/** The player's last move and the position before it, "fen|uci", where it has to be looked at, with "|soon" after another warning. Null where nobody wants that. */
 export function useWarned(board: Board): string | null {
   const level = usePlayer().data?.level.name ?? null;
   const wanted = warns(useAppearance(), level, useThread());
   const move = wanted ? toCheck(board) : null;
-  return move && `${move.fen}|${move.uci}`;
+  return move && [move.fen, move.uci, ...(move.soon ? ['soon'] : [])].join('|');
 }
 
 /** Says which piece the move loses, and otherwise lets Stockfish answer. What comes back stops either. */
 export function firstWarn(move: string | null, fen: string, id: string, answer: () => () => void): () => void {
-  const [before, uci] = move?.split('|') ?? [];
+  const [before, uci, soon] = move?.split('|') ?? [];
   const risk = before && uci ? riskOf(before, uci) : null;
-  if (!risk) return answer();
+  if (!risk || (soon && risk.piece !== 'q')) return answer();
   // Counting what can be taken does not see everything, so Stockfish at its best has to agree before anything is said.
   let stop = engine.play({ fen, last: null, step: null }, (best) => {
     const sure = confirmed(risk, fen, best);

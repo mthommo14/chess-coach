@@ -142,16 +142,19 @@ export function playAgain(board: Board, game: string): Board {
 
 // ---------- a warning, before Stockfish answers ----------
 
-/** From one warning to the next there are at least so many moves of both sides. */
+/** From one warning to the next there are at least so many moves of both sides, unless it is the queen. */
 const APART = 8;
 
-/** The player's last move with the position before it, when a warning about it would not be one too many. */
-export function toCheck(board: Board): { readonly fen: string; readonly uci: string } | null {
+/**
+ * The player's last move with the position before it, unless it was warned about already. `soon` after another warning
+ * only the queen is worth one more.
+ */
+export function toCheck(board: Board): { readonly fen: string; readonly uci: string; readonly soon: boolean } | null {
   const { moves, start } = board.line;
   const last = moves.at(-1);
   if (!owesMove(board) || last?.by !== 'me') return null;
   const { warned } = playOf(board)!;
-  return warned === null || moves.length - warned >= APART ? { fen: moves.at(-2)?.fen ?? start, uci: last.uci } : null;
+  return warned === moves.length ? null : { fen: moves.at(-2)?.fen ?? start, uci: last.uci, soon: warned !== null && moves.length - warned < APART };
 }
 
 /** Stockfish waits, and an arrow shows what can take the piece. Dropped when the game has moved on in the meantime. */

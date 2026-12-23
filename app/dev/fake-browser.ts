@@ -48,54 +48,6 @@ class FakeHistory {
   };
 }
 
-type Holding = (lock: object | null) => Promise<void> | void;
-
-/** The locks that the windows of a browser share. Each window asks for them through its own `of`. */
-class FakeLocks {
-  private readonly held = new Map<string, () => void>();
-  private pending: readonly { readonly name: string; readonly owner: object; readonly begin: () => void }[] = [];
-
-  private free(name: string) {
-    this.held.delete(name);
-    const next = this.pending.find((one) => one.name === name);
-    this.pending = this.pending.filter((one) => one !== next);
-    next?.begin();
-  }
-
-  of(owner: object) {
-    const mine = new Set<string>();
-    return {
-      closed: () => {
-        this.pending = this.pending.filter((one) => one.owner !== owner);
-        mine.forEach((name) => this.free(name));
-      },
-      locks: {
-        query: async () => ({ held: [...this.held.keys()].map((name) => ({ name })), pending: this.pending }),
-        request: (name: string, { ifAvailable, signal }: { readonly ifAvailable?: boolean; readonly signal?: AbortSignal }, holding: Holding) =>
-          new Promise<void>((resolve, reject) => {
-            const begin = () => {
-              mine.add(name);
-              const end = () => {
-                if (mine.delete(name)) this.free(name);
-                resolve();
-              };
-              this.held.set(name, end);
-              void Promise.resolve(holding({ name })).then(end);
-            };
-            if (!this.held.has(name)) return begin();
-            if (ifAvailable) return void Promise.resolve(holding(null)).then(resolve);
-            const waiting = { name, owner, begin };
-            this.pending = [...this.pending, waiting];
-            signal?.addEventListener('abort', () => {
-              this.pending = this.pending.filter((one) => one !== waiting);
-              reject(new Error('AbortError'));
-            });
-          }),
-      },
-    };
-  }
-}
-
 export interface FakeWindow<App> {
   /** Does something in this window. */
   readonly run: <T>(what: (app: App) => T) => T;
@@ -109,7 +61,6 @@ export class FakeBrowser {
   readonly kept: Map<string, string>;
   /** How many characters fit, as in a real browser: every key and every value counts. */
   room = Number.POSITIVE_INFINITY;
-  private readonly locks = new FakeLocks();
   private readonly windows = new Set<(change: Change, from: object) => void>();
   private readonly before = Object.fromEntries(NAMES.map((name) => [name, globals[name]]));
   private readonly later = globals.setTimeout as Timer;
@@ -152,9 +103,8 @@ export class FakeBrowser {
     const sessionStorage = this.storage(new Map(), () => undefined);
     const history = new FakeHistory(pathname, this.later, () => tell('popstate', { stopImmediatePropagation: () => undefined }));
     const location = { search, replace: jest.fn(), get pathname() { return history.url; } };
-    const { locks, closed } = this.locks.of(localStorage);
     const mine = {
-      window: { localStorage, sessionStorage, location, history, navigator: { locks }, addEventListener },
+      window: { localStorage, sessionStorage, location, history, addEventListener },
       document: { addEventListener, visibilityState: 'visible' },
       localStorage,
       sessionStorage,
@@ -175,7 +125,6 @@ export class FakeBrowser {
       run: (what) => enter(() => what(app)),
       close: () => {
         tell('pagehide', {});
-        closed();
         this.windows.delete(hear);
       },
     };
