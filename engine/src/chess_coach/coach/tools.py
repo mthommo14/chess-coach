@@ -48,7 +48,7 @@ from chess_coach import (
     training_plan,
     validate,
 )
-from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, surprise, walks
+from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, surprise, unsolved, walks
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import numbered
@@ -2205,11 +2205,19 @@ def _how_to(tool_name: str, session_id: str | None, *, board: bool) -> dict:
     return {"how_to": prompts.contract(job, board=board)}
 
 
+def _kept_back(tool_name: str, payload: dict, session_id: str | None) -> dict | None:
+    """What the coach gets in place of a result that names the move of a puzzle the player is still solving."""
+    kept = board.unsolved_of(session_id) if tool_name in unsolved.ABOUT_A_POSITION else None
+    return kept.kept_back() if kept and kept.told_by(payload) else None
+
+
 def call(spec: Spec, args: dict, session_id: str | None, *, board: bool = False) -> tuple[dict, bool]:
     """Run a tool. Returns (payload, ok); whatever goes wrong comes back as a message, never as an exception.
 
     `board` says whether the player has the app's board, which decides what the job's notes tell the coach."""
     payload, ok = run(spec, args, session_id, board=board)
+    if kept := _kept_back(spec.name, payload, session_id):
+        payload, ok = kept, True
     return _how_to(spec.name, session_id, board=board) | payload, ok
 
 

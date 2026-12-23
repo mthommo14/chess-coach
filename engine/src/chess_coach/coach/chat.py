@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import level, state, turns
-from chess_coach.coach import board, direct, first, lines, messages, offers, openrouter, recap, tools, typed
+from chess_coach.coach import board, direct, first, lines, messages, offers, openrouter, recap, tools, typed, unsolved
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -119,6 +119,11 @@ def _offers(message: str, parsed: board.BoardState | None, told: list[tuple[str,
     except Exception:
         log.exception("could not tell what to offer after an answer")
         return None
+
+
+def _unsolved(parsed: board.BoardState, session_id: str) -> unsolved.Unsolved | None:
+    """The puzzle whose move must not be in the answer."""
+    return board.still_unsolved(board.puzzle_beneath(parsed, session_id))
 
 
 def _reader(prompt: str, parsed: board.BoardState | None, session_id: str) -> lines.Reader:
@@ -377,6 +382,8 @@ class ChatManager:
             await client.connect()
             turn.client = client
             tr.lines = await turn.work(_reader, prompt, parsed, turn.session_id)
+            if parsed is not None and (kept := await turn.work(_unsolved, parsed, turn.session_id)):
+                tr.guard = unsolved.Guard(kept, message)
             try:
                 if turn.stopped.is_set():
                     return

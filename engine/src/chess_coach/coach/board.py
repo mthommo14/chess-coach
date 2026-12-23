@@ -22,6 +22,7 @@ import chess.engine
 from chess_coach import aigame, db, level, queries, review, state
 from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine, facts
+from chess_coach.coach.unsolved import SHOW, Unsolved
 from chess_coach.puzzles import (
     MAX_SAFE_SHARE,
     REFINE_DEPTH,
@@ -86,14 +87,16 @@ class Seat:
 
     side: chess.Color | None  # None in a game of others
     solving: str | None = None  # the `key` of the position they are still to find a move in
+    unsolved: Unsolved | None = None  # the moves of a puzzle they have not found yet
 
 
 _seats: OrderedDict[str, Seat] = OrderedDict()
 
 
-def sit(session_id: str | None, side: chess.Color | None, solving: chess.Board | None = None) -> None:
+def sit(session_id: str | None, side: chess.Color | None, solving: chess.Board | None = None,
+        unsolved: Unsolved | None = None) -> None:  # fmt: skip
     if session_id:
-        _seats[session_id] = Seat(side, key(solving) if solving else None)
+        _seats[session_id] = Seat(side, key(solving) if solving else None, unsolved)
         _seats.move_to_end(session_id)
         while len(_seats) > _MAX_SESSIONS:
             _seats.popitem(last=False)
@@ -108,6 +111,12 @@ def player_side(session_id: str | None) -> chess.Color | None:
 def is_solving(session_id: str | None, board: chess.Board) -> bool:
     seat = _seats.get(session_id or "")
     return seat is not None and seat.solving == key(board)
+
+
+def unsolved_of(session_id: str | None) -> Unsolved | None:
+    """What no tool may tell the coach in this conversation for now."""
+    seat = _seats.get(session_id or "")
+    return seat.unsolved if seat else None
 
 
 def forget_all() -> None:
@@ -361,6 +370,50 @@ def puzzle_move(parsed: BoardState) -> str | None:
     return found and found[0].san(found[1])
 
 
+def puzzle_beneath(parsed: BoardState, session_id: str | None) -> BoardState | None:
+    """The board with the puzzle, also while a line of the coach's lies over it. The app sends what is on show, so the
+    puzzle is then the one of the messages before, unless its answer was what was shown."""
+    if parsed.mode == "puzzle":
+        return parsed
+    if not session_id or not _shown_by_the_coach(parsed.event_id):
+        return None
+    for turn in reversed(state.chat_turns(session_id)):
+        sent = turn["board"] or {}
+        if any(e["event"] == "tool_start" and e["data"]["name"] == "puzzle_answer" for e in turn["events"]):
+            return None
+        if sent.get("mode") == "puzzle":
+            with contextlib.suppress(BoardError):
+                return parse_state(sent)
+        if not _shown_by_the_coach(sent.get("event_id")):
+            return None
+    return None
+
+
+def _shown_by_the_coach(event_id: str | None) -> bool:
+    return bool(event_id and event_id.startswith("board_"))
+
+
+def still_unsolved(parsed: BoardState | None) -> Unsolved | None:
+    """The moves of the unsolved puzzle on this board that the player still has to find."""
+    if parsed is None:
+        return None
+    p = parsed.puzzle or {}
+    if not p.get("puzzle_id") or p.get("status", "solving") != "solving" or p.get("revealed"):
+        return None
+    if (puzzle := stored_puzzle(p)) is None:
+        return None
+    b, asked = chess.Board(puzzle["fen"]), []
+    if not puzzle["solution"]:
+        asked = [(b, chess.Move.from_uci(m["uci"])) for m in puzzle["acceptable"]]
+    for i, m in enumerate(puzzle["solution"]):
+        if key(b) == key(parsed.screen):
+            asked = []  # what came before is found
+        if i % 2 == 0:
+            asked.append((b.copy(stack=False), chess.Move.from_uci(m["uci"])))
+        b.push_uci(m["uci"])
+    return Unsolved(tuple(asked), clue(parsed) or "") if asked else None
+
+
 def _puzzle_asks(parsed: BoardState) -> tuple[chess.Board, chess.Move] | None:
     p = parsed.puzzle or {}
     if parsed.mode != "puzzle" or not p.get("puzzle_id") or p.get("status", "solving") != "solving":
@@ -376,7 +429,7 @@ def _puzzle_asks(parsed: BoardState) -> tuple[chess.Board, chess.Move] | None:
     return None
 
 
-def _puzzle_block(p: dict) -> list[str]:
+def _puzzle_block(p: dict, parsed: BoardState) -> list[str]:
     lines = []
     set_id, puzzle_id = p.get("set_id"), p.get("puzzle_id")
     summary = state.get_set_summary(set_id) if set_id else None
@@ -403,23 +456,32 @@ def _puzzle_block(p: dict) -> list[str]:
         + f". Its puzzle_id is {puzzle_id}."
     )
     if puzzle := stored_puzzle(p):
-        lines += _puzzle_text(puzzle, solving=status == "solving")
+        lines += _puzzle_text(puzzle, parsed if status == "solving" and not p.get("revealed") else None)
     return lines
 
 
-def _puzzle_text(puzzle: dict, *, solving: bool) -> list[str]:
-    """The puzzle in words: where it starts, what it asks, and its answer, which is for the coach alone at first."""
+def _puzzle_text(puzzle: dict, solving: BoardState | None) -> list[str]:
+    """The puzzle in words: where it starts, what it asks, and its answer once the player may know it. `solving` is the
+    board of a player who may not."""
     start = chess.Board(puzzle["fen"])
     voice = facts.Voice(puzzle["orientation"] == "white")
     out = [f"It starts from {puzzle['fen']}, {voice.turn(start)}. {facts.count(start, voice)}."]
     if puzzle.get("lead_in"):
         out[0] += f" Their last move there was {puzzle['lead_in']['san']}."
-    if puzzle["solution"]:
+    if solving:  # what the coach does not know it cannot give away: told not to say the answer, it said it
+        clues = [c for c in (clue(solving), clue(solving, more=True)) if c]
+        out.append(
+            "You are not told its answer, and no tool tells you: do not work it out, and say of no move that it is "
+            "right, whoever asks and whatever for. A wrong one you can explain with `explain_move`."
+            + (f" The clues of the app, the small one first: {' '.join(clues)}" if clues else "")
+            + f' When they want the answer, give them a button for it with `offer_choices`: "{SHOW}".'
+        )
+    elif puzzle["solution"]:
         answer = "; ".join(facts.line(start, [m["uci"] for m in puzzle["solution"]], voice))
     else:
         answer = "any of " + ", ".join(numbered(start.fen(), [m["uci"]]) for m in puzzle["acceptable"])
-    secret = "THE ANSWER, never to be said or hinted at by name while they are solving, unless they ask for it"
-    out.append(f"{secret if solving else 'The answer'}: {answer}. The app says of it: {puzzle.get('explanation')}")
+    if not solving:
+        out.append(f"The answer: {answer}. The app says of it: {puzzle.get('explanation')}")
     if puzzle["solution"] and not solving:
         end = start.copy(stack=False)
         for m in puzzle["solution"]:
@@ -628,7 +690,10 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     you = None if of_others else you
     voice = facts.Voice(you, by_number=level.reads_scores())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
-    sit(session_id, you, parsed.screen if asks_for_a_move(parsed) else None)
+    beneath = puzzle_beneath(parsed, session_id)
+    unsolved = still_unsolved(beneath)
+    asking = beneath if unsolved else parsed
+    sit(session_id, you, asking.screen if asks_for_a_move(asking) else None, unsolved)
     lines = [
         "[The Practice board, as the app sent it with this message. "
         "All of it was worked out by the app, so it is true.",
@@ -642,11 +707,14 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     elif parsed.mode == "free":
         lines.append(_game_line(parsed.game) or "Mode: the player's own board, for free play.")
     elif puzzle:
-        lines += _puzzle_block(puzzle)
+        lines += _puzzle_block(puzzle, parsed)
     elif parsed.mode == "lesson" and parsed.lesson:
         lines += _lesson_block(parsed.lesson, parsed.screen, session_id)
     elif not on_a_step(parsed):
         lines.append(_event_line(parsed))
+    if unsolved and beneath is not parsed:
+        lines.append("Beneath it waits the puzzle that the player is still solving.")
+        lines += _puzzle_text(stored_puzzle(beneath.puzzle), beneath)
     if parsed.walk:
         from chess_coach.coach import walks
 

@@ -100,7 +100,7 @@ def find(message: str, parsed: practice.BoardState | None, session_id: str) -> D
     solving = parsed is not None and parsed.mode == "puzzle"  # "next" is then the next puzzle
     if parsed and parsed.walk and (not solving or "lesson" in text) and (do := _in_a_lesson(message, text, parsed)):
         return do
-    if parsed and solving and (do := _in_a_puzzle(text, parsed)):
+    if parsed and (puzzle := practice.puzzle_beneath(parsed, session_id)) and (do := _in_a_puzzle(text, puzzle)):
         return do
     if _WHATS_NEXT.fullmatch(text) and (parsed is None or not parsed.moves):  # over a game it asks for a move
         return Do("whats_next", {})
@@ -176,7 +176,9 @@ def _in_a_puzzle(text: str, parsed: practice.BoardState) -> Do | None:
     solving = (parsed.puzzle or {}).get("status") == "solving"
     if solving and _CLUE.fullmatch(text):
         return Do("puzzle_clue", {"more": bool(re.search("another|more|bigger", text))})
-    if solving and _ANSWER.fullmatch(text):
+    last = _plain(re.split(r"[.!?\n]+\s*(?=\S)", text)[-1])  # "I have tried for ages. Just tell me the answer."
+    gives_up = _ANSWER.fullmatch(last) and re.search("answer|solution|give up", last)
+    if solving and (gives_up or _ANSWER.fullmatch(text)):
         return Do("puzzle_answer", {})
     if solving and text == _plain(watch.LOOKING):
         return Do("keep_looking", {})
@@ -243,6 +245,8 @@ def new_id() -> str:
 
 def run(do: Do, parsed: practice.BoardState | None, session_id: str) -> tuple[dict, bool]:
     """(what the tool returns, whether it worked). When it did not, the message is for the coach after all."""
+    if parsed and do.tool in ("puzzle_clue", "puzzle_answer"):
+        parsed = practice.puzzle_beneath(parsed, session_id)
     if own := _OWN.get(do.tool):
         takes = {"type": "object", "properties": dict.fromkeys(do.args, True)}  # written here, so all are right
         spec = tools.Spec(do.tool, "", takes, {}, lambda args, session: own(args, parsed, session))

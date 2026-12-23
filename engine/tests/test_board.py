@@ -104,13 +104,18 @@ def test_describe_a_free_board():
     assert "—" not in text
 
 
-def test_describe_a_puzzle_in_progress_marks_the_answer_as_secret(built):
+def test_the_coach_is_not_told_the_answer_of_a_puzzle_in_progress(built):
+    """Told never to say it, it said it when it was asked which of three moves is right."""
     s = state.create_set("Mates", "Because.", [*state_puzzles("mine:1:7:missed_chance")], "s1")
     puzzle = {"set_id": s["id"], "puzzle_id": "mine:1:7:missed_chance", "index": 0, "status": "solving"}
     shown = board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
     text = board.describe(board.parse_state(shown), "s1")
-    assert "THE ANSWER, never to be said or hinted at" in text
+    assert "Qxf7" not in text and "f7" not in text.partition("On screen")[0].replace(world.FEN, "")
+    assert "You are not told its answer" in text and "There is a mate here. Look at every check you have." in text
     assert board.is_solving("s1", chess.Board(world.FEN))
+    assert board.unsolved_of("s1").moves[0][1].uci() == "h5f7"
+    shown["puzzle"] |= {"status": "solved"}
+    assert "4.Qxf7#" in board.describe(board.parse_state(shown), "s1") and board.unsolved_of("s1") is None
 
 
 def test_describe_a_game_played_on_from_a_position(built):

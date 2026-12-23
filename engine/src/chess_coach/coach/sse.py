@@ -5,7 +5,7 @@ import json
 import re
 from typing import Any
 
-from chess_coach.coach import lines, messages
+from chess_coach.coach import lines, messages, unsolved
 from chess_coach.coach.messages import ResultMessage, kind
 from chess_coach.coach.tools import LABELS, SERVER, SHOWN
 
@@ -49,6 +49,7 @@ class Translator:
         self.sent_text = False
         self.tool_since_text = False
         self.lines: lines.Reader | None = None  # plays the lines in a model's words through before they are passed on
+        self.guard: unsolved.Guard | None = None  # keeps the move of an unsolved puzzle out of them
         self.waiting: str | None = None  # the first words of a text, until it is plain that they are for the player
         self.to_itself = ""  # words before a tool, for when no others come
         self.interrupted = False
@@ -74,12 +75,14 @@ class Translator:
             if len(self.waiting) <= TO_ITSELF and not MORE.search(self.waiting):
                 return []
             text, self.waiting = self.waiting, None
-        return self._text(self.lines.feed(text) if self.lines else text)
+        text = self.lines.feed(text) if self.lines else text
+        return self._text(self.guard.feed(text) if self.guard else text)
 
     def whole(self, text: str = "") -> list[tuple[str, dict]]:
         """The last words of a text, with those that were still held back."""
         text, self.waiting = (self.waiting or "") + text, None
-        return self._text(self.lines.feed(text) + self.lines.end() if self.lines else text)
+        text = self.lines.feed(text) + self.lines.end() if self.lines else text
+        return self._text(self.guard.feed(text) + self.guard.end() if self.guard else text)
 
     def _before(self, tool: str) -> list[tuple[str, dict]]:
         """A tool follows. A short sentence before it was not for the player, unless its buttons belong to it."""
@@ -166,7 +169,7 @@ class Translator:
         buttons for what was said."""
         out = self.whole()
         if not self.sent_text and not self.interrupted:
-            out += self._text(self.to_itself)
+            out += self.whole(self.to_itself)
         out += [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
         self.open_tools.clear()
         if self.under and not self.interrupted:

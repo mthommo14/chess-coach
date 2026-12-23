@@ -596,6 +596,8 @@ The Practice board as the app sends it with a chat message.
 - `puzzle` is filled for `puzzle` and `null` otherwise.
   `index` is the puzzle's place in the set from 0, and `puzzle_id` is `null` once the set is finished and its summary shows.
   `status` is `solving`, `solved`, `failed` (the solution was shown), `skipped` or `summary`.
+  While it is `solving`, the coach is not told the solution, its tools keep the move back, and an answer that names it is cut off there and gives a clue instead.
+  "Show me the answer" is answered by the app itself, with the move on the board.
   `wrong_moves` are the moves he tried that were not the answer, in order, each with the position he tried it in; they never stay on the board.
   `said` are the remarks the coach made by itself during this puzzle (`POST /api/watch`), so that it knows what it said; it may be left out.
 - `walk` is `{ "id": "walk_01JFZ3M0XK" }` while a step of a lesson on the board is on show or waits under something else, whatever the `mode`, and `null` or missing otherwise.
