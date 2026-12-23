@@ -190,6 +190,18 @@ def test_a_piece_brought_to_safety():
     assert exchange.saves(board, chess.Move.from_uci("e1d1")) is None
 
 
+@pytest.mark.parametrize("fen, takes", [
+    ("4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1", ["d5e4"]),
+    ("4k3/8/8/3p4/4N3/3P4/8/4K3 w - - 0 1", ["d5e4"]),  # guarded, and still a knight for a pawn
+    ("4k3/4r3/8/8/4N3/3P4/8/4K3 w - - 0 1", []),  # a rook for a guarded knight is no danger
+    ("3qk3/8/8/3p4/R3N3/8/8/3QK3 w - - 0 1", ["d5e4"]),  # the rook and the queen are not attacked for nothing
+    ("8/8/8/k2p3R/4N3/8/8/4K3 w - - 0 1", []),  # the pawn is pinned to its king
+    ("4k3/8/8/3p4/4N3/8/4r3/4K3 w - - 0 1", []),  # in check: that comes first
+])  # fmt: skip
+def test_the_pieces_that_could_be_taken_next(fen, takes):
+    assert [m.uci() for m in exchange.in_danger(chess.Board(fen))] == takes
+
+
 def test_a_mate_threat_is_only_named_when_the_move_makes_it():
     board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")
     assert not exchange.threatens_mate(board, chess.Move.from_uci("h2h3"))  # Rd8 was mate already

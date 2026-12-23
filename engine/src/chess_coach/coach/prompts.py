@@ -23,8 +23,8 @@ SUITS = {  # how to speak to somebody on each step of `level.STEPS`
                 "move ahead",
     "club": "a club player. Ordinary chess words and lines of two or three moves are fine",
     "strong": 'a strong player. Give the line with its reason, leave out what a club player knows, and put the score '
-              'before its word: "+0.3, about level"',
-    "master": 'of master strength. Give the critical line and its score, then the word for it ("+0.3, about level"), and '
+              'before its word: "+0.1, about level"',
+    "master": 'of master strength. Give the critical line and its score, then the word for it ("+0.1, about level"), and '
               "nothing basic",
 }  # fmt: skip
 MOST_WISHES = 5  # of how they like to be spoken to: the newest
@@ -52,7 +52,7 @@ def _level() -> str:
 def _wishes() -> str:
     """How they said they want to be spoken to, as `remember` kept it, so that they say it once and not every time."""
     kept = " ".join(f'"{m["text"]}"' for m in state.list_memory("preference", limit=MOST_WISHES))
-    return f"\n  Your notes on how they want it, which come before the rules here: {kept}" if kept else ""
+    return f"\n  They asked this of you, so do it in every reply, before any other rule here: {kept}" if kept else ""
 
 
 def fill(text: str) -> str:

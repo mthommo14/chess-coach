@@ -77,12 +77,12 @@ def test_the_rules_stay_small_for_every_player(data_dir, monkeypatch):
 def test_how_they_want_to_be_spoken_to_is_there_in_the_next_conversation(data_dir):
     """ "Don't assume I know the modern names" was forgotten in the next tab."""
     before = prompts.app_prompt()
-    assert "Your notes on how they want it" not in before
+    assert "They asked this of you" not in before
     said = "You don't know the modern names of things, so I say what they mean."
     kept = tools.remember({"kind": "preference", "text": said})["memory"]
     tools.remember({"kind": "check", "text": "Look at the clock."})
     for prompt in (prompts.app_prompt(), prompts.rules_for_text_chat()):
-        assert f'come before the rules here: "{said}"' in prompt and "Look at the clock" not in prompt
+        assert f'before any other rule here: "{said}"' in prompt and "Look at the clock" not in prompt
     tools.update_memory({"id": kept["id"], "status": "dropped"})
     assert prompts.app_prompt() == before
 

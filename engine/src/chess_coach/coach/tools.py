@@ -377,8 +377,14 @@ def create_opening_lesson(args: dict, session_id: str | None) -> dict:
     except lessons.LessonError as err:
         raise ToolError(str(err)) from err
     puzzles = state.get_set_summary(summary["puzzle_set_id"])["count"] if summary["puzzle_set_id"] else 0
+    choice = {}
+    if found["choice"]:
+        shown = _choice_text(found["choice"], lessons.voice_for(found["side"]))
+        choice = {"choice": shown, "say": "Name this place, then each of its moves with its score and what it is for. "
+                                          "Say which one you would look at first and why."}  # fmt: skip
     return {
         "lesson": summary,
+        **choice,
         "summary": f'Created "{summary["title"]}" with {summary["line_count"]} lines and {puzzles} puzzles',
     }
 
@@ -428,8 +434,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         out.append(
             {
                 "line": pos.variation_san(pv),
-                "eval": board.score_text(cp),
-                "stands": facts.standing(win_pct(cp), voice, chess.WHITE),
+                "eval": f"{board.score_text(cp)}: {facts.standing(win_pct(cp), voice, chess.WHITE)}",
                 "white_win_chance": round(win_pct(cp), 1),
             }
         )
@@ -1286,7 +1291,8 @@ SPECS: list[Spec] = [
                 "notes": {
                     "type": "array",
                     "items": {"type": ["string", "null"]},
-                    "description": "one per move, at most 80 characters, null for none",
+                    "description": "one per move, at most 80 characters, null for none. Only what a tool said of that "
+                    "move: nothing checks an idea of your own, and they will believe it",
                 },
             },
             "required": ["line", "caption"],
@@ -1671,8 +1677,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "start_practice_game",
-        "Let the player play on against Stockfish from a position: game_id with ply for one of their games, a FEN, or "
-        "an endgame that is set up for them and checked.",
+        "Let the player play Stockfish: a whole game when you give no position, or on from one: game_id with ply for "
+        "one of their games, a FEN, or an endgame that is set up for them and checked.",
         {
             "type": "object",
             "properties": {
@@ -1757,7 +1763,8 @@ SPECS: list[Spec] = [
     Spec(
         "offer_choices",
         "Buttons for a question you ask, when there are a few likely answers. Pressing one sends its message. One "
-        "alone is for a place of the app: asked where something is or how to do it here, `open` takes them there.",
+        "alone is for a place of the app: asked where something is or how to do it here, `open` takes them there. "
+        "Call it before you write your answer: the buttons stand under your words by themselves.",
         {
             "type": "object",
             "properties": {
@@ -1973,6 +1980,7 @@ def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
     except jsonschema.ValidationError as err:
         where = ".".join(str(p) for p in err.absolute_path)
         message = f"{where}: {err.message}" if where else err.message
+        log.info("%s was given what it does not take: %s", spec.name, message[:200])
     except REFUSALS as err:
         log.info("%s refused: %s", spec.name, err)
         message = str(err)

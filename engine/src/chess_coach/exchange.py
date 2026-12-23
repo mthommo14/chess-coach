@@ -26,12 +26,17 @@ def _attacker_order(board: chess.Board, move: chess.Move) -> int:
     return 100 if piece is None or piece.piece_type == chess.KING else VALUES[piece.piece_type]
 
 
+def _capture(board: chess.Board, square: chess.Square) -> chess.Move | None:
+    """How the side to move takes on `square`: with the piece it can best afford to lose."""
+    captures = [m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square]) if board.is_capture(m)]
+    return min(captures, key=lambda m: (_attacker_order(board, m), m.uci()), default=None)
+
+
 def gain(board: chess.Board, square: chess.Square) -> int:
     """Material the side to move can win by capturing on `square`, each side free to stop (static exchange)."""
-    captures = [m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square]) if board.is_capture(m)]
-    if not captures:
+    move = _capture(board, square)
+    if move is None:
         return 0
-    move = min(captures, key=lambda m: (_attacker_order(board, m), m.uci()))
     target = board.piece_at(square)
     taken = VALUES[target.piece_type] if target else 0
     promoted = VALUES[move.promotion] - 1 if move.promotion else 0
@@ -249,19 +254,24 @@ def threats(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     return sorted(out, key=lambda s: (-VALUES[again.piece_type_at(s)], s))
 
 
+def in_danger(board: chess.Board) -> list[chess.Move]:
+    """How the other side could win a piece (not a pawn) of the side to move by taking it, if nothing is done about it,
+    the dearest piece first. Empty in check, which comes before everything else."""
+    if board.is_check():
+        return []
+    theirs = _other_to_move(board)
+    pieces = board.occupied_co[board.turn] & ~board.pawns & ~board.kings
+    out = [move for s in chess.SquareSet(pieces) if gain(theirs, s) > 0 and (move := _capture(theirs, s))]
+    return sorted(out, key=lambda m: -VALUES[board.piece_type_at(m.to_square)])
+
+
 def saves(board: chess.Board, move: chess.Move) -> chess.Square | None:
     """The dearest piece (not a pawn) that could be won before `move` and cannot be after it, by where it stood."""
-    if board.is_check() or board.is_capture(move):
+    if board.is_capture(move):
         return None
-    before = _other_to_move(board)
     after = board.copy(stack=False)
     after.push(move)
     if after.is_check():
         return None
-    out = []
-    for square in chess.SquareSet(board.occupied_co[board.turn]):
-        piece = board.piece_type_at(square)
-        now = move.to_square if square == move.from_square else square
-        if piece not in (chess.PAWN, chess.KING) and gain(before, square) > 0 and gain(after, now) == 0:
-            out.append(square)
-    return max(out, key=lambda s: VALUES[board.piece_type_at(s)], default=None)
+    stood = [m.to_square for m in in_danger(board)]
+    return next((s for s in stood if gain(after, move.to_square if s == move.from_square else s) == 0), None)

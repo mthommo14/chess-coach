@@ -582,6 +582,13 @@ def _who_is_better(screen: chess.Board, voice: facts.Voice) -> str | None:
     return None
 
 
+def _in_danger(parsed: BoardState, voice: facts.Voice) -> str | None:
+    """What somebody new to chess or a beginner stands to lose next, on a board of their own where it is their move. A
+    puzzle or a move to find is theirs to see."""
+    mine = parsed.mode == "free" and parsed.screen.turn == voice.player
+    return facts.in_danger(parsed.screen, voice) if mine and level.current().name in ("new", "beginner") else None
+
+
 def describe(parsed: BoardState, session_id: str | None) -> str:
     """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer, a wrong try or a drawn
     move."""
@@ -636,6 +643,8 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     lines.append(on_screen + ".")
     if better := _who_is_better(parsed.screen, voice):
         lines.append(f"Stockfish on that position: {better}.")
+    if danger := _in_danger(parsed, voice):
+        lines.append(f"In danger now: {danger}. Asked about this position, say this too: they may not have seen it.")
     lines += drawn.describe(parsed, voice, session_id)
     if parsed.answer is not None and parsed.answer_event is not None:
         event = parsed.answer_event

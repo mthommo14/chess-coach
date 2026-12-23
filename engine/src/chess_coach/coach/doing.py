@@ -112,9 +112,13 @@ def _latest(session_id: str | None) -> str:
 
 
 def play_on(args: dict) -> dict:
-    """A game against Stockfish from a position, or from an endgame that is set up for it."""
-    place, goal, title = args.get("place") or "here", args.get("goal"), args.get("title") or "Play on against Stockfish"
+    """A game against Stockfish: a whole one, or from a position or an endgame that is set up for it."""
+    place, goal, title = args.get("place") or "here", args.get("goal"), args.get("title")
     where = {k: args.get(k) for k in ("fen", "game_id", "ply", "color")}
+    begins = "Play on from here."
+    if not any(args.get(k) for k in ("fen", "game_id", "endgame")):
+        where["fen"], title, begins = chess.STARTING_FEN, title or "A game against Stockfish", "The board is set up."
+    title = title or "Play on against Stockfish"
     if kind := args.get("endgame"):
         if where["fen"] or where["game_id"]:
             raise setups.SetupError("Give an endgame or a position, not both.")
@@ -125,7 +129,7 @@ def play_on(args: dict) -> dict:
     aim = {"win": f"You have {side}, and it is won. Show me how you win it.",
            "draw": f"You have {side}, and it is a draw if you hold it. Show me how."}  # fmt: skip
     return {
-        "game": game, "says": aim.get(goal or "", f"You have {side}. Play on from here."), "summary": title,
+        "game": game, "says": aim.get(goal or "", f"You have {side}. {begins}"), "summary": title,
         "app": {"play": {"id": game["id"], "title": title, "fen": game["start_fen"], "color": game["color"],
                          "level": game["level"], "goal": goal, "place": place,
                          "clock": {"seconds": 0} | clock if (clock := args.get("clock")) else None}},
@@ -155,7 +159,7 @@ PLACES = ("you", "games", "puzzles", "lessons", "ai", "encyclopedia", "progress"
 def offer_choices(args: dict) -> dict:
     options = [{"label": o["label"], "message": o.get("message") or o["label"], "do": None}
                | ({"open": o["open"]} if o.get("open") else {}) for o in args["options"]]  # fmt: skip
-    return {"next": "The buttons are on their screen. If you have asked the question, stop here without another word.",
+    return {"next": "The buttons are there. Write your answer now if you have not. If you have, end here in silence.",
             "app": {"choices": {"prompt": args.get("prompt"), "options": options}}, "summary": "Asked you"}  # fmt: skip
 
 

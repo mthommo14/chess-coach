@@ -329,7 +329,12 @@ def test_a_game_from_here_starts_on_the_board_and_not_in_the_text(stockfish, mon
     here = use("start_practice_game", asked)
     assert here["play"] == {"id": here["play"]["id"], "title": "Play on against Stockfish", "fen": world.FEN,
                             "color": "white", "level": 3, "goal": None, "place": "second", "clock": None}  # fmt: skip
-    assert use("start_practice_game", asked | {"clock": {"minutes": 30}})["play"]["clock"] == {"minutes": 30, "seconds": 0}
+    timed = use("start_practice_game", asked | {"clock": {"minutes": 30}})
+    assert timed["play"]["clock"] == {"minutes": 30, "seconds": 0}
     assert "board_text" not in here
+    whole = use("start_practice_game", {})
+    assert whole["play"]["fen"].startswith("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w")
+    assert whole["play"]["title"] == "A game against Stockfish"
+    assert whole["says"] == "You have White. The board is set up."
     text = use("start_practice_game", asked, app=False)
     assert "play" not in text and "game" not in text

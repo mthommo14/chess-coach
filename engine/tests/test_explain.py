@@ -219,4 +219,4 @@ def test_a_strong_player_reads_the_score_before_the_word_for_it(built):
     assert re.search(rf" now it is {score}, and they are winning", out["answer"])
     spec = next(s for s in tools.specs("app") if s.name == "analyse_position")
     lines = tools.call(spec, {"fen": HANGS}, "s1", board=True)[0]["lines"]
-    assert all(line["stands"] == "it is about level" or " is " in line["stands"] for line in lines)
+    assert all(re.search(r"\(White's view\): (it is about level|\w+ is [a-z ]+)$", line["eval"]) for line in lines)

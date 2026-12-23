@@ -355,6 +355,15 @@ def wins_what_was_missed(said: str, why: str | None) -> str:
     return f"Wins {missed[1]}." if missed and said.startswith("Wins ") else said
 
 
+def in_danger(board: chess.Board, voice: Voice) -> str | None:
+    """`their pawn on e4 can take your knight on f3`, for every piece of the side to move that could be won."""
+
+    def named(square: chess.Square) -> str:
+        return f"{piece_on(board, square, voice)} on {chess.square_name(square)}"
+
+    return "; ".join(f"{named(m.from_square)} can take {named(m.to_square)}" for m in exchange.in_danger(board)) or None
+
+
 def free_piece(board: chess.Board, played: chess.Move, voice: Voice) -> str | None:
     """`their knight on h6`, when a move takes a piece that nothing guards. What else comes off later in the line is
     not what the move takes, and a player who reads "wins a bishop and a pawn" looks for a bishop."""

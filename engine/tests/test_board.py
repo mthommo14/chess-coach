@@ -150,6 +150,18 @@ def test_a_beginner_hears_first_of_the_piece_they_lost(built):
     assert "The player's move that cost the most: 4.h4, a mistake." in board.describe(parsed, "s1")
 
 
+def test_somebody_new_is_told_of_the_piece_that_can_be_taken_next(built):
+    """The pawn that took theirs now attacks the knight, and "is it bad that he took my pawn?" does not see it."""
+    b, played = chess.Board(), []
+    for san in ("e4", "d5", "Nf3", "dxe4"):
+        played.append(("me" if b.turn else "engine", b.push_san(san).uci()))
+    parsed = board.parse_state(board_json(moves=moves(*((uci, by) for by, uci in played)), fen=b.fen()))
+    level.say("new")
+    assert "In danger now: their pawn on e4 can take your knight on f3." in board.describe(parsed, "s1")
+    level.say("club")
+    assert "In danger now" not in board.describe(parsed, "s1")
+
+
 def test_describe_says_when_he_stepped_back():
     played = moves(("e2e4", "me"), ("e7e5", "me"))
     text = board.describe(board.parse_state(board_json(moves=played, fen=world.AFTER_E4)), "s1")
