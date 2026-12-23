@@ -14,4 +14,4 @@ Count it out: the pawn's moves against your king's steps.
 
 ## Boards
 
-- `7k/8/1PP5/8/8/8/r7/6K1 b - - 0 1` | loss | Black is to move and still cannot stop both pawns.
+- `7k/8/1PP5/8/8/8/r7/6K1 b - - 0 1` | loss | {Your two pawns are side by side on the sixth row, and their king is far away.} 1...Rb2 {The rook goes behind one of them.} 2.c7! {So the other one runs.} Rc2 3.b7! {The rook can take only one.} Rxc7 4.b8=Q+! {With a check, and the rook hangs.} Kh7 5.Qxc7+! | Black is to move and still cannot stop both pawns.

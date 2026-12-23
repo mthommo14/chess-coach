@@ -21,4 +21,4 @@ Computers can show a big plus in a fortress and still make no progress, so when 
 
 ## Boards
 
-- `k7/8/1K6/P7/8/8/3B4/8 w - - 0 1` | draw | A whole bishop and a pawn, and no way in.
+- `k7/8/1K6/P7/8/8/3B4/8 w - - 0 1` | draw | {They have a whole bishop and a pawn more. Your king only has to stay in this corner, because their bishop can never look at a8.} 1.Be3 Kb8 2.a6 Ka8! {Back into the corner. You do nothing else.} 3.Bf4 {You have no move and are not in check: stalemate.} | A whole bishop and a pawn, and no way in.

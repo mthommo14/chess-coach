@@ -120,10 +120,8 @@ def _purpose(
         return f"{whose} {piece} {does} and looks at {_and(looks[:2])}.", []
     if home and kind in (chess.KNIGHT, chess.BISHOP) and _can_castle_next(after, board.turn):
         return f"{whose} {piece} comes out, and {own} king has room to castle.", []
-    if (
-        kind == chess.ROOK
-        and not after.pieces_mask(chess.PAWN, board.turn) & chess.BB_FILES[chess.square_file(move.to_square)]
-    ):
+    pawns = after.pieces_mask(chess.PAWN, board.turn)  # who has none has no file that is open
+    if kind == chess.ROOK and pawns and not pawns & chess.BB_FILES[chess.square_file(move.to_square)]:
         file = chess.FILE_NAMES[chess.square_file(move.to_square)]
         return f"{whose} rook goes to the {file} file, where none of {own} pawns is in its way.", []
     return None

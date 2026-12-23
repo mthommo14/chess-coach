@@ -12,6 +12,9 @@ A note starts with a small header:
 The text may have a `Moves:` line: an opening's own moves, or a whole game. A `## Boards` section holds lines of the
 form `- FEN | claim | moves | text`, with the FEN (or `start`) in backquotes and the moves left out when there are none.
 What a claim can be is in `_CLAIM`, and `check()` proves every one with the rules, an endgame tablebase or Stockfish.
+The moves of an ending can carry what a lesson says and asks: `{...}` after a move is said with it, before the first one
+it opens the lesson, and `!` marks a move to find. They are for the side that wins or holds. Which other moves do as
+well is in `knowledge/endings.json`, which `chess-coach knowledge --endings` writes from the tablebase.
 A lesson for somebody who has never played says everything in its own words, without the names of squares. Its boards
 have `name: ...` and `ask: ...` before the text. The last sentence of `ask` is what to do, and it asks for one move.
 A `## Practise` section says what to do with the idea.
@@ -32,9 +35,11 @@ from pathlib import Path
 import chess
 import chess.engine
 
+from chess_coach import exchange
 from chess_coach.config import USER_AGENT
 
 ROOT = Path(__file__).with_name("knowledge")
+ENDINGS = ROOT / "endings.json"
 FIRST_STEPS = "first-steps"
 # In the order to show them.
 TOPICS = {
@@ -63,6 +68,7 @@ _HEADER = re.compile(r"^([a-z]+): (.+)$")
 _BOARD = re.compile(r"^- `([^`]+)` \| (.+)$")
 _MOVES = re.compile(r"^Moves: (.+)$", re.M)
 _NUMBER = re.compile(r"^\d+\.+")
+_TOKEN = re.compile(r"\{([^}]*)\}|(\S+)")
 _SENTENCE = re.compile(r".+?[.!?](?=\s|$)")
 _FIELDS = {"title", "level", "keywords", "patterns", "themes", "related", "opening", "side", "game", "source"}
 _SECTIONS = {"Asked", "Boards", "Practise"}
@@ -88,6 +94,8 @@ class Board:
     text: str
     name: str | None = None
     ask: str | None = None  # what to say before the move, which is then the player's to find
+    finds: tuple[int, ...] = ()  # the places of the moves marked with `!`
+    says: tuple[tuple[int, str], ...] = ()  # what is said with the move at a place, and at -1 before the first
 
     @cached_property
     def positions(self) -> list[chess.Board]:
@@ -103,6 +111,24 @@ class Board:
     def line(self) -> list[dict]:
         """The moves as the API gives them."""
         return [_move(b, san) for b, san in zip(self.positions, self.moves, strict=False)]
+
+    @property
+    def result(self) -> str | None:
+        """What an ending is for `learner`: `win` or `draw`."""
+        return {"win": "win", "loss": "win", "draw": "draw"}.get(self.claim or "")
+
+    @property
+    def learner(self) -> chess.Color:
+        """Who has something to do here: who wins, or in a draw who has less and must hold, or else who is to move.
+
+        On a board where nobody can move any more it is who made the last move.
+        """
+        first = self.positions[0]
+        if not any(first.legal_moves):
+            return not first.turn
+        if self.claim == "draw" and (more := exchange.balance(first, first.turn)):
+            return first.turn if more < 0 else not first.turn
+        return first.turn != (self.claim == "loss")
 
     @property
     def answer(self) -> dict | None:
@@ -235,6 +261,19 @@ def _sans(text: str) -> tuple[str, ...]:
     return tuple(t for t in (_NUMBER.sub("", token) for token in text.split()) if t)
 
 
+def _lesson(text: str) -> dict:
+    """'{Cut it off.} 1.Rf1+! Kg7 {And now?}' -> its moves, with the ones to find and what is said with them."""
+    sans, finds, says = [], [], []
+    for remark, token in _TOKEN.findall(text):
+        if remark:
+            says.append((len(sans) - 1, remark.strip()))
+        elif san := _NUMBER.sub("", token):
+            if san.endswith("!"):
+                finds.append(len(sans))
+            sans.append(san.rstrip("!"))
+    return {"moves": tuple(sans), "finds": tuple(finds), "says": tuple(says)}
+
+
 def _board(line: str) -> Board:
     found = _BOARD.match(line)
     if not found:
@@ -242,7 +281,7 @@ def _board(line: str) -> Board:
     claim, *moves, text = found.group(2).split(" | ")
     said = {k: moves.pop().removeprefix(f"{k}: ") for k in ("ask", "name") if moves and moves[-1].startswith(f"{k}: ")}
     start = chess.STARTING_FEN if found.group(1) == "start" else found.group(1)
-    return Board(start, claim, _sans(moves[0]) if moves else (), text, **said)
+    return Board(start, claim, text=text, **(_lesson(moves[0]) if moves else {"moves": ()}), **said)
 
 
 def _read(path: Path) -> Note:
@@ -268,6 +307,17 @@ def notes() -> dict[str, Note]:
         return topics.index(n.topic), LEVELS.index(n.level), n.id if n.topic == FIRST_STEPS else n.title
 
     return {n.id: n for n in sorted(found, key=place)}
+
+
+@lru_cache(maxsize=1)
+def _endings() -> dict[str, str]:
+    return json.loads(ENDINGS.read_text(encoding="utf-8")) if ENDINGS.exists() else {}
+
+
+def as_good(board: chess.Board) -> frozenset[str] | None:
+    """The moves (UCI) that keep the result of an ending that a lesson asks about, or None for any other position."""
+    found = _endings().get(board.epd())
+    return frozenset(found.split()) if found else None
 
 
 # ---------- proving the notes ----------
@@ -335,19 +385,58 @@ def _wrong(board: Board) -> list[str]:
         first.parse_san(board._named)
     if board.claim.startswith("best ") and board.moves and board.line[0] != board.answer:
         ok = False
+    if (board.finds or board.says) and not board.result:
+        return [f"{board.start} says something with its moves, and is no ending"]
+    for at in board.finds:
+        if board.positions[at].turn != board.learner:
+            return [f"{board.start} asks for {board.moves[at]}, which is not the learner's move"]
+    for b, move in _asked(board):
+        if move not in (as_good(b) or ()):
+            return [f"endings.json does not have {move} at {b.fen()}: run chess-coach knowledge --endings"]
     if board.ask and len(board.moves) != 1:
         return [f"{board.start} asks for one move and has {len(board.moves)}"]
     return [] if ok else [f"{board.start} is not {board.claim}"]
 
 
-def _tablebase(fen: str) -> str:
-    """win, draw or loss for the side to move with perfect play, from the tablebase that Lichess serves to everyone.
+def _small(board: chess.Board) -> bool:
+    return len(board.piece_map()) <= TABLEBASE_PIECES and not board.is_game_over()
+
+
+def _asked(board: Board) -> list[tuple[chess.Board, str]]:
+    """The positions of an ending in which a lesson can ask for a move, small enough for the tablebase, and the move."""
+    if not board.result:
+        return []
+    return [(b, m["uci"]) for b, m in zip(board.positions, board.line, strict=False)
+            if b.turn == board.learner and _small(b)]  # fmt: skip
+
+
+@lru_cache(maxsize=2000)
+def _tablebase(fen: str) -> dict:
+    """`category`, win, draw or loss for the side to move with perfect play, and the same for the other side after each
+    of its `moves`, from the tablebase that Lichess serves to everyone.
 
     An engine sees no win in some won endgames, and a plus in some drawn ones.
     """
     asked = urllib.request.Request(TABLEBASE + urllib.parse.urlencode({"fen": fen}), headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(asked, timeout=30) as answer:
-        return json.load(answer)["category"]
+        return json.load(answer)
+
+
+_OTHER = {"win": "loss", "loss": "win", "draw": "draw"}
+
+
+def _keeping(board: chess.Board) -> list[str]:
+    """Every move that keeps the result, by the tablebase."""
+    found = _tablebase(board.fen())
+    return sorted(m["uci"] for m in found["moves"] if _OTHER.get(m["category"]) == found["category"])
+
+
+def write_endings() -> None:
+    """Asks the tablebase about every position that a lesson on an ending can ask for a move in."""
+    asked = {b.epd(): b for n in notes().values() for board in n.boards for b, _ in _asked(board)}
+    kept = {epd: " ".join(_keeping(b)) for epd, b in sorted(asked.items())}
+    ENDINGS.write_text(json.dumps(kept, indent=1) + "\n", encoding="utf-8", newline="\n")
+    _endings.cache_clear()
 
 
 def check(engine: chess.engine.SimpleEngine, note: Note, depth: int = DEPTH) -> list[str]:
@@ -377,19 +466,19 @@ def _disagrees(engine: chess.engine.SimpleEngine, board: Board, depth: int) -> s
     if board.claim.startswith("mate in "):
         mate = look(first)["score"].pov(first.turn).mate()
         return None if mate == int(board._named) else f"Stockfish says mate in {mate}"
-    if board.claim in ("win", "draw", "loss"):
-        for at in dict.fromkeys([first.fen(), last.fen()]):
-            now = chess.Board(at)
-            if len(now.piece_map()) <= TABLEBASE_PIECES and not now.is_game_over():
-                known = _tablebase(at)
-                if known != (
-                    board.claim if now.turn == first.turn else {"win": "loss", "loss": "win"}.get(board.claim, "draw")
-                ):
-                    return f"the tablebase says {known} at {at}"
+    if board.claim in _OTHER:
+        for now in board.positions:
+            if _small(now):
+                known = _tablebase(now.fen())["category"]
+                if known != (board.claim if now.turn == first.turn else _OTHER[board.claim]):
+                    return f"the tablebase says {known} at {now.fen()}"
                 continue
             cp = score(now, first.turn)
             if not {"win": cp >= WIN_CP, "loss": cp <= -WIN_CP, "draw": abs(cp) <= EDGE_CP}[board.claim]:
-                return f"the score is {cp / 100:+.2f} at {at}"
+                return f"the score is {cp / 100:+.2f} at {now.fen()}"
+        for at, _ in _asked(board):
+            if as_good(at) != frozenset(_keeping(at)):
+                return f"endings.json is not what the tablebase says at {at.fen()}: run it again with --endings"
     if board.claim in _STANDING:
         cp = score(last, chess.WHITE)
         side = -cp if board.claim.startswith("black") else cp
@@ -401,10 +490,13 @@ def _disagrees(engine: chess.engine.SimpleEngine, board: Board, depth: int) -> s
     return None
 
 
-def run(only: str = "") -> None:
-    """`chess-coach knowledge`: check every note whose id starts with `only`, with Stockfish and a tablebase."""
+def run(only: str = "", endings: bool = False) -> None:
+    """`chess-coach knowledge`: check every note whose id starts with `only`, with Stockfish and a tablebase. With
+    `endings` the moves that keep the result of an ending are written down first."""
     from chess_coach import stockfish
 
+    if endings:
+        write_endings()
     chosen = [n for n in notes().values() if n.id.startswith(only)]
     bad = [f"{n.id}: {p}" for n in chosen for p in problems(n)]
     if not bad:  # Stockfish cannot look at a position that is not legal

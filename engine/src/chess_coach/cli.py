@@ -149,7 +149,7 @@ def _job(args: argparse.Namespace) -> None:
 def _knowledge(args: argparse.Namespace) -> None:
     from chess_coach import knowledge
 
-    knowledge.run(args.only)
+    knowledge.run(args.only, args.endings)
 
 
 def _mcp(args: argparse.Namespace) -> None:
@@ -307,6 +307,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("knowledge", help="check the coach's chess notes, with Stockfish for every position in them")
     p.add_argument("only", nargs="?", default="", help="only the notes whose id starts with this: openings/vienna")
+    p.add_argument("--endings", action="store_true",
+                   help="first ask the tablebase which moves keep the result, for the lessons on endings")  # fmt: skip
     p.set_defaults(func=_knowledge)
 
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")

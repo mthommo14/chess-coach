@@ -20,7 +20,7 @@ The attacking king then has no shelter.
 
 ## Boards
 
-- `3k4/7R/r7/3PK3/8/8/8/8 b - - 0 1` | draw | Black's rook holds the sixth rank until the pawn moves up.
+- `3k4/7R/r7/3PK3/8/8/8/8 b - - 0 1` | draw | {You are a pawn down. Your rook keeps their king from crossing the sixth row, so do not leave that row yet.} 1...Rb6! {You wait along the row, and their king cannot come nearer.} 2.Rg7 {They wait too.} Ra6! 3.d6 {The pawn has stepped on to your row. Now their king has nowhere to hide from checks.} Ra1! {To the far end, to give checks from behind.} 4.Ke6 {That threatens mate on the last row.} Re1+! {Just in time.} 5.Kf6 Rf1+ 6.Ke5 Re1+ 7.Kd5 Rd1+ {They can go on for ever and find no shelter.} | Black's rook holds the sixth rank until the pawn moves up.
 
 ## Practise
 

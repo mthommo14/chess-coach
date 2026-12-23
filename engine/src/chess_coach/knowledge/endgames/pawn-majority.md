@@ -15,4 +15,4 @@ The majority further away from the kings is worth more in the endgame.
 
 ## Boards
 
-- `4k3/pp6/8/8/PPP5/8/8/4K3 w - - 0 1` | win | Three against two on the queenside gives White a passed pawn.
+- `6k1/pp6/8/8/PPP5/8/8/6K1 w - - 0 1` | win | {You have three pawns against two. Begin with the one that has no enemy pawn in front of it.} 1.c5! Kf7 {Their king hurries over.} 2.b5! Ke6 3.a5! {All three side by side.} Kd5 4.c6! {Now break through, before the king takes.} bxc6 5.b6! {The second one opens the way for the third.} axb6 6.a6! {Nobody can catch it.} | Three against two on the queenside gives White a passed pawn.

@@ -15,4 +15,4 @@ The idea was published by Josef Vancura in 1924.
 
 ## Boards
 
-- `R7/6k1/P4r2/8/1K6/8/8/8 w - - 0 1` | draw | The rook on f6 ties White down.
+- `R7/6k1/P4r2/8/1K6/8/8/8 w - - 0 1` | draw | {Your rook looks at their pawn from the side, and theirs has to guard it from the corner.} 1.Kb5 {Their king guards the pawn, so that the rook can leave the corner.} Rf5+! {A check from the side, at once.} 2.Kc6 Rf6+! {And back to the pawn's row with another check.} 3.Kd5 {The king has left the pawn.} Rb6 {Your rook looks at the pawn again.} 4.a7 {Now the threat is to move the rook away with a check and promote.} Ra6! {Behind the pawn, at once. It goes no further.} | The rook on the pawn's row ties White down.

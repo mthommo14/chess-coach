@@ -72,7 +72,7 @@ def steps(part: dict, how: str, quick: bool = False) -> list[Step]:
 
 def _part(id: str, name: str, fen: str, moves: list[str] | None, side: str, **more) -> dict:
     out = {"id": id, "name": name, "fen": fen, "moves": moves, "side": side, "asks": [], "slip": None, "opens": None,
-           "remarks": [], "closes": None, "goal": None, "asked": None}  # fmt: skip
+           "remarks": [], "says": [], "closes": None, "goal": None, "asked": None}  # fmt: skip
     return out | more
 
 
@@ -211,13 +211,17 @@ def _as_a_game(note: knowledge.Note, part: dict) -> dict:
 
 
 def _of_board(note: knowledge.Note, shown: knowledge.Board, n: int, side: str | None) -> dict:
-    mover = "white" if shown.positions[0].turn else "black"
-    side = side or (note.orientation if note.topic in ("openings", "games") else mover)
+    """One board of a note. An ending is for the side that wins it or has to hold it, whoever is to move."""
+    learner = "white" if shown.learner else "black"
+    side = side or (note.orientation if note.topic in ("openings", "games") else learner)
     moves = [m["uci"] for m in shown.line] or ([shown.answer["uci"]] if shown.answer else [])
-    goal = shown.claim if shown.claim in ("win", "draw") and mover == side else None
-    asks = [0] if shown.ask else _asks(shown.start, moves, side) if moves else []
+    more = {"goal": shown.result, "says": [list(s) for s in shown.says]} if side == learner else {}
+    if shown.finds and side == learner:
+        asks = list(shown.finds)
+    else:
+        asks = [0] if shown.ask else _asks(shown.start, moves, side) if moves else []
     return _part(f"b{n}", shown.name or f"Position {n}", chess.Board(shown.start).fen(), moves, side, closes=shown.text,
-                 goal=goal, asks=asks, asked=shown.ask)  # fmt: skip
+                 asks=asks, asked=shown.ask, **more)  # fmt: skip
 
 
 def of_boards(step: dict) -> dict:

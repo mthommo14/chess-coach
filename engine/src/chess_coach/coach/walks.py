@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import exchange, level, openings, pictures, state, words
+from chess_coach import exchange, knowledge, level, openings, pictures, state, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts, first_steps, ideas, plan
 from chess_coach.coach.plan import Step
@@ -309,7 +309,7 @@ def attempt(walk_id: str, text: str) -> dict:
     if move == answer:
         place["found"], place["paused"] = "board", False
         state.save_walk_place(walk_id, place)
-        idea = ideas.line(b.fen(), [move.uci()], here.me)[0]
+        idea = _idea(here, b, move)
         yes = "Yes" if place["tries"] == 0 else "That is it"
         if first_steps.is_one(here.plan):
             return _tried(
@@ -324,18 +324,31 @@ def attempt(walk_id: str, text: str) -> dict:
             _missed(here)
         says, line = first_steps.not_it(here.part, b, move)
         return _tried("wrong" if line else "good", says, place, line=line, highlights=piece)
+    goal = here.part["goal"]
+    keeps = knowledge.as_good(b) if goal else None
+    if keeps and move.uci() in keeps:
+        does = "wins too" if goal == "win" else "holds the draw too"
+        return _tried("good", f"{_san(b, move)} {does}. This lesson goes another way. {_clue(here)}", place,
+                      highlights=piece)  # fmt: skip
     try:
         found = _runs_into(b, move)
     except EngineFailedError:
+        found = None
+    if found is None and not keeps:
         _missed(here)
         return _tried("wrong", f"{_san(b, move)} is not the move here. {_clue(here)}", place, highlights=piece)
-    if found["win_before"] - found["win_after"] <= AS_GOOD:
+    seen = found is not None and found["win_before"] - found["win_after"] > AS_GOOD
+    if not seen and not keeps:
         return _tried("good", _also_good(here, _san(b, move)), place, highlights=piece)
     _missed(here)
-    says = f"{_san(b, move)} is not it. {facts.sentence(found['comment'])}"
+    says = f"{_san(b, move)} is not it."
+    if keeps:  # the tablebase knows it, also where Stockfish would have to look very far
+        says += " After it the win is gone." if goal == "win" else " After it the game is lost."
+    if seen:
+        says += f" {facts.sentence(found['comment'])}"
     if place["tries"] > 1:
         says += f" {_clue(here, more=True)}"
-    return _tried("wrong", says, place, line=found["line"], highlights=piece)
+    return _tried("wrong", says, place, line=found["line"] if seen else None, highlights=piece)
 
 
 def _missed(here: _Here) -> None:
@@ -356,6 +369,17 @@ def in_words(walk_id: str, move: str | None = None) -> dict:
     return after | {"says": f"{found['says']} {after['says']}", "result": found["result"]}
 
 
+def _idea(here: _Here, b: chess.Board, move: chess.Move) -> ideas.Idea:
+    """What the move this step asks for is good for."""
+    idea = ideas.line(b.fen(), [move.uci()], here.me)[0]
+    return replace(idea, says=_own(here.part).get(here.step.end, idea.says))
+
+
+def _own(part: dict) -> dict[int, str]:
+    """What the note itself says with the moves of the part, by their place."""
+    return {at: text for at, text in part.get("says", ())}
+
+
 def _runs_into(b: chess.Board, move: chess.Move) -> dict:
     from chess_coach import verdict
 
@@ -372,7 +396,13 @@ def _also_good(here: _Here, san: str) -> str:
 
 def _clue(here: _Here, *, more: bool = False) -> str:
     b, answer = here.board(here.step.end), here.answer
-    return facts.clue(b, answer, more=more) if more else ideas.hint(b, answer) or facts.clue(b, answer)
+    if more:
+        return facts.clue(b, answer, more=True)
+    if here.part["goal"] and not b.is_check():  # many moves can win an ending, so no clue may say that one is better
+        if b.gives_check(answer):
+            return "Look for a check."
+        return "Look for a capture." if b.is_capture(answer) else "Look for a quiet move, not a check or a capture."
+    return ideas.hint(b, answer) or facts.clue(b, answer)
 
 
 def help(walk_id: str, show: bool = False) -> dict:
@@ -385,7 +415,7 @@ def help(walk_id: str, show: bool = False) -> dict:
     if show:
         place["found"] = "board"
         state.save_walk_place(walk_id, place)
-        idea = ideas.line(b.fen(), [answer.uci()], here.me)[0]
+        idea = _idea(here, b, answer)
         said = first_steps.found(here.part) if plainly else idea.says
         line = [{"uci": answer.uci(), "san": b.san(answer), "says": said, "attacks": idea.aims}]
         return _tried(
@@ -426,7 +456,10 @@ def _the(title: str) -> str:
 def _told(here: _Here) -> list[ideas.Idea]:
     """What each move of the part is for. All of it at once: a move can take back what the one before it took."""
     told = ideas.line(here.part["fen"], here.part["moves"], here.me)
-    return [replace(i, says=first_steps.found(here.part)) for i in told] if first_steps.is_one(here.plan) else told
+    if first_steps.is_one(here.plan):
+        return [replace(i, says=first_steps.found(here.part)) for i in told]
+    own = _own(here.part)
+    return [replace(i, says=own.get(n, i.says)) for n, i in enumerate(told)]
 
 
 def _words(here: _Here) -> str:
@@ -437,7 +470,7 @@ def _words(here: _Here) -> str:
     if first_steps.is_one(here.plan):
         before, watching = here.place["before"], here.place["how"] == "watch"
         return first_steps.words(part, asks=step.asks, told=bool(before), watching=watching)
-    out = [_opens(here)] if here.index == 0 else []
+    out, own = [_opens(here)] if here.index == 0 else [], _own(part)
     fen, ucis = here.board(here.tells).fen(), part["moves"][here.tells : step.end]
     missed = here.index > 0 and here.steps[here.index - 1].asks and not here.place["before"]
     if ucis and here.quick:
@@ -452,7 +485,7 @@ def _words(here: _Here) -> str:
             move = _san(here.board(ply), chess.Move.from_uci(part["moves"][ply]))
             out.append(f"{move} looks natural, and it is a mistake.")
         elif here.quick:
-            out += [mine.says] if ply == step.end - 1 and (mine.aims or mine.gives) else []
+            out += [mine.says] if ply in own or (ply == step.end - 1 and (mine.aims or mine.gives)) else []
         elif ply >= step.end - 2 or (missed and ply == step.start):
             out.append(mine.says)
         out += [text for at, text in part["remarks"] if at == ply]
@@ -470,6 +503,9 @@ def _opens(here: _Here) -> str:
     side = "White" if here.me else "Black"
     if here.part["id"] == "moves" and here.place["how"] == "you_play":
         return f"You have {side}. Play your moves, and I answer them."
+    if goal := here.part["goal"]:
+        stands = "it is won" if goal == "win" else "it can be held"
+        return f"You have {side}, and {stands}. {_own(here.part).get(-1, '')}".strip()
     if here.part["id"].startswith("b") and here.step.asks and not here.part["opens"]:
         return f"You have {side} here."
     openers = {"next": "Now what usually comes after it.", "other": "Now another answer that you will meet.",

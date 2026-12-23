@@ -23,7 +23,7 @@ This position is the goal of most rook endgames with an extra pawn, so knowing i
 
 ## Boards
 
-- `3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1` | win | White plays the rook to the fourth rank and hides the king behind it.
+- `3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1` | win | {Your king stands in the way of its own pawn. First drive their king one column further off.} 1.Rf1+! Kg7 {Your king could step out now, but the rook would chase it with checks. So get a shield ready.} 2.Rf4! {On the fourth row the rook can step in between later. This is the bridge.} Rc1 3.Ke7! {Now the king comes out.} Re1+ 4.Kd6 {Stay beside the pawn, so that it is not lost.} Rd1+ 5.Ke6 Re1+ 6.Kd5 {One row above your rook, and that is what it was put there for.} Rd1+ 7.Rd4! {The rook steps in between. If they take it, your king takes back, and nobody stops the pawn.} | White plays the rook to the fourth rank and hides the king behind it.
 
 ## Practise
 

@@ -14,4 +14,4 @@ So wait only against pawns near the edge, and look for activity against the othe
 
 ## Boards
 
-- `r5k1/1R6/6K1/6P1/8/8/8/8 w - - 0 1` | draw | Against the g-pawn waiting on the back row is enough.
+- `r5k1/1R6/6K1/6P1/8/8/8/8 w - - 0 1` | draw | {Your rook guards the back row against mate. So stay there and wait.} 1.Kh6 {That makes way for the pawn.} Rc8! {You only wait, and you stay on the row.} 2.g6 {They come closer.} Ra8! {Wait again.} 3.Rg7+ Kh8! {The corner is the right square.} 4.Rh7+ Kg8 {Nothing works: past the edge of the board there is no room to come round.} | Against the g-pawn waiting on the back row is enough.

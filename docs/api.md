@@ -1360,7 +1360,8 @@ Request: `{ "move": "g5f3" }`, UCI or SAN.
 }
 ```
 
-- `result` is `right`, `good` (as good by Stockfish, but not the move of this lesson: the app takes it back and the player tries again) or `wrong`.
+- `result` is `right`, `good` (as good, but not the move of this lesson: the app takes it back and the player tries again) or `wrong`.
+  In the lesson of an ending as good means that it wins too, or holds the draw too, by the endgame tablebase; elsewhere Stockfish decides.
 - `says` is the coach's reaction, for the conversation.
   It never names the answer unless `result` is `right`.
 - `line` is what a wrong move runs into, with the words of `POST /api/wrong-move`, for the app to play when the player wants to see it.
@@ -2258,7 +2259,7 @@ A `NoteBoard` is a position, or a line of moves to play through:
 ```json
 {
   "start_fen": "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1",
-  "moves": [{ "uci": "e1e4", "san": "Re4" }, ...],
+  "moves": [{ "uci": "e1f1", "san": "Rf1+" }, ...],
   "orientation": "white",
   "verdict": "White wins",
   "answer": null,

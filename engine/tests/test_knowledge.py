@@ -72,6 +72,61 @@ def test_what_a_board_shows_is_said_in_words():
     assert boards[2].positions[-1].turn == chess.BLACK
 
 
+PHILIDOR = "3k4/7R/r7/3PK3/8/8/8/8 b - - 0 1"
+
+
+def _ending(line: str) -> knowledge.Note:
+    fields = {"title": "T", "level": "everyone"}
+    return knowledge.Note("endgames/made-up", "endgames", fields, f"One idea.\n\n## Boards\n\n- {line}\n")
+
+
+def test_an_ending_has_words_with_its_moves_and_marks_what_to_find():
+    line = "{Hold the row.} 1...Rb6! {You wait.} 2.Rg7 {They wait too.} Ra6 3.d6 Ra1!"
+    board = _ending(f"`{PHILIDOR}` | draw | {line} | It holds.").boards[0]
+    assert board.moves == ("Rb6", "Rg7", "Ra6", "d6", "Ra1") and board.finds == (0, 4)
+    assert board.says == ((-1, "Hold the row."), (0, "You wait."), (1, "They wait too."))
+    assert [m["san"] for m in board.line] == list(board.moves) and board.text == "It holds."
+
+
+@pytest.mark.parametrize(
+    ("start", "claim", "side", "result"),
+    [
+        (PHILIDOR, "draw", chess.BLACK, "draw"),  # a pawn down, so it is theirs to hold
+        ("R7/6k1/P4r2/8/1K6/8/8/8 w - - 0 1", "draw", chess.BLACK, "draw"),  # also when the other side begins
+        ("3k4/8/3K4/3P4/8/8/8/8 b - - 0 1", "loss", chess.WHITE, "win"),  # who wins has something to learn
+        ("8/8/8/3k4/8/8/8/KQ6 w - - 0 1", "win", chess.WHITE, "win"),
+        ("6k1/6Q1/5K2/8/8/8/8/8 b - - 0 1", "mate", chess.WHITE, None),  # who gave it, and not who has no move left
+    ],
+)
+def test_an_ending_is_for_the_side_that_wins_it_or_has_to_hold_it(start, claim, side, result):
+    board = _ending(f"`{start}` | {claim} | Words.").boards[0]
+    assert (board.learner, board.result) == (side, result)
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong"),
+    [
+        (f"`{PHILIDOR}` | draw | 1...Rb6! {{You wait.}} | It holds.", None),
+        (f"`{PHILIDOR}` | draw | 1...Rb6! 2.Rg7! | White's move is not Black's to find.", "asks for Rg7"),
+        ("`8/8/8/3k4/8/8/7K/1Q6 w - - 0 1` | win | 1.Kg3! | Nobody looked this one up.", "endings.json"),
+    ],
+)
+def test_a_wrong_lesson_in_an_ending_is_noticed(line, wrong):
+    found = knowledge.problems(_ending(line))
+    assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0]), found
+
+
+def test_words_with_moves_are_for_endings_only():
+    line = "- `start` | equal | 1.e4 {The middle.} e5 | Fine."
+    assert len(knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n{line}\n"))) == 1
+
+
+def test_the_moves_that_keep_an_ending_are_known_where_a_lesson_asks():
+    keeps = knowledge.as_good(chess.Board(PHILIDOR))
+    assert "a6b6" in keeps and "a6f6" not in keeps
+    assert knowledge.as_good(chess.Board()) is None
+
+
 def test_search_finds_the_note_a_player_would_mean():
     assert notesearch.search("how do I win with a rook and king")[0].topic == "endgames"
     assert "fork" in notesearch.search("knight fork")[0].id

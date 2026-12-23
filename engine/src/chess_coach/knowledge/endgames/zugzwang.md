@@ -26,8 +26,8 @@ In the middlegame it is rare, because there is nearly always something to do.
 
 ## Boards
 
-- `8/8/8/3Kp3/4Pk2/8/8/8 w - - 0 1` | loss | Whoever has to move loses the pawn and the game. Here it is White.
-- `8/8/8/3Kp3/4Pk2/8/8/8 b - - 0 1` | loss | The same position with Black to move, and Black loses.
+- `8/8/8/3Kp3/4Pk2/8/8/8 w - - 0 1` | loss | {Both kings hold one pawn and look at the other, and they have to move.} 1.Kc5 {Their king had to let go.} Kxe4! 2.Kc4 Kf3! {You make way for your pawn and guard its path.} 3.Kd3 e4+! 4.Kd2 Kf2 | Whoever has to move loses the pawn and the game. Here it is White.
+- `8/8/8/3Kp3/4Pk2/8/8/8 b - - 0 1` | loss | {Now they have to move, and it is the other way round.} 1...Kf3 2.Kxe5! Kg4 3.Kf6! {Your king goes ahead of the pawn.} Kf4 4.e5! | The same position with Black to move, and Black loses.
 
 ## Practise
 

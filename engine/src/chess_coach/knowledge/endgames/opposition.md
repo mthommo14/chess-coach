@@ -30,8 +30,8 @@ The defender draws by staying in front of the pawn and stepping straight back wh
 
 ## Boards
 
-- `4k3/8/4K3/4P3/8/8/8/8 b - - 0 1` | loss | The white king has reached the sixth rank in front of its pawn, so Black is lost.
-- `4k3/8/8/4K3/4P3/8/8/8 b - - 0 1` | draw | Black goes 1...Ke7 and takes the opposition.
+- `4k3/8/4K3/4P3/8/8/8/8 b - - 0 1` | loss | {The kings face each other and they have to move. That is the opposition, and it is yours.} 1...Kd8 {They give way to one side.} 2.Kf7! {So you go to the other.} Kd7 3.e6+! {The pawn comes with a check.} Kd6 4.e7! | The white king has reached the sixth rank in front of its pawn, so Black is lost.
+- `4k3/8/8/4K3/4P3/8/8/8 b - - 0 1` | draw | {Stand so that the kings face each other with one square between them, and it is their turn.} 1...Ke7! {There it is. Any other step loses.} 2.Kd5 Kd7! {And again.} 3.e5 Ke7! {In front of the pawn.} 4.e6 Ke8! {Straight back, always straight back.} 5.Kd6 Kd8! {You face them again.} 6.e7+ Ke8! 7.Ke6 {You have no move and are not in check: stalemate.} | Black goes 1...Ke7 and takes the opposition.
 
 ## Practise
 

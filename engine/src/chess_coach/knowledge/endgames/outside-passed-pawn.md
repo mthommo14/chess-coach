@@ -15,4 +15,4 @@ In an even-looking position with all the pieces gone, the side with the more dis
 
 ## Boards
 
-- `8/5ppp/3pk3/8/P3K3/8/5PPP/8 w - - 0 1` | win | Black's passed pawn is near the kings and White's is far away, and that decides it.
+- `8/5ppp/3pk3/8/P3K3/8/5PPP/8 w - - 0 1` | win | {Each side has a passed pawn. Yours is far from the others, so it makes a good bait.} 1.a5! {Their king has to go after it.} Kd7 2.Kd5! {And your king goes the other way.} Kc7 3.a6! {One more step, to draw it further off.} Kb6 4.Kxd6! Kxa6 5.Ke7! {Now your king eats what is left.} Kb5 6.Kxf7! | Black's passed pawn is near the kings and White's is far away, and that decides it.

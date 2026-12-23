@@ -35,6 +35,11 @@ def test_a_sacrifice_says_what_is_given_and_why_the_king_should_not_take():
     assert found.gives and found.concrete
 
 
+def test_a_rook_has_an_open_file_only_while_there_are_pawns_of_its_own():
+    assert "none of your pawns is in its way" in ideas.line("4k3/7p/8/8/8/8/P7/R3K3 w - - 0 1", ["a1d1"], True)[0].says
+    assert "pawns" not in ideas.line("4k3/7p/8/8/8/8/8/R3K3 w - - 0 1", ["a1d1"], True)[0].says
+
+
 def test_mate_is_said_before_what_it_costs():
     found = last("1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#")
     assert found.says.startswith("Checkmate") and not found.gives

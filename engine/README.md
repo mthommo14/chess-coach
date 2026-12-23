@@ -102,7 +102,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `warm [--minutes 30]` | Asks Stockfish beforehand what everyone asks for (see "What Stockfish has already found"). |
 | `serve` | Serves the API, the coach and the built web app on `127.0.0.1:8000` (see below). |
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
-| `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. |
+| `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
@@ -563,6 +563,12 @@ The format is at the top of `src/chess_coach/knowledge.py`.
 A board in a note makes a claim, such as `best Nxe5`, `mate in 2`, `draw` or `white better`.
 `chess-coach knowledge` proves every one: by the rules, with Lichess's endgame tablebase up to seven pieces, and with Stockfish at depth 22 for the rest.
 All of them take a long time, so `chess-coach knowledge openings/vienna` checks only the notes whose id starts with that.
+
+The line of an ending also says what to teach on the way: a move with `!` is one for the player to find, and words in `{}` are said with the move before them.
+The lesson is for the side that wins, or that has to hold the draw.
+Many moves can win an ending, so `knowledge/endings.json` holds the moves that keep the result at each position a lesson asks about, taken from the tablebase.
+Write it again with `chess-coach knowledge --endings` after changing such a line; the check says so when it is out of date.
+
 The moves of a famous game come from the public page that its note names.
 
 The search needs no model and no service.

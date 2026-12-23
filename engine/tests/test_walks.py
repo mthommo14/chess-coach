@@ -310,6 +310,54 @@ def test_a_note_with_positions_can_be_walked_through(stockfish):
     assert play["do"]["args"]["goal"] == "win"
 
 
+def ending(name: str, how: str = "together") -> dict:
+    return walks.start(plan.of_note(knowledge.notes()[f"endgames/{name}"]), how, "s1")
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "stands", "goal"),
+    [
+        ("lucena", "white", "You have White, and it is won.", "win"),
+        ("philidor", "black", "You have Black, and it can be held.", "draw"),
+        ("vancura", "black", "You have Black, and it can be held.", "draw"),  # White moves first there
+    ],
+)
+def test_an_ending_is_tried_and_then_shown_to_its_end(stockfish, name, side, stands, goal):
+    steps = through(ending(name))
+    assert steps[0]["says"].startswith(stands) and steps[0]["board"]["orientation"] == side
+    assert sum(s["board"]["kind"] == "find_move" for s in steps) >= 3
+    assert sum(len(played(s)) for s in steps) >= 8
+    play = steps[-1]["choices"]["options"][-1]
+    assert play["label"] == "Let me play it out"
+    assert (play["do"]["args"]["goal"], play["do"]["args"]["color"]) == (goal, side)
+
+
+@pytest.mark.parametrize("how", walks.HOW)
+@pytest.mark.parametrize("who", ["beginner", "strong"])
+def test_what_a_note_says_with_its_moves_is_said_once(stockfish, how, who):
+    level.say(who)
+    said = " ".join(s["says"] for s in through(ending("philidor", how)))
+    for _, words in knowledge.notes()["endgames/philidor"].boards[0].says:
+        assert said.count(words) == 1, words
+
+
+def test_a_move_that_holds_as_well_is_not_called_wrong(stockfish):
+    walk = ending("philidor")
+    found = walks.attempt(walk["id"], "Rg6")
+    assert found["result"] == "good" and found["says"] == (
+        "1...Rg6 holds the draw too. This lesson goes another way. Look for a quiet move, not a check or a capture."
+    )
+
+
+def test_a_move_that_loses_an_ending_is_wrong_also_when_stockfish_sees_nothing(stockfish):
+    for down in (False, True):
+        stockfish.down = down
+        walk = ending("philidor")
+        found = walks.attempt(walk["id"], "Rf6")
+        assert found["result"] == "wrong" and "After it the game is lost." in found["says"]
+        assert "Rb6" not in found["says"]
+
+
 def test_a_famous_game_says_who_played_and_who_won(stockfish):
     steps = through(walks.start(plan.of_note(knowledge.notes()["games/opera-game"]), "watch", "s1"))
     assert steps[0]["says"].startswith("Paul Morphy against")
