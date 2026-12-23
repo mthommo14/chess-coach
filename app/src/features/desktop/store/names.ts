@@ -100,7 +100,7 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
     case 'walk': {
       const parts = subject.walk?.parts ?? [];
       const done = parts.filter((part) => part.done).length;
-      return done > 0 ? `Lesson, ${done} of ${plural(parts.length, 'part')} done` : 'Lesson';
+      return done > 0 ? `${done} of ${plural(parts.length, 'part')} done` : 'Lesson';
     }
     case 'ai':
       return 'AI game';

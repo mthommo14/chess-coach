@@ -83,8 +83,8 @@ export class ApiError extends Error {
 
 const unreachableMessage = () =>
   isHosted()
-    ? "Can't reach the coach. Check your internet connection, then try again."
-    : "Can't reach the coach. Check that your PC is on and ChessBrain is running, then try again.";
+    ? 'ChessBrain does not answer. Check your internet connection, then try again.'
+    : 'ChessBrain does not answer. Check that it is running on your PC, then try again.';
 
 function apiUrl(path: string): string {
   return `${apiOrigin()}/api${path}`;

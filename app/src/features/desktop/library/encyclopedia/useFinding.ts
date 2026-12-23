@@ -1,8 +1,9 @@
 // Looking something up in the encyclopedia while it is typed. The server understands everyday words, misspellings and
 // moves. What was found stays until the next answer is here, so the list does not jump with each letter.
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 import { api } from '@/api/client';
+import { onServerBack } from '@/api/server';
 import type { EncyclopediaFound } from '@/api/types';
 
 import { latest, type Answer } from '../../shell/latest';
@@ -46,5 +47,7 @@ export function useFinding(first: Finding = NOTHING) {
     asking.type('');
     asking.type(words);
   };
+  const back = useEffectEvent(again);
+  useEffect(() => (failed ? onServerBack(back) : undefined), [failed]);
   return { words, answer, failed, type, again };
 }

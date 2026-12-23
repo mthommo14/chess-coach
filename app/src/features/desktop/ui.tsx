@@ -1,6 +1,8 @@
 // The small shared parts of the web app, in plain DOM. styles/parts.css draws them.
 import { Fragment, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 
+import { useServer } from '@/api/server';
+
 import { Icon, type IconName } from './Icon';
 import { Mini } from './Mini';
 import type { ThreadColor } from './threads';
@@ -405,12 +407,16 @@ export function Notice({ tone = 'plain', action, children }: { readonly tone?: '
   );
 }
 
-/** Something could not be read. The words are the server's. */
-export const Failed = ({ children, onRetry }: { readonly children: ReactNode; readonly onRetry: () => void }) => (
-  <Notice tone="error" action={<Btn look="quiet" onClick={onRetry}>Try again</Btn>}>
-    {children}
-  </Notice>
-);
+/** Something could not be read. The words are the server's, and while there is no server it is read again without a press. */
+export function Failed({ children, onRetry }: { readonly children: ReactNode; readonly onRetry: () => void }) {
+  const { away } = useServer();
+  if (away) return <Notice>This comes by itself as soon as ChessBrain answers again.</Notice>;
+  return (
+    <Notice tone="error" action={<Btn look="quiet" onClick={onRetry}>Try again</Btn>}>
+      {children}
+    </Notice>
+  );
+}
 
 /** The shape of what is still loading: `rows` of a list, or `lines` of words. It shows itself only after a moment. */
 export function Skeleton({ rows, lines = 3, label }: { readonly rows?: number; readonly lines?: number; readonly label: string }) {
