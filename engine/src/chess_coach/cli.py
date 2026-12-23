@@ -99,6 +99,12 @@ def _openings(args: argparse.Namespace) -> None:
     openings.run(force=args.force)
 
 
+def _warm(args: argparse.Namespace) -> None:
+    from chess_coach import warm
+
+    warm.run(args.minutes)
+
+
 def _serve(args: argparse.Namespace) -> None:
     from chess_coach import server
 
@@ -288,6 +294,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--time-class", default="rapid", help=TIME_CLASS)
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_refresh)
+
+    p = sub.add_parser("warm", help="ask Stockfish beforehand about the main openings and the coach's notes")
+    p.add_argument("--minutes", type=float, default=30, help="stop after this long; the next run carries on (default 30)")
+    p.set_defaults(func=_warm)
 
     p = sub.add_parser("serve", help="serve the API and the coach on 127.0.0.1:8000")
     p.set_defaults(func=_serve)

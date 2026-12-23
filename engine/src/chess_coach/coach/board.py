@@ -304,7 +304,8 @@ def _game_line(at: dict | None) -> str | None:
         return (
             f"Mode: the player is watching a game between two AIs, {aigame.name(played['white']['id'])} with White and "
             f"{aigame.name(played['black']['id'])} with Black, and asks at ply {at['ply']}. The player has no side in "
-            f"it. read_ai_game with id {played['id']} and that ply says what the sides said about their moves."
+            f"it, so neither side is you: say White and Black. read_ai_game with id {played['id']} and that ply "
+            "says what the sides said about their moves."
         )
     try:
         game = review.find_game(at["game_id"])

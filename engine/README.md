@@ -99,6 +99,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
 | `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
+| `warm [--minutes 30]` | Asks Stockfish beforehand what everyone asks for (see "What Stockfish has already found"). |
 | `serve` | Serves the API, the coach and the built web app on `127.0.0.1:8000` (see below). |
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. |
@@ -118,6 +119,8 @@ A position that was searched when a game was analysed is then known at once when
 - A search that its time limit cut short is not kept.
 - Positions belong to nobody, so all players share the file, in `config.shared_dir()`.
 - It holds at most 100 MB, and the searches unused for the longest go first.
+- `uv run chess-coach warm` fills it beforehand with what everyone asks for: the positions that the main openings go through and those in the coach's notes.
+  It stops after 30 minutes, or `--minutes`, and the next run carries on from there.
 - The server and the command line turn it on.
   Tests and experiments do not, so there a search is a search.
 
