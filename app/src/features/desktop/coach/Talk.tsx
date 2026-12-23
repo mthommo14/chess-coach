@@ -320,7 +320,11 @@ function Line({ row, now, starts = false, writing = false, fen = null, over, und
         {parts.map((part, index) =>
           typeof part === 'string' ? <Markdown key={index} text={writing ? soFar(part) : part} moves={moves} /> : <Thing key={index} made={part} hands={hands} />,
         )}
-        {note ? <p className="aside">{note}</p> : null}
+        {note ? (
+          <div className="aside">
+            <Markdown text={note} moves={moves} />
+          </div>
+        ) : null}
         {under}
       </div>
     </li>
