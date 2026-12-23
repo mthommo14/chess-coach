@@ -25,7 +25,7 @@ import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { gameFrom, isGame, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
@@ -458,7 +458,7 @@ export function playAgain() {
   if (drill) return drillLine(drill.line);
   const game = newId();
   change((board) => again(board, game));
-  if (before.line.moves.length > 0 && isAgainst(before)) showToast('A new game.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
+  if (before.line.moves.length > 0 && isGame(before)) showToast('A new game.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
 /**
