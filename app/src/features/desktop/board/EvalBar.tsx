@@ -1,19 +1,25 @@
+import { useState } from 'react';
+
 import type { Color } from '@/api/types';
 
-import { barPercent, barText, mateIn, scoreText } from '../format';
+import { barPercent, evaluationWords } from '../format';
 
-/** White's share of the position, at the foot unless the board is turned round. */
-export function EvalBar(props: { readonly cp: number | null; readonly failed: boolean; readonly orientation: Color; /** A mate is there but not said. */ readonly quiet: boolean }) {
-  const { cp } = props;
-  const percent = cp === null ? 50 : barPercent(cp);
-  const hidden = props.quiet && cp !== null && mateIn(cp) !== null;
-  const text = cp === null ? (props.failed ? '' : '…') : hidden ? '' : barText(cp);
-  const said = cp === null ? (props.failed ? 'No evaluation' : 'Stockfish is looking') : hidden ? `${cp > 0 ? 'White' : 'Black'} is winning` : `White ${scoreText(cp)}`;
+/**
+ * White's share of the position beside the board, from White's side; on a phone along its top. Hidden it keeps its
+ * place, so the board stays where it is. While Stockfish looks at a new position the bar stays where it was.
+ */
+export function EvalBar({ cp, orientation, hidden }: { /** White's evaluation; null until there is one. */ readonly cp: number | null; readonly orientation: Color; readonly hidden: boolean }) {
+  const [last, setLast] = useState(cp);
+  if (cp !== null && cp !== last) setLast(cp);
+  const known = cp ?? last;
   return (
-    <div className={`bar${props.orientation === 'black' ? ' flipped' : ''}${cp === null ? ' waiting' : ''}`} role="img" aria-label={said} data-tip={said}>
-      <div style={{ height: `${percent}%` }} />
+    <div
+      className={`eval${orientation === 'black' ? ' flip' : ''}${hidden ? ' none' : ''}`}
+      role="img"
+      aria-label={cp === null ? 'Stockfish is looking' : `Stockfish: ${evaluationWords(cp)}`}
+      style={{ ['--black' as string]: 1 - (known === null ? 50 : barPercent(known)) / 100 }}
+    >
       <i />
-      <b className={(cp ?? 0) >= 0 ? 'white' : 'black'}>{text}</b>
     </div>
   );
 }

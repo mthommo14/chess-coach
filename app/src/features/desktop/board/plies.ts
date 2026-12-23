@@ -1,0 +1,61 @@
+// What the line of moves under the board says, and the numbers in it. Pure.
+import type { GameReview } from '@/api/types';
+
+import { gradeOf, worthMarking, type Grade } from '../reviewModel';
+import type { Board, Line } from '../store/model';
+
+export interface Ply {
+  /** How many moves are on the board after it. */
+  readonly at: number;
+  readonly san: string;
+  /** "7." or "7...", before White's moves and before the first of a line. */
+  readonly number: string | null;
+  readonly grade: Grade | null;
+}
+
+/** Numbers the moves of a line from the position it starts at. */
+export function pliesOf(line: Pick<Line, 'start' | 'moves'>, gradeAt: (index: number) => Grade | null = () => null): readonly Ply[] {
+  const fields = line.start.split(' ');
+  const first = (Number(fields[5]) || 1) * 2 + (fields[1] === 'b' ? 1 : 0);
+  return line.moves.map(({ san }, index) => {
+    const half = first + index;
+    const white = half % 2 === 0;
+    const grade = gradeAt(index);
+    return { at: index + 1, san, number: white ? `${half / 2}.` : index === 0 ? `${(half - 1) / 2}...` : null, grade: grade && worthMarking(grade) ? grade : null };
+  });
+}
+
+/** What is known about how good each move of the line on show was. */
+export function gradesFor(board: Board, review: GameReview | null, labels: readonly (Grade | null)[] = []): (index: number) => Grade | null {
+  const { subject, trial, show } = board;
+  if (show) return () => null;
+  if (trial) return (index) => (index === 0 && trial.judged ? gradeOf(trial.judged) : null);
+  if (subject.kind === 'game' && review?.id === subject.id) {
+    return (index) => {
+      const move = review.moves[index];
+      return move ? gradeOf(move) : null;
+    };
+  }
+  return (index) => labels[index] ?? null;
+}
+
+/** Before anything has happened the line can be a sentence. It never says what is not so, and nothing while the moves are on their way. */
+export function sentenceFor(board: Board): string | null {
+  const { subject, trial, show } = board;
+  if (show) return null;
+  if (trial) return 'Try whatever you like. It counts for nothing.';
+  switch (subject.kind) {
+    case 'play':
+      return 'Go on, move something. The board is always yours.';
+    case 'ai':
+      return subject.status === 'playing' ? 'The first move is on its way.' : null;
+    case 'game':
+      return subject.ready ? 'This game has no moves.' : null;
+    case 'lesson':
+      return subject.drill ? 'Play the first move of the line.' : null;
+    case 'puzzles':
+    case 'walk':
+    case 'note':
+      return null;
+  }
+}

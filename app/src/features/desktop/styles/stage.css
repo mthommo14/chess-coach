@@ -442,3 +442,401 @@
     padding-right: 2px;
   }
 }
+
+/* ---------- the rows around the board ----------
+   --b is the side of the board, a multiple of 8, and every row starts 18 in, level with its edge. */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.stage > * {
+  flex: none;
+  width: calc(var(--b) + 18px);
+}
+.above {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  padding: 0 2px 0 18px;
+  color: var(--ink-3);
+  font: var(--t-small);
+  white-space: nowrap;
+}
+.who {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink);
+  font: var(--t-ui);
+}
+/* As many whole moves as fit: the rest goes to a second line that nobody sees. */
+.engine {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: min-content;
+  height: 18px;
+  overflow: hidden;
+}
+.engine.fact {
+  display: block;
+  min-width: 0;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.engine b {
+  margin-right: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.engine .next {
+  padding: 0 3px;
+}
+.engine .num {
+  margin: 0 4px 0 3px;
+}
+.play {
+  display: flex;
+  gap: 10px;
+  height: var(--b);
+  margin: 4px 0 8px;
+}
+.eval {
+  position: relative;
+  flex: none;
+  width: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fcfbf8;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
+}
+.eval i {
+  position: absolute;
+  inset: 0;
+  background: #3b3941;
+  transform: scaleY(var(--black));
+  transform-origin: top;
+  transition: transform var(--slide) var(--out);
+}
+.eval.flip i {
+  transform-origin: bottom;
+}
+.eval.none {
+  visibility: hidden;
+}
+.track {
+  padding-left: 18px;
+}
+
+/* ---------- what it is about ---------- */
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+}
+.slot .count {
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.chapters {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.chapters button {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--t-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chapters button:hover {
+  color: var(--ink-2);
+}
+.chapters button.on {
+  color: var(--ink);
+}
+.chapters button:focus-visible {
+  border-radius: 4px;
+  outline-offset: -2px;
+}
+.chapters i {
+  display: block;
+  height: 4px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.chapters u {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--slide) var(--out);
+}
+.pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pip {
+  width: 26px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.pips.many .pip {
+  width: 10px;
+}
+.pip.yes {
+  background: var(--good);
+}
+.pip.no {
+  background: linear-gradient(var(--mistake), var(--mistake)) center / 100% 2px no-repeat;
+}
+.pip.on {
+  margin: 0 4px;
+  box-shadow:
+    0 0 0 2px var(--room),
+    0 0 0 4px var(--accent);
+}
+.slot .graph {
+  position: relative;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  border-radius: 6px;
+  background: var(--press);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.graph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+.graph-w {
+  fill: #fcfbf8;
+}
+.graph-b {
+  fill: #3b3941;
+}
+/* As wide as the graph, so that its own percent is the graph's. The line is at its left edge. */
+.graph .here {
+  position: absolute;
+  inset: -3px 0;
+  pointer-events: none;
+}
+.graph .here::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.graph .moment {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--g);
+}
+
+/* ---------- the moves on one line ---------- */
+
+.line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+.line:is([data-before], [data-after]) {
+  --cut: 0px;
+  --rest: 0px;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--cut), #000 calc(100% - var(--rest)), transparent);
+}
+.line[data-before] {
+  --cut: 20px;
+}
+.line[data-after] {
+  --rest: 20px;
+}
+/* Room after the last move, so that it stands where every other one does. */
+.line:has(.ply)::after {
+  content: '';
+  flex: none;
+  width: 28%;
+}
+.line .num {
+  flex: none;
+  margin: 0 1px 0 8px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.line .num:first-child {
+  margin-left: 0;
+}
+.line .ply {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--ink);
+}
+.line .ply:hover {
+  background: var(--press);
+}
+.line .ply.later {
+  color: var(--ink-3);
+}
+.line .ply em {
+  margin-left: 2px;
+  color: var(--g);
+  font-weight: 700;
+}
+.line .ply.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.line .ply.on em {
+  color: inherit;
+}
+.line .ply:focus-visible {
+  outline-offset: -2px;
+}
+.line .ply.on:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -4px;
+}
+
+/* ---------- the controls ---------- */
+
+.drive {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  margin-left: -8px;
+}
+.drive .btn {
+  margin-left: 8px;
+}
+.drive .btn[aria-disabled='true'] {
+  opacity: 0.4;
+}
+.drive .pencil {
+  display: none;
+}
+
+@media (max-height: 779px) {
+  .above {
+    height: 28px;
+  }
+  .play {
+    margin-bottom: 4px;
+  }
+  .slot {
+    height: 32px;
+  }
+  .line {
+    height: 28px;
+  }
+  .drive {
+    height: 40px;
+  }
+}
+
+/* ---------- the phone ---------- */
+
+@media (max-width: 900px) {
+  .stage > * {
+    width: var(--b);
+  }
+  .above {
+    height: 28px;
+    padding: 0 2px;
+  }
+  .engine .next {
+    display: none;
+  }
+  .play {
+    flex-direction: column;
+    gap: 4px;
+    height: auto;
+    margin: 0;
+  }
+  .eval {
+    width: 100%;
+    height: 4px;
+  }
+  .eval i,
+  .eval.flip i {
+    transform: scaleX(var(--black));
+    transform-origin: right;
+  }
+  .track {
+    padding: 0;
+  }
+  .stage .slot,
+  .drive .far,
+  .drive kbd {
+    display: none;
+  }
+  .line {
+    height: 34px;
+  }
+  .drive {
+    height: 44px;
+    margin: 4px -3px 0;
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .stage :is(.line, .above) {
+    display: none;
+  }
+  .play {
+    margin-top: 2px;
+  }
+}
+/* On its side the board has the whole height, and the header has the steps. */
+@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+  .stage {
+    justify-content: center;
+  }
+  .stage .track {
+    display: none;
+  }
+}
+/* A finger has no right button, so there is a pencil where there is room for it. */
+@media (pointer: coarse) and (min-width: 375px) {
+  .drive .pencil {
+    display: grid;
+  }
+}
+@media (max-width: 359px) {
+  .drive .turn {
+    display: none;
+  }
+}

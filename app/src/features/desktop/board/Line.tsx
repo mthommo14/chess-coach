@@ -1,0 +1,68 @@
+import { useLayoutEffect, useRef } from 'react';
+
+import { sayMove } from '../format';
+import { gradeName, GRADE_SYMBOL } from '../reviewModel';
+import { Notation } from '../ui';
+import type { Ply } from './plies';
+
+/** Where in the width of the line the move on the board stands: most of what is seen has been played. */
+const HERE = 0.72;
+
+/**
+ * The moves on one line, the one on the board filled. It scrolls by itself. The Tab key stops once, at the move on the
+ * board, and from there the arrow keys are those of the page: they step, and the focus goes along.
+ */
+export function Line({ plies, at, sentence, onPick }: {
+  readonly plies: readonly Ply[];
+  /** How many of them are on the board. */
+  readonly at: number;
+  /** What stands there while there are no moves. */
+  readonly sentence: string | null;
+  readonly onPick: (at: number) => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const count = plies.length;
+  useLayoutEffect(() => {
+    const line = root.current!;
+    const now = line.querySelector<HTMLElement>('[aria-current]');
+    line.scrollLeft = now ? now.offsetLeft - line.clientWidth * HERE : 0;
+    // What is cut off fades out at that end.
+    line.toggleAttribute('data-before', line.scrollLeft > 0);
+    line.toggleAttribute('data-after', line.scrollLeft + line.clientWidth < line.scrollWidth - 1);
+    if (now && line.contains(document.activeElement)) now.focus({ preventScroll: true });
+  }, [at, count]);
+  const stop = at === 0 ? 1 : at;
+  return (
+    <div ref={root} className="line" role={count > 0 ? 'group' : undefined} aria-label={count > 0 ? 'Moves' : undefined}>
+      {count === 0 ? sentence : null}
+      {plies.map((ply) => (
+        <Move key={ply.at} ply={ply} current={ply.at === at} later={ply.at > at} stop={ply.at === stop} onPick={onPick} />
+      ))}
+    </div>
+  );
+}
+
+function Move({ ply, current, later, stop, onPick }: { readonly ply: Ply; readonly current: boolean; readonly later: boolean; readonly stop: boolean; readonly onPick: (at: number) => void }) {
+  const { san, number, grade } = ply;
+  const symbol = grade ? GRADE_SYMBOL[grade] : undefined;
+  return (
+    <>
+      {number ? (
+        <span className="num" aria-hidden>
+          {number}
+        </span>
+      ) : null}
+      <button
+        type="button"
+        className={`ply${current ? ' on' : ''}${later ? ' later' : ''}`}
+        aria-label={`${number ? `${number} ` : ''}${sayMove(san)}${grade && symbol ? `, ${gradeName(grade).toLowerCase()}` : ''}`}
+        aria-current={current || undefined}
+        tabIndex={stop ? 0 : -1}
+        onClick={() => onPick(ply.at)}
+      >
+        <Notation san={san} />
+        {symbol ? <em className={grade!}>{symbol}</em> : null}
+      </button>
+    </>
+  );
+}

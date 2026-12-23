@@ -26,7 +26,7 @@ export function Stage({ size }: { readonly size: number }) {
       <div className={`game ${controllerOf(tab)}`}>
         <Controls />
         <div className="position" data-thread="blue">
-          <EvalBar cp={evaluation.cp} failed={evaluation.status === 'failed'} orientation={tab.orientation} quiet={conceals(tab)} />
+          <EvalBar cp={evaluation.cp} orientation={tab.orientation} hidden={conceals(tab)} />
           <DeskBoard
             // Each board has its own selection and marks, and one does not glide into another.
             key={tab.id}
