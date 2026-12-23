@@ -14,7 +14,7 @@ import chess
 
 from chess_coach import brilliant, notesearch
 from chess_coach.coach import board as practice
-from chess_coach.coach import drawn
+from chess_coach.coach import drawn, typed
 from chess_coach.words import numbered
 
 MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
@@ -167,6 +167,28 @@ def in_trouble(message: str) -> bool:
     return bool(_TROUBLE.search(message.replace("\u2019", "'")))
 
 
+def is_live(message: str) -> bool:
+    return bool(_LIVE.search(message))
+
+
+def _in_a_paste(message: str) -> list[First] | None:
+    """The move they ask about in the game or position they pasted, else the one that cost the most in the game. None
+    when nothing was pasted."""
+    try:
+        played = typed.game(message)
+    except typed.pasted.PastedError:
+        return []  # the coach is told what is wrong with it
+    boards = reversed(played.positions()) if played else typed.positions(message)
+    places = [_Place(b, {"fen": b.fen()}) for b in boards]
+    if not places:
+        return None
+    named = _named(played.asked if played else message, places)
+    if played and not named and (slips := typed.costliest(played)):
+        worst = max(slips.values(), key=lambda s: s["win_before"] - s["win_after"])
+        return [First("explain_move", {"fen": worst["fen"], "move": worst["san"]})]
+    return [_explain(place, move) for place, move in named[:1]]
+
+
 def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     """What to run before the model answers, in order. Empty when no rule knows the question."""
     if in_trouble(message):
@@ -175,10 +197,10 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return [First("find_thrown_games", {})]
     if _WEAK.search(message):
         return [First("get_mistakes", {})]
-    if _LIVE.search(message):
+    if is_live(message):
         return []
-    if pasted := [_Place(b, {"fen": b.fen()}) for b in practice.typed(message) if b.is_valid()]:
-        return [_explain(place, move) for place, move in _named(message, pasted)[:1]]
+    if (in_a_paste := _in_a_paste(message)) is not None:
+        return in_a_paste
     if parsed is None:
         return _note(message)
     if parsed.mode == "lesson":

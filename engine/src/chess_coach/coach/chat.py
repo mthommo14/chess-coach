@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import state, turns
-from chess_coach.coach import board, direct, first, messages, openrouter, recap, tools
+from chess_coach.coach import board, direct, first, messages, openrouter, recap, tools, typed
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -81,7 +81,6 @@ def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = T
 def _prompt(message: str, parsed: board.BoardState | None, session_id: str, remembers: bool = True) -> str:
     """The message with the board he sent described before it. Runs Stockfish for an answer or a wrong try.
     `remembers` says whether Claude has its own record of the conversation."""
-    board.remember_typed(session_id, message)
     # A model from OpenRouter has the whole conversation in the app's record already (`_by_itself`).
     parts = [] if openrouter.enabled() else [recap.missed(session_id, remembers)]
     if parsed is not None:
@@ -90,6 +89,10 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
         except Exception as err:  # the message still goes through with the bare position
             log.warning("could not describe the board: %s", err)
             parts.append(f"[The Practice board: {parsed.screen.fen()} on screen, mode {parsed.mode}.]")
+    try:
+        parts.append(typed.describe(message, session_id, check=not first.is_live(message)))
+    except Exception as err:
+        log.warning("could not describe what was pasted: %s", err)
     return "\n\n".join(p for p in (*parts, message) if p)
 
 

@@ -4,7 +4,7 @@ import chess
 import pytest
 
 from chess_coach import db, state
-from chess_coach.coach import board, engine, explain, facts, tools
+from chess_coach.coach import board, engine, explain, facts, tools, typed
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.chat_fakes import tool_call
@@ -191,7 +191,7 @@ def test_a_position_the_player_pasted_is_theirs(built):
     """Over MCP the server never sees the message, so the first question about a pasted position was refused."""
     assert explain.explain_move({"fen": HANGS, "move": "Qxe5+"}, "s1")["label"] == "Blunder"
     board.forget_all()
-    board.remember_typed("s1", f"White to move here: {HANGS}\nwhat about Qxe5?")
+    typed.describe(f"White to move here: {HANGS}\nwhat about Qxe5?", "s1", check=False)
     assert board.is_known("s1", chess.Board(HANGS))
 
 
