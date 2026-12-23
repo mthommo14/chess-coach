@@ -151,7 +151,7 @@ export function pasteBoard(text: string): boolean {
     const { White: white, Black: black } = chess.getHeaders();
     const line = lineFrom(moves[0]!.before, moves.map((one) => ({ uci: one.lan })), 'engine');
     const known = (name: string | undefined) => (name && !/^\?*$/.test(name) ? name : null);
-    const name = known(white) && known(black) ? `${white} against ${black}` : null;
+    const name = known(white) && known(black) ? `${white} against ${black}` : 'A pasted game';
     addToThread(positionBoard(newId(), line.start, { line: { ...line, cursor: 0 }, name, side: 'white', orientation: 'white' }));
     return true;
   } catch {

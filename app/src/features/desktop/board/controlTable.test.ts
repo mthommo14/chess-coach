@@ -85,6 +85,10 @@ describe('against Stockfish', () => {
     expect(row(board(PLAY, { line: at(2), opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back`);
     expect(row(board(PLAY, { opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back (off)`);
   });
+  test('only the newest of the player\'s own moves can be taken back, and none of a game that was pasted', () => {
+    const pasted = { start: '', moves: MOVES.map((move) => ({ ...move, by: 'engine' as const })), cursor: 2 };
+    for (const line of [at(1), pasted]) expect(row(board(PLAY, { line, opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back (off)`);
+  });
 });
 
 describe('a game between AIs', () => {

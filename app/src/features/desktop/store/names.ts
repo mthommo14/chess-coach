@@ -113,7 +113,8 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
       if (winner) return winner === 'nobody' ? RESULT.drew : `${colorName(winner)} won`;
       if (isGame(main)) return `Move ${playFen(main).split(' ')[5]}`;
       if (thread.asked !== null) return 'Question';
-      return line.moves.length > 0 || hasBegun(main) ? 'Board' : 'Say something, or move a piece';
+      if (line.moves.length > 0) return plural(Math.ceil(line.moves.length / 2), 'move');
+      return hasBegun(main) ? 'Board' : 'Say something, or move a piece';
     }
   }
 }

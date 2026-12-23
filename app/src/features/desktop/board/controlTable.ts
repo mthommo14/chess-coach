@@ -2,6 +2,7 @@
 import type { IconName } from '../Icon';
 import { fenAt, isOver } from '../store/line';
 import type { Board } from '../store/model';
+import { canTakeBack } from '../store/play';
 import { isMyAiGame } from '../store/subjects';
 
 export type Act =
@@ -122,7 +123,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
 
     case 'play': {
       const looksBack = line.cursor < line.moves.length;
-      const back: Control = off({ act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' }, line.moves.length === 0);
+      const back: Control = off({ act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' }, looksBack || !canTakeBack(board));
       // Nobody answers: a line to walk along.
       const two = subject.people !== null;
       if (board.opponent === null && !two) return { left: steps(facts, null), right: [back] };
