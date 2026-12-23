@@ -3,7 +3,7 @@ import { useState, type KeyboardEvent } from 'react';
 
 import { Icon } from '../Icon';
 import { Mini } from '../Mini';
-import type { Found, Goal } from './find';
+import { bestOf, type Found, type Goal } from './find';
 import { closeOver, Over } from './Over';
 
 export function Finder({ typed, found, searching, onType, onGo, onClose }: {
@@ -15,8 +15,10 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   readonly onGo: (goal: Goal) => void;
   readonly onClose: () => void;
 }) {
-  const [at, setAt] = useState(0);
-  const on = Math.min(at, found.length - 1);
+  /** The row that was chosen. It stays chosen when the server's answer puts others above it. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const at = found.findIndex((one) => one.id === chosen);
+  const on = at < 0 ? bestOf(typed, found) : at;
   const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
   const go = (row: Found | undefined) => {
     if (!row) return;
@@ -30,7 +32,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
     if (event.key === 'Enter') go(found[on]);
     else if (to !== undefined && found.length > 0) {
       const next = (to + found.length) % found.length;
-      setAt(next);
+      setChosen(found[next]!.id);
       document.getElementById(`found-${next}`)?.scrollIntoView({ block: 'nearest' });
     } else if (event.key !== 'Tab') return;
     event.preventDefault();
@@ -54,7 +56,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
           value={typed}
           onChange={(event) => {
             onType(event.target.value);
-            setAt(0);
+            setChosen(null);
           }}
           onKeyDown={onKeyDown}
         />
@@ -80,7 +82,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
                   aria-selected={index === on}
                   tabIndex={-1}
                   data-thread={row.color}
-                  onPointerMove={() => index !== on && setAt(index)}
+                  onPointerMove={() => index !== on && setChosen(row.id)}
                   onClick={() => go(row)}
                 >
                   {row.fen ? <Mini fen={row.fen} flip={row.flip} grey={!row.color} /> : null}

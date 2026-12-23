@@ -81,7 +81,23 @@ const COMMANDS: readonly { readonly title: string; readonly also: string; readon
   { title: 'Turn the board', also: 'flip rotate side', hotkey: 'F', goal: { do: 'turn' } },
   { title: 'Paste a game or a position', also: 'pgn fen import add', goal: { do: 'paste' } },
 ];
+/** Other words for the places of the library. */
+const ALSO: Readonly<Record<LibraryView, string>> = {
+  games: 'history import analysis reviews',
+  puzzles: 'tactics training practice sets',
+  lessons: 'openings courses drills learn',
+  ai: 'models bots watch',
+  encyclopedia: 'articles reference library',
+  progress: 'rating statistics stats graph',
+  you: 'you settings account profile appearance theme dark light colours colors pieces sounds level sign out',
+};
 const REFRESH = { title: 'Look for new games', also: 'refresh fetch chess.com lichess analyse', goal: { do: 'refresh' } } as const;
+
+/** What was typed as a sentence is meant for the coach, so then asking comes first. */
+const isSentence = (words: string) => /\?$/.test(words) || words.split(' ').length > 5;
+
+/** The row that Enter takes when no other was chosen. A name that is found is never sent to the coach by accident. */
+export const bestOf = (typed: string, found: readonly Found[]): number => (isSentence(typed.trim()) ? 0 : Math.max(0, found.findIndex((one) => one.goal.do !== 'ask')));
 
 export function find(typed: string, known: Known, now: Date = new Date()): readonly Found[] {
   const words = typed.trim();
@@ -90,11 +106,14 @@ export function find(typed: string, known: Known, now: Date = new Date()): reado
   const threads = known.threads.map((one): Found => ({ id: `thread:${one.id}`, group: 'Threads and library', title: one.title, detail: one.about, end: 'Thread', fen: one.fen, flip: one.flip, color: one.color, goal: { do: 'thread', id: one.id } }));
   if (words === '') return [...doing, ...threads.slice(0, NEWEST)];
   const places = known.places
-    .filter((one) => fits(words, one.label))
+    .filter((one) => fits(words, one.label, ALSO[one.view]))
     .map((one): Found => ({ id: `place:${one.view}`, group: 'Threads and library', title: one.label, end: 'Library', goal: { do: 'visit', view: one.view } }));
 
   const { verb, about } = meaningOf(words);
-  const openings = (known.found?.openings ?? []).slice(0, verb ? 3 : 2).flatMap((opening): Found[] => {
+  // The server forgives a slip in the name of an opening. Where the words mean something else here, it was no slip.
+  const all = known.found?.openings ?? [];
+  const meant = doing.length + places.length > 0 ? all.filter((one) => fits(about, one.name)) : all;
+  const openings = meant.slice(0, verb ? 3 : 2).flatMap((opening): Found[] => {
     const { short, family } = openingName(opening.name);
     const teach: Found = { id: `teach:${opening.name}`, group: 'Do', title: `Teach me the ${short}`, detail: family ? `A lesson on the ${family}` : 'A lesson with the coach', goal: { do: 'teach', opening } };
     const move = Math.floor(opening.moves.length / 2) + 1;
@@ -117,8 +136,7 @@ export function find(typed: string, known: Known, now: Date = new Date()): reado
     })),
     ...(known.found?.notes ?? []).slice(0, MOST).map((one): Found => ({ id: `note:${one.id}`, group: 'Threads and library', title: one.title, detail: one.about, end: 'Encyclopedia', goal: { do: 'note', id: one.id } })),
   ];
-  // What was typed as a sentence is meant for the coach, so then asking comes first.
-  const sentence = /\?$/.test(words) || words.split(' ').length > 5;
+  const sentence = isSentence(words);
   const ask: Found = {
     id: 'ask',
     group: 'Do',

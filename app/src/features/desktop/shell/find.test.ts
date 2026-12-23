@@ -1,6 +1,6 @@
 import type { EncyclopediaFound, GameSummary, PuzzleSetSummary } from '@/api/types';
 
-import { find, fits, meaningOf, openingName, type Known } from './find';
+import { bestOf, find, fits, meaningOf, openingName, type Known } from './find';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const vienna: EncyclopediaFound['openings'][number] = {
@@ -42,6 +42,24 @@ test('a row has the position the server gives it, from the side it is seen from'
 
 test('a place of the library is found by its name', () => {
   expect(titles('puz')).toEqual(['Ask the coach: puz', 'Puzzles']);
+});
+
+test('a place is found by what is in it too, and a slip is only forgiven where the words mean nothing else', () => {
+  const places = [...known.places, { view: 'you' as const, label: 'Alex' }];
+  const slip = { openings: [vienna], notes: [] };
+  expect(titles('settings', { places, found: slip })).toEqual(['Ask the coach: settings', 'Alex']);
+  expect(titles('viena', { places, found: slip })[0]).toBe('Teach me the Vienna Gambit');
+});
+
+test('Enter takes what was found, and asks the coach only what is a question or found nowhere', () => {
+  const best = (typed: string) => {
+    const found = find(typed, known);
+    return found[bestOf(typed, found)]!.title;
+  };
+  expect(best('puz')).toBe('Puzzles');
+  expect(best('')).toBe('New thread');
+  expect(best('zzz')).toBe('Ask the coach about it');
+  expect(best('is the vienna gambit good?')).toBe('Ask the coach: is the vienna gambit good?');
 });
 
 test('who says what they want gets only that', () => {

@@ -1,116 +1,24 @@
 @layer reset, old;
 
 @layer old {
-  /* What the screens from before the new design still use. It goes when the last of them is gone. */
-  .cc,
-  .cc [data-thread] {
-    --ground: var(--room);
-    --panel: var(--sheet);
-    --surface: var(--raised);
-    --second: var(--ink-2);
-    --muted: var(--ink-3);
-    --wash: var(--sunk);
-    --blue: var(--accent);
-    --bad: var(--blunder);
-    --warn: var(--inaccuracy);
-    --on-light: var(--mark);
-    --on-dark: #fff;
-    --arrow: var(--mark);
-    --arrow-good: var(--mark);
-    --arrow-bad: #b63039;
-    --radius: 8px;
-    --fast: 100ms;
-  }
-
-  /* ---------- grades ---------- */
-
-  .cc :is(.brilliant, .best, .excellent, .good) {
-    color: var(--good);
-  }
-  .cc .book {
-    color: var(--blue);
-  }
-  .cc .inaccuracy {
-    color: var(--warn);
-  }
-  .cc :is(.mistake, .blunder, .missed_mate, .allowed_mate, .bad) {
-    color: var(--bad);
-  }
-  .cc .muted {
-    color: var(--muted);
-  }
-  .cc .grade {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: #16724e;
-    color: #fff;
-    font-size: 13px;
-    font-weight: 670;
-    line-height: 1;
-    letter-spacing: -0.04em;
-  }
-  .cc .grade.book {
-    background: #265ecb;
-  }
-  .cc .grade.inaccuracy {
-    background: #a96d00;
-  }
-  .cc .grade:is(.mistake, .blunder, .missed_mate, .allowed_mate) {
-    background: #c63248;
-  }
-  .cc .grade .icon {
-    width: 75%;
-    height: 75%;
-    stroke-width: 2.25;
-  }
-  .cc .grade path[fill] {
-    stroke: none;
-  }
-  .cc .grade.allowed_mate .icon {
-    transform: rotate(90deg);
-  }
-
-  .cc .link {
-    color: var(--blue);
-    font-weight: 560;
-  }
-
-  @keyframes cc-in {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes cc-out {
-    to {
-      opacity: 0;
-    }
-  }
+  /* What the pages of the library from before the new design still use. It goes with the last of them. */
   @keyframes cc-spin {
     to {
       transform: rotate(360deg);
     }
   }
-  @keyframes cc-pulse {
-    50% {
-      opacity: 0.45;
-    }
-  }
-
   .cc .select {
     position: relative;
     display: flex;
   }
-  .cc :is(.select select, .field input, .sign-in-card input) {
+  .cc .select select,
+  .cc .field input {
     width: 100%;
     height: 36px;
     padding: 0 13px;
     border: 1px solid var(--edge);
-    border-radius: var(--radius);
-    background: var(--surface);
+    border-radius: 8px;
+    background: var(--raised);
     color: var(--ink);
   }
   .cc .select select {
@@ -150,9 +58,25 @@
     font-size: 13px;
     font-weight: 540;
   }
-  .cc .field-label {
-    display: block;
-    margin-bottom: 7px;
-    font-weight: 560;
+  .cc .filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cc .filters + .skeleton {
+    margin-top: 18px;
+  }
+  .cc .turning .icon {
+    animation: cc-spin 1s linear infinite;
+  }
+  .cc .movesh {
+    margin: 25px 0 10px;
+  }
+  .cc .more {
+    margin-top: 18px;
+  }
+  .cc .more .actions {
+    margin-top: 8px;
   }
 }

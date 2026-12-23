@@ -1,7 +1,6 @@
 // The web app: the threads, the board, and the sheet with the talk or a page of the library. It is one workspace at every
 // width; on a phone the threads are in a drawer and the sheet is under the board.
 import '../styles/old.css';
-import '../styles/library.css';
 import '../styles/page.css';
 import '../styles/side.css';
 import '../styles/stage.css';
@@ -82,11 +81,16 @@ function Rooms({ layout }: { readonly layout: Layout }) {
   const phone = layout.kind === 'phone' || layout.kind === 'side';
 
   const search = () => setOver('search');
+  /** The next thing is to say something. On a phone that would bring up the keyboard, over a board that can be played on. */
+  const begin = () => {
+    newThread();
+    if (!phone) requestAnimationFrame(focusComposer);
+  };
   /** Closing one thing does not close another that was opened from it. */
   const close = (what: typeof over) => () => setOver((now) => (now === what ? null : now));
   const acts: KeyActs = {
     search,
-    new: newThread,
+    new: begin,
     threadBefore: () => stepThread(-1),
     threadAfter: () => stepThread(1),
     back: () => stepBy(-1),
@@ -118,7 +122,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
       onDelete={deleteThread}
       onPlace={visit}
       onSearch={search}
-      onNew={newThread}
+      onNew={begin}
     />
   );
   return (

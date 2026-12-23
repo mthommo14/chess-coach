@@ -10,19 +10,16 @@ import { refreshGames } from '../games';
 import { fenAt, lineFrom } from '../store/line';
 import { other, START_FEN, turnOf, type LibraryView } from '../store/model';
 import { lead, type Ways } from './lead';
-import { SearchBox, type FromServer } from './SearchBox';
+import { SearchBox, type Searches } from './SearchBox';
 
 const MOST_GAMES = 6;
 /** Days of games a look for new ones goes back over. */
 const DAYS = 7;
 
-/** What one part of the server finds is worth showing without the other. */
-const orNull = <T,>(asked: Promise<T>): Promise<T | null> => asked.catch(() => null);
-
-async function askServer(words: string, signal: AbortSignal): Promise<FromServer> {
-  const [games, found] = await Promise.all([orNull(api.games({ q: words, speed: 'all', limit: MOST_GAMES }, signal)), orNull(api.searchEncyclopedia(words, signal))]);
-  return { games: games?.games ?? [], found };
-}
+const SEARCHES: Searches = {
+  games: async (words, signal) => (await api.games({ q: words, speed: 'all', limit: MOST_GAMES }, signal)).games,
+  library: api.searchEncyclopedia,
+};
 
 /** An opening belongs to the side that made its last move, and that is the side the player takes. */
 function playOpening(moves: readonly Move[], title: string) {
@@ -57,5 +54,5 @@ export function Search({ places, onPaste, onClose }: {
   const { data: player } = usePlayer();
   const threads = useRows().map(({ mini, ...row }) => ({ ...row, color: wornColor(look, row.color), fen: mini.fen, flip: mini.orientation === 'black' }));
   const known = { threads, places, sets: useSets().data ?? [], lessons: useLessons().data ?? [], walks: useWalks().data ?? [], fetches: !hosted && Boolean(player?.username) };
-  return <SearchBox known={known} ask={askServer} onGo={(goal) => lead(goal, { ...WAYS, paste: onPaste })} onClose={onClose} />;
+  return <SearchBox known={known} searches={SEARCHES} onGo={(goal) => lead(goal, { ...WAYS, paste: onPaste })} onClose={onClose} />;
 }
