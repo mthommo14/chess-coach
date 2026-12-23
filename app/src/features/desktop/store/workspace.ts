@@ -238,6 +238,15 @@ export const workspace = {
   changeThread(how: (thread: Thread) => Thread, id?: string) {
     workspace.update((space) => changeThread(space, id ?? space.active, how));
   },
+  /** Before another window goes on in it: everything that changed here is written down now. */
+  keepNow() {
+    if (timer) save();
+  },
+  /** The conversation that another window has begun in this thread, also when the news of it has not arrived here. */
+  hearSession(id: string) {
+    const session = readThread(load(threadKey(id)))?.thread.chat.sessionId;
+    if (session) workspace.changeThread((thread) => (thread.chat.sessionId ? thread : { ...thread, chat: { ...thread.chat, sessionId: session } }), id);
+  },
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {

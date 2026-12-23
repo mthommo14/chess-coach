@@ -11,6 +11,8 @@ export interface TurnHost {
   /** The conversation as it is now; null starts a new one. */
   readonly sessionId: () => string | null;
   readonly dispatch: (action: ChatAction) => void;
+  /** Awaited once the question is on show and before it is sent. */
+  readonly ready?: (signal: AbortSignal) => Promise<void>;
   /** Called with what stops the stream, each time one starts. */
   readonly onStart: (controller: AbortController) => void;
   /** An event the transcript has already taken in. */
@@ -25,11 +27,15 @@ export async function runTurn(host: TurnHost, user: UserItem, retry: boolean): P
   let newConversation = false;
   for (;;) {
     const assistantId = localId('a');
-    const sessionId = newConversation ? null : host.sessionId();
+    let sessionId: string | null = null;
     host.dispatch({ type: 'turn_started', user, assistantId, now: new Date().toISOString(), retry: resend });
     const controller = new AbortController();
     host.onStart(controller);
     try {
+      if (!newConversation) {
+        await host.ready?.(controller.signal);
+        sessionId = host.sessionId();
+      }
       const result = await streamChat(
         { session_id: sessionId, message: user.text, ...(user.board ? { board: user.board } : {}) },
         (event) => {

@@ -141,6 +141,10 @@ export function together(whole: ChatState, kept: readonly TranscriptItem[], cut:
   return { ...whole, items: [...items.filter((item) => item.id !== cut), question], error: error ?? { kind: 'dropped', message: CLOSED_MESSAGE, retryOf: question.id } };
 }
 
+/** The question that waits to be sent stands last again, with its answer still to come. */
+export const waitingFor = (chat: ChatState, user: UserItem, { assistantId, startedAt }: { readonly assistantId: string; readonly startedAt: string }): ChatState =>
+  chatReducer({ ...chat, items: chat.items.filter((item) => item.id !== user.id) }, { type: 'turn_started', user, assistantId, now: startedAt });
+
 /** The questions and answers of the server in a conversation, without what only this browser knows. */
 export const serverItems = (chat: ChatState): ChatState => ({ ...chat, items: chat.items.filter((item) => !isLocal(item)) });
 

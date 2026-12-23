@@ -199,6 +199,80 @@ describe('two windows', () => {
     expect(words(other)).toEqual(['Why?', 'Take the knight.']);
     expect(thread(other)).toMatchObject({ words: 'here', cut: null });
   });
+
+  describe('that ask at once', () => {
+    let other: Page;
+    /** The questions as they reach the server, each with what sends its answer. */
+    let sent: { readonly message: string; readonly session: string | null; readonly answer: () => void }[];
+    beforeEach(async () => {
+      other = browser.open(load);
+      page.run(({ workspace, move }) => workspace.change((board) => move(board, 'e2e4', 0)));
+      await wait(1000);
+      other.run(({ workspace, threads }) => workspace.update((space) => threads.openThread(space, thread().id)));
+      sent = [];
+      const kept: ChatTurn[] = [];
+      mockApi.chat.mockImplementation(async () => [...kept]);
+      mockStream.mockImplementation(({ message, session_id: session }: { readonly message: string; readonly session_id: string | null }, tell: Tell) => {
+        tell({ event: 'session', data: { session_id: 's1' } });
+        return new Promise((resolve) => {
+          const answer = () => {
+            const events = [text(`On ${message}`)];
+            kept.push(turn({ message, events }));
+            [...events, DONE].forEach(tell);
+            resolve({ completed: true });
+          };
+          sent.push({ message, session, answer });
+        });
+      });
+    });
+    const both = (question: string, second: string) => {
+      asks(question);
+      other.run(({ workspace, askIn }) => askIn(workspace.active().id, second));
+    };
+    /** Both windows look again, as they do when they are looked at. */
+    const settle = async () => {
+      await wait(4000);
+      for (const window of [page, other]) window.run(({ readAll }) => readAll());
+      await wait(4000);
+    };
+
+    test('both keep their question and its answer, in one conversation', async () => {
+      both('A?', 'B?');
+      await wait(1000);
+      expect(sent.map((one) => one.message)).toEqual(['A?']);
+      expect([words(), words(other)]).toEqual([['A?', ''], ['B?', '']]);
+      sent[0]!.answer();
+      await wait(1000);
+      expect(sent[1]).toMatchObject({ message: 'B?', session: 's1' });
+      expect(words(other)).toEqual(['A?', 'On A?', 'B?', '']);
+      sent[1]!.answer();
+      await settle();
+      const whole = ['A?', 'On A?', 'B?', 'On B?'];
+      expect([words(), words(other)]).toEqual([whole, whole]);
+      expect(thread().chat).toMatchObject({ error: null, turn: { status: 'idle' }, sessionId: 's1' });
+    });
+
+    test('the one that waits can be stopped without stopping the other', async () => {
+      both('A?', 'B?');
+      await wait(1000);
+      other.run(({ workspace, stopIn }) => stopIn(workspace.active().id));
+      await wait();
+      expect(thread(other).chat.turn.status).toBe('idle');
+      expect(mockApi.interrupt).not.toHaveBeenCalled();
+      sent[0]!.answer();
+      await wait(1000);
+      expect(sent).toHaveLength(1);
+      expect(words()).toEqual(['A?', 'On A?']);
+    });
+
+    test('a window that is closed in the middle holds nobody up', async () => {
+      both('A?', 'B?');
+      await wait(1000);
+      page.close();
+      await wait(1000);
+      expect(sent.map((one) => one.message)).toEqual(['A?', 'B?']);
+    });
+  });
 });
 
 test('a page that closed in the middle of an answer finds it again, also when it never heard the id', async () => {
