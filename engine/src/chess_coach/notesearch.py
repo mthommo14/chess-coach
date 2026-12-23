@@ -29,6 +29,7 @@ _MOVE_NUMBER = re.compile(r"\b\d+\.+\s*")
 _SCORE = re.compile(r"(?<!\w)[+-]\d+(\.\d+)?")  # what the engine says: "+1.5"
 _WEIGHTS = "0, 10, 6, 1"  # id, title, keywords, text
 _PHRASE = 3  # what the best single phrase counts for, beside the words of the whole note
+ENOUGH = 0.5  # of the words that say something: with less than that in it, a note is about something else
 _LIKE = 0.75  # how alike a misspelling must be
 
 _STOP = frozenset(_WORD.findall(
@@ -136,6 +137,12 @@ class _Index:
             *((w, f'"{w}"') for w in close),
         ]
         return next(((w, query, found) for w, query in tries if (found := self._scores(query))), None)
+
+    def share(self, note: str, text: str) -> float:
+        """How much of what a question is about is in this note: 1 when all of its words are."""
+        with self._lock:
+            found = [self._term(word) for word in dict.fromkeys(_words(text))]
+        return sum(term is not None and note in term[2] for term in found) / len(found) if found else 0.0
 
     def search(self, text: str) -> list[str]:
         """The ids of the notes with any of the words, best first."""
@@ -272,3 +279,12 @@ def search(
     opening = _by_moves(text)
     found = dict.fromkeys(([opening.id] if opening else []) + _index().search(text))
     return [n for n in map(notes().get, found) if fits(n)][:limit]
+
+
+def about(text: str) -> Note | None:
+    """The best note for a question, when the question names it or at least half of what it asks about is in it."""
+    best = next(iter(search(text, limit=1)), None)
+    if best is None:
+        return None
+    named = {_singular(w) for w in _words(best.title)} <= {_singular(w) for w in _words(text)}
+    return best if named or _index().share(best.id, text) >= ENOUGH else None

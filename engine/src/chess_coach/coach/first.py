@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import chess
 
+from chess_coach import notesearch
 from chess_coach.coach import board as practice
 from chess_coach.words import numbered
 
@@ -60,6 +61,20 @@ _LIVE = re.compile(
     r"|\b(?:min(?:ute)?s?|sec(?:ond)?s?) left\b|\bon (?:my|his|her|their) clock\b|\bmy (?:move|turn) (?:right )?now\b",
     re.I,
 )
+# What the notes do not answer: their own games and settings, what is on the board, and what they want done.
+_NOT_GENERAL = re.compile(
+    r"\b(?:my|our) (?:\w+ ){0,2}(?:games?|rating|record|accuracy|stats|results?|profile|set|goal|note)\b"
+    r"|\b(?:that|this|the) (?:game|set|goal|note)\b"
+    r"|\b(?:last|latest|recent|today|this week|this month|improving|vs|against) (?:game|match|month|week|me)\b"
+    r"|\bhow (?:am i|do i do|did i|have i)\b|\b(?:did|have|had|was|were) i\b|\bam i (?:getting|improving|playing|any)\b"
+    r"|\b(?:here|this position|this move|that move|on the board|this one|that one|the board)\b"
+    r"|^(?:ok|okay|yes|yep|no|thanks|thx|cool|nice|hi|hey|hello|carry on|go on|next)\b[^?]{0,40}$"
+    r"|\b(?:teach|make|give|build|set|show|open|start|play|quiz|test|remind) me\b|\bset up\b|\blet'?s\b|\bpuzzles?\b"
+    r"|\b(?:remember|forget|delete|save|import|refresh|analy[sz]e|log ?in|ignore|joke|poem|bet)\b|\bprompt\b"
+    r"|\b(?:do|does|did|are|can|could|will|would) you\b|\byou (?:give|use|say|said)\b|\b(?:against|with|like) you\b"
+    r"|\bi (?:have|got) no games\b|\bover and over\b|\bam i \w+ with\b|\bwho(?:'?s| is) (?:better|winning|ahead)\b"
+    r"|\b(?:best|right|next|good|better) move\b", re.I
+)  # fmt: skip
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
 
@@ -157,7 +172,9 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return []
     if pasted := [_Place(b, {"fen": b.fen()}) for b in practice.typed(message) if b.is_valid()]:
         return [_explain(place, move) for place, move in _named(message, pasted)[:1]]
-    if parsed is None or parsed.mode == "lesson":
+    if parsed is None:
+        return _note(message)
+    if parsed.mode == "lesson":
         return []
     if _asks_how_it_went(message, parsed):
         worst = practice.costliest_move(parsed)
@@ -166,11 +183,10 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     if named:
         # Asked about two, the board ends with the one the question is about, which is the first one named.
         return [_explain(place, move) for place, move in reversed(named[:MOST])]
-    if not _WHY.search(message):
-        return []
-    if parsed.wrong and parsed.puzzle and parsed.puzzle.get("status") == "solving":
-        return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in parsed.wrong[-1:]]
-    return []
+    if parsed.puzzle and parsed.puzzle.get("status") == "solving":
+        wrong = parsed.wrong[-1:] if _WHY.search(message) else []
+        return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]
+    return _note(message)
 
 
 def example(message: str, results: Sequence[dict]) -> tuple[First, str] | None:
@@ -186,6 +202,16 @@ def example(message: str, results: Sequence[dict]) -> tuple[First, str] | None:
         if played and played[0] not in shown:
             return First("explain_move", {"game_id": game_id, "ply": int(ply), "move": played[1]}), worst["habit"]
     return None
+
+
+def _note(message: str) -> list[First]:
+    """The note on a question about chess in general, when there is one. Without it a model answers from memory, or
+    with the player's own numbers, and both are wrong more often. It may still look elsewhere."""
+    if len(message.split()) < 3 or _NOT_GENERAL.search(message) or _MOVE.search(message):  # a move is on the board
+        return []
+    if notesearch.about(message) is None:
+        return []
+    return [First("search_knowledge", {"query": message, "limit": 3})]
 
 
 def _asks_how_it_went(message: str, parsed: practice.BoardState) -> bool:

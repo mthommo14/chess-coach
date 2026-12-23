@@ -35,7 +35,7 @@ def test_a_named_move_is_explained_where_it_was_played(message, move):
 
 @pytest.mark.parametrize(
     "message",
-    ["what is my knight on e5 doing", "how do I castle", "thanks!", "why is Ng5 bad?", "why is 3...Qxe5 bad?"],
+    ["what is my knight on e5 doing", "thanks!", "why is Ng5 bad?", "why is 3...Qxe5 bad?"],
 )
 def test_a_square_or_a_move_that_is_not_there_runs_nothing(message):
     assert first.calls(message, shown()) == []
@@ -80,6 +80,24 @@ def test_a_move_of_the_reviewed_game_is_named_by_the_game(built):
     at = shown(game={"game_id": "1", "ply": 1}, start_fen=world.AFTER_E4, fen=world.AFTER_E4)
     got = first.calls("why was 1.e4 bad", at)
     assert got == [first.First("explain_move", {"game_id": "1", "ply": 1, "move": "e4"})]
+
+
+@pytest.mark.parametrize("message", [
+    "whats a fianchetto", "who was the first world champion", "what does fork mean, keeps saying i missed a fork",
+    "does threefold repetition have to be 3 times in a row?", "when should i trade queens?", "how do I castle",
+])  # fmt: skip
+def test_a_question_about_chess_in_general_starts_with_the_note_on_it(message):
+    note = [first.First("search_knowledge", {"query": message, "limit": 3})]
+    assert first.calls(message, None) == note
+    assert first.calls(message, shown(moves=[], start_fen=HANGS, fen=HANGS)) == note
+
+
+@pytest.mark.parametrize("message", [
+    "how was my last game", "ok, carry on", "make me some puzzles on the fork", "who is better?",
+    "tell me a chess joke", "what is the best move", "do you know the opposition", "thanks", "teach me the london",
+])  # fmt: skip
+def test_what_no_note_answers_is_left_to_the_model(message):
+    assert first.calls(message, None) == []
 
 
 def test_a_move_in_a_pasted_position_is_explained_there():

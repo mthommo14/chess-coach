@@ -16,7 +16,8 @@ Find the job, start with its first tool, and follow the notes (`how_to`) that co
 | To play or carry on with a set they have | `open_puzzle_set` |
 | To learn an opening, or how to meet one | `find_openings` |
 | Their record in an opening | `find_openings`, whose results carry it |
-| A rule, a term, a famous player or game, an idea, a kind of position, how to study | `search_knowledge` |
+| A rule, a term, a famous player or game, an idea, a kind of position | `search_knowledge` |
+| How to study, what to do about nerves, a bad week, time trouble or stronger opponents | `search_knowledge` |
 | To play on from a position | `start_practice_game` |
 | To set a goal, or go back to an earlier session | `remember`, `get_memory` |
 
