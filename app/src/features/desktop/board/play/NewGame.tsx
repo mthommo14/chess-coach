@@ -42,6 +42,12 @@ export function NewGame({ fen, onClose }: { readonly fen: string | null; readonl
           event.preventDefault();
           begin();
         }}
+        onKeyDown={(event) => {
+          // The arrows have chosen already, so Enter goes on from there.
+          if (event.key !== 'Enter' || (event.target as HTMLElement).role !== 'radio') return;
+          event.preventDefault();
+          begin();
+        }}
       >
         <h2>A new game</h2>
         <div className="whom" role="radiogroup" aria-label="Against whom" onKeyDown={(event) => pickByKey(event, at, opponents.length, (index) => wish({ against: opponents[index]!.value }))}>

@@ -2,6 +2,7 @@
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import type { Board, Choices, LibraryView } from '../store/model';
+import { isGame, playEnding } from '../store/play';
 
 const LIBRARY: Record<LibraryView, string> = {
   games: 'Which game, or what about them?',
@@ -30,6 +31,7 @@ export function placeholderOf(library: LibraryView | null, board: Board, choices
       return isFinished(puzzle) ? 'Ask why it works' : 'Ask for a clue';
     }
     case 'walk': return subject.walk?.board.kind === 'find_move' ? 'Ask, or type a move' : 'Ask anything';
-    case 'play': case 'lesson': case 'note': return 'Ask anything';
+    case 'play': return isGame(board) && playEnding(board) === null ? 'Ask, or type a move' : 'Ask anything';
+    case 'lesson': case 'note': return 'Ask anything';
   }
 }

@@ -2,6 +2,7 @@ import type { PuzzleSet, Walk } from '@/api/types';
 import { sessionAt } from '@/features/puzzle/session';
 
 import { freeBoard, newBoard, START_FEN, type Choices, type Subject } from '../store/model';
+import { gameFrom, resign } from '../store/play';
 import { placeholderOf } from './placeholder';
 
 const at = (subject: Subject, choices: Choices | null = null) => placeholderOf(null, newBoard('b', subject), choices);
@@ -18,6 +19,11 @@ test('a lesson asks how, then for a move, and otherwise for anything', () => {
   expect(at(walk('position'), choices(null))).toBe('Ask, or type a move');
   expect(at(walk('find_move'))).toBe('Ask, or type a move');
   expect(at(walk('position'))).toBe('Ask anything');
+});
+
+test('a move can be typed in a game until it is over', () => {
+  const game = gameFrom('b', { color: 'white', level: 3 });
+  expect([game, resign(game), freeBoard('b')].map((board) => placeholderOf(null, board, null))).toEqual(['Ask, or type a move', 'Ask anything', 'Ask anything']);
 });
 
 test('a puzzle offers a clue until it is over, and then the reason', () => {

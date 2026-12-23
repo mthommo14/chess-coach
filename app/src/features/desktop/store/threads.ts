@@ -224,6 +224,13 @@ export function putBoard(space: Workspace, thread: string, board: Board): Worksp
   return same ? showBoard(space, same.id) : addBoard(space, thread, board);
 }
 
+/** The same for a board that took a while to come: it is only shown if `after` is still the board on show in its thread. */
+export function putBoardAfter(space: Workspace, thread: string, after: string, board: Board): Workspace {
+  const active = threadOf(space, thread)?.active;
+  if (active === undefined || active === after) return putBoard(space, thread, board);
+  return showBoard(putBoard(showBoard(space, after), thread, board), active);
+}
+
 /** Closing goes to the board beside it. The only board of a thread stays. */
 export function closeBoard(space: Workspace, id: string): Workspace {
   const home = homeOf(space, id);

@@ -73,8 +73,11 @@ function useClock(board: Board, seen: boolean) {
   const turn = turnOf(playFen(board));
   useEffect(() => {
     if (!clock || clock.since === null) return undefined;
-    const timer = setTimeout(() => change((now) => clockOn(clockOff(now, Date.now()), Date.now()), id), leftOf(clock, turn, turn, Date.now()));
-    return () => clearTimeout(timer);
+    // Looked at often and not waited for: after the computer has slept, a long timer comes late.
+    const timer = setInterval(() => {
+      if (leftOf(clock, turn, turn, Date.now()) === 0) change((now) => clockOff(now, Date.now()), id);
+    }, 250);
+    return () => clearInterval(timer);
   }, [clock, turn, id]);
 }
 
