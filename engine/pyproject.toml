@@ -10,6 +10,7 @@ dependencies = [
     "claude-agent-sdk>=0.2.200",
     "duckdb>=2.0.1",
     "fastapi>=0.168.3",
+    "httpx>=0.29.0",
     "jsonschema>=4.26",
     "mcp>=2.4,<3",
     "numpy>=2.5.5",

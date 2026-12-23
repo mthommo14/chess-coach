@@ -17,6 +17,7 @@ import time
 import traceback
 from pathlib import Path
 
+from chess_coach import state
 from chess_coach.config import ENGINE_ROOT
 from evals import client, world
 from evals.cases import CASES, Case
@@ -24,6 +25,17 @@ from evals.checks import EVERY, MCP_ONLY
 from evals.held_out import HELD_OUT
 
 OUT = ENGINE_ROOT.parent / ".scratch_evals"
+PAID = OUT / "paid.txt"
+
+
+def paid() -> float:
+    """Dollars spent on paid models by every run so far."""
+    return float(PAID.read_text()) if PAID.exists() else 0.0
+
+
+def _pay(usd: float) -> None:
+    if usd:
+        PAID.write_text(f"{paid() + usd:.6f}\n")
 
 
 def _transcript(case: Case, talk: client.Talk, failed: dict[str, str]) -> str:
@@ -44,7 +56,10 @@ async def run_case(case: Case, template: Path, folder: Path, door: str, model: s
     world.use(data)
     try:
         ask = case.make()
-        talk = await client.talk(ask.turns, door, model, effort, ask.board)
+        try:
+            talk = await client.talk(ask.turns, door, model, effort, ask.board)
+        finally:
+            _pay(state.spent_today())  # the data is new for each conversation, so this is what it cost
         checks = EVERY | (MCP_ONLY if door == "mcp" else {}) | ask.checks
         failed = {name: why for name, check in checks.items() if (why := check(talk))}
     finally:
@@ -97,6 +112,9 @@ async def main() -> None:
     ap.add_argument("--held-out", action="store_true", help="the questions kept apart from tuning")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--name", default=time.strftime("%m%d-%H%M"))
+    ap.add_argument(
+        "--budget", type=float, default=0.5, help="stop once paid models have cost this many dollars, all runs"
+    )
     args = ap.parse_args()
 
     template = OUT / "world"
@@ -109,6 +127,8 @@ async def main() -> None:
     rows: list[dict] = []
     for n in range(1, args.repeat + 1):
         for c in chosen:
+            if "/" in args.model and paid() >= args.budget - 0.01:
+                sys.exit(f"Stopped: paid models have cost ${paid():.4f} of the ${args.budget:.2f} allowed.")
             try:
                 row = await run_case(c, template, folder, args.door, args.model, args.effort, n)
             except client.Billed as err:
@@ -125,6 +145,8 @@ async def main() -> None:
     text = f"{json.dumps(summary(rows))}\n\n{table(rows)}\n"
     (folder / "scores.md").write_text(text, encoding="utf-8")
     print(text)
+    if "/" in args.model:
+        print(f"Paid so far, all runs: ${paid():.4f}")
 
 
 if __name__ == "__main__":

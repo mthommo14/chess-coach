@@ -4,6 +4,7 @@ Two ways in, the same as in real use: `mcp` starts the real `chess-coach mcp` pr
 `app` uses the app's own chat settings and prompt. The model runs on this machine's Claude login, never on an API key.
 """
 
+import contextlib
 import json
 import os
 import sys
@@ -67,6 +68,7 @@ class Talk:
     model: str = ""
     door: str = "mcp"
     usage: dict = field(default_factory=dict)
+    usd: float = 0.0  # what a paid model charged
 
     @property
     def reply(self) -> str:
@@ -100,6 +102,28 @@ def _options(door: str, model: str, effort: str | None, session: str) -> ClaudeA
     return out
 
 
+@contextlib.asynccontextmanager
+async def _connected(door: str, model: str, effort: str | None, session: str):
+    """The coach to ask. A name with a slash, such as `qwen/qwen4-35b-a3b`, is a paid model on OpenRouter."""
+    if "/" not in model:
+        async with ClaudeSDKClient(options=_options(door, model, effort, session)) as client:
+            yield client
+        return
+    if door != "app":
+        raise SystemExit("A model on OpenRouter can only be asked through --door app.")
+    from chess_coach.coach import openrouter, prompts
+
+    os.environ |= {"CHESS_COACH_PROVIDER": "openrouter", "CHESS_COACH_MODEL": model}
+    if effort:
+        os.environ["CHESS_COACH_EFFORT"] = effort
+    client = openrouter.OpenRouterClient(session, prompts.app_prompt())
+    await client.connect()
+    try:
+        yield client
+    finally:
+        await client.disconnect()
+
+
 def _result_text(block: ToolResultBlock) -> str:
     if isinstance(block.content, str):
         return block.content
@@ -119,7 +143,7 @@ async def talk(turns: list, door: str, model: str, effort: str | None = None, sh
     out = Talk(model=model, door=door)
     session = str(uuid.uuid4())
     db.install_extensions()  # as both servers do when they start
-    async with ClaudeSDKClient(options=_options(door, model, effort, session)) as client:
+    async with _connected(door, model, effort, session) as client:
         for turn in turns:
             asked = turn(out) if callable(turn) else turn
             now = Turn(asked, _with_board(asked, shown, session))
@@ -154,5 +178,9 @@ async def talk(turns: list, door: str, model: str, effort: str | None = None, sh
                     for k, v in (msg.usage or {}).items():
                         if isinstance(v, int):
                             out.usage[k] = out.usage.get(k, 0) + v
+                    if "/" in model:
+                        out.usd = msg.total_cost_usd or 0.0
+                        if msg.is_error:
+                            raise RuntimeError(f"The model did not answer: {msg.subtype} {msg.api_error_status}")
             now.seconds = round(time.monotonic() - started, 1)
     return out

@@ -20,7 +20,7 @@ from pathlib import Path
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ResultMessage
 
 from chess_coach import state
-from chess_coach.coach import board, tools
+from chess_coach.coach import board, openrouter, tools
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
 from chess_coach.config import data_dir
@@ -85,10 +85,17 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str) -> s
     return f"{block}\n\n{message}" if message else block
 
 
+def new_client(session_id: str, resume: bool):
+    """Who does the talking: Claude on this machine's login, or a model from OpenRouter where that is turned on."""
+    if openrouter.enabled():
+        return openrouter.OpenRouterClient(session_id, system_prompt())
+    return ClaudeSDKClient(options=options(session_id, resume, tools.build_server(session_id)))
+
+
 class Turn:
     def __init__(self, session_id: str):
         self.session_id = session_id
-        self.client: ClaudeSDKClient | None = None
+        self.client: ClaudeSDKClient | openrouter.OpenRouterClient | None = None
         self.interrupt_requested = False
         # Set when the app went away mid-turn (closed, reloaded, lost the network): the turn is being stopped.
         self.abandoned = False
@@ -201,8 +208,7 @@ class ChatManager:
 
         try:
             prompt = await asyncio.to_thread(_prompt, message, parsed, turn.session_id)
-            server = tools.build_server(turn.session_id)
-            client = ClaudeSDKClient(options=options(turn.session_id, resume, server))
+            client = new_client(turn.session_id, resume)
             await client.connect()
             turn.client = client
             try:
@@ -218,6 +224,9 @@ class ChatManager:
             finally:
                 with contextlib.suppress(Exception):
                     await client.disconnect()
+        except openrouter.OverBudgetError:
+            await emit([("error", {"code": "unavailable", "message": "The coach has used up today's budget. "
+                                   "It is back tomorrow."})])  # fmt: skip
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"
@@ -230,7 +239,11 @@ class ChatManager:
     # ----- health -----
 
     async def probe(self) -> str:
-        """One tiny request with the same isolation and no tools, to see whether Claude can be reached."""
+        """One tiny request with the same isolation and no tools, to see whether Claude can be reached.
+        A paid model is not asked: having its key is enough."""
+        if openrouter.enabled():
+            self.status = "ready" if os.environ.get("OPENROUTER_API_KEY") else "unavailable"
+            return self.status
         try:
             client = ClaudeSDKClient(options=options(str(uuid.uuid4()), False, None, with_tools=False))
             await client.connect()

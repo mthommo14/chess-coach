@@ -52,6 +52,17 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS chat_messages (  -- conversations with an OpenRouter model; Claude keeps its own
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id    TEXT NOT NULL,
+    message_json  TEXT NOT NULL             -- one message, as it is sent to the model
+);
+CREATE INDEX IF NOT EXISTS chat_messages_session ON chat_messages(session_id, id);
+CREATE TABLE IF NOT EXISTS model_spend (    -- what each paid model call cost, for the daily ceiling
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    usd         REAL NOT NULL,
+    created_at  TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS board_events (
     id          TEXT PRIMARY KEY,         -- the BoardEvent id the app sends back while the board shows it
     session_id  TEXT,                     -- chat session whose coach made it
@@ -290,6 +301,33 @@ def save_chat_session(session_id: str, sdk_session_id: str | None) -> None:
             "updated_at = excluded.updated_at",
             (session_id, sdk_session_id, ts, ts),
         )
+
+
+def chat_messages(session_id: str) -> list[dict]:
+    with connect() as con:
+        rows = con.execute("SELECT message_json FROM chat_messages WHERE session_id = ? ORDER BY id", (session_id,))
+        return [json.loads(row[0]) for row in rows]
+
+
+def add_chat_messages(session_id: str, messages: list[dict]) -> None:
+    with connect() as con:
+        con.executemany(
+            "INSERT INTO chat_messages (session_id, message_json) VALUES (?, ?)",
+            [(session_id, json.dumps(m, ensure_ascii=False)) for m in messages],
+        )
+
+
+def add_spend(usd: float) -> None:
+    with connect() as con:
+        con.execute("INSERT INTO model_spend (usd, created_at) VALUES (?, ?)", (usd, now_iso()))
+
+
+def spent_today() -> float:
+    """Dollars spent on paid model calls since midnight UTC."""
+    with connect() as con:
+        return con.execute(
+            "SELECT coalesce(sum(usd), 0) FROM model_spend WHERE created_at >= ?", (now_iso()[:10],)
+        ).fetchone()[0]
 
 
 # ---------- board events ----------
@@ -546,7 +584,8 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
 
 # ---------- reset ----------
 
-STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "board_events", "lessons",
+STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "model_spend",
+                "board_events", "lessons",
                 "lesson_drills", "coach_memory", "jobs", "simulations",
                  "puzzle_mistakes")  # fmt: skip
 
@@ -582,7 +621,7 @@ def reset() -> dict[str, int]:
         before = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
         # Children before their parents.
         order = ("puzzle_set_items", "attempts", "lesson_drills", "lessons", "puzzle_sets", "chat_sessions",
-                 "board_events", "coach_memory", "jobs", "simulations",
+                 "chat_messages", "board_events", "coach_memory", "jobs", "simulations",
                  "puzzle_mistakes")  # fmt: skip
         for table in order:
             con.execute(f"DELETE FROM {table}")

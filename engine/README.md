@@ -370,3 +370,13 @@ uv run ruff check
 uv run ruff format --check
 uv run pytest
 ```
+
+## The coach on OpenRouter
+
+The coach uses the Claude login on this machine.
+Where there is none, it can use a model from OpenRouter, which costs money for every message.
+
+- `CHESS_COACH_PROVIDER=openrouter` turns it on; having a key does not.
+- `OPENROUTER_API_KEY` is the key.
+- `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
+- `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first (`primeintellect/flex,alibaba`).

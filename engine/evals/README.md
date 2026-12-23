@@ -57,6 +57,11 @@ All runs used Claude Opus 5.6 unless the row says otherwise.
 | Held out, over MCP | 11 of 15 (73%) | 24 of 28 (86%) | 5,235 and 2,714 tokens |
 | Over MCP with Claude Sonnet 5.5 | not measured | 24 of 29 (83%) | 2,623 tokens |
 
+Qwen4 35B on OpenRouter, the model for a hosted copy, was asked the 35 app questions once: 27 were clean (77%), against 34 for Claude Opus 5.6 the same day.
+It cost about $0.0004 a conversation.
+Its worst fault is naming a move no tool gave it, in 2 of the 35.
+Run it with `--door app --model qwen/qwen4-35b-a3b`; it needs `OPENROUTER_API_KEY`, and stops once all paid runs together have cost `--budget` dollars (0.50 unless you say otherwise).
+
 How far to trust this:
 
 - The first two rows are the questions the coach was tuned on, so they flatter it. The held-out row is the fair one, and its gain is small enough to be partly luck.
