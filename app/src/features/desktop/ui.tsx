@@ -237,7 +237,7 @@ interface MenuProps {
 
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
-/** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. */
+/** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. Tab goes on from there. */
 function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: MenuProps & {
   readonly id: string;
   /** What it stands beside. */
@@ -249,6 +249,7 @@ function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: Men
   const lift = useRef<() => void>(undefined);
   useEffect(() => () => lift.current?.(), []);
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Tab') return listRef.current!.hidePopover();
     const rows = [...listRef.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
