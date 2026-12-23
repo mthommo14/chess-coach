@@ -191,15 +191,6 @@ export function Field({ label, bare = false, hint, problem, action, ...rest }: O
   );
 }
 
-export function Toggle(props: { readonly label: string; readonly on: boolean; readonly onChange: (on: boolean) => void }) {
-  return (
-    <div className="switchrow">
-      <span aria-hidden>{props.label}</span>
-      <button type="button" className="toggle" role="switch" aria-checked={props.on} aria-label={props.label} onClick={() => props.onChange(!props.on)} />
-    </div>
-  );
-}
-
 /** The browser's own list of choices. */
 export function Select(props: { readonly id?: string; readonly label?: string; readonly value: string; readonly onChange: (value: string) => void; readonly children: ReactNode }) {
   return (
@@ -386,7 +377,6 @@ export function Row({ stop, ...props }: RowProps & {
 /** A square of a side's colour. */
 export const SideSquare = ({ color }: { readonly color: 'white' | 'black' }) => <i className={`square-of ${color}`} aria-hidden />;
 /** The name from before the new design. */
-export { SideSquare as Side };
 
 // ---------- nothing there, loading, or gone wrong ----------
 

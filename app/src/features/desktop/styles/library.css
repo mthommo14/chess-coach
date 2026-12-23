@@ -9,13 +9,6 @@
     justify-content: space-between;
     gap: 12px;
   }
-  .cc .filters .icon-btn {
-    color: var(--muted);
-  }
-  .cc .filters .icon-btn .icon {
-    width: 16px;
-    height: 16px;
-  }
   .cc .filters + .skeleton {
     margin-top: 18px;
   }

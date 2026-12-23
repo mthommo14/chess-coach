@@ -1,6 +1,4 @@
 // How the desktop screens write scores, clocks, dates and results. Pure.
-import { Chess, type Square } from 'chess.js';
-
 import type { GameOutcome } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
@@ -12,26 +10,6 @@ const MATE_FROM = 9000;
 export function mateIn(cp: number): number | null {
   if (Math.abs(cp) < MATE_FROM) return null;
   return (MATE - Math.abs(cp)) * Math.sign(cp);
-}
-
-/** White's score with a true minus sign: "+0.35", "−1.20", "+M3", or who mated. */
-export function scoreText(cp: number | null | undefined): string {
-  if (cp === null || cp === undefined) return 'No evaluation';
-  const mate = mateIn(cp);
-  if (mate === null) {
-    const pawns = cp / 100;
-    return `${pawns > 0 ? '+' : pawns < 0 ? '−' : ''}${Math.abs(pawns).toFixed(2)}`;
-  }
-  if (mate === 0) return cp > 0 ? 'White mates' : 'Black mates';
-  return `${mate > 0 ? '+' : '−'}M${Math.abs(mate)}`;
-}
-
-/** The short score for the evaluation bar, which has room for three characters: "0.4", "12" or "M3". */
-export function barText(cp: number): string {
-  const mate = mateIn(cp);
-  if (mate !== null) return mate === 0 ? '#' : `M${Math.abs(mate)}`;
-  const tenths = Math.round(Math.abs(cp) / 10);
-  return tenths < 100 ? (tenths / 10).toFixed(1) : (Math.abs(cp) / 100).toFixed(0);
 }
 
 /** How far a pawn's worth moves the bar: a lead of a few pawns nearly fills it. */
@@ -61,22 +39,6 @@ export function evaluationNumber(cp: number): string {
   if (mate !== null) return mate === 0 ? 'Checkmate' : `Mate in ${Math.abs(mate)}`;
   const tenths = Math.round(Math.abs(cp) / 10);
   return `${tenths === 0 ? '' : cp > 0 ? '+' : '−'}${(tenths / 10).toFixed(1)}`;
-}
-
-/** The first moves of a line with their numbers, as "19... Nf3+ 20. Kg2 Nxd4". */
-export function lineText(fen: string, moves: readonly { readonly san: string }[], most = 6): string {
-  const fields = fen.split(' ');
-  let number = Number(fields[5]) || 1;
-  let white = fields[1] !== 'b';
-  return moves
-    .slice(0, most)
-    .map(({ san }, index) => {
-      const text = white ? `${number}. ${san}` : `${index === 0 ? `${number}... ` : ''}${san}`;
-      if (!white) number += 1;
-      white = !white;
-      return text;
-    })
-    .join(' ');
 }
 
 /** "10 min" for "600", "15 + 10" for "900+10", "3 days" for a daily game. */
@@ -148,10 +110,4 @@ export function sayMove(san: string): string {
   // Which of two knights moves, or the file a pawn comes from.
   const from = `${file}${rank}`;
   return `${piece ? name(piece) : 'pawn'}${from ? ` ${from}` : ''}${takes ? ' takes' : ''} ${to}${becomes ? `, becomes a ${name(becomes)}` : ''}${ends(sign)}`;
-}
-
-/** A hint in words: the piece to move, and where it is. There is only one king, so its square is not needed. */
-export function hintText(fen: string, square: string): string {
-  const type = new Chess(fen).get(square as Square)?.type;
-  return type === 'k' ? 'Look at your king.' : `Look at your ${type ? PIECES[type] : 'piece'} on ${square}.`;
 }

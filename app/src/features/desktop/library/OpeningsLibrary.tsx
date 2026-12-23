@@ -9,7 +9,7 @@ import { Icon } from '../Icon';
 import { lessonRequest, toLearn } from '../openingBook';
 import { reload } from '../resource';
 import { colorName } from '../store/model';
-import { Btn, Failed, Row, Seg, Side, Skeleton } from '../ui';
+import { Btn, Failed, Row, Seg, SideSquare, Skeleton } from '../ui';
 
 export function OpeningsLibrary() {
   const [making, setMaking] = useState(false);
@@ -106,8 +106,8 @@ function NewLesson({ taught, onBack }: { readonly taught: Parameters<typeof toLe
           label="Side"
           value={side}
           options={[
-            { value: 'white', label: <><Side color="white" />White</> },
-            { value: 'black', label: <><Side color="black" />Black</> },
+            { value: 'white', label: <><SideSquare color="white" />White</> },
+            { value: 'black', label: <><SideSquare color="black" />Black</> },
           ]}
           onChange={setSide}
         />
