@@ -248,7 +248,7 @@ function onEvent(turn: Turn, event: ChatEvent) {
       return;
     case 'puzzle_set':
       invalidate('sets');
-      if (event.data.open) putBeside(turn, setBoard(newId(), event.data.set.id, event.data.set.title));
+      putBeside(turn, setBoard(newId(), event.data.set.id, event.data.set.title));
       return;
     case 'done':
       return onDone(turn);

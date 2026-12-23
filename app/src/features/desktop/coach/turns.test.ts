@@ -2,7 +2,7 @@
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
 import type * as ClientModule from '@/api/client';
-import type { BoardEvent, ChatEvent, ChatTurn } from '@/api/types';
+import type { BoardEvent, ChatEvent, ChatTurn, PuzzleSetSummary } from '@/api/types';
 
 import type * as ToastModule from '../toast';
 import type * as MovesModule from '../store/moves';
@@ -65,6 +65,14 @@ const asks = (words = 'Why?') => page.run(({ workspace, askIn }) => askIn(worksp
 const words = (on = page) =>
   thread(on).chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
 const starts = () => page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.newThread(space, { thread: newId(), board: newId() }, Date.now())));
+
+test('a set that the coach made opens on the board by itself', async () => {
+  const set = { id: 'set1', title: 'Three forks', first_fen: null, orientation: 'white' } as unknown as PuzzleSetSummary;
+  mockStream.mockImplementation(answers([{ event: 'puzzle_set', data: { set } }, DONE]));
+  asks('Three more like it');
+  await wait();
+  expect(page.run(({ workspace }) => workspace.onShow())).toMatchObject({ subject: { kind: 'puzzles', id: 'set1' } });
+});
 
 test('a game that the coach sets up stands on the board, with the clock that was asked for', async () => {
   const start = { id: 'p1', title: 'Play on against Stockfish', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', color: 'white', level: 4, goal: null, place: 'here' } as const;

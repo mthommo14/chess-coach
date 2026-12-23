@@ -491,7 +491,7 @@ export type ChatEvent =
       readonly event: 'tool_end';
       readonly data: { readonly id: string; readonly ok: boolean; readonly summary: string };
     }
-  | { readonly event: 'puzzle_set'; readonly data: { readonly set: PuzzleSetSummary; readonly open?: boolean } }
+  | { readonly event: 'puzzle_set'; readonly data: { readonly set: PuzzleSetSummary } }
   | { readonly event: 'lesson'; readonly data: { readonly lesson: LessonSummary } }
   | { readonly event: 'board'; readonly data: BoardEvent }
   | { readonly event: 'choices'; readonly data: ApiChoices }
