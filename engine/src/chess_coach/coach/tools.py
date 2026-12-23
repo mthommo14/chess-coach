@@ -48,7 +48,7 @@ from chess_coach import (
     training_plan,
     validate,
 )
-from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, walks
+from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, surprise, walks
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import numbered
@@ -79,6 +79,7 @@ LABELS = {
     "create_opening_lesson": "Creating the lesson",
     "correct_opening_lesson": "Correcting the lesson",
     "write_pgn": "Writing the PGN",
+    "find_surprises": "Looking for a surprise",
     "training_plan": "Looking at your plan",
     "list_games": "Looking at your games",
     "review_game": "Reviewing the game",
@@ -115,6 +116,7 @@ JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait f
 # The fields of a tool's result that the app shows. Each becomes an event of the chat stream (`sse.py`).
 SHOWN = {
     **dict.fromkeys(("show_position", "show_line", "set_find_move", "explain_move", "find_thrown_games"), ("board",)),
+    "find_surprises": ("board",),
     **dict.fromkeys(("create_puzzle_set", "build_training_set", "open_puzzle_set"), ("set",)),
     **dict.fromkeys(("opening_puzzles", "more_like_it"), ("set",)),
     **dict.fromkeys(("teach", "lesson_step"), ("board", "choices")),
@@ -1178,8 +1180,8 @@ def start_session(args: dict) -> dict:
 
 # What a tool may refuse with a message the model can act on.
 REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
-            pgn.PgnError, plan.PlanError, training_plan.PlanError, walks.WalkError, setups.SetupError,
-            path.UnknownStepError)  # fmt: skip
+            pgn.PgnError, surprise.SurpriseError, plan.PlanError, training_plan.PlanError, walks.WalkError,
+            setups.SetupError, path.UnknownStepError)  # fmt: skip
 
 
 # ---------- the registry ----------
@@ -1382,6 +1384,22 @@ SPECS: list[Spec] = [
         annotations=READ_ONLY,
         run=lambda args, session: explain.explain_move(args, session),
         where="mcp",
+    ),
+    Spec(
+        "find_surprises",
+        "Three side lines to surprise somebody with in one game: sound by Stockfish, with little theory, each with its "
+        "score and what the other side has to know. It shows the first one on the board.",
+        {
+            "type": "object",
+            "properties": {
+                "side": _SIDE | {"description": "who wants to surprise"},
+                "after": _STR_LIST
+                | {"maxItems": 12, "description": "the moves it is meant against: d4 for a surprise against 1.d4"},
+            },
+            "required": ["side"],
+        },
+        annotations=READ_ONLY,
+        run=surprise.told,
     ),
     Spec(
         "write_pgn",

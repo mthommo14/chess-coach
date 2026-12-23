@@ -19,6 +19,7 @@ Start with the job's first tool, and follow the notes (`how_to`) that come with 
 | To be taught an opening, an endgame, a mate, a famous game or how a piece moves | `teach` |
 | Lines to drill from memory, or their record in an opening | `find_openings` |
 | A rule, a term, a famous player or game, an idea, a kind of position; how to study, nerves, a bad week, time trouble, stronger opponents; this app, its keys, their account | `search_knowledge` |
+| A surprise or side line for one game | `find_surprises` |
 | What an opponent plays | `look_at_opponent` |
 | To play a position or an endgame | `start_practice_game` |
 | A goal, how to be spoken to, an earlier session | `remember`, `get_memory` |

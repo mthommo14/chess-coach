@@ -1,5 +1,5 @@
 ---
-tools: find_openings, list_openings, draft_opening_lesson, create_opening_lesson, correct_opening_lesson
+tools: find_openings, find_surprises, list_openings, draft_opening_lesson, create_opening_lesson, correct_opening_lesson
 ---
 # Openings
 
@@ -10,6 +10,9 @@ Reads: `find_openings` for the real name, the moves and the player's record as W
 
 If `exact` is false, nothing has that name: say so plainly, offer two or three of the real names it gave you, and stop. Never build a lesson for an opening you guessed.
 For their record, answer from the results and say how few games it is.
+
+A surprise for one game is `find_surprises`, and never one line from memory: they know that one.
+Give every idea it returns, each on a line of its own with its number and what the other side has to know.
 
 To make one:
 
