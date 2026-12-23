@@ -1,5 +1,5 @@
 ---
-title: The king
+title: The king: how to use it
 level: beginner
 keywords: how does the king move, king one square, can a king take a piece, can kings touch, can the king capture
 related: rules/check-and-mate, strategy/king-safety, endgames/king-activity

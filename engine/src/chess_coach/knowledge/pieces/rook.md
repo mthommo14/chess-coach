@@ -1,5 +1,5 @@
 ---
-title: The rook
+title: The rook: how to use it
 level: beginner
 keywords: how does the rook move, castle piece, tower, how do I use my rooks, connect rooks, get rooks into the game, how to use rooks, where to put rooks, how many points is a rook, connecting rooks
 patterns: quiet_mistake

@@ -1,5 +1,5 @@
 ---
-title: The queen
+title: The queen: how to use it
 level: beginner
 keywords: how does the queen move, strongest piece, bring the queen out early, queen gets chased, i keep losing my queen, most powerful piece
 patterns: opening_slip, hung_moved_piece

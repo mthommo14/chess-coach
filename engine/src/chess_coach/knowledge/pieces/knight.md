@@ -1,5 +1,5 @@
 ---
-title: The knight
+title: The knight: how to use it
 level: beginner
 keywords: how does the knight move, L shape, jumps over pieces, where do knights belong, knight on the rim is dim, outpost, where should knights go, best squares for a knight, can the knight jump over pieces
 themes: fork
