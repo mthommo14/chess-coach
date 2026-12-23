@@ -211,15 +211,15 @@ def _keep_ratings(account: accounts.Account) -> None:
 
 def add(account: accounts.Account | None, name: str | None = None, level: str | None = None,
         time_zone: str | None = None) -> Player:  # fmt: skip
-    """Somebody new, with an account to fetch games from or with only a name and a level. Every screen can be read for
-    them at once, and is empty until there are games."""
+    """Somebody new, with an account to fetch games from or with only a level. Every screen can be read for them at
+    once, and is empty until there are games."""
     from chess_coach import db
     from chess_coach import level as levels
 
     only_on_this_computer("Adding a player")
     name = _name(name)
-    if account is None and not (name and level):
-        raise PlayerError("Without an account, say a name and how well they play.")
+    if account is None and not level:
+        raise PlayerError("Without an account, say how well they play.")
     settings = {
         "added_at": state.now_iso(), "site": account.site if account else None,
         "username": account.username if account else "", "name": name,
@@ -248,8 +248,6 @@ def change(account: accounts.Account | None = None, **changes) -> Player | None:
     with _changing:
         if "name" in changes:
             changes["name"] = _name(changes["name"])
-            if not (changes["name"] or account or config.username()):
-                raise PlayerError("A player without an account needs a name.")
         if "time_zone" in changes:
             changes["time_zone"] = _time_zone(changes["time_zone"])
         if account:

@@ -87,8 +87,8 @@ Every non-2xx response has this body:
 ```
 
 - `site` is `chess.com`, `lichess`, or `null` for someone who plays without an account, whose `username` is `""`.
-- `name` is what the coach calls them, or `null`.
-  Someone without an account always has a name.
+- `name` is what the coach calls them, or `null`, and then the coach uses no name.
+  Someone who pressed "Just let me play" has neither a name nor an account until they give one; the app may call them what it likes on the screen, but does not send that as their name.
 - `time_class` is `rapid`, `blitz`, `bullet` or `daily`: the kind of game their numbers are about.
   It is what they play most when they are added, and `rapid` for the usual player.
   Where this file says rapid games about the profile, the progress, the strength and the games that wait, it means games of this kind.
@@ -964,7 +964,7 @@ An `@` or a profile address instead of the bare name is understood.
 ### POST /api/players
 
 Adds a player and returns their `PlayerDetails`.
-Send either an account or a name:
+Send an account, or how well they play:
 
 ```json
 { "site": "chess.com", "username": "example_friend", "name": null, "level": null, "time_zone": "Europe/London" }
@@ -975,8 +975,7 @@ Send either an account or a name:
 ```
 
 - `time_zone` is the browser's own IANA name, and may be left out.
-- `name` is at most 40 characters.
-  With an account it may be `null`; then the coach uses no name.
+- `name` is at most 40 characters, and may be `null`: then the coach uses no name, and `PATCH /api/player` can give it later.
 - `level` is a `name` from [`Level`](#level), or `null` to go by the rating.
   Without an account it is needed.
 - With an account, the job `first` has been started and is in `job`.

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import analyse, api, config, db, jobs, newcomer, players, state, stockfish
+from chess_coach.coach import prompts
 from tests.sites_fake import chess_com_game, lichess_game
 
 NOW = 1_797_000_000
@@ -80,7 +81,7 @@ def test_a_first_visit_and_somebody_without_an_account(nobody, client):
 
 
 @pytest.mark.parametrize("body", [
-    {}, {"name": "Sam"}, {"level": "new"}, {"name": " ", "level": "new"}, {"name": "x" * 41, "level": "new"},
+    {}, {"name": "Sam"}, {"name": "x" * 41, "level": "new"},
     {"name": "Sam", "level": "god"}, {"name": "Sam", "level": "new", "time_zone": "Mars/Olympus"},
     {"site": "chess.com"}, {"username": "example_friend"}, {"site": "fide", "username": "example_friend"},
 ])  # fmt: skip
@@ -88,6 +89,22 @@ def test_half_a_player_is_not_added(client, body):
     refused(client.post("/api/players", json=body), 400, "bad_request")
     assert len(client.get("/api/health").json()["players"]) == 1
     assert not list(config.shared_dir().glob("players/*/player.json"))
+
+
+@pytest.mark.parametrize("body", [{"level": "beginner"}, {"name": None, "level": "beginner"},
+                                  {"name": " ", "level": "beginner"}])  # fmt: skip
+def test_just_let_me_play_takes_no_name_and_the_coach_uses_none(client, body):
+    guest = add(client, **body)
+    assert (guest["name"], guest["username"], guest["level"]["name"]) == (None, "", "beginner")
+    for path in SCREENS:
+        assert client.get(path, headers=as_(guest)).status_code == 200, path
+    with config.playing_as(players.find(guest["id"])):
+        assert "have not been told the player's name" in prompts.app_prompt()
+    named = client.patch("/api/player", headers=as_(guest), json={"name": "Sam"}).json()
+    assert (named["id"], named["name"]) == (guest["id"], "Sam")
+    with config.playing_as(players.find(guest["id"])):
+        assert "The player's name is Sam" in prompts.app_prompt()
+    assert client.patch("/api/player", headers=as_(guest), json={"name": None}).json()["name"] is None
 
 
 # ---------- accounts ----------
