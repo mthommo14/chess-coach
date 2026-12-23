@@ -280,6 +280,19 @@ dialog.drawer[data-leaving]::backdrop {
   color: var(--ink);
 }
 
+/* On a phone that lies on its side the threads and the library go past together, or no thread would be left to see. */
+@media (max-height: 560px) {
+  .side.drawer {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .side.drawer > .threads {
+    flex: none;
+    overflow: visible;
+    mask-image: none;
+  }
+}
+
 /* ---------- the phone's bar ---------- */
 
 .phonebar {
