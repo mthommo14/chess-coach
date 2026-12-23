@@ -164,7 +164,8 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
       const drill = drillOf(board);
       const turn = drill ? drillTurn(drill) : null;
       if (turn === 'done') return strip('That is the whole line');
-      if (turn === 'you') return strip(drill!.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen));
+      // The move can be a good one. It is only not the one of this line.
+      if (turn === 'you') return strip(drill!.tries > 0 ? 'The line goes another way. Your move' : 'Your move', null, turnOf(fen));
       return strip(toMove(fen), 'engine', turnOf(fen));
     }
     case 'walk':

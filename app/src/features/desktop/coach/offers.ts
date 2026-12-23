@@ -3,13 +3,14 @@
 // fact, and not because it often fits. Pure.
 import { Chess, type Color as ChessColor, type Square } from 'chess.js';
 
-import type { GameReview, WrongMoveAnswer } from '@/api/types';
+import type { GameReview, Lesson, LessonLine, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
+import { lineToDrill } from '../library/lessons/shelf';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
-import type { Board, Choice, Choices, GameSubject, PuzzlesSubject, Thread } from '../store/model';
+import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
 import { isAgainst, playEnding } from '../store/play';
 import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
@@ -51,7 +52,12 @@ export type Act =
   /** The game between AIs on the board goes on, or ends. */
   | { readonly kind: 'tell'; readonly what: 'resume' | 'stop' }
   /** The note as a lesson on the board. */
-  | { readonly kind: 'teach'; readonly note: string; readonly title: string };
+  | { readonly kind: 'teach'; readonly note: string; readonly title: string }
+  /** A line of the opening lesson: to be played from memory, or to look at. */
+  | { readonly kind: 'drill'; readonly line: LessonLine }
+  | { readonly kind: 'line'; readonly lesson: Lesson; readonly line: LessonLine }
+  /** The page of an opening lesson, with all its lines. */
+  | { readonly kind: 'lesson'; readonly id: string };
 
 export interface Offer extends Choice {
   readonly act?: Act;
@@ -168,7 +174,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
     case 'note':
       return note && subject.answer === null ? only(does('Teach me this', { kind: 'teach', note: subject.id, title: note.title })) : null;
     case 'lesson':
-      return null;
+      return known.lesson && aboutLesson(subject, known.lesson);
     case 'ai': {
       const offers = aiOffers(board, ai, (words) => wasSaid(items, words));
       return offers.length > 0 ? { prompt: null, options: offers.map(ofAiGame) } : null;
@@ -180,6 +186,19 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
       return questions.length === 0 ? null : { prompt: null, options: questions.map((words) => say(words)) };
     }
   }
+}
+
+/** From one line of an opening lesson to the next: read it, play it from memory, and go on. */
+function aboutLesson({ drill, branch }: LessonSubject, lesson: Lesson): Offers | null {
+  const all = does('All its lines', { kind: 'lesson', id: lesson.id });
+  if (drill) {
+    if (drill.at < drill.line.moves.length) return null;
+    const next = lineToDrill(lesson.lines.filter((line) => line.id !== drill.line.id), []);
+    return { prompt: null, options: [...(next ? [does(`Play the next one: ${next.name}`, { kind: 'drill', line: next })] : []), all] };
+  }
+  const now = lesson.lines.find((line) => line.id === branch);
+  const others = lesson.lines.filter((line) => line !== now);
+  return { prompt: null, options: [...(now ? [does('Let me play this line from memory', { kind: 'drill', line: now })] : []), ...others.slice(0, 2).map((line) => does(line.name, { kind: 'line', lesson, line })), all] };
 }
 
 const COSTLY = 'Which of my moves cost the most?';

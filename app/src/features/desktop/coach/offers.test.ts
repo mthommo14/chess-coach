@@ -1,8 +1,9 @@
-import type { GameReview, Job, ReviewMove } from '@/api/types';
+import type { GameReview, Job, Lesson, LessonLine, ReviewMove } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TranscriptItem } from '@/features/chat/chatReducer';
 
+import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
-import { freeBoard, newBoard, START_FEN, type Board, type GameSubject, type WalkSubject } from '../store/model';
+import { freeBoard, newBoard, START_FEN, type Board, type GameSubject, type Subject, type WalkSubject } from '../store/model';
 import { gameFrom, resign } from '../store/play';
 import { offersOf, questionsAbout } from './offers';
 import type { Known } from './told';
@@ -60,6 +61,16 @@ test('a game against Stockfish that is over can be asked about once', () => {
   expect(labels(over)).toEqual([null, 'Which of my moves cost the most?']);
   expect(labels(over, [{ kind: 'user', id: 'u', text: 'Which of my moves cost the most?', createdAt: '' }])).toBeNull();
   expect(labels({ ...gameFrom('b', {}), line: LINE })).toBeNull();
+});
+
+test('an opening lesson leads from one line to the next', () => {
+  const line = (id: string, name: string, drills = 0) => ({ id, name, drills, last_mistakes: drills ? 0 : null, moves: [{ uci: 'e2e4', san: 'e4', by: 'you' }] }) as unknown as LessonLine;
+  const [main, other, third] = [line('a', 'Main line', 1), line('b', 'If they play 3...d6'), line('c', 'If they take')];
+  const known = { ...KNOWN, lesson: { id: 'vienna', lines: [main, other, third] } as unknown as Lesson };
+  const on = (set: object) => newBoard('b', { kind: 'lesson', id: 'vienna', name: null, count: 3, done: 1, branch: 'a', drill: null, ...set } as Subject);
+  expect(labels(on({}), [], known)).toEqual([null, 'Let me play this line from memory', 'If they play 3...d6', 'If they take', 'All its lines']);
+  expect(labels(on({ drill: startDrill(main!) }), [], known)).toBeNull();
+  expect(labels(on({ drill: { ...startDrill(main!), at: 1 } }), [], known)).toEqual([null, 'Play the next one: If they play 3...d6', 'All its lines']);
 });
 
 describe('a lesson on the board', () => {

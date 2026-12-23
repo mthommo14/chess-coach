@@ -157,7 +157,7 @@ describe('a lesson', () => {
     expect(stripOf(board)).toMatchObject({ left: 'Your move', side: 'white', right: null });
     board = move(board, 'd2d4', 0);
     expect(board.line.moves).toHaveLength(0);
-    expect(stripOf(board).left).toBe('Not that one. Your move');
+    expect(stripOf(board).left).toBe('The line goes another way. Your move');
     expect(boardForCoach(board).lesson).toMatchObject({ part: 'drill', finished: false, wrong_moves: [{ fen: START_FEN, uci: 'd2d4', san: 'd4' }] });
     board = move(board, 'e2e4', 0);
     expect(canMove(board)).toBe(false);

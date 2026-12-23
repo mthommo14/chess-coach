@@ -5,7 +5,7 @@ import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/cha
 import { localId } from '@/lib/ids';
 
 import { newGame, setUp } from '../board/play/open';
-import { choose, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBoard, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
+import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBoard, showLine, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { messageOf, tell } from '../drive/walks';
 import { startJob } from '../jobs';
 import { invalidate } from '../resource';
@@ -108,6 +108,9 @@ function act(one: Act, words: string) {
     case 'board': return showBoard(one.id);
     case 'tell': return tellGame(one.what);
     case 'teach': return teach({ note: one.note }, one.title);
+    case 'drill': return drillLine(one.line);
+    case 'line': return showLine(one.lesson, one.line);
+    case 'lesson': return visit('lessons', one.id);
   }
 }
 

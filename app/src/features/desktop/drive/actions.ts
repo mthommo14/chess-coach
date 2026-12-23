@@ -384,10 +384,14 @@ export function changeDrill(how: (board: Board) => Board, id: string) {
 }
 
 function sendDrill(lesson: string, drill: Drill) {
-  void submitDrill({ lesson_id: lesson, line_id: drill.line.id, mistakes: drill.mistakes, completed: true }).then(() => invalidate('lesson'));
+  void submitDrill({ lesson_id: lesson, line_id: drill.line.id, mistakes: drill.mistakes, completed: true }).then(() => {
+    for (const kind of ['lesson', 'progress', 'path']) invalidate(kind);
+  });
 }
 
 export const drillLine = (line: LessonLine) => change((board) => beginDrill(board, line));
+/** Another line of the lesson on the board, to read. */
+export const showLine = (lesson: Lesson, line: LessonLine) => change((board) => chooseBranch(board, lesson, line));
 
 /** A line of a lesson that has been read, from memory, in the lesson's own thread. */
 export function drillLesson(lesson: Lesson, line: LessonLine) {

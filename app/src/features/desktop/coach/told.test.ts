@@ -1,7 +1,8 @@
-import type { AiGame, GameReview, Job, Lesson, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, LessonLine, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { sessionAt } from '@/features/puzzle/session';
 
+import { startDrill } from '../drill';
 import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
 import { gameFrom, positionBoard, resign } from '../store/play';
@@ -120,6 +121,11 @@ test('an opening begins with what it is, and where the player leaves it', () => 
   const lesson = { intro: 'It fights for the centre. It is solid. It is old.', lines: [{ id: 'l', drills: 0, moves: LINE.moves }], your_record: { games: 5, leaves: [leave] } } as unknown as Lesson;
   const subject: Subject = { kind: 'lesson', id: 'l', name: null, count: 1, done: 0, branch: null, drill: null };
   expect(words(toldOf(board(subject), { ...NOTHING, lesson }))).toEqual(['It fights for the centre. It is solid.\n\nYou played 2.Nf3 in 3 of 5 games. The lesson plays 2.d4 there.']);
+  const line = { id: 'l', name: 'Main line', drills: 0, moves: LINE.moves } as unknown as LessonLine;
+  const drilled = (at: number, mistakes: number) => words(toldOf(board({ ...subject, drill: { ...startDrill(line), at, mistakes } } as Subject), { ...NOTHING, lesson: { ...lesson, side: 'white' } })).slice(1);
+  expect(drilled(0, 0)).toEqual(['Now from memory: the main line. You have White, and I answer.']);
+  expect(drilled(line.moves.length, 0)[1]).toBe('That was the whole line, without a slip. It comes back later, to see whether it stayed.');
+  expect(drilled(line.moves.length, 2)[1]).toBe('That was the whole line, with 2 slips. It comes back tomorrow.');
 });
 
 describe('a board of the player\'s own', () => {

@@ -10,7 +10,7 @@ import { startHere } from '../lessonModel';
 import { jobWords } from '../library/games/words';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
-import { colorName, turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
+import { colorName, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
 import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
@@ -98,9 +98,16 @@ function habitOf(lesson: Lesson): string | null {
   return `You played ${moveName(leave.fen, leave.move.san)} in ${count}. The lesson plays ${moveName(leave.fen, move.san)} there.`;
 }
 
-function aboutLesson(lesson: Lesson | null): readonly Told[] {
+function aboutLesson(lesson: Lesson | null, { drill }: LessonSubject): readonly Told[] {
   if (!lesson) return [];
-  return [{ id: 'intro', spot: null, parts: [[firstSentences(lesson.intro, 2), habitOf(lesson)].filter(Boolean).join('\n\n')] }];
+  const intro: Told = { id: 'intro', spot: null, parts: [[firstSentences(lesson.intro, 2), habitOf(lesson)].filter(Boolean).join('\n\n')] };
+  if (!drill) return [intro];
+  const { line, at, mistakes } = drill;
+  const begin: Told = { id: `drill ${line.id}`, spot: null, parts: [`Now from memory: ${line.name.replace(/^Main (?=line)/, 'the main ').replace(/^If /, 'if ')}. You have ${colorName(lesson.side)}, and I answer.`] };
+  if (at < line.moves.length) return [intro, begin];
+  // The server asks again the day after a slip.
+  const went = mistakes === 0 ? 'That was the whole line, without a slip. It comes back later, to see whether it stayed.' : `That was the whole line, with ${plural(mistakes, 'slip')}. It comes back tomorrow.`;
+  return [intro, begin, { id: `drilled ${line.id}`, spot: null, parts: [went] }];
 }
 
 function aboutAiGame(board: Board, game: AiGame | null): readonly Told[] {
@@ -155,7 +162,7 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
   switch (subject.kind) {
     case 'game': return aboutGame(board, subject, known);
     case 'puzzles': return aboutPuzzles(subject);
-    case 'lesson': return aboutLesson(lesson);
+    case 'lesson': return aboutLesson(lesson, subject);
     case 'ai': return aboutAiGame(board, ai);
     case 'note': return row(note && note.about);
     case 'play': return wasSetUp(items) ? [] : row(aboutPlay(board, subject, strength));
