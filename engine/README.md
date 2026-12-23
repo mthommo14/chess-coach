@@ -508,6 +508,12 @@ The coach writes only the words.
 `create_opening_lesson` refuses a note that names a move outside the lines, or that says something about who has more material or who is better that the board and Stockfish do not.
 `correct_opening_lesson` changes the words of a stored lesson, with the same checks.
 
+### An opponent
+
+`look_at_opponent` says what somebody the player will meet usually plays, from their newest 100 public games (`src/chess_coach/opponent.py`).
+It counts them for the question in hand and keeps nothing: no file, no row, and no player is made of them.
+What the coach answers stays in the conversation, like every answer.
+
 ## The MCP server
 
 `uv run chess-coach mcp` serves the coach's tools over stdio to any MCP client (`src/chess_coach/mcp_server.py`).

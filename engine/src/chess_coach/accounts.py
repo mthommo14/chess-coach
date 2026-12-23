@@ -19,6 +19,9 @@ class AccountError(ValueError):
 class NoAccountError(AccountError):
     """The site has nobody by that name."""
 
+    def __init__(self, site: str, name: str):
+        super().__init__(f"There is no player called {name} on {NAMES[site]}. Check the spelling.")
+
 
 @dataclass(frozen=True)
 class Account:
@@ -61,7 +64,7 @@ def look_up(site: str, text: str) -> Account:
     try:
         return _on_lichess(name) if site == LICHESS else _on_chess_com(name)
     except endpoints.NotThereError as err:
-        raise NoAccountError(f"There is no player called {name} on {NAMES[site]}. Check the spelling.") from err
+        raise NoAccountError(site, name) from err
 
 
 def _iso(seconds: float | None) -> str | None:

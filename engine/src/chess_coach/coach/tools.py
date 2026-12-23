@@ -20,6 +20,7 @@ import chess.engine
 import jsonschema
 
 from chess_coach import (
+    accounts,
     aigame,
     brilliant,
     brilliant_games,
@@ -28,6 +29,7 @@ from chess_coach import (
     commentary,
     config,
     db,
+    endpoints,
     exchange,
     jobs,
     knowledge,
@@ -35,6 +37,7 @@ from chess_coach import (
     level,
     notesearch,
     openings,
+    opponent,
     path,
     play,
     queries,
@@ -70,6 +73,7 @@ LABELS = {
     "show_line": "Playing a line on the board",
     "set_find_move": "Setting you a position",
     "find_openings": "Looking up the opening",
+    "look_at_opponent": "Looking at their public games",
     "draft_opening_lesson": "Drafting the lesson",
     "create_opening_lesson": "Creating the lesson",
     "correct_opening_lesson": "Correcting the lesson",
@@ -275,6 +279,15 @@ def find_openings(args: dict) -> dict:
     else:
         summary = "No opening by that name" + (", only near matches" if out else "")
     return {"exact": exact, "openings": out, "summary": summary}
+
+
+def look_at_opponent(args: dict) -> dict:
+    after = _san_moves(args.get("after") or [])
+    try:
+        found = opponent.look_at(args["site"], args["username"], args["they_have"], after)
+    except (accounts.AccountError, endpoints.SiteError, openings.BookMissingError) as err:
+        raise ToolError(str(err)) from err
+    return found | {"summary": f"Looked at {found['games_as_that_side']} games of {found['opponent']}"}
 
 
 def _line_text(line: dict, voice: facts.Voice, before: list[dict]) -> dict:
@@ -1319,6 +1332,24 @@ SPECS: list[Spec] = [
         },
         annotations=READ_ONLY,
         run=lambda args, _: find_openings(args),
+    ),
+    Spec(
+        "look_at_opponent",
+        "What somebody the player will meet usually plays, from their newest public games on Chess.com or Lichess: "
+        "their moves from a position as White or as Black, with how those games ended for them. For one question: "
+        "nothing about them is kept, so do not `remember` it.",
+        {
+            "type": "object",
+            "properties": {
+                "username": {"type": "string", "description": "the opponent's username, as the player gave it"},
+                "site": {"type": "string", "enum": list(accounts.NAMES), "description": "ask if they did not say"},
+                "they_have": _SIDE | {"description": "the opponent's side: the one the player does not have"},
+                "after": _STR_LIST | {"description": "moves from the start of the game, to see what they play then"},
+            },
+            "required": ["username", "site", "they_have"],
+        },
+        annotations=READ_ONLY | {"openWorldHint": True},
+        run=lambda args, _: look_at_opponent(args),
     ),
     Spec(
         "draft_opening_lesson",
