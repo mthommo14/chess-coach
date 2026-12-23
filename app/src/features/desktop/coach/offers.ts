@@ -15,6 +15,7 @@ import { isAgainst, playEnding } from '../store/play';
 import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
+import { withLesson } from './pieces';
 import { hasBetter, type Known } from './told';
 
 /** A move, the position it was played in and the move that led there: what the server is asked about a sacrifice. */
@@ -265,7 +266,7 @@ const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some(
  */
 export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'boards' | 'active' | 'chat'>): Offers | null {
   if (board.show) return null;
-  const offers = onBoard(board, known, thread.chat.items);
+  const offers = withLesson(onBoard(board, known, thread.chat.items), thread.chat.items);
   const set = newSet(thread, board);
   const lesson = walkOf(thread);
   const back = lesson && lesson.id !== board.id ? [does('Back to the lesson', { kind: 'board', id: lesson.id })] : [];

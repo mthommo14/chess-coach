@@ -65,7 +65,8 @@ export function Stage({ size }: { readonly size: number }) {
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
   const over = linesOver(look, level) > 0;
-  const said = strip.right === 'engine' && !hidden ? evaluation : null;
+  // Somebody who is not told in numbers has a lesson to follow, and no use for who mates in 9.
+  const said = strip.right === 'engine' && !hidden && !(shown === 'words' && board.subject.kind === 'walk') ? evaluation : null;
   return (
     <>
       {over ? <Lines evaluation={said} /> : null}

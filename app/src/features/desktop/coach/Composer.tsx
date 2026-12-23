@@ -16,6 +16,7 @@ import { Choices } from './Choices';
 import { press } from './doing';
 import { useKnown } from './known';
 import { offersOf, type Offer, type Offers } from './offers';
+import { withLesson } from './pieces';
 import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
 import { questionIn } from './spoken';
@@ -34,7 +35,8 @@ export function Composer() {
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
-  const asked = library === null ? choicesNow(thread) : null;
+  const choices = library === null ? choicesNow(thread) : null;
+  const asked = choices && withLesson(choices, thread.chat.items);
   const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
   const choose = (offer: Offer, typed: boolean) => {
     if (typed) write('');
