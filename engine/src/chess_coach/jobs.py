@@ -68,7 +68,7 @@ def start(kind: str, args: dict) -> dict:
     for job in active():
         if job["kind"] == kind and job["args"] == args:
             return job
-        if kind == "game" and job["args"]["game_id"] == args["game_id"]:
+        if job["kind"] == kind == "game" and job["args"]["game_id"] == args["game_id"]:
             _stop(job)  # it goes by what was said before. What Stockfish found is kept
     job, added = state.add_job(kind, args)
     if added:
