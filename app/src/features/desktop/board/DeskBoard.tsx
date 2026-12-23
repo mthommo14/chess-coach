@@ -433,7 +433,7 @@ export function DeskBoard(props: DeskBoardProps) {
           {inHand ? tile(inHand, 'held') : null}
           {check ? tile(check, 'check') : null}
           {(props.squares ?? []).map((square) => tile(square, 'point'))}
-          <Coordinates orientation={orientation} />
+          <Coordinates orientation={orientation} held={inHand} />
         </div>
 
         <div aria-hidden>

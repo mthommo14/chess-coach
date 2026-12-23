@@ -101,7 +101,8 @@ function Head({ title, thread, moves }: { readonly title: string; readonly threa
           />
         ) : (
           <>
-            <h1 className="clip">{title}</h1>
+            {/* A page of the library has a heading of its own right below. */}
+            <h1 className="clip" role={thread ? undefined : 'presentation'}>{title}</h1>
             {kind ? <small className="clip">{kind}</small> : null}
           </>
         )}
