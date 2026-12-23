@@ -18,7 +18,7 @@ import queue
 import re
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -169,6 +169,11 @@ def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None
         evals.append(evaluate(engine, b, depth, game["game_id"]))
         if on_move and i:
             on_move(i, len(nodes))
+    return _with_endings(engine, game, nodes, positions, evals, depth)
+
+
+def _with_endings(engine, game: dict, nodes: list, positions: list[chess.Board], evals: list, depth: int) -> list[dict]:
+    """The rows of a game that was searched at `depth`, once `triage.endings` asks for nothing more."""
     deep: set[int] = set()
     rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
     while again := triage.endings(rows, deep):
@@ -178,6 +183,51 @@ def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None
         deep.update(again)
         rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
     return rows
+
+
+def _again(engine, game: dict, rows: list[dict]) -> list[dict]:
+    """The rows of a game that is analysed, after its ending was searched as deep as that of a new game."""
+    from chess_coach.events import line_ucis  # which reads this module
+
+    nodes, positions = read_positions(game)
+    if len(nodes) != len(rows):
+        return rows
+    evals = []
+    for r in rows:
+        pv = line_ucis(r["fen_before"], r["best_line"]) or filter(None, [r["best_uci"]])
+        evals.append((r["eval_before_cp"], r["mate_before"], [chess.Move.from_uci(uci) for uci in pv]))
+    evals.append((rows[-1]["eval_after_cp"], None, []))
+    before = list(evals)
+    found = _with_endings(engine, game, nodes, positions, evals, rows[0]["depth"])
+    same = [old is new for old, new in zip(before, evals, strict=True)]
+    return [old if same[i] and same[i + 1] else new for i, (old, new) in enumerate(zip(rows, found, strict=True))]
+
+
+def endings(workers: int) -> int:
+    """Look again at the endings of the games that were analysed before those were searched deeper. Returns in how many
+    games a mark moved. Every later step has to follow."""
+    path = moves_parquet()
+    moves, games = pl.read_parquet(path), pl.read_parquet(games_parquet())
+    of = {g["game_id"]: g for g in games.join(moves, on="game_id", how="semi").to_dicts()}
+    todo = []
+    for part in moves.sort("game_id", "ply").partition_by("game_id"):
+        rows = part.to_dicts()
+        if triage.endings(rows, set()) and rows[0]["game_id"] in of:
+            todo.append((of[rows[0]["game_id"]], rows))
+    print(f"endings to look at again: {len(todo)} of {moves['game_id'].n_unique()} analysed games")
+    if not todo:
+        return 0
+    changed, moved = [], 0
+    with stockfish.side_by_side(min(workers, len(todo))) as ask:
+        searches = {ask(lambda engine, g=game, r=rows: _again(engine, g, r)): rows for game, rows in todo}
+        for n, search in enumerate(as_completed(searches), 1):
+            old, new = searches[search], search.result()
+            marks = sum(a["cls"] != b["cls"] for a, b in zip(old, new, strict=True))
+            changed, moved = changed + new, moved + bool(marks)
+            print(f"[{n}/{len(todo)}] {old[0]['game_id']} {marks} of {len(old)} marks changed", flush=True)
+    others = moves.filter(~pl.col("game_id").is_in([rows[0]["game_id"] for _, rows in todo]))
+    write_parquet(pl.concat([others, pl.DataFrame(changed, schema=schemas.MOVES)]).sort("game_id", "ply"), path)
+    return moved
 
 
 def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list, depths: list[int]) -> list[dict]:

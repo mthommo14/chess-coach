@@ -28,6 +28,10 @@ def _locked(step):
 def _analyse(args: argparse.Namespace) -> None:
     from chess_coach import analyse
 
+    if args.endings:
+        analyse.build_games()
+        print(f"The marks moved in {analyse.endings(args.workers)} games. Go on with `openings`, `events`, `classify`.")
+        return
     analyse.run(days=args.days, since=args.since, time_class=args.time_class, depth=args.depth, workers=args.workers)
 
 
@@ -250,6 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--time-class", default="rapid", help=TIME_CLASS)
     p.add_argument("--depth", type=int, default=18, help="engine search depth (default 18, the benchmark depth)")
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    p.add_argument("--endings", action="store_true", help="no new games: look deeper at the endings of analysed ones")
     p.set_defaults(func=_analyse)
 
     p = sub.add_parser("kpis", help="print the KPI report: the games before coaching began against those since")

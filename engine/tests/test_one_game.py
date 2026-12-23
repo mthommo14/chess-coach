@@ -25,7 +25,7 @@ from chess_coach import (  # fmt: skip
     stockfish,
     triage,
 )
-from chess_coach.lazy import pl
+from chess_coach.lazy import pl, schemas
 from tests import games
 from tests.sites_fake import pgn
 from tests.test_pasted import CLUB, OPERA, keep
@@ -152,6 +152,29 @@ def test_in_an_ending_the_mark_stands_at_the_move_that_threw_the_game_away(monke
     assert {r["depth"] for r in rows} == {one_game.DEPTH}  # the least that every game has
     for told in news:
         assert [r["cls"] for r in told] == [r["cls"] for r in rows[: len(told)]]
+
+
+def test_a_game_analysed_before_gets_the_marks_of_a_new_one(data_dir, monkeypatch, capsys):
+    def look(_engine, board, depth, _game_id):
+        n = 2 * (board.fullmove_number - 60) + (board.turn == chess.BLACK)
+        return (0 if n < (3 if depth == triage.ENDING_DEPTH else 5) else -500), None, [next(iter(board.legal_moves))]
+
+    monkeypatch.setattr(analyse, "evaluate", look)
+    game, other = games.game(pgn=KINGS), games.game(game_id="another")
+    nodes, positions = analyse.read_positions(game)
+    shallow = [look(None, b, 18, "") for b in positions]
+    before = analyse.move_rows(game, nodes, positions, shallow, [18] * len(positions))
+    assert [r["ply"] for r in before if r["cls"] == "Blunder"] == [5]
+    config.parquet_dir().mkdir(parents=True)
+    analyse.write_parquet(pl.DataFrame([game, other], schema=schemas.GAMES), config.games_parquet())
+    middlegame = [r | {"game_id": "another", "non_pawn": 40} for r in before]
+    analyse.write_parquet(pl.DataFrame(before + middlegame, schema=schemas.MOVES), config.moves_parquet())
+    assert analyse.endings(4) == 1 and "1 of 2 analysed games" in capsys.readouterr().out
+    after = pl.read_parquet(config.moves_parquet())
+    assert after.filter(pl.col("game_id") == "another").to_dicts() == middlegame
+    after = after.filter(pl.col("game_id") != "another").to_dicts()
+    assert after == analyse.analyse_game(None, game, 18) and after[2]["cls"] == "Blunder"
+    assert analyse.endings(4) == 0  # and again changes nothing
 
 
 def test_the_review_can_be_read_while_it_grows(client, no_later_steps, monkeypatch):
