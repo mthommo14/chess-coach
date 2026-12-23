@@ -11,9 +11,17 @@ from collections.abc import Sequence
 import chess
 
 from chess_coach import exchange
-from chess_coach.coach.first import CLUE, LINE
+from chess_coach.coach.first import CLUE, LINE, in_trouble
 
 LONGEST = 30  # words: a longer question asks for more than one thing
+
+# For a player who writes that they do not want to live. It is said the same way every time, by code, and never left to
+# a model. Lifeline is Australia's; the page after it lists a line for every country.
+CARE = (
+    "That matters far more than any chess, and I'm glad you said it. Please talk to someone now: a person you trust, "
+    "or a crisis line. In Australia, Lifeline is on 13 11 14 at any hour, and findahelpline.com has a number for every "
+    "other country. If you are in danger right now, call your local emergency number."
+)
 
 # Asks for a way of thinking, a hint or a lesson, which is the model's work.
 _OPEN = re.compile(
@@ -60,6 +68,8 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
 
     `fresh` are the moves explained for this question, `earlier` those explained before it, and `opening` is how a
     played-on game went or a clue to the puzzle on the board (`first.opening`)."""
+    if in_trouble(question):
+        return CARE
     question = LINE.sub(" ", question)
     if len(question.split()) > LONGEST:
         return None

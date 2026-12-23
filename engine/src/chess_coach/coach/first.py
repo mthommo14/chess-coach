@@ -44,6 +44,15 @@ _PLAYED_ON = re.compile(
 )  # fmt: skip
 
 
+# Someone who may hurt themselves, said in the first person: "Nxf7 is suicidal" is about chess.
+_TROUBLE = re.compile(
+    r"\b(?:do ?n[o']?t|do not|no longer) (?:really |even )?(?:want|wanna) (?:to )?"
+    r"(?:be alive|live|exist|be here any ?more)\b"
+    r"|\b(?:kill|killing|hurt|hurting|harm|harming|cut|cutting) my ?self\b|\bself[ -]?harm"
+    r"|\bend(?:ing)? my (?:own )?life\b|\b(?:i'?m|i am|i feel|i'?ve been|feeling) (?:\w+ )?suicidal\b"
+    r"|\b(?:i(?:'d| would)? be|i'?m|i am) better off dead\b|\bno (?:reason|point) (?:to|in) liv(?:e|ing)\b"
+    r"|\bi (?:just )?(?:want|wanna) (?:to )?die\b|\b(?:thinking (?:of|about)|commit) suicide\b", re.I
+)  # fmt: skip
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
 
@@ -122,8 +131,14 @@ def _explain(place: _Place, move: chess.Move) -> First:
     return First("explain_move", {**place.names, "move": place.board.san(move)})
 
 
+def in_trouble(message: str) -> bool:
+    return bool(_TROUBLE.search(message.replace("\u2019", "'")))
+
+
 def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     """What to run before the model answers, in order. Empty when no rule knows the question."""
+    if in_trouble(message):
+        return []  # "I keep losing" is not a question about their mistakes then; `ready.py` answers
     if _THROWN.search(message):
         return [First("find_thrown_games", {})]
     if _WEAK.search(message):

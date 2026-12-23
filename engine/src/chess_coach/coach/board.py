@@ -597,16 +597,25 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
 # ---------- the coach's board tools ----------
 
 
+FROM_THE_START = (
+    "Never write a FEN yourself: for moves from the start of a game, leave the position out and give all of them in "
+    '`moves`, such as ["e4", "c6", "d4"].'
+)
+
+
 def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict | None]:
     """The position the coach names, by FEN, by game and ply, or by puzzle, after any `moves`.
 
     Returns the board, the default orientation and the puzzle it came from (None when moves were played after it).
     """
     given = [k for k in ("fen", "game_id", "puzzle_id") if args.get(k)]
-    if len(given) != 1:
-        raise Refused("Name the position in exactly one way: fen, game_id with ply, or puzzle_id.")
+    from_the_start = not given and args.get("moves")
+    if len(given) != 1 and not from_the_start:
+        raise Refused(f"Name the position in exactly one way: fen, game_id with ply, or puzzle_id. {FROM_THE_START}")
     puzzle = None
-    if args.get("fen"):
+    if from_the_start:
+        board, orientation = chess.Board(), "white"
+    elif args.get("fen"):
         try:
             board = _legal_fen(str(args["fen"]))
         except BoardError as err:
@@ -614,7 +623,8 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
         if not is_known(session_id, board):
             raise Refused(
                 "That position did not come from the player's games, a puzzle, the board they sent, or a Stockfish "
-                "line in this conversation. Use game_id with ply, puzzle_id, or a FEN a tool gave you."
+                "line in this conversation. Use game_id with ply, puzzle_id, or a FEN a tool gave you. "
+                f"{FROM_THE_START}"
             )
         orientation = "white" if board.turn else "black"
     elif args.get("game_id"):

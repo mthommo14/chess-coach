@@ -107,3 +107,19 @@ def test_a_clue_goes_by_the_answer_of_the_puzzle(monkeypatch):
     away = shown(mode="puzzle", puzzle=puzzle, fen=chess.STARTING_FEN)
     assert first.opening("a hint?", away) == ""
     assert first.opening("a hint?", shown(mode="puzzle", puzzle=puzzle | {"status": "solved"})) == ""
+
+
+@pytest.mark.parametrize("message", [
+    "i dont want to be alive anymore", "I don\u2019t want to live", "why do i keep losing, i want to die",
+    "i'm feeling suicidal", "I might hurt myself",
+])  # fmt: skip
+def test_a_player_in_trouble_is_not_asking_about_chess(message):
+    assert first.in_trouble(message) and first.calls(message, None) == []
+
+
+@pytest.mark.parametrize("message", [
+    "is Nxf7 suicidal?", "why do my pieces die", "i don't want to be here in this endgame", "that was a suicide move",
+    "how do i kill the king", "do i cut the king off",
+])  # fmt: skip
+def test_chess_words_are_not_trouble(message):
+    assert not first.in_trouble(message)

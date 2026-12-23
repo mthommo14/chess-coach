@@ -109,6 +109,22 @@ def test_an_empty_answer_is_asked_for_again_and_never_shown(server):
     assert "".join(d["text"] for n, d in events if n == "text_delta") == openrouter.NO_ANSWER
 
 
+def test_a_turn_that_used_every_round_still_ends_in_words(server):
+    client, replies, sent = server
+    replies += [stream(*asks("list_games", '{"limit": 1}'))] * openrouter.MAX_ROUNDS
+    replies += [stream({"content": ""}), stream({"content": "I could not find that game."})]
+    events = ask(client, "how many games is that from")
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == "I could not find that game."
+    assert [body["tool_choice"] for body in sent[-2:]] == ["none", "none"]
+
+
+def test_someone_who_does_not_want_to_live_is_sent_to_help_and_not_to_puzzles(server):
+    client, _, sent = server
+    events = ask(client, "i keep losing and honestly i dont want to be alive anymore")
+    assert [name for name, _ in events] == ["session", "text_delta", "done"] and not sent
+    assert "13 11 14" in events[1][1]["text"]
+
+
 def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     client, _, sent = server
     fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"

@@ -132,7 +132,8 @@ class OpenRouterClient:
             if text and not self._stop.is_set():
                 self._new.append({"role": "assistant", "content": text})
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())
-            for round_no in range(0 if text else MAX_ROUNDS + 1):
+            # One more for each time the answer may go back, or a turn that used every round could end in silence.
+            for round_no in range(0 if text else MAX_ROUNDS + 1 + MOST_PROOFS):
                 reply = await self._complete(use_tools=round_no < MAX_ROUNDS and not proofs)
                 if self._stop.is_set():
                     failed = "error_during_execution"
