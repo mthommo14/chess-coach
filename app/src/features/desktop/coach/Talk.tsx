@@ -39,16 +39,18 @@ interface Around {
 /** How far from its end, in pixels, the talk still counts as read to the end. */
 const NEAR_END = 140;
 
-export function Talk({ chat, read, entries, choices, ...around }: Around & {
+export function Talk({ chat, read, entries, choices, answers, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
   readonly read: boolean;
   readonly chat: ChatState;
   /** Everything in the order it stands: what the app says about the board, and the conversation. */
   readonly entries: readonly Entry[];
+  /** What the app says of the move the player has just tried, at the end of the talk. Null while there is none. */
+  readonly answers: string | null;
   /** The answers to press, which are read out after the words. */
   readonly choices: Choices | null;
 }) {
-  const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null);
+  const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers);
   const keys = useTalkKeys(list);
   const said = useSaid(chat, read);
   const last = chat.items.at(-1);
@@ -128,9 +130,10 @@ function readFrom(list: HTMLElement, height: number): number {
 
 /**
  * Keeps the end in view while words arrive, for somebody who is at the end. It stops when the place where the newest part
- * starts is at the top, so that a long answer is read from its beginning. What the player says goes to the end always.
+ * starts is at the top, so that a long answer is read from its beginning. What the player says goes to the end always, and
+ * so does a word on the move they have just tried.
  */
-function useFollow(mine: string | null) {
+function useFollow(mine: string | null, answers: string | null) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [away, setAway] = useState(false);
@@ -145,6 +148,11 @@ function useFollow(mine: string | null) {
     along.current = true;
     go(scroller.current!.scrollHeight);
   }, [mine]);
+  useLayoutEffect(() => {
+    if (answers === null) return;
+    along.current = true;
+    go(Math.min(scroller.current!.scrollHeight, readFrom(list.current!, scroller.current!.clientHeight)));
+  }, [answers]);
   useEffect(() => {
     const box = scroller.current!;
     const left = () => box.scrollHeight - box.scrollTop - box.clientHeight;

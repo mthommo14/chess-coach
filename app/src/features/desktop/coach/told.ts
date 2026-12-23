@@ -155,7 +155,7 @@ function strengthWords(opponent: Opponent, strength: Strength | null): string | 
   if (step === null) return null;
   if (step === 1 && !strength?.confidence) return 'You play against Stockfish, a chess program, at the easiest of its 10 steps.';
   if (strength?.level !== step) return `Stockfish plays at step ${step} of 10.`;
-  return strength.confidence ? `Step ${step} gives away about as much as you do, going by your last ${plural(strength.games, 'game')}.` : `Stockfish plays at step ${step} of 10, which suits your level.`;
+  return strength.confidence ? `Stockfish plays at step ${step} of 10 and makes about as many mistakes as you did in your last ${plural(strength.games, 'game')}.` : `Stockfish plays at step ${step} of 10, which suits your level.`;
 }
 
 const GOALS = { win: 'You can win this.', draw: 'You can hold this.', queen: 'Bring a pawn to the last row and make a queen. Whoever does it first has won.' } as const;

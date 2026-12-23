@@ -142,7 +142,9 @@ function lessonGoesOn(): string {
 }
 
 function addToThread(board: Board) {
-  settle();
+  // It has nothing to do with what a page of the library shows beside its words.
+  if (workspace.get().library === null) settle();
+  else update((space) => threads.newThread(space, { thread: newThreadId(), board: newId() }, now()));
   update((space) => threads.touch(threads.addBoard(space, space.active, board), space.active, now()));
 }
 

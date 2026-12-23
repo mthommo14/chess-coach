@@ -73,7 +73,7 @@ export function Stage({ size }: { readonly size: number }) {
       <Strip
         who={refusal === null ? { text: strip.left, side: strip.side, sign: strip.who === 'coach' } : { text: refusal }}
         fact={fact}
-        place={session && session.set.puzzles.length > 1 && !board.trial && !board.show ? pipsOf(session).count : null}
+        place={!session ? null : board.trial || board.show ? '' : session.set.puzzles.length > 1 ? pipsOf(session).count : null}
         clocks={clock ? <Clocks clock={clock} fen={playFen(board)} /> : null}
         evaluation={said}
         shown={shown}

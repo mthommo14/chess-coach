@@ -3,10 +3,12 @@ import { useState } from 'react';
 
 import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
-import { ask, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
+import { setPen } from '../board/pen';
+import { ask, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
+import { useViewport } from '../shell/viewport';
 import { activeThread, boardOf } from '../store/threads';
 import type { Board } from '../store/model';
 import { choicesNow } from '../store/walk';
@@ -23,6 +25,10 @@ import { ServerLine } from './ServerLine';
 import { questionIn } from './spoken';
 import { backToText, TextBox } from './TextBox';
 import { offerTyped, playTyped, whyNotTyped } from './typed';
+
+/** On a phone narrower than this there is no room for the button under the board. `stage.css` has the same. */
+const PENCIL_WIDTH = 375;
+const TURN_WIDTH = 360;
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
 
@@ -43,6 +49,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const board = boardOf(thread);
   const known = useKnown(board);
   const { status } = thread.chat.turn;
+  const { width } = useViewport();
   const own = offersOf(board, known, thread);
   const byItself = phone ? notTwice(own, board) : own;
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
@@ -72,6 +79,8 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
     { id: 'setup', label: 'Set up a position', icon: 'board', run: setUp },
     { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
+    ...(width < PENCIL_WIDTH ? [{ id: 'draw', label: 'Draw on the board', icon: 'pencil', run: () => setPen(true) } as const] : []),
+    ...(width < TURN_WIDTH ? [{ id: 'turn', label: 'Turn the board', icon: 'arrow-down-up', run: flip } as const] : []),
   ];
   return (
     <>

@@ -22,7 +22,7 @@ export function Strip({ who, fact, place = null, evaluation, shown, over = false
   readonly who: Who | null;
   /** Said at the right in place of Stockfish. */
   readonly fact: string | null;
-  /** Said in place of the fact on a phone, which has no row of puzzles. */
+  /** Said in place of the fact on a phone, which has no row of puzzles. Empty where only the room for it is wanted. */
   readonly place?: string | null;
   /** Null where it is kept from the player, or has nothing to say. */
   readonly evaluation: Evaluation | null;

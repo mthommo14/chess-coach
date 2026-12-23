@@ -174,7 +174,7 @@ describe('a board of the player\'s own', () => {
 
   test('begins with who has the other side, and how strong it is once that is known', () => {
     expect(said(gameFrom('b', {}))).toEqual(['Ask me whenever you like.']);
-    expect(said(gameFrom('b', {}), { ...NOTHING, strength })).toEqual(['Step 4 gives away about as much as you do, going by your last 44 games. Ask me whenever you like.']);
+    expect(said(gameFrom('b', {}), { ...NOTHING, strength })).toEqual(['Stockfish plays at step 4 of 10 and makes about as many mistakes as you did in your last 44 games. Ask me whenever you like.']);
     // Without enough games to go by, the step comes from the level of the player.
     expect(said(gameFrom('b', {}), { ...NOTHING, strength: { ...strength, level: 1, confidence: null, games: 0 } })).toEqual(['You play against Stockfish, a chess program, at the easiest of its 10 steps. Ask me whenever you like.']);
     expect(said(gameFrom('b', {}), { ...NOTHING, strength: { ...strength, level: 2, confidence: null, games: 0 } })).toEqual(['Stockfish plays at step 2 of 10, which suits your level. Ask me whenever you like.']);

@@ -933,6 +933,12 @@
     display: grid;
   }
 }
+/* On a smaller phone it is in the menu of "+", and here for as long as it draws, to be put away. */
+@media (pointer: coarse) {
+  .drive .pencil[aria-pressed='true'] {
+    display: grid;
+  }
+}
 /* Beside the long button that leads back there is room for one of the two, and a pencil in use has to be put away again. */
 @media (max-width: 429px), (max-height: 480px) and (orientation: landscape) {
   .drive:has(.grow ~ .ink) .pencil:not([aria-pressed='true']),
