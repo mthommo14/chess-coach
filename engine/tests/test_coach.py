@@ -457,3 +457,14 @@ def test_mostly_is_said_of_more_than_half_and_not_of_what_the_title_says():
                   {"context": "while_ahead", "count": 17}],
     }  # fmt: skip
     assert tools._pattern_text(pattern, 24)["mostly_when"] == ["after their mistake (21 of 37)"]
+
+
+def test_mistakes_and_thrown_games_are_of_the_kind_the_player_plays(built, monkeypatch):
+    spec = {s.name: s for s in tools.specs("mcp")}
+    asked = []
+    monkeypatch.setattr(tools.review, "thrown_away", lambda limit, time_class: asked.append(time_class) or [])
+    monkeypatch.setenv("CHESS_COACH_TIME_CLASS", "blitz")
+    assert tools.call(spec["get_mistakes"], {}, "s1")[0]["time_class"] == "blitz"
+    assert tools.call(spec["get_mistakes"], {"time_class": "rapid"}, "s1")[0]["time_class"] == "rapid"
+    tools.call(spec["find_thrown_games"], {}, "s1")
+    assert asked == [None]  # `review` then takes the player's own

@@ -523,7 +523,7 @@ def review_game(args: dict) -> dict:
 
 def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False) -> dict:
     """The games that got away, and the worst of them explained on the board, because that is what comes next."""
-    found = review.thrown_away(args.get("limit", 3), args.get("time_class") or "rapid")
+    found = review.thrown_away(args.get("limit", 3), args.get("time_class"))
     if not found:
         return {"games": [], "summary": "No game was lost from a winning position"}
 
@@ -567,7 +567,7 @@ def _pattern_text(p: dict, analysed: int) -> dict:
 
 
 def get_mistakes(args: dict) -> dict:
-    found = review.mistakes(args.get("days"), args.get("time_class") or "rapid")
+    found = review.mistakes(args.get("days"), args.get("time_class"))
     if found["patterns"]:
         shown = found["patterns"][: args.get("limit", 5)]
         found["patterns"] = [_pattern_text(p, found["analysed_games"]) for p in shown]
@@ -1321,8 +1321,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "refresh_games",
-        "Fetch the player's newest Chess.com games and analyse the new rapid ones with Stockfish, or another "
-        "`time_class` when they play no rapid. Starts a background job and returns at once; follow it with job_status.",
+        "Fetch the player's newest games and analyse the new ones of the kind they play most with Stockfish, or of "
+        "another `time_class`. Starts a background job and returns at once; follow it with job_status.",
         {
             "type": "object",
             "properties": {
@@ -1335,7 +1335,7 @@ SPECS: list[Spec] = [
                 "time_class": {
                     "type": "string",
                     "enum": list(jobs.TIME_CLASSES),
-                    "description": "which games to analyse, default rapid",
+                    "description": "which games to analyse, default the kind they play most",
                 },
             },
         },
