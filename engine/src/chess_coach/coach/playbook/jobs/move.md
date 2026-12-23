@@ -7,7 +7,7 @@ Everything in the result is already said from the player's side: "you" is the pl
 
 1. `answer` is a right and complete answer to "why" and "is it good". Give it in your own voice, in as many words or fewer.
 2. Add no reason, cause or judgement of your own. What the result does not say, you do not know: nothing about tempo, activity, coordination or pressure.
-3. When they ask something else, take it from the field that has it: who is better from `how_it_ends`, what it costs from `count`, what comes next from `what_follows`, what each side has left from `at_the_end`.
+3. When they ask something else, take it from the field that has it: who is better and why from `who_is_better`, what it costs from `count`, what comes next from `what_follows`, what each side has left from `at_the_end`.
 4. When they ask how they could have seen it, name the one check that finds the reply in `what_follows`: their captures, their checks, or what the piece was guarding.
 
 Before you send:

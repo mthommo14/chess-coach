@@ -119,6 +119,11 @@ def _told(start: chess.Board, ucis: list[str], *, asked: bool) -> list[str]:
     return ucis[: next((ply for ply, b in stops if ply >= SHORTEST and made(b)), stops[-1][0])]
 
 
+def _in_a_trade(b: chess.Board) -> bool:
+    """Whether something is about to be taken or a check has to be met, so that the count may still change."""
+    return b.is_check() or exchange.offered(b) > 0
+
+
 def _end(b: chess.Board, cp: int, voice: facts.Voice) -> str:
     """How the line stops, so that nobody says it ends in a mate or a win that it never reaches. `cp` is White's."""
     if b.is_checkmate():
@@ -126,7 +131,7 @@ def _end(b: chess.Board, cp: int, voice: facts.Voice) -> str:
     if b.is_game_over():
         return "In a draw on the board."
     text = f"The line stops here, {voice.turn(b)}, and {facts.standing(win_pct(cp), voice, chess.WHITE)}"
-    if b.is_check() or exchange.offered(b) > 0:
+    if _in_a_trade(b):
         text += ", in the middle of a trade or a check, so the count may still change"
     if abs(cp) >= MATE_FROM:
         text += "; the mate comes later and is not in this line"
@@ -235,6 +240,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "count": facts.change(start, line_boards[-1], voice),
         "at_the_end": facts.count(line_boards[-1], voice),
         "how_it_ends": _end(line_boards[-1], sign * cp_after, voice),
+        "who_is_better": "",
     }
     better = None
     if solving:
@@ -250,11 +256,18 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         }
         better = (out["better"]["move"], out["better"]["why"])
     first = chess.WHITE if voice.player is None else voice.player
+    stands, lead = facts.standing(win_after, voice, mover), exchange.balance(line_boards[-1], first)
     out["answer"] = facts.answer(
-        san, fine, facts.standing(win_before, voice, mover), facts.standing(win_after, voice, mover), because,
-        what_follows[1] if len(what_follows) > 1 else None,
-        (exchange.balance(start, first), exchange.balance(line_boards[-1], first)), None if fine else better, voice,
+        san, fine, facts.standing(win_before, voice, mover), stands, because,
+        what_follows[1] if len(what_follows) > 1 else None, (exchange.balance(start, first), lead),
+        None if fine else better, voice,
     )  # fmt: skip
+    if after.is_game_over():
+        out["who_is_better"] = out["how_it_ends"]
+    else:
+        out["who_is_better"] = facts.who_is_better(
+            stands, lead, voice, mate=abs(cp_after) >= MATE_FROM, settled=not _in_a_trade(line_boards[-1])
+        )
     out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
             "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:

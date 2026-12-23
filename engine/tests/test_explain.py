@@ -49,6 +49,7 @@ def test_a_bad_move_comes_with_what_it_loses(built):
     )
     assert "you are 8 points behind" in out["at_the_end"]
     assert out["how_it_ends"].startswith("The line stops here, ")
+    assert out["who_is_better"].startswith("They are ") and "points behind" in out["who_is_better"]
     assert out["better"]["move"] != out["move"] and out["better"]["what_follows"]
 
 
@@ -113,7 +114,7 @@ def test_a_good_move_is_not_talked_down(built):
     out = explain.explain_move({"fen": known(world.FEN), "move": "Qxf7#"}, "s1", show=True)
     assert out["label"] == "Best" and "better" not in out and out["win_chance_after"] == 100
     assert out["what_follows"] == ["4.Qxf7#: your queen takes their pawn on f7, checkmate"]
-    assert out["how_it_ends"] == "In checkmate."
+    assert out["how_it_ends"] == out["who_is_better"] == "In checkmate."
     assert out["board"]["arrows"][0]["tone"] == "good"
 
 

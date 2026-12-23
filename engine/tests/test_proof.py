@@ -97,3 +97,27 @@ def test_when_nothing_of_the_answer_stands_the_tools_words_do():
 def test_the_note_says_what_is_wrong_and_that_it_is_too_long():
     said = proof.note([("Nf3", "Nf3 is not in anything a tool returned, so do not name it.")], 90, 60)
     assert "Nf3 is not in anything" in said and "90 words long" in said and "30 words or fewer" in said
+
+
+STANDS = "Before it, you were a little better; after it, they are clearly better, and you are 1 point behind."
+
+
+@pytest.mark.parametrize(
+    "said, wrong",
+    [
+        ("They're clearly better now, a point ahead.", []),
+        ("You were slightly better before it.", []),
+        ("You are clearly better.", ["You are clearly better"]),
+        ("They are winning, two points ahead.", ["They are winning", "two points ahead"]),
+    ],
+)
+def test_who_is_better_and_by_how_much_has_to_be_what_a_tool_said(said, wrong):
+    seen = proof.Seen()
+    seen.add(STANDS)
+    assert [words for words, _ in proof.wrong(said, seen)] == wrong
+
+
+def test_who_is_better_is_not_checked_when_no_tool_said_it():
+    seen = proof.Seen()
+    seen.add("Your next lesson is the Alien Gambit.")
+    assert proof.wrong("You are winning, two points ahead.", seen) == []

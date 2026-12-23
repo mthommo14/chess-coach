@@ -289,3 +289,21 @@ def answer(
     if better:
         out.append(f"{better[0]} was better: {_reason(better[1], before)}.")
     return " ".join(out)
+
+
+def who_is_better(stands: str, lead: int, voice: Voice, *, mate: bool = False, settled: bool = True) -> str:
+    """The answer to "so who is better, and why?": Stockfish's word for it, and whether the count is the reason.
+
+    `lead` is the player's, or White's. When the points say something else than Stockfish does, this says so, because
+    a coach left to explain it makes a reason up. `settled` is False when the line stops in the middle of a trade."""
+    level = stands == "it is about level"
+    ahead = stands.split()[0] in ("you", "White")
+    agree = lead == 0 if level else lead != 0 and ahead == (lead > 0)
+    if mate:
+        return f"{capital(stands)}: there is a mate coming."
+    said = _lead(lead, voice) if lead else "the points are level"
+    if agree:
+        return f"{capital(stands)}, and {said}."
+    if not settled:
+        return f"{capital(stands)}. The line stops in the middle of a trade, so the points there are not final."
+    return f"{capital(stands)}, though {said}: it is about where the pieces stand, not about what has been won."

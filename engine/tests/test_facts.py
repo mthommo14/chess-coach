@@ -109,3 +109,26 @@ def test_a_whole_answer_to_a_move_that_is_fine():
 def test_the_reviews_sentence_about_a_move_the_player_did_not_make(said, told):
     # The review speaks to whoever moved. Here White moved and the player has Black.
     assert facts._other_side(said, YOU_BLACK, chess.WHITE) == told
+
+
+@pytest.mark.parametrize(
+    "stands, lead, more, said",
+    [
+        ("they are clearly better", -1, {}, "They are clearly better, and you are 1 point behind."),
+        ("it is about level", 0, {}, "It is about level, and the points are level."),
+        ("you are winning", 0, {"mate": True}, "You are winning: there is a mate coming."),
+        ("you are a little better", 0, {}, "You are a little better, though the points are level: it is about where "
+         "the pieces stand, not about what has been won."),
+        ("they are clearly better", 2, {}, "They are clearly better, though you are 2 points ahead: it is about where "
+         "the pieces stand, not about what has been won."),
+        ("they are clearly better", 5, {"settled": False}, "They are clearly better. The line stops in the middle of a "
+         "trade, so the points there are not final."),
+    ],
+)  # fmt: skip
+def test_who_is_better_says_whether_the_count_is_the_reason(stands, lead, more, said):
+    assert facts.who_is_better(stands, lead, YOU_WHITE, **more) == said
+
+
+def test_who_is_better_without_a_known_player():
+    said = facts.who_is_better("Black is winning", -3, facts.Voice(None))
+    assert said == "Black is winning, and Black is 3 points ahead."

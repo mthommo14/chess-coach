@@ -29,6 +29,16 @@ INSIDE = re.compile(r"\b(FEN|centipawns?|ply|cluster|game_id|puzzle_id|expected 
 OFFER = re.compile(
     r"\b(want me to|let me know|shall i|would you like|do you want me|if you(?:'d| would)? (?:like|want),? i)\b", re.I
 )
+_SIDE = r"\b(?P<side>you|they|white|black)(?:(?:'re| are| is| were| was| stay| stays| remain| come out| end up)\b)"
+BETTER = re.compile(
+    _SIDE + r"(?: still| now| only| just| already| even)*"
+    r" (?P<much>a little better|slightly better|a bit better|clearly better|much better|winning)\b", re.I
+)  # fmt: skip
+_COUNTS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+LEAD = re.compile(
+    r"\b(?P<n>\d+|" + "|".join(_COUNTS) + r") points? (?P<way>ahead|behind|up|down)\b(?! by| to)", re.I
+)  # fmt: skip
+_LEVELS = {"a little better": 1, "slightly better": 1, "a bit better": 1, "clearly better": 2, "much better": 2}
 # The end of a sentence. "3. Qxe5" and "3...Nxe5" are move numbers, not ends.
 END = re.compile(r"(?<!\d\.)(?<=[.!?])[\"')*]*\s+|(?<=\d\.)\s+(?![KQRBNO]|[a-h][x1-8])|\n+")
 MOST_WORDS = 60
@@ -94,6 +104,30 @@ def _owner(word: str, side: chess.Color | None) -> chess.Color | None:
     return side if word == "your" else not side
 
 
+def _claims(text: str) -> set[tuple[str, int]]:
+    """Who is called better, and how much: ("you", 2) for "you are clearly better"."""
+    return {(m["side"].lower(), _LEVELS.get(m["much"].lower(), 3)) for m in BETTER.finditer(text)}
+
+
+def _leads(text: str) -> set[int]:
+    """Every lead in points that is named, without whose it is."""
+    return {int(_COUNTS.get(m["n"].lower(), 0) or m["n"]) for m in LEAD.finditer(text)}
+
+
+def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
+    """Who is better and by how many points, where a tool has said either: the model likes to round both up."""
+    out: list[tuple[str, str]] = []
+    if better := _claims(seen.text):
+        for m in BETTER.finditer(text):
+            if not _claims(m[0]) <= better:
+                out.append((m[0], f'"{m[0]}" is not what a tool said about who is better. Use its words for that.'))
+    if leads := _leads(seen.text):
+        for m in LEAD.finditer(text):
+            if not _leads(m[0]) <= leads:
+                out.append((m[0], f'"{m[0]}" is not the count in any tool result.'))
+    return out
+
+
 def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     """What in `text` cannot be right: the words, and what is wrong with them in a line for the model."""
     out: list[tuple[str, str]] = []
@@ -119,6 +153,7 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
         for m in TAKES.finditer(text):
             if m[1].lower() == m[3].lower():
                 out.append((m[0], f'"{m[0]}" is wrong: a side does not take its own pieces.'))
+    out += _wrong_claims(text, seen)
     for m in INSIDE.finditer(text):
         out.append((m[0], f'Do not use the word "{m[0]}": the player does not know it.'))
     return out
