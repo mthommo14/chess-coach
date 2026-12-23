@@ -1,7 +1,7 @@
 import { legalDestinations } from '@/features/board/pieces';
 
 import { START_FEN } from '../store/model';
-import { aheadDestinations, aheadNow, addStroke, aimedAt, drawnOn, isNext, ownSquares, toneOf, type Stroke } from './hand';
+import { aheadDestinations, aheadNow, addStroke, aimedAt, drawnOn, isNext, lonePiece, ownSquares, toneOf, type Stroke } from './hand';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -18,6 +18,12 @@ test('all of your own pieces can be lifted, also those that are stuck', () => {
   expect(ownSquares(START_FEN, 'white').size).toBe(16);
   expect(ownSquares(START_FEN, 'white').has('a1')).toBe(true);
   expect(ownSquares(START_FEN, 'white').has('a8')).toBe(false);
+});
+
+test('the keyboard begins on the only piece beside the king, and has no such square with more or none', () => {
+  expect(lonePiece('k7/8/8/8/8/8/4P3/7K w - - 0 1', 'white')).toBe('e2');
+  expect(lonePiece('k7/8/8/8/8/8/4P3/7K w - - 0 1', 'black')).toBeNull();
+  expect(lonePiece(START_FEN, 'white')).toBeNull();
 });
 
 test('every move that is legal later could be lined up', () => {

@@ -13,7 +13,7 @@ import type { Grade } from '../reviewModel';
 import { colorName, turnOf } from '../store/model';
 import { Arrows, Coordinates, SquareGrid, Strokes } from './BoardParts';
 import { GradeMark } from './GradeMark';
-import { addStroke, aheadDestinations, aheadNow, aimedAt, isNext, ownSquares, toneOf, type Ahead, type Destinations, type Drawing, type Stroke } from './hand';
+import { addStroke, aheadDestinations, aheadNow, aimedAt, isNext, lonePiece, ownSquares, toneOf, type Ahead, type Destinations, type Drawing, type Stroke } from './hand';
 import { PieceImage, pieceName } from './pieces';
 import { whyNot } from './play/refused';
 import { Promotion } from './Promotion';
@@ -407,7 +407,7 @@ export function DeskBoard(props: DeskBoardProps) {
 
   // A piece put down by hand is already where it goes, and what it took is gone with it.
   const byHand = dropped !== null && dropped.fen === shown.from && shown.pieces.some((piece) => piece.square === dropped.to && shown.moved.has(piece.id));
-  const stop = focus ?? inHand ?? cellToSquare(0, 7, orientation)!;
+  const stop = focus ?? inHand ?? (fen && mover ? lonePiece(fen, mover) : null) ?? cellToSquare(0, 7, orientation)!;
   const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
   const tile = (square: string, name: string, key = name) => <i key={`${key}${square}`} className={`sq ${name} ${shade(square)}`} style={{ transform: place(square) }} />;
 

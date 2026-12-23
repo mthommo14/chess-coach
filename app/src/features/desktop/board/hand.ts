@@ -18,6 +18,12 @@ export const isNext = (before: string, fen: string): boolean => plyOf(fen) === p
 export const ownSquares = (fen: string, side: Color): ReadonlySet<string> =>
   new Set(placementFromFen(fen).flatMap(({ code, square }) => (code[0] === side[0] ? [square] : [])));
 
+/** Where `side`'s one piece beside the king stands, as in a lesson about it: the keyboard begins there and not in an empty corner. */
+export function lonePiece(fen: string, side: Color): string | null {
+  const [one, ...more] = placementFromFen(fen).filter(({ code }) => code[0] === side[0] && code[1] !== 'K');
+  return one && more.length === 0 ? one.square : null;
+}
+
 /**
  * Where `side`'s pieces might go after the other side's move. Nobody knows yet what will stand where, so only the way a
  * piece moves counts. Whether the move is legal is asked once the position is there.
