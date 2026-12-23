@@ -537,6 +537,16 @@ def smallest_slip(parsed: BoardState) -> dict | None:
     return verdict.smallest_slip(_played_out(parsed), parsed.orientation)
 
 
+def nothing_given(parsed: BoardState) -> str:
+    """For a game in which the player gave no win chance away: that, and whether their mate could have come sooner."""
+    from chess_coach import verdict
+
+    if n := verdict.mate_sooner(_played_out(parsed), parsed.orientation):
+        sooner = "one move" if n == 1 else f"{n} moves"
+        return f"None of your moves cost anything that mattered: mate was possible {sooner} sooner."
+    return "None of your moves gave any of your win chance away."
+
+
 def _played_out(parsed: BoardState) -> chess.Board:
     b = parsed.start.copy(stack=False)
     for move, _ in parsed.moves:
@@ -599,16 +609,6 @@ def _who_is_better(screen: chess.Board, voice: facts.Voice) -> str | None:
 
 
 def _in_danger(parsed: BoardState, voice: facts.Voice) -> str | None:
-def nothing_given(parsed: BoardState) -> str:
-    """For a game in which the player gave no win chance away: that, and whether their mate could have come sooner."""
-    from chess_coach import verdict
-
-    if n := verdict.mate_sooner(_played_out(parsed), parsed.orientation):
-        sooner = "one move" if n == 1 else f"{n} moves"
-        return f"None of your moves cost anything that mattered: mate was possible {sooner} sooner."
-    return "None of your moves gave any of your win chance away."
-
-
     """What somebody new to chess or a beginner stands to lose next, on a board of their own where it is their move. A
     puzzle or a move to find is theirs to see."""
     mine = parsed.mode == "free" and parsed.screen.turn == voice.player
