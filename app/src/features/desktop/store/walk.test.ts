@@ -1,10 +1,11 @@
 /** A lesson on the board, from its first step to its last, and what a hand on the board does to it. */
 import type { BoardEvent, Walk, WalkHow, WalkReply } from '@/api/types';
 
+import { boardForCoach } from './forCoach';
 import { goingOf, goOnOne } from './going';
 import { startTrial } from './layers';
 import { go, hold, lineFrom, shownFen } from './line';
-import { START_FEN, type Board } from './model';
+import { freeBoard, START_FEN, type Board } from './model';
 import { move } from './moves';
 import { makeThread } from './threads';
 import { choicesNow, phaseOf, walkBoard, walkGoing, walkHelped, walkOf, walkOfEvent, walkQuestion, walkStep, walkTried } from './walk';
@@ -181,6 +182,13 @@ test('the lesson of a thread is the one on show, or the last that is not over', 
   const thread = makeThread('t', 'teal', [first, second, over]);
   expect(walkOf(thread)?.id).toBe('b');
   expect(walkOf({ ...thread, active: 'd' })?.id).toBe('c');
+});
+
+test('the coach is told of a lesson that is over while it is on show, because what is pressed at its end answers it', () => {
+  const over = begun(lesson(MOVES.board, { status: 'done' }), { plays: false });
+  expect(boardForCoach(over, makeThread('t', 'teal', [over])).walk).toEqual({ id: 'w' });
+  const free = freeBoard('f');
+  expect(boardForCoach(free, { ...makeThread('t', 'teal', [over, free]), active: 'f' }).walk).toBeNull();
 });
 
 test('nothing can be pressed while the step is still being played', () => {

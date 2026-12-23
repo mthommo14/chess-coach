@@ -34,7 +34,8 @@ export type Around = Pick<Thread, 'boards' | 'active' | 'watch'>;
 
 export function boardForCoach(board: Board, around: Around | null = null, answer: BoardAnswer | null = null): BoardState {
   const { subject, show, trial, line } = board;
-  const lesson = around ? walkOf(around) : null;
+  // One that is over and still on show counts too: what is pressed at its end is an answer to it.
+  const lesson = subject.kind === 'walk' ? board : around ? walkOf(around) : null;
   const fen = shownFen(board);
   const base = {
     event_id: null,
