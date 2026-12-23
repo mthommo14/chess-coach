@@ -17,7 +17,7 @@ import { useArrival } from './arrive';
 import { Back } from './Back';
 import { Finder } from './encyclopedia/Finder';
 import { OneNote } from './encyclopedia/OneNote';
-import { levelWord, rankOf } from './encyclopedia/shelf';
+import { levelWord, rankOf, suits } from './encyclopedia/shelf';
 import { Topics } from './encyclopedia/Topics';
 import { NOTHING, useFinding, type Finding } from './encyclopedia/useFinding';
 import { Page, Rows } from './Page';
@@ -49,7 +49,10 @@ function Start({ asked }: { readonly asked: string | null }) {
   const finding = useFinding(asked === null || asked === last.words ? last : { words: asked, answer: null });
   const { words, answer } = finding;
   useEffect(() => keep({ words, answer }), [words, answer]);
-  const first = firstOnBoard(answer?.data.notes ?? data?.topics.flatMap((topic) => topic.notes) ?? []);
+  const player = usePlayer();
+  const rank = rankOf(player.data?.level.name ?? null);
+  const suited = player.data || player.error ? data?.topics.flatMap((topic) => topic.notes).filter((note) => suits(note.level, rank) === 0) : [];
+  const first = firstOnBoard(answer?.data.notes ?? suited ?? []);
   const { shown, point } = useSight('encyclopedia', first ? noteSight(first.id) : null);
   const topicOf = (note: NoteSummary) => data?.topics.find((topic) => topic.id === note.topic)?.title;
   return (

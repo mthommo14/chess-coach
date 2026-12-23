@@ -2,15 +2,16 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { api } from '@/api/client';
-import type { Lesson, LessonLine, LessonSummary, Note, Picture, WalkSummary } from '@/api/types';
+import type { Lesson, LessonLine, LessonSummary, Picture, WalkSummary } from '@/api/types';
 
 import { useAppearance, wornColor } from '../appearance';
 import { lookAt } from '../drive/actions';
+import { openingLine } from '../lessonModel';
 import { peek, provide } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { positionBoard } from '../store/play';
 import { chooseBranch, lessonBoard, lessonLoaded, noteBoards } from '../store/subjects';
-import { walkBoard } from '../store/walk';
+import { walkBoard, walkStep } from '../store/walk';
 import { newId, useWorkspace, workspace } from '../store/workspace';
 import type { ThreadColor } from '../threads';
 
@@ -50,19 +51,33 @@ export function useSight(view: LibraryView, first: Sight | null) {
   return { shown, point };
 }
 
-/** A note, read once. */
-export async function readNote(id: string): Promise<Note> {
-  const key = `note:${id}`;
-  const known = peek<Note>(key);
+/** Reads one thing once. It is under the same name as when a board loads it itself. */
+async function readOne<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const known = peek<T>(key);
   if (known) return known;
-  const note = await api.note(id);
-  provide(key, note);
-  return note;
+  const one = await load();
+  provide(key, one);
+  return one;
 }
 
-export const noteSight = (id: string, row = id): Sight => ({ id: row, boards: async () => noteBoards(newId, await readNote(id)) });
-export const walkSight = ({ id, title }: Pick<WalkSummary, 'id' | 'title'>): Sight => ({ id, boards: () => [walkBoard(newId(), { id, title })] });
-export const lessonSight = (lesson: LessonSummary): Sight => ({ id: lesson.id, boards: () => [lessonBoard(newId(), lesson)] });
+export const noteSight = (id: string, row = id): Sight => ({ id: row, boards: async () => noteBoards(newId, await readOne(`note:${id}`, () => api.note(id))) });
+
+/** A lesson on the board, where it was left. */
+export const walkSight = ({ id }: Pick<WalkSummary, 'id'>): Sight => ({
+  id,
+  boards: async () => {
+    const walk = await readOne(`walk:${id}`, () => api.walk(id));
+    return [walkStep(walkBoard(newId(), walk), walk, { plays: false })];
+  },
+});
+
+export const lessonSight = ({ id }: Pick<LessonSummary, 'id'>): Sight => ({
+  id,
+  boards: async () => {
+    const lesson = await readOne(`lesson:${id}`, () => api.lesson(id));
+    return [lessonLoaded(lessonBoard(newId(), lesson), lesson, openingLine(lesson))];
+  },
+});
 /** A line of a lesson, from where it leaves the others. */
 export const lineSight = (lesson: Lesson, line: LessonLine): Sight => ({ id: line.id, boards: () => [chooseBranch(lessonLoaded(lessonBoard(newId(), lesson), lesson, line), lesson, line)] });
 export const pictureSight = (id: string, name: string, { fen, orientation }: Picture): Sight => ({ id, boards: () => [positionBoard(newId(), fen, { orientation, side: orientation, name })] });
