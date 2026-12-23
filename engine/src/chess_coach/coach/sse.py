@@ -37,7 +37,7 @@ def _tool_payload(content: Any) -> dict:
 NAMES = {"set": "puzzle_set"}  # the events that are not called what the field of the tool's result is
 WRAPPED = ("set", "lesson", "level")  # these come as {"set": ...}, the others as they are
 TO_ITSELF = 80  # characters: one sentence so short, and then a tool, is the coach talking to itself ("Now to move 12.")
-MORE = re.compile(r"[.!?:][\"')*]*\s+\S|\n")  # a second sentence has begun
+MORE = re.compile(r"[.!?][\"')*]*\s+\S|\n")  # a second sentence has begun; after a colon it is still the first
 
 
 class Translator:

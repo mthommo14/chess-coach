@@ -14,7 +14,7 @@ from claude_agent_sdk import (
 )
 
 from chess_coach import classify, state, stockfish, validate
-from chess_coach.coach import board, chat, engine, messages, tools
+from chess_coach.coach import board, chat, direct, doing, engine, messages, offers, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
@@ -81,8 +81,17 @@ def test_what_the_coach_says_to_itself_before_a_tool_is_not_for_the_player():
     )
     assert said(*text_block_events("Nf3 is best."), *looked) == "Nf3 is best."  # nothing else came
     assert said(*text_block_events("Which side do you play?"), *asked) == "Which side do you play?"
+    noted = text_block_events("A term: search ", "knowledge first.")  # beside a lesson, asked what a fork is
+    assert said(*noted, *looked, *text_block_events("A fork hits two.")) == "A fork hits two."
     whole = "You were better there. The knight had to move."
     assert said(*text_block_events(whole), *looked, *text_block_events("So move it.")) == f"{whole}\n\nSo move it."
+
+
+def test_a_button_says_in_the_talk_what_stands_on_it():
+    """ "Start day 1" was written down as "Start this step.", which the coach had copied from another button."""
+    options = [{"label": "Start day 1", "message": "Start this step."}, {"label": "Black", "message": "I play Black."}]
+    made = doing.offer_choices({"options": options})["app"]["choices"]["options"]
+    assert [o["message"] for o in made] == ["Start day 1", "I play Black."]
 
 
 def test_a_move_the_coach_copied_wrongly_is_put_right_on_its_way_to_the_player(chat_client):
@@ -513,17 +522,33 @@ def test_mistakes_that_one_habit_stops_are_added_up_before_the_worst_is_named(bu
     monkeypatch.setattr(tools.review, "mistakes", lambda *_: found)
     out = tools.get_mistakes({"limit": 1})
     assert out["answer"].startswith(
-        "Pieces, mates and tactics given away or missed: 20 mistakes; 40% of all the points"
+        "Pieces, mates and tactics given away or missed: 20 mistakes; 40% of what all your mistakes"
     )
     assert "slipped in the middlegame: 10 times, in 5 of your 24 analysed games; 31%" in out["answer"]
     assert out["checks_and_captures"]["kinds"] == ["Gave away material", "Missed a winning capture"]
     assert len(out["patterns"]) == 1
+    # The one button under the answer starts the work on what it names first.
+    assert offers.after("what am I doing wrong?", None, [("get_mistakes", out)]) == {
+        "prompt": None,
+        "options": [
+            {"label": "Practise this", "message": "Practise this.",
+             "do": {"tool": "mistake_puzzles", "args": {"pattern": "lost_material"}}},
+        ],
+    }  # fmt: skip
+    asked = []
+    built_set = SET | {"rationale": "All 8 are from your own games.", "from_your_games": 8, "asked_for": 8, "count": 8}
+    monkeypatch.setattr(tools.training, "build", lambda **wish: asked.append(wish) or dict(built_set))
+    do = direct.Do("mistake_puzzles", {"pattern": "lost_material"})
+    made, ok = direct.run(do, None, "s1")
+    assert ok and made["says"] == "Here are 8 puzzles on it. All 8 are from your own games."
+    assert (asked[0]["pattern"], asked[0]["count"], made["set"]["count"]) == ("lost_material", 8, 8)
 
 
 def test_one_large_kind_of_mistake_is_still_named_first(built, monkeypatch):
     monkeypatch.setattr(tools.review, "mistakes", lambda *_: _patterns(endgame_slip=0.6, lost_material=0.2))
     out = tools.get_mistakes({})
     assert out["answer"].startswith("Slipped in the endgame: 10 times") and "checks_and_captures" not in out
+    assert out["work_on"] == "endgame_slip"
 
 
 def test_a_review_says_why_the_move_that_turned_it_was_bad(monkeypatch):

@@ -35,6 +35,8 @@ def after(message: str, parsed: practice.BoardState | None, told: list[tuple[str
             options.append(_lesson(note))
         elif name in ("explain_move", "find_thrown_games", "review_game"):
             options.append(_again(found.get("why_it_was_so_bad") or found))
+        elif name == "get_mistakes" and found.get("work_on"):
+            options.append(_button("Practise this", "mistake_puzzles", pattern=found["work_on"]))
     options = [o for i, o in enumerate(options) if o and o not in options[:i]][:MOST]
     return {"prompt": None, "options": options} if options else None
 

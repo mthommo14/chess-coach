@@ -104,6 +104,7 @@ LABELS = {
     "watch_solving": "Getting ready to watch",
     "set_level": "Noting how you play",
     "opening_puzzles": "Finding puzzles on it",
+    "mistake_puzzles": "Finding puzzles on it",
     "more_like_it": "Finding more like it",
     "puzzle_clue": "Looking for a clue",
     "puzzle_answer": "Playing the answer",
@@ -118,7 +119,7 @@ SHOWN = {
     **dict.fromkeys(("show_position", "show_line", "set_find_move", "explain_move", "find_thrown_games"), ("board",)),
     "find_surprises": ("board",),
     **dict.fromkeys(("create_puzzle_set", "build_training_set", "open_puzzle_set"), ("set",)),
-    **dict.fromkeys(("opening_puzzles", "more_like_it"), ("set",)),
+    **dict.fromkeys(("opening_puzzles", "mistake_puzzles", "more_like_it"), ("set",)),
     **dict.fromkeys(("teach", "lesson_step"), ("board", "choices")),
     "create_opening_lesson": ("lesson",),
     **dict.fromkeys(("write_pgn", "training_plan"), ("under",)),
@@ -689,7 +690,7 @@ def _pattern_text(p: dict, analysed: int) -> dict:
     return {
         "pattern": p["pattern"], "title": p["title"], "meaning": p["meaning"], "habit": classify.HABITS[p["pattern"]],
         "in_numbers": f"{p['count']} times, in {p['games']} of your {analysed} analysed games; "
-                      f"{100 * p['share_of_loss']:.0f}% of all the points you lost",
+                      f"{100 * p['share_of_loss']:.0f}% of what all your mistakes cost you",
         "mostly_when": often, "examples": p["examples"], "train_themes": p["train_themes"],
     }  # fmt: skip
 
@@ -703,7 +704,8 @@ def _seen_by_looking(patterns: list[dict]) -> dict | None:
     share = sum(p["share_of_loss"] for p in loud)
     return {
         "kinds": [p["title"] for p in loud], "costs_most": share > patterns[0]["share_of_loss"],
-        "in_numbers": f"{sum(p['count'] for p in loud)} mistakes; {100 * share:.0f}% of all the points you lost",
+        "in_numbers": f"{sum(p['count'] for p in loud)} mistakes; "
+                      f"{100 * share:.0f}% of what all your mistakes cost you",
         "habit": "Before you move, look at every check and every capture, yours and theirs.",
     }  # fmt: skip
 
@@ -712,7 +714,7 @@ def get_mistakes(args: dict) -> dict:
     found = review.mistakes(args.get("days"), args.get("time_class"))
     if found["patterns"]:
         together = _seen_by_looking(found["patterns"])
-        shown = found["patterns"][: args.get("limit", 5)]
+        every, shown = found["patterns"], found["patterns"][: args.get("limit", 5)]
         found["patterns"] = [_pattern_text(p, found["analysed_games"]) for p in shown]
         worst = found["patterns"][0]
         often = f" Mostly {worst['mostly_when'][0]}." if worst["mostly_when"] else ""
@@ -722,7 +724,9 @@ def get_mistakes(args: dict) -> dict:
             said = (f"Pieces, mates and tactics given away or missed: {together['in_numbers']}.{few} "
                     f"{together['habit']} The largest single kind is another one, {worst['title'].lower()}: "
                     f"{worst['in_numbers']}.")  # fmt: skip
-        found = {"answer": said} | ({"checks_and_captures": together} if together else {}) | found
+            worst = next(p for p in every if p["pattern"] not in classify.QUIET)
+        found = {"answer": said, "work_on": worst["pattern"]} | (
+            {"checks_and_captures": together} if together else {}) | found  # fmt: skip
         summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
     else:
         summary = "No mistakes on record yet"

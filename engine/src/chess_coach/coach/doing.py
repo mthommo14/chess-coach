@@ -171,8 +171,18 @@ def opening_puzzles(args: dict, session_id: str | None) -> dict:
 PLACES = ("you", "games", "puzzles", "lessons", "ai", "encyclopedia", "progress", "new_game", "set_up")
 
 
+# The words of the buttons of `whats_next`. Under another label they are only copied, and would stand in the talk as
+# what the player said: "Start day 1" was written down as "Start this step."
+COPIED = ("Start this step", "Skip this one")
+
+
+def _says(option: dict) -> str:
+    said = option.get("message") or option["label"]
+    return option["label"] if said.rstrip(".") in COPIED else said
+
+
 def offer_choices(args: dict) -> dict:
-    options = [{"label": o["label"], "message": o.get("message") or o["label"], "do": None}
+    options = [{"label": o["label"], "message": _says(o), "do": None}
                | ({"open": o["open"]} if o.get("open") else {}) for o in args["options"]]  # fmt: skip
     return {"next": "The buttons are there. Write your answer now if you have not. If you have, end here in silence.",
             "app": {"choices": {"prompt": args.get("prompt"), "options": options}}, "summary": "Asked you"}  # fmt: skip

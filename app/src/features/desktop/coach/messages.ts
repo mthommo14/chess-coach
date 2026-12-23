@@ -55,7 +55,7 @@ export interface Answer {
  * `messages.test.ts` holds them against the server's list.
  */
 export const DOES: ReadonlySet<string> = new Set([
-  'show_position', 'show_line', 'set_find_move', 'create_puzzle_set', 'build_training_set', 'open_puzzle_set', 'opening_puzzles', 'more_like_it',
+  'show_position', 'show_line', 'set_find_move', 'create_puzzle_set', 'build_training_set', 'open_puzzle_set', 'opening_puzzles', 'mistake_puzzles', 'more_like_it',
   'draft_opening_lesson', 'create_opening_lesson', 'start_practice_game', 'play_practice_move', 'teach', 'lesson_step', 'offer_choices',
   'watch_solving', 'set_level', 'get_memory', 'remember', 'update_memory', 'training_plan', 'write_pgn', 'puzzle_clue', 'puzzle_answer', 'keep_looking',
 ]);

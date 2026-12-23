@@ -220,6 +220,12 @@ def _clue(args: dict, parsed: practice.BoardState, _: str) -> dict:
     return {"says": clue, "summary": "Gave a clue"}
 
 
+def _mistake_puzzles(args: dict, session_id: str) -> dict:
+    """The work on a mistake they repeat, for the button under what they get wrong."""
+    made = tools.build_training_set({"count": 8, "pattern": args["pattern"]}, session_id)
+    return made | {"says": f"Here are {made['set']['count']} puzzles on it. {made['set']['rationale']}"}
+
+
 # What only the app does. Everything else is one of the coach's own tools.
 _OWN = {
     "puzzle_clue": _clue,
@@ -227,6 +233,7 @@ _OWN = {
     "more_like_it": lambda args, parsed, session: watch.more_like_it(parsed, session),
     "keep_looking": lambda args, parsed, session: {"says": "Take your time.", "summary": "Waiting"},
     "opening_puzzles": lambda args, parsed, session: doing.opening_puzzles(args, session),
+    "mistake_puzzles": lambda args, parsed, session: _mistake_puzzles(args, session),
 }
 
 
