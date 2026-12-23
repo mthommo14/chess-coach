@@ -37,7 +37,7 @@ def test_the_plan_is_found_again_in_a_new_conversation(built, on):
     asked = "What is the plan for tomorrow?"
     assert direct.find(asked, None, "s1") is None  # there is none yet, so the coach says so
     kept = call("training_plan", title="Before your tournament", days=DAYS, starts="tomorrow")
-    assert "Before your tournament:\n\n- Friday 25 December: 30 minutes of hard tactics." in kept["under"]["text"]
+    assert "Before your tournament:\n\n- **Friday 25 December** 30 minutes of hard tactics." in kept["under"]["text"]
     do = direct.find(asked, None, "s2")
     assert do == direct.Do("training_plan", {"tell": "tomorrow"})
     assert direct.run(do, None, "s2")[0]["says"] == "Tomorrow, Friday 25 December: 30 minutes of hard tactics."

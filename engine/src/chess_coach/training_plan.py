@@ -87,6 +87,6 @@ def says(plan: dict, ahead: int = 0) -> str:
 
 def whole(plan: dict) -> str:
     """All of it, one line for each day."""
-    lines = [f"- {_said(date.fromisoformat(d['on']))}: {_sentence(d['what'])}" for d in plan["days"]]
+    lines = [f"- **{_said(date.fromisoformat(d['on']))}** {_sentence(d['what'])}" for d in plan["days"]]
     again = "\n\nThen it starts over." if plan["repeats"] else ""
     return f"{plan['title'].rstrip('.')}:\n\n" + "\n".join(lines) + again
