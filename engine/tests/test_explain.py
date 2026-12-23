@@ -220,3 +220,20 @@ def test_a_strong_player_reads_the_score_before_the_word_for_it(built):
     spec = next(s for s in tools.specs("app") if s.name == "analyse_position")
     lines = tools.call(spec, {"fen": HANGS}, "s1", board=True)[0]["lines"]
     assert all(re.search(r"\(White's view\): (it is about level|\w+ is [a-z ]+)$", line["eval"]) for line in lines)
+
+
+def test_the_board_plays_the_move_that_was_missed_when_that_is_what_was_wrong(built):
+    # 6.Nb3 loses nothing by itself: 6.a4 would have won the knight on b5.
+    seat(chess.WHITE)
+    moves = ["d4", "Nc6", "Bd2", "Nxd4", "Nh3", "e6", "Be3", "Nb5", "Nd2", "Bd6"]
+    out = explain.explain_move({"moves": moves, "move": "Nb3"}, "s1", show=True)
+    event = out["board"]
+    assert out["why"].startswith("Misses a way to win a knight") and out["better"]["move"] == "6.a4"
+    assert event["moves"][0]["san"] == "a4" and len(event["moves"]) == len(out["better"]["what_follows"])
+    assert event["arrows"] == [{"from": "a2", "to": "a4", "tone": "good"}]
+    assert event["caption"].startswith("6.Nb3 misses a way to win a knight")
+    assert event["caption"].endswith("This is 6.a4.")
+    assert "6.a4" in out["on_the_board"]
+    # Whoever asks what comes after their move sees that.
+    asked = explain.explain_move({"moves": moves, "move": "Nb3", "ahead": 4}, "s1", show=True)["board"]
+    assert asked["moves"][0]["san"] == "Nb3"

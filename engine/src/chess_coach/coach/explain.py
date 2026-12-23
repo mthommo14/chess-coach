@@ -351,10 +351,17 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
             "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:
-        event = _show(start, default, args, session_id, san, label, played, line_boards, result.ply, voice, out["why"])
-        out["board"] = event
-        out["on_the_board"] = "They watch this line on their board, with these words beside each move. Do not say so."
-        out["summary"] = f"Played out {san} on the board"
+        shown, tone = san, "bad" if label in commentary.BAD else "good"
+        caption, point = _caption(san, label, out["why"]), result.ply
+        if not solving and move != best and not asked and (because or "").startswith("Misses"):
+            # What was wrong is not in the line of the move they made, but in the one it missed.
+            shown, tone, played, line_boards = about.better, "good", line, _boards(start, line)
+            caption = f"{san} {because[0].lower()}{re.match(r'.*?[.](?= |$)', because[1:])[0]} This is {shown}."
+            point = exchange.swing(start, line, mover).ply
+        out["board"] = _show(start, default, args, session_id, caption, tone, played, line_boards, point, voice)
+        which = "this line" if shown == san else f"{shown} and what follows"
+        out["on_the_board"] = f"They watch {which} on their board, with these words beside each move. Do not say so."
+        out["summary"] = f"Played out {shown} on the board"
     return out
 
 
@@ -466,22 +473,23 @@ def _verdict(san: str, label: str, before: float, after: float, scores: tuple[st
     return f"{text}: {stands}."
 
 
-def _show(start, default, args, session_id, san, label, played, boards, point, voice, why) -> dict:
-    """The line on the player's board: their move marked, and a few words beside every move.
-
-    `point` is how many moves it takes to show what the move wins or loses; the board stops there first."""
+def _caption(san: str, label: str, why: str | None) -> str:
     verdict = {"Best": "the best move", "Excellent": "a good move", "Good": "a good move"}.get(
         label, f"{'an' if label == 'Inaccuracy' else 'a'} {label.lower()}"
     )
-    tone = "bad" if label in commentary.BAD else "good"
+    caption = f"{san} is {verdict}. {why or 'This is what comes next.'}"
+    return caption if len(caption) <= practice.MAX_CAPTION else f"{san} is {verdict}. This is what comes next."
+
+
+def _show(start, default, args, session_id, caption, tone, played, boards, point, voice) -> dict:
+    """The line on the player's board: its first move marked, and a few words beside every move.
+
+    `point` is how many moves it takes to show what the move wins or loses; the board stops there first."""
     moves = []
     for b, uci in zip(boards, played, strict=False):
         move = chess.Move.from_uci(uci)
         note = facts.capital(facts.move(b, move, voice)) + "."
         moves.append({"uci": uci, "san": b.san(move), "note": note})
-    caption = f"{san} is {verdict}. {why or 'This is what comes next.'}"
-    if len(caption) > practice.MAX_CAPTION:
-        caption = f"{san} is {verdict}. This is what comes next."
     first = moves[0]["uci"]
     event = practice._event(
         "line", start, practice._orientation(args, _facing(voice, default)), caption,
