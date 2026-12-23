@@ -692,7 +692,7 @@
 }
 .line .num {
   flex: none;
-  margin: 0 1px 0 8px;
+  margin: 0 3px 0 7px;
   color: var(--ink-3);
   font: var(--t-small);
 }

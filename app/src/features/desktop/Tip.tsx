@@ -39,7 +39,11 @@ export function Tip() {
       if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) hide();
     };
     const onFocus = (event: FocusEvent) => {
-      if ((event.target as Element).matches(':focus-visible')) show(event, 0);
+      const target = event.target as Element;
+      // Back from a menu or a window that closed: the button was just used, and its tip would lie over what is read next.
+      const closed = (event.relatedTarget as Element | null)?.closest('[popover], dialog');
+      if (closed && !closed.contains(target)) return;
+      if (target.matches(':focus-visible')) show(event, 0);
     };
     document.addEventListener('pointerover', onOver);
     document.addEventListener('pointerout', onOut);
