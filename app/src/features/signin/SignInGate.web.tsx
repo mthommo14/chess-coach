@@ -1,16 +1,13 @@
-import '@/features/desktop/desktop.css';
-import '@/features/desktop/styles/parts.css';
 import '@/features/desktop/styles/sign-in.css';
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import { choosePlayer, chosenPlayer } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import { KEY as APPEARANCE_KEY, useAppearance } from '@/features/desktop/appearance';
-import { Lockup } from '@/features/desktop/Brand';
-import { cssVariables } from '@/features/desktop/palette';
-import { useScheme } from '@/features/desktop/scheme';
+import { Name } from '@/features/desktop/Brand';
+import { usePage } from '@/features/desktop/page';
 import { Blank, Btn, Notice } from '@/features/desktop/ui';
 import { playersOf } from '@/features/players/usePlayers';
 import { setTimeZone, timeZone } from '@/lib/time';
@@ -61,7 +58,7 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   if (access === 'out') return <Page>{invite === null ? <SignIn /> : <Join secret={invite} />}</Page>;
   return (
     <Page>
-      {failed ? <Blank alert title="ChessBrain is not answering" detail={failed} action={<Btn look="primary" icon="rotate-ccw" onClick={() => void check()}>Try again</Btn>} /> : null}
+      {failed ? <Blank alert title="ChessBrain is not answering" detail={failed} action={<Btn look="ink" icon="rotate-ccw" onClick={() => void check()}>Try again</Btn>} /> : null}
     </Page>
   );
 }
@@ -84,19 +81,12 @@ export async function signOut(): Promise<void> {
 
 function Page({ children }: { readonly children: ReactNode }) {
   const { board } = useAppearance();
-  const scheme = useScheme();
-  const variables = useMemo(() => cssVariables(scheme, board), [scheme, board]);
-  useLayoutEffect(() => {
+  usePage(board === 'threads' ? 'blue' : board);
+  useEffect(() => {
     document.title = 'Sign in | ChessBrain';
-    document.body.style.backgroundColor = variables['--ground']!;
-    document.documentElement.style.colorScheme = scheme;
-    return () => {
-      document.body.style.backgroundColor = '';
-      document.documentElement.style.colorScheme = '';
-    };
-  }, [variables, scheme]);
+  }, []);
   return (
-    <div className="cc" data-theme={scheme} style={variables}>
+    <div className="cc">
       <main className="sign-in">{children}</main>
     </div>
   );
@@ -142,7 +132,7 @@ function Join({ secret }: { readonly secret: string }) {
   };
   return (
     <form className="sign-in-card" onSubmit={(event) => void submit(event)}>
-      <Lockup />
+      <Name />
       <div>
         <h1>You are invited</h1>
         <p>ChessBrain goes through your Chess.com games with you. Your email address only shows who uses this link. Nothing is sent to it.</p>
@@ -152,7 +142,7 @@ function Join({ secret }: { readonly secret: string }) {
         <label className="field-label" htmlFor="join-email">Email</label>
         <input id="join-email" type="email" name="email" autoComplete="email" autoFocus required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
       </div>
-      <Btn type="submit" look="primary" busy={busy}>Open ChessBrain</Btn>
+      <Btn type="submit" look="ink" busy={busy}>Open ChessBrain</Btn>
       <p className="help">Keep this link: with the same email it also opens ChessBrain in your other browsers, until it is ended or 30 days old.</p>
     </form>
   );
@@ -206,7 +196,7 @@ function SignIn() {
 
   return (
     <form className="sign-in-card" onSubmit={submit}>
-      <Lockup />
+      <Name />
       <div>
         <h1>{step === 'email' ? 'Sign in' : 'Enter the code from the email'}</h1>
         <p>
@@ -246,7 +236,7 @@ function SignIn() {
           />
         </div>
       )}
-      <Btn type="submit" look="primary" busy={busy}>
+      <Btn type="submit" look="ink" busy={busy}>
         {step === 'email' ? 'Email me the code' : 'Sign in'}
       </Btn>
       {step === 'email' ? <p className="help">If you were invited, open your invite link again instead.</p> : null}

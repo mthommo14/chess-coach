@@ -8,12 +8,12 @@ export interface Toast {
   readonly action: { readonly label: string; readonly run: () => void } | null;
 }
 
-const SHOWN_MS = 4500;
+const SHOWN_MS = 5000;
 /** One with a button stays long enough to reach it. */
-const WITH_ACTION_MS = 9000;
+const WITH_ACTION_MS = 10_000;
 let toast: Toast | null = null;
 let nextId = 0;
-let timer: ReturnType<typeof setTimeout> | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function set(next: Toast | null) {
@@ -23,15 +23,24 @@ function set(next: Toast | null) {
 
 /** A newer one replaces it. */
 export function showToast(text: string, { tone = 'plain', action = null }: Partial<Pick<Toast, 'tone' | 'action'>> = {}) {
-  if (timer) clearTimeout(timer);
   set({ id: ++nextId, text, tone, action });
-  timer = setTimeout(hideToast, action ? WITH_ACTION_MS : SHOWN_MS);
+  letToastGo();
 }
 
 export function hideToast() {
-  if (timer) clearTimeout(timer);
-  timer = null;
+  clearTimeout(timer);
   if (toast) set(null);
+}
+
+/** It stays while somebody is at it. */
+export function holdToast() {
+  clearTimeout(timer);
+}
+
+/** Its time begins, or begins again. */
+export function letToastGo() {
+  clearTimeout(timer);
+  if (toast) timer = setTimeout(hideToast, toast.action ? WITH_ACTION_MS : SHOWN_MS);
 }
 
 function subscribe(listener: () => void) {
@@ -41,4 +50,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-export const useToast = (): Toast | null => useSyncExternalStore(subscribe, () => toast, () => null);
+/** The one that shows. */
+export const toastNow = () => toast;
+export const useToast = (): Toast | null => useSyncExternalStore(subscribe, toastNow, () => null);

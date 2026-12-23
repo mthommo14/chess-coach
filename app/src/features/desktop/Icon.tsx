@@ -2,6 +2,7 @@ import { ICONS, type IconName } from './icons';
 
 export type { IconName } from './icons';
 
-export function Icon({ name, className = '' }: { readonly name: IconName; readonly className?: string }) {
-  return <svg className={`icon ${className}`} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+/** 16 beside words, 18 alone in a button, 20 for the two steps along the moves. */
+export function Icon({ name, size = 16, className = '' }: { readonly name: IconName; readonly size?: 14 | 16 | 18 | 20; readonly className?: string }) {
+  return <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }

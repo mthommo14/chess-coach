@@ -1,295 +1,820 @@
-/* The pieces every part of the app is made of: choices, what shows for a moment, and what stands in for something. */
+/* The parts every screen is made of (ui.tsx, San.tsx, Mini.tsx, Brand.tsx, Tip.tsx, shell/Toaster.tsx). */
 
-/* ---------- choices ---------- */
+/* ---------- pictures ---------- */
 
-.cc .seg {
-  display: flex;
-  overflow: hidden;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  color: var(--second);
-}
-.cc .seg button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
-  font-weight: 520;
-  line-height: 19px;
-  white-space: nowrap;
-}
-.cc .seg .icon {
-  width: 15px;
-  height: 15px;
-}
-.cc .seg [aria-checked='true'] {
-  background: var(--tint);
-  color: var(--blue);
-  font-weight: 630;
-}
-.cc .seg button:focus-visible {
-  outline-offset: -2px;
-  border-radius: 6px;
-}
-.cc .toggle {
-  position: relative;
-  display: flex;
-  width: 34px;
-  height: 20px;
-  padding: 3px;
-  border-radius: 50px;
-  background: var(--edge);
-  transition: background-color var(--fast);
-}
-.cc .toggle::before {
-  content: '';
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform var(--fast);
-}
-.cc .toggle::after {
-  content: '';
-  position: absolute;
-  inset: -10px;
-}
-.cc .toggle[aria-checked='true'] {
-  background: var(--accent);
-}
-.cc .toggle[aria-checked='true']::before {
-  transform: translateX(14px);
-}
-.cc .toggle:focus-visible {
-  border-radius: 50px;
-}
-.cc .select {
-  position: relative;
-  display: flex;
-}
-.cc :is(.select select, .field input, .sign-in-card input) {
-  width: 100%;
-  height: 36px;
-  padding: 0 13px;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-}
-.cc .select select {
-  padding-right: 34px;
-  appearance: none;
-  text-overflow: ellipsis;
-}
-/* The browser's own triangle for a list of suggestions lies unseen under the chevron, and still opens it. */
-.cc .select input {
-  padding-right: 34px;
-}
-.cc .select input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 34px;
-  height: 100%;
-  opacity: 0;
-}
-.cc .select .icon {
-  position: absolute;
-  right: 11px;
-  top: 10px;
-  width: 16px;
-  height: 16px;
-  pointer-events: none;
-}
-.cc .field {
-  display: grid;
-  gap: 7px;
-  margin-top: 16px;
-  justify-items: start;
-}
-.cc .field > :is(.select, input) {
-  width: 100%;
-}
-.cc .field > span:not(.select) {
-  font-size: 13px;
-  font-weight: 540;
-}
-.cc .field-label {
-  display: block;
-  margin-bottom: 7px;
-  font-weight: 560;
-}
-.cc .side {
+.icon {
   display: block;
   flex: none;
-  width: 13px;
-  height: 13px;
-  border: 1px solid #a7aeb8;
-  border-radius: 3px;
-  background: #fff;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.cc .side.black {
-  border-color: #89919d;
-  background: #191b1e;
+/* A chess piece as a letter of the text. The letter itself is there too, unseen, so a copied move reads "Nf3". */
+.fig {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.02em;
+  overflow: hidden;
+  vertical-align: -0.17em;
+  background: currentColor;
+  mask: center / contain no-repeat;
+  line-height: 1;
+  -webkit-text-fill-color: transparent;
 }
-
-/* ---------- what shows for a moment, over the rest ---------- */
-
-.cc :is(.tip, .toast, .menu, .search) {
-  border: 1px solid var(--edge);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--lift);
+.sign {
+  flex: none;
+  fill: var(--accent);
 }
-.cc .menu {
-  position: fixed;
-  inset: auto;
-  width: 225px;
-  max-width: calc(100vw - 16px);
-  margin: 0;
-  padding: 8px;
-  border-radius: 9px;
-}
-.cc :is(.menu:popover-open, .search[open]) {
-  animation: cc-in 0.12s ease-out;
-}
-.cc .menu > small {
-  display: block;
-  padding: 6px 10px;
-}
-.cc .menu button {
+.name {
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 37px;
-  padding: 0 10px;
-  border-radius: 5px;
+  gap: 8px;
+  font: 640 16px/24px var(--font);
+  letter-spacing: -0.01em;
 }
-.cc .menu button .icon {
+
+/* The board in miniature: one flat tile of the thread's colour, with the pieces as marks. */
+.mini {
+  display: block;
+  flex: none;
+  border-radius: var(--r-mark);
+  shape-rendering: crispEdges;
+}
+.mini-light {
+  fill: color-mix(in oklab, var(--sq-dark) 86%, #fff);
+}
+.mini-dark {
+  fill: var(--sq-dark);
+}
+.mini-white {
+  fill: #fff;
+}
+.mini-black {
+  fill: #2b2930;
+}
+.square-of {
+  display: block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #fcfbf8;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.square-of.black {
+  background: #3b3941;
+}
+
+/* ---------- a move ---------- */
+
+.move {
+  margin: 0 -2px;
+  padding: 0 3px;
+  border-radius: 5px;
+  font-weight: 640;
+  white-space: nowrap;
+}
+button.move:active {
+  background: var(--line);
+}
+
+/* The colours of the grades, for whatever has the grade's name as its class. */
+.brilliant {
+  --g: var(--brilliant);
+}
+:is(.best, .excellent, .good) {
+  --g: var(--good);
+}
+.inaccuracy {
+  --g: var(--inaccuracy);
+}
+:is(.mistake, .missed_mate) {
+  --g: var(--mistake);
+}
+:is(.blunder, .allowed_mate) {
+  --g: var(--blunder);
+}
+.book {
+  --g: var(--ink-3);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-control);
+  font: var(--t-ui);
+  white-space: nowrap;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    transform var(--quick) var(--out);
+}
+.btn.ink {
+  background: var(--ink);
+  color: var(--room);
+}
+.btn.quiet {
+  background: var(--press);
+  color: var(--ink);
+}
+.btn.bare {
+  padding: 0 10px;
+  color: var(--ink-2);
+}
+.btn:disabled {
+  opacity: 0.4;
+}
+.btn[aria-busy='true'] {
+  opacity: 1;
+}
+.btn > .dots {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn > .dots ~ span {
+  visibility: hidden;
+}
+.btn .icon + .dots {
+  display: none;
+}
+.btn .in-place {
+  display: grid;
+  place-items: center;
+  width: 16px;
+}
+.ib {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    transform var(--quick) var(--out);
+}
+.ib.on {
+  background: var(--press);
+  color: var(--ink);
+}
+.ib.main {
+  margin: 0 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--room);
+}
+.ib[aria-disabled='true'] {
+  opacity: 0.4;
+}
+:is(.btn:not(:disabled), .ib:not([aria-disabled='true'])):active {
+  transform: scale(0.97);
+}
+/* What a tip or a menu says about a key. */
+kbd {
+  flex: none;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  font: 560 11px/16px var(--font);
+  text-align: center;
+}
+
+/* Three dots that take turns, in steps and not in a fade. */
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.3;
+  animation: dots 1.2s steps(1) infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.4s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.8s;
+}
+@keyframes dots {
+  0% {
+    opacity: 1;
+  }
+  33.33% {
+    opacity: 0.3;
+  }
+}
+
+/* ---------- a choice of a few ---------- */
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sunk);
+}
+.seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+.seg [aria-checked='true'] {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+.seg button:disabled {
+  opacity: 0.4;
+}
+.seg button:focus-visible {
+  outline-offset: 0;
+}
+
+/* ---------- a field ---------- */
+
+.entry {
+  display: grid;
+  gap: 6px;
+}
+.entry > label {
+  font: var(--t-ui);
+}
+.box {
+  border-radius: var(--r-box);
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift);
+}
+.box:focus-within {
+  box-shadow:
+    0 0 0 1.5px var(--edge),
+    var(--lift);
+}
+.entry > .box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 6px;
+}
+.entry input {
+  flex: 1;
+  height: 36px;
+  padding: 0 8px;
+}
+.entry > small {
+  color: var(--ink-3);
+}
+.entry > .problem {
+  color: var(--ink);
+  font: var(--t-small);
+}
+
+/* ---------- a menu ---------- */
+
+.menu {
+  position: fixed;
+  inset: auto;
+  min-width: 192px;
+  max-width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--r-box);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--float);
+  opacity: 0;
+  transform: translateY(var(--from, -4px)) scale(0.98);
+  transition:
+    opacity var(--quick) var(--out),
+    transform var(--quick) var(--out),
+    overlay var(--quick) allow-discrete,
+    display var(--quick) allow-discrete;
+}
+.menu:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    transform: translateY(var(--from, -4px)) scale(0.98);
+  }
+}
+.menu > small {
+  display: block;
+  padding: 8px 10px 4px;
+  color: var(--ink-3);
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: var(--r-row);
+  font: var(--t-ui);
+}
+.menu button > .icon:first-child {
+  color: var(--ink-2);
+}
+.menu button small {
+  color: var(--ink-3);
+}
+.menu button:is(:hover, :focus) {
+  outline: 0;
+  background: var(--sunk);
+}
+.menu button:is(:hover, :focus) small {
+  color: var(--ink-2);
+}
+.menu button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* ---------- a row ---------- */
+
+.rows {
+  margin: 0 -10px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: var(--r-row);
+}
+.row b {
+  display: block;
+  font: var(--t-ui);
+}
+.row small {
+  display: block;
+  color: var(--ink-3);
+}
+.row .end {
+  flex: none;
+  color: var(--ink-3);
+  font: var(--t-small);
+  white-space: nowrap;
+}
+.row.on {
+  background: var(--sunk);
+}
+.row.on :is(small, .end) {
+  color: var(--ink-2);
+}
+
+/* ---------- a page of the library ---------- */
+
+.page {
+  max-width: 1120px;
+  padding: 20px 20px 32px;
+}
+.page > .lead {
+  max-width: 640px;
+  font: var(--t-title);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.page > .about {
+  max-width: 640px;
+  margin-top: 6px;
+  color: var(--ink-3);
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.section > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 32px 0 10px;
+}
+.section > header small {
+  color: var(--ink-3);
+}
+.section > .about {
+  max-width: 640px;
+  margin-top: 10px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+/* A filter: a quiet word with an arrow, at the right of a section's head. */
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -5px -8px -5px auto;
+  padding: 5px 8px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font: var(--t-small);
+  white-space: nowrap;
+}
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 16px 14px;
+}
+.thumb svg {
+  width: 100%;
+  border-radius: var(--r-control);
+}
+.thumb b {
+  display: block;
+  padding-top: 8px;
+  font: var(--t-ui);
+}
+.thumb small {
+  display: block;
+  color: var(--ink-3);
+}
+.thumb-light {
+  fill: var(--sq-light);
+}
+.thumb-dark {
+  fill: var(--sq-dark);
+}
+.thumb:focus-visible {
+  outline: 0;
+}
+.thumb:is(.on, :focus-visible) svg {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--accent);
+}
+
+/* ---------- settings ---------- */
+
+.set {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 0;
+}
+.set > span {
+  flex: 1;
+  min-width: 0;
+}
+.set b {
+  display: block;
+  font: var(--t-ui);
+}
+.set small {
+  display: block;
+  color: var(--ink-3);
+}
+.set > :is(.seg, .toggle) {
+  flex: none;
+}
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--edge);
+  transition: background-color var(--quick);
+}
+.toggle::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
   width: 16px;
   height: 16px;
+  border-radius: 50%;
+  background: var(--sheet);
+  transition: transform var(--quick) var(--out);
 }
-.cc .menu button > small {
-  font-size: 12px;
+/* Room for a finger. */
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -11px -6px;
 }
-.cc .menu button:is(:hover, :focus) {
-  background: var(--wash);
+.toggle[aria-checked='true'] {
+  background: var(--ink);
 }
-.cc .menu button:focus-visible {
-  outline-offset: -2px;
+.toggle[aria-checked='true']::before {
+  transform: translateX(14px);
 }
-.cc .menu [aria-checked='true'] {
-  background: var(--tint);
-  color: var(--blue);
+.swatches,
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 8px;
+  margin: 4px 0 8px;
 }
-.cc .tip {
+.swatches button,
+.pieces button {
+  color: var(--ink-3);
+  font: var(--t-small);
+  text-align: center;
+}
+.swatches .mini {
+  width: 100%;
+  height: auto;
+  margin-bottom: 4px;
+  border-radius: 6px;
+}
+.pieces {
+  grid-template-columns: repeat(3, 1fr);
+}
+.pieces span {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+  padding: 8px 4px;
+  border-radius: var(--r-control);
+  background: var(--sunk);
+}
+.pieces img {
+  width: 40px;
+  height: 40px;
+}
+:is(.swatches, .pieces) [aria-checked='true'] {
+  color: var(--ink);
+}
+:is(.swatches, .pieces) button:focus-visible {
+  outline: 0;
+}
+.swatches :is([aria-checked='true'], button:focus-visible) .mini,
+.pieces :is([aria-checked='true'], button:focus-visible) span {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--accent);
+}
+
+/* ---------- nothing there, loading, or gone wrong ---------- */
+
+.blank {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 8px 0;
+}
+.blank > b {
+  font: var(--t-ui);
+}
+.blank > p {
+  max-width: 480px;
+  color: var(--ink-3);
+}
+.blank > .acts {
+  margin-top: 10px;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--r-box);
+  background: var(--sunk);
+  font: var(--t-ui);
+}
+.notice .btn {
+  background: var(--raised);
+}
+/* The shape of what is coming, and only when it takes a while. */
+.skeleton {
+  display: grid;
+  gap: 12px;
+  animation: late 200ms steps(1);
+}
+.skeleton > i {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--press);
+}
+.skeleton > i:nth-child(3n + 2) {
+  width: 84%;
+}
+.skeleton > i:nth-child(3n) {
+  width: 62%;
+}
+.skeleton.of-rows {
+  gap: 0;
+}
+.skeleton.of-rows > i {
+  display: grid;
+  grid-template: 14px 12px / 32px 1fr;
+  gap: 6px 12px;
+  width: auto;
+  height: 54px;
+  padding: 11px 0;
+  background: none;
+}
+.skeleton.of-rows > i > u {
+  width: 44%;
+  border-radius: 4px;
+  background: var(--press);
+}
+.skeleton.of-rows > i > u:first-child {
+  grid-row: 1 / 3;
+  width: auto;
+  border-radius: var(--r-mark);
+}
+.skeleton.of-rows > i > u:last-child {
+  width: 68%;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- over the rest, for a moment ---------- */
+
+.tip {
   position: fixed;
   z-index: 60;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 16px;
+  max-width: calc(100vw - 16px);
+  padding: 5px 10px;
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--room);
+  font: var(--t-small);
   white-space: nowrap;
   pointer-events: none;
+  animation: arrive var(--quick) var(--out);
 }
-.cc kbd {
-  flex: none;
-  padding: 0 5px;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 16px;
-}
-.cc .toaster {
+.toaster {
   position: fixed;
   z-index: 50;
-  bottom: 20px;
-  left: 50%;
+  bottom: 12px;
+  /* In the middle of the board's own place. */
+  left: calc(var(--side, 0px) + (100vw - var(--side, 0px) - var(--talk, 0px)) / 2);
   width: max-content;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 16px);
   transform: translateX(-50%);
 }
-.cc .toast {
+.toast {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  border-radius: 9px;
-  animation: cc-in 0.15s ease-out;
+  min-height: 40px;
+  padding: 4px 8px 4px 16px;
+  border-radius: var(--r-box);
+  background: var(--ink);
+  color: var(--room);
+  font: var(--t-ui);
+  box-shadow: var(--float);
+  animation: arrive var(--move) var(--out);
 }
-.cc .toast.error > .icon {
-  color: var(--bad);
+.toast > span {
+  padding: 6px 8px 6px 0;
 }
-.cc .toast button {
-  margin: -6px -6px -6px 0;
-  padding: 6px;
-  color: var(--blue);
-  font-weight: 600;
+.toast button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+.toast button:focus-visible {
+  outline-color: currentColor;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 
-/* ---------- nothing there, loading, or gone wrong ---------- */
+/* ---------- a part that broke ---------- */
 
-.cc .notice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--wash);
-  font-size: 13px;
-}
-.cc .notice.error > .icon {
-  color: var(--bad);
-}
-.cc .empty {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 36px 12px;
-  text-align: center;
-}
-.cc .empty .mark {
-  height: 40px;
-  color: var(--edge);
-}
-.cc .empty .mark-queen {
-  fill: var(--muted);
-}
-.cc .empty > .icon {
-  width: 24px;
-  height: 24px;
-}
-.cc .skeleton {
-  display: grid;
-  gap: 14px;
-  padding: 6px 0;
-}
-.cc .skeleton i {
-  height: 13px;
-  border-radius: 4px;
-  background: var(--wash);
-  animation: cc-pulse 1.4s ease-in-out infinite;
-}
-.cc .skeleton i:nth-child(even) {
-  width: 72%;
-}
-.cc .broken {
+.broken {
   display: grid;
   gap: 6px;
   align-content: center;
+  justify-items: start;
   min-height: 0;
-  padding: 24px 21px;
-}
-.cc .broken-root {
-  position: absolute;
-  inset: 0;
-  justify-content: center;
   max-width: 420px;
   margin: auto;
+  padding: 24px 20px;
+}
+.broken p {
+  color: var(--ink-3);
+}
+.broken .acts {
+  margin-top: 10px;
+}
+
+/* ---------- pointed at ---------- */
+
+@media (hover: hover) {
+  button.move:hover {
+    background: var(--tint);
+  }
+  .btn.ink:not(:disabled):hover {
+    background: color-mix(in oklab, var(--ink) 88%, var(--room));
+  }
+  .btn.quiet:not(:disabled):hover {
+    background: var(--line);
+  }
+  .btn.bare:not(:disabled):hover,
+  .ib:not(.main, [aria-disabled='true']):hover,
+  .filter:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+  .ib.main:not([aria-disabled='true']):hover {
+    background: color-mix(in oklab, var(--ink) 88%, var(--room));
+  }
+  .seg button:not(:disabled, [aria-checked='true']):hover {
+    color: var(--ink);
+  }
+  .row:hover {
+    background: var(--sunk);
+  }
+  /* Small text gets one step darker on a darker ground, so it keeps its contrast. */
+  .row:hover :is(small, .end) {
+    color: var(--ink-2);
+  }
+  .thumb:hover svg {
+    box-shadow:
+      0 0 0 2px var(--sheet),
+      0 0 0 4px var(--accent);
+  }
+}
+
+/* ---------- on a phone ---------- */
+
+@media (max-width: 900px) {
+  kbd {
+    display: none;
+  }
+  .btn {
+    height: 40px;
+  }
+  .ib {
+    width: 44px;
+    height: 44px;
+  }
+  .ib.main {
+    width: 40px;
+    height: 40px;
+  }
+  .seg button {
+    height: 40px;
+  }
+  .menu button {
+    min-height: 44px;
+  }
+  .page {
+    padding: 12px 16px 24px;
+  }
+  .filter {
+    margin-block: -11px;
+    padding: 11px 8px;
+  }
+  .toaster {
+    bottom: 84px;
+    left: 50%;
+  }
 }

@@ -3,7 +3,7 @@ import { usePlayers } from '@/features/players/usePlayers';
 import { signOut } from '@/features/signin/SignInGate';
 
 import { setAppearance } from '../appearance';
-import { Lockup } from '../Brand';
+import { Name } from '../Brand';
 import { Icon } from '../Icon';
 import { useScheme } from '../scheme';
 import { useWorkspace } from '../store/workspace';
@@ -31,7 +31,7 @@ export function Header({ onSearch }: { readonly onSearch: () => void }) {
       <MenuBtn bare title="Menu" label="Menu" className="icon-btn phone" items={menu}>
         <Icon name="menu" />
       </MenuBtn>
-      <Lockup />
+      <Name />
       <nav aria-label="Main">
         {PLACES.map((place) => (
           <button key={place.label} type="button" aria-current={place.view === library ? 'page' : undefined} onClick={() => visit(place.view)}>

@@ -1,113 +1,116 @@
-import { useEffect, useState, type KeyboardEvent as KeyPress } from 'react';
-
-import { DEFAULT_APPEARANCE, PIECE_SETS, setAppearance, useAppearance, type PieceSet } from '../appearance';
+import { PIECE_SETS, setAppearance, useAppearance, evaluationFor, type PieceSet } from '../appearance';
 import { PieceImage } from '../board/pieces';
-import { Icon } from '../Icon';
-import { contrast, MIN_SQUARE_CONTRAST, SWATCHES, swatchName, type BoardColours } from '../palette';
-import { useScheme } from '../scheme';
+import { Mini } from '../Mini';
 import { closeLibrary } from '../store/tabs';
 import { workspace } from '../store/workspace';
-import { Btn, pickByKey, Seg } from '../ui';
+import { THREAD_COLORS, type ThreadColor } from '../threads';
+import { Btn, pickByKey, Segment } from '../ui';
+import { Section, Setting } from './Page';
 
-const ACROSS = 10;
-const NAMES: Record<PieceSet, string> = { classic: 'Classic', flat: 'Flat', chessnut: 'Chessnut', celtic: 'Celtic', fantasy: 'Fantasy', spatial: 'Spatial' };
-const other = (side: keyof BoardColours) => (side === 'light' ? 'dark' : 'light');
-const done = () => workspace.update(closeLibrary);
+const PIECE_NAMES: Record<PieceSet, string> = { classic: 'Classic', flat: 'Flat', chessnut: 'Chessnut', celtic: 'Celtic', fantasy: 'Fantasy', spatial: 'Spatial' };
+const colorName = (color: ThreadColor) => color[0]!.toUpperCase() + color.slice(1);
+/** A position with enough on it to tell two colours apart: the start, one move on. */
+const EXAMPLE = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+const BOARDS = ['threads', ...THREAD_COLORS] as const;
 
-/** Every choice shows on the board at once. Escape puts back what was there when this opened. */
-export function AppearanceLibrary() {
+/** Every choice shows on the board at once. */
+export function Looks() {
   const look = useAppearance();
-  const scheme = useScheme();
-  const [before] = useState(look);
-  const [side, setSide] = useState<keyof BoardColours>('dark');
-  useEffect(() => {
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || document.querySelector(':popover-open, dialog[open]')) return;
-      event.stopPropagation();
-      setAppearance(before);
-      done();
-    };
-    document.addEventListener('keydown', onEscape, true);
-    return () => document.removeEventListener('keydown', onEscape, true);
-  }, [before]);
-
-  const { board, pieces } = look;
-  // Two colours this close would make a board nobody can read.
-  const clashes = (colour: string) => contrast(colour, board[other(side)]) < MIN_SQUARE_CONTRAST;
-  const pickColour = (colour: string) => {
-    if (!clashes(colour)) setAppearance({ board: { ...board, [side]: colour } });
-  };
-  const at = SWATCHES.findIndex((one) => one.colour === board[side]);
-  const pieceAt = PIECE_SETS.indexOf(pieces);
-  const moveSwatch = (event: KeyPress<HTMLElement>) => {
-    // The focus goes through all of them; only a press or a readable colour changes the board.
-    const now = [...event.currentTarget.children].indexOf(document.activeElement!);
-    pickByKey(event, now, SWATCHES.length, (index) => pickColour(SWATCHES[index]!.colour), ACROSS);
-  };
+  const boardAt = BOARDS.indexOf(look.board);
+  const pieceAt = PIECE_SETS.indexOf(look.pieces);
   return (
-    <div className="look">
-      <div className="switchrow">
-        Theme
-        <Seg
-          label="Theme"
-          value={scheme}
-          options={[
-            { value: 'light', label: <><Icon name="sun" />Light</> },
-            { value: 'dark', label: <><Icon name="moon" />Dark</> },
-          ]}
-          onChange={(theme) => setAppearance({ theme })}
-        />
-      </div>
-      <h3 className="movesh">Board colours</h3>
-      <div className="fields" role="radiogroup" aria-label="Squares to colour" onKeyDown={(event) => pickByKey(event, side === 'light' ? 0 : 1, 2, (index) => setSide(index === 0 ? 'light' : 'dark'))}>
-        {(['light', 'dark'] as const).map((one) => (
-          <button key={one} type="button" role="radio" aria-checked={one === side} aria-label={`${one === 'light' ? 'Light' : 'Dark'} squares: ${swatchName(board[one])}`} tabIndex={one === side ? 0 : -1} onClick={() => setSide(one)}>
-            <i style={{ background: board[one] }} />
-            {one === 'light' ? 'Light' : 'Dark'}
-          </button>
-        ))}
-      </div>
-      <div className="swatches" role="radiogroup" aria-label={`Colour of the ${side} squares`} onKeyDown={moveSwatch}>
-        {SWATCHES.map(({ colour, name }, index) => {
-          const on = index === at;
-          return (
-            <button
-              key={colour}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-label={name}
-              data-tip={clashes(colour) ? `${name}: too close to the other squares` : name}
-              aria-disabled={clashes(colour) || undefined}
-              tabIndex={on || (at === -1 && index === 0) ? 0 : -1}
-              style={{ background: colour, color: contrast('#FFFFFF', colour) > 2.5 ? '#FFFFFF' : '#1B1E24' }}
-              onClick={() => pickColour(colour)}
-            >
-              {on ? <Icon name="check" /> : null}
+    <>
+      <Section title="Board colours">
+        <Setting title="A colour for each thread" about="Or press one to use it everywhere">
+          <button type="button" className="toggle" role="switch" aria-label="A colour for each thread" aria-checked={look.board === 'threads'} onClick={() => setAppearance({ board: look.board === 'threads' ? 'blue' : 'threads' })} />
+        </Setting>
+        <div className="swatches" role="radiogroup" aria-label="One colour everywhere" onKeyDown={(event) => pickByKey(event, boardAt - 1, THREAD_COLORS.length, (index) => setAppearance({ board: THREAD_COLORS[index]! }), 4)}>
+          {THREAD_COLORS.map((color, index) => (
+            <button key={color} type="button" role="radio" data-thread={color} aria-checked={look.board === color} tabIndex={index === Math.max(0, boardAt - 1) ? 0 : -1} onClick={() => setAppearance({ board: color })}>
+              <Mini fen={EXAMPLE} />
+              {colorName(color)}
             </button>
-          );
-        })}
-      </div>
-      <h3 className="movesh">Pieces</h3>
-      <div className="pieces" role="radiogroup" aria-label="Pieces" onKeyDown={(event) => pickByKey(event, pieceAt, PIECE_SETS.length, (index) => setAppearance({ pieces: PIECE_SETS[index]! }), 2)}>
-        {PIECE_SETS.map((set) => (
-          <button key={set} type="button" role="radio" aria-checked={set === pieces} tabIndex={set === pieces ? 0 : -1} onClick={() => setAppearance({ pieces: set })}>
-            <span>
-              <PieceImage code="wN" set={set} />
-              <PieceImage code="bK" set={set} />
-            </span>
-            {NAMES[set]}
-          </button>
-        ))}
-      </div>
-      <div className="actions">
-        <Btn icon="rotate-ccw" onClick={() => setAppearance({ board: DEFAULT_APPEARANCE.board, pieces: DEFAULT_APPEARANCE.pieces })}>
-          Restore defaults
-        </Btn>
-        <Btn look="primary" icon="check" onClick={done}>
-          Done
-        </Btn>
-      </div>
-    </div>
+          ))}
+        </div>
+      </Section>
+      <Section title="Pieces">
+        <div className="pieces" role="radiogroup" aria-label="Pieces" onKeyDown={(event) => pickByKey(event, pieceAt, PIECE_SETS.length, (index) => setAppearance({ pieces: PIECE_SETS[index]! }), 3)}>
+          {PIECE_SETS.map((set) => (
+            <button key={set} type="button" role="radio" aria-checked={set === look.pieces} tabIndex={set === look.pieces ? 0 : -1} onClick={() => setAppearance({ pieces: set })}>
+              <span>
+                <PieceImage code="wN" set={set} />
+                <PieceImage code="bK" set={set} />
+              </span>
+              {PIECE_NAMES[set]}
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Look">
+        <Setting title="Theme">
+          <Segment
+            label="Theme"
+            value={look.theme ?? 'computer'}
+            options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'computer', label: 'Computer' }]}
+            onChange={(theme) => setAppearance({ theme: theme === 'computer' ? null : theme })}
+          />
+        </Setting>
+        <Setting title="Evaluation" about="What Stockfish thinks">
+          <Segment
+            label="Evaluation"
+            value={evaluationFor(look, null)}
+            options={[{ value: 'numbers', label: 'Numbers' }, { value: 'words', label: 'Words' }, { value: 'off', label: 'Off' }]}
+            onChange={(evaluation) => setAppearance({ evaluation })}
+          />
+        </Setting>
+        <Setting title="Moves">
+          <Segment
+            label="Moves"
+            value={look.notation}
+            options={[{ value: 'pieces', label: 'Pieces' }, { value: 'letters', label: 'Letters' }]}
+            onChange={(notation) => setAppearance({ notation })}
+          />
+        </Setting>
+        <Setting title="Sounds" about="A soft knock for each move">
+          <button type="button" className="toggle" role="switch" aria-label="Sounds" aria-checked={look.sounds} onClick={() => setAppearance({ sounds: !look.sounds })} />
+        </Setting>
+      </Section>
+      <Section title="The coach">
+        <Setting title="Speaks up" about="Without being asked">
+          <Segment
+            label="Speaks up"
+            value={look.speaksUp}
+            options={[{ value: 'often', label: 'Often' }, { value: 'rarely', label: 'Rarely' }, { value: 'never', label: 'Never' }]}
+            onChange={(speaksUp) => setAppearance({ speaksUp })}
+          />
+        </Setting>
+        <Setting title="Plays the moves" about="How long each one stays">
+          <Segment
+            label="Plays the moves"
+            value={look.pace}
+            options={[{ value: 'slow', label: 'Slow' }, { value: 'normal', label: 'Normal' }, { value: 'fast', label: 'Fast' }]}
+            onChange={(pace) => setAppearance({ pace })}
+          />
+        </Setting>
+      </Section>
+      <Section title="Engine">
+        <Setting title="Lines shown">
+          <Segment label="Lines shown" value={look.lines} options={([1, 2, 3] as const).map((value) => ({ value, label: value }))} onChange={(lines) => setAppearance({ lines })} />
+        </Setting>
+        <Setting title="Arrows for them" about="On the board">
+          <button type="button" className="toggle" role="switch" aria-label="Arrows for them" aria-checked={look.arrows} onClick={() => setAppearance({ arrows: !look.arrows })} />
+        </Setting>
+      </Section>
+    </>
   );
 }
+
+/** The page of the old library, until "You" takes its place. */
+export const AppearanceLibrary = () => (
+  <div className="page">
+    <Looks />
+    <div className="acts">
+      <Btn look="ink" onClick={() => workspace.update(closeLibrary)}>Done</Btn>
+    </div>
+  </div>
+);

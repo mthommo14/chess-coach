@@ -21,12 +21,12 @@ export class ErrorBoundary extends Component<Props, { readonly failed: boolean }
     if (!this.state.failed) return this.props.children;
     const { root = false } = this.props;
     return (
-      <div className={`broken${root ? ' broken-root' : ''}`} role="alert">
-        <h2>{root ? 'ChessBrain stopped' : 'This part stopped'}</h2>
-        <p>{root ? 'If it happens again, start fresh. Games, puzzles and lessons are kept; open boards and chats are not.' : 'The rest still works.'}</p>
-        <div className="actions">
-          <Btn look="primary" icon="rotate-ccw" onClick={() => this.setState({ failed: false })}>
-            Retry
+      <div className="broken" role="alert">
+        <h2>{root ? 'ChessBrain stopped working.' : 'This part stopped working. The rest is fine.'}</h2>
+        {root ? <p>If it happens again, start fresh. Your games, puzzles and lessons are kept. The boards that are open are not.</p> : null}
+        <div className="acts">
+          <Btn look="ink" onClick={() => this.setState({ failed: false })}>
+            Load it again
           </Btn>
           {root ? <Btn onClick={() => workspace.startFresh()}>Start fresh</Btn> : null}
         </div>

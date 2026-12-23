@@ -1,184 +1,101 @@
-/* Lists of what can be opened, in the left pane, and the choice of colours and pieces. */
+@layer reset, old;
 
-.cc .filters {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.cc .filters .icon-btn {
-  color: var(--muted);
-}
-.cc .filters .icon-btn .icon {
-  width: 16px;
-  height: 16px;
-}
-.cc .filters + .skeleton {
-  margin-top: 18px;
-}
-.cc .turning .icon {
-  animation: cc-spin 1s linear infinite;
-}
-.cc .movesh {
-  margin: 25px 0 10px;
-}
-.cc .row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  height: 48px;
-  border-bottom: 1px solid var(--line);
-  font-weight: 520;
-}
-.cc .row > .icon:first-child {
-  color: var(--blue);
-}
-.cc .row > .icon.good {
-  color: var(--good);
-}
-.cc .row > .icon.bad {
-  color: var(--bad);
-}
-.cc .row > .icon.muted {
-  color: var(--muted);
-}
-.cc .row > small {
-  flex: none;
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 430;
-}
-.cc .row > .icon:last-child {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-}
-.cc .row > .clip + .icon:last-child {
-  margin-left: auto;
-}
-.cc .row[aria-current] {
-  color: var(--blue);
-}
-.cc .row:focus-visible {
-  outline-offset: -2px;
-}
-.cc .lines {
-  margin-top: 22px;
-}
-.cc .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.cc .links a {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.cc .links .icon {
-  width: 13px;
-  height: 13px;
-}
-.cc .more {
-  margin-top: 18px;
-}
-.cc .more .actions {
-  margin-top: 8px;
-}
-@media (hover: hover) {
-  .cc .row:hover .clip,
-  .cc .links a:hover {
+@layer old {
+  /* Lists of what can be opened, in the left pane, and the choice of colours and pieces. */
+
+  .cc .filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cc .filters .icon-btn {
+    color: var(--muted);
+  }
+  .cc .filters .icon-btn .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .cc .filters + .skeleton {
+    margin-top: 18px;
+  }
+  .cc .turning .icon {
+    animation: cc-spin 1s linear infinite;
+  }
+  .cc .movesh {
+    margin: 25px 0 10px;
+  }
+  .cc .row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 48px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 520;
+  }
+  .cc .row > .icon:first-child {
     color: var(--blue);
   }
-}
-
-/* ---------- appearance ---------- */
-
-.cc .look {
-  margin-top: -10px;
-}
-.cc .look .movesh {
-  margin-top: 18px;
-}
-.cc .fields {
-  display: flex;
-  gap: 10px;
-}
-.cc :is(.fields, .pieces) button {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 9px;
-  padding: 8px;
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  font-size: 13px;
-}
-.cc .fields i {
-  width: 21px;
-  height: 21px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px #0002;
-}
-.cc :is(.fields, .pieces) [aria-checked='true'] {
-  border-color: var(--blue);
-  background: var(--tint);
-}
-.cc .swatches {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  margin-top: 9px;
-  padding: 9px;
-  border: 1px solid var(--edge);
-  border-radius: 9px;
-  background: var(--surface);
-}
-.cc .swatches button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 4px;
-}
-.cc .swatches [aria-checked='true'] {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-}
-.cc .swatches [aria-disabled='true']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(to top right, transparent 46%, #0009 46% 54%, transparent 54%);
-  opacity: 0.45;
-}
-.cc .pieces {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-.cc .pieces button {
-  flex-direction: column;
-  gap: 3px;
-  padding: 5px;
-  font-size: 12px;
-}
-.cc .pieces span {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  border-radius: 4px;
-  background: #c4c8cf;
-}
-.cc .pieces img {
-  width: 37px;
-  height: 37px;
-}
-.cc .look .actions {
-  justify-content: space-between;
+  .cc .row > .icon.good {
+    color: var(--good);
+  }
+  .cc .row > .icon.bad {
+    color: var(--bad);
+  }
+  .cc .row > .icon.muted {
+    color: var(--muted);
+  }
+  .cc .row > small {
+    flex: none;
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 430;
+  }
+  .cc .row > .icon:last-child {
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+  }
+  .cc .row > .clip + .icon:last-child {
+    margin-left: auto;
+  }
+  .cc .row[aria-current] {
+    color: var(--blue);
+  }
+  .cc .row:focus-visible {
+    outline-offset: -2px;
+  }
+  .cc .lines {
+    margin-top: 22px;
+  }
+  .cc .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .cc .links a {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .cc .links .icon {
+    width: 13px;
+    height: 13px;
+  }
+  .cc .more {
+    margin-top: 18px;
+  }
+  .cc .more .actions {
+    margin-top: 8px;
+  }
+  @media (hover: hover) {
+    .cc .row:hover .clip,
+    .cc .links a:hover {
+      color: var(--blue);
+    }
+  }
 }

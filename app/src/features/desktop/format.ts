@@ -43,6 +43,26 @@ export function barPercent(cp: number): number {
   return Math.min(98, Math.max(2, 100 / (1 + Math.exp(-cp / BAR_SCALE))));
 }
 
+/** What Stockfish thinks as somebody says it: "White is a little better". */
+export function evaluationWords(cp: number): string {
+  const mate = mateIn(cp);
+  const side = cp > 0 ? 'White' : 'Black';
+  if (mate === 0) return 'Checkmate';
+  if (mate !== null) return `${side} mates in ${Math.abs(mate)}`;
+  const lead = Math.abs(barPercent(cp) - 50);
+  if (lead <= 5) return 'Level';
+  if (lead <= 15) return `${side} is a little better`;
+  return lead <= 30 ? `${side} is better` : `${side} is winning`;
+}
+
+/** The same as a number, White's, in pawns: "+0.4", "−2.2", or "Mate in 3". */
+export function evaluationNumber(cp: number): string {
+  const mate = mateIn(cp);
+  if (mate !== null) return mate === 0 ? 'Checkmate' : `Mate in ${Math.abs(mate)}`;
+  const tenths = Math.round(Math.abs(cp) / 10);
+  return `${tenths === 0 ? '' : cp > 0 ? '+' : '−'}${(tenths / 10).toFixed(1)}`;
+}
+
 /** The first moves of a line with their numbers, as "19... Nf3+ 20. Kg2 Nxd4". */
 export function lineText(fen: string, moves: readonly { readonly san: string }[], most = 6): string {
   const fields = fen.split(' ');
@@ -93,6 +113,10 @@ export function dayText(iso: string, now: Date = new Date()): string {
 
 export const OUTCOME: Record<GameOutcome, string> = { won: 'Win', lost: 'Loss', drew: 'Draw' };
 
+const AGAINST: Record<GameOutcome, string> = { won: 'Beat', lost: 'Lost to', drew: 'Drew with' };
+/** "Lost to Alex". */
+export const outcomeText = (outcome: GameOutcome, opponent: string) => `${AGAINST[outcome]} ${opponent}`;
+
 /** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1. */
 export function plyName(ply: number, san: string): string {
   return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'}${san}`;
@@ -109,6 +133,22 @@ export function plural(count: number, one: string, many = `${one}s`): string {
 }
 
 const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
+
+const SAID = /^([KQRBN])?([a-h])?([1-8])?(x)?([a-h][1-8])(?:=([QRBN]))?([+#])?/;
+
+/** A move as it is read out: "knight takes f7, check". What is not a move stays as it is. */
+export function sayMove(san: string): string {
+  const ends = (sign: string | undefined) => (sign === '+' ? ', check' : sign === '#' ? ', checkmate' : '');
+  const castles = /^O-O(-O)?([+#])?/.exec(san);
+  if (castles) return `castles ${castles[1] ? 'queenside' : 'kingside'}${ends(castles[2])}`;
+  const move = SAID.exec(san);
+  if (!move) return san;
+  const [, piece, file = '', rank = '', takes, to, becomes, sign] = move;
+  const name = (letter: string) => PIECES[letter.toLowerCase() as keyof typeof PIECES];
+  // Which of two knights moves, or the file a pawn comes from.
+  const from = `${file}${rank}`;
+  return `${piece ? name(piece) : 'pawn'}${from ? ` ${from}` : ''}${takes ? ' takes' : ''} ${to}${becomes ? `, becomes a ${name(becomes)}` : ''}${ends(sign)}`;
+}
 
 /** A hint in words: the piece to move, and where it is. There is only one king, so its square is not needed. */
 export function hintText(fen: string, square: string): string {

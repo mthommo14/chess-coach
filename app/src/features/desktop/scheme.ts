@@ -1,9 +1,10 @@
 import { useColorScheme } from 'react-native';
 
 import { useAppearance } from './appearance';
-import type { Scheme } from './palette';
 
-/** Light or dark: what the player picked, or the system's until they do. */
+export type Scheme = 'light' | 'dark';
+
+/** Light or dark: what the player picked, or the computer's until they do. */
 export function useScheme(): Scheme {
   const system = useColorScheme();
   const { theme } = useAppearance();

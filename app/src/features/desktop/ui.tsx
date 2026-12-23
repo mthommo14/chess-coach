@@ -1,28 +1,50 @@
-// Small shared parts of the web app, in plain DOM styled by desktop.css and styles/parts.css.
-import { useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+// The small shared parts of the web app, in plain DOM. styles/parts.css draws them.
+import { useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 
-import { Mark } from './Brand';
 import { Icon, type IconName } from './Icon';
+import { Mini } from './Mini';
+import type { ThreadColor } from './threads';
+
+export { Sign } from './Brand';
+export { Mini } from './Mini';
+export { Figurine, Notation, San } from './San';
+
+// ---------- buttons ----------
+
+/** Names from before the new design. They go with the last screen that says them. */
+const OLD_LOOKS = { primary: 'ink', outline: 'quiet', plain: 'bare' } as const;
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
-  /** One primary to a pane, an outline for the next most useful, and words alone for the rest. */
-  readonly look?: 'primary' | 'outline' | 'plain';
+  /** `ink` is the one thing to do here, one on a screen. `quiet` is beside the board. `bare` is the second choice. */
+  readonly look?: 'ink' | 'quiet' | 'bare' | keyof typeof OLD_LOOKS;
   readonly icon?: IconName;
+  /** It keeps its width and shows three dots. */
   readonly busy?: boolean;
-  /** The key that does the same. */
+  /** The key that does the same, shown in the button. */
   readonly hotkey?: string;
   readonly ref?: Ref<HTMLButtonElement>;
 };
 
-export function Btn({ look = 'plain', icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
-  const shown = busy ? 'loader-circle' : icon;
+export function Btn({ look = 'bare', icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
+  const drawn = look in OLD_LOOKS ? OLD_LOOKS[look as keyof typeof OLD_LOOKS] : look;
   return (
-    <button type="button" className={`btn ${look} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} data-key={hotkey} {...rest}>
-      {shown ? <Icon name={shown} className={busy ? 'spinner' : ''} /> : null}
+    <button type="button" className={`btn ${drawn} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+      {busy && !icon ? <Dots /> : null}
+      {icon ? busy ? <span className="in-place"><Dots /></span> : <Icon name={icon} /> : null}
       <span>{children}</span>
+      {hotkey ? <kbd>{hotkey}</kbd> : null}
     </button>
   );
 }
+
+/** Something is going on. */
+export const Dots = () => (
+  <span className="dots" aria-hidden>
+    <i />
+    <i />
+    <i />
+  </span>
+);
 
 /** A button that is only an icon. It keeps the focus when it has nothing more to do, so the keyboard is not lost at the last move. */
 export function IconBtn(props: {
@@ -30,23 +52,81 @@ export function IconBtn(props: {
   readonly label: string;
   readonly hotkey?: string;
   readonly disabled?: boolean;
+  /** 18 unless it says otherwise; 20 for the two steps, 16 beside tabs. */
+  readonly size?: 16 | 18 | 20;
+  /** What it opens is open. */
+  readonly on?: boolean;
+  /** The round one in ink: play and pause. */
+  readonly main?: boolean;
   readonly className?: string;
   readonly onClick: () => void;
 }) {
-  const { label, disabled = false } = props;
+  const { label, disabled = false, on, main = false } = props;
   return (
     <button
       type="button"
-      className={`icon-btn ${props.className ?? ''}`}
+      className={`ib${main ? ' main' : ''}${on ? ' on' : ''} ${props.className ?? ''}`}
       aria-label={label}
+      aria-pressed={on}
       data-tip={label}
       data-key={props.hotkey}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : props.onClick}
     >
-      <Icon name={props.icon} />
+      <Icon name={props.icon} size={props.size ?? 18} />
     </button>
   );
+}
+
+// ---------- the keyboard in a list ----------
+
+/**
+ * Makes a list one stop of the Tab key, with the arrow keys inside. Spread `list` on the element around it and
+ * `stop(index)` on each thing to press. `start` is where the Tab key comes in until the focus has been somewhere.
+ */
+export function useStops(count: number, start = 0) {
+  const [last, setLast] = useState<number | null>(null);
+  const at = Math.min(last ?? Math.max(start, 0), count - 1);
+  const indexOf = (target: EventTarget) => Number((target as Element).closest<HTMLElement>('[data-stop]')?.dataset.stop ?? -1);
+  return {
+    list: {
+      onFocus: (event: FocusEvent<HTMLElement>) => {
+        const index = indexOf(event.target);
+        if (index >= 0) setLast(index);
+      },
+      onBlur: (event: FocusEvent<HTMLElement>) => {
+        // The Tab key comes back to where the list says it is, not to where the arrows went.
+        if (!event.currentTarget.contains(event.relatedTarget)) setLast(null);
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        const from = indexOf(event.target);
+        if (from < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+        const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-stop]')];
+        const to = stopAfter(event.key, stops.indexOf(stops.find((one) => one.dataset.stop === String(from))!), stops.map((one) => one.getBoundingClientRect()));
+        if (to === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stops[to]!.focus();
+      },
+    },
+    stop: (index: number) => ({ 'data-stop': index, tabIndex: index === at ? 0 : -1 }),
+  };
+}
+
+/** Where a key leads among boxes that stand under or beside one another; null when the key is not for the list. */
+export function stopAfter(key: string, from: number, boxes: readonly { readonly left: number; readonly top: number }[]): number | null {
+  if (key === 'Home') return 0;
+  if (key === 'End') return boxes.length - 1;
+  if (key === 'ArrowLeft' || key === 'ArrowRight') return Math.min(boxes.length - 1, Math.max(0, from + (key === 'ArrowRight' ? 1 : -1)));
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+  const here = boxes[from]!;
+  const down = key === 'ArrowDown';
+  // The nearest line in that direction, and in it the one straight above or below.
+  const beyond = boxes.map((box, index) => ({ ...box, index })).filter((box) => (down ? box.top > here.top + 4 : box.top < here.top - 4));
+  if (beyond.length === 0) return from;
+  const top = down ? Math.min(...beyond.map((box) => box.top)) : Math.max(...beyond.map((box) => box.top));
+  const line = beyond.filter((box) => Math.abs(box.top - top) <= 4);
+  return line.reduce((best, box) => (Math.abs(box.left - here.left) < Math.abs(best.left - here.left) ? box : best)).index;
 }
 
 /** The arrow keys of a group of choices: they pick the next one and move the focus to it. */
@@ -60,8 +140,10 @@ export function pickByKey(event: KeyboardEvent<HTMLElement>, at: number, count: 
   (event.currentTarget.children[next] as HTMLElement).focus();
 }
 
-/** One choice of a few, moved through with the arrow keys. */
-export function Seg<T extends string | number>(props: {
+// ---------- choosing and typing ----------
+
+/** One choice of a few that are all in sight, moved through with the arrow keys. */
+export function Segment<T extends string | number>(props: {
   readonly label: string;
   readonly value: T | null;
   readonly options: readonly { readonly value: T; readonly label: ReactNode }[];
@@ -82,6 +164,32 @@ export function Seg<T extends string | number>(props: {
     </div>
   );
 }
+/** The name from before the new design. */
+export { Segment as Seg };
+
+/** A line to type in, in a box of its own, with its button inside at the right. */
+export function Field({ label, bare = false, hint, problem, action, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
+  readonly label: string;
+  /** The words around it say what it is for, so the label is only for a screen reader. */
+  readonly bare?: boolean;
+  readonly hint?: ReactNode;
+  readonly problem?: string | null;
+  readonly action?: ReactNode;
+  readonly ref?: Ref<HTMLInputElement>;
+}) {
+  const id = useId();
+  const about = problem || hint ? `${id}-about` : undefined;
+  return (
+    <div className="entry">
+      <label htmlFor={id} className={bare ? 'sr-only' : undefined}>{label}</label>
+      <div className="box">
+        <input type="text" autoComplete="off" spellCheck={false} {...rest} id={id} aria-describedby={about} aria-invalid={problem ? true : undefined} />
+        {action}
+      </div>
+      {problem ? <p id={about} className="problem" role="alert">{problem}</p> : hint ? <small id={about}>{hint}</small> : null}
+    </div>
+  );
+}
 
 export function Toggle(props: { readonly label: string; readonly on: boolean; readonly onChange: (on: boolean) => void }) {
   return (
@@ -92,7 +200,7 @@ export function Toggle(props: { readonly label: string; readonly on: boolean; re
   );
 }
 
-/** The browser's own list of choices, in the workspace's box. */
+/** The browser's own list of choices. */
 export function Select(props: { readonly id?: string; readonly label?: string; readonly value: string; readonly onChange: (value: string) => void; readonly children: ReactNode }) {
   return (
     <div className="select">
@@ -104,6 +212,8 @@ export function Select(props: { readonly id?: string; readonly label?: string; r
   );
 }
 
+// ---------- menus ----------
+
 export interface MenuItem {
   readonly id: string;
   readonly label: ReactNode;
@@ -112,29 +222,36 @@ export interface MenuItem {
   readonly on?: boolean;
   /** Said after the label, in grey. */
   readonly more?: string;
+  /** The key that does the same. */
+  readonly hotkey?: string;
   readonly run: () => void;
 }
 
-const MENU_WIDTH = 225;
+export interface MenuHandle {
+  /** Opens it beside a thing of the page, or where the pointer is. */
+  readonly open: (at: Element | { readonly x: number; readonly y: number }) => void;
+}
 
-/** A button that opens a short list. The browser closes it on Escape or a press outside, and puts the focus back. */
-export function MenuBtn(props: {
+interface MenuProps {
   readonly title: string;
   readonly items: readonly MenuItem[];
-  /** Names the button when what it shows does not. */
-  readonly label?: string;
-  readonly className?: string;
   /** Without a heading over the list. */
   readonly bare?: boolean;
-  readonly children: ReactNode;
+}
+
+type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/** A short list over the page. The browser closes it on Escape or a press outside, and puts the focus back. */
+function MenuList({ title, items, bare = false, id, spot, list, onOpen }: MenuProps & {
+  readonly id: string;
+  /** What it stands beside. */
+  readonly spot: () => Spot;
+  readonly list: RefObject<HTMLDivElement | null>;
+  readonly onOpen?: (open: boolean) => void;
 }) {
-  const id = useId();
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
   const [place, setPlace] = useState({});
   const onKeyDown = (event: KeyboardEvent) => {
-    const rows = [...menu.current!.querySelectorAll('button')];
+    const rows = [...list.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
     if (to === undefined) return;
@@ -143,107 +260,171 @@ export function MenuBtn(props: {
     rows[(to + rows.length) % rows.length]?.focus();
   };
   return (
-    <>
-      <button ref={button} type="button" className={props.className} popoverTarget={id} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} data-tip={open ? undefined : props.label}>
-        {props.children}
-      </button>
-      <div
-        ref={menu}
-        id={id}
-        popover="auto"
-        className="menu"
-        role="menu"
-        aria-label={props.title}
-        style={place}
-        onKeyDown={onKeyDown}
-        onBeforeToggle={(event) => {
-          if (event.newState !== 'open') return;
-          const box = button.current!.getBoundingClientRect();
-          const left = Math.max(8, Math.min(window.innerWidth - MENU_WIDTH - 8, box.right > window.innerWidth / 2 ? box.right - MENU_WIDTH : box.left));
-          // It opens towards the longer side of the window.
-          setPlace(box.top > window.innerHeight / 2 ? { left, bottom: window.innerHeight - box.top + 7 } : { left, top: box.bottom + 7 });
-        }}
-        onToggle={(event) => {
-          setOpen(event.newState === 'open');
-          if (event.newState === 'open') (menu.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? menu.current!.querySelector('button'))?.focus();
-        }}
-      >
-        {props.bare ? null : <small>{props.title}</small>}
-        {props.items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role={item.on === undefined ? 'menuitem' : 'menuitemradio'}
-            aria-checked={item.on}
-            tabIndex={-1}
-            onClick={() => {
-              menu.current!.hidePopover();
-              item.run();
-            }}
-          >
-            {item.icon ? <Icon name={item.icon} /> : null}
-            <span className="grow clip">{item.label}</span>
-            {item.more ? <small>{item.more}</small> : null}
-            {item.on ? <Icon name="check" /> : null}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-/** A plain message where content would be: nothing yet, or something went wrong. */
-export function Blank(props: { readonly title: string; readonly detail?: string | null; readonly action?: ReactNode; readonly alert?: boolean }) {
-  return (
-    <div className="empty" role={props.alert ? 'alert' : undefined}>
-      {props.alert ? <Icon name="circle-alert" className="bad" /> : <Mark />}
-      <h2>{props.title}</h2>
-      {props.detail ? <p>{props.detail}</p> : null}
-      {props.action ? <div className="actions">{props.action}</div> : null}
+    <div
+      ref={list}
+      id={id}
+      popover="auto"
+      className="menu"
+      role="menu"
+      aria-label={title}
+      style={place}
+      onKeyDown={onKeyDown}
+      onBeforeToggle={(event) => {
+        if (event.newState !== 'open') return;
+        const box = spot();
+        const { innerWidth: width, innerHeight: height } = window;
+        const across = (box.left + box.right) / 2 > width / 2 ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };
+        // It opens towards the longer side of the window.
+        const down = height - box.bottom >= box.top;
+        const room = (down ? height - box.bottom : box.top) - 14;
+        setPlace({ ...across, ...(down ? { top: box.bottom + 6 } : { bottom: height - box.top + 6 }), maxHeight: room, '--from': down ? '-4px' : '4px' });
+      }}
+      onToggle={(event) => {
+        const open = event.newState === 'open';
+        onOpen?.(open);
+        if (open) (list.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? list.current!.querySelector('button'))?.focus();
+      }}
+    >
+      {bare ? null : <small>{title}</small>}
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role={item.on === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={item.on}
+          tabIndex={-1}
+          onClick={() => {
+            list.current!.hidePopover();
+            item.run();
+          }}
+        >
+          {item.icon ? <Icon name={item.icon} /> : null}
+          <span className="grow clip">{item.label}</span>
+          {item.more ? <small>{item.more}</small> : null}
+          {item.hotkey ? <kbd>{item.hotkey}</kbd> : null}
+          {item.on ? <Icon name="check" /> : null}
+        </button>
+      ))}
     </div>
   );
 }
 
-/** A line about what is around it. */
+/** A button that opens a menu. */
+export function MenuBtn(props: MenuProps & {
+  /** Names the button when what it shows does not. */
+  readonly label?: string;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={button} type="button" className={props.className} popoverTarget={id} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} data-tip={open ? undefined : props.label}>
+        {props.children}
+      </button>
+      <MenuList title={props.title} items={props.items} bare={props.bare} id={id} list={list} spot={() => button.current!.getBoundingClientRect()} onOpen={setOpen} />
+    </>
+  );
+}
+
+/** A menu that something else opens through `handle`: the right button, the menu key, a second press on a tab. */
+export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<MenuHandle> }) {
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const spot = useRef<Spot>({ left: 0, right: 0, top: 0, bottom: 0 });
+  useImperativeHandle(handle, () => ({
+    open: (at) => {
+      spot.current = at instanceof Element ? at.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
+      list.current?.showPopover();
+    },
+  }));
+  return <MenuList {...rest} id={id} list={list} spot={() => spot.current} />;
+}
+
+// ---------- rows ----------
+
+export interface RowProps {
+  /** The position it is about, as a mini at the left; grey until there is a thread about it. */
+  readonly fen?: string | null;
+  readonly flip?: boolean;
+  readonly color?: ThreadColor | null;
+  readonly title: ReactNode;
+  readonly detail?: ReactNode;
+  /** A fact at the right. */
+  readonly end?: ReactNode;
+  /** Names it when its words do not say enough. */
+  readonly label?: string;
+  /** The one that is on the board, or open. */
+  readonly current?: boolean;
+  readonly onClick: () => void;
+}
+
+/** Something in a list that opens. */
+export function Row({ stop, ...props }: RowProps & {
+  readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number };
+  /** From before the new design. */
+  readonly icon?: IconName;
+  readonly tone?: 'good' | 'bad' | 'muted';
+  readonly extra?: ReactNode;
+}) {
+  const end = props.end ?? props.extra;
+  return (
+    <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
+      {props.fen ? <Mini fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
+      <span className="grow">
+        <b className="clip">{props.title}</b>
+        {props.detail ? <small className="clip">{props.detail}</small> : null}
+      </span>
+      {end !== undefined && end !== null ? <span className="end">{end}</span> : null}
+    </button>
+  );
+}
+
+/** A square of a side's colour. */
+export const SideSquare = ({ color }: { readonly color: 'white' | 'black' }) => <i className={`square-of ${color}`} aria-hidden />;
+/** The name from before the new design. */
+export { SideSquare as Side };
+
+// ---------- nothing there, loading, or gone wrong ----------
+
+/** What stands where nothing is yet: what is so, and a way on. */
+export function Blank(props: { readonly title: string; readonly detail?: ReactNode; readonly action?: ReactNode; readonly alert?: boolean }) {
+  return (
+    <div className="blank" role={props.alert ? 'alert' : undefined}>
+      <b>{props.title}</b>
+      {props.detail ? <p>{props.detail}</p> : null}
+      {props.action ? <div className="acts">{props.action}</div> : null}
+    </div>
+  );
+}
+
+/** A line about what is around it. `error` is read out at once. */
 export function Notice({ tone = 'plain', action, children }: { readonly tone?: 'plain' | 'error'; readonly action?: ReactNode; readonly children: ReactNode }) {
   return (
-    <div className={`notice ${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
-      {tone === 'error' ? <Icon name="circle-alert" /> : null}
+    <div className="notice" role={tone === 'error' ? 'alert' : 'status'}>
       <div className="grow">{children}</div>
       {action}
     </div>
   );
 }
 
-/** Something could not be read. */
+/** Something could not be read. The words are the server's. */
 export const Failed = ({ children, onRetry }: { readonly children: ReactNode; readonly onRetry: () => void }) => (
-  <Notice tone="error" action={<Btn look="outline" onClick={onRetry}>Retry</Btn>}>
+  <Notice tone="error" action={<Btn look="quiet" onClick={onRetry}>Try again</Btn>}>
     {children}
   </Notice>
 );
 
-/** Grey bars in the shape of what is still loading. */
-export function Skeleton({ lines = 3, label }: { readonly lines?: number; readonly label: string }) {
+/** The shape of what is still loading: `rows` of a list, or `lines` of words. It shows itself only after a moment. */
+export function Skeleton({ rows, lines = 3, label }: { readonly rows?: number; readonly lines?: number; readonly label: string }) {
   return (
-    <div className="skeleton" role="status" aria-label={label}>
-      {Array.from({ length: lines }, (_, index) => (
-        <i key={index} />
+    <div className={`skeleton${rows ? ' of-rows' : ''}`} role="status" aria-label={label}>
+      {Array.from({ length: rows ?? lines }, (_, index) => (
+        <i key={index}>{rows ? <><u /><u /><u /></> : null}</i>
       ))}
     </div>
-  );
-}
-
-/** A square of a side's colour. */
-export const Side = ({ color }: { readonly color: 'white' | 'black' }) => <i className={`side ${color}`} aria-hidden />;
-
-/** A row of a list that opens something. */
-export function Row(props: { readonly icon: IconName; readonly tone?: 'good' | 'bad' | 'muted'; readonly title: ReactNode; readonly extra?: ReactNode; readonly label?: string; readonly current?: boolean; readonly onClick: () => void }) {
-  return (
-    <button type="button" className="row" aria-label={props.label} aria-current={props.current || undefined} title={props.label} onClick={props.onClick}>
-      <Icon name={props.icon} className={props.tone} />
-      <span className="clip">{props.title}</span>
-      {props.extra ? <small>{props.extra}</small> : null}
-      <Icon name="chevron-right" />
-    </button>
   );
 }

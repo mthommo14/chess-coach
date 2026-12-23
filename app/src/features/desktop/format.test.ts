@@ -1,4 +1,4 @@
-import { barPercent, barText, dayText, firstSentences, hintText, lineText, plyName, scoreText, timeText } from './format';
+import { barPercent, barText, dayText, evaluationNumber, evaluationWords, firstSentences, hintText, lineText, outcomeText, plyName, sayMove, scoreText, timeText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -53,4 +53,26 @@ test('a hint names the piece', () => {
   const fen = '4k3/8/8/8/8/5N2/8/4K3 w - - 0 1';
   expect(hintText(fen, 'f3')).toBe('Look at your knight on f3.');
   expect(hintText(fen, 'e1')).toBe('Look at your king.');
+});
+
+test('an evaluation in words, by how full the bar is', () => {
+  expect([0, 74, -75, 229, -230, 512, 515, -9997, 10000].map(evaluationWords)).toEqual([
+    'Level', 'Level', 'Black is a little better', 'White is a little better', 'Black is better', 'White is better', 'White is winning', 'Black mates in 3', 'Checkmate',
+  ]);
+});
+
+test('an evaluation as a number has one decimal and a true minus sign', () => {
+  expect([42, -221, 4, -4, 0, 9997, -9998, -10000].map(evaluationNumber)).toEqual(['+0.4', '−2.2', '0.0', '0.0', '0.0', 'Mate in 3', 'Mate in 2', 'Checkmate']);
+});
+
+test('how a game went, in words', () => {
+  expect(outcomeText('lost', 'example_friend')).toBe('Lost to example_friend');
+  expect(outcomeText('drew', 'Alex')).toBe('Drew with Alex');
+});
+
+test('moves are read out as words', () => {
+  expect(['Nf3', 'Nxf7+', 'exd5', 'Nbd2', 'R1e2', 'e8=Q#', 'O-O', 'O-O-O+', 'e4', '1-0'].map(sayMove)).toEqual([
+    'knight f3', 'knight takes f7, check', 'pawn e takes d5', 'knight b d2', 'rook 1 e2', 'pawn e8, becomes a queen, checkmate',
+    'castles kingside', 'castles queenside, check', 'pawn e4', '1-0',
+  ]);
 });
