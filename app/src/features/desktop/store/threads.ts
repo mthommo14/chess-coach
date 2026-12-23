@@ -110,7 +110,7 @@ export const makeThread = (id: string, color: ThreadColor, boards: readonly Boar
   asked: null,
   draft: '',
   choices: null,
-  watch: null,
+  watch: { asked: false, said: [] },
   unread: false,
   used: 0,
   ...set,

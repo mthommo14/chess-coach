@@ -7,6 +7,7 @@ import type { WatchAnswer } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
+import { useAppearance } from '../appearance';
 import { tellWords } from '../drive/walks';
 import { boardForCoach } from '../store/forCoach';
 import type { Board, Thread } from '../store/model';
@@ -33,17 +34,18 @@ function remark(thread: string, board: Board, { reason, text, choices }: NonNull
   const session = sessionOf(board)!;
   const said = { set: session.set.id, puzzle: session.puzzle?.puzzle.id ?? null, reason, text };
   const watch = workspace.thread(thread)?.watch;
-  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices), watch: { said: [...watch.said, said] } });
+  if (watch) tellWords(thread, text, { choices: choices && asChoices(choices), watch: { ...watch, said: [...watch.said, said] } });
 }
 
 /** What the coach has said in this set so far. */
-const saidIn = ({ watch }: Thread, set: string) => (watch?.said ?? []).filter((one) => one.set === set).map(({ puzzle, reason }) => ({ puzzle_id: puzzle, reason }));
+const saidIn = ({ watch }: Thread, set: string) => watch.said.filter((one) => one.set === set).map(({ puzzle, reason }) => ({ puzzle_id: puzzle, reason }));
 
 export function useWatching() {
+  const { speaksUp } = useAppearance();
   const board = useBoard();
   const thread = useThread();
   // It never speaks into an answer of its own.
-  const watches = thread.watch !== null && thread.active === board.id && thread.chat.turn.status === 'idle';
+  const watches = speaksUp && thread.active === board.id && thread.chat.turn.status === 'idle';
   const at = watches ? watchedAt(board) : null;
   const { id } = thread;
   const { id: boardId } = board;

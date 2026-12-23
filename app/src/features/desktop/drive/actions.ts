@@ -7,7 +7,7 @@ import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameRevi
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
-import { appearance, setAppearance } from '../appearance';
+import { setAppearance } from '../appearance';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
@@ -395,10 +395,9 @@ export const leaveIt = () => change(letStand);
 
 /** The same setting as "Speaks up" under You, so that it holds for the next game too. */
 export function noWarnings() {
-  const { speaksUp } = appearance();
-  setAppearance({ speaksUp: 'never' });
+  setAppearance({ speaksUp: false });
   leaveIt();
-  showToast('The coach no longer speaks up by itself. You can change that under You.', { action: { label: 'Undo', run: () => setAppearance({ speaksUp }) } });
+  showToast('The coach no longer speaks up by itself. You can change that under You.', { action: { label: 'Undo', run: () => setAppearance({ speaksUp: true }) } });
 }
 
 export function resign() {

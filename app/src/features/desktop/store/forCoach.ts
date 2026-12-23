@@ -66,7 +66,7 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
   if (session) {
     const { puzzle } = session;
     const id = puzzle?.puzzle.id ?? null;
-    const said = around?.watch?.said.filter((one) => one.set === session.set.id && one.puzzle === id).map((one) => one.text) ?? [];
+    const said = around?.watch.said.filter((one) => one.set === session.set.id && one.puzzle === id).map((one) => one.text) ?? [];
     return {
       ...base,
       mode: 'puzzle',

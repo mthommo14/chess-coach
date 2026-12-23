@@ -188,8 +188,10 @@ function readChoices(value: unknown): Choices | null {
   return options.length > 0 ? { prompt: text(stored.prompt), options } : null;
 }
 
-const readWatch = (value: unknown): Watch | null =>
-  Array.isArray(fields(value).said) ? { said: list(fields(value).said).filter((one) => text(fields(one).set) && text(fields(one).text)) as Watch['said'] } : null;
+const readWatch = (value: unknown): Watch => {
+  const { asked, said } = fields(value);
+  return { asked: flag(asked), said: list(said).filter((one) => text(fields(one).set) && text(fields(one).text)) as Watch['said'] };
+};
 
 function readError(value: unknown, cut: string | null): TurnError | null {
   const error = fields(value);

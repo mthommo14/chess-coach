@@ -1125,7 +1125,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | `lesson` | `{ "lesson": LessonSummary }` | The coach created an opening lesson. The app shows a card that opens it. |
 | `choices` | `Choices` | Answers to press, for the words before them. At most one in a turn, near its end. |
 | `play` | `PlayStart` | A game against Stockfish that starts now. |
-| `watch` | `{ "on": true }` | The player asked the coach to watch them solve, or to stop. The app then uses `POST /api/watch`, or no longer does. |
+| `watch` | `{ "on": true }` | The player asked the coach to watch them solve, or to stop. The app then uses `POST /api/watch`, or no longer does, until they change it. |
 | `level` | `{ "level": Level }` | The player said how well they play, and it was kept. |
 | `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. |
 | `done` | `{}` | Always last. |
@@ -1350,7 +1350,7 @@ Each clue says a little more than the one before, and with `show` the `line` is 
 ### POST /api/watch
 
 Whether the coach has something to say while the player solves.
-The app sends it only while the coach is asked to watch: after every wrong try, when a puzzle has ended, when the set is finished, and when `again_s` seconds have passed without a move.
+The app sends it only while the coach may speak up by itself ("Speaks up" under You, which "watch me solve" and "stop watching" set too): after every wrong try, when a puzzle has ended, when the set is finished, and when `again_s` seconds have passed without a move.
 When a puzzle has ended it posts the attempt first, because the word at the end of a set counts them.
 
 ```json

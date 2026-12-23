@@ -6,12 +6,12 @@ test('nothing stored, or nonsense, gives the defaults', () => {
   expect(parseAppearance(null)).toEqual(DEFAULT_APPEARANCE);
   expect(parseAppearance('x')).toEqual(DEFAULT_APPEARANCE);
   expect(
-    parseAppearance({ version: 3, theme: 'blue', board: 'red', pieces: 'marble', evaluation: 7, notation: 'x', pace: 'quick', speaksUp: true, lines: 9, arrows: 'yes', sounds: 1 }),
+    parseAppearance({ version: 3, theme: 'blue', board: 'red', pieces: 'marble', evaluation: 7, notation: 'x', pace: 'quick', speaksUp: 'never', lines: 9, arrows: 'yes', sounds: 1 }),
   ).toEqual(DEFAULT_APPEARANCE);
 });
 
 test('each good field survives next to a bad one', () => {
-  const chosen = { theme: 'dark', board: 'olive', pieces: 'celtic', evaluation: 'words', notation: 'letters', pace: 'slow', speaksUp: 'never', lines: 3, arrows: true, sounds: false };
+  const chosen = { theme: 'dark', board: 'olive', pieces: 'celtic', evaluation: 'words', notation: 'letters', pace: 'slow', speaksUp: false, lines: 3, arrows: true, sounds: false };
   expect(parseAppearance({ version: 3, ...chosen })).toEqual(chosen);
   expect(parseAppearance({ version: 3, ...chosen, pace: 'quick' })).toEqual({ ...chosen, pace: 'normal' });
 });

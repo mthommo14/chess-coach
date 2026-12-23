@@ -7,9 +7,9 @@ import type { Board, Thread } from '../../store/model';
 import { warningOf } from '../../store/play';
 import { riskWords } from './risk';
 
-/** "Speaks up" under You: never is silence, often is for everybody, and rarely is for who is new or has asked the coach to watch. */
+/** "Speaks up" under You turns it off. With it on, it is for who is new and for who has asked the coach to watch. */
 export const warns = ({ speaksUp }: Pick<Appearance, 'speaksUp'>, level: LevelName | null, { watch }: Pick<Thread, 'watch'>): boolean =>
-  speaksUp === 'often' || (speaksUp === 'rarely' && (watch !== null || level === 'new' || level === 'beginner'));
+  speaksUp && (watch.asked || level === 'new' || level === 'beginner');
 
 const offer = (label: string, kind: 'takeBack' | 'letStand' | 'noWarnings'): Offer => ({ label, message: label, detail: null, start: null, act: { kind } });
 

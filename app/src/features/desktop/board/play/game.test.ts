@@ -85,10 +85,10 @@ describe('a word before a piece is lost', () => {
   });
 
   test('is for who is new, for who asked, and for nobody who said no', () => {
-    const [quiet, asked] = [{ watch: null }, { watch: { said: [] } }];
+    const [quiet, asked] = [{ watch: { asked: false, said: [] } }, { watch: { asked: true, said: [] } }];
     expect([warns(DEFAULT_APPEARANCE, 'new', quiet), warns(DEFAULT_APPEARANCE, 'beginner', quiet), warns(DEFAULT_APPEARANCE, 'club', quiet), warns(DEFAULT_APPEARANCE, null, quiet)]).toEqual([true, true, false, false]);
     expect(warns(DEFAULT_APPEARANCE, 'club', asked)).toBe(true);
-    expect([warns({ speaksUp: 'never' }, 'new', asked), warns({ speaksUp: 'often' }, 'strong', quiet)]).toEqual([false, true]);
+    expect(warns({ speaksUp: false }, 'new', asked)).toBe(false);
   });
 });
 

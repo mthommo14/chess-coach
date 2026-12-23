@@ -17,7 +17,6 @@ export type Evaluation = (typeof EVALUATIONS)[number];
 const NOTATIONS = ['pieces', 'letters'] as const;
 const PACES = ['slow', 'normal', 'fast'] as const;
 export type Pace = (typeof PACES)[number];
-const SPEAKS_UP = ['often', 'rarely', 'never'] as const;
 const LINES = [1, 2, 3] as const;
 
 export interface Appearance {
@@ -32,8 +31,8 @@ export interface Appearance {
   readonly notation: (typeof NOTATIONS)[number];
   /** How long the coach leaves each move on the board. */
   readonly pace: Pace;
-  /** How often the coach says something without being asked. */
-  readonly speaksUp: (typeof SPEAKS_UP)[number];
+  /** Whether the coach says something without being asked, when the player is stuck. */
+  readonly speaksUp: boolean;
   /** How many lines of Stockfish are shown, and whether they are arrows on the board too. */
   readonly lines: (typeof LINES)[number];
   readonly arrows: boolean;
@@ -52,7 +51,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   evaluation: null,
   notation: 'pieces',
   pace: 'normal',
-  speaksUp: 'rarely',
+  speaksUp: true,
   lines: 1,
   arrows: false,
   sounds: true,
@@ -69,7 +68,7 @@ export function parseAppearance(value: unknown): Appearance {
     evaluation: EVALUATIONS.find((one) => one === stored.evaluation) ?? null,
     notation: oneOf(stored.notation, NOTATIONS, base.notation),
     pace: oneOf(stored.pace, PACES, base.pace),
-    speaksUp: oneOf(stored.speaksUp, SPEAKS_UP, base.speaksUp),
+    speaksUp: typeof stored.speaksUp === 'boolean' ? stored.speaksUp : base.speaksUp,
     lines: oneOf(stored.lines, LINES, base.lines),
     arrows: typeof stored.arrows === 'boolean' ? stored.arrows : base.arrows,
     sounds: typeof stored.sounds === 'boolean' ? stored.sounds : base.sounds,

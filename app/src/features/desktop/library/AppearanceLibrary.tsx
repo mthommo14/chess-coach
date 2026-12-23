@@ -1,5 +1,6 @@
 import { PIECE_SETS, setAppearance, useAppearance, evaluationFor, type PieceSet } from '../appearance';
 import { PieceImage } from '../board/pieces';
+import { usePlayer } from '../drive/data';
 import { Mini } from '../Mini';
 import { THREAD_COLORS, type ThreadColor } from '../threads';
 import { pickByKey, Segment } from '../ui';
@@ -14,6 +15,7 @@ const BOARDS = ['threads', ...THREAD_COLORS] as const;
 /** Every choice shows on the board at once. */
 export function Looks() {
   const look = useAppearance();
+  const level = usePlayer().data?.level.name ?? null;
   const boardAt = BOARDS.indexOf(look.board);
   const pieceAt = PIECE_SETS.indexOf(look.pieces);
   return (
@@ -56,7 +58,7 @@ export function Looks() {
         <Setting title="Evaluation" about="What Stockfish thinks">
           <Segment
             label="Evaluation"
-            value={evaluationFor(look, null)}
+            value={evaluationFor(look, level)}
             options={[{ value: 'numbers', label: 'Numbers' }, { value: 'words', label: 'Words' }, { value: 'off', label: 'Off' }]}
             onChange={(evaluation) => setAppearance({ evaluation })}
           />
@@ -74,13 +76,8 @@ export function Looks() {
         </Setting>
       </Section>
       <Section title="The coach">
-        <Setting title="Speaks up" about="With puzzles, and before you lose a piece">
-          <Segment
-            label="Speaks up"
-            value={look.speaksUp}
-            options={[{ value: 'often', label: 'Often' }, { value: 'rarely', label: 'Rarely' }, { value: 'never', label: 'Never' }]}
-            onChange={(speaksUp) => setAppearance({ speaksUp })}
-          />
+        <Setting title="Speaks up" about={level === 'new' || level === 'beginner' ? 'With puzzles, and before you lose a piece' : 'When you are stuck on a puzzle'}>
+          <button type="button" className="toggle" role="switch" aria-label="Speaks up" aria-checked={look.speaksUp} onClick={() => setAppearance({ speaksUp: !look.speaksUp })} />
         </Setting>
         <Setting title="Plays the moves" about="How long each one stays">
           <Segment

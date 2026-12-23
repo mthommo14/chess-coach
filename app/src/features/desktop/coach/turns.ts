@@ -8,6 +8,7 @@ import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type Ch
 import { runTurn } from '@/features/chat/runTurn';
 import { localId } from '@/lib/ids';
 
+import { setAppearance } from '../appearance';
 import { plays } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
@@ -232,7 +233,9 @@ function onEvent(turn: Turn, event: ChatEvent) {
     case 'choices':
       return workspace.changeThread((now) => ({ ...now, choices: asChoices(event.data) }), turn.thread);
     case 'watch':
-      return workspace.changeThread((now) => ({ ...now, watch: event.data.on ? (now.watch ?? { said: [] }) : null }), turn.thread);
+      // What was said yes or no to in words is the setting under You as well.
+      setAppearance({ speaksUp: event.data.on });
+      return workspace.changeThread((now) => ({ ...now, watch: { ...now.watch, asked: event.data.on } }), turn.thread);
     case 'level':
       for (const kind of ['strength', 'player', 'brilliant']) invalidate(kind);
       return;

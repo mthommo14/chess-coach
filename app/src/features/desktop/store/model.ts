@@ -281,8 +281,10 @@ export interface Choices {
   readonly options: readonly Choice[];
 }
 
-/** The coach was asked to watch the player solve. */
+/** What the coach says by itself while the player solves or plays. */
 export interface Watch {
+  /** The player asked for it in this thread. */
+  readonly asked: boolean;
   readonly said: readonly { readonly set: string; readonly puzzle: string | null; readonly reason: WatchReason; readonly text: string }[];
 }
 
@@ -306,7 +308,7 @@ export interface Thread {
   readonly draft: string;
   /** What can be pressed to answer the coach, until something is said. */
   readonly choices: Choices | null;
-  readonly watch: Watch | null;
+  readonly watch: Watch;
   /** The coach has answered while the player was elsewhere. */
   readonly unread: boolean;
   /** Grows with every visit: the largest is the thread used last. In milliseconds, like the server's times. */
