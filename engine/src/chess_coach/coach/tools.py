@@ -853,11 +853,10 @@ def read_knowledge(args: dict, session_id: str | None) -> dict:
         raise ToolError(f"There is no note {args['id']}. Use an id from search_knowledge.")
     out = _note_text(note, session_id)
     # An opening's own record comes with `find_openings`.
-    if (note.themes or note.patterns) and note.topic != "openings":
-        seen = out["in_your_games"] = review.examples(note.themes, note.patterns)
-        if seen["count"]:
-            where = f"{seen['games']} of your {seen['of_analysed_games']} analysed games"
-            seen["in_numbers"] = f"{seen['count']} mistakes of this kind in {where}: moves that cost you, not pieces"
+    names_mistakes = bool(note.themes or note.patterns) and note.topic != "openings"
+    # One move, and not how many: a count of moves that touch on a note was told as "this cost you 18 games".
+    if names_mistakes and (seen := review.examples(note.themes, note.patterns, limit=1)["costliest"]):
+        out["in_your_games"] = seen[0] | {"shows": "one move where this mattered, and no habit"}
     return out | {"summary": f"Read the note on {note.title}"}
 
 
@@ -1622,7 +1621,7 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "read_knowledge",
-        "Read one note in full by its id, with the player's own mistakes on what it teaches.",
+        "Read one note in full by its id, with one move of the player's own where it mattered.",
         {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
         annotations=READ_ONLY,
         run=read_knowledge,

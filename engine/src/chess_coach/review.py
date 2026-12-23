@@ -316,7 +316,7 @@ def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2)
             ))  # fmt: skip
             analysed = con.execute(f"SELECT count(*) {_REPORTS}").fetchone()[0]
     except db.DatabaseMissingError:
-        return {"count": 0}
+        return {"count": 0, "costliest": []}
     return {
         "count": len(rows), "games": len({r["game_id"] for r in rows}), "of_analysed_games": analysed,
         "costliest": [

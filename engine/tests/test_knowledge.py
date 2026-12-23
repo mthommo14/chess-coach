@@ -106,3 +106,13 @@ def test_a_note_finds_the_players_own_mistakes_on_it(built):
     assert found["count"] == 1 and found["costliest"][0]["you_played"] == "4.Qf3"
     assert found["costliest"][0]["better"] == "Qxf7#"
     assert review.examples(("pawnEndgame",), ("endgame_slip",))["count"] == 0  # the theme decides when there is one
+
+
+def test_a_note_comes_with_one_move_and_without_a_count_that_reads_like_a_habit(built):
+    from chess_coach.coach import tools
+
+    mates = next(n for n in knowledge.notes().values() if n.themes == ("mateIn1",))
+    mine = tools.read_knowledge({"id": mates.id}, None)["in_your_games"]
+    assert mine["you_played"] == "4.Qf3" and mine["better"] == "Qxf7#" and not {"count", "games"} & set(mine)
+    without = next(n for n in knowledge.notes().values() if n.themes == ("pawnEndgame",))
+    assert "in_your_games" not in tools.read_knowledge({"id": without.id}, None)
