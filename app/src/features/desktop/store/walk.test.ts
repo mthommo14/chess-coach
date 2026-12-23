@@ -155,6 +155,12 @@ describe('the pace', () => {
     expect(goingOf(at('watch'), 'slow')).toMatchObject({ ms: 3000 });
   });
 
+  test('can be stopped between two steps, and stops by itself where there is something to choose', () => {
+    expect([phaseOf(at('watch')), phaseOf(hold(at('watch'))), goingOf(hold(at('watch')), 'normal')]).toEqual(['showing', 'waiting', null]);
+    const end = run(begun(lesson(MOVES.board, { how: 'watch', choices: { prompt: 'What next?', options: [] } })));
+    expect([phaseOf(end), goingOf(end, 'normal')]).toEqual(['waiting', null]);
+  });
+
   test('goes on by itself after a move the player found, in a lesson they play', () => {
     const found = (how: WalkHow) => walkTried(move(walkStep(at(how), { ...QUESTION, how }, PLAYING), 'g1f3', 0), 'g1f3', reply('right'));
     expect(goingOf(found('you_play'), 'normal')).toMatchObject({ does: 'next' });

@@ -31,6 +31,8 @@ export interface Where {
   /** A menu or a dialog is open, and closes itself. */
   readonly over: boolean;
   readonly typing: boolean;
+  /** Nothing is written there yet, so the keys that move in a text have nothing to do in it. */
+  readonly empty: boolean;
   /** The focus is on something that Enter and Space press or use. */
   readonly onButton: boolean;
   /** The focus is on nothing. */
@@ -56,13 +58,16 @@ export function actOf(key: Key, where: Where): KeyAct | null {
   return act && key.repeat && !HELD.includes(act) ? null : act;
 }
 
-function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, onButton, onNothing, plays }: Where): KeyAct | null {
+/** The keys that move in a text, and in an empty field of the page along the moves. */
+const STEPS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
   // The Alt Gr key is Ctrl and Alt together, and writes a letter.
   if (ctrlKey || metaKey) return !altKey && key.toLowerCase() === 'k' ? 'search' : null;
   if (over) return null;
   if (altKey) return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
   if (key === 'Escape') return typing ? 'blur' : 'leave';
-  if (typing) return null;
+  if (typing && !(empty && (STEPS.includes(key) || key === ' '))) return null;
   if (key === 'Enter') return onNothing ? 'press' : null;
   if (key === ' ') return plays && !onButton ? 'pause' : null;
   return PLAIN[key] ?? null;

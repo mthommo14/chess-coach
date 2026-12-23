@@ -7,7 +7,7 @@ import { extend, fenAt, lineFrom } from './line';
 import { newBoard, type Board, type Choices, type Thread, type WalkSubject } from './model';
 
 /**
- * Where a lesson is: its step has yet to arrive, its moves are being played, it waits because the player stopped it,
+ * Where a lesson is: its step has yet to arrive, the coach is showing it, it waits because the player stopped it,
  * it asks for a move, the move is being looked at, the move was found, it waits for the player to go on, or it is over.
  */
 export type WalkPhase = 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done';
@@ -35,7 +35,8 @@ export function phaseOf(board: Board): WalkPhase | null {
   if (board.line.cursor < board.line.moves.length) return going ? 'showing' : 'paused';
   if (walk.status === 'done') return 'done';
   if (walk.status === 'paused') return 'paused';
-  if (walk.board.kind !== 'find_move') return 'waiting';
+  // Watching, the words have their time and then the next step comes. What can be pressed waits for the player.
+  if (walk.board.kind !== 'find_move') return going && walk.how === 'watch' && walk.choices === null ? 'showing' : 'waiting';
   return isFound(reply) ? 'answered' : 'asking';
 }
 
@@ -120,14 +121,14 @@ export function walkGoesOn(board: Board, pace: keyof typeof PACE): { readonly do
   const subject = subjectOf(board);
   if (!subject?.walk || !subject.going || board.trial || board.show) return null;
   const { walk, from } = subject;
+  const { cursor, moves } = board.line;
   const at = (ms: number) => ms * PACE[pace];
   switch (phaseOf(board)) {
     case 'showing':
-      return { does: 'move', ms: at(board.line.cursor === from ? FIRST_MS : MOVE_MS) };
+      if (cursor < moves.length) return { does: 'move', ms: at(cursor === from ? FIRST_MS : MOVE_MS) };
+      return { does: 'next', ms: at(Math.min(WORDS_MOST_MS, Math.max(WORDS_LEAST_MS, walk.says.length * LETTER_MS))) };
     case 'answered':
       return walk.how === 'you_play' ? { does: 'next', ms: at(FOUND_MS) } : null;
-    case 'waiting':
-      return walk.how === 'watch' ? { does: 'next', ms: at(Math.min(WORDS_MOST_MS, Math.max(WORDS_LEAST_MS, walk.says.length * LETTER_MS))) } : null;
     default:
       return null;
   }

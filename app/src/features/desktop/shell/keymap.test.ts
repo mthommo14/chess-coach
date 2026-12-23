@@ -1,6 +1,6 @@
 import { actOf, type Key, type Where } from './keymap';
 
-const NOWHERE: Where = { over: false, typing: false, onButton: false, onNothing: true, plays: false };
+const NOWHERE: Where = { over: false, typing: false, empty: false, onButton: false, onNothing: true, plays: false };
 const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {}) =>
   actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
 
@@ -28,6 +28,13 @@ test('with Alt it goes from thread to thread, while typing too', () => {
 test('while typing, every letter is a letter', () => {
   expect(['f', '/', ' ', 'Enter', 'ArrowLeft', 'Home'].map((key) => press(key, {}, { typing: true, onNothing: false, plays: true }))).toEqual([null, null, null, null, null, null]);
   expect(press('Escape', {}, { typing: true, onNothing: false })).toBe('blur');
+});
+
+test('in an empty text box the keys along the moves still go along the moves', () => {
+  const empty = { typing: true, empty: true, onNothing: false, plays: true };
+  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].map((key) => press(key, {}, empty))).toEqual(['back', 'on', 'start', 'end', 'pause']);
+  expect(['f', '/', 'Enter', '1'].map((key) => press(key, {}, empty))).toEqual([null, null, null, null]);
+  expect(press('ArrowLeft', {}, { ...empty, empty: false })).toBeNull();
 });
 
 test('Space pauses what plays, and presses the button that has the focus', () => {

@@ -494,7 +494,7 @@ def _prompt(here: _Here) -> str:
         return "Find what their mistake allows."
     if _makes_it(here):
         return f"Find the move that makes it {_the(here.plan['title'])}."
-    return "Find your move."
+    return "What do you play?"
 
 
 def _closes(here: _Here) -> list[str]:

@@ -19,6 +19,7 @@ export function usePageKeys(acts: KeyActs) {
     const act = actOf(event, {
       over: document.querySelector(':popover-open, dialog[open]') !== null,
       typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
+      empty: at.matches('textarea') && (at as HTMLTextAreaElement).value === '',
       onButton: at.closest('button, a, input, summary, [role=slider], [role=gridcell]') !== null,
       onNothing: at === document.body || at === document.documentElement || at.matches('main, section'),
       plays: theRoundButton() !== null,
