@@ -540,16 +540,14 @@
   .foot {
     padding: 0 8px 8px;
   }
+  /* The answers stand two beside each other, so that more of what the coach said last can be read. */
   .ask {
-    padding: 8px 8px 4px;
-  }
-  /* Four answers or more stand two beside each other, so that the coach's last words can still be read. */
-  .ask:has(.opt:nth-of-type(4)) {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 4px;
+    padding: 8px 8px 4px;
   }
-  .ask > h3 {
+  .ask > :is(h3, .opt:only-of-type) {
     grid-column: 1 / -1;
   }
   .opt {
@@ -573,20 +571,13 @@
     height: 44px;
     margin: 0;
   }
+  /* In the middle it lay on the few words that can be seen here. Lines often end before the edge. */
   .newest {
+    right: 8px;
+    left: auto;
     width: 44px;
   }
 }
-/* A tablet held upright has a large board and little under it, a short phone little of both: two answers beside each other
-   leave the words of the coach a line more. */
-@media (min-width: 600px) and (max-width: 900px), (max-width: 900px) and (max-height: 760px) {
-  .ask {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 4px;
-  }
-}
-/* Here three do as well. */
 @media (max-width: 900px) and (max-height: 640px) {
   .foot {
     display: flex;
@@ -603,9 +594,6 @@
     min-height: 0;
   }
   .ask {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 4px;
     max-height: 100%;
     overflow-y: auto;
   }
