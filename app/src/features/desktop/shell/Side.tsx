@@ -88,6 +88,8 @@ export function Side<View extends string>(props: SideProps<View>) {
             data-tip-side="right"
             onClick={() => onPlace(one.view)}
             {...stops.stop(index)}
+            // Seven different places: the Tab key stops at each, and the arrows go through them as well.
+            tabIndex={0}
           >
             <Icon name={one.icon} size={rail ? 18 : 16} />
             <span className="grow clip">{one.label}</span>
