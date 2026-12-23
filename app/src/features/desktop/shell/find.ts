@@ -110,7 +110,7 @@ export function find(typed: string, known: Known, now: Date = new Date()): reado
   if (words === '') return [...doing, ...threads.slice(0, NEWEST)];
   const places = known.places
     .filter((one) => fits(words, one.label, ALSO[one.view]))
-    .map((one): Found => ({ id: `place:${one.view}`, group: 'Threads and library', title: one.label, end: 'Library', goal: { do: 'visit', view: one.view } }));
+    .map((one): Found => ({ id: `place:${one.view}`, group: 'Threads and library', title: one.label, detail: one.view === 'you' ? 'You and your settings' : undefined, end: 'Library', goal: { do: 'visit', view: one.view } }));
 
   const { verb, about } = meaningOf(words);
   // The server forgives a slip in the name of an opening. Where the words mean something else here, it was no slip.

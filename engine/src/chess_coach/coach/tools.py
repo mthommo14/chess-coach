@@ -1858,6 +1858,31 @@ SPECS: list[Spec] = [
         run=lambda args, _: get_memory(args),
     ),
     Spec(
+        "training_plan",
+        "The plan you and the player made for the coming days or weeks. Call it with nothing to read it, with what it "
+        "says for today and tomorrow. To make one, look at `get_memory` and what they told you first, then give one "
+        "text for each day here: it is kept at once, in the place of the old one, and shown with its dates.",
+        {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "maxLength": 60, "description": "Two weeks before your tournament"},
+                "days": _STR_LIST
+                | {
+                    "minItems": 1,
+                    "maxItems": training_plan.MOST_DAYS,
+                    "description": "one text for each day in order, a day off too, with what to do and for how long. "
+                    "No dates or weekdays in it",
+                },
+                "starts": {"type": "string", "description": "today (default), tomorrow or a date: 2027-01-31"},
+                "repeats": {"type": "boolean", "description": "true: it starts over after the last day"},
+                "tell": {"type": "string", "enum": ["today", "tomorrow", "all"], "description": "what `says` tells"},
+                "drop": {"type": "boolean", "description": "true: they do not want it any more"},
+            },
+        },
+        annotations=WRITES,
+        run=lambda args, _: the_plan(args),
+    ),
+    Spec(
         "remember",
         "Note something for later sessions, written to the player as you, because the app shows it. goal: only what "
         "the player calls their goal; asking how far off a rating is does not make it one. session: what you worked "
@@ -1890,31 +1915,6 @@ SPECS: list[Spec] = [
         },
         annotations=WRITES,
         run=lambda args, _: update_memory(args),
-    ),
-    Spec(
-        "training_plan",
-        "The plan you and the player made for the coming days or weeks. Call it with nothing to read it, with what it "
-        "says for today and tomorrow. To make one, look at `get_memory` and what they told you first, then give one "
-        "text for each day here: it is kept at once, in the place of the old one, and shown with its dates.",
-        {
-            "type": "object",
-            "properties": {
-                "title": {"type": "string", "maxLength": 60, "description": "Two weeks before your tournament"},
-                "days": _STR_LIST
-                | {
-                    "minItems": 1,
-                    "maxItems": training_plan.MOST_DAYS,
-                    "description": "one text for each day in order, a day off too, with what to do and for how long. "
-                    "No dates or weekdays in it",
-                },
-                "starts": {"type": "string", "description": "today (default), tomorrow or a date: 2027-01-31"},
-                "repeats": {"type": "boolean", "description": "true: it starts over after the last day"},
-                "tell": {"type": "string", "enum": ["today", "tomorrow", "all"], "description": "what `says` tells"},
-                "drop": {"type": "boolean", "description": "true: they do not want it any more"},
-            },
-        },
-        annotations=WRITES,
-        run=lambda args, _: the_plan(args),
     ),
     Spec(
         "start_practice_game",

@@ -774,9 +774,9 @@ One of the player's games in a list.
 - `board` is the position after the move that turned the game (`turning_ply` in the review), and the last position when no move did or the game is not analysed.
   `last_move` can be `null` in a game that is not analysed.
 - `yours` is `false` for a game of others that was pasted for a review, which counts in nothing that is said about the player.
+  Every sentence about it says White and Black. `color`, `outcome` and `by` still go by the side the review is for.
   Its `time_class` is `other`, `color` is the side the review is written for, and `players` names both, such as "Morphy against Duke Karl".
   `players` is `null` for the player's own games, and for one against Stockfish in the app, whose PGN calls them `You`.
-  Every sentence about it says White and Black. `color`, `outcome` and `by` still go by the side the review is for.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
 - `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` or `win` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
@@ -1941,6 +1941,8 @@ What the Brilliant section shows.
   It is `null` when the puzzle library is not installed.
 - `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try.
 - `mine` has the newest 12 of each kind from the player's analysed games: `found` are brilliant moves they played, and `missed` ones they could have played.
+  `to_solve` is what a set with `{ "brilliant": "any", "source": "mine", "count": 10 }` would have now: how many puzzles, and the one it begins with, or 0 and `null`.
+  Not every missed move is a puzzle, and those that were solved are not asked again, so it is often less than `missed.count`.
 
 ### POST /api/brilliant/today
 
@@ -1951,8 +1953,6 @@ Without the puzzle library the answer is `503` with `unavailable`.
 ### POST /api/brilliant/why
 
 Whether a move is brilliant, why it works, and what happens when the piece is taken and when it is not.
-  `to_solve` is what a set with `{ "brilliant": "any", "source": "mine", "count": 10 }` would have now: how many puzzles, and the one it begins with, or 0 and `null`.
-  Not every missed move is a puzzle, and those that were solved are not asked again, so it is often less than `missed.count`.
 Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5", "move": "Nxe5", "lead_in": "g7g6", "fen_before_lead_in": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 3 4" }`, with `move` in UCI or SAN.
 `lead_in` (UCI) and `fen_before_lead_in` are optional and go together: send them when a `Puzzle` or a `BrilliantMove` has them, because taking back is not the same as taking.
 
@@ -2088,9 +2088,9 @@ No model has a part in it, and the coach's tool `whats_next` reads the same, so 
   "title": "Stop losing pieces",
   "says": "You know 2 of these 12 steps.",
   "now": "fork",
+  "taught": ["first-steps/1-pawn", "tactics/fork"],
   "steps": [PathStep, ...]
 }
-  "taught": ["first-steps/1-pawn", "tactics/fork"],
 ```
 
 - `level` is the level the path is for.
@@ -2098,9 +2098,9 @@ No model has a part in it, and the coach's tool `whats_next` reads the same, so 
 - `kind` is `path`, or `desk` for a `master`: ways of working with no order, where `now` is `null` and every step is `open`.
 - `says` is one true sentence about where they stand, for the head of the page.
 - `now` is the id of the step to offer, with its button, or `null` when there is nothing to do before tomorrow; `says` then says so.
+- `taught` has the ids of all notes whose lesson was gone through to the end, however long ago.
 - `steps` are in the order to take them.
   Someone with 20 analysed games or more gets, from `beginner` up, the steps first that cost them most in their own games.
-- `taught` has the ids of all notes whose lesson was gone through to the end, however long ago.
   Steps that need what the player does not have, such as games of their own, are left out.
 
 A `PathStep`:

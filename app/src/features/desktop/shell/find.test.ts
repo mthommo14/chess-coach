@@ -48,6 +48,7 @@ test('a place is found by what is in it too, and a slip is only forgiven where t
   const places = [...known.places, { view: 'you' as const, label: 'Alex' }];
   const slip = { openings: [vienna], notes: [] };
   expect(titles('settings', { places, found: slip })).toEqual(['Ask the coach: settings', 'Alex']);
+  expect(find('settings', { ...known, places })[1]!.detail).toBe('You and your settings');
   expect(titles('viena', { places, found: slip })[0]).toBe('Teach me the Vienna Gambit');
 });
 

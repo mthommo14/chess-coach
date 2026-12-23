@@ -1178,6 +1178,8 @@ export interface BrilliantPage {
   readonly mine: {
     readonly found: { readonly count: number; readonly moves: readonly BrilliantMove[] };
     readonly missed: { readonly count: number; readonly moves: readonly BrilliantMove[] };
+    /** What a set of the missed ones has now: those that are puzzles and not solved yet. */
+    readonly to_solve: { readonly count: number; readonly first: PuzzleStart | null };
   };
 }
 
@@ -1186,8 +1188,6 @@ export interface BrilliantLine extends Move {
   readonly comment: string;
   readonly line: readonly ToldMove[];
 }
-    /** What a set of the missed ones has now: those that are puzzles and not solved yet. */
-    readonly to_solve: { readonly count: number; readonly first: PuzzleStart | null };
 
 export interface BrilliantWhy extends Move {
   readonly fen: string;
