@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 
 import { Icon } from '../Icon';
 import { Btn, IconBtn, MenuBtn } from '../ui';
-import type { Act, Control, ControlRow } from './controlTable';
+import { isMeant, type Act, type Control, type ControlRow } from './controlTable';
 import { setPen, usePen } from './pen';
 
 /** The buttons under the board. Turning it and drawing on it are always at the right, whatever else there is. */
@@ -73,7 +73,9 @@ function One({ control, names = null, onAct }: { readonly control: Control; read
       data-tip={hotkey && !enter ? label : undefined}
       data-key={enter ? undefined : hotkey}
       aria-disabled={off || undefined}
-      onClick={press}
+      onClick={(event: MouseEvent) => {
+        if (isMeant(act, event.detail)) press();
+      }}
     >
       {label}
     </Btn>

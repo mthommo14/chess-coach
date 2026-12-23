@@ -23,6 +23,12 @@ export interface Control {
   readonly far?: boolean;
 }
 
+/**
+ * Whether a press is meant for this button. What stood here at the first of two quick presses is often gone at the second,
+ * and "Next puzzle" pressed twice would ask for a hint in the next one. Only moves are taken back many times in a row.
+ */
+export const isMeant = (act: Control['act'], clicks: number): boolean => clicks < 2 || act === 'takeBack';
+
 export interface ControlRow {
   readonly left: readonly Control[];
   readonly right: readonly Control[];

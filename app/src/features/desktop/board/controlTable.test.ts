@@ -1,5 +1,5 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
-import { controlsOf, type Control, type Facts } from './controlTable';
+import { controlsOf, isMeant, type Control, type Facts } from './controlTable';
 
 const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false };
 const MOVES = [
@@ -61,6 +61,15 @@ describe('what the server no longer has', () => {
   });
   test('and the moves that are here can still be gone through', () => expect(row(board({ kind: 'lesson', drill: null }, { line: at(1) }), { gone: true })).toBe(`${steps('')} | Other lessons (ink)`));
   test('but first out of what is laid over it', () => expect(row(board({ kind: 'walk' }, { show: { steps: [] } as unknown as Show }), { gone: true, back: 'Back to the lesson' })).toBe(`${steps('')} | Back to the lesson (ink)`));
+});
+
+test('the second of two quick presses is not for the button that has come in its place', () => {
+  expect(isMeant('next', 1)).toBe(true);
+  expect(isMeant('hint', 2)).toBe(false);
+  expect(isMeant('skip', 2)).toBe(false);
+  // The keyboard has no clicks to count.
+  expect(isMeant('hint', 0)).toBe(true);
+  expect(isMeant('takeBack', 3)).toBe(true);
 });
 
 describe('a puzzle', () => {
