@@ -79,7 +79,7 @@ MORE = re.compile(
 )
 
 
-FOR_THE_APP = ("board", "choices", "play", "watch", "level")  # fields that repeat for the app what the rest says
+FOR_THE_APP = ("board", "choices", "play", "watch", "level", "under")  # what the app shows beside the answer
 
 
 class OverBudgetError(RuntimeError):

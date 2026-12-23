@@ -47,7 +47,7 @@ from chess_coach import (
     training,
     validate,
 )
-from chess_coach.coach import board, doing, engine, explain, facts, plan, setups, walks
+from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, walks
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import numbered
@@ -77,6 +77,7 @@ LABELS = {
     "draft_opening_lesson": "Drafting the lesson",
     "create_opening_lesson": "Creating the lesson",
     "correct_opening_lesson": "Correcting the lesson",
+    "write_pgn": "Writing the PGN",
     "list_games": "Looking at your games",
     "review_game": "Reviewing the game",
     "get_mistakes": "Looking for repeated mistakes",
@@ -116,6 +117,7 @@ SHOWN = {
     **dict.fromkeys(("opening_puzzles", "more_like_it"), ("set",)),
     **dict.fromkeys(("teach", "lesson_step"), ("board", "choices")),
     "create_opening_lesson": ("lesson",),
+    "write_pgn": ("under",),
     "start_practice_game": ("play",),
     "offer_choices": ("choices",),
     "watch_solving": ("watch",),
@@ -1089,7 +1091,7 @@ def start_session(args: dict) -> dict:
 
 # What a tool may refuse with a message the model can act on.
 REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
-            plan.PlanError, walks.WalkError, setups.SetupError, path.UnknownStepError)  # fmt: skip
+            pgn.PgnError, plan.PlanError, walks.WalkError, setups.SetupError, path.UnknownStepError)  # fmt: skip
 
 
 # ---------- the registry ----------
@@ -1287,6 +1289,62 @@ SPECS: list[Spec] = [
         annotations=READ_ONLY,
         run=lambda args, session: explain.explain_move(args, session),
         where="mcp",
+    ),
+    Spec(
+        "write_pgn",
+        "Write lines or a game as a PGN, with side lines and comments. Use it whenever they ask for a PGN: never write "
+        "one by hand. The first line is the main line, unless a game is. Every line gets Stockfish's score at its end, "
+        "and `to_move` carries it on with Stockfish's best moves.",
+        {
+            "type": "object",
+            "properties": {
+                "game_id": {"type": "string", "description": "one of the player's games, as the main line"},
+                "fen": {"type": "string", "description": "where the lines begin, when not at the start of a game"},
+                "title": {"type": "string", "maxLength": 80},
+                "to_move": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": pgn.LAST_MOVE,
+                    "description": "12 for lines up to and with move 12",
+                },
+                "lines": {
+                    "type": "array",
+                    "maxItems": pgn.MOST_LINES,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "moves": _STR_LIST
+                            | {
+                                "minItems": 1,
+                                "maxItems": pgn.MOST_MOVES,
+                                "description": "the whole line, SAN or UCI, from where the lines begin or else from "
+                                "`instead_of`. Only moves a tool returned, or theirs",
+                            },
+                            "instead_of": {
+                                "type": "string",
+                                "description": "the move of the main line in whose place this line stands, with its "
+                                "number: 38.Rxa5 or 12...Nc6",
+                            },
+                            "comments": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "move": {"type": "string", "description": "with its number: 4.cxb5"},
+                                        "text": {"type": "string", "maxLength": 300},
+                                    },
+                                    "required": ["move", "text"],
+                                },
+                            },
+                        },
+                        "required": ["moves"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: pgn.told(args),
     ),
     Spec(
         "query_data",
