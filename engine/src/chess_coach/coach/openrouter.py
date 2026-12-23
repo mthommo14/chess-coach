@@ -127,7 +127,8 @@ class OpenRouterClient:
             proofs = 0
             earlier = proof.explained(self._messages)
             text = ready.answer(self._question, proof.explained(self._new), earlier, self._opening)
-            text = text or ready.about_the_player(self._question, proof.results(self._new))
+            said = [m["content"] for m in self._messages if m["role"] == "assistant" and m.get("content")]
+            text = text or ready.about_the_player(self._question, proof.results(self._new), said)
             if text and not self._stop.is_set():
                 self._new.append({"role": "assistant", "content": text})
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())

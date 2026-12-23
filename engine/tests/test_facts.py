@@ -105,6 +105,15 @@ def test_a_whole_answer_to_why_a_move_is_bad():
             "22.Qf3: a", "22...Nb4: their knight goes to b4", "23.h3: b", "23...Nxc2+: their knight takes your pawn on "
             "c2, check", "24.Kf1: c", "24...Nxa1: their knight takes your rook on a1"]},
          "22.Qf3 lets them win a rook, starting with 22...Nb4, and then 24...Nxa1 takes your rook on a1."),
+        ({"why": "Lets them win a queen and a pawn: their knight on b8 guarded d7.", "follows": [
+            "22.Qxd7: a", "22...Nxd7: their knight takes your queen on d7"]},
+         "22.Qf3 lets them win a queen and a pawn: their knight on b8 guarded d7."),  # the pawn falls later
+        ({"fine": True, "label": "Best", "why": "An even trade.", "lead": (0, 3)}, "22.Qf3 is the best move."),
+        ({"fine": True, "label": "Best", "why": "An even trade."}, "22.Qf3 is the best move. An even trade."),
+        # What guarded the square does not say which move takes there.
+        ({"why": "Lets them win a queen for a rook: their knight on b8 guarded d7.", "follows": [
+            "22.Qxd7: a", "22...Nxd7: their knight takes your queen on d7"]},
+         "22.Qf3 lets them win a queen for a rook with 22...Nxd7: their knight on b8 guarded d7."),
         ({"why": "Lets them win a rook, starting with 22...Bxh1: your knight on f3 was in its way."},
          "22.Qf3 lets them win a rook, starting with 22...Bxh1: your knight on f3 was in its way."),
         # It gives the advantage away by giving a piece away.
@@ -112,7 +121,10 @@ def test_a_whole_answer_to_why_a_move_is_bad():
          "attacks your knight on e5."),
         ({"follows": ["22.d4: a", "22...Qxf5: b", "23.dxc5: c"]}, "22.Qf3 gives your advantage away. Next come "
          "22...Qxf5 and 23.dxc5, an even trade."),
-        ({"follows": ["22.d4: a", "22...h6: their pawn goes to h6"]}, "22.Qf3 gives your advantage away."),
+        ({"follows": ["22.d4: a", "22...h6: their pawn goes to h6"]}, "22.Qf3 gives your advantage away. The best "
+         "reply is 22...h6."),
+        ({"follows": ["22.d4: a", "22...f5: their pawn goes to f5 and protects their bishop on e6"]}, "22.Qf3 gives "
+         "your advantage away. Next comes 22...f5: their pawn protects their bishop on e6."),
         ({"fine": True, "label": "Good", "why": "Develops the queen."}, "22.Qf3 is fine. It develops the queen."),
         ({"fine": True, "label": "Best", "why": None}, "22.Qf3 is the best move."),
         # A move can give something up and still be no worse than the rest.
@@ -200,6 +212,9 @@ def test_a_piece_that_has_to_move_again():
 def test_what_a_piece_was_in_danger_from():
     board = chess.Board("r1b1k2r/pppp1ppp/5q2/2b1pN2/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 11")
     said = facts.out_of_danger("Moves the knight out of danger.", board, chess.Move.from_uci("f5g3"), YOU_WHITE)
+    assert said == "Moves your knight away from their queen on f6, which could take it for free."
+    board.set_piece_at(chess.G4, chess.Piece(chess.QUEEN, chess.WHITE))
+    said = facts.out_of_danger("Moves the knight out of danger.", board, chess.Move.from_uci("f5g3"), YOU_WHITE)
     assert said == "Moves your knight away from their queen on f6."
     assert facts.out_of_danger("Wins a pawn.", board, chess.Move.from_uci("f5g3"), YOU_WHITE) == "Wins a pawn."
 
@@ -208,9 +223,10 @@ def test_what_a_piece_was_in_danger_from():
     "fen, uci, said",
     [
         ("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "a1a8", "There is a mate here."),
-        ("6k1/5pp1/7p/8/8/8/5PPP/R5K1 w - - 0 1", "a1a8", "Look at every check you have."),
-        ("6k1/5ppp/8/8/8/n7/5PPP/R5K1 w - - 0 1", "a1a3", "Look at everything you can take."),
-        ("6k1/5ppp/8/8/8/8/4rPPP/R5K1 b - - 0 1", "e2e1", "Look at every check you have."),
+        ("6k1/5pp1/7p/8/8/8/5PPP/R2Q2K1 w - - 0 1", "a1a8", "Look at every check you have."),
+        ("6k1/5ppp/8/8/8/n7/5PPP/R1B3K1 w - - 0 1", "a1a3", "Look at everything you can take."),
+        ("6k1/5ppp/8/8/8/n7/5PPP/R5K1 w - - 0 1", "a1a3", "There is one thing you can take."),
+        ("6k1/5ppp/8/8/8/8/4rPPP/R5K1 b - - 0 1", "e2e1", "You have a check."),
         ("r5k1/5ppp/8/8/8/2n5/1B3PPP/R5K1 b - - 0 1", "a8d8", "It is not a check or a capture. "),
         ("4r1k1/5ppp/8/8/8/8/5PPP/4K3 w - - 0 1", "e1d1", "You are in check."),
     ],
@@ -222,3 +238,27 @@ def test_a_clue_names_the_kind_of_move(fen, uci, said):
     assert "The piece to move" not in clue and board.san(best).rstrip("+#") not in clue
     piece = chess.piece_name(board.piece_type_at(best.from_square))
     assert facts.clue(board, best, more=True) == f"{clue} The piece to move is your {piece}."
+
+
+@pytest.mark.parametrize(
+    "said, won, agreed",
+    [
+        ("Lets them win a rook and a pawn: their king on c1 guarded b2.", "a rook",
+         "Lets them win a rook: their king on c1 guarded b2."),
+        ("Misses mate in 5, and lets you win a queen with a skewer, starting with 43.Bg2+.", "a queen for a pawn",
+         "Misses mate in 5, and lets you win a queen for a pawn with a skewer, starting with 43.Bg2+."),
+        ("Lets White win a pawn.", None, "Lets White win a pawn."),
+        ("Lets them win two pawns.", "material", "Lets them win two pawns."),
+        ("Gives your advantage away.", "a pawn", "Gives your advantage away."),
+        (None, "a pawn", None),
+    ],
+)  # fmt: skip
+def test_what_is_won_agrees_with_the_count(said, won, agreed):
+    assert facts.by_the_count(said, won) == agreed
+
+
+def test_the_better_move_wins_what_the_other_one_missed():
+    missed = "Misses a way to win a bishop for a pawn. Your king was under attack."
+    assert facts.wins_what_was_missed("Wins a pawn.", missed) == "Wins a bishop for a pawn."
+    assert facts.wins_what_was_missed("Attacks their pawn on f7.", missed) == "Attacks their pawn on f7."
+    assert facts.wins_what_was_missed("Wins a pawn.", "Lets them win a knight.") == "Wins a pawn."

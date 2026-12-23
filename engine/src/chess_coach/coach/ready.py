@@ -25,13 +25,18 @@ _WHY = re.compile(
     r"\bwhy\b|\bwrong with\b|\bwhat'?s wrong\b|\binstead\b|\b(?:good|bad|fine|mistake|blunder|inaccuracy)\b"
     r"|\bwhat (?:if|about)\b|\bhow about\b|\bcan'?t i\b|\bcould i\b|\bworks?\b", re.I
 )  # fmt: skip
+_STILL_WHY = re.compile(
+    r"\bwhy (?:was|is|were) (?:that|it|this)(?: one| move)?\b.*\b(?:bad|wrong|mistake|blunder|losing)\b", re.I
+)
 _THEY_CAN = re.compile(
     r"\b(?:can|can'?t|cannot|could|couldn'?t) (?:they|he|she|white|black)\b|\bwhat if (?:they|he|she|white|black)\b"
     r"|\b(?:they|he|she|white|black) (?:can|could) just\b", re.I
 )  # fmt: skip
 _VERSUS = re.compile(r"\bbetter than\b|\bworse than\b|\bor\b|\bversus\b|\bvs\b|\bcompare", re.I)
 _LOOKED_FOR = re.compile(
-    r"\blook(?:ed|ing)? for\b|\bshould i have seen\b|\bhow (?:could|should) i have (?:seen|spotted|known)\b", re.I
+    r"\blook(?:ed|ing)? for\b|\bshould i have seen\b|\bhow (?:could|should) i have (?:seen|spotted|known)\b"
+    r"|\bhow (?:was|am) i (?:meant|supposed) to (?:see|spot|know|find)\b",
+    re.I,
 )
 
 _WORST = re.compile(r"\b(?:worst|mistakes?|wrong|cost|bad)\b", re.I)
@@ -72,18 +77,24 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
     if _BACK.search(question):
         return _taken_back(told)
     if not fresh:
-        return _field(question, _with_a_reason(told, earlier))
+        told = _with_a_reason(told, earlier)
+        return _why_again(question, told) or _how_to_see_it(question, told) or _field(question, told)
     if _BEST.search(question):
         return _one(question, told)  # why the one was bad belongs to it
     return _they_can(question, told) or _field(question, told) or _one(question, told)
 
 
-def about_the_player(question: str, results: Sequence[dict]) -> str | None:
-    """What to work on, or the game they threw away: the tool has worked it out and says it in `answer`."""
+def about_the_player(question: str, results: Sequence[dict], said: Sequence[str] = ()) -> str | None:
+    """What to work on, or the game they threw away: the tool has worked it out and says it in `answer`. `said` is
+    what they were told before, so that nobody reads the same numbers twice."""
     found = next((r for r in results if ("patterns" in r or "worst" in r) and r.get("answer")), None)
     if found is None or len(question.split()) > LONGEST or _HOW_TO.search(question):
         return None
-    return found["answer"] + (" Shall I make you a puzzle set for that?" if "patterns" in found else "")
+    if "patterns" not in found:
+        return found["answer"]
+    again = any(found["answer"] in s for s in said)
+    out = found["patterns"][0]["habit"] if again else found["answer"]
+    return f"{out} Shall I make you a puzzle set for that?"
 
 
 def _with_a_reason(told: dict, earlier: Sequence[dict]) -> dict:
@@ -124,15 +135,32 @@ def _takes_back(told: dict) -> str:
 
 
 def _still(told: dict) -> str:
-    """The count, for a move that takes nothing."""
-    same = re.match(r"Nothing is taken\. The count does not change: (.+)", told["count"])
-    return f"Nothing is taken, and {same[1].replace(' are ', ' are still ', 1)}" if same else ""
+    """The count, for a move that changes nothing about it."""
+    same = re.match(r"(.+)\. The count does not change: (.+)", told["count"])
+    return f"{same[1]}, and {same[2].replace(' are ', ' are still ', 1)}" if same else ""
 
 
 def _one(question: str, told: dict) -> str | None:
     if not (_WHY.search(question) or _BEST.search(question)):
         return None
     return f"{told['answer']} {_look_for(told)}" if _LOOKED_FOR.search(question) else told["answer"]
+
+
+def _why_again(question: str, told: dict) -> str | None:
+    """They were told what was wrong and ask again, so this time move by move."""
+    if not _STILL_WHY.search(question) or told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
+        return None
+    return " ".join(x for x in (*_captures(told), told["count"], _look_for(told)) if x)
+
+
+def _how_to_see_it(question: str, told: dict) -> str | None:
+    """The check that finds it, and what it finds, for a player who has been told already what was wrong."""
+    if not _LOOKED_FOR.search(question) or told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
+        return None
+    check = _look_for(told)
+    if not check or (told["why"] or "").startswith("Misses"):
+        return check or None
+    return f"{check} Here that finds {told['what_follows'][1].partition(':')[0]}."
 
 
 def _field(question: str, told: dict) -> str | None:
@@ -246,7 +274,8 @@ def _played_on(question: str, fresh: list[dict], opening: str) -> str:
         opening = opening.removeprefix("You did well: ") if _WORST.search(question) else opening
         return f"{opening[0].upper()}{opening[1:]}{' There was nothing you had to spot.' if looked else ''}"
     told = fresh[-1]
-    said = re.sub(rf"^{re.escape(told['move'])} (?!is )", "It ", told["answer"])
+    said = re.sub(rf"^{re.escape(told['move'])} is an? \w+\. ", "", told["answer"])  # that it was bad is said
+    said = re.sub(rf"^{re.escape(told['move'])} ", "It ", said)
     return f"{opening} {said} {_look_for(told)}" if looked else f"{opening} {said}"
 
 

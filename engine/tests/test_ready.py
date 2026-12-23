@@ -74,6 +74,25 @@ def test_everything_else_is_for_the_model(asked):
     assert ready.answer(asked, []) is None
 
 
+def test_how_it_could_have_been_seen():
+    asked = "how was i meant to see that"
+    check = "Before you move, ask what their next move could attack."
+    assert ready.answer(asked, [], [TOLD]) == f"{check} Here that finds 9...f6."
+    missed = TOLD | {"why": "Misses a way to win a pawn."}
+    assert ready.answer(asked, [], [missed]) == "Before you move, look at every check and capture you have."
+    assert ready.answer(asked, [], [TOLD | {"label": "Best"}]) is None
+
+
+def test_why_asked_again_is_answered_move_by_move():
+    lost = TAKEN | {"count": "In all, they win a bishop."}
+    assert ready.answer("why was that move so bad", [], [lost]) == (
+        "9...gxh6 takes your bishop on h6. In all, they win a bishop. Before you move, look at everything they can "
+        "take."
+    )
+    assert ready.answer("why was that move so bad", [], [lost | {"label": "Best"}]) is None
+    assert ready.answer("why is my king so weak", [], [lost]) is None
+
+
 def test_a_clue_is_given_as_it_is_and_never_made_up():
     assert ready.answer("give me a clue then, not the answer", [], [TOLD], "Look at every check.") == (
         "Look at every check."
@@ -82,9 +101,13 @@ def test_a_clue_is_given_as_it_is_and_never_made_up():
 
 
 def test_what_to_work_on_comes_from_the_tool():
-    found = {"answer": "Missed a winning capture: 30 times. Look at everything you can take.", "patterns": [{}]}
+    found = {"answer": "Missed a winning capture: 30 times. Look at everything you can take.", "patterns": [
+        {"habit": "Look at everything you can take."}]}  # fmt: skip
     assert ready.about_the_player("What should I work on this week?", [found]) == (
         f"{found['answer']} Shall I make you a puzzle set for that?"
+    )
+    assert ready.about_the_player("whats the one thing i should fix", [found], [f"{found['answer']} Shall I?"]) == (
+        "Look at everything you can take. Shall I make you a puzzle set for that?"
     )
     assert ready.about_the_player("make me a plan for what to work on", [found]) is None
     thrown = {"answer": "Against example_friend on 3 May, 12.Qb3.", "worst": {}}
@@ -175,6 +198,10 @@ def test_how_a_played_on_game_went():
     assert said.startswith("9.Bg5 cost you the most. It allows 9...f6, ")
     assert said.endswith("Before you move, ask what their next move could attack.")
     assert ready.answer("how did i do", [], [], "You did well.") == "You did well."
+    label = TOLD | {"answer": "9.Bg5 is an inaccuracy. The best reply is 9...f6. You are still a little better."}
+    assert ready.answer("how did i do", [label], [], cost) == (
+        "9.Bg5 cost you the most. The best reply is 9...f6. You are still a little better."
+    )
     well = "You did well: none of your moves lost much."
     assert ready.answer("which move was my worst", [], [], well) == "None of your moves lost much."
     assert ready.answer("how did i do, what should i have looked for", [], [], "You did well.") == (
