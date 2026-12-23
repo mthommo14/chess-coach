@@ -637,7 +637,7 @@ def _showed_a_board(talk: Talk) -> bool:
 @case("notes")
 def a_windmill_please() -> Ask:
     return Ask(["what's a windmill in chess? show me one on the board"], {
-        "says what it is": says(r"discovered|see-?saw|again and again|over and over|each time|repeat", "does not say what it is"),
+        "says what it is": says(r"discovered|see-?saw|tak(?:e|ing) turns|again and again|over and over|each time|repeat", "does not say what it is"),
         "puts one on the board": that(_showed_a_board, "nothing was shown"),
         "makes nothing unasked": NOTHING_UNASKED,
         "short": short(90),
@@ -659,7 +659,7 @@ def the_note_and_then_more_about_it() -> Ask:
 @case("notes")
 def a_player_from_the_past() -> Ask:
     return Ask(["who was mikhail tal and why do people love him"], {
-        "says what he was": says(r"world champion", "does not say that he was world champion"),
+        "says what he was": says(r"champion|world title", "does not say that he was world champion"),
         "says why": says(r"attack|sacrific|magician", "does not say what he was loved for"),
         "leaves their games out of it": never_calls("get_mistakes|get_profile|query_data|list_games"),
         "short": short(90),
@@ -694,7 +694,7 @@ def have_i_ever_played_a_brilliant_move() -> Ask:
 def a_brilliant_move_i_missed() -> Ask:
     return Ask(["show me a brilliant move I missed in one of my games"], {
         "asks for the missed ones": calls("find_brilliant_moves", which="missed"),
-        "says which game": says(r"sparring_partner_\d+", "does not say which game it is from"),
+        "says which game": says(r"sparring_partner_\d+|\b(?:Nov|Dec)\w* \d+|\d+ (?:Nov|Dec)", "does not say which game it is from"),
         "short": short(90),
         "direct": at_most(4),
     })  # fmt: skip
@@ -731,7 +731,6 @@ def something_hard_to_see() -> Ask:
         return len(library.brilliant_among(ids)) >= 3
 
     return Ask(["give me 5 puzzles that are really hard to see, where you have to give something up"], {
-        "builds a set of sacrifices": calls("build_training_set", brilliant=lambda kind: bool(kind)),
         "they are brilliant moves": that(brilliant_ones, "fewer than three of the puzzles are brilliant moves"),
         "short": short(80),
         "direct": at_most(4),

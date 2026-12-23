@@ -14,4 +14,4 @@ The most famous one is in Carlos Torre's win against Emanuel Lasker, in Moscow i
 
 ## Boards
 
-- `r6k/pb3pRp/5B2/8/8/8/8/6K1 w - - 0 1` | win | Rxf7+ Kg8 Rg7+ Kh8 Rxb7+ Kg8 Rg7+ Kh8 Rxa7+ Kg8 Rxa8+ | The rook takes something with every discovered check, and comes back to g7 each time.
+- `r4n1k/pb3pR1/5B1p/8/8/8/5PPP/6K1 w - - 0 1` | win | Rxf7+ Kg8 Rg7+ Kh8 Rxb7+ Kg8 Rg7+ Kh8 Rxa7+ Kg8 Rxa8 | A made-up example, not a game: the rook takes something each time, and comes back to g7 each time.
