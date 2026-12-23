@@ -4,7 +4,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import lessons, openings, training
+from chess_coach import config, lessons, openings, training
 from chess_coach.openings import Book, GameIndex, Opening, game_rows, key, parse_pgn_moves
 
 LINES = [
@@ -176,7 +176,7 @@ def test_a_book_move_met_by_another_order_of_moves_is_not_called_book(book):
 
 @pytest.mark.parametrize("rating", [700, 1130, 1900, None])
 def test_the_puzzles_of_a_lesson_are_at_the_players_level(book, data_dir, monkeypatch, rating):
-    """The same level as a training set, which follows the player's rating."""
+    """The same level as a training set, which follows how well the player plays."""
     asked = set()
 
     def library(tags, side, low, high, *_):
@@ -186,8 +186,8 @@ def test_the_puzzles_of_a_lesson_are_at_the_players_level(book, data_dir, monkey
     monkeypatch.setattr(lessons.openings, "book", lambda: book)
     monkeypatch.setattr(lessons.openings, "game_index", lambda side: None)
     monkeypatch.setattr(lessons.queries, "library_by_tags", library)
-    monkeypatch.setattr(lessons.queries, "rapid_rating", lambda: rating)
+    monkeypatch.setattr(lessons.queries, "rating_of", lambda kind: rating)
     lessons.puzzles_for(draft(book), "salt")
     assert asked == {training.rating_band()}
     [(low, high)] = asked
-    assert low <= (rating or training.DEFAULT_RATING) < high
+    assert low <= config.level().rating < high

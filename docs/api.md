@@ -238,9 +238,9 @@ It is a rule of this app: no other site's exact rule is public, so never say tha
 
 A move is brilliant when all of this is true:
 
-1. It gives something up: if the other side takes, they come out at least 2 points of material ahead, after everything that can be taken in return.
+1. It gives something up: if the other side takes a piece, they come out at least 2 points of material ahead, after everything that can be taken in return.
    A pawn is 1 point, a knight or bishop 3, a rook 5 and a queen 9.
-   A piece they have just taken, and that can be taken back, counts as taken back: half a trade is not a loss.
+   Taking back a piece that they have just taken is the other half of a trade, and does not count as winning one.
 2. It is a choice: not the answer to a check, and another legal move would have cost no more than a pawn, or at least 2 points less.
 3. It is clearly the best move: it is within 2 points of win chance of Stockfish's choice, and the best other move is at least 5 points worse, which makes every other move an inaccuracy or worse.
 4. It is sound: the side that plays it has a win chance of 50 or more against the best defence.
@@ -956,6 +956,8 @@ An `@` or a profile address instead of the bare name is understood.
 - `name` and `title` are what the account shows to everyone, or `null`.
 - `ratings` has `null` for a kind they have not played.
 - `level` is the `name` of the level these ratings give, or `null` without any.
+  It goes by rapid first.
+  Once their games are here, the level goes by the kind of game they play most, so it can change then.
 - `player_id` is the player here who has this account already, or `null`.
 - `404` with `not_found` when there is no such account, `400` with `bad_request` when it was closed or the name cannot be one, `429` with `too_many` when the site asks us to slow down, and `503` with `unavailable` when it does not answer.
 
@@ -1682,7 +1684,7 @@ Without the puzzle library the answer is `503` with `unavailable`.
 
 Whether a move is brilliant, why it works, and what happens when the piece is taken and when it is not.
 Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5", "move": "Nxe5", "lead_in": "g7g6", "fen_before_lead_in": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 3 4" }`, with `move` in UCI or SAN.
-`lead_in` (UCI) and `fen_before_lead_in` are optional and go together: send them when a `Puzzle` or a `BrilliantMove` has them, because a piece that has just been taken counts as one to take back.
+`lead_in` (UCI) and `fen_before_lead_in` are optional and go together: send them when a `Puzzle` or a `BrilliantMove` has them, because taking back is not the same as taking.
 
 ```json
 {

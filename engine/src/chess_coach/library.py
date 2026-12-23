@@ -242,12 +242,59 @@ def brilliant_moves() -> Iterator[duckdb.DuckDBPyConnection | None]:
         yield con if there else None
 
 
+def some_brilliant(kind: str, low: int, high: int, count: int, without: list[str], salt: str) -> list[str]:
+    """The ids of `count` brilliant puzzles in a random order fixed by `salt`: of one kind, or with "any" one of each
+    kind before a second."""
+    with brilliant_moves() as con:
+        if con is None:
+            return []
+        rows = con.execute(
+            "SELECT puzzle_id FROM (SELECT *, hash(puzzle_id || $salt) AS h FROM brilliant "
+            "WHERE rating BETWEEN $low AND $high AND $kind IN ('any', kind) "
+            "AND NOT list_contains($without, puzzle_id)) "
+            "ORDER BY row_number() OVER (PARTITION BY kind ORDER BY h), h LIMIT $count",
+            {"salt": salt, "low": low, "high": high, "kind": kind, "without": without, "count": count},
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
+def count_brilliant() -> list[tuple[str, int, int]]:
+    """(kind, rating rounded down to 100, how many there are)."""
+    with brilliant_moves() as con:
+        if con is None:
+            return []
+        return con.execute("SELECT kind, rating // 100 * 100, count(*) FROM brilliant GROUP BY ALL").fetchall()
+
+
+def brilliant_among(puzzles: list[str]) -> set[str]:
+    """Which of these puzzle ids, written as the API does, are library puzzles with a brilliant answer."""
+    ids = [i.removeprefix("lichess:") for i in puzzles if i.startswith("lichess:")]
+    with brilliant_moves() as con:
+        if con is None or not ids:
+            return set()
+        rows = con.execute("SELECT puzzle_id FROM brilliant WHERE list_contains(?, puzzle_id)", [ids]).fetchall()
+    return {f"lichess:{row[0]}" for row in rows}
+
+
+def brilliant_of_the_day(date: str, low: int, high: int) -> str | None:
+    """One of the hardest to see among a few drawn for that date."""
+    with brilliant_moves() as con:
+        if con is None:
+            return None
+        row = con.execute(
+            "SELECT puzzle_id FROM (SELECT *, hash(puzzle_id || ?) AS h FROM brilliant WHERE rating BETWEEN ? AND ? "
+            "ORDER BY h LIMIT 20) ORDER BY score DESC, h LIMIT 1",
+            [date, low, high],
+        ).fetchone()
+    return row[0] if row else None
+
+
 # ---------- the part a hosted copy gets ----------
 
 BELOW, ABOVE = 500, 800  # around the player's rating; training asks for 450 under it to 750 over it
 PER_THEME = 300  # for each theme, in each 100 points of rating
 PER_OPENING = 20  # for each opening tag and side to move, in each 200 points
-PER_KIND = 150  # for each kind of brilliant move, in each 100 points
+PER_KIND = 60  # for each kind of brilliant move, in each 100 points of all ratings: the player picks the level
 LIKED, LIKED_ENOUGH = 80, 50  # Lichess popularity: what training asks for first, and the least a lesson accepts
 DEFAULT_RATING = 1100
 
@@ -274,10 +321,9 @@ def write_part(target, part: dict) -> dict:
         if part["per_kind"]:
             con.execute(f"ATTACH '{str(brilliant_db()).replace(chr(39), chr(39) * 2)}' AS found (READ_ONLY)")
             con.execute(
-                "INSERT INTO brilliant SELECT puzzle_id, rating, kind, score FROM found.brilliant "
-                "WHERE rating BETWEEN ? AND ? QUALIFY row_number() OVER "
-                "(PARTITION BY kind, rating // 100 ORDER BY hash(puzzle_id)) <= ? ORDER BY rating, puzzle_id",
-                [part["low"], part["high"], part["per_kind"]],
+                "INSERT INTO brilliant SELECT puzzle_id, rating, kind, score FROM found.brilliant QUALIFY row_number() "
+                "OVER (PARTITION BY kind, rating // 100 ORDER BY hash(puzzle_id)) <= ? ORDER BY rating, puzzle_id",
+                [part["per_kind"]],
             )
             con.execute("DETACH found")
         con.execute(
@@ -312,8 +358,9 @@ def write_part(target, part: dict) -> dict:
         con.execute("DROP TABLE pool; DROP TABLE keep; DETACH whole")
         left_out = (
             f"Left out: ratings under {part['low']} and over {part['high']}, puzzles less popular than {LIKED_ENOUGH}, "
-            f"and all but {part['per_theme']} for each theme and {part['per_kind']} for each kind of brilliant move in "
-            f"each 100 points of rating and {part['per_opening']} for each opening and side in each 200 points."
+            f"and all but {part['per_theme']} for each theme in each 100 points of rating and {part['per_opening']} "
+            f"for each opening and side in each 200 points. Brilliant moves are there for every rating, up to "
+            f"{part['per_kind']} of each kind in each 100 points."
         )
         meta = _count_up(con, about | {"left_out": left_out})
     finally:

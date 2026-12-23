@@ -1,4 +1,4 @@
-"""Brilliant moves in the player's analysed games: the ones either side played, and the ones the player missed.
+"""Brilliant moves in the player's analysed games: the ones that either side played or missed.
 
 Most moves are settled by what the analysis has stored and by counting on the board. Stockfish then looks at the few
 that are left once more, at the depth of the analysis, for how good the best other move is. Its answers are kept in
@@ -24,7 +24,7 @@ MISSED_LOSS = 0.05  # a move this much worse than Stockfish's choice may have mi
 def candidates(moves: pl.DataFrame) -> list[dict]:
     """The moves worth a search, played or missed, as rows of the `brilliants` table without the win chances."""
     good = (pl.col("loss") < brilliant.AS_GOOD / 100) & (pl.col("mover_win_after") >= brilliant.SOUND)
-    missed = pl.col("mine") & (pl.col("loss") >= MISSED_LOSS) & (pl.col("mover_win_before") >= brilliant.SOUND)
+    missed = (pl.col("loss") >= MISSED_LOSS) & (pl.col("mover_win_before") >= brilliant.SOUND)
     before = {(r["game_id"], r["ply"]): r for r in moves.select("game_id", "ply", "fen_before", "uci").to_dicts()}
     out = []
     for r in moves.filter(good | missed).sort("game_id", "ply").iter_rows(named=True):
@@ -70,7 +70,7 @@ def run(workers: int, on_progress: Progress | None = None) -> pl.DataFrame:
     write_parquet(df, parquet_dir() / "brilliants.parquet")
     mine = df.filter(pl.col("mine"))
     print(f"Brilliant moves: {mine['found'].sum()} played by the player, {(~mine['found']).sum()} missed, "
-          f"{df.height - mine.height} played by opponents")  # fmt: skip
+          f"{df.height - mine.height} by opponents")  # fmt: skip
     return df
 
 
@@ -96,6 +96,16 @@ def in_game(game_id: str) -> dict[int, dict]:
 
 # The player's own: a pasted game of other people has a side called "mine" as well.
 _MINE = f"FROM brilliants b JOIN games g USING (game_id) WHERE b.mine AND g.rules <> '{STUDY}' AND b.found = ?"
+
+
+def puzzle_ids(kind: str = "any") -> list[str]:
+    """The player's own puzzles that ask for a brilliant move of this kind, newest game first."""
+    rows = _query(
+        "SELECT DISTINCT p.id, p.ended_at FROM puzzles p JOIN brilliants b ON b.game_id = p.game_id AND b.fen = p.fen "
+        "AND b.uci = p.solution[1].uci WHERE ? IN ('any', b.kind) ORDER BY p.ended_at DESC, p.id",
+        [kind],
+    )
+    return [r["id"] for r in rows]
 
 
 def count(found: bool) -> int:

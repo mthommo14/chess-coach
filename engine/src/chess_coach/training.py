@@ -1,22 +1,31 @@
 """Training sets built by rule, and puzzles played in text.
 
-`build` answers "give me 10 puzzles on that" in one step: the player's own positions with that mistake first, then
-library puzzles on the themes that train it, near the player's level, easier first, exactly the number asked for.
+`build` answers "give me 10 puzzles on that" in one step: puzzles that went wrong and are due to come back, the player's
+own positions with that mistake, then library puzzles on the themes that train it, near the player's level. A set goes
+from easier to harder, and does not ask for the same idea twice in a row when it can help it.
 """
 
 import re
+import secrets
 from collections import Counter
+from dataclasses import dataclass
 
 import chess
 
-from chess_coach import queries, state, validate
+from chess_coach import brilliant, brilliant_games, comeback, config, library, queries, state, validate
 from chess_coach.classify import DRILLS, PATTERNS
-from chess_coach.words import numbered
+from chess_coach.words import MOTIFS, numbered
 
 MAX_SET = 50
 RATING_BELOW, RATING_ABOVE = 50, 350  # Lichess puzzle ratings run higher than Chess.com rapid ratings
-DEFAULT_RATING = 1100
 MIN_POPULARITY = 80
+# The puzzle ratings to choose from at each step of `level.STEPS`. They meet, so that every puzzle belongs to one.
+LEVELS = {"new": (400, 799), "beginner": (800, 1199), "club": (1200, 1699), "strong": (1700, 2199),
+          "master": (2200, 3400)}  # fmt: skip
+AGAIN = 5  # up to one puzzle in so many is one that went wrong and is due to come back
+SPARE = 3  # library puzzles looked at for each one taken, to have ideas to choose from
+SAME_IDEA = 3  # at most one library puzzle in so many has the same idea, when there are enough others
+NEAR = 3  # how far ahead to look for a puzzle that is not like the last one
 # Themes that say where a position comes from or what it asks for. The rest name a trick, and a safe-move puzzle carries
 # the trick to avoid: "mate in 2" must not turn into a position where the player is about to be mated.
 SITUATIONS = {"opening", "middlegame", "endgame", "defensiveMove", "quietMove", "equality", "advantage", "crushing"}
@@ -27,70 +36,129 @@ class TrainingError(ValueError):
 
 
 def rating_band(harder: int = 0) -> tuple[int, int]:
-    """The library ratings to train at: a little under the rapid rating to well over it; `harder` moves it in 200s."""
-    base = (queries.rapid_rating() or DEFAULT_RATING) + 200 * harder
+    """The library ratings to train at: a little under the player's rating to well over it; `harder` moves it in
+    200s."""
+    base = config.level().rating + 200 * harder
     return max(400, base - RATING_BELOW), max(700, base + RATING_ABOVE)
 
 
-def pick(count: int, pattern: str | None = None, themes: list[str] | None = None, opening: str | None = None,
-         source: str = "mix", harder: int = 0, seen_move: tuple[str, int] | None = None) -> list[dict]:  # fmt: skip
-    """`count` puzzles. A mix takes up to half from the player's games and the rest from the library, more of one when
-    the other is short. `seen_move` is the (game, ply) the player has just looked at: its puzzles are left out unless
-    nothing else fits."""
-    if pattern and pattern not in PATTERNS:
-        raise TrainingError(f"There is no mistake pattern {pattern}. Use one of: {', '.join(PATTERNS)}.")
-    if not 1 <= count <= MAX_SET:
-        raise TrainingError(f"A set has 1 to {MAX_SET} puzzles.")
-    own: list[dict] = []
-    want = count if source == "mine" else count // 2
-    if source != "library":
-        seen: set[str] = set()
-        for found in queries.search_my_puzzles(themes=themes, opening=opening, pattern=pattern, limit=100):
-            p = found["puzzle"]
-            if p["kind"] == "safe_move" and any(not _situation(t) for t in themes or ()):
-                continue
-            if p["game"]["id"] + str(p["game"]["move_no"]) not in seen and validate.is_valid(p):
-                seen.add(p["game"]["id"] + str(p["game"]["move_no"]))  # one puzzle per mistake
-                own.append(p)
-    just_seen = [p for p in own if seen_move and p["id"].startswith(f"mine:{seen_move[0]}:{seen_move[1]}:")]
-    own = _spread([p for p in own if p not in just_seen])
-    library: list[dict] = []
-    if source != "mine":
-        low, high = rating_band(harder)
-        # A pattern trains with any of its themes, in turn; themes the player named must all be present.
-        wanted = [themes] if themes else [[t] for t in PATTERNS[pattern][2]] if pattern else [None]
-        wanted = wanted or [None]
-        need = count - min(want, len(own))
-        for i, group in enumerate(wanted):
-            share = -(-(need - len(library)) // (len(wanted) - i))
-            found, _ = queries.search_library(
-                themes=group,
-                opening=opening,
-                rating_min=low,
-                rating_max=high,
-                min_popularity=MIN_POPULARITY,
-                limit=min(100, share + len(library)),
-            )
-            have = {p["id"] for p in library}
-            library += [p for p in found if p["id"] not in have and validate.is_valid(p)][:share]
-        library.sort(key=lambda p: (p["rating"], p["id"]))
-    if not own and not library:
-        own = just_seen
-    own = own[: max(want, count - len(library))]  # what the library cannot give comes from the player's games
-    if not own and not library:
-        if source == "mine":
-            raise TrainingError("None of your own games has a puzzle like that yet. Choose Both or Library.")
-        if not queries.library_ready():
-            raise TrainingError("The Lichess puzzle library is not installed, and none of your own puzzles match.")
-        raise TrainingError("No puzzles match that. Try a wider theme.")
-    out: list[dict] = []
-    for i in range(max(len(own), len(library))):
-        out += own[i : i + 1] + library[i : i + 1]
-    return out
+@dataclass(frozen=True)
+class Wish:
+    """What a set should be made of."""
+
+    count: int = 10
+    pattern: str | None = None  # a kind of mistake, one of PATTERNS
+    themes: list[str] | None = None  # of Lichess, all of them in each puzzle
+    opening: str | None = None
+    source: str = "mix"  # or "mine" or "library"
+    harder: int = 0  # steps of 200 rating points
+    level: str | None = None  # one of LEVELS, in place of the player's own
+    brilliant: str | None = None  # "any" or one of brilliant.KINDS: only puzzles whose answer is a brilliant move
+    again: bool = False  # only puzzles that are due to come back
+    seen_move: tuple[str, int] | None = None  # the (game, ply) the player has just looked at
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.count <= MAX_SET:
+            raise TrainingError(f"A set has 1 to {MAX_SET} puzzles.")
+        if self.pattern and self.pattern not in PATTERNS:
+            raise TrainingError(f"There is no mistake pattern {self.pattern}. Use one of: {', '.join(PATTERNS)}.")
+        if self.level and self.level not in LEVELS:
+            raise TrainingError(f"There is no level {self.level}. Use one of: {', '.join(LEVELS)}.")
+        if self.brilliant and self.brilliant not in ("any", *brilliant.KINDS):
+            raise TrainingError(f"There is no brilliant move of the kind {self.brilliant}. Use any, or one of: "
+                                f"{', '.join(brilliant.KINDS)}.")  # fmt: skip
+        if self.brilliant and (self.pattern or self.themes or self.opening):
+            raise TrainingError("Brilliant moves cannot be combined with a mistake, a theme or an opening.")
+
+    @property
+    def band(self) -> tuple[int, int]:
+        if self.level is None:
+            return rating_band(self.harder)
+        low, high = LEVELS[self.level]
+        return low + 200 * self.harder, high + 200 * self.harder
+
+
+def pick(wish: Wish) -> list[dict]:
+    """The puzzles for a set, in the order to play them. A mix takes up to half from the player's games and the rest
+    from the library, more of one when the other is short."""
+    back = comeback.schedule(state.attempts())
+    due = [p for p in _puzzles(comeback.due(back)) if _fits(p, wish)]
+    if wish.again:
+        if not due:
+            raise TrainingError("No puzzle like that is due to come back yet.")
+        return _in_order(due[: wish.count], wish)
+    due = due[: wish.count // AGAIN]
+    room = wish.count - len(due)
+    want = room if wish.source == "mine" else max(0, wish.count // 2 - sum(p["source"] == "mine" for p in due))
+    own, aside = _own(wish, set(back)) if wish.source != "library" else ([], [])
+    found = _from_library(wish, room - min(want, len(own))) if wish.source != "mine" else []
+    if not (due or own or found):
+        own = aside
+    own = own[: max(want, room - len(found))]  # what the library cannot give comes from the player's games
+    if not (due or own or found):
+        raise TrainingError(_nothing_fits(wish))
+    return _in_order(due + own + found, wish)
+
+
+def _nothing_fits(wish: Wish) -> str:
+    if wish.source == "mine":
+        return "None of your own games has a puzzle like that yet. Choose Both or Library."
+    if not queries.library_ready():
+        return "The Lichess puzzle library is not installed, and none of your own puzzles match."
+    if wish.brilliant:
+        return "There is no brilliant move like that left at this level. Try another kind or level."
+    return "No puzzles match that. Try a wider theme."
+
+
+# ---------- where the puzzles come from ----------
+
+
+def _puzzles(ids: list[str]) -> list[dict]:
+    """These puzzles in this order, without the ones that are gone."""
+    found = queries.get_puzzles(ids) if ids else {}
+    return [found[i] for i in ids if i in found and validate.is_valid(found[i])]
+
+
+def _fits(p: dict, wish: Wish) -> bool:
+    """Whether a puzzle that comes back belongs in this set."""
+    low, high = wish.band
+    return (
+        wish.source in ("mix", "mine" if p["source"] == "mine" else "library")
+        and (wish.level is None or p["rating"] is None or low <= p["rating"] <= high)
+        and (not wish.brilliant or (bool(p["brilliant"]) and wish.brilliant in ("any", p["brilliant"]["kind"])))
+        and (not wish.themes or (set(wish.themes) <= set(p["themes"]) and not _asks_the_opposite(p, wish)))
+        and (not wish.pattern or any(theme in p["themes"] for theme in PATTERNS[wish.pattern][2]))
+        and (not wish.opening or queries._norm(wish.opening) in queries._norm(p["opening"] or ""))
+    )
+
+
+def _asks_the_opposite(p: dict, wish: Wish) -> bool:
+    return p["kind"] == "safe_move" and any(not _situation(theme) for theme in wish.themes or ())
 
 
 def _situation(theme: str) -> bool:
     return theme in SITUATIONS or theme.endswith("Endgame")
+
+
+def _own(wish: Wish, waiting: set[str]) -> tuple[list[dict], list[dict]]:
+    """Puzzles from the player's games, one from each of the newest games before a second. Then the ones to fall
+    back on: from the move they have just looked at, and those that wait to come back."""
+    if wish.brilliant:
+        solved = state.solved_ids()
+        found = _puzzles([i for i in brilliant_games.puzzle_ids(wish.brilliant) if i not in solved])
+    else:
+        rows = queries.search_my_puzzles(themes=wish.themes, opening=wish.opening, pattern=wish.pattern, limit=100)
+        found = [row["puzzle"] for row in rows if validate.is_valid(row["puzzle"])]
+    just_seen = "mine:{}:{}:".format(*wish.seen_move) if wish.seen_move else None
+    own, aside, had = [], [], set()
+    for p in found:
+        mistake = (p["game"]["id"], p["game"]["move_no"])
+        if mistake in had or _asks_the_opposite(p, wish):
+            continue
+        had.add(mistake)
+        later = p["id"] in waiting or (just_seen and p["id"].startswith(just_seen))
+        (aside if later else own).append(p)
+    return _spread(own), _spread(aside)
 
 
 def _spread(puzzles: list[dict]) -> list[dict]:
@@ -101,6 +169,92 @@ def _spread(puzzles: list[dict]) -> list[dict]:
         placed.append((turn[p["game"]["id"]], p))
         turn[p["game"]["id"]] += 1
     return [p for _, p in sorted(placed, key=lambda x: x[0])]
+
+
+def _from_library(wish: Wish, need: int) -> list[dict]:
+    low, high = wish.band
+    if wish.brilliant:
+        tried = [i.removeprefix("lichess:") for i in state.attempted_ids() if i.startswith("lichess:")]
+        ids = library.some_brilliant(wish.brilliant, low, high, need, tried, secrets.token_hex(8))
+        return _puzzles([f"lichess:{i}" for i in ids])
+    # A pattern trains with any of its themes, in turn; themes the player named must all be present.
+    groups = [wish.themes] if wish.themes else [[t] for t in PATTERNS[wish.pattern][2]] if wish.pattern else [None]
+    out: list[dict] = []
+    for i, group in enumerate(groups):
+        share = -(-(need - len(out)) // (len(groups) - i))
+        found, _ = queries.search_library(
+            themes=group,
+            opening=wish.opening,
+            rating_min=low,
+            rating_max=high,
+            min_popularity=MIN_POPULARITY,
+            limit=min(100, SPARE * share + len(out)),
+        )
+        have = {p["id"] for p in out}
+        out += _varied([p for p in found if p["id"] not in have and validate.is_valid(p)], share, wish)
+    return out
+
+
+def _varied(puzzles: list[dict], count: int, wish: Wish) -> list[dict]:
+    """`count` of the puzzles, with no idea in more than its share of them unless there are too few others."""
+    most, times = -(-count // SAME_IDEA), Counter()
+    first, rest = [], []
+    for p in puzzles:
+        idea = _idea(p, wish)
+        times[idea] += 1
+        (first if idea is None or times[idea] <= most else rest).append(p)
+    return (first + rest)[:count]
+
+
+# ---------- the order to play them in ----------
+
+
+def _idea(p: dict, wish: Wish) -> str | None:
+    """What a puzzle turns on, apart from what every puzzle of the set was asked to have."""
+    if wish.brilliant:
+        return p["brilliant"]["kind"] if p["brilliant"] else None
+    asked = wish.themes or ()
+    if any(theme.startswith("mate") for theme in p["themes"]) and not any(theme.startswith("mate") for theme in asked):
+        return "mate"
+    return next((theme for theme in p["themes"] if theme in MOTIFS and theme not in asked), None)
+
+
+def _hardness(p: dict) -> int:
+    """How hard a puzzle from the player's own games looks: they have no rating. In rating points, from what the length
+    and the first move of the answer add to a library puzzle (engine/README.md, "Training sets")."""
+    first = (p["solution"] or p["acceptable"])[0]["san"]
+    if first.endswith("#"):
+        return -100
+    return 240 * (len(p["solution"]) // 2) + (0 if first.endswith("+") else 230 if "x" in first else 350)
+
+
+def _rating(p: dict, wish: Wish) -> int:
+    """In a set of brilliant moves, how hard the first move is to see counts beside how hard the whole puzzle is."""
+    return p["rating"] + (2 * p["brilliant"]["score"] if wish.brilliant and p["brilliant"] else 0)
+
+
+def _in_order(puzzles: list[dict], wish: Wish) -> list[dict]:
+    """From easier to harder, the player's own spread evenly among the others, and not two alike in a row when one of
+    the next few is different."""
+    own = sorted((p for p in puzzles if p["source"] == "mine"), key=_hardness)
+    rated = sorted((p for p in puzzles if p["source"] != "mine"), key=lambda p: (_rating(p, wish), p["id"]))
+    placed = [((i + 0.5) / len(group), p) for group in (own, rated) for i, p in enumerate(group)]
+    left = [p for _, p in sorted(placed, key=lambda x: x[0])]
+    out: list[dict] = []
+    while left:
+        other = (i for i, p in enumerate(left[:NEAR]) if not out or not _alike(out[-1], p, wish))
+        out.append(left.pop(next(other, 0)))
+    return out
+
+
+def _alike(a: dict, b: dict, wish: Wish) -> bool:
+    if a["game"] and b["game"] and a["game"]["id"] == b["game"]["id"]:
+        return True
+    idea = _idea(a, wish)
+    return idea is not None and idea == _idea(b, wish)
+
+
+# ---------- sets ----------
 
 
 def _unused(title: str) -> str:
@@ -119,31 +273,39 @@ def theme_name(theme: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def build(
-    count: int = 10,
-    pattern: str | None = None,
-    themes: list[str] | None = None,
-    opening: str | None = None,
-    source: str = "mix",
-    harder: int = 0,
-    title: str | None = None,
-    session_id: str | None = None,
-    seen_move: tuple[str, int] | None = None,
-) -> dict:
-    """Pick and store a set. Returns its summary with how many puzzles came from where."""
-    puzzles = pick(count, pattern, themes, opening, source, harder, seen_move)
+def build(count: int = 10, *, title: str | None = None, session_id: str | None = None, **wish) -> dict:
+    """Pick and store a set, with the fields of `Wish`. Returns its summary with how many puzzles came from where."""
+    asked = Wish(count, **wish)
+    puzzles = pick(asked)
     mine = sum(p["source"] == "mine" for p in puzzles)
-    named = ", ".join(theme_name(theme) for theme in themes or ())
-    subject = DRILLS[pattern] if pattern else opening or named or "Mixed puzzles"
     rated = [p["rating"] for p in puzzles if p["rating"]]
     parts = [f"{mine} from your own games"] if mine else []
     if rated:
-        parts.append(f"{len(rated)} from Lichess, rated {min(rated)} to {max(rated)}")
+        between = f"rated {min(rated)} to {max(rated)}" if len(rated) > 1 else f"rated {rated[0]}"
+        parts.append(f"{len(rated)} from Lichess, {between}")
     text = " and ".join(parts)
-    summary = state.create_set(
-        _unused(title or f"{subject[0].upper()}{subject[1:]}"), f"{text[0].upper()}{text[1:]}.", puzzles, session_id
-    )
+    rationale = f"{text[0].upper()}{text[1:]}."
+    back = comeback.schedule(state.attempts())
+    if again := sum(p["id"] in back for p in puzzles):
+        rationale += f" {again} of them went wrong before and {'comes' if again == 1 else 'come'} back."
+    summary = state.create_set(_unused(title or _subject(asked)), rationale, puzzles, session_id)
     return summary | {"from_your_games": mine, "asked_for": count}
+
+
+def _subject(wish: Wish) -> str:
+    if wish.again:
+        return "Puzzles that come back"
+    if wish.brilliant:
+        return "Brilliant moves" if wish.brilliant == "any" else f"Brilliant: {brilliant.KINDS[wish.brilliant][0]}"
+    named = ", ".join(theme_name(theme) for theme in wish.themes or ())
+    subject = DRILLS[wish.pattern] if wish.pattern else wish.opening or named or "Mixed puzzles"
+    return f"{subject[0].upper()}{subject[1:]}"
+
+
+def coming_back() -> dict:
+    """How many puzzles are due to come back, and when the next one after those is."""
+    back = comeback.schedule(state.attempts())
+    return {"due": len(comeback.due(back)), "next_at": queries.iso(comeback.next_after(back))}
 
 
 def find_set(title: str | None) -> dict | None:

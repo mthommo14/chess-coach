@@ -70,7 +70,7 @@ def _tables() -> list[Table]:
             "brilliants",
             "brilliants.parquet",
             lambda: schemas.BRILLIANTS,
-            "Brilliant moves in the analysed games: played by either side, or missed by the player.",
+            "Brilliant moves in the analysed games, played or missed by either side.",
         ),
         Table(
             "opening_moves",

@@ -1,6 +1,8 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
-from chess_coach import queries, state, training
+from chess_coach import comeback, level, queries, state, training
 
 MISSED = "mine:1:7:missed_chance"
 
@@ -9,6 +11,10 @@ MISSED = "mine:1:7:missed_chance"
 def ready(built):
     state.init()
     return built
+
+
+def pick(count: int, **wish) -> list[dict]:
+    return training.pick(training.Wish(count, **wish))
 
 
 def test_a_set_mixes_own_and_library_puzzles_and_stores_it(ready):
@@ -94,18 +100,18 @@ def test_an_empty_search_says_what_is_missing(ready, monkeypatch, source, instal
 
 
 def test_a_mix_is_filled_from_own_games_when_the_library_is_missing(ready, monkeypatch):
-    mine = training.pick(3, source="mine")
+    mine = pick(3, source="mine")
     monkeypatch.setattr(training.queries, "search_library", lambda **_: ([], 0))
-    assert [p["id"] for p in training.pick(3)] == [p["id"] for p in mine]
+    assert [p["id"] for p in pick(3)] == [p["id"] for p in mine]
 
 
 def test_a_set_leaves_out_the_position_just_looked_at(ready):
-    usual = training.pick(3, themes=["mateIn1"], harder=-1)
+    usual = pick(3, themes=["mateIn1"], harder=-1)
     assert usual[0]["id"] == MISSED  # what the player met again after solving it on the home page
-    fresh = training.pick(3, themes=["mateIn1"], harder=-1, seen_move=("1", 7))
+    fresh = pick(3, themes=["mateIn1"], harder=-1, seen_move=("1", 7))
     assert fresh and not any(p["id"].startswith("mine:1:7:") for p in fresh)
     # It is still better than no set at all.
-    only = training.pick(3, themes=["mateIn1"], source="mine", seen_move=("1", 7))
+    only = pick(3, themes=["mateIn1"], source="mine", seen_move=("1", 7))
     assert [p["id"] for p in only] == [MISSED]
 
 
@@ -125,9 +131,9 @@ def test_a_trick_by_name_never_brings_a_position_where_it_must_be_avoided(ready,
     safe = next(found for found in own if found["puzzle"]["kind"] == "safe_move")
     monkeypatch.setattr(training.queries, "search_my_puzzles", lambda **_: [safe])
     with pytest.raises(training.TrainingError):
-        training.pick(1, themes=["mateIn2"], source="mine")
-    assert training.pick(1, themes=["defensiveMove"], source="mine") == [safe["puzzle"]]
-    assert training.pick(1, themes=["rookEndgame"], source="mine") == [safe["puzzle"]]
+        pick(1, themes=["mateIn2"], source="mine")
+    assert pick(1, themes=["defensiveMove"], source="mine") == [safe["puzzle"]]
+    assert pick(1, themes=["rookEndgame"], source="mine") == [safe["puzzle"]]
 
 
 def test_a_set_is_found_by_name_or_part_of_it(ready):
@@ -135,3 +141,131 @@ def test_a_set_is_found_by_name_or_part_of_it(ready):
     made = training.build(1, themes=["mateIn1"], source="mine", title="Mates in one")
     assert training.find_set("mates IN one")["id"] == training.find_set("mates")["id"] == made["id"]
     assert training.find_set(None)["id"] == made["id"] and training.find_set("forks") is None
+
+
+# ---------- what comes back ----------
+
+
+def _at(days: float) -> str:
+    return (datetime.now(UTC) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _tries(*tries: tuple[float, str, bool]) -> list[dict]:
+    return [{"puzzle_id": "p", "created_at": _at(day), "result": result, "first_try": first}
+            for day, result, first in tries]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("tries", "wait"),
+    [
+        ([(-1, "solved", True)], None),  # never went wrong
+        ([(-1, "failed", False)], 1),
+        ([(-1, "solved", False)], 1),  # solved in the end is not solved at once
+        ([(-3, "failed", False)], -1),
+        ([(-3, "failed", False), (-3, "solved", True)], -1),  # again at once proves little
+        ([(-3, "failed", False), (0, "skipped", False)], -1),
+        ([(-3, "failed", False), (0, "solved", True)], 7),
+        ([(-13, "failed", False), (-10, "solved", True), (0, "solved", True)], 21),
+        ([(-13, "failed", False), (-10, "solved", True), (0, "failed", False)], 2),  # starts over
+        ([(-50, "failed", False), (-45, "solved", True), (-30, "solved", True), (0, "solved", True)], None),
+    ],
+)
+def test_a_puzzle_that_went_wrong_comes_back_after_longer_and_longer(tries, wait):
+    back = comeback.schedule(_tries(*tries))
+    if wait is None:
+        assert back == {}
+        return
+    assert abs((back["p"] - datetime.now(UTC)) - timedelta(days=wait)) < timedelta(minutes=1)
+    assert comeback.due(back) == (["p"] if wait < 0 else [])
+    assert comeback.next_after(back) == (None if wait < 0 else back["p"])
+
+
+def _went_wrong(monkeypatch, **days: float) -> None:
+    """These puzzles were failed so many days ago."""
+    rows = [{"puzzle_id": puzzle.replace("_", ":"), "set_id": None, "created_at": _at(-ago), "result": "failed",
+             "first_try": 0} for puzzle, ago in days.items()]  # fmt: skip
+    monkeypatch.setattr(state, "attempts", lambda: rows)
+    monkeypatch.setattr(state, "attempted_ids", lambda: {r["puzzle_id"] for r in rows})
+
+
+def test_a_set_brings_back_what_is_due_and_says_so(ready, monkeypatch):
+    _went_wrong(monkeypatch, lichess_tst01=3)
+    out = training.build(5, themes=["mateIn1"], source="library", harder=-1)
+    assert [p["id"] for p in state.get_set_items(out["id"])].count("lichess:tst01") == 1
+    assert out["rationale"].endswith("1 of them went wrong before and comes back.")
+    _went_wrong(monkeypatch, lichess_tst01=1)
+    assert "lichess:tst01" not in {p["id"] for p in pick(5, themes=["mateIn1"], harder=-1)}
+
+
+def test_one_in_five_at_most_comes_back(ready, monkeypatch):
+    _went_wrong(monkeypatch, lichess_tst01=3, lichess_tst02=4)
+    puzzles = pick(5, themes=["mateIn1"], harder=-1)
+    assert [p["id"] for p in puzzles if p["source"] == "lichess"] == ["lichess:tst02"]  # the longest overdue
+    assert {p["id"] for p in pick(5, again=True)} == {"lichess:tst01", "lichess:tst02"}
+    assert training.build(5, again=True)["title"] == "Puzzles that come back"
+
+
+def test_only_what_fits_comes_back(ready, monkeypatch):
+    _went_wrong(monkeypatch, lichess_tst01=3)
+    for other in ({"themes": ["fork"]}, {"source": "mine"}, {"opening": "Sicilian"}, {"level": "club"},
+                  {"brilliant": "any"}):  # fmt: skip
+        with pytest.raises(training.TrainingError, match="due to come back"):
+            pick(5, again=True, **other)
+    for same in ({"themes": ["mateIn1"]}, {"pattern": "missed_mate"}, {"opening": "Kings Pawn"}, {"level": "beginner"}):
+        assert [p["id"] for p in pick(5, again=True, **same)] == ["lichess:tst01"]
+
+
+def test_an_own_puzzle_waits_too_unless_there_is_nothing_else(ready, monkeypatch):
+    rows = [{"puzzle_id": MISSED, "set_id": None, "created_at": _at(-1), "result": "failed", "first_try": 0}]
+    monkeypatch.setattr(state, "attempts", lambda: rows)
+    assert [p["id"] for p in pick(1, themes=["mateIn1"], source="mine")] == [MISSED]  # better than nothing
+    assert MISSED not in {p["id"] for p in pick(3, themes=["mateIn1"], harder=-1)}
+
+
+def test_the_options_say_what_is_due_and_what_is_next(ready, monkeypatch):
+    assert training.coming_back() == {"due": 0, "next_at": None}
+    _went_wrong(monkeypatch, lichess_tst01=3, lichess_tst02=1)
+    out = training.coming_back()
+    assert out["due"] == 1 and out["next_at"][:10] == _at(1)[:10]
+
+
+# ---------- the order ----------
+
+
+def _puzzle(name: str, rating: int | None = None, themes: tuple = (), game: str | None = None, first="Qa1") -> dict:
+    return {"id": name, "source": "mine" if game else "lichess", "rating": rating, "themes": list(themes),
+            "game": {"id": game} if game else None, "brilliant": None, "acceptable": [],
+            "solution": [{"san": first}]}  # fmt: skip
+
+
+def _order(*puzzles: dict, **wish) -> str:
+    return "".join(p["id"] for p in training._in_order(list(puzzles), training.Wish(**wish)))
+
+
+def test_a_set_goes_from_easier_to_harder_with_own_puzzles_in_between():
+    rated = [_puzzle(name, rating) for name, rating in (("c", 1300), ("a", 1100), ("b", 1200), ("d", 1400))]
+    assert _order(*rated) == "abcd"
+    own = [_puzzle("Q", game="1"), _puzzle("M", game="2", first="Qf7#")]  # a quiet move and a mate in one
+    assert _order(*rated, *own) == "aMbcQd"
+
+
+def test_the_same_idea_does_not_come_twice_in_a_row_when_it_can_be_helped():
+    puzzles = [_puzzle("a", 1000, ("fork",)), _puzzle("b", 1010, ("fork",)), _puzzle("c", 1020, ("pin",)),
+               _puzzle("d", 1030, ("fork",))]  # fmt: skip
+    assert _order(*puzzles) == "acbd"
+    assert _order(*puzzles, themes=["fork"]) == "abcd"  # every one has a fork: that is what was asked for
+
+
+def test_ideas_are_mixed_when_there_are_enough_to_choose_from():
+    forks = [_puzzle(f"f{n}", 1000, ("fork",)) for n in range(6)]
+    others = [_puzzle("p", 1000, ("pin",)), _puzzle("m", 1000, ("mateIn2", "mate")), _puzzle("x", 1000)]
+    chosen = training._varied(forks + others, 6, training.Wish())
+    assert [p["id"] for p in chosen] == ["f0", "f1", "p", "m", "x", "f2"]
+
+
+def test_the_puzzles_follow_the_level_the_player_says_they_have(ready):
+    level.say("new")
+    assert training.rating_band() == (549, 949)  # their rating is 1134, so the top of that step
+    assert training.Wish(level="strong", harder=1).band == (1900, 2399)
+    lows, highs = zip(*training.LEVELS.values(), strict=True)
+    assert list(training.LEVELS) == list(level.STEPS) and [low - 1 for low in lows[1:]] == list(highs[:-1])

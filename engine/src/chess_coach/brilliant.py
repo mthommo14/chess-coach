@@ -2,8 +2,8 @@
 
 The rule is this app's own, in words a player can check on the board (docs/api.md, "Brilliant"):
 
-1. It gives something up. If the other side takes, they come out at least 2 points ahead, after everything that can be
-   taken in return. A pawn that becomes less than a queen gives up the queen it could have been.
+1. It gives something up. If the other side takes a piece, they come out at least 2 points ahead, after everything that
+   can be taken in return. A pawn that becomes less than a queen gives up the queen it could have been.
 2. It is a choice: not the answer to a check, and another legal move would have cost no more than a pawn, or at least 2
    points less.
 3. It is clearly the best move: Stockfish puts it first, or as good as, and every other move well behind.
@@ -25,7 +25,7 @@ import chess.engine
 from chess_coach import events
 from chess_coach.stockfish import score_cp, win_pct
 
-VERSION = 2  # bump when the rule, the kinds or the score change, so that what was worked out with it is made again
+VERSION = 3  # bump when the rule, the kinds or the score change, so that what was worked out with it is made again
 LEAST = 2  # points given up
 AS_GOOD = 2.0  # points of win chance: two searches of the best move can differ by that much
 CLEAR = 5.0  # every other move is at least an inaccuracy
@@ -46,18 +46,32 @@ class Gift:
     take: chess.Move | None  # the taking move that costs the most, or None when only a queen was passed up
 
 
-def _won_by(board: chess.Board, move: chess.Move) -> int:
-    """The points a move takes or makes at once."""
-    taken = board.piece_type_at(move.to_square)
-    points = VALUES[taken] if taken else int(board.is_en_passant(move))
+Taken = tuple[chess.Square | None, int]  # where the other side has just taken something, and what it was worth
+NOTHING: Taken = (None, 0)
+
+
+def _just_taken(board: chess.Board) -> Taken:
+    if not board.move_stack:
+        return NOTHING
+    before = board.copy(stack=1)
+    last = before.pop()
+    return last.to_square, _won_by(before, last)
+
+
+def _won_by(board: chess.Board, move: chess.Move, taken: Taken = NOTHING) -> int:
+    """The points a move takes or makes at once. Taking back is the other half of a trade: it wins the difference."""
+    piece = board.piece_type_at(move.to_square)
+    points = VALUES[piece] if piece else int(board.is_en_passant(move))
+    if move.to_square == taken[0]:
+        points -= taken[1]
     return points + (VALUES[move.promotion] - 1 if move.promotion else 0)
 
 
-def _by_taking(board: chess.Board, enough: int = 100, deep: int = 4) -> int:
+def _by_taking(board: chess.Board, enough: int = 100, deep: int = 4, taken: Taken = NOTHING) -> int:
     """How far the side to move comes out ahead when both sides only take, each free to stop. Need not be exact once it
     is `enough`."""
     best = 0
-    takes = [(_won_by(board, move), move.uci()) for move in board.generate_legal_captures()]
+    takes = [(_won_by(board, move, taken), move.uci()) for move in board.generate_legal_captures()]
     for points, uci in sorted(takes, reverse=True):
         if points <= best or best >= enough:
             break
@@ -76,32 +90,22 @@ def _in_reach(board: chess.Board, points: int) -> bool:
                for square in board.pieces(piece, them))  # fmt: skip
 
 
-def _due(board: chess.Board) -> int:
-    """What the other side has just taken and can be taken back on the same square: until then it is half a trade."""
-    if not board.move_stack:
-        return 0
-    before = board.copy(stack=1)
-    last = before.pop()
-    if not before.is_capture(last):
-        return 0
-    return min(_won_by(before, last), events._exchange_gain(board.copy(stack=False), last.to_square))
-
-
-def _cost(board: chess.Board, move: chess.Move, due: int, over: int) -> Gift | None:
-    """How far the other side can come out ahead by taking after `move`, when that is more than `over`: what they take,
-    less what `move` took and what can be taken in return. What was `due` counts as there already."""
-    won = _won_by(board, move) - due
+def _cost(board: chess.Board, move: chess.Move, taken: Taken, over: int) -> Gift | None:
+    """How far the other side can come out ahead by taking a piece after `move`, when that is more than `over`: what
+    they take, less what `move` won and what can be taken in return."""
+    won = _won_by(board, move, taken)
     after = board.copy(stack=False)
     after.push(move)
     if not _in_reach(after, won + over):
         return None
     found = None
-    for take in list(after.generate_legal_captures()):
+    for take in list(after.generate_legal_captures(chess.BB_ALL, after.occupied & ~after.pawns)):
         ahead = _won_by(after, take) - won
         if ahead <= over:
             continue
         after.push(take)
-        ahead -= _by_taking(after, enough=ahead - over)
+        later = NOTHING if taken[0] in (move.to_square, take.to_square) else taken
+        ahead -= _by_taking(after, enough=ahead - over, taken=later)
         after.pop()
         if ahead > over:
             over, found = ahead, Gift(ahead, take)
@@ -111,18 +115,18 @@ def _cost(board: chess.Board, move: chess.Move, due: int, over: int) -> Gift | N
 def gift(board: chess.Board, move: chess.Move) -> Gift | None:
     """What `move` gives up by choice, or None when that is too little or could not be helped.
 
-    The board should carry the move before it, because half a trade counts differently."""
+    The board should carry the move before it, because taking back is not the same as taking."""
     if board.is_check():
         return None
-    due = _due(board)
-    found = _cost(board, move, due, LEAST - 1)
+    taken = _just_taken(board)
+    found = _cost(board, move, taken, LEAST - 1)
     if move.promotion and move.promotion != chess.QUEEN:
         return found or Gift(VALUES[chess.QUEEN] - VALUES[move.promotion], None)
     if found is None:
         return None
     least = max(LEAST - 1, found.cost - LEAST)
     others = (other for other in board.legal_moves if other != move)
-    return found if any(_cost(board, other, due, least) is None for other in others) else None
+    return found if any(_cost(board, other, taken, least) is None for other in others) else None
 
 
 # ---------- kinds ----------
@@ -264,7 +268,7 @@ class Verdict:
 def judge(board: chess.Board, move: chess.Move, search: Search) -> Verdict:
     """The whole rule. Stockfish is only asked when the move gives something up."""
     if gift(board, move) is None:
-        if _cost(board, move, _due(board), LEAST - 1) is None:
+        if _cost(board, move, _just_taken(board), LEAST - 1) is None:
             return Verdict("it gives nothing up")
         return Verdict("it answers a check" if board.is_check() else "what it leaves could not be saved anyway")
     win = {info["pv"][0]: win_pct(score_cp(info["score"], board.turn)) for info in search(board, multipv=2)}

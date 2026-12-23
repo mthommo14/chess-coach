@@ -13,6 +13,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from chess_coach import (
     aigame,
     arena,
+    brilliant,
+    brilliant_section,
+    brilliant_why,
     classify,
     config,
     db,
@@ -31,6 +34,7 @@ from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
 GROUP = classify.MIN_GAMES  # games on each side of a comparison
+BrilliantKind = Literal["any", *brilliant.KINDS]
 
 
 class Body(BaseModel):
@@ -70,6 +74,9 @@ class TrainingSetIn(Body):
     opening: str | None = Field(None, max_length=120)
     source: Literal["mix", "mine", "library"] = "mix"
     harder: int = Field(0, ge=-2, le=2)
+    level: Literal[tuple(training.LEVELS)] | None = None
+    brilliant: BrilliantKind | None = None
+    again: bool = False
     game_id: str | None = Field(None, max_length=40)  # that game's puzzles, or with `ply` that move's
     ply: int | None = Field(None, ge=1, le=1000)
     just_seen: MoveOfGame | None = None
@@ -100,6 +107,11 @@ class TryIn(Body):
 class WrongMoveIn(Body):
     fen: str = Field(max_length=120)
     move: str = Field(min_length=2, max_length=10)
+
+
+class BrilliantMoveIn(WrongMoveIn):
+    lead_in: str | None = Field(None, min_length=4, max_length=5)
+    fen_before_lead_in: str | None = Field(None, max_length=120)
 
 
 class PastedIn(Body):
@@ -190,10 +202,10 @@ def router() -> APIRouter:
         except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError,
                 arena.UnknownAiGameError) as err:  # fmt: skip
             raise ApiError(404, "not_found", str(err)) from err
-        except (jobs.NoJobsHereError, arena.NotHereError) as err:
+        except (jobs.NoJobsHereError, arena.NotHereError, brilliant_section.NoLibraryError) as err:
             raise ApiError(503, "unavailable", str(err)) from err
         except (jobs.JobError, play.PlayError, arena.ArenaError, retry.RetryError, training.TrainingError,
-                verdict.VerdictError) as err:  # fmt: skip
+                verdict.VerdictError, brilliant_why.WhyError) as err:  # fmt: skip
             raise ApiError(400, "bad_request", str(err)) from err
 
     @r.get("/ai-players")
@@ -313,17 +325,18 @@ def router() -> APIRouter:
             if not ids:
                 raise ApiError(404, "not_found", "There is no puzzle for that game or move.")
             return attempt(training.from_game, ids, whole=body.ply is None)
-        themes = [body.theme] if body.theme else None
-        seen_move = (body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None
         built = attempt(
             training.build,
             body.count,
-            body.pattern,
-            themes,
-            body.opening,
-            body.source,
-            body.harder,
-            seen_move=seen_move,
+            pattern=body.pattern,
+            themes=[body.theme] if body.theme else None,
+            opening=body.opening,
+            source=body.source,
+            harder=body.harder,
+            level=body.level,
+            brilliant=body.brilliant,
+            again=body.again,
+            seen_move=(body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None,
         )
         return state.get_set_summary(built["id"])
 
@@ -357,6 +370,19 @@ def router() -> APIRouter:
 
     @r.get("/training-options")
     def training_options() -> dict:
-        return {"patterns": [{"pattern": p, "title": t, "meaning": m} for p, (t, m, _) in classify.PATTERNS.items()]}
+        patterns = [{"pattern": p, "title": t, "meaning": m} for p, (t, m, _) in classify.PATTERNS.items()]
+        return {"patterns": patterns, "again": training.coming_back()}
+
+    @r.get("/brilliant")
+    def brilliant_moves() -> dict:
+        return brilliant_section.section()
+
+    @r.post("/brilliant/today")
+    def brilliant_today() -> dict:
+        return attempt(brilliant_section.start_today)
+
+    @r.post("/brilliant/why")
+    def brilliant_explained(body: BrilliantMoveIn) -> dict:
+        return attempt(brilliant_why.why, body.fen, body.move, body.lead_in, body.fen_before_lead_in)
 
     return r
