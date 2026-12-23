@@ -207,7 +207,7 @@ def run(job_id: str) -> None:
     if hasattr(os, "nice"):
         os.nice(10)  # the player may be using the machine
     try:
-        state.update_job(job_id, pid=os.getpid(), step="Waiting for another refresh to finish")
+        state.update_job(job_id, pid=os.getpid(), step="Waiting for Stockfish to be free")
         with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
             state.update_job(job_id, status="running", step=_fetching())
             if job["kind"] == "first":
