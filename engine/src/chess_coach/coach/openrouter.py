@@ -9,8 +9,10 @@ CHESS_COACH_PROVIDER=openrouter, and never by the key alone.
 """
 
 import asyncio
+import collections
 import contextlib
 import json
+import logging
 import os
 import re
 import uuid
@@ -32,6 +34,8 @@ from chess_coach.coach.messages import (
     ToolUseBlock,
     UserMessage,
 )
+
+log = logging.getLogger("chess_coach.openrouter")
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen4-35b-a3b"
@@ -83,6 +87,7 @@ class OpenRouterClient:
         self.system = system
         self.usage = {"input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}
         self.cost = 0.0
+        self.providers: collections.Counter[str] = collections.Counter()  # who answered, and how many calls
         self._transport = transport
         self._http: httpx.AsyncClient | None = None
         self._messages: list[dict] = []
@@ -258,7 +263,7 @@ class OpenRouterClient:
         reserved = state.reserve_spend(_most(body), daily_usd())
         if reserved is None:
             raise OverBudgetError
-        text, calls, usage = "", {}, None
+        text, calls, usage, provider = "", {}, None, "nobody"
         try:
             async with self._http.stream("POST", URL, json=body) as response:
                 response.raise_for_status()
@@ -271,6 +276,7 @@ class OpenRouterClient:
                     if chunk.get("error"):
                         raise httpx.ReadError(str(chunk["error"].get("message")))
                     usage = chunk.get("usage") or usage
+                    provider = chunk.get("provider") or provider
                     delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
                     if delta.get("content"):
                         text += delta["content"]
@@ -280,21 +286,25 @@ class OpenRouterClient:
             usage = {"cost": 0}  # refused before it ran
             raise
         finally:
-            self._count(usage, reserved)
+            self._count(usage, reserved, provider)
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
         return reply
 
-    def _count(self, usage: dict | None, reserved: int) -> None:
+    def _count(self, usage: dict | None, reserved: int, provider: str) -> None:
         usage = usage or {}
         cost = usage.get("cost")
         cost = UNPRICED_USD if cost is None else float(cost)
         cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-        self.usage["input_tokens"] += (usage.get("prompt_tokens") or 0) - cached
+        fresh, written = (usage.get("prompt_tokens") or 0) - cached, usage.get("completion_tokens") or 0
+        self.usage["input_tokens"] += fresh
         self.usage["cache_read_input_tokens"] += cached
-        self.usage["output_tokens"] += usage.get("completion_tokens") or 0
+        self.usage["output_tokens"] += written
         self.cost += cost
+        self.providers[provider] += 1
+        log.info("%s answered: %d tokens fresh, %d from its cache, %d written, $%.6f",
+                 provider, fresh, cached, written, cost)  # fmt: skip
         state.settle_spend(reserved, cost)
 
 

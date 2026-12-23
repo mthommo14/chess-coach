@@ -72,7 +72,8 @@ async def run_case(
     world.use(data)
     os.environ["CHESS_COACH_DAILY_USD"] = str(MOST_A_TALK)
     row = {"case": case.name, "job": case.job, "level": case.about.get("level"), "n": n, "checks": 1, "failed": {},
-           "seconds": 0, "calls": 0, "refused": 0, "tool_tokens": 0, "words": 0, "usage": {}}  # fmt: skip
+           "seconds": 0, "calls": 0, "refused": 0, "tool_tokens": 0, "words": 0, "usage": {},
+           "providers": {}}  # fmt: skip
     try:
         ask = case.make()
         talk = await asyncio.wait_for(client.talk(ask.turns, door, model, effort, ask.board, price), WAIT_SECONDS)
@@ -85,7 +86,7 @@ async def run_case(
             "checks": len(checks), "failed": failed,
             "seconds": round(sum(t.seconds for t in talk.turns) / len(talk.turns), 1), "calls": len(talk.calls),
             "refused": sum(c.failed for c in talk.calls), "tool_tokens": sum(len(c.text) for c in talk.calls) // 4,
-            "words": len(talk.turns[-1].said.split()), "usage": talk.usage,
+            "words": len(talk.turns[-1].said.split()), "usage": talk.usage, "providers": talk.providers,
         }  # fmt: skip
     except client.Billed:
         raise
@@ -110,8 +111,10 @@ def summary(rows: list[dict]) -> dict:
     checks = sum(r["checks"] for r in rows)
     missed = sum(len(r["failed"]) for r in rows)
     used: collections.Counter = collections.Counter()
+    providers: collections.Counter = collections.Counter()
     for r in rows:
         used.update(r["usage"])
+        providers.update(r.get("providers") or {})  # runs from before 23 December 2026 did not keep them
 
     def middle(of: str) -> float:
         return statistics.median(r[of] for r in rows) if rows else 0
@@ -121,7 +124,7 @@ def summary(rows: list[dict]) -> dict:
         "checks_held": round(100 * (checks - missed) / checks, 1) if checks else 0.0,
         "refused_calls": sum(r["refused"] for r in rows), "median_seconds": middle("seconds"),
         "median_calls": middle("calls"), "median_tool_tokens": middle("tool_tokens"), "median_words": middle("words"),
-        "tokens": dict(used), "usd": round(sum(r["usd"] for r in rows), 5),
+        "tokens": dict(used), "providers": dict(providers), "usd": round(sum(r["usd"] for r in rows), 5),
     }  # fmt: skip
 
 
@@ -146,6 +149,7 @@ def _arguments() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--door", choices=["mcp", "app"], default="mcp")
     ap.add_argument("--model", default="claude-opus-5-6")
+    ap.add_argument("--route", help="for a paid model: the providers to ask, in order, with commas between")
     ap.add_argument("--effort", choices=["none", "low", "medium", "high"])
     ap.add_argument("--part", choices=[*WRITTEN, *BANK], default="cases",
                     help="which questions; held-out and held_out are kept apart from tuning")  # fmt: skip
@@ -176,6 +180,8 @@ def _price(args: argparse.Namespace, questions: int) -> money.Price | None:
 
 def main() -> None:
     args = _arguments()
+    if args.route:
+        os.environ["CHESS_COACH_ROUTE"] = args.route  # every conversation runs in a process that inherits it
     template = OUT / "world"
     if not (template / "coach.duckdb").exists():
         world.build(template)
@@ -215,7 +221,13 @@ def main() -> None:
                 print(f"{'NO ' if row['failed'] else 'ok '} {row['job']} {row['case']} {row['seconds']}s "
                       f"{row['calls']} calls " + "; ".join(f"{k}: {v}" for k, v in row["failed"].items()),
                       flush=True)  # fmt: skip
-                meta = {"door": args.door, "model": args.model, "effort": args.effort, "part": args.part}
+                meta = {
+                    "door": args.door,
+                    "model": args.model,
+                    "effort": args.effort,
+                    "route": args.route,
+                    "part": args.part,
+                }
                 kept = meta | {"summary": summary(rows), "rows": rows}
                 (folder / "scores.json").write_text(json.dumps(kept, indent=1), encoding="utf-8")
     text = f"{json.dumps(summary(rows))}\n\n{table(rows)}\n"

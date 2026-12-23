@@ -59,6 +59,7 @@ class Talk:
     model: str = ""
     door: str = "mcp"
     usage: dict = field(default_factory=dict)
+    providers: dict = field(default_factory=dict)  # of a paid model: who answered, and how many calls
 
     @property
     def reply(self) -> str:
@@ -108,7 +109,7 @@ async def _connected(door: str, model: str, effort: str | None, session: str, pr
         os.environ["CHESS_COACH_EFFORT"] = effort
     if model != openrouter.DEFAULT_MODEL:  # the coach's own limit and providers are for its own model
         openrouter.MAX_PRICE = {"prompt": price.prompt, "completion": price.completion}
-        os.environ["CHESS_COACH_ROUTE"] = money.ROUTES.get(model, "")
+        os.environ.setdefault("CHESS_COACH_ROUTE", money.ROUTES.get(model, ""))
     client = openrouter.OpenRouterClient(session, prompts.app_prompt())
     await client.connect()
     try:
@@ -186,4 +187,5 @@ async def talk(
                     if money.is_paid(model) and msg.is_error:
                         raise RuntimeError(f"The model did not answer: {msg.subtype} {msg.api_error_status}")
             now.seconds = round(time.monotonic() - started, 1)
+        out.providers = dict(getattr(client, "providers", {}))
     return out

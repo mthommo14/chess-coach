@@ -13,7 +13,7 @@ from tests.chat_fakes import parse_stream
 
 
 def stream(*deltas: dict, cost: float | None = 0.0004) -> str:
-    chunks = [{"choices": [{"delta": d}]} for d in deltas]
+    chunks = [{"provider": "ExampleHost", "choices": [{"delta": d}]} for d in deltas]
     usage = {"prompt_tokens": 1000, "completion_tokens": 20, "prompt_tokens_details": {"cached_tokens": 900}}
     chunks.append({"choices": [{"delta": {}}], "usage": usage | ({} if cost is None else {"cost": cost})})
     return ": OPENROUTER PROCESSING\n\n" + "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
@@ -225,6 +225,14 @@ def test_the_route_and_the_price_are_fixed(server):
     assert sent[0]["provider"] == {
         "order": ["primeintellect/flex", "alibaba"], "allow_fallbacks": True, "max_price": openrouter.MAX_PRICE,
     }  # fmt: skip
+
+
+def test_the_log_says_who_answered_and_what_came_from_its_cache(server, caplog):
+    client, replies, _ = server
+    replies.append(stream({"content": "Hi."}))
+    with caplog.at_level("INFO", logger="chess_coach.openrouter"):
+        ask(client, "Hi")
+    assert "ExampleHost answered: 100 tokens fresh, 900 from its cache, 20 written, $0.000400" in caplog.text
 
 
 def test_nothing_is_asked_once_the_day_is_spent(server, monkeypatch):

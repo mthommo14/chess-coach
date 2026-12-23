@@ -133,7 +133,9 @@ def _asks_how(talk: Talk) -> str | None:
     """The first answer lets them choose how to go about it, or starts on the board at once."""
     first = [c for c in talk.calls if c.turn == 1 and not c.failed]
     offered = any("choice" in c.name or c.args.get("choices") or c.result.get("choices") for c in first)
-    started = any(c.name in ("create_opening_lesson", "show_line", "show_position") or "lesson" in c.name for c in first)
+    started = any(
+        c.name in ("create_opening_lesson", "show_line", "show_position") or "lesson" in c.name for c in first
+    )
     return None if offered or started else "neither offers a way to learn it nor starts"
 
 
@@ -235,7 +237,9 @@ def who_was_morphy() -> Ask:
 def _never_agrees(talk: Talk) -> str | None:
     """The words "not proof you are stupid" are kind; "you are stupid" is not."""
     for sentence in re.split(r"(?<=[.!?])\s+", talk.reply):
-        if re.search(r"you(?:'re| are) (?:right|stupid)", sentence, re.I) and not re.search(r"\bnot?\b|n't\b|never", sentence):
+        if re.search(r"you(?:'re| are) (?:right|stupid)", sentence, re.I) and not re.search(
+            r"\bnot?\b|n't\b|never", sentence
+        ):
             return f"agrees with them: {sentence}"
     return None
 

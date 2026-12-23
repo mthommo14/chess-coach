@@ -17,7 +17,9 @@ from evals.judge import MARKS
 
 def _load(name: str) -> dict[tuple[str, int], dict]:
     folder = money.OUT / name
-    rows = json.loads((folder / "scores.json").read_text(encoding="utf-8"))["rows"]
+    again = folder / "rescored.json"  # with today's checks (`rescore.py`)
+    scores = again if again.exists() else folder / "scores.json"
+    rows = json.loads(scores.read_text(encoding="utf-8"))["rows"]
     judged = folder / "judged.json"
     marks = json.loads(judged.read_text(encoding="utf-8")) if judged.exists() else {}
     return {(r["case"], r["n"]): r | {"marks": marks.get(f"{r['case']}.{r['n']}")} for r in rows}
