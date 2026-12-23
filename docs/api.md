@@ -951,6 +951,7 @@ Request, every field optional:
 ```
 
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
+- `opening` is an opening of the puzzle library, as `puzzles` in `GET /api/encyclopedia/{topic}/{note}` gives it, for puzzles from that opening.
 - `count` is 1 to 50.
 - A theme that names a trick, such as `fork` or `mateIn2`, never brings a position from the player's games where that trick is the thing to avoid.
 - `source` is `mix` (up to half from the player's games, or more when the library has too few), `mine` or `library`.
@@ -1089,6 +1090,105 @@ Which step of Stockfish's strength gives away about as much win chance a move as
 - Only moves with a win chance of 10 to 90 before them count, for the player and for the steps.
 - The numbers for the steps are in `engine/src/chess_coach/levels.json`, measured by `engine/experiments/strength.py`.
 - It is a step to play against and not a rating, and the app must not show one.
+
+### GET /api/encyclopedia
+
+The coach's own chess notes, by topic, to browse.
+The same notes answer the coach's questions, so the app and the coach never say different things.
+
+```json
+{
+  "count": 190,
+  "topics": [
+    {
+      "id": "endgames",
+      "title": "Endgames",
+      "about": "Endgame technique and the positions worth knowing by heart.",
+      "notes": [NoteSummary, ...]
+    }
+  ]
+}
+```
+
+A `NoteSummary` is one note without its text:
+
+```json
+{
+  "id": "endgames/lucena",
+  "topic": "endgames",
+  "title": "Winning rook endgames: the Lucena position",
+  "about": "With your pawn on the seventh rank, your king in front of it and the enemy king cut off, you win by building a bridge.",
+  "level": "club"
+}
+```
+
+- `topics` come in the order to show them, and so do the notes of a topic.
+- `about` is the note's first sentence.
+- `level` says who the note is mostly for: `beginner` (first games), `improver` (about 800 to 1200), `club` (about 1200 to 1800), `expert` (above that) or `everyone`.
+- The notes are the same for every player.
+
+### GET /api/encyclopedia/search
+
+`q` is a question or a few words, as a person would type them, up to 300 characters.
+Misspelt words and everyday names for the pieces are understood ("horse", "sicillian").
+`topic` and `level` are optional filters, and `limit` is 1 to 20, 8 by default.
+
+```json
+{
+  "notes": [NoteSummary, ...],
+  "openings": [{ "name": "Caro-Kann Defense: Alien Gambit", "eco": "B15", "moves": [{ "uci": "e2e4", "san": "e4" }, ...] }]
+}
+```
+
+- `notes` has the best first, and is empty when nothing fits.
+- `openings` are at most three named lines of the Lichess opening book whose name was asked for, also those without a note of their own.
+  It is empty with a `topic` other than `openings`, and when the book is not installed.
+
+### GET /api/encyclopedia/{topic}/{note}
+
+One note with its boards. A `NoteSummary` plus:
+
+```json
+{
+  "text": "With your pawn on the seventh rank...",
+  "practise": "Play it out against Stockfish until you can win it in under a minute.",
+  "boards": [NoteBoard, ...],
+  "game": null,
+  "opening": null,
+  "related": [NoteSummary, ...],
+  "puzzles": [{ "title": "Rook endgame", "theme": "rookEndgame", "opening": null, "count": 181234 }],
+  "lessons": [LessonSummary, ...]
+}
+```
+
+- `text` is Markdown without a heading, and `practise` is what to do with the idea, or `null`.
+- `game` is `{ "white", "black", "event", "year", "result", "source" }` for a famous game, and `source` is the address of a public page with its moves.
+  Its first board has the whole game.
+- `opening` is `{ "name", "eco" }` as the opening book names it, or `null`.
+  The first board of such a note is the opening's own moves.
+- `puzzles` are the puzzle sets that train the note.
+  `POST /api/training-sets` with its `theme` or `opening` makes the set, and `count` is how many the library has.
+- `lessons` are the player's own lessons on that opening, newest first.
+- An id that does not exist gets `404` with `not_found`.
+
+A `NoteBoard` is a position, or a line of moves to play through:
+
+```json
+{
+  "start_fen": "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1",
+  "moves": [{ "uci": "e1e4", "san": "Re4" }, ...],
+  "orientation": "white",
+  "verdict": "White wins",
+  "answer": null,
+  "text": "White plays the rook to the fourth rank and hides the king behind it."
+}
+```
+
+- `moves` are played from `start_fen`, and are empty for a position without a line.
+- `verdict` is what the board shows in a few words, checked by Stockfish ("White is better", "Draw", "Checkmate", "White mates in 2").
+  It is `null` for a game, for an opening's own moves, and for a board with an `answer`.
+- `answer` is the best move from `start_fen` as a `Move`, when the board is one to solve, and otherwise `null`.
+  Ask before showing it or the `text`.
 
 ## Running the backend
 
