@@ -182,6 +182,9 @@ def test_a_loss_far_down_the_line_is_not_what_the_answer_runs_into(monkeypatch):
     far = ["g6", "g3", "Kg7", "Rf1", "Qa5", "Ra1", "Qd2", "h3", "Qb2", "Re1", "Qxa2", "Kg2"]
     _fixed(monkeypatch, fen, (9999, ["Rxd8#"]), (-420, far))
     out = verdict.runs_into(fen, "Rb1")
+    assert out["comment"] == "There was checkmate." and len(out["line"]) == 2
+    _fixed(monkeypatch, fen, (900, ["Rxd8#"]), (-420, far))  # the same where the lead was no mate
+    out = verdict.runs_into(fen, "Rb1")
     assert out["comment"].startswith("Gives your advantage away.") and len(out["line"]) == 2
 
 

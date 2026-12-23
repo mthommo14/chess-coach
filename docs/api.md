@@ -1716,7 +1716,8 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 }
 ```
 
-- Nothing in the answer names Stockfish's choice: `comment` only says what the wrong move allows, and `line` stops before the player would play that choice a move later.
+- When there was a mate in five moves or less, `comment` says that first: "That takes a bishop. There was checkmate."
+- Nothing else in the answer is about Stockfish's choice, and nothing names it: `comment` says what the wrong move allows, and `line` stops before the player would play that choice a move later.
 - `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
 - `fen` is the position after the move, `says` and `attacks` mean what they do on a `ReviewMove`, and the win chances are those of the side that moved.
 - `label` is `Inaccuracy`, `Mistake` or `Blunder`, and `null` for a move that is sound but is not the answer.

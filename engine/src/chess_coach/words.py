@@ -73,7 +73,9 @@ MOTIFS = frozenset(IDEAS) - {
 
 
 def ideas(themes: list[str], limit: int = 2, motifs_only: bool = False) -> str | None:
-    """'a fork and a pin' from Lichess themes, or None when none of them names an idea."""
+    """'a fork and a pin' from Lichess themes, or None when none of them names an idea. A piece that hangs is not the
+    idea of a mate."""
     names = [t for t in IDEAS if t in themes and (not motifs_only or t in MOTIFS)]
+    names = [t for t in names if t != "hangingPiece" or "mate" not in themes]
     found = [IDEAS[t] for t in names][:limit]
     return " and ".join(found) if found else None

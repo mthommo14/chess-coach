@@ -320,32 +320,52 @@ def _bad(m: _Move) -> str:
 
 
 def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
-    """What a wrong answer allows, without a word about what would have been better, for a player who is still
-    looking for it. The number is how many moves of the line, the answer included, it takes to see that."""
+    """What a wrong answer allows, for a player who is still looking for the right one: nothing about that, except that
+    there was a mate. The number is how many moves of the line, the answer included, it takes to see what is said."""
     m = _Move(rows, i)
     row = m.row
     if m.after.is_checkmate():
         return "Checkmate.", 1
     if m.after.is_stalemate():
         return "Stalemate: there is no legal move, so the game is drawn.", 1
+    change = f"Your win chance would go from {round(row['mover_win_before'])}% to {round(row['mover_win_after'])}%."
+    if missed := _missed_mate(m):
+        damage = _damage(m, change)
+        return (f"{missed} {damage[0]}", damage[1]) if damage else (missed, 2)
     if row["cls"] == "Best":
         return "Stockfish likes this move as much as any, but it is not the answer here.", 2
     if row["cls"] not in BAD:
         return "Not a bad move, but there is a better one.", 2
-    change = f"Your win chance would go from {round(row['mover_win_before'])}% to {round(row['mover_win_after'])}%."
-    if m.cp_after <= -MATE_FROM:
-        n = MATE_CP + m.cp_after
-        return f"Allows mate in {n}. {change}", 1 + 2 * n
-    lost = exchange.swing(m.board, [row["uci"], *m.reply][:CLEAR], m.me)
-    if not (lost.ply and lost.last <= -1) and m.played.last <= -2:
-        lost = m.played
-    if lost.ply and lost.last <= -1:
-        return f"{_lets(m, 'them', 'Lets', lost.ply)}. {change}", lost.ply
+    if damage := _damage(m, change):
+        return damage
     if m.reply and (threat := _new_threat(m)):
         return f"{threat} {change}", 2
     if row["mover_win_before"] >= 60 and row["mover_win_after"] <= 50:
         return f"Gives your advantage away. {change}", 2
     return f"Loses nothing at once, but it is not strong enough. {change}", 2
+
+
+def _missed_mate(m: _Move) -> str | None:
+    """ "That takes a bishop. There was checkmate." for a move that lets a near mate go or mates later."""
+    n = MATE_CP - m.cp_before
+    if n > NEAR_MATE or m.cp_after > m.cp_before:
+        return None
+    took = exchange.haul(m.board, m.after, m.me) if m.capture else None
+    there = "There was checkmate." if n == 1 else f"There was mate in {n}."
+    return f"That takes {took}. {there}" if took else there
+
+
+def _damage(m: _Move, change: str) -> tuple[str, int] | None:
+    """The mate or the material a wrong answer costs, and how many moves of the line it takes to see it."""
+    if m.cp_after <= -MATE_FROM:
+        n = MATE_CP + m.cp_after
+        return f"Allows mate in {n}. {change}", 1 + 2 * n
+    lost = exchange.swing(m.board, [m.row["uci"], *m.reply][:CLEAR], m.me)
+    if not (lost.ply and lost.last <= -1) and m.played.last <= -2:
+        lost = m.played
+    if lost.ply and lost.last <= -1:
+        return f"{_lets(m, 'them', 'Lets', lost.ply)}. {change}", lost.ply
+    return None
 
 
 def _lets(m: _Move, their: str, verb: str, ply: int | None = None) -> str:
