@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import { choosePlayer, chosenPlayer, isNewcomer, NOBODY } from '@/api/player';
+import { choosePlayer, chosenPlayer, isNewcomer, KEY as PLAYER_KEY, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
 import type { Health } from '@/api/types';
 import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
@@ -51,14 +51,14 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   /** What this browser has kept can be shown before the server has said who is here. */
   const [early] = useState(() => chosenPlayer() !== NOBODY && workspace.isKept());
   const check = useCallback(
-    () =>
+    (open = early) =>
       api.health().then(
         (health) => {
           setFailed(false);
           const { hosted: far, signed_in: signedIn } = health;
           // Someone who is in already has no use for an invite.
           if (signedIn && invite !== null) return window.location.replace('/');
-          if (signedIn && !settle(health, early)) return;
+          if (signedIn && !settle(health, open)) return;
           setZone(timeZone());
           setSite({ hosted: far, access: signedIn ? 'in' : 'out', players: health.players });
           if (signedIn) offerThemBack();
@@ -75,6 +75,14 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
     const again = setInterval(() => void check(), AGAIN_MS);
     return () => clearInterval(again);
   }, [failed, check]);
+  // Another window has gone on as somebody else, perhaps because the player this one is about was removed there.
+  useEffect(() => {
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === PLAYER_KEY && !isNewcomer()) void check(true);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [check]);
 
   if (access === 'out') {
     if (invite === null) return <SignIn />;

@@ -1,7 +1,7 @@
 // Whose games the app is about, when the server has more than one player. It is read once and holds for as long as the
 // page is open, so that a switch in another tab cannot mix two players on one screen. Only a first visit changes it in
 // an open page, from nobody to the player it has just added.
-const KEY = 'chess-coach.player.v1';
+export const KEY = 'chess-coach.player.v1';
 
 /** Nobody yet: a first visit. No player on the server has this id, so what is asked or kept meanwhile is nobody else's. */
 export const NOBODY = 'new';
