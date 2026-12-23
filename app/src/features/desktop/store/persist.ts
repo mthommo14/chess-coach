@@ -183,7 +183,8 @@ function readChoices(value: unknown): Choices | null {
   const stored = fields(value);
   const options = list(stored.options).map(fields).flatMap((one): Choice[] => {
     const [label, message, start] = [text(one.label), text(one.message), fields(one.start)];
-    return label && message ? [{ label, message, detail: text(one.detail), start: text(start.how) ? (one.start as Choice['start']) : null }] : [];
+    const open = text(one.open) ? { open: one.open as Choice['open'] } : {};
+    return label && message ? [{ label, message, detail: text(one.detail), start: text(start.how) ? (one.start as Choice['start']) : null, ...open }] : [];
   });
   return options.length > 0 ? { prompt: text(stored.prompt), options } : null;
 }

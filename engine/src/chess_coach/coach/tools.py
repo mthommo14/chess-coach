@@ -1646,20 +1646,27 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "offer_choices",
-        "Buttons for a question you ask, when there are a few likely answers. Pressing one sends its message.",
+        "Buttons for a question you ask, when there are a few likely answers. Pressing one sends its message. One "
+        "alone is for a place of the app: asked where something is or how to do it here, `open` takes them there.",
         {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "maxLength": 120, "description": "the question, when your text lacks it"},
                 "options": {
                     "type": "array",
-                    "minItems": 2,
+                    "minItems": 1,
                     "maxItems": 5,
                     "items": {
                         "type": "object",
                         "properties": {
                             "label": {"type": "string", "minLength": 1, "maxLength": 40},
                             "message": {"type": "string", "maxLength": 200, "description": "default the label"},
+                            "open": {
+                                "type": "string",
+                                "enum": list(doing.PLACES),
+                                "description": "opens this place in the app, and sends nothing. you: account, name, "
+                                "level, other players, colours, sounds, engine",
+                            },
                         },
                         "required": ["label"],
                         "additionalProperties": False,

@@ -82,4 +82,6 @@ test('an answer can be typed, when the app does something for it', () => {
   expect(offerTyped([why, next], ' next moment. ')).toBe(next);
   expect(offerTyped([why, next], 'why is it bad')).toBeNull();
   expect(offerTyped([why, next], 'next')).toBeNull();
+  const account: Offer = { label: 'Add your account', message: 'Add your account', detail: null, start: null, open: 'you' };
+  expect(offerTyped([account], 'add your account')).toBe(account);
 });

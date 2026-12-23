@@ -466,6 +466,9 @@ Answers the player can press instead of typing them.
 - Pressing one sends its `message` with `POST /api/chat`, exactly as if the player had typed it, and it stands in the conversation as theirs.
 - `do` is `null` or what the server does for it.
   The app does not read it or send it back: the server looks the message up in its own record of the conversation, or in the lesson or puzzle on the board, and then answers at once, without the model.
+- `open` is only there when the answer is a place of the app, and then pressing it goes there and sends nothing: "Add your account" opens the player's own page.
+  It is one of the pages `you`, `games`, `puzzles`, `lessons`, `ai`, `encyclopedia` and `progress`, or a window: `new_game` or `set_up`.
+  The words and the buttons stay, because the player may come back to them.
 - Choices belong to the newest words of the coach.
   Once the player has said or pressed something, the app takes the buttons away and leaves the words.
   Typing something else is always possible.

@@ -1,4 +1,4 @@
-import type { BoardEvent, ChatTurn } from '@/api/types';
+import type { BoardEvent, ChatEvent, ChatTurn } from '@/api/types';
 import { INITIAL_CHAT_STATE, type ChatState, type NoticeItem, type TranscriptItem, type UserItem } from '@/features/chat/chatReducer';
 
 import { START_FEN } from './model';
@@ -110,4 +110,6 @@ test('the answers to press are those of the newest words', () => {
   const choices = { event: 'choices', data: { prompt: 'Which?', options: [{ label: 'This', message: 'This one' }] } } as const;
   expect(choicesFrom([turn('One', { events: [choices] })])).toEqual({ prompt: 'Which?', options: [{ label: 'This', message: 'This one', detail: null, start: null }] });
   expect(choicesFrom([turn('One', { events: [choices] }), turn('Two')])).toBeNull();
+  const place: ChatEvent = { event: 'choices', data: { prompt: null, options: [{ label: 'Add your account', message: 'Add your account', open: 'you' }] } };
+  expect(choicesFrom([turn('One', { events: [place] })])?.options[0]).toMatchObject({ label: 'Add your account', open: 'you' });
 });

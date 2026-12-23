@@ -134,5 +134,5 @@ export function choicesFrom(turns: readonly ChatTurn[]): Choices | null {
 
 export const asChoices = (choices: ApiChoices): Choices => ({
   prompt: choices.prompt,
-  options: choices.options.map(({ label, message }) => ({ label, message, detail: null, start: null })),
+  options: choices.options.map(({ label, message, open }) => ({ label, message, detail: null, start: null, ...(open ? { open } : {}) })),
 });

@@ -80,4 +80,4 @@ const plain = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, '')
 
 /** The answer whose words were typed. One that only asks the coach is asked like anything else. */
 export const offerTyped = (options: readonly Offer[], text: string): Offer | null =>
-  options.find(({ label, message, act }) => act && (plain(label) === plain(text) || plain(message) === plain(text))) ?? null;
+  options.find(({ label, message, act, open }) => (act || open) && (plain(label) === plain(text) || plain(message) === plain(text))) ?? null;

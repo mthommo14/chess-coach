@@ -4,6 +4,7 @@
 // is always exactly as it was.
 import type {
   AiGameStatus,
+  AppPlace,
   AttemptRequest,
   BoardArrow,
   BoardEvent,
@@ -274,6 +275,8 @@ export interface Choice {
   /** A second line, where the app wrote the words. */
   readonly detail: string | null;
   readonly start: WalkRequest | null;
+  /** Pressing it goes to this place of the app, and nothing is said. */
+  readonly open?: AppPlace;
 }
 
 export interface Choices {

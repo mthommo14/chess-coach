@@ -1,9 +1,10 @@
 // What pressing an answer does: the app does it by itself where it can, and the coach is asked where it cannot.
 import { api } from '@/api/client';
-import type { BoardEvent, BrilliantLine, BrilliantWhy, Color, TrainingSetRequest } from '@/api/types';
+import type { AppPlace, BoardEvent, BrilliantLine, BrilliantWhy, Color, TrainingSetRequest } from '@/api/types';
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
+import { newGame, setUp } from '../board/play/open';
 import { choose, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBoard, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { messageOf, tell } from '../drive/walks';
 import { startJob } from '../jobs';
@@ -110,4 +111,14 @@ function act(one: Act, words: string) {
   }
 }
 
-export const press = (offer: Offer) => (offer.act ? act(offer.act, offer.message) : choose(offer));
+function goThere(place: AppPlace) {
+  if (place === 'new_game') newGame();
+  else if (place === 'set_up') setUp();
+  else visit(place);
+}
+
+export function press(offer: Offer) {
+  if (offer.act) act(offer.act, offer.message);
+  else if (offer.open) goThere(offer.open);
+  else choose(offer);
+}

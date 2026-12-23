@@ -148,8 +148,13 @@ def opening_puzzles(args: dict, session_id: str | None) -> dict:
 # ---------- the conversation ----------
 
 
+# The places of the app that an answer can open: its pages, and its two windows for the board.
+PLACES = ("you", "games", "puzzles", "lessons", "ai", "encyclopedia", "progress", "new_game", "set_up")
+
+
 def offer_choices(args: dict) -> dict:
-    options = [{"label": o["label"], "message": o.get("message") or o["label"], "do": None} for o in args["options"]]
+    options = [{"label": o["label"], "message": o.get("message") or o["label"], "do": None}
+               | ({"open": o["open"]} if o.get("open") else {}) for o in args["options"]]  # fmt: skip
     return {"next": "The buttons are on their screen. If you have asked the question, stop here without another word.",
             "app": {"choices": {"prompt": args.get("prompt"), "options": options}}, "summary": "Asked you"}  # fmt: skip
 
