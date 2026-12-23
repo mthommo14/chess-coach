@@ -216,7 +216,9 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
         <button
           type="button"
           className="go"
-          onClick={() => {
+          onClick={(event) => {
+            // It leads nowhere, so the drawer of a phone stays open.
+            event.stopPropagation();
             next.current = threads.find((one) => !rows.includes(one))?.id ?? null;
             setAll(true);
           }}
