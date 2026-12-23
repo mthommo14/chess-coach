@@ -197,7 +197,8 @@ def test_a_second_clue_says_more_and_needs_no_coach(stockfish):
     parsed = board.parse_state(puzzle_board())
     clues = [direct.run(direct.find(words, parsed, ""), parsed, "") for words in ("A clue", "Another clue")]
     assert [worked for _, worked in clues] == [True, True]
-    assert clues[1][0]["says"].startswith(clues[0][0]["says"]) and "The piece to move is" in clues[1][0]["says"]
+    # The second says what the first did not, and nothing twice.
+    assert clues[1][0]["says"].startswith("The piece to move is") and "The piece to move is" not in clues[0][0]["says"]
 
 
 def test_next_in_a_puzzle_is_not_about_the_lesson_that_waits(stockfish):

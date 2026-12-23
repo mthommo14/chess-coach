@@ -181,7 +181,7 @@ def test_a_clue_goes_by_the_answer_of_the_puzzle(monkeypatch):
     at = shown(mode="puzzle", puzzle=puzzle)
     said = first.opening("give me a clue then, not the answer", at)
     assert said == "Look at every check you have. One of them works."
-    assert first.opening("another hint please", at) == f"{said} The piece to move is your queen."
+    assert first.opening("another hint please", at) == "The piece to move is your queen."
     later = chess.Board(HANGS)
     for uci in ("h5f7", "e8f7"):
         later.push_uci(uci)

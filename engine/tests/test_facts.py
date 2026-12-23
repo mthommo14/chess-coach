@@ -259,7 +259,7 @@ def test_a_clue_names_the_kind_of_move(fen, uci, said):
     assert clue.startswith(said)
     assert "The piece to move" not in clue and board.san(best).rstrip("+#") not in clue
     piece = chess.piece_name(board.piece_type_at(best.from_square))
-    assert facts.clue(board, best, more=True) == f"{clue} The piece to move is your {piece}."
+    assert facts.clue(board, best, more=True) == f"The piece to move is your {piece}."
 
 
 @pytest.mark.parametrize(

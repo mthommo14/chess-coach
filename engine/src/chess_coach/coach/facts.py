@@ -268,7 +268,10 @@ def _object(voice: Voice, color: chess.Color) -> str:
 
 
 def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
-    """What kind of move a player who is solving should look for, and with `more` which piece it is. Never the move."""
+    """What kind of move a player who is solving should look for, or, for one who has been told that, with `more` which
+    piece it is. Never the move."""
+    if more:
+        return f"The piece to move is your {chess.piece_name(board.piece_type_at(best.from_square) or 1)}."
     after = board.copy(stack=False)
     after.push(best)
     if board.is_check():
@@ -300,11 +303,7 @@ def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
             said += "Look for a move that attacks something of theirs."
         else:
             said += "Ask what they want to play next, and look for a move that is ready for it."
-    return (
-        f"{said} The piece to move is your {chess.piece_name(board.piece_type_at(best.from_square) or 1)}."
-        if more
-        else said
-    )
+    return said
 
 
 # ---------- the whole answer ----------
