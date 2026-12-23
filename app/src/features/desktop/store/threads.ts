@@ -1,0 +1,252 @@
+// Starting, going to, naming and deleting threads, and the boards in them. Pure: every function gives back a new
+// workspace, or the same one when there is nothing to change.
+import { IDLE_TURN, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+
+import { nextColor, type ThreadColor } from '../threads';
+import { hold } from './line';
+import { freeBoard, type Board, type LibraryView, type Look, type Subject, type Thread, type Workspace } from './model';
+import { hasBegun } from './play';
+
+/** Deleted threads that can still be brought back. */
+const KEPT_CLOSED = 5;
+/** As long as the server takes for a name. */
+const LONGEST_NAME = 80;
+
+// ---------- finding ----------
+
+export const threadOf = (space: Workspace, id: string): Thread | null => space.threads.find((thread) => thread.id === id) ?? null;
+export const activeThread = (space: Workspace): Thread => threadOf(space, space.active) ?? space.threads[0]!;
+export const boardOf = (place: Pick<Look, 'boards' | 'active'>): Board => place.boards.find((board) => board.id === place.active) ?? place.boards[0]!;
+
+/** The thread that has this board. */
+export const homeOf = (space: Workspace, board: string): Thread | null => space.threads.find((thread) => thread.boards.some((one) => one.id === board)) ?? null;
+
+/** Whether the board on show belongs to the open page of the library. */
+export const isLooking = (space: Workspace): space is Workspace & { readonly look: Look } => space.library !== null && space.look !== null;
+
+/** The board on show, and the others beside it: the page's own while the library shows some, otherwise the thread's. */
+export const placeOf = (space: Workspace): Look => (isLooking(space) ? space.look : activeThread(space));
+
+export const boardOnShow = (space: Workspace): Board => boardOf(placeOf(space));
+
+const sameSubject = (a: Subject, b: Subject): boolean => a.kind !== 'play' && a.kind === b.kind && a.id === (b as typeof a).id;
+
+/** The thread that is about this game, set, lesson or note already, with the board it is on. */
+export function findSubject(space: Workspace, subject: Subject): { readonly thread: Thread; readonly board: Board } | null {
+  // A note can have several boards, and the first stands for all of them.
+  for (const thread of space.threads) {
+    const board = thread.boards.find((one) => sameSubject(one.subject, subject));
+    if (board) return { thread, board };
+  }
+  return null;
+}
+
+/** The colour of the room around the board: the thread's, or the one that what is looked at has or would get. */
+export function tintOf(space: Workspace): ThreadColor {
+  if (!isLooking(space)) return activeThread(space).color;
+  return findSubject(space, boardOf(space.look).subject)?.thread.color ?? nextColor(space.threads);
+}
+
+/** Nothing has happened in it, so it is no loss, and the next thing to be opened can have its place. */
+export const isUntouched = (thread: Thread): boolean =>
+  thread.name === null && thread.chat.items.length === 0 && thread.chat.sessionId === null && thread.draft.trim() === '' && thread.choices === null && thread.boards.length === 1 && isBlank(thread.boards[0]!);
+
+const isBlank = (board: Board): boolean => board.subject.kind === 'play' && board.subject.label === null && !hasBegun(board) && !board.trial && !board.show;
+
+// ---------- changing ----------
+
+export function changeThread(space: Workspace, id: string, how: (thread: Thread) => Thread): Workspace {
+  const before = threadOf(space, id);
+  if (!before) return space;
+  const after = how(before);
+  return after === before ? space : { ...space, threads: space.threads.map((thread) => (thread === before ? after : thread)) };
+}
+
+function changeIn<Place extends Look>(place: Place, id: string, how: (board: Board) => Board): Place {
+  const before = place.boards.find((board) => board.id === id);
+  if (!before) return place;
+  const after = how(before);
+  return after === before ? place : { ...place, boards: place.boards.map((board) => (board === before ? after : board)) };
+}
+
+/** Changes one board, wherever it is. */
+export function changeBoard(space: Workspace, id: string, how: (board: Board) => Board): Workspace {
+  if (space.look?.boards.some((board) => board.id === id)) {
+    const look = changeIn(space.look, id, how);
+    return look === space.look ? space : { ...space, look };
+  }
+  const home = homeOf(space, id);
+  return home ? changeThread(space, home.id, (thread) => changeIn(thread, id, how)) : space;
+}
+
+/** A board that is not on show plays nothing by itself. */
+const pause = (board: Board): Board => {
+  const held = hold(board);
+  return held.show?.playing ? { ...held, show: { ...held.show, playing: false } } : held;
+};
+
+function paused(thread: Thread): Thread {
+  const boards = thread.boards.map(pause);
+  return boards.every((board, index) => board === thread.boards[index]) ? thread : { ...thread, boards };
+}
+
+/** Something has happened in it, so it goes to the top of the list. Only looking at one does not move it. */
+export function touch(space: Workspace, id: string, now: number): Workspace {
+  const visits = Math.max(space.visits + 1, now);
+  return { ...changeThread(space, id, (thread) => ({ ...thread, used: visits })), visits };
+}
+
+// ---------- threads ----------
+
+export const makeThread = (id: string, color: ThreadColor, boards: readonly Board[], set: Partial<Thread> = {}): Thread => ({
+  id,
+  color,
+  name: null,
+  boards,
+  active: boards[0]!.id,
+  chat: { ...INITIAL_CHAT_STATE, turn: IDLE_TURN },
+  words: 'here',
+  cut: null,
+  asked: null,
+  draft: '',
+  choices: null,
+  watch: null,
+  unread: false,
+  used: 0,
+  ...set,
+});
+
+export function newWorkspace(thread: string, board: string, now: number): Workspace {
+  const first = makeThread(thread, nextColor([]), [freeBoard(board)], { used: now });
+  return { threads: [first], active: thread, closed: [], library: null, at: null, look: null, draft: '', known: [], visits: now };
+}
+
+/** Goes to a thread, out of the library. */
+export function openThread(space: Workspace, id: string): Workspace {
+  if (!threadOf(space, id)) return space;
+  const threads = space.threads.map((thread) => (thread.id !== id ? paused(thread) : thread.unread ? { ...thread, unread: false } : thread));
+  const same = space.active === id && space.library === null && space.look === null && threads.every((thread, index) => thread === space.threads[index]);
+  return same ? space : { ...space, threads, active: id, library: null, at: null, look: null };
+}
+
+/** Adds a thread and goes to it. */
+export const addThread = (space: Workspace, thread: Thread, now: number): Workspace =>
+  touch(openThread({ ...space, threads: [...space.threads, thread] }, thread.id), thread.id, now);
+
+/** A thread that nothing has happened in: the one there is already, or a new one. */
+export function newThread(space: Workspace, ids: { readonly thread: string; readonly board: string }, now: number): Workspace {
+  const free = space.threads.find(isUntouched);
+  return free ? openThread(space, free.id) : addThread(space, makeThread(ids.thread, nextColor(space.threads), [freeBoard(ids.board)]), now);
+}
+
+/** Starts a thread with these boards, in the place of one that was never used. */
+export function startThread(space: Workspace, id: string, place: Look, now: number, set: Partial<Thread> = {}): Workspace {
+  const free = space.threads.find(isUntouched);
+  if (!free) return addThread(space, makeThread(id, nextColor(space.threads), place.boards, { active: place.active, ...set }), now);
+  const filled = changeThread(space, free.id, (thread) => ({ ...thread, ...set, boards: place.boards, active: place.active }));
+  return touch(openThread(filled, free.id), free.id, now);
+}
+
+/** Goes to the thread that has this already, or starts one with it. */
+export function openSubject(space: Workspace, id: string, boards: readonly Board[], now: number): Workspace {
+  const open = findSubject(space, boards[0]!.subject);
+  if (!open) return startThread(space, id, { boards, active: boards[0]!.id }, now);
+  return showBoard(openThread(space, open.thread.id), open.board.id);
+}
+
+/**
+ * What the open page shows becomes a thread, because the player has begun something with it. A game or a set that has a
+ * thread goes on there, at the move the page was showing.
+ */
+export function takeLook(space: Workspace, id: string, now: number): Workspace {
+  if (!isLooking(space)) return space.library ? openThread(space, space.active) : space;
+  const { look } = space;
+  const seen = boardOf(look);
+  const open = findSubject(space, seen.subject);
+  if (!open) return { ...startThread(space, id, look, now), draft: '' };
+  const { line } = open.board;
+  const there = showBoard(openThread({ ...space, draft: '' }, open.thread.id), open.board.id);
+  if (line.moves.length !== seen.line.moves.length || line.start !== seen.line.start) return there;
+  return changeBoard(there, open.board.id, (board) => ({ ...board, line: { ...board.line, cursor: seen.line.cursor }, trial: null, show: null, retry: null }));
+}
+
+/** Deleting the thread on show goes to the one used last; deleting the only one leaves a fresh one. */
+export function closeThread(space: Workspace, id: string, ids: { readonly thread: string; readonly board: string }, now: number): Workspace {
+  const gone = threadOf(space, id);
+  if (!gone) return space;
+  const threads = space.threads.filter((thread) => thread !== gone);
+  const left = { ...space, threads, closed: [paused(gone), ...space.closed].slice(0, KEPT_CLOSED) };
+  if (threads.length === 0) return newThread({ ...left, active: '' }, ids, now);
+  if (space.active !== id) return left;
+  const last = threads.reduce((best, thread) => (thread.used > best.used ? thread : best));
+  // Under a page of the library only what lies behind it changes.
+  return space.library ? { ...left, active: last.id } : openThread(left, last.id);
+}
+
+/** Brings a deleted thread back, and goes to it. */
+export function reopenThread(space: Workspace, id: string): Workspace {
+  const back = space.closed.find((thread) => thread.id === id);
+  if (!back) return space;
+  return openThread({ ...space, threads: [...space.threads, back], closed: space.closed.filter((thread) => thread !== back) }, id);
+}
+
+const clean = (name: string): string | null => name.trim().slice(0, LONGEST_NAME) || null;
+
+export const renameThread = (space: Workspace, id: string, name: string): Workspace =>
+  changeThread(space, id, (thread) => (thread.name === clean(name) ? thread : { ...thread, name: clean(name) }));
+
+// ---------- the boards of a thread ----------
+
+/** Goes to another board of the thread, or of the page. */
+export function showBoard(space: Workspace, id: string): Workspace {
+  const go = <Place extends Look>(place: Place): Place =>
+    place.active === id || !place.boards.some((board) => board.id === id) ? place : { ...place, active: id, boards: place.boards.map((board) => (board.id === id ? board : pause(board))) };
+  if (space.look?.boards.some((board) => board.id === id)) {
+    const look = go(space.look);
+    return look === space.look ? space : { ...space, look };
+  }
+  const home = homeOf(space, id);
+  return home ? changeThread(space, home.id, go) : space;
+}
+
+/** Puts a board into a thread, in the place of one that was never used, and shows it there. */
+export function addBoard(space: Workspace, thread: string, board: Board): Workspace {
+  return changeThread(space, thread, (home) => {
+    const free = home.boards.find((one) => one.id === home.active && isBlank(one) && one.name === null);
+    const boards = free ? home.boards.map((one) => (one === free ? board : one)) : [...home.boards.map(pause), board];
+    return { ...home, boards, active: board.id };
+  });
+}
+
+/** Goes to the board of the thread that has the same game, set or lesson, or adds this one. */
+export function putBoard(space: Workspace, thread: string, board: Board): Workspace {
+  const same = threadOf(space, thread)?.boards.find((one) => sameSubject(one.subject, board.subject));
+  return same ? showBoard(space, same.id) : addBoard(space, thread, board);
+}
+
+/** Closing goes to the board beside it. The only board of a thread stays. */
+export function closeBoard(space: Workspace, id: string): Workspace {
+  const home = homeOf(space, id);
+  if (!home || home.boards.length < 2) return space;
+  const at = home.boards.findIndex((board) => board.id === id);
+  const boards = home.boards.filter((board) => board.id !== id);
+  const active = home.active === id ? boards[Math.max(0, at - 1)]!.id : home.active;
+  return changeThread(space, home.id, (thread) => ({ ...thread, boards, active }));
+}
+
+export const renameBoard = (space: Workspace, id: string, name: string): Workspace =>
+  changeBoard(space, id, (board) => (board.name === clean(name) ? board : { ...board, name: clean(name) }));
+
+// ---------- the library ----------
+
+/** Opens a page of the library, or another thing on the open one. What the thread was playing waits. */
+export function openLibrary(space: Workspace, library: LibraryView, at: string | null = null): Workspace {
+  if (space.library === library && space.at === at) return space;
+  return { ...changeThread(space, space.active, paused), library, at, look: null };
+}
+
+export const closeLibrary = (space: Workspace): Workspace => (space.library ? openThread(space, space.active) : space);
+
+/** What the open page shows on the board. */
+export const lookAt = (space: Workspace, boards: readonly Board[], active = boards[0]?.id): Workspace =>
+  space.library === null ? space : { ...space, look: active === undefined ? null : { boards, active } };

@@ -253,6 +253,15 @@ export interface WalkPart {
   readonly done: boolean;
 }
 
+/** The position that stands for a row in a list, for a small picture beside it. */
+export interface Picture {
+  readonly fen: string;
+  /** The side it is seen from. */
+  readonly orientation: Color;
+  /** The move that led to it, which has been played there already. */
+  readonly last_move: Move | null;
+}
+
 export interface WalkSummary {
   readonly id: string;
   readonly title: string;
@@ -266,9 +275,11 @@ export interface WalkSummary {
   readonly steps: number;
   readonly status: WalkStatus;
   readonly updated_at: IsoTimestamp;
+  /** Where the lesson stands. */
+  readonly board: Picture | null;
 }
 
-export interface Walk extends WalkSummary {
+export interface Walk extends Omit<WalkSummary, 'board'> {
   /** What the coach says at this step. */
   readonly says: string;
   readonly board: BoardEvent;
@@ -320,6 +331,14 @@ export interface PlayerLevel {
   readonly source: 'said' | 'rating' | 'unknown';
   readonly rating: number;
   readonly by_rating: LevelName | null;
+}
+
+/** A player with what is known about them (docs/api.md). */
+export interface PlayerDetails extends Player {
+  readonly level: PlayerLevel;
+  /** Every standard game that is here. */
+  readonly games: number;
+  readonly analysed_games: number;
 }
 
 export type WatchReason = 'second_miss' | 'stuck' | 'hard' | 'missed' | 'set_done';
@@ -391,6 +410,8 @@ export interface BoardState {
   readonly lesson?: BoardLesson | null;
   /** The lesson on the board that is on show, or waits under something else. */
   readonly walk?: { readonly id: string } | null;
+  /** The player's own arrows and squares on the position on screen. */
+  readonly drawn?: { readonly arrows: readonly { readonly from: string; readonly to: string }[]; readonly squares: readonly string[] } | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];
@@ -447,7 +468,7 @@ export interface ChatSummary {
   /** The first thing the player said, cut; empty when it began with a move. */
   readonly message: string;
   readonly about: { readonly kind: 'game' | 'ai_game' | 'puzzles' | 'lesson' | 'walk'; readonly id: string; readonly title: string | null } | null;
-  readonly board: { readonly fen: string; readonly orientation: Color; readonly last_move: Move | null } | null;
+  readonly board: Picture | null;
   readonly turns: number;
   readonly status: ChatTurn['status'];
   readonly started_at: IsoTimestamp;
@@ -506,6 +527,8 @@ export interface GameSummary {
   readonly mistakes: number | null;
   readonly blunders: number | null;
   readonly patterns: readonly string[];
+  /** Where it turned, or its last position. */
+  readonly board: Picture | null;
 }
 
 export interface GamesPage {
@@ -661,6 +684,9 @@ export interface ProgressMistake extends TrainingPattern {
   readonly points_lost: number;
   readonly share_of_loss: number;
   readonly often: readonly { readonly context: string; readonly count: number }[];
+  /** The newest of them, and the position it was made in. */
+  readonly newest: { readonly game_id: string; readonly ply: number } | null;
+  readonly board: Picture | null;
 }
 
 export interface TrendGroup {
@@ -710,6 +736,27 @@ export interface Strength {
   readonly games_needed: number;
 }
 
+interface StepBase {
+  /** 1 to 10. */
+  readonly step: number;
+  /** How far Stockfish looks. */
+  readonly depth: number;
+}
+
+/** A step that makes a beginner's mistakes on purpose: `engine/src/chess_coach/steps.py` says how. */
+export interface BeginnerStep extends StepBase {
+  readonly thinks_of: number;
+  readonly sees: number;
+  readonly taste: number;
+}
+
+/** A step that is Stockfish's own Skill Level, 0 to 20. */
+export interface SkillStep extends StepBase {
+  readonly skill: number;
+}
+
+export type StockfishStep = BeginnerStep | SkillStep;
+
 // ---------- opening lessons ----------
 
 export interface LessonMove extends Move {
@@ -738,6 +785,8 @@ export interface LessonSummary {
   readonly drilled_lines: number;
   readonly puzzle_set_id: string | null;
   readonly created_at: IsoTimestamp;
+  /** The end of what all its lines share. */
+  readonly board: Picture | null;
 }
 
 export interface LessonLeave {
@@ -814,7 +863,15 @@ export interface AiGameSummary {
   readonly ended_by: string | null;
   readonly reviewed: number;
   readonly turning_ply: number | null;
-  readonly plies?: number;
+}
+
+/** A game in the list, which has none of the moves. */
+export interface AiGameRow extends AiGameSummary {
+  readonly plies: number;
+  /** The last position. */
+  readonly board: Picture | null;
+  /** The move at `turning_ply`, such as "34.g3". */
+  readonly turning_move: string | null;
 }
 
 export interface AiGame extends AiGameSummary {
@@ -823,7 +880,7 @@ export interface AiGame extends AiGameSummary {
 }
 
 export interface AiGamesPage {
-  readonly games: readonly AiGameSummary[];
+  readonly games: readonly AiGameRow[];
   readonly running: string | null;
 }
 
@@ -916,6 +973,9 @@ export interface NoteBoard {
   readonly verdict: string | null;
   /** The move to find first, on a board that is one to solve. */
   readonly answer: Move | null;
+  /** What to call it, and what to ask, when the note says so. */
+  readonly name: string | null;
+  readonly question: string | null;
   readonly text: string;
 }
 

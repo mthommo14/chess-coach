@@ -120,7 +120,7 @@ export function expectedMove(state: PuzzleState): Move | null {
   return state.puzzle.acceptable[0] ?? null;
 }
 
-export function isFinished(state: PuzzleState): boolean {
+export function isFinished(state: Pick<PuzzleState, 'phase'>): boolean {
   return state.phase === 'solved' || state.phase === 'failed' || state.phase === 'skipped';
 }
 

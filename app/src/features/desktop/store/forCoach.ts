@@ -3,10 +3,12 @@
 import type { BoardAnswer, BoardMove, BoardPuzzle, BoardState, WrongMove } from '@/api/types';
 import { playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
+import { drawnOn } from '../board/hand';
 import { drillTurn, type Drill } from '../drill';
 import { lineFrom, shownFen } from './line';
-import { START_FEN, type Line, type Tab } from './old';
+import { START_FEN, type Board, type Line, type Thread } from './model';
 import { drillOf, sessionOf } from './subjects';
+import { walkOf } from './walk';
 
 const told = (moves: Line['moves']): BoardMove[] => moves.map(({ uci, san, by }) => ({ uci, san, by }));
 
@@ -26,10 +28,24 @@ function slipsOf(drill: Drill): WrongMove[] {
   });
 }
 
-export function boardForCoach(tab: Tab, answer: BoardAnswer | null = null): BoardState {
-  const { subject, show, trial, line } = tab;
-  const base = { event_id: null, puzzle: null, game: null, lesson: null, orientation: tab.side, fen: shownFen(tab), answer };
-  const game = subject.kind === 'game' ? { game_id: subject.id, ply: trial?.retryOf ? trial.retryOf - 1 : line.cursor } : null;
+/** The thread the board is in tells of a lesson that waits, and of what the coach said while it watched. */
+export type Around = Pick<Thread, 'boards' | 'active' | 'watch'>;
+
+export function boardForCoach(board: Board, around: Around | null = null, answer: BoardAnswer | null = null): BoardState {
+  const { subject, show, trial, line } = board;
+  const lesson = around ? walkOf(around) : null;
+  const fen = shownFen(board);
+  const base = {
+    event_id: null,
+    puzzle: null,
+    game: null,
+    lesson: null,
+    walk: lesson ? { id: (lesson.subject as { readonly id: string }).id } : null,
+    drawn: drawnOn(board.drawn, fen),
+    orientation: board.side,
+    fen,
+    answer,
+  };
 
   // A layer says where it began and what was played from there.
   const layer = show
@@ -40,26 +56,29 @@ export function boardForCoach(tab: Tab, answer: BoardAnswer | null = null): Boar
   if (show?.event) return { ...base, mode: show.steps.length > 0 ? 'line' : 'position', event_id: show.event, ...layer! };
   if (trial?.find) return { ...base, mode: 'find_move', event_id: trial.find.id, ...layer! };
 
-  const session = sessionOf(tab);
+  const session = sessionOf(board);
   if (session) {
     const { puzzle } = session;
+    const id = puzzle?.puzzle.id ?? null;
+    const said = around?.watch?.said.filter((one) => one.set === session.set.id && one.puzzle === id).map((one) => one.text) ?? [];
     return {
       ...base,
       mode: 'puzzle',
       puzzle: {
         set_id: session.set.id,
-        puzzle_id: puzzle?.puzzle.id ?? null,
+        puzzle_id: id,
         index: session.index,
         status: puzzleStatus(puzzle),
         wrong_moves: puzzle?.wrongMoves ?? [],
         hints: puzzle?.hints ?? 0,
         revealed: puzzle?.revealed ?? false,
+        ...(said.length > 0 ? { said } : {}),
       },
       ...(layer ?? { start_fen: line.start, moves: told(line.moves) }),
     };
   }
   if (subject.kind === 'lesson' && subject.branch) {
-    const drill = drillOf(tab);
+    const drill = drillOf(board);
     return {
       ...base,
       mode: 'lesson',
@@ -74,7 +93,13 @@ export function boardForCoach(tab: Tab, answer: BoardAnswer | null = null): Boar
       ...(layer ?? (drill ? { start_fen: line.start, moves: told(line.moves) } : { start_fen: base.fen, moves: [] })),
     };
   }
-  // A game of the player's own is named, with the position on the board as the start.
-  if (game) return { ...base, mode: 'free', game, ...(layer ?? { start_fen: base.fen, moves: [] }) };
+  // A game the server has is named, with the position on the board as the start.
+  if (subject.kind === 'game' || subject.kind === 'ai') {
+    const game = { game_id: subject.id, ply: trial?.retryOf ? trial.retryOf - 1 : line.cursor };
+    return { ...base, mode: 'free', game, ...(layer ?? { start_fen: base.fen, moves: [] }) };
+  }
+  // The server knows the lesson's step, and what a note's board shows is all there is to it.
+  if (subject.kind === 'walk') return { ...base, mode: 'free', ...(layer ?? { start_fen: base.fen, moves: [] }) };
+  if (subject.kind === 'note') return { ...base, mode: 'free', ...(layer ?? { start_fen: line.start, moves: told(line.moves.slice(0, line.cursor)) }) };
   return { ...base, mode: 'free', ...(layer ?? { start_fen: line.start, moves: told(line.moves) }) };
 }

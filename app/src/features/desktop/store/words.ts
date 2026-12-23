@@ -1,0 +1,138 @@
+// The words of a conversation. The server keeps them, so they are read from there; beside them stands what only this
+// browser knows: the steps of a lesson, a move played in it, a remark of the coach that watches, and a question that has
+// not arrived. Each of those says how many of the server's questions it comes after. Pure.
+import type { ApiChoices, ChatEvent, ChatTurn } from '@/api/types';
+import { chatReducer, CLOSED_MESSAGE, INITIAL_CHAT_STATE, type ChatState, type TranscriptItem, type TurnError, type UserItem } from '@/features/chat/chatReducer';
+
+import { moveName } from './line';
+import type { Choices, Thread } from './model';
+
+/** What is kept here of one conversation. The words from the server are not part of it. */
+const MOST_SAID = 60;
+/** The words have not been read yet, so what is said now comes after all of them. */
+const AFTER_ALL = Number.MAX_SAFE_INTEGER;
+/** Kept by the version before, which kept the answers beside the questions: both go when the server has them. */
+export const FROM_BEFORE = -1;
+/** The clocks of two computers are not quite the same. */
+const CLOCKS_MS = 60_000;
+
+const isLocal = (item: TranscriptItem): boolean => item.local !== undefined;
+
+/** How many questions of the conversation the server has. */
+export const askedOf = (chat: ChatState): number => chat.items.filter((item) => item.kind === 'user' && !isLocal(item)).length;
+
+/** Adds what was said without asking the server, or puts it right when it is there already. */
+export function say({ chat, words }: Pick<Thread, 'chat' | 'words'>, items: readonly TranscriptItem[]): ChatState {
+  const local = words === 'here' || chat.sessionId === null ? askedOf(chat) : AFTER_ALL;
+  const before = new Map(chat.items.map((item) => [item.id, item.local]));
+  return chatReducer(chat, { type: 'said', items: items.map((item) => ({ ...item, local: before.get(item.id) ?? local })) });
+}
+
+/** The question that is being answered, or whose answer never came whole. */
+export function pendingOf(chat: ChatState): UserItem | null {
+  const id = chat.error?.retryOf;
+  const last = chat.items.findLast((item): item is UserItem => item.kind === 'user' && !isLocal(item));
+  if (chat.turn.status !== 'idle') return last ?? null;
+  return last && last.id === id ? last : null;
+}
+
+/** Before something else is asked: a question that never arrived is only known here. */
+export function settled(chat: ChatState): ChatState {
+  const last = chat.items.at(-1);
+  if (chat.turn.status !== 'idle' || last?.kind !== 'user' || isLocal(last)) return chat;
+  const local = askedOf(chat) - 1;
+  return { ...chat, items: [...chat.items.slice(0, -1), { ...last, local }], error: null };
+}
+
+/** What this browser keeps of a conversation, with the question whose answer has not come whole. */
+export function keptItems(chat: ChatState): readonly TranscriptItem[] {
+  const pending = pendingOf(chat);
+  const before = pending ? askedOf(chat) - 1 : 0;
+  const items = chat.items.flatMap((item) => (item === pending ? [{ ...item, local: before }] : isLocal(item) ? [item] : []));
+  return items.length > MOST_SAID ? items.slice(-MOST_SAID) : items;
+}
+
+// ---------- from the server ----------
+
+const sameAnswer = (a: UserItem['board'], b: ChatTurn['board']) => (a?.answer?.event_id ?? null) === (b?.answer?.event_id ?? null);
+
+/** A question that is kept here and that the server turns out to have goes away here, with its answer. */
+function onlyHere(items: readonly TranscriptItem[], turns: readonly ChatTurn[]): TranscriptItem[] {
+  const free = [...turns];
+  const out: TranscriptItem[] = [];
+  let known = false;
+  for (const item of items) {
+    if (item.kind === 'user') {
+      const at = item.answer && item.text === '' && !item.board ? -1 : free.findIndex((turn) => turn.message === item.text && sameAnswer(item.board, turn.board) && Date.parse(turn.created_at) > Date.parse(item.createdAt) - CLOCKS_MS);
+      known = at !== -1;
+      if (known) free.splice(0, at + 1);
+    }
+    // What the app itself said after an answer is not part of the answer.
+    if (!known || (item.kind !== 'user' && item.local !== FROM_BEFORE)) out.push(item);
+  }
+  return out;
+}
+
+/** The turns to show. One that failed and was asked again is there once. */
+const shown = (turns: readonly ChatTurn[]) => turns.filter((turn, index) => turn.status !== 'failed' || turns[index + 1]?.message !== turn.message);
+
+function answerOf(turn: ChatTurn, turns: readonly ChatTurn[]): UserItem['answer'] {
+  const answer = turn.board?.answer;
+  if (!answer) return null;
+  const asked = turns.flatMap((one) => one.events).find((event) => event.event === 'board' && event.data.id === answer.event_id);
+  if (asked?.event !== 'board') return { move: answer.san, correct: false };
+  return { move: moveName(asked.data.fen, answer.san), correct: asked.data.answers.some((one) => one.uci === answer.uci) };
+}
+
+function addTurn(state: ChatState, turn: ChatTurn, id: string, turns: readonly ChatTurn[]): ChatState {
+  const user: UserItem = { kind: 'user', id, text: turn.message, createdAt: turn.created_at, board: turn.board, answer: answerOf(turn, turns) };
+  let next = chatReducer(state, { type: 'turn_started', user, assistantId: `${id}:a`, now: turn.created_at });
+  if (turn.status === 'running') return next;
+  if (turn.status === 'stopped') next = chatReducer(next, { type: 'stop_requested' });
+  const events: ChatEvent[] = turn.status === 'failed' ? [...turn.events] : [...turn.events, { event: 'done', data: {} }];
+  for (const [index, event] of events.entries()) next = chatReducer(next, { type: 'event', event, partId: `${id}:${index}` });
+  return chatReducer(next, { type: 'stream_closed_early' });
+}
+
+/**
+ * The conversation as the server has it, with what only this browser knows at its place. `cut` is the question whose
+ * answer was not seen to its end: when the server never got it, it can be sent again.
+ */
+export function wordsFrom(session: string, turns: readonly ChatTurn[], kept: readonly TranscriptItem[], cut: string | null, error: TurnError | null = null): ChatState {
+  const whole = shown(turns).reduce<ChatState>((state, turn, index) => addTurn(state, turn, `${session}:${index}`, turns), { ...INITIAL_CHAT_STATE, sessionId: session });
+  return together(whole, onlyHere(kept, turns), cut, error);
+}
+
+/** Puts what only this browser knows into a conversation. `error` is why the question that is cut has no answer, when that is known. */
+export function together(whole: ChatState, kept: readonly TranscriptItem[], cut: string | null, error: TurnError | null = null): ChatState {
+  const items: TranscriptItem[] = [];
+  const rest = [...kept];
+  const upTo = (asked: number) => {
+    while (rest.length > 0 && rest[0]!.local! <= asked) items.push(rest.shift()!);
+  };
+  let asked = 0;
+  for (const item of whole.items) {
+    if (item.kind === 'user') upTo(asked++);
+    items.push(item);
+  }
+  // The question that never arrived stands last, and is the server's again as soon as it is sent.
+  const unsent = whole.turn.status === 'idle' ? kept.find((item): item is UserItem => item.kind === 'user' && item.id === cut) : undefined;
+  items.push(...rest.map((item) => ({ ...item, local: Math.min(item.local!, asked) })));
+  if (!unsent) return { ...whole, items };
+  const { local: _, ...question } = unsent;
+  return { ...whole, items: [...items.filter((item) => item.id !== cut), question], error: error ?? { kind: 'dropped', message: CLOSED_MESSAGE, retryOf: question.id } };
+}
+
+/** The questions and answers of the server in a conversation, without what only this browser knows. */
+export const serverItems = (chat: ChatState): ChatState => ({ ...chat, items: chat.items.filter((item) => !isLocal(item)) });
+
+/** The answers to press that belong to the newest words, or null once something was said after them. */
+export function choicesFrom(turns: readonly ChatTurn[]): Choices | null {
+  const event = turns.at(-1)?.events.findLast((one) => one.event === 'choices');
+  return event?.event === 'choices' ? asChoices(event.data) : null;
+}
+
+export const asChoices = (choices: ApiChoices): Choices => ({
+  prompt: choices.prompt,
+  options: choices.options.map(({ label, message }) => ({ label, message, detail: null, start: null })),
+});

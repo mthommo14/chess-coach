@@ -8,10 +8,20 @@ import { playerHeaders } from './player';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
+  AiGame,
+  AiGameRequest,
+  AiGamesPage,
+  AiPlayers,
   AttemptRequest,
+  BrilliantPage,
+  BrilliantWhy,
   ChatEvent,
   ChatRequest,
+  ChatsPage,
+  ChatSummary,
   ChatTurn,
+  Encyclopedia,
+  EncyclopediaFound,
   ErrorBody,
   ErrorCode,
   GameOutcome,
@@ -24,15 +34,25 @@ import type {
   Lesson,
   LessonProgressRequest,
   LessonSummary,
+  Note,
   OkResponse,
+  PlayerDetails,
   Profile,
   ProgressReport,
   PuzzleSet,
   PuzzleSetSummary,
+  StockfishStep,
   Strength,
   TrainingPattern,
   TrainingSetRequest,
   TriedMove,
+  Walk,
+  WalkGo,
+  WalkReply,
+  WalkRequest,
+  WalkSummary,
+  WatchAnswer,
+  WatchRequest,
   WrongMoveAnswer,
 } from './types';
 
@@ -123,7 +143,7 @@ function isAbort(error: unknown): boolean {
 
 async function requestJson<T>(
   path: string,
-  init: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
+  init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -145,6 +165,11 @@ async function requestJson<T>(
   return (await response.json()) as T;
 }
 
+const post = <T>(path: string, body: unknown = {}, signal?: AbortSignal) => requestJson<T>(path, { method: 'POST', body, signal });
+const chatPath = (id: string) => `/chat/${encodeURIComponent(id)}`;
+const walkPath = (id: string) => `/walks/${encodeURIComponent(id)}`;
+const aiGamePath = (id: string) => `/ai-games/${encodeURIComponent(id)}`;
+
 export const api = {
   health: (signal?: AbortSignal) => requestJson<Health>('/health', { signal }),
   /** The hosted copy's sign-in. The session is a cookie the browser keeps, so nothing comes back to hold on to. */
@@ -161,15 +186,43 @@ export const api = {
   postAttempt: (attempt: AttemptRequest) =>
     requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
   chat: async (sessionId: string, signal?: AbortSignal) =>
-    (await requestJson<{ turns: ChatTurn[] }>(`/chat/${encodeURIComponent(sessionId)}`, { signal })).turns,
-  interrupt: (sessionId: string) =>
-    requestJson<OkResponse>(`/chat/${encodeURIComponent(sessionId)}/interrupt`, {
-      method: 'POST',
-      body: {},
-    }),
-  games: (query: { readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
+    (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId), { signal })).turns,
+  interrupt: (sessionId: string) => post<OkResponse>(`${chatPath(sessionId)}/interrupt`),
+  /** The player's conversations, the one used last first. `before` is the `next` of the page before. */
+  chats: (before: string | null = null, signal?: AbortSignal) =>
+    requestJson<ChatsPage>(`/chats?limit=100${before ? `&before=${encodeURIComponent(before)}` : ''}`, { signal }),
+  changeChat: (sessionId: string, change: { readonly name?: string | null; readonly color?: string | null }) =>
+    requestJson<ChatSummary>(chatPath(sessionId), { method: 'PATCH', body: change }),
+  deleteChat: (sessionId: string) => requestJson<OkResponse>(chatPath(sessionId), { method: 'DELETE' }),
+  restoreChat: (sessionId: string) => post<ChatSummary>(`${chatPath(sessionId)}/restore`),
+  startWalk: (request: WalkRequest) => post<Walk>('/walks', request),
+  walks: async (signal?: AbortSignal) => (await requestJson<{ walks: WalkSummary[] }>('/walks', { signal })).walks,
+  walk: (id: string, signal?: AbortSignal) => requestJson<Walk>(walkPath(id), { signal }),
+  goWalk: (id: string, go: WalkGo) => post<Walk>(`${walkPath(id)}/go`, go),
+  tryInWalk: (id: string, move: string) => post<WalkReply>(`${walkPath(id)}/try`, { move }),
+  helpInWalk: (id: string, show: boolean) => post<WalkReply>(`${walkPath(id)}/help`, { show }),
+  watch: (request: WatchRequest) => post<WatchAnswer>('/watch', request),
+  aiPlayers: (signal?: AbortSignal) => requestJson<AiPlayers>('/ai-players', { signal }),
+  aiGames: (signal?: AbortSignal) => requestJson<AiGamesPage>('/ai-games', { signal }),
+  aiGame: (id: string, signal?: AbortSignal) => requestJson<AiGame>(aiGamePath(id), { signal }),
+  startAiGame: (request: AiGameRequest) => post<AiGame>('/ai-games', request),
+  tellAiGame: (id: string, what: 'pause' | 'resume' | 'stop') => post<AiGame>(`${aiGamePath(id)}/${what}`),
+  /** `seen` is how many moves the player saw, so that a move is never made in a position they did not see. */
+  moveInAiGame: (id: string, move: string, seen: number) => post<AiGame>(`${aiGamePath(id)}/moves`, { move, seen }),
+  brilliant: (signal?: AbortSignal) => requestJson<BrilliantPage>('/brilliant', { signal }),
+  startBrilliantToday: () => post<PuzzleSetSummary>('/brilliant/today'),
+  whyBrilliant: (fen: string, move: string) => post<BrilliantWhy>('/brilliant/why', { fen, move }),
+  encyclopedia: (signal?: AbortSignal) => requestJson<Encyclopedia>('/encyclopedia', { signal }),
+  searchEncyclopedia: (words: string, signal?: AbortSignal) =>
+    requestJson<EncyclopediaFound>(`/encyclopedia/search?q=${encodeURIComponent(words)}`, { signal }),
+  /** The id of a note is its topic and its own name, with a slash between them. */
+  note: (id: string, signal?: AbortSignal) => requestJson<Note>(`/encyclopedia/${id.split('/').map(encodeURIComponent).join('/')}`, { signal }),
+  /** The player the page is about, with their level. */
+  player: (signal?: AbortSignal) => requestJson<PlayerDetails>('/player', { signal }),
+  /** `q` is words to find: an opponent, an opening. */
+  games: (query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
     requestJson<GamesPage>(
-      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}`,
+      `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
       { signal },
     ),
   game: (id: string, signal?: AbortSignal) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`, { signal }),
@@ -177,6 +230,8 @@ export const api = {
   job: (id: string, signal?: AbortSignal) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }),
   startJob: (job: JobRequest) => requestJson<Job>('/jobs', { method: 'POST', body: job }),
   strength: (signal?: AbortSignal) => requestJson<Strength>('/strength', { signal }),
+  /** The ten steps of Stockfish as an opponent, the same for every player. */
+  steps: async (signal?: AbortSignal) => (await requestJson<{ steps: StockfishStep[] }>('/steps', { signal })).steps,
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,

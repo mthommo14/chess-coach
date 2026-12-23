@@ -3,42 +3,57 @@
 import type { BoardEvent, MoveBy, TriedMove } from '@/api/types';
 import { overlook } from '@/features/puzzle/session';
 
-import { extend, lineFrom, shownFen } from './line';
-import type { Show, ShowStep, Tab, Trial } from './old';
+import { extend, hold, lineFrom, shownFen } from './line';
+import type { Board, Show, ShowStep, Trial } from './model';
 
 // ---------- trying a move ----------
 
 /** Starts trying moves from the position on the board. */
-export function startTrial(tab: Tab, set: Partial<Trial> = {}): Tab {
-  if (tab.trial && !tab.show) return tab;
-  const from = tab.show ? null : (tab.line.moves[tab.line.cursor - 1] ?? null);
+export function startTrial(board: Board, set: Partial<Trial> = {}): Board {
+  if (board.trial && !board.show) return board;
+  const from = board.show ? null : (board.line.moves[board.line.cursor - 1] ?? null);
   const trial: Trial = {
-    line: { start: shownFen(tab), moves: [], cursor: 0 },
+    line: { start: shownFen(board), moves: [], cursor: 0 },
     before: from,
-    retryOf: tab.show ? null : tab.retry,
+    retryOf: board.show ? null : board.retry,
     judged: null,
     find: null,
+    lead: 0,
     ...set,
   };
-  return { ...tab, trial, show: null, note: null, revealed: false };
+  return { ...hold(board), trial, show: null, revealed: false };
 }
 
 /** Plays a move in the trial, starting one when there is none. */
-export function tryMove(tab: Tab, uci: string, by: MoveBy = 'me'): Tab {
-  const trying = startTrial(tab);
+export function tryMove(board: Board, uci: string, by: MoveBy = 'me'): Board {
+  // Who moves while the coach still plays up to a question has not heard it, so the move answers nothing.
+  const trying = !board.show && board.trial && isLeading(board.trial) ? { ...board, trial: { ...board.trial, find: null, lead: 0 } } : startTrial(board);
   const trial = trying.trial!;
   const line = extend(trial.line, uci, by);
-  if (!line) return tab;
-  const first = trial.line.cursor === 0;
+  if (!line) return board;
+  const first = trial.line.cursor === trial.lead;
   return { ...trying, trial: { ...trial, line, judged: first ? null : trial.judged } };
 }
 
+/** The first move the player tried, after what led up to it. */
+export const triedFirst = (trial: Trial) => trial.line.moves[trial.lead] ?? null;
+
+/** Whether the coach's question is on the board and nothing has been tried yet. */
+export const isAsked = (trial: Trial): boolean => trial.find !== null && trial.line.moves.length === trial.lead && trial.line.cursor === trial.lead;
+
+/** Whether the moves that lead up to the coach's question are still being played. */
+export const isLeading = (trial: Trial): boolean => trial.line.moves.length === trial.lead && trial.line.cursor < trial.lead;
+
+/** The next of those moves, played by itself. */
+export const playLead = (board: Board): Board =>
+  board.trial && isLeading(board.trial) ? { ...board, trial: { ...board.trial, line: { ...board.trial.line, cursor: board.trial.line.cursor + 1 } } } : board;
+
 /** What the review says of the first move tried. A move tried since makes it nobody's answer. */
-export const judge = (tab: Tab, judged: TriedMove): Tab =>
-  tab.trial && tab.trial.line.moves[0]?.uci === judged.uci ? { ...tab, trial: { ...tab.trial, judged } } : tab;
+export const judge = (board: Board, judged: TriedMove): Board =>
+  board.trial && triedFirst(board.trial)?.uci === judged.uci ? { ...board, trial: { ...board.trial, judged } } : board;
 
 /** One press takes back every move tried. */
-export const endTrial = (tab: Tab): Tab => (tab.trial ? { ...tab, trial: null, note: null } : tab);
+export const endTrial = (board: Board): Board => (board.trial ? { ...board, trial: null } : board);
 
 // ---------- a line played by the coach ----------
 
@@ -76,16 +91,14 @@ export function makeShow(plan: ShowPlan, playing: boolean): Show {
 }
 
 /** Hands the board to the coach for one demonstration. A line that plays a puzzle's answer counts as having seen it. */
-export function startShow(tab: Tab, show: Show): Tab {
-  const { subject } = tab;
+export function startShow(board: Board, show: Show): Board {
+  const { subject } = board;
   const session = subject.kind === 'puzzles' && subject.session ? overlook(subject.session, show.start, show.steps) : null;
   return {
-    ...tab,
+    ...hold(board),
     ...(session ? { subject: { ...(subject as Extract<typeof subject, { kind: 'puzzles' }>), session } } : {}),
     show,
     last: show,
-    note: null,
-    coachUp: true,
   };
 }
 
@@ -98,78 +111,79 @@ export function holdFor(show: Show): number {
 const showStepAt = (show: Show) => show.steps[show.at - 1];
 
 /** The next step of a demonstration that is playing, or the hand-back after its last. */
-export function playNext(tab: Tab): Tab {
-  const { show } = tab;
-  if (!show?.playing) return tab;
-  if (show.at < show.until) return { ...tab, show: { ...show, at: show.at + 1 } };
+export function playNext(board: Board): Board {
+  const { show } = board;
+  if (!show?.playing) return board;
+  if (show.at < show.until) return { ...board, show: { ...show, at: show.at + 1 } };
   // A line that goes on past its point stops there, for the player to step on.
-  return show.until < show.steps.length && show.kind === 'line' ? { ...tab, show: { ...show, playing: false } } : endShow(tab);
+  return show.until < show.steps.length && show.kind === 'line' ? { ...board, show: { ...show, playing: false } } : endShow(board);
 }
 
 /** Plays on from here, from the start again when it has reached the end. */
-export function playShow(tab: Tab): Tab {
-  const { show } = tab;
-  if (!show || show.steps.length === 0) return tab;
+export function playShow(board: Board): Board {
+  const { show } = board;
+  if (!show || show.steps.length === 0) return board;
   const at = show.at >= show.until ? (show.at < show.steps.length && show.at > 0 ? show.at : 0) : show.at;
-  return { ...tab, show: { ...show, at, playing: true, until: at >= show.until ? show.steps.length : show.until } };
+  return { ...board, show: { ...show, at, playing: true, until: at >= show.until ? show.steps.length : show.until } };
 }
 
-export const pauseShow = (tab: Tab): Tab => (tab.show?.playing ? { ...tab, show: { ...tab.show, playing: false } } : tab);
+export const pauseShow = (board: Board): Board => (board.show?.playing ? { ...board, show: { ...board.show, playing: false } } : board);
 
 /** Gives the board back as it was. After a mistake that is the position before it, for another go. */
-export function endShow(tab: Tab): Tab {
-  const { show, subject } = tab;
-  if (!show) return tab;
-  const back = { ...tab, show: null };
+export function endShow(board: Board): Board {
+  const { show, subject } = board;
+  if (!show) return board;
+  const back = { ...board, show: null };
   if (show.kind === 'line' && show.steps.length === 0) return back;
-  const note = { title: 'Back to you.', text: null };
-  if (subject.kind !== 'game' || tab.trial) return { ...back, note };
-  const ply = plyOf(tab, show);
-  return ply === null ? { ...back, note } : retryMove({ ...back, note }, ply);
+  if (subject.kind !== 'game' || board.trial) return back;
+  const ply = plyOf(board, show);
+  return ply === null ? back : retryMove(back, ply);
 }
 
 /** The move of the game a demonstration is about. */
-function plyOf(tab: Tab, show: Show): number | null {
+function plyOf(board: Board, show: Show): number | null {
   if (show.kind === 'line') return null;
-  const at = [tab.line.start, ...tab.line.moves.map((move) => move.fen)].indexOf(show.start);
+  const at = [board.line.start, ...board.line.moves.map((move) => move.fen)].indexOf(show.start);
   return at === -1 ? null : at + 1;
 }
 
 /** Another go at a move of the game, from the position before it. */
-export function retryMove(tab: Tab, ply: number): Tab {
-  return { ...tab, show: null, trial: null, retry: ply, revealed: false, line: { ...tab.line, cursor: ply - 1 } };
+export function retryMove(board: Board, ply: number): Board {
+  return { ...board, show: null, trial: null, retry: ply, revealed: false, line: { ...board.line, cursor: ply - 1 } };
 }
 
 /** Leaves the demonstration for what it was about, with nothing to have another go at. */
-export function leaveShow(tab: Tab): Tab {
-  const ply = tab.show ? plyOf(tab, tab.show) : tab.retry;
-  const back = { ...tab, show: null, retry: null, note: null };
-  return tab.subject.kind === 'game' && ply !== null ? { ...back, line: { ...tab.line, cursor: ply } } : back;
+export function leaveShow(board: Board): Board {
+  const ply = board.show ? plyOf(board, board.show) : board.retry;
+  const back = { ...board, show: null, retry: null };
+  return board.subject.kind === 'game' && ply !== null ? { ...back, line: { ...board.line, cursor: ply } } : back;
 }
 
 /** The player takes the pieces where the demonstration is, as a trial. */
-export const takeOver = (tab: Tab): Tab => (tab.show ? { ...startTrial(tab), coachUp: false } : tab);
+export const takeOver = (board: Board): Board => (board.show ? startTrial(board) : board);
 
 /** White's evaluation of a step, once the engine has it. A number already there stays, so nothing on screen changes twice. */
-export function scoreStep(tab: Tab, fen: string, cp: number): Tab {
-  const { show } = tab;
-  if (!show) return tab;
+export function scoreStep(board: Board, fen: string, cp: number): Board {
+  const { show } = board;
+  if (!show) return board;
   const at = show.steps.findIndex((step) => step.fen === fen && step.cp === null);
   const start = show.start === fen && show.startCp === null;
-  if (at === -1 && !start) return tab;
+  if (at === -1 && !start) return board;
   const steps = show.steps.map((step, index) => (index === at ? { ...step, cp } : step));
   const scored = { ...show, steps, startCp: start ? cp : show.startCp };
-  return { ...tab, show: scored, last: scored };
+  return { ...board, show: scored, last: scored };
 }
 
 // ---------- what the coach puts on the board ----------
 
 /** Something the coach shows in the chat, as a layer over the board it was asked about. */
-export function showEvent(tab: Tab, event: BoardEvent, playing: boolean): Tab {
+export function showEvent(board: Board, event: BoardEvent, playing: boolean): Board {
   if (event.kind === 'find_move') {
-    const asked = { ...tab, show: null, trial: null, revealed: false };
-    const trial: Trial = { line: { start: event.fen, moves: [], cursor: 0 }, before: null, retryOf: null, judged: null, find: event };
-    return { ...asked, trial, note: { title: null, text: event.prompt } };
+    const { lead } = event;
+    const line = lead ? lineFrom(lead.fen, lead.moves, 'coach') : { start: event.fen, moves: [], cursor: 0 };
+    const cursor = playing ? 0 : line.moves.length;
+    const trial: Trial = { line: { ...line, cursor }, before: null, retryOf: null, judged: null, find: event, lead: line.moves.length };
+    return { ...hold(board), show: null, trial, revealed: false };
   }
   const show = makeShow(
     {
@@ -185,5 +199,5 @@ export function showEvent(tab: Tab, event: BoardEvent, playing: boolean): Tab {
     },
     playing,
   );
-  return startShow(tab, show);
+  return startShow(board, show);
 }

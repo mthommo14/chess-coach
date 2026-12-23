@@ -66,6 +66,17 @@ export function invalidate(prefix: string) {
   }
 }
 
+/** Puts something newer under its key that came another way, such as the answer to a change. */
+export function provide<T>(key: string, data: T) {
+  const entry = ensure(key, () => Promise.resolve(data));
+  entry.run += 1;
+  entry.stale = false;
+  publish(entry, { data, error: null, missing: false, loading: false });
+}
+
+/** What is known under a key now, for what is not drawn: something that was pressed. */
+export const peek = <T>(key: string): T | null => (entries.get(key)?.value.data ?? null) as T | null;
+
 export function reload(key: string) {
   const entry = entries.get(key);
   if (entry) fetchEntry(entry);

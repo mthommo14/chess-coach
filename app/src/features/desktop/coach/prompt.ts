@@ -1,22 +1,50 @@
-// The one line the coach's column holds before anything is asked: a question about the board, or a fact the server
-// already worked out. No model is asked for it. Pure.
-import type { GameReview, Lesson } from '@/api/types';
+// What the app itself says about the board, in the coach's place: the review of a game, what a puzzle was about, where to
+// begin in an opening, and what two AIs say about their moves. No model is asked for any of it. Pure.
+import type { AiGame, GameReview, Lesson, WrongMoveAnswer } from '@/api/types';
 
+import { firstSentences, plural, plyName } from '../format';
 import { startHere } from '../lessonModel';
-import { gradeOf, isBad } from '../reviewModel';
-import { moveName, shownFen } from '../store/line';
-import { colorName, turnOf, type Tab } from '../store/old';
+import { moveName } from '../store/line';
+import { START_FEN, type Board, type Thread } from '../store/model';
 import { sessionOf } from '../store/subjects';
-import { firstSentences, plural } from '../format';
+import { isUntouched } from '../store/threads';
+import type { Told } from './messages';
 
-function aboutMove(review: GameReview, ply: number): string | null {
-  const move = review.moves[ply - 1];
-  if (!move || !isBad(gradeOf(move))) return null;
-  if (move.by === 'opponent') return 'How can you punish that?';
-  // The better move takes on the same square, so the question can say where.
-  const best = move.best_line[0];
-  const square = best?.uci.slice(2, 4);
-  return best?.san.includes('x') && square === move.uci.slice(2, 4) && move.san.includes('x') ? `What else could take on ${square}?` : 'What would you play instead?';
+/** What the server has said about what is on the board. Null while it is not here. */
+export interface Facts {
+  readonly review: GameReview | null;
+  readonly lesson: Lesson | null;
+  readonly ai: AiGame | null;
+  /** What the last wrong try at a puzzle runs into. */
+  readonly miss: WrongMoveAnswer | null;
+}
+
+const HELLO = 'Where shall we start? Ask me anything, or move a piece.';
+
+const says = (id: string, ...parts: readonly (string | null)[]): Told => ({ id, spot: null, parts: parts.filter((part) => part !== null) });
+
+/** The verdict first, and then each moment once the player has come to it. */
+function aboutGame(board: Board, review: GameReview, toSee: readonly number[]): readonly Told[] {
+  const flip = board.orientation === 'black';
+  const verdict: Told[] = review.verdict ? [{ id: `verdict:${review.id}`, spot: { kind: 'ply', ply: 0, fen: board.line.start, flip }, parts: [review.verdict] }] : [];
+  const seen = review.moves.filter(({ ply, stop }) => stop && !toSee.includes(ply) && board.line.moves[ply - 1]);
+  return [
+    ...verdict,
+    ...seen.map(({ ply, san, comment, best, best_comment }): Told => ({
+      id: `moment:${review.id}:${ply}`,
+      spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip },
+      parts: [`**${plyName(ply, san)}.** ${comment}`, ...(best && best_comment ? [`**${plyName(ply, best)}.** ${best_comment}`] : [])],
+    })),
+  ];
+}
+
+function aboutPuzzle(board: Board, miss: WrongMoveAnswer | null): readonly Told[] {
+  const puzzle = sessionOf(board)?.puzzle;
+  if (!puzzle) return [];
+  const { id, explanation } = puzzle.puzzle;
+  if (puzzle.phase === 'solved') return [says(`puzzle:${id}`, `**Yes.** ${explanation}`)];
+  if (puzzle.phase === 'failed' || puzzle.phase === 'skipped') return [says(`puzzle:${id}`, `Here it is. ${explanation}`)];
+  return miss ? [says(`miss:${id}:${puzzle.wrongCount}`, miss.comment)] : [];
 }
 
 function aboutLesson(lesson: Lesson): string {
@@ -28,16 +56,29 @@ function aboutLesson(lesson: Lesson): string {
   return `You played **${moveName(leave.fen, leave.move.san)}** in ${count}. Try **${moveName(leave.fen, move.san)}** instead.`;
 }
 
-export function promptOf(tab: Tab, review: GameReview | null, lesson: Lesson | null): string | null {
-  if (tab.trial) return tab.trial.judged ? firstSentences(tab.trial.judged.comment, 1) : (tab.trial.find?.caption ?? null);
-  switch (tab.subject.kind) {
+const aboutAiGame = (board: Board, ai: AiGame): readonly Told[] =>
+  ai.moves.flatMap(({ ply, said, seconds, comment }): Told[] => {
+    const fen = board.line.moves[ply - 1]?.fen;
+    if (!fen || !said) return [];
+    const color = ((ai.start_fen || START_FEN).split(' ')[1] === 'b') === (ply % 2 === 1) ? 'black' : 'white';
+    return [{ id: `ai:${ai.id}:${ply}`, spot: { kind: 'ply', ply, fen, flip: board.orientation === 'black' }, parts: [said], speaker: { color, name: ai[color].name, seconds }, note: comment ?? null }];
+  });
+
+export function toldOf(thread: Thread, board: Board, { review, lesson, ai, miss }: Facts): readonly Told[] {
+  const { subject } = board;
+  switch (subject.kind) {
     case 'game':
-      return review?.analysed ? aboutMove(review, tab.retry ?? tab.line.cursor) : null;
+      return review?.id === subject.id ? aboutGame(board, review, subject.toSee) : [];
     case 'puzzles':
-      return sessionOf(tab)?.puzzle?.phase === 'solving' ? `Find ${colorName(turnOf(shownFen(tab)))}’s best reply.` : null;
+      return aboutPuzzle(board, miss);
     case 'lesson':
-      return lesson && !tab.subject.drill ? aboutLesson(lesson) : null;
+      return lesson?.id === subject.id ? [says(`lesson:${lesson.id}`, aboutLesson(lesson))] : [];
+    case 'ai':
+      return ai?.id === subject.id ? aboutAiGame(board, ai) : [];
     case 'play':
-      return null;
+      return isUntouched(thread) ? [says('hello', HELLO)] : [];
+    case 'walk':
+    case 'note':
+      return [];
   }
 }

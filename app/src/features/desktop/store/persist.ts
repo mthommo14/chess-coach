@@ -1,257 +1,254 @@
-// The open boards as they are kept in the browser, so a reload carries on where the player was. Pure.
-// Everything read back is checked and rebuilt from its moves: a board that cannot be read is left out, and with none
-// left the workspace starts fresh.
-import { Chess } from 'chess.js';
+// The threads as they are kept in the browser, so that a reload goes on where the player was. Pure. The words of a
+// conversation are the server's; what is kept of it here is only what the server does not have. A puzzle set is fetched
+// again too. A board that cannot be read is left out, a thread without any as well, and with none left the workspace
+// starts fresh.
+import type { Move, Walk } from '@/api/types';
+import { INITIAL_CHAT_STATE, type TurnError } from '@/features/chat/chatReducer';
+import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
-import type { BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TimeClass, TriedMove } from '@/api/types';
-import { INITIAL_CHAT_STATE, chatReducer, type ChatState, type TranscriptItem, type TurnError } from '@/features/chat/chatReducer';
-import { isFinished } from '@/features/puzzle/puzzleMachine';
-import { sessionAt, type PuzzleSession } from '@/features/puzzle/session';
-import type { SetProgress } from '@/features/puzzle/setProgress';
-
-import type { Drill } from '../drill';
+import { isThreadColor, nextColor } from '../threads';
 import { count, fields, flag, known, list, oneOf, text } from './check';
-import { makeShow } from './layers';
-import { lineFrom } from './line';
-import { newTab, newWorkspace, type LibraryView, type Line, type Show, type Subject, type Tab, type Trial, type Workspace } from './old';
+import { hold } from './line';
+import { newBoard, type Board, type Choice, type Choices, type LibraryView, type Opponent, type Subject, type Thread, type Watch, type Workspace } from './model';
+import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readLine, readMarks, readResume, readShow, readTrial, SPEEDS } from './stored';
+import { makeThread, newWorkspace } from './threads';
+import { untried } from './walk';
+import { askedOf, keptItems, pendingOf } from './words';
 
-const VERSION = 1;
-/** What is kept of a conversation here; the server has all of it. */
-const MOST_MESSAGES = 60;
-const MOST_CHATS = 10;
+const VERSION = 2;
 
+/** What there is besides the threads. */
 export interface Index {
   readonly version: number;
   readonly order: readonly string[];
-  readonly closed: readonly { readonly id: string; readonly at: number }[];
   readonly active: string;
   readonly library: LibraryView | null;
+  readonly at: string | null;
+  readonly draft: string;
   readonly visits: number;
 }
 
-export const indexOf = (space: Workspace): Index => ({
+export const indexOf = ({ threads, active, library, at, draft, visits }: Workspace): Index => ({
   version: VERSION,
-  order: space.tabs.map((tab) => tab.id),
-  closed: space.closed.map(({ tab, at }) => ({ id: tab.id, at })),
-  active: space.active,
-  library: space.library,
-  visits: space.visits,
+  order: threads.map((thread) => thread.id),
+  active,
+  library,
+  at,
+  draft,
+  visits,
 });
 
-const trim = (chat: ChatState): ChatState => ({ ...chat, items: chat.items.slice(-MOST_MESSAGES) });
-export const keptTab = (tab: Tab): Tab => ({ ...tab, chat: trim(tab.chat), past: tab.past.slice(0, MOST_CHATS).map(trim) });
-
-// ---------- reading it back ----------
-
-const COLORS: readonly Color[] = ['white', 'black'];
-const PLAYERS: readonly MoveBy[] = ['me', 'coach', 'puzzle', 'engine', 'lesson'];
-const SPEEDS: readonly TimeClass[] = ['rapid', 'blitz', 'bullet', 'daily'];
-const OUTCOMES: readonly GameOutcome[] = ['won', 'lost', 'drew'];
-const LIBRARIES: readonly LibraryView[] = ['games', 'puzzles', 'openings', 'progress', 'appearance'];
-const SHOWS: readonly Show['kind'][] = ['why', 'best', 'line', 'lesson'];
-
-function legalFen(value: unknown): string | null {
-  const fen = text(value);
-  if (fen === null) return null;
-  try {
-    return new Chess(fen) && fen;
-  } catch {
-    return null;
-  }
+function keptSubject(subject: Subject): Subject {
+  if (subject.kind !== 'puzzles' || !subject.session) return subject;
+  const { index, puzzle, pendingAttempt } = subject.session;
+  const { puzzle: _, ...rest } = puzzle ?? ({} as PuzzleState);
+  return { ...subject, session: null, resume: { index, puzzle: puzzle ? rest : null, pending: pendingAttempt } };
 }
 
-function readLine(value: unknown): Line | null {
-  const stored = fields(value);
-  const start = legalFen(stored.start);
-  if (start === null) return null;
-  const moves = list(stored.moves).map(fields);
-  const line = lineFrom(start, moves.map((move) => ({ uci: text(move.uci) ?? '' })), (index) => oneOf(moves[index]!.by, PLAYERS, 'me'));
-  return { ...line, cursor: Math.max(0, Math.min(line.moves.length, count(stored.cursor, line.moves.length))) };
-}
-
-function readTrial(value: unknown): Trial | null {
-  const stored = fields(value);
-  const line = readLine(stored.line);
-  if (!line) return null;
-  const before = fields(stored.before);
-  const find = fields(stored.find);
-  const judged = fields(stored.judged);
+/** A thread as it is written down. `turns` is how many questions the server has of it, as far as this window knows. */
+export function keptThread(thread: Thread) {
+  const { chat, words, boards, ...rest } = thread;
+  const { error } = chat;
   return {
-    line,
-    before: text(before.uci) && text(before.fen) && text(before.san) ? (stored.before as Trial['before']) : null,
-    retryOf: typeof stored.retryOf === 'number' ? stored.retryOf : null,
-    judged: text(judged.uci) && text(judged.comment) && Array.isArray(judged.reply_line) ? (stored.judged as TriedMove) : null,
-    find: text(find.id) && legalFen(find.fen) && Array.isArray(find.answers) ? (stored.find as BoardEvent) : null,
+    ...rest,
+    version: VERSION,
+    boards: boards.map((board) => ({ ...board, subject: keptSubject(board.subject) })),
+    session: chat.sessionId,
+    turns: words === 'here' ? askedOf(chat) : null,
+    items: keptItems(chat),
+    cut: pendingOf(chat)?.id ?? (words === 'here' ? null : thread.cut),
+    // An answer that was only cut off is looked for on the server.
+    error: error?.retryOf && error.kind !== 'dropped' ? error : null,
   };
 }
 
-function readShow(value: unknown): Show | null {
-  const stored = fields(value);
-  const start = legalFen(stored.start);
-  if (start === null) return null;
-  const steps = list(stored.steps).map(fields).map((step) => ({
-    uci: text(step.uci) ?? '',
-    san: text(step.san) ?? '',
-    says: text(step.says),
-    attacks: known(list(step.attacks).map(text)),
-    cp: typeof step.cp === 'number' ? step.cp : null,
-  }));
-  const show = makeShow(
-    {
-      kind: oneOf(stored.kind, SHOWS, 'line'),
-      title: text(stored.title) ?? '',
-      ask: text(stored.ask),
-      start,
-      startCp: typeof stored.startCp === 'number' ? stored.startCp : null,
-      opening: text(stored.opening),
-      arrows: list(stored.arrows).filter((arrow) => text(fields(arrow).from) && text(fields(arrow).to)) as Show['arrows'],
-      highlights: known(list(stored.highlights).map(text)),
-      until: count(stored.until, steps.length),
-      event: text(stored.event),
-      steps,
-    },
-    false,
-  );
-  return { ...show, at: Math.max(0, Math.min(show.steps.length, count(stored.at))) };
+// ---------- reading it back ----------
+
+const LIBRARIES: readonly LibraryView[] = ['games', 'puzzles', 'lessons', 'ai', 'encyclopedia', 'progress', 'you'];
+const AI_STATUS = ['playing', 'your_move', 'paused', 'reviewing', 'done'] as const;
+const GOALS = ['win', 'draw'] as const;
+const FAILURES: readonly TurnError['kind'][] = ['failed', 'signed_out', 'conflict', 'unreachable', 'dropped'];
+const LEVELS = 10;
+
+const readMove = (value: unknown): Move | null => (text(fields(value).uci) && text(fields(value).san) ? (value as Move) : null);
+
+function readWalk(value: unknown, id: string): Walk | null {
+  const walk = fields(value);
+  return walk.id === id && readEvent(walk.board) && Array.isArray(walk.parts) && text(walk.status) && text(walk.how) ? (value as Walk) : null;
 }
 
-/** A half-solved puzzle starts again, with what already counts against it. */
-function readSession(value: unknown, set: string, now: number): PuzzleSession | null {
-  const stored = fields(value);
-  const found = fields(stored.set);
-  const progress = fields(stored.progress);
-  const puzzles = list(found.puzzles).map(fields);
-  const whole = found.id === set && puzzles.length > 0 && puzzles.every((one) => text(one.id) && legalFen(one.fen) && Array.isArray(one.solution) && Array.isArray(one.acceptable));
-  if (!whole || typeof progress.results !== 'object' || progress.results === null) return null;
-  const base = { set: stored.set as PuzzleSet, progress: stored.progress as SetProgress, pendingAttempt: (stored.pendingAttempt as PuzzleSession['pendingAttempt']) ?? null };
-  const kept = stored.puzzle as PuzzleSession['puzzle'];
-  const again = sessionAt(base, Math.min(puzzles.length, count(stored.index)), now);
-  // A finished one keeps the player's own moves and wrong tries.
-  return again.puzzle && kept?.puzzle?.id === again.puzzle.puzzle.id && isFinished(kept) && isFinished(again.puzzle) ? { ...again, puzzle: kept } : again;
-}
-
-function readSubject(value: unknown, now: number): Subject | null {
+function readSubject(value: unknown): Subject | null {
   const stored = fields(value);
   const id = text(stored.id);
-  if (stored.kind === 'play') return { kind: 'play', label: text(stored.label) };
+  const title = text(stored.title);
+  if (stored.kind === 'play') return { kind: 'play', label: text(stored.label), goal: GOALS.find((goal) => goal === stored.goal) ?? null, resigned: flag(stored.resigned) };
   if (id === null) return null;
   switch (stored.kind) {
     case 'game':
-      return { kind: 'game', id, speed: oneOf(stored.speed, SPEEDS, 'rapid'), outcome: oneOf(stored.outcome, OUTCOMES, 'drew'), ready: flag(stored.ready) };
+      return {
+        kind: 'game',
+        id,
+        speed: oneOf(stored.speed, SPEEDS, 'rapid'),
+        outcome: oneOf(stored.outcome, OUTCOMES, 'drew'),
+        opponent: text(stored.opponent),
+        endedAt: text(stored.endedAt),
+        ready: flag(stored.ready),
+        toSee: list(stored.toSee).filter((ply) => typeof ply === 'number'),
+      };
     case 'puzzles':
-      return { kind: 'puzzles', id, session: readSession(stored.session, id, now) };
-    case 'lesson': {
-      const drill = fields(stored.drill);
-      const whole = Array.isArray(fields(drill.line).moves) && typeof drill.at === 'number' && typeof drill.slips === 'object';
-      return { kind: 'lesson', id, name: text(stored.name), branch: text(stored.branch), drill: whole ? (stored.drill as Drill) : null };
+      return { kind: 'puzzles', id, title, count: count(stored.count), done: count(stored.done), session: null, resume: readResume(stored.resume) };
+    case 'lesson':
+      return { kind: 'lesson', id, name: text(stored.name), count: count(stored.count), done: count(stored.done), branch: text(stored.branch), drill: readDrill(stored.drill) };
+    case 'walk': {
+      const reply = fields(stored.reply);
+      return {
+        kind: 'walk',
+        id,
+        title: title ?? 'Lesson',
+        walk: readWalk(stored.walk, id),
+        from: count(stored.from),
+        going: flag(stored.going),
+        trying: text(stored.trying),
+        reply: text(reply.result) && Array.isArray(reply.line) ? (stored.reply as Extract<Subject, { kind: 'walk' }>['reply']) : null,
+      };
     }
+    case 'ai':
+      return { kind: 'ai', id, title: title ?? 'AI game', status: AI_STATUS.find((status) => status === stored.status) ?? null };
+    case 'note':
+      return { kind: 'note', id, title: title ?? 'Note', at: count(stored.at), answer: readMove(stored.answer), question: text(stored.question), tries: count(stored.tries) };
     default:
       return null;
   }
 }
 
-function readItem(value: unknown): TranscriptItem | null {
-  const item = fields(value);
-  if (!text(item.id) || !text(item.createdAt)) return null;
-  if (item.kind === 'user' || item.kind === 'notice') return text(item.text) === null ? null : (value as TranscriptItem);
-  const whole = item.kind === 'assistant' && Array.isArray(item.parts) && item.parts.every((part) => text(fields(part).id) && text(fields(part).kind));
-  return whole ? (value as TranscriptItem) : null;
+function readOpponent(value: unknown): Opponent | null {
+  if (value === null) return null;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= LEVELS ? value : 'near';
 }
 
-const FAILURES = ['failed', 'signed_out', 'conflict', 'unreachable', 'dropped'] as const;
-
-/** Why the last message has no whole answer. The browser can end the stream before the page has gone, so this is kept. */
-function readFailure(value: unknown, items: readonly TranscriptItem[]): TurnError | null {
-  const error = fields(value);
-  const message = text(error.message);
-  const last = items.at(-1);
-  if (!message || last?.kind !== 'assistant' || last.status !== 'failed' || !items.some((item) => item.kind === 'user' && item.id === error.retryOf)) return null;
-  return { kind: oneOf(error.kind, FAILURES, 'failed'), message, retryOf: text(error.retryOf) };
-}
-
-/** A chat that was being answered when the page closed can be asked again. In another window it may still be going. */
-function readChat(value: unknown, elsewhere: boolean): ChatState {
-  const stored = fields(value);
-  const chat = { sessionId: text(stored.sessionId), items: known(list(stored.items).map(readItem)) };
-  const turn = fields(stored.turn);
-  if (elsewhere && turn.status !== 'idle' && text(turn.assistantId)) return { ...INITIAL_CHAT_STATE, ...chat, turn: stored.turn as ChatState['turn'] };
-  const settled = chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', ...chat });
-  return settled.error ? settled : { ...settled, error: readFailure(stored.error, chat.items) };
-}
-
-/** A board as it was, or null when it cannot be read. `elsewhere` when another window of the browser has just saved it. */
-export function readTab(value: unknown, now: number, elsewhere = false): Tab | null {
+function readBoard(value: unknown): Board | null {
   const stored = fields(value);
   const id = text(stored.id);
-  const subject = readSubject(stored.subject, now);
+  const subject = readSubject(stored.subject);
   const kept = readLine(stored.line);
   if (!id || !subject || !kept) return null;
-  const puzzle = subject.kind === 'puzzles' ? subject.session?.puzzle : null;
-  const line = puzzle ? { start: puzzle.startFen, moves: puzzle.played, cursor: isFinished(puzzle) ? Math.min(kept.cursor, puzzle.played.length) : puzzle.played.length } : kept;
+  const puzzle = subject.kind === 'puzzles' ? subject.resume?.puzzle : null;
+  // Until the set is here again, a puzzle that was half solved stands where it will start again.
+  const line = puzzle && !isFinished(puzzle) ? { ...kept, moves: [], cursor: 0 } : kept;
   const side = oneOf(stored.side, COLORS, 'white');
-  return newTab(id, subject, {
+  // A move that was being looked at is asked for again.
+  return untried(
+    newBoard(id, subject, {
+      name: text(stored.name),
+      line,
+      side,
+      orientation: oneOf(stored.orientation, COLORS, side),
+      trial: readTrial(stored.trial),
+      show: readShow(stored.show),
+      last: readShow(stored.last),
+      retry: typeof stored.retry === 'number' ? stored.retry : null,
+      clue: readMarks(stored.clue),
+      drawn: readDrawn(stored.drawn),
+      opponent: readOpponent(stored.opponent),
+      revealed: flag(stored.revealed),
+    }),
+  );
+}
+
+function readChoices(value: unknown): Choices | null {
+  const stored = fields(value);
+  const options = list(stored.options).map(fields).flatMap((one): Choice[] => {
+    const [label, message, start] = [text(one.label), text(one.message), fields(one.start)];
+    return label && message ? [{ label, message, detail: text(one.detail), start: text(start.how) ? (one.start as Choice['start']) : null }] : [];
+  });
+  return options.length > 0 ? { prompt: text(stored.prompt), options } : null;
+}
+
+const readWatch = (value: unknown): Watch | null =>
+  Array.isArray(fields(value).said) ? { said: list(fields(value).said).filter((one) => text(fields(one).set) && text(fields(one).text)) as Watch['said'] } : null;
+
+function readError(value: unknown, cut: string | null): TurnError | null {
+  const error = fields(value);
+  const message = text(error.message);
+  return message && cut !== null && error.retryOf === cut ? { kind: oneOf(error.kind, FAILURES, 'failed'), message, retryOf: cut } : null;
+}
+
+/** A thread as it was, with how many questions the server had of it, or null when it cannot be read. */
+export function readThread(value: unknown): { readonly thread: Thread; readonly turns: number | null } | null {
+  const stored = fields(value);
+  const id = text(stored.id);
+  const boards = known(list(stored.boards).map(readBoard));
+  if (!id || boards.length === 0) return null;
+  const active = text(stored.active);
+  const cut = text(stored.cut);
+  const items = known(list(stored.items).map(readItem)).filter((item) => typeof item.local === 'number');
+  const session = text(stored.session);
+  const thread = makeThread(id, isThreadColor(stored.color) ? stored.color : nextColor([]), boards, {
     name: text(stored.name),
-    line,
-    side,
-    orientation: oneOf(stored.orientation, COLORS, side),
-    shared: flag(stored.shared),
-    trial: readTrial(stored.trial),
-    show: readShow(stored.show),
-    last: readShow(stored.last),
-    retry: typeof stored.retry === 'number' ? stored.retry : null,
-    note: text(fields(stored.note).title) || text(fields(stored.note).text) ? (stored.note as Tab['note']) : null,
-    pane: oneOf(stored.pane, ['tool', 'moves', 'engine'] as const, 'tool'),
-    coachUp: flag(stored.coachUp),
-    opponent: oneOf(stored.opponent, ['near', 1, 3, 5, 8] as const, 'near'),
-    lines: oneOf(stored.lines, [1, 2, 3] as const, 1),
-    arrows: flag(stored.arrows),
-    revealed: flag(stored.revealed),
+    active: boards.some((board) => board.id === active) ? active! : boards[0]!.id,
+    chat: { ...INITIAL_CHAT_STATE, sessionId: session, items, error: readError(stored.error, cut) },
+    words: session === null && cut === null ? 'here' : 'kept',
+    cut,
+    asked: text(stored.asked),
     draft: text(stored.draft) ?? '',
-    chat: readChat(stored.chat, elsewhere),
-    past: list(stored.past).slice(0, MOST_CHATS).map((chat) => readChat(chat, false)),
+    choices: readChoices(stored.choices),
+    watch: readWatch(stored.watch),
+    unread: flag(stored.unread),
     used: count(stored.used),
   });
+  return { thread, turns: typeof stored.turns === 'number' ? stored.turns : null };
 }
 
 export function readIndex(value: unknown): Index | null {
   const stored = fields(value);
   if (stored.version !== VERSION) return null;
+  const library = LIBRARIES.find((view) => view === stored.library) ?? null;
   return {
     version: VERSION,
     order: known(list(stored.order).map(text)),
-    closed: list(stored.closed).map(fields).flatMap((one) => (text(one.id) ? [{ id: text(one.id)!, at: count(one.at) }] : [])),
     active: text(stored.active) ?? '',
-    library: stored.library === null ? null : oneOf<LibraryView | ''>(stored.library, LIBRARIES, '') || null,
-    visits: count(stored.visits, 1),
+    library,
+    at: library && text(stored.at),
+    draft: text(stored.draft) ?? '',
+    visits: count(stored.visits),
   };
 }
 
-/** The workspace from its index and its boards. `active` is this window's own, when it had one. */
-export function restore(index: Index | null, board: (id: string) => Tab | null, freshId: string, active: string | null = null): Workspace {
-  const tabs = index ? known(index.order.map(board)) : [];
-  if (!index || tabs.length === 0) return newWorkspace(freshId);
-  const chosen = [active, index.active].find((id) => tabs.some((tab) => tab.id === id)) ?? tabs[0]!.id;
-  const closed = index.closed.flatMap(({ id, at }) => {
-    const tab = board(id);
-    return tab ? [{ tab, at }] : [];
-  });
-  return { tabs, active: chosen, closed, library: index.library, visits: Math.max(index.visits, ...tabs.map((tab) => tab.used)) };
+/** The workspace from its index and its threads. `active` is this window's own, when it had one. */
+export function restore(index: Index | null, found: readonly Thread[], fresh: { readonly thread: string; readonly board: string }, now: number, active: string | null = null): Workspace {
+  const empty = newWorkspace(fresh.thread, fresh.board, now);
+  if (!index || found.length === 0) return empty;
+  // A thread that another window opened just now is the last of the order, and not the one to begin with.
+  const last = found.reduce((best, thread) => (thread.used > best.used ? thread : best));
+  const chosen = [active, index.active].find((id) => found.some((thread) => thread.id === id)) ?? last.id;
+  const { library, at, draft, visits } = index;
+  return { ...empty, threads: found, active: chosen, library, at, draft, visits: Math.max(visits, last.used) };
 }
 
 // ---------- more than one window ----------
 
-/** What another window saved of a board that is open here too. An answer being read here is only complete here. */
-export const adopt = (mine: Tab, saved: Tab): Tab => (mine.chat.turn.status === 'idle' ? saved : { ...saved, chat: mine.chat });
+/**
+ * What another window saved of a thread that is open here too. An answer that is being written here is only whole here,
+ * so the conversation stays. When theirs has gone on, its words are read from the server again. Only one window plays a
+ * lesson.
+ */
+export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread; readonly turns: number | null }): Thread {
+  const theirs = { ...thread, boards: thread.boards.map(hold) };
+  if (mine.chat.turn.status !== 'idle') return { ...theirs, chat: mine.chat, words: mine.words, cut: theirs.cut && mine.cut, choices: mine.choices };
+  const known = keptThread(mine);
+  const same = known.session === theirs.chat.sessionId && (turns === null || turns === known.turns) && known.cut === theirs.cut && JSON.stringify(known.items) === JSON.stringify(theirs.chat.items);
+  return same ? { ...theirs, chat: mine.chat, words: mine.words } : { ...theirs, unread: mine.unread || theirs.unread };
+}
 
-/** The order to save: this window's, with the boards others opened since it last looked. */
+/** The order to save: this window's, with the threads others opened since it last looked. */
 export function mergeOrder(mine: readonly string[], seen: readonly string[], stored: readonly string[]): readonly string[] {
   return [...mine, ...stored.filter((id) => !seen.includes(id) && !mine.includes(id))];
 }
 
-/** This window's boards after another has opened or closed some. The one on show here stays. */
-export function follow(space: Workspace, seen: readonly string[], stored: readonly string[], board: (id: string) => Tab | null): Workspace {
+/** This window's threads after another has opened or deleted some. The one on show here stays. */
+export function follow(space: Workspace, seen: readonly string[], stored: readonly string[], thread: (id: string) => Thread | null): Workspace {
   const gone = (id: string) => id !== space.active && seen.includes(id) && !stored.includes(id);
-  const added = known(stored.filter((id) => !seen.includes(id) && !space.tabs.some((tab) => tab.id === id)).map(board));
-  const tabs = [...space.tabs.filter((tab) => !gone(tab.id)), ...added];
-  return tabs.length === space.tabs.length && added.length === 0 ? space : { ...space, tabs };
+  const added = known(stored.filter((id) => !seen.includes(id) && !space.threads.some((one) => one.id === id)).map(thread));
+  const threads = [...space.threads.filter((one) => !gone(one.id)), ...added];
+  return threads.length === space.threads.length && added.length === 0 ? space : { ...space, threads };
 }

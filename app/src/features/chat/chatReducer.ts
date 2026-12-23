@@ -29,6 +29,9 @@ export interface BoardAnswerNote {
   readonly correct: boolean;
 }
 
+/** Set on what only this browser knows and the server does not: how many of the server's questions it comes after. */
+type Local = number;
+
 export interface UserItem {
   readonly kind: 'user';
   readonly id: string;
@@ -40,6 +43,7 @@ export interface UserItem {
   /** What was on that board, in a few words. */
   readonly about?: string | null;
   readonly answer?: BoardAnswerNote | null;
+  readonly local?: Local;
 }
 
 export type AssistantStatus = 'streaming' | 'done' | 'stopped' | 'failed';
@@ -50,6 +54,7 @@ export interface AssistantItem {
   readonly parts: readonly AssistantPart[];
   readonly createdAt: string;
   readonly status: AssistantStatus;
+  readonly local?: Local;
 }
 
 /** A line from the app itself in the transcript, such as a conversation starting over. */
@@ -58,6 +63,7 @@ export interface NoticeItem {
   readonly id: string;
   readonly text: string;
   readonly createdAt: string;
+  readonly local?: Local;
 }
 
 export type TranscriptItem = UserItem | AssistantItem | NoticeItem;

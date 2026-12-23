@@ -1,89 +1,58 @@
-import { useLayoutEffect, useRef } from 'react';
+// Joins the one text box to the thread on show, or to the page of the library over it.
+import { useState } from 'react';
 
-import { Icon } from '../Icon';
-import type { Tab } from '../store/old';
-import { contextOf } from '../store/status';
-import { MenuBtn, type MenuItem } from '../ui';
-import { ask, stopTurn, write } from './turns';
+import { ask, choose, pasteBoard, stop, write } from '../drive/actions';
+import { useDraft } from '../drive/data';
+import { Paste } from '../shell/Paste';
+import type { LibraryView } from '../store/model';
+import { activeThread } from '../store/threads';
+import { choicesNow } from '../store/walk';
+import { useWorkspace } from '../store/workspace';
+import type { MenuItem } from '../ui';
+import { Choices } from './Choices';
+import { focusComposer, TextBox } from './TextBox';
 
-const MOST_HEIGHT = 144;
+const PAGE_ASKS: Readonly<Record<LibraryView, string>> = {
+  games: 'Which game, or what about them?',
+  puzzles: 'What do you want to practise?',
+  lessons: 'What do you want to learn?',
+  ai: 'Who should play whom?',
+  encyclopedia: 'Look something up, or ask',
+  progress: 'Ask how you are doing',
+  you: 'Or tell me what to change',
+};
 
-export const focusComposer = () => document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus();
-
-/** The one place to write to the coach. Each board keeps what was typed there. */
-export function Composer({ tab }: { readonly tab: Tab }) {
-  const field = useRef<HTMLTextAreaElement>(null);
-  const { draft, chat, id } = tab;
-  const working = chat.turn.status !== 'idle';
-  const empty = draft.trim() === '';
-  const send = () => {
-    if (!working && !empty) ask(id, draft);
-  };
-  // As tall as what is in it, up to a few lines.
-  useLayoutEffect(() => {
-    const box = field.current!;
-    box.style.height = 'auto';
-    box.style.height = `${Math.min(MOST_HEIGHT, box.scrollHeight)}px`;
-  }, [draft]);
-  const start = (text: string) => () => {
-    write(id, text);
+export function Composer() {
+  const space = useWorkspace();
+  const draft = useDraft();
+  const [pasting, setPasting] = useState(false);
+  const { library } = space;
+  const thread = activeThread(space);
+  const { status } = thread.chat.turn;
+  const start = (words: string) => () => {
+    write(words);
     // The menu gives the focus back to its button first.
     requestAnimationFrame(focusComposer);
   };
-  const topics: MenuItem[] = [
-    { id: 'position', label: 'This position', icon: 'board', run: start('What should I look for here?') },
-    ...(tab.subject.kind === 'game' ? [{ id: 'game', label: 'This game', icon: 'library' as const, run: start('What should I learn from this game?') }] : []),
-    { id: 'practise', label: 'What to practise', icon: 'puzzle', run: start('What should I practise next?') },
+  const menu: MenuItem[] = [
+    { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
+    { id: 'position', label: 'Ask about this position', icon: 'board', run: start('What should I look at here?') },
   ];
   return (
-    <form
-      className="composer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-    >
-      <div
-        onPointerDown={(event) => {
-          // A press on the card's own ground goes to the text.
-          if (event.target !== event.currentTarget) return;
-          event.preventDefault();
-          field.current!.focus();
-        }}
+    <>
+      <TextBox
+        value={draft}
+        placeholder={library ? PAGE_ASKS[library] : 'Ask anything'}
+        state={status === 'idle' ? 'ready' : status === 'stopping' ? 'stopping' : 'answering'}
+        menu={menu}
+        onWrite={write}
+        onSend={() => ask(draft)}
+        onStop={stop}
+        onPaste={pasteBoard}
       >
-        <textarea
-          ref={field}
-          rows={1}
-          aria-label="Ask the coach"
-          placeholder="Ask the coach…"
-          enterKeyHint="send"
-          value={draft}
-          onChange={(event) => write(id, event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            send();
-          }}
-        />
-        <footer>
-          <MenuBtn title="Ask about" label="Ask about" className="icon-btn" items={topics}>
-            <Icon name="plus" />
-          </MenuBtn>
-          <span className="context">
-            <Icon name="board" />
-            <span className="clip">{contextOf(tab)}</span>
-          </span>
-          {working ? (
-            <button type="button" className="send" aria-label="Stop" data-tip="Stop" disabled={chat.turn.status === 'stopping'} onClick={() => stopTurn(id)}>
-              <Icon name="square" />
-            </button>
-          ) : (
-            <button type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" aria-disabled={empty || undefined}>
-              <Icon name="arrow-up" />
-            </button>
-          )}
-        </footer>
-      </div>
-    </form>
+        <Choices key={library ?? thread.id} choices={library ? null : choicesNow(thread)} onChoose={choose} />
+      </TextBox>
+      {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
+    </>
   );
 }

@@ -1,10 +1,8 @@
 import { PIECE_SETS, setAppearance, useAppearance, evaluationFor, type PieceSet } from '../appearance';
 import { PieceImage } from '../board/pieces';
 import { Mini } from '../Mini';
-import { closeLibrary } from '../store/tabs';
-import { workspace } from '../store/workspace';
 import { THREAD_COLORS, type ThreadColor } from '../threads';
-import { Btn, pickByKey, Segment } from '../ui';
+import { pickByKey, Segment } from '../ui';
 import { Section, Setting } from './Page';
 
 const PIECE_NAMES: Record<PieceSet, string> = { classic: 'Classic', flat: 'Flat', chessnut: 'Chessnut', celtic: 'Celtic', fantasy: 'Fantasy', spatial: 'Spatial' };
@@ -104,13 +102,3 @@ export function Looks() {
     </>
   );
 }
-
-/** The page of the old library, until "You" takes its place. */
-export const AppearanceLibrary = () => (
-  <div className="page">
-    <Looks />
-    <div className="acts">
-      <Btn look="ink" onClick={() => workspace.update(closeLibrary)}>Done</Btn>
-    </div>
-  </div>
-);

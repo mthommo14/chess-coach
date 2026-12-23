@@ -1,11 +1,11 @@
 // The lines the workspace can play out by itself, from what the engine already said about a move. Pure: no model call,
 // and no words that were not written by fixed rules.
-import type { GameReview, LessonLine, ToldMove, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { GameReview, LessonLine, ToldMove, TriedMove, WalkReply, WrongMoveAnswer } from '@/api/types';
 
 import { firstSentences, plyName } from '../format';
 import { makeShow } from '../store/layers';
-import { moveName, nameAt } from '../store/line';
-import { START_FEN, type Show, type Tab } from '../store/old';
+import { moveName } from '../store/line';
+import { START_FEN, type Board, type Show } from '../store/model';
 import { whyAsked } from '../store/status';
 
 const told = (line: readonly ToldMove[]) => line.map(({ uci, san, says, attacks }) => ({ uci, san, says, attacks, cp: null }));
@@ -51,8 +51,8 @@ export function bestShow(review: GameReview, ply: number, playing: boolean): Sho
 }
 
 /** What a move tried in place of the game's runs into. */
-export function triedShow(tab: Tab, judged: TriedMove, playing: boolean): Show | null {
-  const start = tab.trial?.line.start;
+export function triedShow(board: Board, judged: TriedMove, playing: boolean): Show | null {
+  const start = board.trial?.line.start;
   if (!start) return null;
   return makeShow(
     {
@@ -82,14 +82,18 @@ export function missShow(fen: string, answer: WrongMoveAnswer, playing: boolean)
 }
 
 /** The rest of a lesson's line, with what the lesson says of each move. */
-export function lessonShow(tab: Tab, line: LessonLine, playing: boolean): Show {
-  const { cursor, moves } = tab.line;
+export function lessonShow(board: Board, line: LessonLine, playing: boolean): Show {
+  const { cursor, moves } = board.line;
   const from = cursor >= line.moves.length ? 0 : cursor;
   const start = from === 0 ? START_FEN : moves[from - 1]!.fen;
   const steps = line.moves.slice(from).map(({ uci, san, note }) => ({ uci, san, says: note, attacks: [], cp: null }));
   return makeShow({ kind: 'lesson', title: line.name, start, steps, until: steps.length }, playing);
 }
 
-/** The move before the position on the board, in words for "After 24.Qd4". */
-export const lastMoveName = (tab: Tab): string | null => nameAt(tab.line, tab.line.cursor);
+/** What a move tried in a lesson runs into, from the position it was tried in. */
+export function replyShow(start: string, reply: WalkReply, playing: boolean): Show | null {
+  const [first] = reply.line;
+  if (!first) return null;
+  return makeShow({ kind: 'why', title: moveName(start, first.san), ask: whyAsked(start, first.san), start, steps: told(reply.line) }, playing);
+}
 

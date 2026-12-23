@@ -1,87 +1,157 @@
-// The web app: a header, the left pane, the board and the coach. It is the same workspace at every width; on a phone
-// the left pane and the coach share the space under the board.
+// The web app: the threads, the board, and the sheet with the talk or a page of the library. It is one workspace at every
+// width; on a phone the threads are in a drawer and the sheet is under the board.
 import '../styles/old.css';
-import '../styles/frame.css';
-import '../styles/board.css';
-import '../styles/left.css';
 import '../styles/library.css';
-import '../styles/coach.css';
-import '../styles/phone.css';
+import '../styles/page.css';
+import '../styles/side.css';
+import '../styles/stage.css';
+import '../styles/sheet.css';
 
 import { useEffect, useState, type CSSProperties } from 'react';
 
-import { useAppearance } from '../appearance';
-import { Stage } from '../board/Stage';
+import { useAppearance, wornColor } from '../appearance';
+import { Controls, Stage } from '../board/Stage';
 import { Coach } from '../coach/Coach';
+import { focusComposer } from '../coach/TextBox';
+import { addBoard, closeBoard, deleteThread, flip, goBack, leaveLibrary, newThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, stepBy, stepThread, toEnd, toStart, visit } from '../drive/actions';
+import { useAiGames, usePlayer, useRows } from '../drive/data';
 import { Drivers } from '../drive/Drivers';
-import { layoutOf } from '../geometry';
-import { readAnswersBack } from '../coach/turns';
-import { resumeJobs } from '../jobs';
-import { LeftPane } from '../left/LeftPane';
+import { layoutOf, type Layout } from '../geometry';
 import { usePage } from '../page';
-import { activeTab, tabNames } from '../store/tabs';
+import { shownFen } from '../store/line';
+import type { LibraryView } from '../store/model';
+import { boardNames, titleOf } from '../store/names';
+import { activeThread, boardOf, isLooking, placeOf, tintOf } from '../store/threads';
 import { useWorkspace } from '../store/workspace';
 import { Tip } from '../Tip';
+import { Bar, Drawer } from './Bar';
+import { BoardTabs } from './Boards';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Header } from './Header';
-import { useKeys } from './keys';
+import { usePageKeys, type KeyActs } from './pageKeys';
+import { Paste } from './Paste';
+import { sidePlaces } from './places';
 import { Search } from './Search';
-import { Tabs } from './Tabs';
+import { Side } from './Side';
+import { Skips } from './Skips';
 import { Toaster } from './Toaster';
 import { useViewport } from './viewport';
 
 export function Workspace() {
-  const { board } = useAppearance();
-  usePage(board === 'threads' ? 'blue' : board);
+  const space = useWorkspace();
+  usePage(wornColor(useAppearance(), tintOf(space)));
   const { width, height, above } = useViewport();
-  const layout = layoutOf(width, height);
-  const phone = layout.kind === 'phone' || layout.kind === 'side';
-  const typing = phone ? above : null;
-  const sizes: CSSProperties = {
-    '--left': `${phone ? 0 : width - layout.board - layout.sheet - 72}px`,
-    '--dock': `${phone ? 0 : layout.sheet + 8}px`,
-    '--size': `${layout.board}px`,
+  const layout = layoutOf(width, height, { typing: above?.height ?? null });
+  const typing = layout.kind === 'phone' ? above : null;
+  const sizes = {
+    '--side': `${layout.side}px`,
+    '--b': `${layout.board}px`,
+    '--sheet-width': `${layout.sheet}px`,
     // The keyboard takes the foot of the window, and the text box stays over it.
     ...(typing ? { height: typing.height, top: typing.top } : {}),
   } as CSSProperties;
   return (
-    <div className="cc" data-layout={phone ? 'phone' : width <= 1200 ? 'compact' : 'wide'} data-typing={typing ? '' : undefined} style={sizes}>
+    <div className="cc app" data-typing={typing ? '' : undefined} style={sizes}>
       <ErrorBoundary root>
-        <Rooms size={layout.board} />
+        <Rooms layout={layout} />
       </ErrorBoundary>
     </div>
   );
 }
 
-function Rooms({ size }: { readonly size: number }) {
+function Rooms({ layout }: { readonly layout: Layout }) {
   const space = useWorkspace();
-  const tab = activeTab(space);
-  const [searching, setSearching] = useState(false);
-  const search = () => setSearching(true);
-  useKeys(search);
-  useEffect(resumeJobs, []);
-  useEffect(readAnswersBack, []);
-  const name = tabNames(space.tabs)[space.tabs.indexOf(tab)]!;
+  const look = useAppearance();
+  const rows = useRows();
+  const { data: player } = usePlayer();
+  const { data: aiGames } = useAiGames();
+  const [over, setOver] = useState<'search' | 'threads' | 'paste' | null>(null);
+  /** The thread whose moves stand in place of its talk. Any other shows its talk. */
+  const [movesOf, setMovesOf] = useState<string | null>(null);
+
+  const { library } = space;
+  const thread = activeThread(space);
+  const place = placeOf(space);
+  const board = boardOf(place);
+  const names = boardNames(place.boards);
+  const boards = place.boards.map((one, index) => ({ id: one.id, name: names[index]!, fen: shownFen(one), flip: one.orientation === 'black' }));
+  const places = sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: null, live: Boolean(aiGames?.running) });
+  const title = library ? places.find((one) => one.view === library)!.label : titleOf(thread);
+  const moves = library ? null : { on: movesOf === thread.id, onToggle: () => setMovesOf((now) => (now === thread.id ? null : thread.id)) };
+  const phone = layout.kind === 'phone' || layout.kind === 'side';
+
+  const search = () => setOver('search');
+  /** Closing one thing does not close another that was opened from it. */
+  const close = (what: typeof over) => () => setOver((now) => (now === what ? null : now));
+  const acts: KeyActs = {
+    search,
+    new: newThread,
+    threadBefore: () => stepThread(-1),
+    threadAfter: () => stepThread(1),
+    back: () => stepBy(-1),
+    on: () => stepBy(1),
+    start: toStart,
+    end: toEnd,
+    type: focusComposer,
+    turn: flip,
+    leave: library ? leaveLibrary : goBack,
+  };
+  usePageKeys(acts);
   useEffect(() => {
-    document.title = `${name} | ChessBrain`;
-  }, [name]);
+    document.title = `${title} | ChessBrain`;
+  }, [title]);
+
+  const side = (kind: 'wide' | 'rail' | 'drawer') => (
+    <Side<LibraryView>
+      kind={kind}
+      threads={rows.map(({ mini, ...row }) => ({ ...row, color: wornColor(look, row.color), fen: mini.fen, flip: mini.orientation === 'black' }))}
+      open={library ? null : thread.id}
+      places={places}
+      place={library}
+      boards={library ? undefined : boards}
+      board={board.id}
+      onBoard={showBoard}
+      onOpen={openThread}
+      onRename={renameThread}
+      onDelete={deleteThread}
+      onPlace={visit}
+      onSearch={search}
+      onNew={newThread}
+    />
+  );
   return (
     <>
       <Drivers />
-      <Header onSearch={search} />
-      <main className={tab.coachUp ? 'coach-up' : undefined} data-kind={space.library ?? tab.subject.kind}>
-        <div className="stage" id="board">
-          <Tabs />
-          <ErrorBoundary key={tab.id}>
-            <Stage size={size} />
-          </ErrorBoundary>
-        </div>
-        <LeftPane />
-        <Coach />
+      <Skips />
+      {phone ? (
+        <Bar
+          thread={library ? null : { fen: shownFen(board), flip: board.orientation === 'black', color: wornColor(look, thread.color) }}
+          title={title}
+          onMenu={() => setOver('threads')}
+          moves={moves ?? undefined}
+          controls={layout.kind === 'side' ? <Controls /> : undefined}
+        />
+      ) : (
+        side(layout.kind === 'rail' ? 'rail' : 'wide')
+      )}
+      <main className="stage" id="board" aria-label="Board">
+        {phone ? null : (
+          <BoardTabs
+            boards={boards}
+            active={board.id}
+            onOpen={showBoard}
+            edit={isLooking(space) ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, onPaste: pasteBoard }}
+          />
+        )}
+        <ErrorBoundary key={board.id}>
+          <Stage size={layout.board} />
+        </ErrorBoundary>
       </main>
+      <Coach title={title} two={layout.two} moves={moves} />
+      {over === 'threads' && phone ? <Drawer onClose={close('threads')}>{side('drawer')}</Drawer> : null}
+      {over === 'search' ? <Search places={places} onPaste={() => setOver('paste')} onClose={close('search')} /> : null}
+      {over === 'paste' ? <Paste onPaste={pasteBoard} onClose={close('paste')} /> : null}
       <Toaster />
       <Tip />
-      {searching ? <Search onClose={() => setSearching(false)} /> : null}
     </>
   );
 }

@@ -1,104 +1,213 @@
 // What is said beside the board: who has the pieces, whose turn it is, and what the coach is asked about. Pure.
-import type { Color } from '@/api/types';
+import type { AiGame, Color, GameReview } from '@/api/types';
+import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { drillTurn } from '../drill';
-import { moveName, nameAt, showName, shownFen, shownLine } from './line';
-import { colorName, other, START_FEN, turnOf, type Tab } from './old';
-import { isPlaying, playEnding, playFen } from './play';
-import { drillOf, isUnsolved, missOf, sessionOf } from './subjects';
-import { shortOpening } from './tabs';
+import { isAsked, isLeading } from './layers';
+import { fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
+import { colorName, other, START_FEN, turnOf, type Board } from './model';
+import { AGAINST, hasBegun, isAgainst, isGame, isPlaying, opponentStep, owesMove, playEnding, playFen, resultOf } from './play';
+import { drillOf, isMyAiMove, isUnsolved, missOf } from './subjects';
+import { phaseOf, walkQuestion } from './walk';
 
-export type Controller = 'you' | 'shared' | 'coach';
+/** Who can move the pieces: the player, the player because something asks them to, or the coach. */
+export type Controller = 'you' | 'both' | 'coach';
 
-/** Who can move the player's pieces: only the player, unless a demonstration is on or the coach was let in. */
-export function controllerOf(tab: Tab): Controller {
-  if (tab.show) return 'coach';
-  return tab.shared && !tab.trial ? 'shared' : 'you';
+export function controllerOf(board: Board): Controller {
+  const { trial } = board;
+  if (board.show) return 'coach';
+  if (trial) return trial.find && trial.line.moves.length === trial.lead ? (isAsked(trial) ? 'both' : 'coach') : 'you';
+  const phase = phaseOf(board);
+  if (phase === 'showing') return 'coach';
+  return phase === 'asking' || phase === 'looking' ? 'both' : 'you';
 }
 
-export interface Turn {
-  readonly text: string;
-  /** The side to move, for the square beside the words. None during a demonstration. */
+/** A fact at the right of the strip. `since` when it is something that takes time. */
+export interface Fact {
+  readonly says: string;
+  readonly since: string | null;
+}
+
+export interface Strip {
+  readonly who: Controller;
+  /** The colour of the square before the words, or none. */
   readonly side: Color | null;
-  /** The player's colour, named after "Your move". */
-  readonly mine: Color | null;
+  readonly left: string;
+  /** `engine` is the evaluation with its best line. */
+  readonly right: 'engine' | Fact | null;
 }
+
+const LOADING = { play: '', game: 'Getting the game', puzzles: 'Getting the puzzles', lesson: 'Getting the lesson', walk: 'Getting the lesson', ai: 'Getting the game', note: '' } as const;
 
 /** Whether what the board is for has yet to arrive. */
-const isLoading = ({ subject }: Tab): boolean =>
-  (subject.kind === 'game' && !subject.ready) || (subject.kind === 'puzzles' && !subject.session) || (subject.kind === 'lesson' && subject.branch === null);
-
-const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw' } as const;
-
-export function turnText(tab: Tab): Turn {
-  const fen = shownFen(tab);
-  const side = turnOf(fen);
-  const yours = (text = 'Your move'): Turn => ({ text, side, mine: side });
-  const either: Turn = { text: `${colorName(side)} to move`, side, mine: null };
-  const over = (text: string): Turn => ({ text, side: null, mine: null });
-
-  if (tab.show) {
-    const { steps, at } = tab.show;
-    return steps.length > 0 ? over(`Showing ${Math.max(1, at)} of ${steps.length > tab.show.until && at <= tab.show.until ? tab.show.until : steps.length}`) : either;
-  }
-  if (tab.trial) return tab.trial.find && tab.trial.line.cursor === 0 ? yours() : either;
-  if (isLoading(tab)) return over('Loading');
-  if (isPlaying(tab)) {
-    const ending = playEnding(tab);
-    if (ending) return over(ending === 'checkmate' ? `Checkmate, ${turnOf(playFen(tab)) === tab.side ? 'Stockfish wins' : 'you win'}` : ENDINGS[ending]);
-    if (turnOf(playFen(tab)) !== tab.side) return { text: 'Stockfish thinking', side: other(tab.side), mine: null };
-    return tab.line.cursor === tab.line.moves.length ? yours() : either;
-  }
-  if (tab.retry !== null) return yours('Your move again');
-  const puzzle = sessionOf(tab)?.puzzle;
-  if (puzzle) {
-    if (puzzle.phase === 'solving') return yours(missOf(tab) ? 'Your move again' : 'Your move');
-    if (puzzle.phase === 'solved') return over('Solved');
-    if (puzzle.phase === 'failed' || puzzle.phase === 'skipped') return over(puzzle.phase === 'failed' ? 'Solution' : 'Skipped');
-    return either;
-  }
-  const drill = drillOf(tab);
-  if (drill) {
-    const turn = drillTurn(drill);
-    if (turn === 'done') return over('Line finished');
-    return turn === 'you' ? yours(drill.tries > 0 ? 'Your move again' : 'Your move') : either;
-  }
-  return tab.subject.kind === 'lesson' && side === tab.side ? yours() : either;
-}
-
-const WAY_BACK = { play: 'Back to play', game: 'Back to game', puzzles: 'Back to puzzle', lesson: 'Back to lesson' } as const;
-export const wayBack = (tab: Tab): string => WAY_BACK[tab.subject.kind];
-
-/** The position a message is about, in the words under the text box. */
-export function contextOf(tab: Tab): string {
-  if (tab.show) return showName(tab.show) ?? (tab.show.steps.length > 0 ? `Before ${showName(tab.show, 1)}` : 'Shown by the coach');
-  const line = shownLine(tab);
-  const last = nameAt(line, line.cursor);
-  if (tab.trial) return last ? `Trial · ${last}` : 'Trial';
-  const { subject } = tab;
+export function isLoading({ subject }: Board): boolean {
   switch (subject.kind) {
     case 'game':
-      if (tab.retry !== null) return `Before ${nameAt(tab.line, tab.retry)}`;
+      return !subject.ready;
+    case 'puzzles':
+      return subject.session === null;
+    case 'lesson':
+      return subject.branch === null;
+    case 'walk':
+      return subject.walk === null;
+    case 'ai':
+      return subject.status === null;
+    case 'play':
+    case 'note':
+      return false;
+  }
+}
+
+const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', resigned: 'You gave up' } as const;
+/** The themes that say that the answer wins. */
+const WINS = /^(crushing|advantage|mate)/;
+
+const fact = (says: string, since: string | null = null): Fact => ({ says, since });
+const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
+
+function aboutPuzzle({ puzzle, phase }: PuzzleState, missed: boolean): Pick<Strip, 'left' | 'right'> {
+  if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
+    const { game, rating } = puzzle;
+    const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
+    return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
+  }
+  const right = fact('No engine until you have solved it');
+  const side = colorName(puzzle.orientation);
+  if (missed) return { left: 'Not that one. Your move', right };
+  if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };
+  return { left: puzzle.themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`, right };
+}
+
+const opponentName = (board: Board): string => `Stockfish${opponentStep(board)}`;
+
+function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
+  const theirs = other(board.side);
+  const result = resultOf(board);
+  if (result) {
+    const how = ENDINGS[playEnding(board)!];
+    return { side: null, left: result === 'drew' ? how : result === 'won' ? `${how}. You won` : how === ENDINGS.resigned ? how : `${how}. Stockfish won`, right: 'engine' };
+  }
+  if (isGame(board)) return { side: theirs, left: opponentName(board), right: owesMove(board) ? fact('thinking') : fact('Evaluation hidden while you play') };
+  const ending = playEnding(board);
+  if (ending) return { side: null, left: ENDINGS[ending], right: 'engine' };
+  return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
+}
+
+/** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
+export function stripOf(board: Board, { review = null, ai = null }: { readonly review?: GameReview | null; readonly ai?: AiGame | null } = {}): Strip {
+  const who = controllerOf(board);
+  const { subject, trial, line } = board;
+  const fen = shownFen(board);
+  const strip = (left: string, right: Strip['right'] = 'engine', side: Color | null = null): Strip => ({ who, side, left, right });
+
+  if (board.show) return strip('The coach is showing you');
+  if (trial) {
+    if (isLeading(trial)) return strip('The coach is showing you', null);
+    return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
+  }
+  if (isLoading(board)) return strip(LOADING[subject.kind], null);
+  switch (subject.kind) {
+    case 'play':
+      return { who, ...aboutPlay(board) };
+    case 'game':
+      if (board.retry !== null) return strip(`Your move again, in place of ${nameAt(line, board.retry)}`, null);
+      return strip(review?.opponent ?? subject.opponent ?? 'Your game');
+    case 'puzzles': {
+      const { session } = subject;
+      if (!session?.puzzle) return strip(session ? `${subject.done} of ${subject.count} done` : LOADING.puzzles, null);
+      return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null) };
+    }
+    case 'lesson': {
+      const drill = drillOf(board);
+      const turn = drill ? drillTurn(drill) : null;
+      if (turn === 'done') return strip('That is the whole line');
+      if (turn === 'you') return strip(drill!.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen));
+      return strip(toMove(fen), 'engine', turnOf(fen));
+    }
+    case 'walk':
+      switch (phaseOf(board)) {
+        case 'showing':
+          return strip('The coach is showing you');
+        case 'asking':
+          return strip(`Your move. ${walkQuestion(board)}`.trim(), null);
+        case 'looking':
+          return strip('Looking at your move', null);
+        case 'paused':
+          return strip(line.cursor === 0 ? 'Go on when you like.' : `We are at move ${Number(fenAt(line).split(' ')[5]) - (turnOf(fenAt(line)) === 'white' ? 1 : 0)}. Go on when you like.`);
+        case 'done':
+          return strip(`That is ${subject.title.replace(/^The /, 'the ')}.`);
+        default:
+          return strip('Go on when you like.');
+      }
+    case 'ai': {
+      const side = turnOf(fenAt({ ...line, cursor: line.moves.length }));
+      const live = line.cursor === line.moves.length;
+      const name = ai && ai.id === subject.id ? (side === 'white' ? ai.white : ai.black).name : null;
+      if (isMyAiMove(board)) return strip('Your move', null, side);
+      if (subject.status === 'playing' && live) return strip(name ?? toMove(fen), ai?.thinking ? fact('thinking', ai.thinking.since) : fact('thinking'), side);
+      if (subject.status === 'paused' && live) return strip(ai?.pause?.message ?? 'Paused. Go on when you like.');
+      if (subject.status === 'reviewing') return strip(ai ? `Stockfish is looking at the moves, ${ai.reviewed} of ${ai.moves.length}` : 'Stockfish is looking at the moves');
+      return strip(subject.title, 'engine');
+    }
+    case 'note':
+      return subject.answer ? strip(subject.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen)) : strip(board.name ?? toMove(fen), 'engine', turnOf(fen));
+  }
+}
+
+const WAY_BACK = { play: 'Back to the game', game: 'Back to the game', puzzles: 'Back to the puzzle', lesson: 'Back to the lesson', walk: 'Back to the lesson', ai: 'Back to the game', note: 'Back to the note' } as const;
+
+/** Out of what lies over the board, in words. Null when nothing does. */
+export function wayBack(board: Board): string | null {
+  if (!board.show && !board.trial && board.retry === null) return null;
+  return board.subject.kind === 'play' && !isGame(board) ? 'Back to the position' : WAY_BACK[board.subject.kind];
+}
+
+/** The position a message is about, in a few words. */
+export function contextOf(board: Board): string {
+  if (board.show) return showName(board.show) ?? (board.show.steps.length > 0 ? `Before ${showName(board.show, 1)}` : 'Shown by the coach');
+  const line = shownLine(board);
+  const last = nameAt(line, line.cursor);
+  if (board.trial) return last ? `Trying ${last}` : 'Trying moves';
+  const { subject } = board;
+  const about = (name: string) => [name, last].filter(Boolean).join(', ');
+  switch (subject.kind) {
+    case 'game':
+      if (board.retry !== null) return `Before ${nameAt(board.line, board.retry)}`;
       return last ?? 'Starting position';
     case 'puzzles': {
-      const session = subject.session;
-      if (!session?.puzzle) return session?.set.title ?? 'Puzzles';
-      return `Puzzle ${session.index + 1} · ${colorName(turnOf(shownFen(tab)))} to move`;
+      const { session } = subject;
+      return session?.puzzle ? `Puzzle ${session.index + 1}, ${toMove(shownFen(board))}` : (subject.title ?? 'Puzzles');
     }
     case 'lesson':
-      return [subject.name ? shortOpening(subject.name) : 'Lesson', last].filter(Boolean).join(' · ');
+      return about(subject.name ?? 'Lesson');
+    case 'walk':
+    case 'ai':
+    case 'note':
+      return about(subject.title);
     case 'play': {
-      const place = last ?? (tab.line.start === START_FEN ? 'Starting position' : `${colorName(turnOf(tab.line.start))} to move`);
-      return subject.label ? `${subject.label} · ${place}` : place;
+      const place = last ?? (board.line.start === START_FEN ? 'Starting position' : toMove(board.line.start));
+      return subject.label && subject.label !== AGAINST ? `${subject.label}, ${place}` : place;
     }
   }
 }
 
 /** Whether there is a move for the player to find: in a puzzle, in place of a mistake, or one the coach asked for. */
-const isFinding = (tab: Tab): boolean => isUnsolved(tab) || (tab.trial ? tab.trial.find !== null && tab.trial.line.moves.length === 0 : tab.retry !== null);
+function isFinding(board: Board): boolean {
+  if (isUnsolved(board)) return true;
+  if (board.trial) return isAsked(board.trial);
+  const phase = phaseOf(board);
+  if (phase === 'asking' || phase === 'looking') return true;
+  const { subject } = board;
+  if (subject.kind === 'note' && subject.answer) return true;
+  const drill = drillOf(board);
+  return board.retry !== null || (drill !== null && drillTurn(drill) !== 'done');
+}
 
-/** Whether the best line, a mate's distance and the engine's arrows are kept from the player here. */
-export const conceals = (tab: Tab): boolean => isFinding(tab) && !tab.revealed && !tab.show;
+/** Whether the evaluation, the best line and the engine's arrows are kept from the player here. */
+export const conceals = (board: Board): boolean => !board.show && !board.revealed && (isFinding(board) || (!board.trial && isGame(board) && hasBegun(board)));
+
+/** The moves the engine is shown for: none while it is kept from the player. */
+export const isAnalysis = (board: Board): boolean => !conceals(board) && !(isPlaying(board) && isAgainst(board) && playEnding(board) === null && playFen(board) === START_FEN);
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;

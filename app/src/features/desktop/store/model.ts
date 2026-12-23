@@ -4,6 +4,7 @@
 // is always exactly as it was.
 import type {
   AiGameStatus,
+  AttemptRequest,
   BoardArrow,
   BoardEvent,
   ChatSummary,
@@ -35,7 +36,7 @@ export interface Line {
   readonly cursor: number;
 }
 
-/** A game against Stockfish, from the start or from a position. `label` names where it came from. */
+/** Any position to move on, alone or against Stockfish (`Board.opponent`). `label` names where it came from. */
 export interface PlaySubject {
   readonly kind: 'play';
   readonly label: string | null;
@@ -68,7 +69,7 @@ export interface PuzzlesSubject {
   readonly done: number;
   readonly session: PuzzleSession | null;
   /** Where the player was, for when the set has been fetched again. */
-  readonly resume: { readonly index: number; readonly puzzle: Omit<PuzzleState, 'puzzle'> | null } | null;
+  readonly resume: { readonly index: number; readonly puzzle: Omit<PuzzleState, 'puzzle'> | null; readonly pending: AttemptRequest | null } | null;
 }
 
 /** An opening lesson with lines to drill. */
@@ -117,6 +118,10 @@ export interface NoteSubject {
   readonly at: number;
   /** The move to find first, until it is found. */
   readonly answer: Move | null;
+  /** What is asked, when it is not simply the best move. */
+  readonly question: string | null;
+  /** How often another move was tried. */
+  readonly tries: number;
 }
 
 export type Subject = PlaySubject | GameSubject | PuzzlesSubject | LessonSubject | WalkSubject | AiSubject | NoteSubject;
@@ -134,6 +139,8 @@ export interface Trial {
   readonly judged: TriedMove | null;
   /** A move the coach asked for, which the first move answers. */
   readonly find: BoardEvent | null;
+  /** How many moves led up to that question. The player's own come after them. */
+  readonly lead: number;
 }
 
 export interface ShowStep {
@@ -171,11 +178,17 @@ export interface Show {
   readonly event: string | null;
 }
 
-/** Arrows and squares that belong to one position: a hint, or what the player has drawn. */
+/** Arrows and squares that belong to one position: a hint. */
 export interface Marks {
   readonly fen: string;
   readonly arrows: readonly BoardArrow[];
   readonly squares: readonly string[];
+}
+
+/** What the player has drawn, on the position it was drawn on. A stroke that ends where it began is a marked square. */
+export interface Drawn {
+  readonly fen: string;
+  readonly strokes: readonly BoardArrow[];
 }
 
 /** A step of Stockfish's strength, 1 to 10, or the one measured to be nearest the player's own. */
@@ -198,11 +211,13 @@ export interface Board {
   readonly retry: number | null;
   /** A hint, on the position it is for. */
   readonly clue: Marks | null;
-  /** What the player has drawn, on the position it was drawn on. */
-  readonly drawn: Marks | null;
-  readonly opponent: Opponent;
+  readonly drawn: Drawn | null;
+  /** Who answers on a `play` board. Null when nobody does, and the player moves both sides. */
+  readonly opponent: Opponent | null;
   /** An unsolved puzzle's best line has been asked for. */
   readonly revealed: boolean;
+  /** The moves of a game are being played through, one after another. */
+  readonly runs: boolean;
 }
 
 // ---------- threads ----------
@@ -239,6 +254,8 @@ export interface Thread {
   readonly chat: ChatState;
   /** Whether the words are here: `kept` until they have been read from the server. */
   readonly words: 'kept' | 'reading' | 'here' | 'failed';
+  /** The question whose answer had not come whole when this was kept, by its id. Null once the words have been read. */
+  readonly cut: string | null;
   /** The first thing the player said, for the title. */
   readonly asked: string | null;
   readonly draft: string;
@@ -296,6 +313,7 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
     drawn: null,
     opponent: 'near',
     revealed: false,
+    runs: false,
     ...set,
   };
 }

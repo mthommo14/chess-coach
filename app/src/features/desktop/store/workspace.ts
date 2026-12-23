@@ -1,28 +1,34 @@
 // The one store behind the workspace. The rules are the pure functions beside this file; here they are applied, kept
-// in the browser and handed to the views. Each board has an entry of its own, so two windows do not write over each
-// other: a window saves only the boards it has changed, and takes over what another has saved.
+// in the browser and handed to the views. Each thread has an entry of its own, so two windows do not write over each
+// other: a window saves only the threads it has changed, and takes over what another has saved.
 import { useSyncExternalStore } from 'react';
 
 import { keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
 
-import type { Tab, Workspace } from './old';
-import { adopt, follow, indexOf, keptTab, mergeOrder, readIndex, readTab, restore } from './persist';
-import { activeTab, change, tabOf } from './tabs';
+import { showToast } from '../toast';
+import type { Board, Look, Thread, Workspace } from './model';
+import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
+import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, placeOf, threadOf } from './threads';
+import { BOARD_1, INDEX_1, readRow, threadsFrom } from './version1';
 
-const INDEX = keyFor('chess-coach.boards.v1');
-const BOARD = keyFor('chess-coach.board.v1');
-const boardKey = (id: string) => `${BOARD}:${id}`;
+const INDEX = keyFor('chess-coach.threads.v2');
+const THREAD = keyFor('chess-coach.thread.v2');
+const threadKey = (id: string) => `${THREAD}:${id}`;
 const SAVE_MS = 300;
 
 let state: Workspace | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
-/** What storage has of each board, and of the row, as far as this window knows. */
-const saved = new Map<string, Tab>();
+/** Each thread as this window knows storage to have it: the thread itself, and what is written there. */
+const saved = new Map<string, { readonly thread: Thread; readonly text: string }>();
 let seen: readonly string[] = [];
+/** What version 1 left behind, until everything in it has been saved as threads. */
+let leftovers: readonly string[] = [];
+let toldFull = false;
 const listeners = new Set<() => void>();
 
 export const newId = () => localId('b');
+const freshIds = () => ({ thread: localId('t'), board: newId() });
 
 function load(key: string, from: () => Storage = () => window.localStorage): unknown {
   try {
@@ -32,11 +38,13 @@ function load(key: string, from: () => Storage = () => window.localStorage): unk
   }
 }
 
-function keep(key: string, value: unknown, to: () => Storage = () => window.localStorage) {
+/** False when there is no room, or no storage at all. */
+function keep(key: string, text: string, to: () => Storage = () => window.localStorage): boolean {
   try {
-    to().setItem(key, JSON.stringify(value));
+    to().setItem(key, text);
+    return true;
   } catch {
-    // Full or blocked: the workspace keeps working, it only will not outlast the page.
+    return false;
   }
 }
 
@@ -48,15 +56,63 @@ function forget(key: string) {
   }
 }
 
+const textOf = (thread: Thread) => JSON.stringify(keptThread(thread));
+
+function readKept(id: string) {
+  const found = readThread(load(threadKey(id)));
+  if (found) saved.set(id, { thread: found.thread, text: textOf(found.thread) });
+  return found;
+}
+
 function read(): Workspace {
   if (state) return state;
-  const index = readIndex(load(INDEX));
-  seen = index?.order ?? [];
-  // Each window has its own board on show.
+  const now = Date.now();
+  // Each window has its own thread on show.
   const active = load(INDEX, () => window.sessionStorage);
-  state = restore(index, (id) => readTab(load(boardKey(id)), Date.now()), newId(), typeof active === 'string' ? active : null);
-  for (const tab of state.tabs) saved.set(tab.id, tab);
+  const mine = typeof active === 'string' ? active : null;
+  const index = readIndex(load(INDEX));
+  if (index) {
+    seen = index.order;
+    const found = index.order.flatMap((id) => readKept(id)?.thread ?? []);
+    state = restore(index, found, freshIds(), now, mine);
+    return state;
+  }
+  const row = readRow(load(keyFor(INDEX_1)));
+  const boardKey = (id: string) => `${keyFor(BOARD_1)}:${id}`;
+  const threads = row ? threadsFrom(row, (id) => load(boardKey(id)), newId, now) : [];
+  const before = row && { version: 2, order: [], active: row.active ?? '', library: row.library, at: null, draft: '', visits: 0 };
+  state = restore(before, threads, freshIds(), now, mine);
+  if (row) {
+    leftovers = [...row.order.map(boardKey), keyFor(INDEX_1)];
+    later();
+  }
   return state;
+}
+
+// ---------- keeping it ----------
+
+/** What the server has as well can go from the threads used longest ago, before anything of the player's own is lost. */
+function makeRoom(space: Workspace): boolean {
+  for (const thread of [...space.threads].sort((a, b) => a.used - b.used)) {
+    const there = saved.get(thread.id);
+    if (!there || thread.id === space.active || thread.chat.sessionId === null) continue;
+    const { items, ...rest } = JSON.parse(there.text) as ReturnType<typeof keptThread>;
+    if (items.length === 0) continue;
+    const text = JSON.stringify({ ...rest, items: [] });
+    if (!keep(threadKey(thread.id), text)) continue;
+    saved.set(thread.id, { thread: there.thread, text });
+    return true;
+  }
+  return false;
+}
+
+function keepThread(space: Workspace, thread: Thread): boolean {
+  const there = saved.get(thread.id);
+  if (there?.thread === thread) return true;
+  const text = textOf(thread);
+  if (there?.text !== text) while (!keep(threadKey(thread.id), text)) if (!makeRoom(space)) return false;
+  saved.set(thread.id, { thread, text });
+  return true;
 }
 
 function save() {
@@ -64,22 +120,29 @@ function save() {
   timer = null;
   const space = state;
   if (!space) return;
-  const all = [...space.tabs, ...space.closed.map((one) => one.tab)];
-  for (const tab of all) {
-    if (saved.get(tab.id) === tab) continue;
-    keep(boardKey(tab.id), keptTab(tab));
-    saved.set(tab.id, tab);
-  }
+  const kept = space.threads.map((thread) => keepThread(space, thread));
   const index = indexOf(space);
   const order = mergeOrder(index.order, seen, readIndex(load(INDEX))?.order ?? []);
-  keep(INDEX, { ...index, order });
-  keep(INDEX, space.active, () => window.sessionStorage);
+  const whole = keep(INDEX, JSON.stringify({ ...index, order })) && kept.every(Boolean);
+  keep(INDEX, JSON.stringify(space.active), () => window.sessionStorage);
   seen = order;
   for (const id of [...saved.keys()]) {
-    if (all.some((tab) => tab.id === id)) continue;
+    if (threadOf(space, id)) continue;
     saved.delete(id);
-    if (!order.includes(id)) forget(boardKey(id));
+    if (!order.includes(id)) forget(threadKey(id));
   }
+  if (whole) {
+    for (const key of leftovers) forget(key);
+    leftovers = [];
+    toldFull = false;
+  } else if (!toldFull) {
+    toldFull = true;
+    showToast('This browser has no room left to keep your threads. They stay until you close this page.', { tone: 'error' });
+  }
+}
+
+function later() {
+  timer ??= setTimeout(save, SAVE_MS);
 }
 
 function set(next: Workspace) {
@@ -94,21 +157,20 @@ function onStorage({ key, newValue }: StorageEvent) {
   if (key === INDEX) {
     const stored = readIndex(load(INDEX));
     if (!stored) return;
-    const next = follow(space, seen, stored.order, (id) => readTab(load(boardKey(id)), Date.now(), true));
+    const next = follow(space, seen, stored.order, (id) => readKept(id)?.thread ?? null);
     seen = stored.order;
-    for (const tab of next.tabs) if (!saved.has(tab.id)) saved.set(tab.id, tab);
     if (next !== space) set(next);
     return;
   }
-  if (!key.startsWith(`${BOARD}:`)) return;
-  const mine = tabOf(space, key.slice(BOARD.length + 1));
+  if (!key.startsWith(`${THREAD}:`)) return;
+  const mine = threadOf(space, key.slice(THREAD.length + 1));
   // Something changed here since the last save goes first; it is about to be saved.
-  if (!mine || saved.get(mine.id) !== mine) return;
-  const theirs = readTab(load(key), Date.now(), true);
+  if (!mine || (saved.has(mine.id) && saved.get(mine.id)!.thread !== mine)) return;
+  const theirs = readThread(load(key));
   if (!theirs) return;
   const next = adopt(mine, theirs);
-  saved.set(mine.id, next);
-  set(change(space, mine.id, () => next));
+  saved.set(mine.id, { thread: next, text: newValue });
+  set(changeThread(space, mine.id, () => next));
 }
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -123,21 +185,40 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 
+// ---------- for everything else ----------
+
+const onShow = () => boardOnShow(read());
+const activeOne = () => activeThread(read());
+const place = () => placeOf(read());
+
 export const workspace = {
   get: read,
-  tab: (id: string): Tab | null => tabOf(read(), id),
-  active: (): Tab => activeTab(read()),
+  thread: (id: string): Thread | null => threadOf(read(), id),
+  /** The thread on show, also when a page of the library lies over it. */
+  active: activeOne,
+  /** The board on show, which can be one of the open page of the library. */
+  onShow,
+  /** Any board, of a thread or of the open page. */
+  board(id: string): Board | null {
+    const space = read();
+    const home = isLooking(space) && space.look.boards.some((board) => board.id === id) ? space.look : homeOf(space, id);
+    return home?.boards.find((board) => board.id === id) ?? null;
+  },
   /** Applies a rule. Nothing is told when it changed nothing. */
   update(how: (space: Workspace) => Workspace) {
     const before = read();
     const after = how(before);
     if (after === before) return;
     set(after);
-    timer ??= setTimeout(save, SAVE_MS);
+    later();
   },
-  /** Applies a rule to one board, the active one unless another is named. */
-  change(how: (tab: Tab) => Tab, id?: string) {
-    workspace.update((space) => change(space, id ?? space.active, how));
+  /** Applies a rule to one board, the one on show unless another is named. */
+  change(how: (board: Board) => Board, id?: string) {
+    workspace.update((space) => changeBoard(space, id ?? boardOnShow(space).id, how));
+  },
+  /** Applies a rule to one thread, the active one unless another is named. */
+  changeThread(how: (thread: Thread) => Thread, id?: string) {
+    workspace.update((space) => changeThread(space, id ?? space.active, how));
   },
   subscribe(listener: () => void) {
     listeners.add(listener);
@@ -145,11 +226,12 @@ export const workspace = {
       listeners.delete(listener);
     };
   },
-  /** Forgets every board, for when what was kept cannot be drawn, and starts the page again. */
+  /** Forgets every thread, for when what was kept cannot be drawn, and starts the page again. */
   startFresh() {
     if (timer) clearTimeout(timer);
     timer = null;
-    for (const id of new Set([...saved.keys(), ...seen])) forget(boardKey(id));
+    for (const id of new Set([...saved.keys(), ...seen])) forget(threadKey(id));
+    for (const key of leftovers) forget(key);
     forget(INDEX);
     state = null;
     window.location.replace('/');
@@ -159,5 +241,11 @@ export const workspace = {
 /** The whole workspace. The value is the store's own, so React and its compiler see every change. */
 export const useWorkspace = (): Workspace => useSyncExternalStore(workspace.subscribe, read, read);
 
+/** The thread on show. */
+export const useThread = (): Thread => useSyncExternalStore(workspace.subscribe, activeOne, activeOne);
+
 /** The board on show. */
-export const useTab = (): Tab => useSyncExternalStore(workspace.subscribe, workspace.active, workspace.active);
+export const useBoard = (): Board => useSyncExternalStore(workspace.subscribe, onShow, onShow);
+
+/** The boards on show: those of the thread, or those of the open page of the library. */
+export const usePlace = (): Look => useSyncExternalStore(workspace.subscribe, place, place);

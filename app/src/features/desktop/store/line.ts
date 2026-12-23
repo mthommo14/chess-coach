@@ -5,7 +5,7 @@ import type { MoveBy } from '@/api/types';
 import { formatLine } from '@/features/puzzle/moveText';
 import { playUci, type PlayedMove } from '@/features/puzzle/puzzleMachine';
 
-import { type Line, type Show, type Tab } from './old';
+import type { Board, Line, Show } from './model';
 
 export interface LastMove {
   readonly from: string;
@@ -34,44 +34,71 @@ export function showName(show: Show, at = show.at): string | null {
 
 const ends = (uci: string): LastMove => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 
-const before = (tab: Tab): PlayedMove | null => tab.line.moves[tab.line.cursor - 1] ?? null;
+const before = (board: Board): PlayedMove | null => board.line.moves[board.line.cursor - 1] ?? null;
 
 /** The position on the board. */
-export function shownFen(tab: Tab): string {
-  if (tab.show) return showFen(tab.show);
-  return fenAt(tab.trial?.line ?? tab.line);
+export function shownFen(board: Board): string {
+  if (board.show) return showFen(board.show);
+  return fenAt(board.trial?.line ?? board.line);
 }
 
 /** The move that led to the position on the board. */
-export function shownMove(tab: Tab): LastMove | null {
-  if (tab.show) {
-    const step = showStep(tab.show);
+export function shownMove(board: Board): LastMove | null {
+  if (board.show) {
+    const step = showStep(board.show);
     return step ? ends(step.uci) : null;
   }
-  const move = tab.trial ? (tab.trial.line.moves[tab.trial.line.cursor - 1] ?? tab.trial.before) : before(tab);
+  const move = board.trial ? (board.trial.line.moves[board.trial.line.cursor - 1] ?? board.trial.before) : before(board);
   return move ? ends(move.uci) : null;
 }
 
 /** The line the board's own arrows step through. */
-export const shownLine = (tab: Tab): Line => tab.trial?.line ?? tab.line;
+export const shownLine = (board: Board): Line => board.trial?.line ?? board.line;
 
-export function canStep(tab: Tab, delta: number): boolean {
-  if (tab.show) return tab.show.at + delta >= 0 && tab.show.at + delta <= tab.show.steps.length;
-  const { moves, cursor } = shownLine(tab);
+export function canStep(board: Board, delta: number): boolean {
+  if (board.show) return board.show.at + delta >= 0 && board.show.at + delta <= board.show.steps.length;
+  const { moves, cursor } = shownLine(board);
   return cursor + delta >= 0 && cursor + delta <= moves.length;
 }
 
 const clamp = (value: number, most: number) => Math.max(0, Math.min(most, value));
 
-/** Goes to a place in the line that is showing. A demonstration stops playing by itself. */
-export function go(tab: Tab, to: number): Tab {
-  if (tab.show) return { ...tab, show: { ...tab.show, at: clamp(to, tab.show.steps.length), playing: false } };
-  if (tab.trial) return { ...tab, trial: { ...tab.trial, line: { ...tab.trial.line, cursor: clamp(to, tab.trial.line.moves.length) } } };
-  const cursor = clamp(to, tab.line.moves.length);
-  return cursor === tab.line.cursor && tab.retry === null ? tab : { ...tab, line: { ...tab.line, cursor }, retry: null, note: null };
+/** A moment of the game that has been on the board is no longer one to look at. */
+function seen(board: Board): Board {
+  const { subject, line } = board;
+  if (subject.kind !== 'game' || !subject.toSee.includes(line.cursor)) return board;
+  return { ...board, subject: { ...subject, toSee: subject.toSee.filter((ply) => ply !== line.cursor) } };
 }
 
-export const step = (tab: Tab, delta: number): Tab => go(tab, (tab.show ? tab.show.at : shownLine(tab).cursor) + delta);
+/** The player leads now, so a lesson or a game that was playing by itself waits. */
+export function hold(board: Board): Board {
+  if (board.subject.kind === 'walk' && board.subject.going) return { ...board, subject: { ...board.subject, going: false } };
+  return board.runs ? { ...board, runs: false } : board;
+}
+
+/** Goes to a place in the line that is showing. A demonstration or a lesson stops playing by itself. */
+export function go(board: Board, to: number): Board {
+  if (board.show) return { ...board, show: { ...board.show, at: clamp(to, board.show.steps.length), playing: false } };
+  if (board.trial) return { ...board, trial: { ...board.trial, line: { ...board.trial.line, cursor: clamp(to, board.trial.line.moves.length) } } };
+  const cursor = clamp(to, board.line.moves.length);
+  return cursor === board.line.cursor && board.retry === null ? hold(board) : seen(hold({ ...board, line: { ...board.line, cursor }, retry: null }));
+}
+
+export const step = (board: Board, delta: number): Board => go(board, (board.show ? board.show.at : shownLine(board).cursor) + delta);
+
+/** Plays the line on by itself from the move on the board, or from the start when it is at its end. */
+export function run(board: Board): Board {
+  const { moves, cursor } = board.line;
+  if (board.trial || board.show || moves.length === 0) return board;
+  return { ...board, runs: true, retry: null, line: { ...board.line, cursor: cursor === moves.length ? 0 : cursor } };
+}
+
+/** Its next move. The last one ends it. */
+export function runOn(board: Board): Board {
+  if (!board.runs) return board;
+  const cursor = Math.min(board.line.moves.length, board.line.cursor + 1);
+  return seen({ ...board, line: { ...board.line, cursor }, runs: cursor < board.line.moves.length });
+}
 
 /** Adds a move after the position on the board, in place of whatever came after it. Null when it is not legal. */
 export function extend(line: Line, uci: string, by: MoveBy): Line | null {

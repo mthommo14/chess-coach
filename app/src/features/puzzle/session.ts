@@ -67,6 +67,8 @@ export function actOnSession(session: PuzzleSession, action: PuzzleAction): Puzz
   const puzzle = puzzleReducer(before, action);
   if (puzzle === before) return session;
   let { progress, pendingAttempt } = session;
+  // Playing one again that has a result is for practice only.
+  if (progress.results[puzzle.puzzle.id]) return { ...session, puzzle };
   if (!isFinished(before) && isFinished(puzzle)) {
     const attempt = attemptPayload(puzzle, session.set.id);
     if (attempt) {

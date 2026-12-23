@@ -45,7 +45,8 @@
 }
 
 /* The keyboard is open: only the board, the last words and the text box are left, in the room over it. */
-.app[data-typing] > .phonebar {
+.app[data-typing] :is(.phonebar, .above, .line, .drive),
+.app[data-typing] > .sheet::before {
   display: none;
 }
 

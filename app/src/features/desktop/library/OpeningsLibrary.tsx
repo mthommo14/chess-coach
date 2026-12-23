@@ -1,25 +1,31 @@
 import { useId, useState } from 'react';
 
-import { api } from '@/api/client';
 import type { Color } from '@/api/types';
 
-import { ask } from '../coach/turns';
-import { openLesson } from '../drive/actions';
+import { ask, openLesson, openWalk } from '../drive/actions';
+import { useLessons, useWalks } from '../drive/data';
 import { useNewestGames } from '../games';
 import { Icon } from '../Icon';
 import { lessonRequest, toLearn } from '../openingBook';
-import { reload, useResource } from '../resource';
-import { colorName } from '../store/old';
-import { closeLibrary } from '../store/tabs';
-import { useTab, workspace } from '../store/workspace';
+import { reload } from '../resource';
+import { colorName } from '../store/model';
 import { Btn, Failed, Row, Seg, Side, Skeleton } from '../ui';
 
 export function OpeningsLibrary() {
   const [making, setMaking] = useState(false);
-  const { data, error } = useResource('lessons', () => api.lessons());
+  const { data, error } = useLessons();
+  const walks = useWalks().data?.filter((walk) => walk.status !== 'done') ?? [];
   if (making) return <NewLesson taught={(data ?? []).map((one) => ({ name: one.opening.name, side: one.side }))} onBack={() => setMaking(false)} />;
   return (
     <>
+      {walks.length > 0 ? (
+        <>
+          <h1>Started</h1>
+          {walks.map((walk) => (
+            <Row key={walk.id} fen={walk.board?.fen} flip={walk.board?.orientation === 'black'} title={walk.title} onClick={() => openWalk(walk.id, walk.title)} />
+          ))}
+        </>
+      ) : null}
       <h1>My lessons</h1>
       {data ? (
         data.length > 0 ? (
@@ -53,15 +59,11 @@ export function OpeningsLibrary() {
 /** Only the opening and the side: the coach writes the rest. */
 function NewLesson({ taught, onBack }: { readonly taught: Parameters<typeof toLearn>[1]; readonly onBack: () => void }) {
   const list = useId();
-  const tab = useTab();
   const offers = toLearn(useNewestGames().data?.games ?? [], taught);
   const [name, setName] = useState('');
   const [side, setSide] = useState<Color>('white');
-  const working = tab.chat.turn.status !== 'idle';
   const create = () => {
-    if (!name.trim() || working) return;
-    ask(tab.id, lessonRequest({ name: name.trim(), side }));
-    workspace.update(closeLibrary);
+    if (name.trim()) ask(lessonRequest({ name: name.trim(), side }));
   };
   return (
     <form
@@ -110,9 +112,8 @@ function NewLesson({ taught, onBack }: { readonly taught: Parameters<typeof toLe
           onChange={setSide}
         />
       </div>
-      {working ? <p className="small">The coach is still answering.</p> : null}
       <div className="actions">
-        <Btn type="submit" look="primary" icon="book-open" disabled={!name.trim() || working}>
+        <Btn type="submit" look="primary" icon="book-open" disabled={!name.trim()}>
           Ask the coach
         </Btn>
       </div>

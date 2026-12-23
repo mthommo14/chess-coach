@@ -1,10 +1,13 @@
 // The one Stockfish behind every board: what it is asked to look at, what it has found, and its moves as the opponent.
 // It rests while the page is hidden, and remembers the positions it has finished.
+import { Chess } from 'chess.js';
 import { useSyncExternalStore } from 'react';
 
-import { turnOf } from '../store/old';
+import type { StockfishStep } from '@/api/types';
+
+import { turnOf } from '../store/model';
 import { EngineClient, type EnginePort, type Search } from './client';
-import { LEVELS, type Level } from './levels';
+import { isBeginner, pick, scoreOf, type Seen } from './steps';
 import type { EngineLine } from './uci';
 
 /** Its own folder for each version, so a browser can keep the files for good. */
@@ -38,9 +41,17 @@ export interface EngineState {
   readonly found: ReadonlyMap<string, Analysis>;
 }
 
-interface Reply {
+/** What somebody wants a move for. */
+export interface Asked {
   readonly fen: string;
-  readonly level: Level | null;
+  /** The square the other side has just moved to. */
+  readonly last: string | null;
+  /** Null is all that Stockfish has. */
+  readonly step: StockfishStep | null;
+}
+
+interface Reply extends Asked {
+  readonly id: number;
   readonly done: (uci: string) => void;
 }
 
@@ -52,7 +63,9 @@ const key = (look: Pick<Look, 'fen' | 'lines'>) => `${look.lines} ${look.fen}`;
 export class Engine {
   private state: EngineState = { status: 'starting', found: new Map() };
   private looks: readonly Look[] = [];
-  private reply: Reply | null = null;
+  /** Everybody who waits for a move, in the order they asked. */
+  private replies: readonly Reply[] = [];
+  private asked = 0;
   private busyWith: string | null = null;
   private hidden = false;
   private readonly listeners = new Set<() => void>();
@@ -79,14 +92,14 @@ export class Engine {
     this.pump();
   }
 
-  /** Stockfish's move for `fen` at a step of its strength, or at full strength. It goes before any analysis. */
-  play(fen: string, level: Level | null, done: (uci: string) => void): () => void {
-    const reply = { fen, level, done };
-    this.reply = reply;
+  /** Stockfish's move, at a step of its strength or at all of it. It goes before any analysis, and after whoever asked first. */
+  play(asked: Asked, done: (uci: string) => void): () => void {
+    const reply: Reply = { ...asked, done, id: ++this.asked };
+    this.replies = [...this.replies, reply];
     this.pump();
     return () => {
-      if (this.reply !== reply) return;
-      this.reply = null;
+      if (!this.replies.includes(reply)) return;
+      this.replies = this.replies.filter((one) => one !== reply);
       this.pump();
     };
   }
@@ -110,9 +123,9 @@ export class Engine {
 
   private pump() {
     if (this.state.status === 'failed') return;
-    const { reply } = this;
+    const reply = this.replies[0];
     const look = this.looks.find((one) => !this.finished(one));
-    const next = this.hidden ? null : reply ? `play ${reply.level} ${reply.fen}` : look ? `look ${look.depth} ${key(look)}` : null;
+    const next = this.hidden ? null : reply ? `play ${reply.id}` : look ? `look ${look.depth} ${key(look)}` : null;
     if (next === this.busyWith) return;
     this.busyWith = next;
     if (next === null) this.client.cancel();
@@ -151,19 +164,27 @@ export class Engine {
   }
 
   private replySearch(reply: Reply): Search {
-    const { skill, depth } = reply.level === null ? { skill: FULL_SKILL, depth: STEP_DEPTH } : LEVELS[reply.level];
+    const { step, fen, last } = reply;
+    const turn = turnOf(fen);
+    const beginner = step !== null && isBeginner(step) ? step : null;
+    // A beginner looks at every move there is, and does not see all that Stockfish sees in them.
+    const seen: Seen[] = [];
     return {
-      fen: reply.fen,
-      turn: turnOf(reply.fen),
-      limits: { depth, ms: REPLY_MS },
-      lines: 1,
-      skill,
-      onDone: (uci) => {
+      fen,
+      turn,
+      limits: { depth: step?.depth ?? STEP_DEPTH, ms: REPLY_MS },
+      lines: beginner ? new Chess(fen).moves().length : 1,
+      skill: step && !isBeginner(step) ? step.skill : FULL_SKILL,
+      onInfo: (info) => {
+        if (beginner) seen[info.rank] = { uci: info.moves[0]!, score: scoreOf(turn === 'white' ? info.cp : -info.cp), reply: info.moves[1] ?? null };
+      },
+      onDone: (best) => {
         this.busyWith = null;
         if (this.state.status !== 'ready') this.publish({ ...this.state, status: 'ready' });
-        if (this.reply === reply) {
-          this.reply = null;
-          if (uci) reply.done(uci);
+        if (this.replies.includes(reply)) {
+          this.replies = this.replies.filter((one) => one !== reply);
+          const known = seen.filter(Boolean);
+          if (best) reply.done(beginner && known.length > 0 ? pick(fen, last, known, beginner) : best);
         }
         this.pump();
       },

@@ -5,6 +5,7 @@ import type { PuzzleSetSummary, TrainingSource } from '@/api/types';
 import { setStatus, useSetProgress } from '@/features/puzzle/setProgress';
 
 import { openSet } from '../drive/actions';
+import { useSets } from '../drive/data';
 import { Icon } from '../Icon';
 import { reload, useResource } from '../resource';
 import { THEMES } from '../themes';
@@ -16,7 +17,7 @@ const SHOWN = 12;
 export function SetsLibrary() {
   const [making, setMaking] = useState(false);
   const [all, setAll] = useState(false);
-  const { data, error } = useResource('sets', () => api.puzzleSets());
+  const { data, error } = useSets();
   if (making) return <NewSet onBack={() => setMaking(false)} />;
   return (
     <>
@@ -54,7 +55,7 @@ function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
       title={set.title}
       label={`${set.title}, ${done} of ${status.total} done`}
       extra={`${done} / ${status.total}`}
-      onClick={() => openSet(set.id)}
+      onClick={() => openSet(set)}
     />
   );
 }

@@ -22,8 +22,8 @@ export function useSetMaker() {
       invalidate('sets');
       const now = workspace.get();
       // Somebody who has gone somewhere else in the meantime is not pulled back.
-      if (now.active === active && now.library === library) openSet(set.id);
-      else showToast(`${set.title} is ready`, { action: { label: 'Open', run: () => openSet(set.id) } });
+      if (now.active === active && now.library === library) openSet(set);
+      else showToast(`${set.title} is ready`, { action: { label: 'Open', run: () => openSet(set) } });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The set could not be made.');
     } finally {
