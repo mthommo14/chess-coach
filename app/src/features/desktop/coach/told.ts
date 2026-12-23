@@ -40,8 +40,6 @@ export interface Known {
   readonly ideas: readonly TrainingPattern[];
   /** In how many days a puzzle that went wrong comes back. */
   readonly backAfter: number | null;
-  /** What the player could learn next. */
-  readonly path: Path | null;
 }
 
 /** Names that keep their capital inside a sentence. */
