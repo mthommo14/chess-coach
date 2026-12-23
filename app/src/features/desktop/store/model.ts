@@ -89,6 +89,8 @@ export interface GameSubject {
   readonly moments: readonly number[] | null;
   /** Those that have not been on the board yet. Null while nothing is known. */
   readonly toSee: readonly number[] | null;
+  /** The player's own moves whose better move was said, because they found it or asked. */
+  readonly told?: readonly number[];
 }
 
 /** A puzzle on the board before there is a set with it (`waiting.ts`). */

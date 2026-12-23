@@ -3,6 +3,7 @@
 import type { BoardEvent, MoveBy, TriedMove } from '@/api/types';
 import { overlook } from '@/features/puzzle/session';
 
+import { gradeOf, isBest } from '../reviewModel';
 import { extend, hold, lineFrom, shownFen } from './line';
 import type { Board, Show, ShowStep, Trial } from './model';
 
@@ -48,9 +49,19 @@ export const isLeading = (trial: Trial): boolean => trial.line.moves.length === 
 export const playLead = (board: Board): Board =>
   board.trial && isLeading(board.trial) ? { ...board, trial: { ...board.trial, line: { ...board.trial.line, cursor: board.trial.line.cursor + 1 } } } : board;
 
+/** From now on the better move of this moment is no secret. */
+export function tellBetter(board: Board, ply: number): Board {
+  const { subject } = board;
+  return subject.kind !== 'game' || subject.told?.includes(ply) ? board : { ...board, subject: { ...subject, told: [...(subject.told ?? []), ply] } };
+}
+
 /** What the review says of the first move tried. A move tried since makes it nobody's answer. */
-export const judge = (board: Board, judged: TriedMove): Board =>
-  board.trial && triedFirst(board.trial)?.uci === judged.uci ? { ...board, trial: { ...board.trial, judged } } : board;
+export function judge(board: Board, judged: TriedMove): Board {
+  const { trial } = board;
+  if (!trial || triedFirst(trial)?.uci !== judged.uci) return board;
+  const known = trial.retryOf !== null && isBest(gradeOf(judged)) ? tellBetter(board, trial.retryOf) : board;
+  return { ...known, trial: { ...trial, judged } };
+}
 
 /** One press takes back every move tried. */
 export const endTrial = (board: Board): Board => (board.trial ? { ...board, trial: null } : board);

@@ -42,6 +42,9 @@ export const isBad = (grade: Grade) => BAD.has(grade);
 
 export const worthMarking = (grade: Grade) => WORTH_MARKING.has(grade);
 
+/** Whether there was nothing better. */
+export const isBest = (grade: Grade) => grade === 'best' || grade === 'brilliant';
+
 /** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
 export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
   return move.stop || worthMarking(gradeOf(move));

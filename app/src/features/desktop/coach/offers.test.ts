@@ -27,9 +27,12 @@ const labels = (board: Board, items: readonly TranscriptItem[] = [], known = KNO
 test('a game is gone through from moment to moment', () => {
   expect(labels(at(0))).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2))).toEqual(['Moment 1 of 2', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here', 'Look at another game']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here', 'Look at another game']);
+  // Opened at the last one, the others are still to be seen.
+  expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(1, { subject: { ...subject, toSee: [3] } }))).toEqual([null, 'Next moment']);
-  expect(labels(at(4))).toBeNull();
+  expect(labels(at(4, { subject: { ...subject, toSee: [] } }))).toBeNull();
+  expect(labels(at(4, { subject: { ...subject, toSee: [2] } }))).toEqual([null, 'Show me moment 1']);
   expect(offersOf(at(0), KNOWN, inThread(at(0)))!.options[0]!.act).toEqual({ kind: 'go', ply: 2 });
 });
 
@@ -37,7 +40,14 @@ test('while Stockfish is still looking, the moments that are there can be gone t
   const growing = { ...KNOWN, review: { ...review, analysed: false } as GameReview, job: { kind: 'game', status: 'running' } as Job };
   expect(labels(at(0), [], growing)).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2), [], growing)).toEqual(['Moment 1', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3), [], growing)).toEqual(['Moment 2', 'Let me try this one again', 'Why is it bad?']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }), [], growing)).toEqual(['Moment 2', 'Let me try this one again', 'Why is it bad?']);
+});
+
+test('the better move of my own slip is told when I ask for it', () => {
+  const known = { ...KNOWN, review: { ...review, moves: review.moves.map((one) => ({ ...one, best: 'Nf3' })) } as GameReview };
+  expect(labels(at(3), [], known)).toEqual(['Moment 2 of 2', 'Let me try this one again', 'What was better?', 'Why is it bad?', 'Show me moment 1']);
+  expect(labels(at(3, { subject: { ...subject, told: [3] } }), [], known)).not.toContain('What was better?');
+  expect(labels(at(2), [], known)).not.toContain('What was better?');
 });
 
 test('a pasted game has one thing to do with it, where there is a computer that can look at it', () => {
@@ -60,8 +70,13 @@ test('nothing is offered over a move that is being tried again', () => {
 
 test('after another try at a move there is what it runs into, and another', () => {
   const trial = (judged: object) => ({ line: LINE, before: null, retryOf: 3, judged: judged as never, find: null, lead: 0 });
-  expect(labels(at(2, { trial: trial({ played: false, reply_line: [{ uci: 'd7d5' }] }) }))).toEqual([null, 'Show me what happens', 'Let me try another move']);
-  expect(labels(at(2, { trial: trial({ played: true, reply_line: [{ uci: 'd7d5' }] }) }))).toEqual([null, 'Let me try another move']);
+  const tried = (label: string, set: object = {}, toSee: readonly number[] = []) => labels(at(2, { subject: { ...subject, toSee }, trial: trial({ label, mark: null, played: false, reply_line: [{ uci: 'd7d5' }], ...set }) }));
+  expect(tried('Mistake')).toEqual([null, 'Show me what happens', 'Let me try another move']);
+  expect(tried('Blunder', { played: true })).toEqual([null, 'Let me try another move']);
+  expect(tried('Good', {}, [2])).toEqual([null, 'Let me try another move', 'Show me moment 1']);
+  // Nothing is left to find once the best move was found.
+  expect(tried('Best', {}, [2])).toEqual([null, 'Show me moment 1']);
+  expect(tried('Best')).toEqual([null, 'Puzzles from this game', 'Play it on from here', 'Look at another game']);
 });
 
 test('a sacrifice is asked about with the move that led to it', () => {

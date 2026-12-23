@@ -22,7 +22,9 @@ test('a move and what the server says about it read as one sentence', () => {
   expect(aboutMove('8.b4', 'Stockfish likes this move as much as any.')).toBe('8.b4: Stockfish likes this move as much as any.');
   expect(aboutMove('35.Re2', 'The game is already lost here.')).toBe('35.Re2: the game is already lost here.');
   expect(aboutMove('35.b6', 'There was mate in 2. Allows mate in 1. Your win chance would be 0%.')).toBe('35.b6 allows mate in 1. Your win chance would be 0%. There was mate in 2.');
-  expect(aboutMove('35.b6', 'There was checkmate.')).toBe('35.b6: there was checkmate.');
+  expect(aboutMove('35.b6', 'There was checkmate.')).toBe('Instead of 35.b6 there was checkmate.');
+  expect(aboutMove('29...Re1+', 'There was mate in 2. Lets them win a rook: 30.Kxe1.')).toBe('29...Re1+ lets them win a rook: 30.Kxe1. There was mate in 2.');
+  expect(aboutMove('21.Nxc4', 'There was a capture that was better. Your win chance went from 60% to 40%.')).toBe('Instead of 21.Nxc4 there was a capture that was better. Your win chance went from 60% to 40%.');
 });
 
 test('says that something is no longer here, and what can be done instead', () => {
@@ -52,8 +54,16 @@ describe('a game', () => {
   test('says the verdict, and a moment only once the player has come to it', () => {
     expect(words(toldOf(board(subject), { ...NOTHING, review }))).toEqual(['Slipped away over several moves.', '1...c6 gives their advantage away.']);
     const all = toldOf(board({ ...subject, toSee: [] }), { ...NOTHING, review });
-    expect(words(all).at(-1)).toBe('2.d4 lets them win a pawn.\n\n2.Nf3 was better. It attacks the pawn on e5.');
+    expect(words(all).at(-1)).toBe('2.d4 lets them win a pawn.');
     expect(all.at(-1)!.spot).toEqual({ kind: 'ply', ply: 3, fen: LINE.moves[2]!.fen, flip: false });
+  });
+
+  test('keeps the better move of my own slip to itself until I have found it or asked, and tells that of the other side', () => {
+    const last = (set: Partial<GameSubject>, moves = review.moves) => words(toldOf(board({ ...subject, toSee: [], ...set }), { ...NOTHING, review: { ...review, moves } })).at(-1);
+    expect(last({ told: [3] })).toBe('2.d4 lets them win a pawn.\n\n2.Nf3 was better. It attacks the pawn on e5.');
+    expect(last({}, review.moves.map((one) => ({ ...one, by: 'opponent' as const })))).toBe('2.d4 lets them win a pawn.\n\n2.Nf3 was better. It attacks the pawn on e5.');
+    // Also when there is nothing more to say of it.
+    expect(last({ told: [3] }, review.moves.map((one) => ({ ...one, best_comment: null })))).toBe('2.d4 lets them win a pawn.\n\n2.Nf3 was better.');
   });
 
   test('says nothing before it is there, and says so when nobody has looked at it', () => {
@@ -77,9 +87,14 @@ describe('a game', () => {
   });
 
   test('says how another try at a move did, for as long as it is on the board', () => {
-    const judged = { san: 'Nf3', comment: 'Keeps the game level.', played: false };
-    const trial = { line: { start: LINE.moves[1]!.fen, moves: [], cursor: 0 }, before: null, retryOf: 3, judged: judged as never, find: null, lead: 0 };
-    expect(words([standsOf(board(subject, { trial }), NOTHING)!])).toEqual(['2.Nf3 keeps the game level.']);
+    const said = (judged: object) => {
+      const trial = { line: { start: LINE.moves[1]!.fen, moves: [], cursor: 0 }, before: null, retryOf: 3, judged: { san: 'Nf3', comment: 'Keeps the game level.', played: false, mark: null, ...judged } as never, find: null, lead: 0 };
+      return standsOf(board(subject, { trial }), NOTHING)!.parts[0];
+    };
+    expect(said({ label: 'Best' })).toBe('**Yes.** 2.Nf3 keeps the game level.');
+    expect(said({ label: 'Good' })).toBe('**Good.** 2.Nf3 keeps the game level.');
+    expect(said({ label: 'Mistake', comment: 'Loses a pawn.' })).toBe('2.Nf3 loses a pawn.');
+    expect(said({ label: 'Mistake', played: true })).toBe('2.Nf3 keeps the game level. That is what was played in the game.');
     expect(standsOf(board(subject), NOTHING)).toBeNull();
   });
 });

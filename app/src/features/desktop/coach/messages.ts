@@ -135,9 +135,18 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   let asked = false;
   for (const item of items.slice(led)) {
     // What nobody asked for and is about no board, such as news of the player's games, stands where the talk has got to.
-    if (item.kind !== 'notice') place = placeOf(item, told) ?? (item.kind === 'user' || asked ? place : told.length - 1);
-    if (item.kind !== 'notice') asked = item.kind === 'user';
-    (after[place] ?? rest).push({ kind: 'item', item });
+    if (item.kind === 'notice') {
+      (after[place] ?? rest).push({ kind: 'item', item });
+      continue;
+    }
+    const about = placeOf(item, told);
+    const remark = item.kind === 'assistant' && !asked;
+    place = about ?? (remark ? told.length - 1 : place);
+    asked = item.kind === 'user';
+    const here = after[place] ?? rest;
+    // A word on a puzzle stays with what was said of it, and the news stands under both.
+    const news = remark && about !== null ? here.findLastIndex((entry) => entry.kind !== 'item' || entry.item.kind !== 'notice') + 1 : here.length;
+    here.splice(news, 0, { kind: 'item', item });
   }
   const said = [...items.slice(0, led).map((item): Entry => ({ kind: 'item', item })), ...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
   if (!stands) return said;

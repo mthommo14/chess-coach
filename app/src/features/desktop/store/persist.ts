@@ -124,7 +124,7 @@ function readSubject(value: unknown): Subject | null {
         ready: flag(stored.ready),
         moments: Array.isArray(stored.moments) ? stored.moments.filter((ply) => typeof ply === 'number') : null,
         toSee: stored.toSee === null ? null : list(stored.toSee).filter((ply) => typeof ply === 'number'),
-        told: list(stored.told).filter((ply) => typeof ply === 'number'),
+        ...(Array.isArray(stored.told) ? { told: stored.told.filter((ply) => typeof ply === 'number') } : {}),
       };
     case 'puzzles':
       return { kind: 'puzzles', id, title, count: count(stored.count), done: count(stored.done), session: null, resume: readResume(stored.resume), waits: readWaits(stored.waits) };

@@ -40,7 +40,9 @@ function own(board: Board, { review, label }: Known): Overlay {
   }
   if (trial) {
     const asked = isAsked(trial) ? trial.find : null;
-    return { grade: badge(trial.judged && trial.line.cursor === trial.lead + 1 ? gradeOf(trial.judged) : null), arrows: asked?.arrows ?? [], squares: asked?.highlights ?? [] };
+    const grade = trial.judged && trial.line.cursor === trial.lead + 1 ? gradeOf(trial.judged) : null;
+    // Who tries a move of the game again waits for a mark, also when it was right.
+    return { grade: trial.retryOf === null ? badge(grade) : grade, arrows: asked?.arrows ?? [], squares: asked?.highlights ?? [] };
   }
   switch (subject.kind) {
     case 'game': {

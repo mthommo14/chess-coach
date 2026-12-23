@@ -8,14 +8,14 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import { lineToDrill } from '../library/lessons/shelf';
-import { gradeOf, isBad, momentsOf } from '../reviewModel';
+import { gradeOf, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
 import { isAgainst, playEnding } from '../store/play';
 import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
-import type { Known } from './told';
+import { hasBetter, type Known } from './told';
 
 /** A move, the position it was played in and the move that led there: what the server is asked about a sacrifice. */
 export interface Sacrifice {
@@ -30,6 +30,8 @@ export type Act =
   | { readonly kind: 'go'; readonly ply: number }
   /** Another go at this move of the game. */
   | { readonly kind: 'again'; readonly ply: number }
+  /** What was better than this move of the game, on the board. */
+  | { readonly kind: 'better'; readonly ply: number }
   /** The puzzles made from this game. */
   | { readonly kind: 'puzzles'; readonly game: string }
   /** Puzzles on the kind of mistake this move was. */
@@ -43,6 +45,8 @@ export type Act =
   /** Against Stockfish, from the position on the board. */
   | { readonly kind: 'play' }
   | { readonly kind: 'games' }
+  /** The page where a set is put together. */
+  | { readonly kind: 'newSet' }
   /** A move that loses a piece: taken back, left as it is, or left and nothing said of the next one. */
   | { readonly kind: 'takeBack' | 'letStand' | 'noWarnings' }
   /** What the last try runs into, on the board. */
@@ -98,14 +102,34 @@ function beforeAnalysis({ id }: GameSubject, { review, job, analyses }: Known, p
 
 const MOST = 5;
 
-function afterMoment({ id, toSee }: GameSubject, review: GameReview, ideas: Known['ideas'], ply: number, fen: string, items: readonly TranscriptItem[]): Offers | null {
-  const moments = momentsOf(review);
+/** On to the next moment, and after the last to the first that was not on the board yet. */
+function onward(toSee: GameSubject['toSee'], moments: readonly number[], ply: number): readonly Offer[] {
   const next = moments.find((one) => one > ply);
+  if (next !== undefined) return [does(ply < moments[0]! && toSee?.length === moments.length ? 'Show me the first moment' : 'Next moment', { kind: 'go', ply: next })];
+  const missed = moments.findIndex((one) => one !== ply && toSee?.includes(one));
+  return missed === -1 ? [] : [does(`Show me moment ${missed + 1}`, { kind: 'go', ply: moments[missed]! })];
+}
+
+const better = (ply: number): Offer => does('What was better?', { kind: 'better', ply });
+const again = (label: string, ply: number): Offer => does(label, { kind: 'again', ply });
+
+/** Where there is nothing left to look at in a game. */
+const afterGame = ({ id }: GameSubject, review: GameReview): readonly Offer[] => [
+  ...(review.moves.some(({ puzzles }) => puzzles.length > 0) ? [does('Puzzles from this game', { kind: 'puzzles', game: id })] : []),
+  does('Play it on from here', { kind: 'play' }),
+  does('Look at another game', { kind: 'games' }),
+  ...openingOf(review),
+];
+
+function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ideas'], ply: number, fen: string, items: readonly TranscriptItem[]): Offers | null {
+  const { id, toSee, told = [] } = subject;
+  const moments = momentsOf(review);
+  const on = onward(toSee, moments, ply);
   const at = moments.indexOf(ply);
   if (at === -1) {
     // While the moves are still those of the book, and before the first of them.
     const opening = ply === 0 || review.moves[ply - 1]?.mark === 'book' ? openingOf(review) : [];
-    const options = [...(next === undefined ? [] : [does(toSee?.length === moments.length ? 'Show me the first moment' : 'Next moment', { kind: 'go', ply: next })]), ...opening];
+    const options = [...on, ...opening];
     return options.length === 0 ? null : { prompt: null, options };
   }
   const move = review.moves[ply - 1]!;
@@ -116,23 +140,26 @@ function afterMoment({ id, toSee }: GameSubject, review: GameReview, ideas: Know
       ? does(WHY_BRILLIANT, { kind: 'brilliant', move: { fen: move.fen_before, uci: move.uci, before: before(lead?.uci, lead?.fen_before) } })
       : say(bad ? 'Why is it bad?' : 'Why is it good?');
   // More of them can come while Stockfish looks at the game, so none is the last yet.
-  const last = next === undefined && review.analysed;
+  const last = on.length === 0 && review.analysed;
   const mistake = review.moments.find((one) => one.ply === ply)?.pattern;
-  const idea = bad && move.by === 'you' ? ideas.find(({ title }) => title === mistake) : undefined;
+  const mine = bad && move.by === 'you';
+  const idea = mine ? ideas.find(({ title }) => title === mistake) : undefined;
   return {
     prompt: !review.analysed ? `Moment ${at + 1}` : moments.length === 1 ? null : `Moment ${at + 1} of ${moments.length}`,
     options: [
-      ...(bad && move.by === 'you' ? [does('Let me try this one again', { kind: 'again', ply })] : []),
+      ...(mine ? [again('Let me try this one again', ply)] : []),
+      ...(mine && hasBetter(move) && !told.includes(ply) ? [better(ply)] : []),
       ...(wasAsked(items, fen, why.message) ? [] : [why]),
-      ...(next === undefined ? [] : [does('Next moment', { kind: 'go', ply: next })]),
+      ...on,
       ...(idea && !last ? [does('Puzzles on this idea', { kind: 'idea', pattern: idea.pattern, game: id, ply })] : []),
-      ...(last && review.moves.some(({ puzzles }) => puzzles.length > 0) ? [does('Puzzles from this game', { kind: 'puzzles', game: id })] : []),
-      ...(last ? [does('Play it on from here', { kind: 'play' }), does('Look at another game', { kind: 'games' }), ...openingOf(review)] : []),
+      ...(last ? afterGame(subject, review) : []),
     ].slice(0, MOST),
   };
 }
 
 function afterPuzzle({ session }: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
+  // The set is over.
+  if (session && !session.puzzle && !session.set.endless) return { prompt: null, options: [say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
   const state = session?.puzzle;
   if (!state || !isFinished(state) || state.phase === 'skipped') return null;
   const { puzzle } = state;
@@ -145,10 +172,32 @@ function afterPuzzle({ session }: PuzzlesSubject, fen: string, items: readonly T
 }
 
 /** Another try at a move of the game, once Stockfish has looked at it. */
-function afterTry({ trial }: Board): Offers | null {
+function afterTry({ trial, subject }: Board, review: GameReview | null): Offers | null {
   if (!trial?.judged || trial.retryOf === null) return null;
-  const { played, reply_line } = trial.judged;
-  return { prompt: null, options: [...(reply_line.length > 0 && !played ? [HAPPENS] : []), does('Let me try another move', { kind: 'again', ply: trial.retryOf })] };
+  const { retryOf: ply, judged } = trial;
+  const grade = gradeOf(judged);
+  const game = subject.kind === 'game' ? subject : null;
+  const on = game && review ? onward(game.toSee, momentsOf(review), ply) : [];
+  if (isBest(grade) && !judged.played) {
+    const next = on.length > 0 || !game || !review ? on : afterGame(game, review);
+    return next.length === 0 ? null : { prompt: null, options: next };
+  }
+  const move = review?.moves[ply - 1];
+  return {
+    prompt: null,
+    options: [
+      ...(judged.reply_line.length > 0 && !judged.played && isBad(grade) ? [HAPPENS] : []),
+      again('Let me try another move', ply),
+      ...(move && hasBetter(move) && !game?.told?.includes(ply) ? [better(ply)] : []),
+      ...(isBad(grade) ? [] : on),
+    ],
+  };
+}
+
+/** A set that was made in this thread since the board that is on show, and that nobody has begun. */
+function newSet({ boards }: Pick<Thread, 'boards'>, board: Board): Board | undefined {
+  const since = boards.slice(boards.indexOf(board) + 1);
+  return since.find(({ subject }) => subject.kind === 'puzzles' && subject.done === 0 && Object.keys(subject.session?.progress.results ?? {}).length === 0);
 }
 
 const runsInto = (board: Board, miss: WrongMoveAnswer | null): boolean => {
@@ -163,7 +212,7 @@ const only = (offer: Offer): Offers => ({ prompt: null, options: [offer] });
 function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): Offers | null {
   const { review, miss, note, ai, ideas, analyses } = known;
   const { subject, line, side } = board;
-  if (board.trial) return afterTry(board);
+  if (board.trial) return afterTry(board, review);
   if (board.retry !== null) return null;
   const fen = fenAt(line);
   switch (subject.kind) {
@@ -217,9 +266,13 @@ const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some(
 export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'boards' | 'active' | 'chat'>): Offers | null {
   if (board.show) return null;
   const offers = onBoard(board, known, thread.chat.items);
+  const set = newSet(thread, board);
   const lesson = walkOf(thread);
-  if (!lesson || lesson.id === board.id) return offers;
-  return { prompt: offers?.prompt ?? null, options: [...(offers?.options ?? []), does('Back to the lesson', { kind: 'board', id: lesson.id })] };
+  const back = lesson && lesson.id !== board.id ? [does('Back to the lesson', { kind: 'board', id: lesson.id })] : [];
+  if (!set && back.length === 0) return offers;
+  // Nobody is offered more of what waits already.
+  const rest = (offers?.options ?? []).filter(({ label }) => !set || !label.startsWith('Three more'));
+  return { prompt: offers?.prompt ?? null, options: [...(set ? [does('Start them', { kind: 'board', id: set.id })] : []), ...rest, ...back] };
 }
 
 // ---------- a position ----------

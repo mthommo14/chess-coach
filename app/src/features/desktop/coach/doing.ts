@@ -5,7 +5,7 @@ import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/cha
 import { localId } from '@/lib/ids';
 
 import { newGame, setUp } from '../board/play/open';
-import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBoard, showLine, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
+import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBest, showBoard, showLine, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { messageOf, tell } from '../drive/walks';
 import { startJob } from '../jobs';
@@ -95,6 +95,7 @@ function act(one: Act, words: string) {
   switch (one.kind) {
     case 'go': return goTo(one.ply);
     case 'again': return retry(one.ply);
+    case 'better': return showBest(one.ply);
     case 'puzzles': return void puzzlesOf(thread.id, { game_id: one.game });
     case 'idea': return void puzzlesOf(thread.id, { count: 10, pattern: one.pattern, source: 'mix', just_seen: { game_id: one.game, ply: one.ply } });
     case 'look': return void startJob({ kind: 'game', game: one.game }, titleOf(thread));
@@ -102,6 +103,7 @@ function act(one: Act, words: string) {
     case 'opening': return teach({ opening: one.name }, one.title);
     case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
     case 'games': return visit('games');
+    case 'newSet': return visit('puzzles', 'new');
     case 'takeBack': return takeBack();
     case 'letStand': return leaveIt();
     case 'noWarnings': return noWarnings();

@@ -8,7 +8,7 @@ import { formatLine } from '@/features/puzzle/moveText';
 import { firstSentences, plural } from '../format';
 import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
-import { gradeOf, isBad, momentsOf } from '../reviewModel';
+import { gradeOf, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
@@ -45,36 +45,40 @@ const lower = (text: string) => (NAME.test(text) ? text : `${text[0]!.toLowerCas
 /** The server's sentences about a move begin with what it does ("Lets them win a knight"), with what it is, or with something else. */
 const DOES = /^(?!This |Its |Always )[A-Z][a-z]*s\b/;
 const IS = /^(?:An? |The (?:only|right|best) |Checkmate|Stalemate)/;
-/** What was there instead of the move is said after what the move does. */
-const THERE = /^(There was (?:checkmate|mate in \d+)\.) (.+)$/;
+/** What was there instead of the move. */
+const THERE = /^There was ([^.]+\.)(?: (.+))?$/;
 
 /** A move and the server's sentence about it as one: "15...Qg5+ lets them win a knight." */
 export function aboutMove(name: string, comment: string): string {
-  const [, there, does] = THERE.exec(comment) ?? [];
-  if (there && does) return `${aboutMove(name, does)} ${there}`;
+  const [, there, rest = ''] = THERE.exec(comment) ?? [];
+  if (there) return DOES.test(rest) || IS.test(rest) ? `${aboutMove(name, rest)} There was ${there}` : `Instead of ${name} there was ${there} ${rest}`.trim();
   const joint = DOES.test(comment) ? ' ' : IS.test(comment) ? ' is ' : ': ';
   return `${name}${joint}${lower(comment)}`;
 }
 
-function aboutBest(move: ReviewMove): string | null {
-  if (!move.best || !move.best_comment || !isBad(gradeOf(move))) return null;
+/** Whether there was a better move that can be named. */
+export const hasBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mark'>): boolean => Boolean(move.best) && move.best !== move.san && isBad(gradeOf(move));
+
+function aboutBest(move: ReviewMove): string {
   const said = move.best_comment;
-  return `${moveName(move.fen_before, move.best)} was better${DOES.test(said) ? `. It ${lower(said)}` : `: ${lower(said)}`}`;
+  return `${moveName(move.fen_before, move.best!)} was better${!said ? '.' : DOES.test(said) ? `. It ${lower(said)}` : `: ${lower(said)}`}`;
 }
 
-const momentWords = (move: ReviewMove): string => [aboutMove(moveName(move.fen_before, move.san), move.comment), aboutBest(move)].filter(Boolean).join('\n\n');
+/** The better move is kept from a player who can still look for it. */
+const momentWords = (move: ReviewMove, told: readonly number[]): string =>
+  [aboutMove(moveName(move.fen_before, move.san), move.comment), hasBetter(move) && (move.by !== 'you' || told.includes(move.ply)) ? aboutBest(move) : null].filter(Boolean).join('\n\n');
 
 const NOT_YET = 'I have not looked at this game yet. Go through it on the board, and ask me about any move.';
 
 function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): readonly Told[] {
   if (!subject.ready) return [];
-  const { moments: known, toSee } = subject;
+  const { moments: known, toSee, told = [] } = subject;
   // A review can be here a moment before the board knows of it, and what the board does not know of was not seen.
   const seen = (review && toSee ? momentsOf(review) : []).filter((ply) => !toSee!.includes(ply) && (known?.includes(ply) ?? true) && board.line.moves[ply - 1]);
   const moments = seen.map((ply): Told => ({
     id: `move ${ply}`,
     spot: { kind: 'ply', ply, fen: board.line.moves[ply - 1]!.fen, flip: board.side === 'black' },
-    parts: [momentWords(review!.moves[ply - 1]!)],
+    parts: [momentWords(review!.moves[ply - 1]!, told)],
   }));
   if (!review?.analysed) {
     const words = !job ? review && [endedOf(review, review.line.length), NOT_YET].filter(Boolean).join(' ') : job.status === 'failed' ? (job.error ?? 'Stockfish could not look at this game.') : `${jobWords(job)}. You can go through it already.`;
@@ -215,7 +219,12 @@ const waitsAt = (board: Board, { walk }: WalkSubject): string | null => {
   return `We are at move ${Math.max(1, Number(number) - (turn === 'w' ? 1 : 0))}. Go on when you like.`;
 };
 
-const judgedWords = ({ san, comment, played }: TriedMove, from: string): string => `${aboutMove(moveName(from, san), comment)}${played ? ' That is what was played in the game.' : ''}`;
+function judgedWords(judged: TriedMove, from: string): string {
+  const words = aboutMove(moveName(from, judged.san), judged.comment);
+  if (judged.played) return `${words} That is what was played in the game.`;
+  const grade = gradeOf(judged);
+  return isBad(grade) ? words : `**${isBest(grade) ? 'Yes' : 'Good'}.** ${words}`;
+}
 
 /** There is nothing to put on the board any more, and more of the same is one press away. */
 const GONE = {

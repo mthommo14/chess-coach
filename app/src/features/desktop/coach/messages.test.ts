@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { BoardEvent } from '@/api/types';
-import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
+import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
 
 import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
 import { readMoves } from './moves';
@@ -103,6 +103,13 @@ test('what led to a set stands before it, and not after the puzzles that are ove
     entriesOf([asks('ten minutes', null), opens, asks('clue', { index: 0, status: 'solving' }), asks('thanks', null)], told).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
   expect(order([why, over])).toEqual(['ten minutes', 'opens', 'why', 'clue', 'thanks', 'p0']);
   expect(order([{ ...why, begins: 'another' }])).toEqual(['why', 'ten minutes', 'opens', 'clue', 'thanks']);
+});
+
+test('a word on a puzzle stands under what was said of it, and the news under both', () => {
+  const over: Told = { id: 'p0', spot: { kind: 'ply', ply: 0, fen: 'fen0', flip: false }, parts: [] };
+  const news = { kind: 'notice', id: 'news' } as unknown as TranscriptItem;
+  const remark = { ...item([text('You found it in the end.')]), id: 'remark', board: { fen: 'x', puzzle: { puzzle_id: 'p', index: 0, status: 'solved', wrong_moves: [] } } } as unknown as AssistantItem;
+  expect(entriesOf([news, remark], [over]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'remark', 'news']);
 });
 
 test('a remark nobody asked for stays with its puzzle when more of them are over', () => {

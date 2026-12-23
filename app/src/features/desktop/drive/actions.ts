@@ -20,7 +20,7 @@ import { followJob } from '../jobs';
 import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek, reload } from '../resource';
-import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
+import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, tellBetter, triedFirst } from '../store/layers';
 import { fenIn, withoutFen } from '../store/fen';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
@@ -613,6 +613,7 @@ export const showWhy = (ply: number) => {
 /** What Stockfish would have played instead of a move of the game. */
 export const showBest = (ply: number) => {
   const review = reviewOf(workspace.onShow());
+  change((board) => tellBetter(board, ply));
   show(review && bestShow(review, ply, plays()));
 };
 

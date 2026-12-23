@@ -57,7 +57,7 @@ export function readTrial(value: unknown): Trial | null {
     line,
     before: text(before.uci) && text(before.fen) && text(before.san) ? (stored.before as Trial['before']) : null,
     retryOf: typeof stored.retryOf === 'number' ? stored.retryOf : null,
-    judged: text(judged.uci) && text(judged.comment) && Array.isArray(judged.reply_line) ? (stored.judged as TriedMove) : null,
+    judged: text(judged.uci) && text(judged.label) && text(judged.comment) && Array.isArray(judged.reply_line) ? (stored.judged as TriedMove) : null,
     find: readEvent(stored.find),
     lead: Math.max(0, Math.min(line.moves.length, count(stored.lead))),
   };

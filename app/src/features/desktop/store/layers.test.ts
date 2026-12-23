@@ -185,10 +185,13 @@ describe('a question the coach plays up to', () => {
 
 test('the review says what the move tried in place of a mistake is worth, while it is the one on the board', () => {
   const again = move(retryMove(game(5), 5), 'd1f3', 0);
-  const judged = { uci: 'd1f3', san: 'Qf3', comment: 'Fine.', reply_line: [], eval_cp: 20 } as unknown as TriedMove;
+  const judged = { uci: 'd1f3', san: 'Qf3', label: 'Good', mark: null, comment: 'Fine.', reply_line: [], eval_cp: 20 } as unknown as TriedMove;
   expect(judge(again, judged).trial!.judged).toBe(judged);
   expect(judge(again, { ...judged, uci: 'd1h5' })).toBe(again);
   expect(move(step(judge(again, judged), -1), 'd2d3', 0).trial!.judged).toBeNull();
+  // Whoever has found the best move knows it from then on.
+  expect(judge(again, judged).subject).toBe(again.subject);
+  expect(judge(again, { ...judged, label: 'Best' }).subject).toMatchObject({ told: [5] });
 });
 
 test('the best line is kept back while a move is played again, and shown once one is tried', () => {
