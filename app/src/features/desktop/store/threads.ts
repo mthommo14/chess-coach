@@ -41,7 +41,7 @@ export function findSubject(space: Workspace, subject: Subject): { readonly thre
   return null;
 }
 
-/** The colour of the room around the board: the thread's, or the one that what is looked at has or would get. */
+/** The colour of the board: the thread's, or the one that what is looked at has or would get. */
 export function tintOf(space: Workspace): ThreadColor {
   if (!isLooking(space)) return activeThread(space).color;
   return findSubject(space, boardOf(space.look).subject)?.thread.color ?? nextColor(space.threads);

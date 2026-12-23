@@ -26,6 +26,7 @@ import { wayBack } from '../store/status';
 import { isUnsolved } from '../store/subjects';
 import { activeThread, boardOf, isLooking, placeOf, tintOf } from '../store/threads';
 import { useWorkspace } from '../store/workspace';
+import type { ThreadColor } from '../threads';
 import { Tip } from '../Tip';
 import { Bar, Drawer } from './Bar';
 import { BoardTabs } from './Boards';
@@ -41,7 +42,9 @@ import { useViewport } from './viewport';
 
 export function Workspace() {
   const space = useWorkspace();
-  usePage(wornColor(useAppearance(), tintOf(space)));
+  const worn = wornColor(useAppearance(), tintOf(space));
+  // A page of the library belongs to no thread, so only its board has a colour.
+  usePage(space.library ? 'plain' : worn);
   const { width, height, above } = useViewport();
   const layout = layoutOf(width, height, { typing: above?.height ?? null });
   const typing = layout.kind === 'phone' ? above : null;
@@ -55,13 +58,13 @@ export function Workspace() {
   return (
     <div className="cc app" data-typing={typing ? '' : undefined} style={sizes}>
       <ErrorBoundary root>
-        <Rooms layout={layout} />
+        <Rooms layout={layout} worn={worn} />
       </ErrorBoundary>
     </div>
   );
 }
 
-function Rooms({ layout }: { readonly layout: Layout }) {
+function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: ThreadColor }) {
   const space = useWorkspace();
   const look = useAppearance();
   const rows = useRows();
@@ -144,7 +147,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
       ) : (
         side(layout.kind === 'rail' ? 'rail' : 'wide')
       )}
-      <main className="stage" id="board" aria-label="Board">
+      <main className="stage" id="board" aria-label="Board" data-thread={worn}>
         {phone ? null : (
           <BoardTabs
             boards={boards}
