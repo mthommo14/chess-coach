@@ -33,7 +33,7 @@ test('while typing, every letter is a letter', () => {
 test('in an empty text box the keys along the moves still go along the moves', () => {
   const empty = { typing: true, empty: true, onNothing: false, plays: true };
   expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].map((key) => press(key, {}, empty))).toEqual(['back', 'on', 'start', 'end', 'pause']);
-  expect(['f', '/', 'Enter', '1'].map((key) => press(key, {}, empty))).toEqual([null, null, null, null]);
+  expect(['f', '/', '1'].map((key) => press(key, {}, empty))).toEqual([null, null, null]);
   expect(press('ArrowLeft', {}, { ...empty, empty: false })).toBeNull();
 });
 
@@ -43,8 +43,10 @@ test('Space pauses what plays, and presses the button that has the focus', () =>
   expect(press(' ', {}, { plays: true, onButton: true, onNothing: false })).toBeNull();
 });
 
-test('Enter goes on only when the focus is on nothing', () => {
+test('Enter goes on when the focus is on nothing, and from the text box while nothing is written there', () => {
   expect(press('Enter', {}, { onNothing: false })).toBeNull();
+  expect(press('Enter', {}, { onNothing: false, typing: true, empty: true })).toBe('press');
+  expect(press('Enter', {}, { onNothing: false, typing: true })).toBeNull();
   expect(press('Enter', { repeat: true })).toBeNull();
 });
 

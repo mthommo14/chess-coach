@@ -74,6 +74,8 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
             }}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+              // With nothing written there is nothing to send, and it is the page's key to go on. See shell/keymap.ts.
+              if (value === '' && state === 'ready') return;
               event.preventDefault();
               send();
             }}

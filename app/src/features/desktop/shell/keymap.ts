@@ -67,8 +67,8 @@ function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, e
   if (over) return null;
   if (altKey) return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
   if (key === 'Escape') return typing ? 'blur' : 'leave';
-  if (typing && !(empty && (STEPS.includes(key) || key === ' '))) return null;
-  if (key === 'Enter') return onNothing ? 'press' : null;
+  if (typing && !(empty && (STEPS.includes(key) || key === ' ' || key === 'Enter'))) return null;
+  if (key === 'Enter') return onNothing || empty ? 'press' : null;
   if (key === ' ') return plays && !onButton ? 'pause' : null;
   return PLAIN[key] ?? null;
 }

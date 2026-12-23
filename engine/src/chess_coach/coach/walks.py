@@ -299,7 +299,7 @@ def attempt(walk_id: str, text: str) -> dict:
         yes = "Yes" if place["tries"] == 0 else "That is it"
         if first_steps.is_one(here.plan):
             return _tried(
-                "right", f"{yes}! {first_steps.found(here.part)}", place, arrows=_arrows(move, idea.aims, True)
+                "right", f"{yes}. {first_steps.found(here.part)}", place, arrows=_arrows(move, idea.aims, True)
             )
         return _tried("right", f"{yes}: {_san(b, move)}. {idea.says}", place, arrows=_arrows(move, idea.aims, True))
     place["tries"] += 1

@@ -25,11 +25,9 @@ export function usePageKeys(acts: KeyActs) {
       plays: theRoundButton() !== null,
     });
     if (act === null) return;
-    if (act === 'press' || act === 'pause') {
-      const button = act === 'press' ? theInkButton() : theRoundButton();
-      if (!button) return;
-      button.click();
-    } else if (act === 'blur') (at as HTMLElement).blur();
+    if (act === 'press') theInkButton()?.click();
+    else if (act === 'pause') theRoundButton()?.click();
+    else if (act === 'blur') (at as HTMLElement).blur();
     else acts[act]();
     event.preventDefault();
   });
