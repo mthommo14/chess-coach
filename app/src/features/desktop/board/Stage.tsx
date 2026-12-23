@@ -67,7 +67,7 @@ export function Stage({ size }: { readonly size: number }) {
         shown={shown}
       />
       <div className="play">
-        <EvalBar cp={evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
+        <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
         <Position board={board} review={review} ai={ai} evaluation={evaluation} size={size} onRefuse={refuse} />
       </div>
       <Moves board={board} review={review} ai={ai} />
