@@ -74,7 +74,9 @@ test('web addresses, words and squares in words are left alone', () => {
 });
 
 test('moves are said in words, and squares are left alone', () => {
-  expect(sayMoves('6.Nxf7 Kxf7 is forced. Then Qh5+ looks at e5.')).toBe('6, knight takes f7 king takes f7 is forced. Then queen h5, check looks at e5.');
+  expect(sayMoves('6.Nxf7 Kxf7 is forced. Then Qh5+ looks at e5.')).toBe('Move 6, knight takes f7, king takes f7 is forced. Then queen h5 with check looks at e5.');
+  expect(sayMoves('After 41.Ke7 42.Nf5+ wins.')).toBe('After king e7, knight f5 with check wins.');
+  expect(sayMoves('18.Qh8# mates. Not 17.Rad1, but Qg7#.')).toBe('Move 18, queen h8 mates. Not rook from a to d1, but queen g7, checkmate.');
   expect(sayMoves('Black plays 0-0.')).toBe('Black plays castles kingside.');
 });
 

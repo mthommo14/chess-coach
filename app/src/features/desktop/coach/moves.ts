@@ -224,9 +224,17 @@ export function lineIn(text: string): KnownLine | null {
   return played.every(({ moves }) => moves.every(({ uci }, index) => uci === longest.moves[index]!.uci)) ? longest : null;
 }
 
-/** The same words with every move said, for a screen reader: "knight takes f7". A square stays a square. */
+const NEXT_MOVE = new RegExp(`^\\s+(?:${MOVE.source})`);
+
+/**
+ * The same words with every move said, for a screen reader: "knight takes f7". A square stays a square. The number is
+ * said of a move that the words begin with, and among others it would drown the sentence.
+ */
 export const sayMoves = (text: string): string =>
-  text.replace(MOVE, (whole, number: string | undefined, _dots, _bare, san: string) => {
+  text.replace(MOVE, (whole, number: string | undefined, _dots, _bare, san: string, at: number) => {
     if (number === undefined && PAWN_STEP.test(san)) return whole;
-    return `${number === undefined ? '' : `${number}, `}${sayMove(san.replaceAll('0', 'O'))}`;
+    const rest = text.slice(at + whole.length);
+    const [move, sign] = [sayMove(san.replace(/[+#]$/, '').replaceAll('0', 'O')), san.at(-1)];
+    const ends = sign === '+' ? ' with check' : sign === '#' && !/^\s+(?:is |gives )?(?:check)?mates?\b/.test(rest) ? ', checkmate' : '';
+    return `${number !== undefined && at === 0 ? `Move ${number}, ` : ''}${move}${ends}${NEXT_MOVE.test(rest) ? ',' : ''}`;
   });

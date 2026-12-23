@@ -57,7 +57,7 @@ test('how a game went, in words', () => {
 
 test('moves are read out as words', () => {
   expect(['Nf3', 'Nxf7+', 'exd5', 'Nbd2', 'R1e2', 'e8=Q#', 'O-O', 'O-O-O+', 'e4', '1-0'].map(sayMove)).toEqual([
-    'knight f3', 'knight takes f7, check', 'pawn e takes d5', 'knight b d2', 'rook 1 e2', 'pawn e8, becomes a queen, checkmate',
+    'knight f3', 'knight takes f7, check', 'pawn from e takes d5', 'knight from b to d2', 'rook from 1 to e2', 'pawn e8, becomes a queen, checkmate',
     'castles kingside', 'castles queenside, check', 'pawn e4', '1-0',
   ]);
 });

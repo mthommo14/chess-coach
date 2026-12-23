@@ -113,7 +113,7 @@ const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 
 
 const SAID = /^([KQRBN])?([a-h])?([1-8])?(x)?([a-h][1-8])(?:=([QRBN]))?([+#])?/;
 
-/** A move as it is read out: "knight takes f7, check". What is not a move stays as it is. */
+/** A move as it is read out: "knight takes f7, check", "rook from a to d1". What is not a move stays as it is. */
 export function sayMove(san: string): string {
   const ends = (sign: string | undefined) => (sign === '+' ? ', check' : sign === '#' ? ', checkmate' : '');
   const castles = /^O-O(-O)?([+#])?/.exec(san);
@@ -124,5 +124,5 @@ export function sayMove(san: string): string {
   const name = (letter: string) => PIECES[letter.toLowerCase() as keyof typeof PIECES];
   // Which of two knights moves, or the file a pawn comes from.
   const from = `${file}${rank}`;
-  return `${piece ? name(piece) : 'pawn'}${from ? ` ${from}` : ''}${takes ? ' takes' : ''} ${to}${becomes ? `, becomes a ${name(becomes)}` : ''}${ends(sign)}`;
+  return `${piece ? name(piece) : 'pawn'}${from ? ` from ${from}` : ''}${takes ? ' takes' : from ? ' to' : ''} ${to}${becomes ? `, becomes a ${name(becomes)}` : ''}${ends(sign)}`;
 }
