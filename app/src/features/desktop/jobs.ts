@@ -35,6 +35,8 @@ function finished(job: Job) {
   // A refresh can analyse any game, so none that is kept can be trusted.
   invalidate(job.game_id ? `game:${job.game_id}` : 'game:');
   if (job.kind === 'refresh') showToast('Your games are up to date');
+  // The first of them were ready long ago, and an account without games has none to announce.
+  else if (job.kind === 'first') showToast(job.ready ? 'All your newest games are ready' : 'There are no games to read yet');
   else showToast(names.has(job.id) ? `Analysis ready: ${names.get(job.id)}` : 'Analysis ready');
 }
 

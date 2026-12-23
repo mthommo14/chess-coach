@@ -1,67 +1,138 @@
-import '@/features/desktop/styles/sign-in.css';
-
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+// What a browser sees first: the app for whoever is here already, the first visit for somebody new, and on the hosted copy
+// the way in. It asks the server once who is here, and again only while that does not answer.
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
-import { choosePlayer, chosenPlayer } from '@/api/player';
+import { choosePlayer, chosenPlayer, isNewcomer, NOBODY } from '@/api/player';
 import { setSite, useSite } from '@/api/site';
-import { KEY as APPEARANCE_KEY, useAppearance } from '@/features/desktop/appearance';
-import { Name } from '@/features/desktop/Brand';
-import { usePage } from '@/features/desktop/page';
-import { Blank, Btn, Notice } from '@/features/desktop/ui';
-import { playersOf } from '@/features/players/usePlayers';
+import type { Health } from '@/api/types';
+import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
+import { serverText } from '@/features/desktop/coach/trouble';
+import { Reading } from '@/features/desktop/shell/first/Reading';
+import { First } from '@/features/desktop/shell/First';
+import { workspace } from '@/features/desktop/store/workspace';
+import { Btn } from '@/features/desktop/ui';
+import { offerThemBack } from '@/features/players/removed';
+import { playersOf, rightChoice } from '@/features/players/usePlayers';
 import { setTimeZone, timeZone } from '@/lib/time';
 
-import { AGAIN_SECONDS, cleanCode, inviteSecret, sendAgainText } from './signInText';
+import { Door, Join, SignIn } from './SignIn';
+import { inviteSecret } from './signInText';
 
 /** How often a server that did not answer is asked again. */
-const AGAIN_MS = 10_000;
+const AGAIN_MS = 5000;
 
-/** Shows the app to a browser that may use it. On the player's own computer that is every browser. */
+/** Makes the page about somebody who is here. False when the page is loaded again for that. */
+function settle({ players, hosted }: Health, open: boolean): boolean {
+  // Somebody new was asked for. On the hosted copy nobody can be added.
+  if (isNewcomer() && !hosted) return true;
+  const chosen = chosenPlayer();
+  const right = rightChoice(players, chosen);
+  if (right === undefined) {
+    if (chosen !== NOBODY) workspace.openAs(NOBODY);
+  } else if (right !== chosen) {
+    if (open) {
+      choosePlayer(right);
+      return false;
+    }
+    workspace.openAs(right);
+  }
+  const { loaded } = playersOf(players, chosenPlayer());
+  if (loaded) setTimeZone(loaded.time_zone);
+  return true;
+}
+
 export function SignInGate({ children }: { readonly children: ReactNode }) {
-  const { access } = useSite();
+  const { access, players, hosted } = useSite();
   const [invite] = useState(() => inviteSecret(window.location.pathname, window.location.hash));
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [zone, setZone] = useState(timeZone);
+  /** What this browser has kept can be shown before the server has said who is here. */
+  const [early] = useState(() => chosenPlayer() !== NOBODY && workspace.isKept());
   const check = useCallback(
     () =>
       api.health().then(
         (health) => {
-          setFailed(null);
-          const chosen = chosenPlayer();
-          // The player this browser remembers is not here any more: start again with the usual one.
-          if (health.signed_in && chosen && !health.players.some((player) => player.id === chosen)) return choosePlayer(null);
+          setFailed(false);
+          const { hosted: far, signed_in: signedIn } = health;
           // Someone who is in already has no use for an invite.
-          if (health.signed_in && invite !== null) return window.location.replace('/');
-          const { loaded } = playersOf(health.players, chosen);
-          if (loaded) {
-            setTimeZone(loaded.time_zone);
-            setZone(timeZone());
-          }
-          setSite({ hosted: health.hosted, access: health.signed_in ? 'in' : 'out', players: health.players });
+          if (signedIn && invite !== null) return window.location.replace('/');
+          if (signedIn && !settle(health, early)) return;
+          setZone(timeZone());
+          setSite({ hosted: far, access: signedIn ? 'in' : 'out', players: health.players });
+          if (signedIn) offerThemBack();
         },
-        // An app that is already open says for itself that the server is away.
-        (error: unknown) => setFailed(error instanceof ApiError ? error.message : 'Something went wrong.'),
+        () => setFailed(true),
       ),
-    [invite],
+    [invite, early],
   );
   useEffect(() => {
     void check();
   }, [check]);
   useEffect(() => {
-    if (!failed) return;
+    if (!failed) return undefined;
     const again = setInterval(() => void check(), AGAIN_MS);
     return () => clearInterval(again);
   }, [failed, check]);
-  // Where the app is open before the server has answered, times already drawn for another zone are drawn again.
-  if (access === 'in') return <Fragment key={zone}>{children}</Fragment>;
-  if (access === 'out') return <Page>{invite === null ? <SignIn /> : <Join secret={invite} />}</Page>;
+
+  if (access === 'out') return invite === null ? <SignIn /> : <Join secret={invite} />;
+  if (access === 'in' && players !== null) {
+    if (hosted && players.length === 0) return <Empty />;
+    // A first visit ends by adding somebody, and then this is about them.
+    if (chosenPlayer() === NOBODY) return <First others={players} />;
+  }
+  if (access === 'in' && (players !== null || early)) {
+    // Where the app is open before the server has answered, times already drawn for another zone are drawn again.
+    return (
+      <Fragment key={zone}>
+        <Reading />
+        {children}
+      </Fragment>
+    );
+  }
+  return failed ? <Away onAgain={() => void check()} /> : null;
+}
+
+function followNetwork(listener: () => void) {
+  window.addEventListener('online', listener);
+  window.addEventListener('offline', listener);
+  return () => {
+    window.removeEventListener('online', listener);
+    window.removeEventListener('offline', listener);
+  };
+}
+
+/** Nothing of the player's is here to show, and the server does not answer. An app that is open says so itself. */
+function Away({ onAgain }: { readonly onAgain: () => void }) {
+  const { hosted } = useSite();
+  const online = useSyncExternalStore(followNetwork, () => navigator.onLine, () => true);
+  const [first, ...rest] = serverText({ away: true, newer: false, coach: 'unknown' }, { hosted, online: online || !hosted, said: null })!.text.split(/(?<=\.) /);
   return (
-    <Page>
-      {failed ? <Blank alert title="ChessBrain is not answering" detail={failed} action={<Btn look="ink" icon="rotate-ccw" onClick={() => void check()}>Try again</Btn>} /> : null}
-    </Page>
+    <Door title="Not running">
+      <div className="page hello" role="alert">
+        <h1 className="lead">{first}</h1>
+        <p className="about">{rest.join(' ')}</p>
+        <div className="acts">
+          <Btn look="quiet" onClick={onAgain}>Try again</Btn>
+        </div>
+      </div>
+    </Door>
   );
 }
+
+/** The hosted copy shows what was put there from the computer ChessBrain runs on, and that has not been done. */
+const Empty = () => (
+  <Door title="No games yet">
+    <div className="page hello">
+      <h1 className="lead">There is nobody here yet.</h1>
+      <p className="about">Games are fetched and looked at on the computer ChessBrain runs on, and come here from there.</p>
+      <div className="acts">
+        <Btn look="quiet" onClick={() => window.location.reload()}>Look again</Btn>
+        <Btn onClick={() => void signOut().catch(() => undefined)}>Sign out</Btn>
+      </div>
+    </div>
+  </Door>
+);
 
 /** Ends the session and forgets what this browser kept of the player's, except how the app looks. */
 export async function signOut(): Promise<void> {
@@ -77,175 +148,4 @@ export async function signOut(): Promise<void> {
     // No storage, so nothing was kept.
   }
   window.location.replace('/');
-}
-
-function Page({ children }: { readonly children: ReactNode }) {
-  const { board } = useAppearance();
-  usePage(board === 'threads' ? 'blue' : board);
-  useEffect(() => {
-    document.title = 'Sign in | ChessBrain';
-  }, []);
-  return (
-    <div className="cc">
-      <main className="sign-in">{children}</main>
-    </div>
-  );
-}
-
-/** Seconds left of the wait before another email, by the clock, because a phone stops the page while its mail is open. */
-function useCountdown(): readonly [number, () => void] {
-  const [until, setUntil] = useState(0);
-  const [left, setLeft] = useState(0);
-  useEffect(() => {
-    if (!until) return;
-    const timer = setInterval(() => {
-      const now = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setLeft(now);
-      if (now === 0) clearInterval(timer);
-    }, 250);
-    return () => clearInterval(timer);
-  }, [until]);
-  const start = useCallback(() => {
-    setUntil(Date.now() + AGAIN_SECONDS * 1000);
-    setLeft(AGAIN_SECONDS);
-  }, []);
-  return [left, start];
-}
-
-/** One step for someone with an invite link: an address to be known by, and they are in. */
-function Join({ secret }: { readonly secret: string }) {
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      await api.join(secret, email.trim());
-      window.location.replace('/'); // a fresh page, without the secret in its address
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : 'Something went wrong. Try again.');
-      setBusy(false);
-    }
-  };
-  return (
-    <form className="sign-in-card" onSubmit={(event) => void submit(event)}>
-      <Name />
-      <div>
-        <h1>You are invited</h1>
-        <p>ChessBrain goes through your Chess.com games with you. Your email address only shows who uses this link. Nothing is sent to it.</p>
-      </div>
-      {problem ? <Notice tone="error">{problem}</Notice> : null}
-      <div>
-        <label className="field-label" htmlFor="join-email">Email</label>
-        <input id="join-email" type="email" name="email" autoComplete="email" autoFocus required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
-      </div>
-      <Btn type="submit" look="ink" busy={busy}>Open ChessBrain</Btn>
-      <p className="help">Keep this link: with the same email it also opens ChessBrain in your other browsers, until it is ended or 30 days old.</p>
-    </form>
-  );
-}
-
-/** Two short steps: where to send the email, then the code that is in it. */
-function SignIn() {
-  const [email, setEmail] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [again, setAgain] = useState(false);
-  const [wait, startWait] = useCountdown();
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    field.current?.focus();
-  }, [step]);
-
-  const ask = async (what: () => Promise<unknown>, then: () => void) => {
-    setBusy(true);
-    setProblem(null);
-    setAgain(false);
-    try {
-      await what();
-      then();
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : 'Something went wrong. Try again.');
-      field.current?.focus();
-    } finally {
-      setBusy(false);
-    }
-  };
-  const sendCode = () => api.askForCode(email.trim()).then(startWait);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    if (step === 'email') {
-      void ask(sendCode, () => setStep('code'));
-    } else {
-      // A fresh page: nothing that failed while signed out is kept.
-      void ask(() => api.signIn(email.trim(), cleanCode(code)), () => window.location.reload());
-    }
-  };
-  const back = () => {
-    setStep('email');
-    setCode('');
-    setProblem(null);
-    setAgain(false);
-  };
-
-  return (
-    <form className="sign-in-card" onSubmit={submit}>
-      <Name />
-      <div>
-        <h1>{step === 'email' ? 'Sign in' : 'Enter the code from the email'}</h1>
-        <p>
-          {step === 'email' ? (
-            'You will get an email with a code to sign in with.'
-          ) : (
-            <>
-              If <strong>{email.trim()}</strong> can sign in here, an email is on its way. It can take a minute, so look in spam too.
-            </>
-          )}
-        </p>
-      </div>
-      {problem ? <Notice tone="error">{problem}</Notice> : again ? <Notice>Asked for another. It can take a minute, and only the newest code works.</Notice> : null}
-      {step === 'email' ? (
-        <div>
-          <label className="field-label" htmlFor="sign-in-email">Email</label>
-          <input ref={field} id="sign-in-email" key="email" type="email" name="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
-        </div>
-      ) : (
-        <div>
-          <label className="field-label" htmlFor="sign-in-code">Code</label>
-          <input
-            ref={field}
-            id="sign-in-code"
-            key="code"
-            className="code"
-            type="text"
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            required
-            pattern="\s*(\d\s*){6,10}"
-            title="The digits from the email"
-            maxLength={20}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-        </div>
-      )}
-      <Btn type="submit" look="ink" busy={busy}>
-        {step === 'email' ? 'Email me the code' : 'Sign in'}
-      </Btn>
-      {step === 'email' ? <p className="help">If you were invited, open your invite link again instead.</p> : null}
-      {step === 'code' ? (
-        <div className="between">
-          <Btn icon="arrow-left" onClick={back}>Other address</Btn>
-          <Btn disabled={busy || wait > 0} onClick={() => void ask(sendCode, () => setAgain(true))}>{sendAgainText(wait)}</Btn>
-        </div>
-      ) : null}
-    </form>
-  );
 }

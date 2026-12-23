@@ -32,6 +32,8 @@ export interface DeskBoardProps {
   readonly lastMove?: { readonly from: string; readonly to: string } | null;
   /** The pieces of the side to move can be moved. */
   readonly interactive: boolean;
+  /** The square of a piece that is in the hand when the board appears, to show somebody new what a press does. */
+  readonly start?: string;
   readonly onMove: (uci: string) => void;
   /** The player's colour while the other side is thinking: a move of theirs can be lined up. */
   readonly ahead?: Color | null;
@@ -113,7 +115,7 @@ export function DeskBoard(props: DeskBoardProps) {
 
   const [track, setTrack] = useState(() => follow(null, fen, orientation, size));
   // Each of these belongs to one position.
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(fen && props.start ? { fen, square: props.start, ahead: false } : null);
   const [promotion, setPromotion] = useState<{ readonly fen: string; readonly from: string; readonly to: string } | null>(null);
   const [dropped, setDropped] = useState<{ readonly fen: string; readonly to: string } | null>(null);
   const [lined, setLined] = useState<Ahead | null>(null);
@@ -159,6 +161,8 @@ export function DeskBoard(props: DeskBoardProps) {
   const root = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const held = useRef<Held | null>(null);
+  /** The piece that nobody has picked up themselves yet: the first press on it does not put it down. */
+  const offered = useRef(props.start);
   const pointer = useRef({ x: 0, y: 0 });
   const tried = useRef<{ readonly from: string; readonly to: string } | null>(null);
 
@@ -256,7 +260,8 @@ export function DeskBoard(props: DeskBoardProps) {
     pointer.current = { x, y };
     setLined(null);
     const drawing = right || props.pen === true;
-    const hand: Held = { pointer: pointerId, finger: pointerType === 'touch', square, x, y, left, top, again: inHand === square, drawing, dragging: false };
+    const hand: Held = { pointer: pointerId, finger: pointerType === 'touch', square, x, y, left, top, again: inHand === square && offered.current !== square, drawing, dragging: false };
+    offered.current = undefined;
     if (drawing) {
       if (!props.onDraw) return;
       held.current = hand;

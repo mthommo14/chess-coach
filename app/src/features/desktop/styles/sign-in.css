@@ -1,50 +1,15 @@
-/* The page before the app: signing in, and an invite. */
+/* What signing in has besides the page of the first visit (features/signin/SignIn.tsx). */
 
-.cc .sign-in {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  overflow: auto;
-  padding: 24px 16px;
+.hello > .help {
+  max-width: 640px;
+  margin-top: 20px;
+  color: var(--ink-3);
+  font: var(--t-small);
 }
-.cc .sign-in-card {
-  display: grid;
-  gap: 20px;
-  width: 100%;
-  max-width: 344px;
-  margin: auto;
-}
-.cc .sign-in > .empty {
-  margin: auto;
-}
-.cc .sign-in-card p {
-  margin-top: 6px;
-}
-.cc .sign-in-card .field-label {
-  display: block;
-  margin-bottom: 7px;
-  font-weight: 560;
-}
-.cc .sign-in-card :is(input, .btn.ink) {
-  height: 40px;
-}
-/* Smaller letters than these, and a phone zooms the page in when the field takes the focus. */
-.cc .sign-in-card input {
-  width: 100%;
-  padding: 0 13px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--ink);
-  font-size: 16px;
-}
-.cc .sign-in-card .code {
+.hello input[name='code']:not(:placeholder-shown) {
   letter-spacing: 0.24em;
 }
-.cc .sign-in-card .between {
-  display: flex;
-  flex-wrap: wrap;
+.hello > .between {
   justify-content: space-between;
-  gap: 4px 16px;
-  margin-top: -8px;
+  margin-inline: -10px;
 }
