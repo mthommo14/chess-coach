@@ -2,7 +2,7 @@
 // for somebody who is at its end, and never past the first line of what is being read.
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
-import type { LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, ChatState, TurnError, UserItem } from '@/features/chat/chatReducer';
 
 import { plural } from '../format';
@@ -47,18 +47,19 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
   const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null);
   const keys = useTalkKeys(list);
   const said = useSaid(chat, choices);
+  const now = nowOf(entries, around.onBoard);
   return (
     <>
       <div ref={scroller} className="scroll" tabIndex={-1}>
         <ol ref={list} className="talk" aria-label="The talk" {...keys}>
           {entries.map((entry, index) => {
-            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, around.onBoard)} lines={around.lines} hands={around.hands} />;
+            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} lines={around.lines} hands={around.hands} />;
             const { item } = entry;
             if (item.kind === 'notice') return <li key={item.id} className="aside" data-starts>{item.text}</li>;
             if (item.kind === 'user') return <Mine key={item.id} item={item} />;
             const before = entries[index - 1];
             const asked = before?.kind === 'item' && before.item.kind === 'user';
-            return <Said key={item.id} item={item} fen={entry.fen} starts={!asked} stopping={chat.turn.status === 'stopping' && chat.turn.assistantId === item.id} {...around} />;
+            return <Said key={item.id} item={item} fen={entry.fen} starts={!asked} stopping={chat.turn.status === 'stopping' && chat.turn.assistantId === item.id} now={now} lines={around.lines} hands={around.hands} />;
           })}
           {chat.error ? <Trouble error={chat.error} onAgain={around.hands.again} /> : null}
         </ol>
@@ -221,15 +222,29 @@ function Mine({ item }: { readonly item: UserItem }) {
   );
 }
 
-const isNow = ({ spot }: Row, onBoard: Around['onBoard']) => spot !== null && onBoard(spot);
+/** What is on the board now, as the newest thing said about it: a step of a lesson can have been said twice. */
+function nowOf(entries: readonly Entry[], onBoard: Around['onBoard']): Spot | BoardEvent | null {
+  for (const entry of entries.toReversed()) {
+    if (entry.kind === 'told') {
+      if (entry.row.spot && onBoard(entry.row.spot)) return entry.row.spot;
+    } else if (entry.item.kind === 'assistant') {
+      const part = entry.item.parts.findLast((one) => one.kind === 'board' && onBoard({ kind: 'event', event: one.event }));
+      if (part?.kind === 'board') return part.event;
+    }
+  }
+  return null;
+}
+
+const isNow = ({ spot }: Row, now: ReturnType<typeof nowOf>) => spot !== null && now !== null && (spot === now || (spot.kind === 'event' && spot.event === now));
 
 /** An answer: a row for each board in it. */
-function Said({ item, starts, stopping, fen, lines, onBoard, hands }: Around & {
+function Said({ item, starts, stopping, fen, lines, now, hands }: Omit<Around, 'onBoard'> & {
   readonly item: AssistantItem;
   readonly starts: boolean;
   readonly stopping: boolean;
   /** The board when the player asked. */
   readonly fen: string | null;
+  readonly now: ReturnType<typeof nowOf>;
 }) {
   const { rows, looked, doing } = answerOf(item, stopping);
   if (rows.length === 0 && !doing && item.status !== 'stopped') return null;
@@ -243,7 +258,7 @@ function Said({ item, starts, stopping, fen, lines, onBoard, hands }: Around & {
       writing={item.status === 'streaming'}
       over={index === 0 && row.parts.length > 0 && looked.length > 0 ? <Looked at={looked} /> : null}
       under={index === drawn.length - 1 ? end : null}
-      now={isNow(row, onBoard)}
+      now={isNow(row, now)}
       fen={fen}
       lines={lines}
       hands={hands}

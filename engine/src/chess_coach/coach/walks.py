@@ -318,7 +318,7 @@ def attempt(walk_id: str, text: str) -> dict:
     if found["win_before"] - found["win_after"] <= AS_GOOD:
         return _tried("good", _also_good(here, _san(b, move)), place, highlights=piece)
     _missed(here)
-    says = f"{_san(b, move)} is not it. {found['comment']}"
+    says = f"{_san(b, move)} is not it. {facts.sentence(found['comment'])}"
     if place["tries"] > 1:
         says += f" {_clue(here, more=True)}"
     return _tried("wrong", says, place, line=found["line"], highlights=piece)

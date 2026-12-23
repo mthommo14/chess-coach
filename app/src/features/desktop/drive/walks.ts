@@ -2,7 +2,7 @@
 // on the board and into the talk, and offers what can be pressed. It works without the coach.
 import { api, ApiError } from '@/api/client';
 import type { BoardState, Walk, WalkGo, WalkReply, WalkRequest } from '@/api/types';
-import type { AssistantItem, TranscriptItem } from '@/features/chat/chatReducer';
+import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
 import { reducedMotion } from '../motion';
@@ -10,7 +10,7 @@ import { fenAt, moveName } from '../store/line';
 import type { Board, Thread, WalkSubject } from '../store/model';
 import { homeOf, isLooking, putBoard } from '../store/threads';
 import { phaseOf, untried, walkBoard, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
-import { asChoices, say } from '../store/words';
+import { asChoices, say, sayStep, sayWords } from '../store/words';
 import { newId, workspace } from '../store/workspace';
 import { invalidate, provide } from '../resource';
 import { showToast } from '../toast';
@@ -26,20 +26,14 @@ export function plays(board: string): boolean {
   return !isLooking(space) && space.library === null && workspace.onShow().id === board && !reducedMotion();
 }
 
-const words = (id: string, text: string): AssistantItem => ({ kind: 'assistant', id, createdAt: new Date().toISOString(), status: 'done', parts: [{ kind: 'text', id: `${id}:t`, text }] });
+const words = (text: string) => sayWords(localId('s'), text, new Date().toISOString());
 
 /** What the app itself says in a thread, in the coach's words. */
 export const tell = (thread: string, items: readonly TranscriptItem[], set: Partial<Thread> = {}) =>
   workspace.changeThread((now) => ({ ...now, ...set, chat: say(now, items) }), thread);
 
 export const tellWords = (thread: string, text: string, set: Partial<Thread> = {}, about: BoardState | null = null) =>
-  tell(thread, text.trim() ? [{ ...words(localId('s'), text), board: about }] : [], set);
-
-/** A step keeps the id of its event, so one that is shown again is not said twice. */
-function stepItem({ board, says }: Walk): AssistantItem {
-  const item = words(board.id, says);
-  return { ...item, parts: [{ kind: 'board', id: `${board.id}:b`, event: board }, ...(says.trim() ? item.parts : [])] };
-}
+  tell(thread, text.trim() ? [{ ...words(text), board: about }] : [], set);
 
 const lessonOf = (board: Board | null) => (board?.subject.kind === 'walk' ? (board.subject as WalkSubject) : null);
 
@@ -50,9 +44,8 @@ export function showWalk(board: string, walk: Walk, again = false) {
   provide(`walk:${walk.id}`, walk);
   for (const kind of ['walks', 'path']) invalidate(kind);
   workspace.change((now) => walkStep(now, walk, { plays: plays(board), again }), board);
-  // The coach can have said it already, in an answer.
-  const said = home.chat.items.some((item) => item.kind === 'assistant' && item.id !== walk.board.id && item.parts.some((part) => part.kind === 'board' && part.event.id === walk.board.id));
-  tell(home.id, said ? [] : [stepItem(walk)], { choices: walk.choices && asChoices(walk.choices) });
+  const step = sayStep(home.chat.items, walk, localId('s'), new Date().toISOString());
+  tell(home.id, step ? [step] : [], { choices: walk.choices && asChoices(walk.choices) });
 }
 
 /** Starts a lesson in a thread. False when the server could not. */
@@ -108,7 +101,7 @@ export async function tryInWalk(id: string) {
     workspace.change((now) => walkTried(now, trying, reply), id);
     const now = new Date().toISOString();
     const mine: TranscriptItem = { kind: 'user', id: localId('u'), text: '', createdAt: now, answer: { move, correct: reply.result === 'right' } };
-    tell(home.id, [mine, ...(reply.says.trim() ? [words(localId('s'), reply.says)] : [])], { choices: choicesOf(reply) });
+    tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply) });
   } catch (error) {
     workspace.change(untried, id);
     showToast(messageOf(error), { tone: 'error' });

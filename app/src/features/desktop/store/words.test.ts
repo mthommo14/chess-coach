@@ -1,8 +1,8 @@
-import type { BoardEvent, ChatEvent, ChatTurn } from '@/api/types';
+import type { BoardEvent, ChatEvent, ChatTurn, Walk } from '@/api/types';
 import { INITIAL_CHAT_STATE, type ChatState, type NoticeItem, type TranscriptItem, type UserItem } from '@/features/chat/chatReducer';
 
 import { START_FEN } from './model';
-import { askedOf, choicesFrom, FROM_BEFORE, keptItems, pendingOf, say, settled, wordsFrom } from './words';
+import { askedOf, choicesFrom, FROM_BEFORE, keptItems, pendingOf, say, sayStep, sayWords, settled, wordsFrom } from './words';
 
 const AT = '2026-12-24T00:00:00Z';
 const turn = (message: string, set: Partial<ChatTurn> = {}): ChatTurn => ({
@@ -103,6 +103,28 @@ describe('what this browser says itself', () => {
   test('includes a question that never arrived, once something else is asked', () => {
     const chat = chatOf([asked('u', 'One'), asked('u2', 'Two')], { error: { kind: 'unreachable', message: '', retryOf: 'u2' } });
     expect(settled(chat)).toMatchObject({ error: null, items: [{ id: 'u' }, { id: 'u2', local: 1 }] });
+  });
+});
+
+describe('a step of a lesson', () => {
+  const step = (says: string) => ({ says, board: { id: 'w:moves:3' } }) as unknown as Walk;
+  const first = { ...sayStep([], step('Your knight comes out.'), 's1', AT)!, local: 0 };
+  const later = { ...sayWords('s2', 'And then?', AT), local: 0 };
+
+  test('keeps its place when it is shown again', () => {
+    expect(first).toMatchObject({ id: 's1', parts: [{ kind: 'board', id: 's1:b' }, { kind: 'text', text: 'Your knight comes out.' }] });
+    expect(sayStep([first, later], step('Your knight comes out again.'), 's3', AT)).toMatchObject({ id: 's1' });
+  });
+
+  test('is said anew once the player has said something since', () => {
+    expect(sayStep([first, asked('q', 'Let me play the moves.')], step('What do you play?'), 's3', AT)).toMatchObject({ id: 's3' });
+    expect(sayStep([first, asked('q', 'Again.'), { ...first, id: 's3' }], step('Once more.'), 's4', AT)).toMatchObject({ id: 's3' });
+  });
+
+  test('is not said when the coach has just said it', () => {
+    const { local: _, ...theirs } = first;
+    expect(sayStep([asked('q', 'Walk through it together.'), theirs], step('Your knight comes out.'), 's3', AT)).toBeNull();
+    expect(sayStep([theirs, asked('q', 'Why?')], step('Your knight comes out.'), 's3', AT)).toMatchObject({ id: 's3' });
   });
 });
 

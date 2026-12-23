@@ -1,8 +1,8 @@
 // The words of a conversation. The server keeps them, so they are read from there; beside them stands what only this
 // browser knows: the steps of a lesson, a move played in it, a remark of the coach that watches, and a question that has
 // not arrived. Each of those says how many of the server's questions it comes after. Pure.
-import type { ApiChoices, ChatEvent, ChatTurn } from '@/api/types';
-import { chatReducer, CLOSED_MESSAGE, INITIAL_CHAT_STATE, type ChatState, type TranscriptItem, type TurnError, type UserItem } from '@/features/chat/chatReducer';
+import type { ApiChoices, ChatEvent, ChatTurn, Walk } from '@/api/types';
+import { chatReducer, CLOSED_MESSAGE, INITIAL_CHAT_STATE, type AssistantItem, type ChatState, type TranscriptItem, type TurnError, type UserItem } from '@/features/chat/chatReducer';
 
 import { moveName } from './line';
 import type { Choices, Thread } from './model';
@@ -26,6 +26,24 @@ export function say({ chat, words }: Pick<Thread, 'chat' | 'words'>, items: read
   const local = words === 'here' || chat.sessionId === null ? askedOf(chat) : AFTER_ALL;
   const before = new Map(chat.items.map((item) => [item.id, item.local]));
   return chatReducer(chat, { type: 'said', items: items.map((item) => ({ ...item, local: before.get(item.id) ?? local })) });
+}
+
+/** What the app itself says, in the coach's words. */
+export const sayWords = (id: string, text: string, now: string): AssistantItem => ({ kind: 'assistant', id, createdAt: now, status: 'done', parts: [{ kind: 'text', id: `${id}:t`, text }] });
+
+const stepIn = (item: TranscriptItem, event: string) => item.kind === 'assistant' && item.parts.some((part) => part.kind === 'board' && part.event.id === event);
+
+/**
+ * A step of a lesson, as it is said. One that was said already keeps its place, so that Back and on again say nothing
+ * twice; once the player has said or played something since, it is said anew where the talk is. Null when the coach has
+ * just said it, in an answer.
+ */
+export function sayStep(items: readonly TranscriptItem[], { board, says }: Walk, id: string, now: string): AssistantItem | null {
+  const at = items.findLastIndex((item) => stepIn(item, board.id));
+  const before = items.slice(at + 1).some(({ kind }) => kind === 'user') ? undefined : items[at];
+  if (before && !isLocal(before)) return null;
+  const item = sayWords(before?.id ?? id, says, now);
+  return { ...item, parts: [{ kind: 'board', id: `${item.id}:b`, event: board }, ...(says.trim() ? item.parts : [])] };
 }
 
 /** The question that is being answered, or whose answer never came whole. */
