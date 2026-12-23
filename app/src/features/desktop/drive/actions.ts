@@ -8,9 +8,11 @@ import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
+import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
+import { followJob } from '../jobs';
 import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek, reload } from '../resource';
@@ -421,8 +423,25 @@ export function playAgain() {
   if (before.line.moves.length > 0 && isAgainst(before)) showToast('A new game.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
-/** The game that is over, from its first move, with Stockfish's opinion of each. */
-export const goThroughIt = toStart;
+/**
+ * The game that is over, from its first move. The browser's own Stockfish says what each move is worth, and where a whole
+ * game can be looked at, a board with the moves that turned it comes beside this one.
+ */
+export async function goThroughIt() {
+  const board = workspace.onShow();
+  const { id: thread } = workspace.active();
+  toStart();
+  if (!canLookThrough(board)) return;
+  const { opponent, outcome } = lookedAt(board);
+  try {
+    const { id, job } = await api.keepGame(keepGame(board, new Date()));
+    followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
+    const review = playedBoard(newId(), { id, time_class: 'rapid', outcome, color: board.side, opponent }, board.line.moves);
+    update((space) => threads.putBoard(space, thread, isTwo(board) ? { ...review, name: 'The game again' } : review));
+  } catch {
+    // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
+  }
+}
 
 // ---------- AI games ----------
 

@@ -49,7 +49,7 @@ const DOES: Record<Act, () => void> = {
   takeBack,
   resign,
   playAgain,
-  through: goThroughIt,
+  through: () => void goThroughIt(),
   close: endAiGame,
   white: () => void takeSide('white'),
   black: () => void takeSide('black'),
