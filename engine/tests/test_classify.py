@@ -82,6 +82,14 @@ def test_every_story(outcome, mine, theirs, wins, expected):
     assert classify.story(outcome, mine, theirs, games.curve(*wins)) == expected
 
 
+def test_a_game_that_begins_with_a_queen_more_was_won_from_the_start():
+    moves = games.curve(*[95] * 12)
+    for m in moves:
+        m["mover_win_before"] = 95 if m["mine"] else 5
+    assert classify.story("W", "win", "checkmated", moves, set_up=True) == "won_throughout"
+    assert classify.story("W", "win", "checkmated", moves) == "controlled_win"
+
+
 def test_a_spike_the_next_move_takes_back_is_not_a_winning_position():
     wins = [50] * 25 + [95, 50] + [15] * 6
     assert classify.story("L", "resigned", "win", games.curve(*wins)) != "lost_from_winning"

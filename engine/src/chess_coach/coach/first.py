@@ -351,7 +351,7 @@ def opening(message: str, parsed: practice.BoardState | None) -> str:
     if slip := practice.smallest_slip(parsed):
         return (f"You did well: none of your moves lost much. {slip['move']} gave the most away, about {slip['cost']}% "
                 "of your win chance, which is too little to matter.")  # fmt: skip
-    return "You played it as well as Stockfish would have: none of your moves gave anything away."
+    return practice.nothing_given(parsed)
 
 
 def _may_be_known(message: str, parsed: practice.BoardState | None, found: Sequence[First], told: str) -> bool:

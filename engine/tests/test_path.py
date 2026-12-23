@@ -346,6 +346,13 @@ def test_a_club_player_who_loses_pieces_to_forks_gets_forks_first(life, data_dir
     assert (chess.Board(shown["fen"]).turn == chess.WHITE) == (shown["orientation"] == "white")
 
 
+def test_one_game_is_not_called_the_last_one_game(life, data_dir):
+    of_games(data_dir, [(_days(1), [("allowed_tactic", ["fork"])])])
+    alex = life("club")
+    said = [s["why"] for s in alex.path()["steps"] if "analysed game" in s["why"]]
+    assert said and all(why.startswith("Your one analysed game so far had ") for why in said)
+
+
 def test_a_few_games_are_a_hint_and_change_no_order(life, data_dir):
     of_games(data_dir, [(_days(n), [("allowed_tactic", ["fork"])]) for n in range(1, 6)])
     found = life("club").path()

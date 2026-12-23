@@ -102,6 +102,7 @@ STORIES: dict[str, str] = {
     "lost_from_the_start": "Began in a losing position",
     "comeback": "Came back from a losing position",
     "won_on_time": "Won on time without a winning position",
+    "won_throughout": "Winning from the start to the end",
     "controlled_win": "Level or better all game",
     "hard_fought_win": "Won after a real fight",
     "drew_from_winning": "Winning, then only drew",
@@ -119,6 +120,7 @@ STORIES_OF_OTHERS: dict[str, str] = {
     "lost_from_the_start": "{side} began in a losing position",
     "comeback": "{side} came back from a losing position",
     "won_on_time": "{side} won on time without a winning position",
+    "won_throughout": "{side} was winning from the start to the end",
     "controlled_win": "{side} was level or better all game",
     "hard_fought_win": "{side} won after a real fight",
     "drew_from_winning": "{side} was winning, then only drew",
@@ -242,6 +244,8 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
             return "won_on_time"
         if was_losing:
             return "comeback"
+        if set_up and _win_at_start(moves) >= WINNING and min(body) >= WINNING:
+            return "won_throughout"
         return "controlled_win" if min(body) >= 40 else "hard_fought_win"
     if was_winning:
         return "drew_from_winning"
