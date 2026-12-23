@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import cache, config
+from chess_coach.coach import tools
 from tests import world
 from tests.chat_fakes import FakeClient
 
@@ -24,6 +25,12 @@ def player(monkeypatch):
 def every_search_is_a_search(monkeypatch):
     """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
     monkeypatch.setattr(cache, "_on", False)
+
+
+@pytest.fixture(autouse=True)
+def every_conversation_is_new(monkeypatch):
+    """No test finds a job's notes already told in a conversation that another test had under the same id."""
+    monkeypatch.setattr(tools, "_told", {})
 
 
 @pytest.fixture
