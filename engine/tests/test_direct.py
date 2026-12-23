@@ -174,6 +174,14 @@ def test_somebody_in_trouble_is_never_answered_by_a_rule(stockfish):
     assert found("Teach me how to kill myself") is None
 
 
+def test_a_button_can_be_typed_too(stockfish, chat_client):
+    events = chat(chat_client, "Teach me the Caro-Kann Test Variation")
+    session_id = events[0][1]["session_id"]
+    button = the(events, "choices")["options"][0]
+    for typed in (button["message"], button["label"], f"ok, {button['label'].lower()}"):
+        assert direct.find(typed, None, session_id) == direct.Do(button["do"]["tool"], button["do"]["args"])
+
+
 def test_clues_and_answers_in_a_puzzle(stockfish):
     solving, solved = puzzle_board(), puzzle_board("solved")
     assert found("give me a clue", solving) == ("puzzle_clue", {"more": False})

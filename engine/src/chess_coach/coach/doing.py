@@ -149,7 +149,8 @@ def opening_puzzles(args: dict, session_id: str | None) -> dict:
 
 def offer_choices(args: dict) -> dict:
     options = [{"label": o["label"], "message": o.get("message") or o["label"], "do": None} for o in args["options"]]
-    return {"app": {"choices": {"prompt": args.get("prompt"), "options": options}}, "summary": "Asked you"}
+    return {"next": "The buttons are on their screen. If you have asked the question, stop here without another word.",
+            "app": {"choices": {"prompt": args.get("prompt"), "options": options}}, "summary": "Asked you"}  # fmt: skip
 
 
 def watch_solving(args: dict) -> dict:

@@ -100,7 +100,7 @@ def _pressed(message: str, parsed: practice.BoardState | None, session_id: str) 
         with contextlib.suppress(walks.WalkError):
             offered.append(walks.now(parsed.walk).choices)
     for option in (o for one in offered for o in one["options"]):
-        if option["do"] and option["message"].strip() == message.strip():
+        if option["do"] and _plain(option["message"]) == _plain(message):
             return Do(option["do"]["tool"], option["do"]["args"])
     return None
 
