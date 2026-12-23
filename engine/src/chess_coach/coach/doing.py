@@ -9,7 +9,7 @@ them. `tools.run` keeps the one that belongs to the chat.
 
 import chess
 
-from chess_coach import knowledge, lessons, level, path, play, state, training
+from chess_coach import config, knowledge, lessons, level, path, play, queries, state, training
 from chess_coach.coach import ideas, plan, setups, walks
 from chess_coach.words import numbered
 
@@ -21,6 +21,20 @@ LEVELS = {  # what the coach says when it hears how well somebody plays
     "strong": "Good. I will give you the lines and keep the words short.",
     "master": "Good. You get the lines and the numbers, and few words.",
 }
+
+
+def _rated(rating: int, site: str | None) -> dict:
+    """A rating they say they have. The one that rests on enough games of theirs stays the better measure."""
+    counts, now = level.say_rating(rating, site), level.current()
+    if counts:
+        about = f", which is about {now.rating} on Chess.com" if level.scale_of(site) == config.LICHESS else ""
+        says = f"Noted: {rating}{about}. I choose your puzzles and how strong Stockfish plays by that."
+    else:
+        known = queries.rating() or {}
+        games = queries.rated_games(known["time_class"])
+        says = (f"Noted. Your {games} rated games here say {known['value']}, though, and I go by them. "
+                "Tell me if you want it harder all the same.")  # fmt: skip
+    return {"now": now.name, "says": says, "app": {"level": now.as_dict()}, "summary": "Noted how you play"}
 
 
 # ---------- lessons on the board ----------
@@ -171,6 +185,8 @@ def watch_solving(args: dict) -> dict:
 
 
 def set_level(args: dict) -> dict:
+    if "rating" in args:
+        return _rated(args["rating"], args.get("site"))
     said = args["level"]
     level.say(None if said == "by_rating" else said)
     now = level.current()

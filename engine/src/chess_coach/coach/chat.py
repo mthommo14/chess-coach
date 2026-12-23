@@ -20,7 +20,7 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from chess_coach import state, turns
+from chess_coach import level, state, turns
 from chess_coach.coach import board, direct, first, lines, messages, offers, openrouter, recap, tools, typed
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
@@ -97,6 +97,8 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
         parts.append(typed.describe(message, session_id, check=not first.is_live(message)))
     except Exception as err:
         log.warning("could not describe what was pasted: %s", err)
+    if (rated := level.named(message)) and not level.is_kept(*rated):
+        parts.append(f"[They say their own rating is {rated[0]}: `set_level` with `rating` keeps it.]")
     short = "" if openrouter.enabled() or first.in_trouble(message) else SHORT
     return "\n\n".join(p for p in (*parts, message, short) if p)
 

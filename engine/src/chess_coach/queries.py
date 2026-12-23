@@ -158,6 +158,13 @@ def rating() -> dict | None:
     return None
 
 
+def rated_games(kind: str) -> int:
+    """How many rated games of one kind are here, which is what the rating at it rests on."""
+    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
+        return con.execute("SELECT count(*) FROM games WHERE time_class = ? AND rated", [kind]).fetchone()[0]
+    return 0
+
+
 def player() -> dict:
     with db.connect() as con:
         n, first, last = con.execute(

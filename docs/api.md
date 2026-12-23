@@ -144,10 +144,13 @@ How well a player plays, for everything that has to suit them: how the coach exp
 | `strong` | A strong club or tournament player | 1600 to 2199 |
 | `master` | A titled player or as good as one | 2200 and over |
 
-- `source` is `said` (the player chose it, which always wins), `rating` (from their account) or `unknown` (neither, and then the level is `beginner`).
+- `source` is `said` (the player chose it or said a rating), `rating` (from their account) or `unknown` (neither, and then the level is `beginner`).
 - `rating` is a whole number to work with, on Chess.com's rapid scale, and always there.
   It is their own rating when that is inside the level, the nearest end of the level when they said a level their rating is outside of, and otherwise 400, 800, 1300, 1850 or 2350.
   Show it only when `source` is `rating`.
+- A level the player chose always wins.
+  A rating they told the coach ("I'm 2100") is used for all of this until 20 rated games of theirs are here, and then the account's own rating is the better measure.
+  Choosing a level in the app takes back a rating that does not fit it.
 - `by_rating` is the level their account's rating would give, or `null`.
 - A rating from Lichess counts as 250 points less, because ratings there run higher.
   That is a rough figure from what players of both report, so it can be a level out near an edge.

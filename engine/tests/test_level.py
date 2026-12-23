@@ -2,9 +2,12 @@
 
 import json
 
+import polars as pl
 import pytest
 
-from chess_coach import config, level, state
+from chess_coach import config, db, level, schemas, state, strength
+from chess_coach.coach import chat, direct, doing
+from tests import world
 
 
 def rated(**kinds: int) -> None:
@@ -56,6 +59,74 @@ def test_a_lichess_rating_counts_for_less(data_dir):
     with config.playing_as(who):
         rated(rapid=1200)
         assert config.level() == level.Level("beginner", "rating", 950, "beginner")
+
+
+def with_games(count: int) -> None:
+    config.parquet_dir().mkdir(parents=True, exist_ok=True)
+    row = {c: None for c in schemas.GAMES} | {"time_class": "rapid", "rated": True, "end_time": world.END}
+    pl.DataFrame([row | {"game_id": str(n)} for n in range(count)], schema=schemas.GAMES).write_parquet(
+        config.games_parquet()
+    )
+    db.build()
+
+
+def test_a_rating_they_say_counts_until_their_own_games_are_enough(data_dir):
+    """A strong player said "I'm 2100", and was given an opponent for 1850."""
+    level.say("strong")
+    assert level.say_rating(2100, None) and config.level() == level.Level("strong", "said", 2100, None)
+    assert strength.player()["level"] == strength.nearest(strength.of_people(2100), strength.given_away())
+    assert level.say_rating(1950, config.LICHESS) and config.level().rating == 1700
+    rated(rapid=1134)
+    assert config.level() == level.Level("strong", "said", 1700, "club")  # nobody knows yet what the 1134 rests on
+    with_games(level.ENOUGH_GAMES - 1)
+    assert config.level().rating == 1700
+    with_games(level.ENOUGH_GAMES)
+    assert config.level() == level.Level("club", "rating", 1134, "club")
+    assert not level.say_rating(2100, None) and config.level().name == "club"
+    said = doing.set_level({"rating": 2100})
+    assert said["says"].startswith("Noted. Your 20 rated games here say 1134, though, and I go by them.")
+    level.say("strong")  # what they choose for how they are spoken to still wins
+    assert config.level() == level.Level("strong", "said", 1600, "club")
+
+
+def test_a_level_that_is_chosen_takes_a_rating_back_that_does_not_fit(data_dir):
+    level.say_rating(2100, None)
+    level.say("strong")
+    assert config.level().rating == 2100
+    level.say("club")
+    assert config.level() == level.Level("club", "said", 1300, None)
+    level.say_rating(2100, None)
+    level.say(None)
+    assert config.level().source == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("message", "alone", "rating"),
+    [
+        ("I'm 2100", True, (2100, None)),
+        ("I\u2019m about 1500 on Lichess.", True, (1500, "lichess")),
+        ("My rapid rating is 1850", True, (1850, None)),
+        ("I am rated 1620 on chess.com!", True, (1620, "chess.com")),
+        ("I'm 2100 and I want to learn the Catalan", False, (2100, None)),
+        ("Hi, I'm a 1400 player. What now?", False, (1400, None)),
+        ("I'm 2100 and I want to learn the Catalan", True, None),
+        ("I'm 1200 games in", False, None),
+        ("My opponent is 2100", False, None),
+        ("I'm 35", False, None),
+        ("What is a good rating? 1500?", False, None),
+    ],
+)
+def test_a_rating_is_heard_in_what_they_write(message, alone, rating):
+    assert level.named(message, alone=alone) == rating
+
+
+def test_the_rating_alone_needs_no_coach(data_dir):
+    do = direct.find("I'm 2100", None, "s1")
+    assert do == direct.Do("set_level", {"rating": 2100})
+    said, ok = direct.run(do, None, "s1")
+    assert ok and said["says"] == "Noted: 2100. I choose your puzzles and how strong Stockfish plays by that."
+    assert "`set_level` with `rating`" not in chat._prompt("I'm 2100 and I like the Catalan", None, "s1")
+    assert "[They say their own rating is 1900:" in chat._prompt("I'm 1900 and I like the Catalan", None, "s1")
 
 
 def test_a_word_that_is_no_level_is_refused(data_dir):

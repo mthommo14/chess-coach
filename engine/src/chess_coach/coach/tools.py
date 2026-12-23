@@ -970,6 +970,12 @@ def remember(args: dict) -> dict:
     return {"memory": _memory_text(made), "summary": "Noted"}
 
 
+def set_level(args: dict) -> dict:
+    if not {"level", "rating"} & set(args):
+        raise ToolError("Give a rating or a level.")
+    return doing.set_level(args)
+
+
 def update_memory(args: dict) -> dict:
     _to_the_player(args.get("text"))
     changed = state.update_memory(args["id"], args.get("text"), args.get("status"), args.get("outcome"))
@@ -1969,7 +1975,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "set_level",
-        "Keep how well the player says they play, which everything here goes by. Only when they say so themselves.",
+        "Keep how well the player says they play, which everything here goes by. Only when they say so themselves: "
+        "a rating they name as `rating`, else a level.",
         {
             "type": "object",
             "properties": {
@@ -1978,12 +1985,18 @@ SPECS: list[Spec] = [
                     "enum": [*level.STEPS, "by_rating"],
                     "description": "new: never played or learning the moves; beginner: under 1000; club: to 1600; "
                     "strong: to 2200; master: above; by_rating: what their games say",
-                }
+                },
+                "rating": {"type": "integer", "minimum": 100, "maximum": 3000},
+                "site": {
+                    "type": "string",
+                    "enum": [config.CHESS_COM, config.LICHESS],
+                    "description": "where the rating is from, when they say it",
+                },
             },
-            "required": ["level"],
+            "minProperties": 1,
         },
         annotations=WRITES,
-        run=lambda args, _: doing.set_level(args),
+        run=lambda args, _: set_level(args),
     ),
     Spec(
         "play_practice_move",

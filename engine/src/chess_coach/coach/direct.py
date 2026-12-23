@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import openings, state
+from chess_coach import level, openings, state
 from chess_coach.coach import board as practice
 from chess_coach.coach import doing, first, plan, tools, walks, watch
 
@@ -94,6 +94,8 @@ def find(message: str, parsed: practice.BoardState | None, session_id: str) -> D
         return do
     if _WHATS_NEXT.fullmatch(text) and (parsed is None or not parsed.moves):  # over a game it asks for a move
         return Do("whats_next", {})
+    if rated := level.named(message, alone=True):
+        return Do("set_level", {"rating": rated[0]} | ({"site": rated[1]} if rated[1] else {}))
     return _to_teach(text)
 
 
