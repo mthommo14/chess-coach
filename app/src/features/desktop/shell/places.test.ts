@@ -2,6 +2,10 @@ import { sidePlaces } from './places';
 
 const facts = (given: Partial<Parameters<typeof sidePlaces>[0]>) => sidePlaces({ name: null, games: null, due: null, live: false, ...given }).map((one) => [one.label, one.fact]);
 
+test('somebody without a name yet is called You', () => {
+  expect(facts({ name: '' }).at(-1)).toEqual(['You', null]);
+});
+
 test('a place has a fact only when there is one', () => {
   expect(facts({})).toEqual([['Games', null], ['Puzzles', null], ['Lessons', null], ['AI games', null], ['Encyclopedia', null], ['Progress', null], ['You', null]]);
   expect(facts({ games: 0, due: 0 }).every(([, fact]) => fact === null)).toBe(true);

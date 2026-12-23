@@ -165,7 +165,8 @@ export function toldOf(board: Board, known: Known, items: readonly TranscriptIte
     case 'lesson': return aboutLesson(lesson, subject);
     case 'ai': return aboutAiGame(board, ai);
     case 'note': return row(note && note.about);
-    case 'play': return wasSetUp(items) ? [] : row(aboutPlay(board, subject, strength));
+    // Nobody is asked where to start once something has been said.
+    case 'play': return wasSetUp(items) || (items.length > 0 && !hasBegun(board) && subject.label === null) ? [] : row(aboutPlay(board, subject, strength));
     // A lesson on the board speaks in the conversation itself, step by step.
     case 'walk': return [];
   }

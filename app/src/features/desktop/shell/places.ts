@@ -3,7 +3,7 @@ import type { LibraryView } from '../store/model';
 
 /** What the sidebar says at the right of a place, when it is known and there is something to say. */
 export interface PlaceFacts {
-  /** The player's first name or username. */
+  /** The player's first name or username. Somebody who began by playing has neither yet. */
   readonly name: string | null;
   readonly games: number | null;
   /** Puzzles that went wrong and are due to come back. */
@@ -19,5 +19,5 @@ export const sidePlaces = ({ name, games, due, live }: PlaceFacts): readonly { r
   { view: 'ai', label: 'AI games', icon: 'bot', fact: live ? '1 live' : null },
   { view: 'encyclopedia', label: 'Encyclopedia', icon: 'book-open', fact: null },
   { view: 'progress', label: 'Progress', icon: 'trending-up', fact: null },
-  { view: 'you', label: name ?? 'You', icon: 'user', fact: null },
+  { view: 'you', label: name || 'You', icon: 'user', fact: null },
 ];

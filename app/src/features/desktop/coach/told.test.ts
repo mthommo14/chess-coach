@@ -147,6 +147,13 @@ describe('a board of the player\'s own', () => {
     expect(said(gameFrom('b', { level: 3 }), NOTHING, [setUp])).toEqual([]);
   });
 
+  test('asks where to start only while nothing has been said', () => {
+    expect(said(freeBoard('b'))[0]).toMatch(/^Where shall we start\?/);
+    const asked = { kind: 'assistant', id: 'a', createdAt: '', status: 'done', parts: [{ kind: 'text', id: 't', text: 'Shall we find out what suits you?' }] } as const;
+    expect(said(freeBoard('b'), NOTHING, [asked])).toEqual([]);
+    expect(said({ ...freeBoard('b'), line: LINE }, { ...NOTHING, strength }, [asked])).toHaveLength(1);
+  });
+
   test('says how it came out', () => {
     expect(standsOf(gameFrom('b', {}), NOTHING)).toBeNull();
     const played = { ...gameFrom('b', {}), line: LINE };
