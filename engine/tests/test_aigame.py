@@ -109,6 +109,15 @@ def test_the_limits_end_a_game_and_count_only_its_own_moves():
     assert aigame.ending(slow, aigame.board_of(slow)) == ("*", "stopped at the time limit")
 
 
+def test_a_repetition_ends_a_game_when_it_has_happened_and_not_before():
+    start = chess.Board("6k1/8/6K1/8/8/8/8/2Q5 b - - 0 1")
+    shuffle = {"White": ["Qb1", "Qc1", "Qb1"], "Black": ["Kh8", "Kg8", "Kh8", "Kg8"]}
+    for last, end in (("Qb8#", ("1-0", "checkmate")), ("Qc1", ("1/2-1/2", "threefold repetition"))):
+        game = aigame.new("g", "claude-a", "claude-b", start=start)
+        play_on(game, shuffle | {"White": [*shuffle["White"], last]})
+        assert (game["result"], game["ended_by"]) == end and len(game["moves"]) == 8
+
+
 def test_a_side_that_thinks_past_the_games_time_is_stopped(monkeypatch):
     class Slow(Scripted):
         async def choose(self, board):

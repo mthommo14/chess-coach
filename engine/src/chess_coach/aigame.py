@@ -22,7 +22,7 @@ from pathlib import Path
 import chess
 import chess.pgn
 
-from chess_coach import analyse, commentary, steps, stockfish
+from chess_coach import analyse, commentary, rules, steps, stockfish
 from chess_coach.config import ENGINE_ROOT, shared_dir
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
@@ -232,8 +232,8 @@ def seconds_left(game: dict) -> float:
 
 
 def ending(game: dict, board: chess.Board) -> tuple[str, str] | None:
-    """The result and how it came about, or None while the game goes on. Draws by rule are claimed at once."""
-    over = board.outcome(claim_draw=True)
+    """The result and how it came about, or None while the game goes on."""
+    over = rules.over(board)
     if over is not None:
         return over.result(), over.termination.name.lower().replace("_", " ")
     if len(_own(game)) >= 2 * game["max_moves"]:

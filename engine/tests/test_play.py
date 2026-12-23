@@ -44,6 +44,24 @@ def test_mate_ends_the_game_and_can_be_taken_back():
     assert back["result"] is None and back["your_turn"] and back["fen"] == sim["fen"]
 
 
+def test_a_game_goes_on_while_a_draw_could_only_be_reached():
+    """White to move could repeat the position a third time, or mate."""
+    moves = ["g8h8", "c1b1", "h8g8", "b1c1", "g8h8"]
+    sim = state.add_simulation("6k1/8/6K1/8/8/8/8/2Q5 b - - 0 1", "white", 3, None, None)
+    state.save_simulation(sim["id"], moves, None, [])
+    now = play.move(sim["id"], "Qb1")
+    assert now["stockfish_played"] == "Kg8" and now["result"] is None and now["your_turn"]
+    assert play.move(sim["id"], "Qb8")["result"] == "1-0"
+    play.take_back(sim["id"])
+    assert play.move(sim["id"], "Qc1")["result"] == "1/2-1/2", "this is the third time"
+
+
+def test_fifty_moves_without_a_capture_or_a_pawn_move_are_a_draw():
+    sim = play.start(fen="7k/8/8/8/8/8/8/KR6 w - - 98 90")
+    over = play.move(sim["id"], "Rb2")
+    assert over["result"] == "1/2-1/2" and len(over["moves"]) == 2
+
+
 def test_what_cannot_be_played_is_explained():
     sim = play.start(fen=chess.STARTING_FEN)
     with pytest.raises(play.PlayError, match="not a legal move"):

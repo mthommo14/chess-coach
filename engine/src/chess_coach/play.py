@@ -7,7 +7,7 @@ Elo is claimed for them.
 
 import chess
 
-from chess_coach import db, state, steps, strength, verdict
+from chess_coach import db, rules, state, steps, strength, verdict
 from chess_coach.coach import board
 from chess_coach.steps import LEVELS
 from chess_coach.stockfish import win_pct
@@ -41,8 +41,8 @@ def _load(sim_id: str) -> tuple[dict, chess.Board]:
 
 
 def _result(b: chess.Board) -> str | None:
-    outcome = b.outcome(claim_draw=True)
-    return outcome.result() if outcome else None
+    over = rules.over(b)
+    return over.result() if over else None
 
 
 def _view(sim: dict, b: chess.Board, reply: str | None = None) -> dict:
