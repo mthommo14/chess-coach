@@ -132,6 +132,7 @@ export function DeskBoard(props: DeskBoardProps) {
       // What was in the hand is not in it again when the same position comes back.
       if (picked && !(picked.ahead && fen && isNext(picked.fen, fen))) setPicked(null);
       if (promotion) setPromotion(null);
+      if (status) setStatus('');
       if (dropped && dropped.fen !== track.fen) setDropped(null);
     }
   }
@@ -274,6 +275,7 @@ export function DeskBoard(props: DeskBoardProps) {
     }
     if (!own.has(square)) {
       setPicked(null);
+      if (inHand) refuse(inHand, square);
       return;
     }
     held.current = hand;

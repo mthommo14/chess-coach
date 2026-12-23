@@ -19,7 +19,7 @@ import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { gameFrom, isAgainst, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
@@ -325,7 +325,7 @@ function wanted(board: Board): string | null {
 const mark = (id: string, fen: string, uci: string) =>
   change((board) => (shownFen(board) === fen ? { ...board, clue: { fen, arrows: [], squares: [uci.slice(0, 2)] } } : board), id);
 
-/** The piece to move, or the server's clue in a lesson. Against Stockfish it is the piece that Stockfish would move. */
+/** The piece to move, or the server's clue in a lesson. Against Stockfish it is what Stockfish would play, the piece first. */
 export function hint() {
   const board = workspace.onShow();
   const { subject, id } = board;
@@ -334,7 +334,7 @@ export function hint() {
   const fen = shownFen(board);
   const move = wanted(board);
   if (move) mark(id, fen, move);
-  else if (isPlaying(board) && fen === playFen(board)) engine.play({ fen, last: null, step: null }, (uci) => mark(id, fen, uci));
+  else if (isPlaying(board) && fen === playFen(board)) engine.play({ fen, last: null, step: null }, (uci) => change((now_) => hinted(now_, fen, uci), id));
 }
 
 /** The answer itself. */

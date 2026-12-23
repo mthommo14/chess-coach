@@ -6,7 +6,7 @@ import { samePlace } from '@/features/puzzle/session';
 
 import { freshClock, outOfTime, pressClock, startClock, stopClock } from '../board/play/clock';
 import type { Risk } from '../board/play/risk';
-import { endingOf, extend, fenAt, type Ending } from './line';
+import { endingOf, extend, fenAt, shownFen, type Ending } from './line';
 import { freeBoard, other, PLAY, START_FEN, turnOf, type Board, type Clock, type PlaySubject } from './model';
 
 const playOf = (board: Board): PlaySubject | null => (board.subject.kind === 'play' ? board.subject : null);
@@ -160,6 +160,14 @@ export function warn(board: Board, fen: string, risk: Risk): Board {
 }
 
 /** The player leaves the move as it is, and Stockfish answers. */
+/** The piece that Stockfish would move, and once that is there, where it goes. */
+export function hinted(board: Board, fen: string, uci: string): Board {
+  if (shownFen(board) !== fen) return board;
+  const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
+  const again = board.clue?.fen === fen && board.clue.squares.includes(from);
+  return { ...board, clue: { fen, arrows: again ? [{ from, to, tone: 'neutral' }] : [], squares: [from] } };
+}
+
 export const letStand = (board: Board): Board => (warningOf(board) ? change(board, { warning: null }, { clue: null }) : board);
 
 export const warningOf = (board: Board): Risk | null => playOf(board)?.warning ?? null;

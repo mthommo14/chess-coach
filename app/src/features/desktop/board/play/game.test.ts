@@ -10,6 +10,7 @@ import {
   gameForTwo,
   gameFrom,
   gameId,
+  hinted,
   isGame,
   isTimed,
   isToTurn,
@@ -89,6 +90,26 @@ describe('a word before a piece is lost', () => {
     expect([warns(DEFAULT_APPEARANCE, 'new', quiet), warns(DEFAULT_APPEARANCE, 'beginner', quiet), warns(DEFAULT_APPEARANCE, 'club', quiet), warns(DEFAULT_APPEARANCE, null, quiet)]).toEqual([true, true, false, false]);
     expect(warns(DEFAULT_APPEARANCE, 'club', asked)).toBe(true);
     expect(warns({ speaksUp: false }, 'new', asked)).toBe(false);
+  });
+});
+
+describe('a hint', () => {
+  test('is the piece first, and where it goes when it is asked for again', () => {
+    const board = plays(against(), 'a2a4 h7h6');
+    const once = hinted(board, playFen(board), 'e2e4');
+    expect(once.clue).toMatchObject({ squares: ['e2'], arrows: [] });
+    expect(saidInGame(once)).toBe('Hint: the pawn on e2.');
+    const twice = hinted(once, playFen(board), 'e2e4');
+    expect(twice.clue).toMatchObject({ squares: ['e2'], arrows: [{ from: 'e2', to: 'e4' }] });
+    expect(saidInGame(twice)).toBe('Hint: the pawn on e2 to e4.');
+    expect(beginningOf(hinted(against(), START_FEN, 'g1f3'))).toBe('Hint: the knight on g1.');
+  });
+
+  test('one that comes after the next move is dropped, and none stays with a new position', () => {
+    const board = plays(against(), 'a2a4 h7h6');
+    const later = plays(board, 'e2e4');
+    expect(hinted(later, playFen(board), 'e2e4')).toBe(later);
+    expect(saidInGame(plays(hinted(board, playFen(board), 'e2e4'), 'd2d4 e7e5'))).toBe('Stockfish: pawn e5. Your move.');
   });
 });
 
