@@ -18,9 +18,9 @@ from pathlib import Path
 
 import chess
 import chess.pgn
-from claude_agent_sdk import AssistantMessage, ClaudeSDKClient, ResultMessage, SystemMessage
 
 from chess_coach import analyse, commentary, stockfish
+from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
 
 FOLDER = Path(__file__).resolve().parents[3] / "ai-games"
@@ -81,17 +81,17 @@ class Player:
             model=model, effort=effort, system_prompt=SYSTEM.format(side=side), include_partial_messages=False,
             output_format={"type": "json_schema", "schema": SCHEMA}, max_turns=6,
         )  # fmt: skip
-        self.client = ClaudeSDKClient(options=options)
+        self.client = sdk.ClaudeSDKClient(options=options)
 
     async def ask(self, prompt: str) -> dict | None:
         await self.client.query(prompt)
         found = None
         async for message in self.client.receive_response():
-            if isinstance(message, SystemMessage) and message.data.get("apiKeySource") not in (None, "none"):
+            if isinstance(message, sdk.SystemMessage) and message.data.get("apiKeySource") not in (None, "none"):
                 raise Billed(f"This would be billed to an API key ({message.data['apiKeySource']}).")
-            if isinstance(message, AssistantMessage) and not message.model.startswith(self.model):
+            if isinstance(message, sdk.AssistantMessage) and not message.model.startswith(self.model):
                 raise RuntimeError(f"Asked for {self.model} and {message.model} answered.")
-            if isinstance(message, ResultMessage):
+            if isinstance(message, sdk.ResultMessage):
                 if message.is_error:
                     raise RuntimeError(f"{self.model} did not answer: {message.result or message.subtype}")
                 found = message.structured_output

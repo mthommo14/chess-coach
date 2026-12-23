@@ -1,11 +1,11 @@
-"""Translation from Claude Agent SDK messages to the chat stream's server-sent events (docs/api.md)."""
+"""Translation from the coach's messages (`messages.py`, or the Claude Agent SDK's) to the chat stream's
+server-sent events (docs/api.md)."""
 
 import json
 from typing import Any
 
-from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
-from claude_agent_sdk.types import StreamEvent
-
+from chess_coach.coach import messages
+from chess_coach.coach.messages import ResultMessage, kind
 from chess_coach.coach.tools import BOARD_TOOLS, LABELS, SERVER
 
 PING = ": ping\n\n"
@@ -37,7 +37,7 @@ SET_TOOLS = ("create_puzzle_set", "build_training_set", "open_puzzle_set")  # th
 
 
 class Translator:
-    """Feed SDK messages in order; get (event, data) pairs out. One instance per turn."""
+    """Feed messages in order; get (event, data) pairs out. One instance per turn."""
 
     def __init__(self) -> None:
         self.open_tools: dict[str, str] = {}
@@ -58,32 +58,33 @@ class Translator:
 
     def feed(self, msg: Any) -> list[tuple[str, dict]]:
         out: list[tuple[str, dict]] = []
-        if isinstance(msg, StreamEvent):
+        what = kind(msg)
+        if what == "StreamEvent":
             ev = msg.event
-            kind = ev.get("type")
-            if kind == "content_block_start" and ev.get("content_block", {}).get("type") == "text":
+            step = ev.get("type")
+            if step == "content_block_start" and ev.get("content_block", {}).get("type") == "text":
                 self.block_streamed = False
-            elif kind == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
+            elif step == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
                 text = ev["delta"].get("text", "")
                 if text:
                     out += self._text(text)
                     self.block_streamed = True
-        elif isinstance(msg, AssistantMessage) and msg.error:
+        elif what == "AssistantMessage" and msg.error:
             self.problem = msg.error  # its text is Claude Code's own ("Please run /login"), not the coach's
-        elif isinstance(msg, AssistantMessage):
+        elif what == "AssistantMessage":
             for block in msg.content:
-                if isinstance(block, TextBlock):
+                if kind(block) == "TextBlock":
                     if not self.block_streamed:  # no partial events for this block: send it whole
                         out += self._text(block.text)
                     self.block_streamed = False
-                elif isinstance(block, ToolUseBlock):
+                elif kind(block) == "ToolUseBlock":
                     name = short_name(block.name)
                     self.open_tools[block.id] = name
                     self.tool_since_text = True
                     out.append(("tool_start", {"id": block.id, "name": name, "label": LABELS.get(name, "Working")}))
-        elif isinstance(msg, UserMessage) and isinstance(msg.content, list):
+        elif what == "UserMessage" and isinstance(msg.content, list):
             for block in msg.content:
-                if not isinstance(block, ToolResultBlock):
+                if kind(block) != "ToolResultBlock":
                     continue
                 name = self.open_tools.pop(block.tool_use_id, None)
                 if self.interrupted and block.is_error:
@@ -102,7 +103,7 @@ class Translator:
                     out.append(("lesson", {"lesson": payload["lesson"]}))
                 if ok and name in BOARD_TOOLS and isinstance(payload.get("board"), dict):
                     out.append(("board", payload["board"]))
-        elif isinstance(msg, ResultMessage):
+        elif what == "ResultMessage":
             self.result = msg
             if msg.is_error and not self.interrupted:
                 out.append(("error", error_for_result(msg, self.problem)))
@@ -117,10 +118,14 @@ class Translator:
 
 def error_for_result(msg: ResultMessage, problem: str | None = None) -> dict:
     status = msg.api_error_status
+    if isinstance(msg, messages.ResultMessage) and status in (401, 402, 403):  # not Claude, so no login to renew
+        return {"code": "unavailable", "message": "The coach's model did not accept the request: its key was refused "
+                "or its credit is used up."}  # fmt: skip
     if status in (401, 403) or problem == "authentication_failed":
         return {"code": "signed_out", "message": "The coach is not signed in to Claude."}
+    who = "The coach" if isinstance(msg, messages.ResultMessage) else "Claude"
     if problem == "rate_limit" or status == 429 or status in (500, 502, 503, 529):
-        return {"code": "unavailable", "message": "Claude is busy right now. Please try again in a minute."}
+        return {"code": "unavailable", "message": f"{who} is busy right now. Please try again in a minute."}
     if msg.subtype == "error_max_turns":
         return {"code": "internal", "message": "The coach took too many steps and stopped. Please ask again."}
     return {"code": "unavailable", "message": "The coach could not finish this reply. Please try again."}

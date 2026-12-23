@@ -3,10 +3,9 @@
 import re
 from functools import lru_cache
 
-import polars as pl
-
 from chess_coach import classify, commentary, db, jobs, queries
 from chess_coach.config import coach_db, raw_dir
+from chess_coach.lazy import pl
 
 GAME_URL = re.compile(r"chess\.com/(?:[a-z]{2}/)?(?:game/|analysis/game/)?(?:live|daily)?/?(?:game/)?(\d{6,})", re.I)
 OUTCOMES = {"W": "won", "L": "lost", "D": "drew"}

@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from chess_coach import classify, review
+from chess_coach import classify, review, schemas
 from chess_coach.coach import tools
 from tests import games
 
@@ -135,9 +135,9 @@ def test_game_addresses():
 def test_the_tables_hold_one_label_per_event():
     g = games.game()
     moves = pl.DataFrame(games.rows(g), infer_schema_length=None)
-    from chess_coach import analyse, events
+    from chess_coach import events
 
-    frame = pl.DataFrame([g], schema=analyse.GAMES_SCHEMA)
+    frame = pl.DataFrame([g], schema=schemas.GAMES)
     found = events.compute(moves, frame)
     mistakes, reports = classify.compute(frame, moves, found)
     assert mistakes.height == found.height > 0

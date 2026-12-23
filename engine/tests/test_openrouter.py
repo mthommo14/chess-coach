@@ -104,6 +104,13 @@ def test_a_failed_turn_is_not_kept(server):
     assert state.chat_messages(events[0][1]["session_id"]) == []
 
 
+def test_a_refused_key_is_not_called_a_claude_login(server):
+    client, replies, _ = server
+    replies.append(401)
+    error = dict(ask(client, "Hi"))["error"]
+    assert error["code"] == "unavailable" and "Claude" not in error["message"]
+
+
 def test_the_key_alone_does_not_turn_it_on(monkeypatch):
     monkeypatch.delenv("CHESS_COACH_PROVIDER", raising=False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "test")

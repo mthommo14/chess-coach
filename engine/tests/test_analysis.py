@@ -1,4 +1,5 @@
-import polars as pl
+from datetime import UTC, datetime
+
 import pytest
 
 from chess_coach import analyse, config, kpis
@@ -83,19 +84,27 @@ def _move(ply, mine, loss, cls, san="e4", uci="e2e4", best_san="e4", best_uci="e
 
 
 def test_kpis_per_game():
-    moves = pl.DataFrame(
-        [
-            _move(1, True, 0.0, "Best"),
-            _move(2, False, 0.15, "Mistake"),  # opponent error...
-            _move(3, True, 0.01, "Excellent"),  # ...punished
-            _move(4, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
-            _move(5, True, 0.25, "Blunder", uci="d4e5", best_uci="d4d5"),  # hung: their best reply takes on e5
-            _move(6, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
-        ]
-    )
-    row = kpis.per_game(moves).row(0, named=True)
+    moves = [
+        _move(1, True, 0.0, "Best"),
+        _move(2, False, 0.15, "Mistake"),  # opponent error...
+        _move(3, True, 0.01, "Excellent"),  # ...punished
+        _move(4, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
+        _move(5, True, 0.25, "Blunder", uci="d4e5", best_uci="d4d5"),  # hung: their best reply takes on e5
+        _move(6, False, 0.0, "Best", best_san="Nxe5", best_uci="f6e5"),
+    ]
+    row = kpis.per_game(moves)["g1"]
     assert row["moves"] == 3
     assert row["errors"] == 1 and row["blunders"] == 1
     assert row["chances"] == 1 and row["punished"] == 1
     assert row["hung"] == 1
     assert row["err_rate"] == pytest.approx(1 / 3)
+
+
+def test_kpis_without_a_benchmark_still_prints(built, monkeypatch, capsys):
+    """Someone who began playing after the benchmark ended has no games in it."""
+    past = datetime(2001, 1, 1, tzinfo=UTC)
+    monkeypatch.setattr(kpis, "BENCH_START", past)
+    monkeypatch.setattr(kpis, "BENCH_END", past)
+    kpis.run()
+    out = capsys.readouterr().out
+    assert "Benchmark (0" in out and "Accuracy" in out

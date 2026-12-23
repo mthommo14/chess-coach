@@ -27,6 +27,8 @@ parquet/puzzle_refine.parquet, so re-runs only verify new candidates. Puzzle ids
 `mine:<game_id>:<ply>:<flavour>`, stable across re-runs.
 """
 
+from __future__ import annotations
+
 import contextlib
 import json
 import os
@@ -39,13 +41,12 @@ from dataclasses import dataclass
 
 import chess
 import chess.engine
-import polars as pl
 
 from chess_coach import commentary, db, exchange, stockfish, tagger
 from chess_coach.analyse import Progress, write_parquet
 from chess_coach.config import games_parquet, parquet_dir
 from chess_coach.events import EVAL_TAGS, line_ucis
-from chess_coach.schemas import PUZZLES
+from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import MOTIFS, ideas, numbered, severity, standing
 
@@ -671,7 +672,7 @@ def compute(workers: int, on_progress: Progress | None = None) -> tuple[pl.DataF
         cluster_id = c.event["cluster_id"] if c.event["cluster_id"] else None
         rows.append(build(c, res, games[c.event["game_id"]], cluster_id))
         kept[c.flavour] += 1
-    df = pl.DataFrame(rows, schema=PUZZLES).sort("id")
+    df = pl.DataFrame(rows, schema=schemas.PUZZLES).sort("id")
     return df, kept, rejected
 
 

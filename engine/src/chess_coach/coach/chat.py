@@ -9,6 +9,8 @@
   sessions are files under ~/.claude/projects/, so conversations survive an API restart.
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import logging
@@ -17,13 +19,17 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, ResultMessage
-
 from chess_coach import state
 from chess_coach.coach import board, openrouter, tools
+from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
 from chess_coach.config import data_dir
+
+try:
+    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+except ImportError:  # the hosted copy leaves the SDK out: its coach is an OpenRouter model
+    ClaudeAgentOptions = ClaudeSDKClient = None
 
 log = logging.getLogger("chess_coach.chat")
 
@@ -217,7 +223,7 @@ class ChatManager:
                 await client.query(prompt)
                 async for msg in client.receive_response():
                     await emit(tr.feed(msg))
-                    if isinstance(msg, ResultMessage):
+                    if kind(msg) == "ResultMessage":
                         state.save_chat_session(turn.session_id, msg.session_id or turn.session_id)
                         if not msg.is_error:
                             self.status = "ready"
@@ -251,7 +257,7 @@ class ChatManager:
                 await client.query("Reply with the single word: ready")
                 ok = False
                 async for msg in client.receive_response():
-                    if isinstance(msg, ResultMessage):
+                    if kind(msg) == "ResultMessage":
                         ok = not msg.is_error
             finally:
                 with contextlib.suppress(Exception):

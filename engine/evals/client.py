@@ -12,19 +12,10 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from claude_agent_sdk import (
-    AssistantMessage,
-    ClaudeAgentOptions,
-    ClaudeSDKClient,
-    ResultMessage,
-    SystemMessage,
-    TextBlock,
-    ToolResultBlock,
-    ToolUseBlock,
-    UserMessage,
-)
+from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
 from chess_coach import db
+from chess_coach.coach.messages import kind
 from chess_coach.config import ENGINE_ROOT
 
 PLAN_SOURCES = ("none", None)  # what the CLI reports as its key source when it runs on the Claude login
@@ -124,7 +115,7 @@ async def _connected(door: str, model: str, effort: str | None, session: str):
         await client.disconnect()
 
 
-def _result_text(block: ToolResultBlock) -> str:
+def _result_text(block) -> str:
     if isinstance(block.content, str):
         return block.content
     return "\n".join(part.get("text", "") for part in block.content or [])
@@ -152,29 +143,29 @@ async def talk(turns: list, door: str, model: str, effort: str | None = None, sh
             started = time.monotonic()
             await client.query(now.sent)
             async for msg in client.receive_response():
-                if isinstance(msg, SystemMessage) and msg.subtype == "init":
+                if kind(msg) == "SystemMessage" and msg.subtype == "init":
                     if msg.data.get("apiKeySource") not in PLAN_SOURCES:
                         raise Billed("The model would not run on the Claude login. Stopped before it answered.")
-                elif isinstance(msg, AssistantMessage):
+                elif kind(msg) == "AssistantMessage":
                     for block in msg.content:
-                        if isinstance(block, TextBlock):
+                        if kind(block) == "TextBlock":
                             now.said += ("\n\n" if now.said else "") + block.text
                             now.last += ("\n\n" if now.last else "") + block.text
-                        elif isinstance(block, ToolUseBlock):
+                        elif kind(block) == "ToolUseBlock":
                             call = Call(block.name.rsplit("__", 1)[-1], dict(block.input), len(out.turns))
                             waiting[block.id] = call
                             out.calls.append(call)
                             now.last = ""
-                elif isinstance(msg, UserMessage) and isinstance(msg.content, list):
+                elif kind(msg) == "UserMessage" and isinstance(msg.content, list):
                     for block in msg.content:
-                        if isinstance(block, ToolResultBlock) and block.tool_use_id in waiting:
+                        if kind(block) == "ToolResultBlock" and block.tool_use_id in waiting:
                             call = waiting.pop(block.tool_use_id)
                             call.text, call.failed = _result_text(block), bool(block.is_error)
                             try:
                                 call.result = json.loads(call.text)
                             except ValueError:
                                 call.result = {}
-                elif isinstance(msg, ResultMessage):
+                elif kind(msg) == "ResultMessage":
                     for k, v in (msg.usage or {}).items():
                         if isinstance(v, int):
                             out.usage[k] = out.usage.get(k, 0) + v

@@ -1,6 +1,47 @@
-"""Polars schemas of the pipeline tables after `moves`: events, their labels, game reports, clusters and puzzles."""
+"""Polars schemas of the pipeline tables and of the opening book."""
 
 import polars as pl
+
+GAMES = {
+    "game_id": pl.String, "url": pl.String, "end_time": pl.Datetime("us", "UTC"),
+    "time_class": pl.String, "time_control": pl.String, "base_s": pl.Int32, "inc_s": pl.Int32,
+    "rated": pl.Boolean, "rules": pl.String, "my_color": pl.String,
+    "my_rating": pl.Int32, "opp_username": pl.String, "opp_rating": pl.Int32,
+    "my_result": pl.String, "opp_result": pl.String, "outcome": pl.String,
+    "eco": pl.String, "opening": pl.String,
+    "chesscom_acc_me": pl.Float64, "chesscom_acc_opp": pl.Float64, "pgn": pl.String,
+}  # fmt: skip
+
+MOVES = {
+    "game_id": pl.String, "ply": pl.Int32, "move_no": pl.Int32, "color": pl.String, "mine": pl.Boolean,
+    "san": pl.String, "uci": pl.String, "fen_before": pl.String,
+    "best_uci": pl.String, "best_san": pl.String, "best_line": pl.String,
+    "eval_before_cp": pl.Int32, "eval_after_cp": pl.Int32, "mate_before": pl.Int32,
+    "mover_win_before": pl.Float64, "mover_win_after": pl.Float64, "loss": pl.Float64,
+    "cls": pl.String, "accuracy": pl.Float64,
+    "clock_s": pl.Float64, "spent_s": pl.Float64,
+    "mat_w": pl.Int32, "mat_b": pl.Int32, "non_pawn": pl.Int32,
+    "depth": pl.Int32, "engine": pl.String,
+}  # fmt: skip
+
+OPENING_MOVES = {
+    "game_id": pl.String,
+    "ply": pl.Int32,  # 1 is White's first move, as in the moves table
+    "mine": pl.Boolean,
+    "uci": pl.String,
+    "san": pl.String,
+    "key_before": pl.String,  # piece placement and side to move before the move
+    "key_after": pl.String,
+}
+
+BOOK = {
+    "eco": pl.String,
+    "name": pl.String,
+    "pgn": pl.String,
+    "uci": pl.List(pl.String),
+    "san": pl.List(pl.String),
+    "plies": pl.Int32,
+}
 
 MOVE = pl.Struct({"uci": pl.String, "san": pl.String})
 SCORED_MOVE = pl.Struct({"uci": pl.String, "san": pl.String, "win": pl.Float64})

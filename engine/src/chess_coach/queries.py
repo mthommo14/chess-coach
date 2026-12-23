@@ -16,6 +16,7 @@ import duckdb
 from chess_coach import catalog, db, state
 from chess_coach.config import COACHING_FOCUS, library_db, player_name, raw_dir, username
 
+fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
 
 
@@ -47,11 +48,6 @@ def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
         yield con
     finally:
         con.close()
-
-
-def fetch_dicts(cur: duckdb.DuckDBPyConnection) -> list[dict]:
-    cols = [d[0] for d in cur.description]
-    return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
 
 
 # ---------- counts and profile ----------
@@ -218,8 +214,8 @@ def kpi_summary() -> dict:
 
     rep = kpis.compute()
     return {
-        "benchmark": {"games": rep.bench.height, **kpis.summary(rep.bench)} if rep.bench.height else None,
-        "since_benchmark": {"games": rep.recent.height, **kpis.summary(rep.recent)} if rep.recent.height else None,
+        "benchmark": {"games": len(rep.bench), **kpis.summary(rep.bench)} if rep.bench else None,
+        "since_benchmark": {"games": len(rep.recent), **kpis.summary(rep.recent)} if rep.recent else None,
         "note": f"About {kpis.MIN_GAMES} games are needed before calling a change; a single game is noise.",
         "coaching_focus": COACHING_FOCUS,
     }

@@ -1,4 +1,4 @@
-"""The player's KPIs from the parquet files: the October benchmark against games played since.
+"""The player's KPIs from the analysed games: the October benchmark against games played since.
 
 Benchmark: the rapid games that ended in the 30 days up to 2026-11-01 11:45 AWST, the point coaching started.
 Run `chess-coach analyse` first so the games are engine-analysed.
@@ -6,65 +6,82 @@ Run `chess-coach analyse` first so the games are engine-analysed.
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import groupby
+from statistics import fmean, median
 
-import polars as pl
-
-from chess_coach.config import BENCH_END, BENCH_START, PERTH, games_parquet, moves_parquet
+from chess_coach import db
+from chess_coach.config import BENCH_END, BENCH_START, PERTH
 
 MIN_GAMES = 20  # below this, a shift in the KPIs is indistinguishable from game-to-game noise
 
 
-def per_game(moves: pl.DataFrame) -> pl.DataFrame:
-    """One row per game with that game's KPIs, from my moves (and my replies to opponent errors)."""
-    mine = pl.col("mine")
-    err = pl.col("cls").is_in(["Mistake", "Blunder"])
-    blunder = pl.col("cls") == "Blunder"
-    opp_error = ~mine & (pl.col("loss") >= 0.10)
-    m = moves.sort("game_id", "ply").with_columns(
-        next_loss=pl.col("loss").shift(-1).over("game_id"),
-        next_best_san=pl.col("best_san").shift(-1).over("game_id"),
-        next_best_uci=pl.col("best_uci").shift(-1).over("game_id"),
-    )
-    return (
-        m.group_by("game_id")
-        .agg(
-            moves=mine.sum(),
-            errors=(mine & err).sum(),
-            blunders=(mine & blunder).sum(),
-            accuracy=pl.col("accuracy").filter(mine).mean(),
-            chances=(opp_error & pl.col("next_loss").is_not_null()).sum(),
-            punished=(opp_error & (pl.col("next_loss") < 0.05)).sum(),
+def _known(values) -> list:
+    return [v for v in values if v is not None]
+
+
+def per_game(moves: list[dict]) -> dict[str, dict]:
+    """Each game's KPIs, from my moves (and my replies to opponent errors), by game id."""
+    out = {}
+    ordered = sorted(moves, key=lambda m: (m["game_id"], m["ply"]))
+    for game_id, rows in groupby(ordered, key=lambda m: m["game_id"]):
+        played = list(rows)
+        after = [*played[1:], None]
+        mine = [(m, reply) for m, reply in zip(played, after, strict=True) if m["mine"]]
+        chances = [
+            reply
+            for m, reply in zip(played, after, strict=True)
+            if not m["mine"] and m["loss"] >= 0.10 and reply is not None and reply["loss"] is not None
+        ]
+        accuracy = _known(m["accuracy"] for m, _ in mine)
+        errors = sum(m["cls"] in ("Mistake", "Blunder") for m, _ in mine)
+        out[game_id] = {
+            "moves": len(mine),
+            "errors": errors,
+            "blunders": sum(m["cls"] == "Blunder" for m, _ in mine),
+            "accuracy": fmean(accuracy) if accuracy else None,
+            "chances": len(chances),
+            "punished": sum(reply["loss"] < 0.05 for reply in chances),
             # my blunder where the opponent's best reply captures on the square I just moved to
-            hung=(
-                mine
-                & blunder
-                & pl.col("next_best_san").str.contains("x", literal=True)
-                & (pl.col("next_best_uci").str.slice(2, 2) == pl.col("uci").str.slice(2, 2))
-            ).sum(),
-            clock20=pl.col("clock_s").filter(mine & (pl.col("ply") >= 39)).first(),
-            slow_low=(mine & (pl.col("clock_s") < 120) & (pl.col("spent_s") > 15)).sum(),
-        )
-        .with_columns(err_rate=pl.col("errors") / pl.col("moves"))
-    )
+            "hung": sum(
+                m["cls"] == "Blunder"
+                and reply is not None
+                and "x" in (reply["best_san"] or "")
+                and reply["best_uci"][2:4] == m["uci"][2:4]
+                for m, reply in mine
+            ),
+            "clock20": next((m["clock_s"] for m, _ in mine if m["ply"] >= 39), None),
+            "slow_low": sum(
+                m["clock_s"] is not None and m["spent_s"] is not None and m["clock_s"] < 120 and m["spent_s"] > 15
+                for m, _ in mine
+            ),
+            "err_rate": errors / len(mine) if mine else None,
+        }
+    return out
 
 
-def summary(df: pl.DataFrame) -> dict:
-    res = df["outcome"].value_counts()
-    count = dict(zip(res["outcome"], res["count"], strict=True))
-    acc_cc = df["chesscom_acc_me"].drop_nulls()
-    chances = df["chances"].sum()
-    punished = df["punished"].sum()
+def _median(values) -> float | None:
+    known = _known(values)
+    return median(known) if known else None
+
+
+def summary(games: list[dict]) -> dict:
+    def outcomes(letter: str) -> int:
+        return sum(g["outcome"] == letter for g in games)
+
+    acc_cc = _known(g["chesscom_acc_me"] for g in games)
+    chances = sum(g["chances"] for g in games)
+    punished = sum(g["punished"] for g in games)
     return {
-        "Results W-D-L": f"{count.get('W', 0)}-{count.get('D', 0)}-{count.get('L', 0)}",
-        "Mistake rate per move (median game)": f"{100 * df['err_rate'].median():.1f}%",
-        "Blunders per game": f"{df['blunders'].mean():.2f}",
-        "Accuracy, Lichess formula (median)": f"{df['accuracy'].median():.1f}",
-        "Accuracy, Chess.com (median, reviewed)": f"{acc_cc.median():.1f} (n={acc_cc.len()})" if acc_cc.len() else "-",
+        "Results W-D-L": f"{outcomes('W')}-{outcomes('D')}-{outcomes('L')}",
+        "Mistake rate per move (median game)": f"{100 * (_median(g['err_rate'] for g in games) or 0):.1f}%",
+        "Blunders per game": f"{fmean(g['blunders'] for g in games):.2f}",
+        "Accuracy, Lichess formula (median)": f"{_median(g['accuracy'] for g in games) or 0:.1f}",
+        "Accuracy, Chess.com (median, reviewed)": f"{median(acc_cc):.1f} (n={len(acc_cc)})" if acc_cc else "-",
         "Opponent errors punished": f"{100 * punished / chances:.0f}% ({punished}/{chances})" if chances else "-",
-        "Hung the piece just moved, per game": f"{df['hung'].mean():.2f}",
-        "Clock at move 20 (median)": clock(df["clock20"].median()),
-        ">15s thinks under 2 min, per game": f"{df['slow_low'].mean():.2f}",
-        "Lost on time": str(df.filter(pl.col("my_result") == "timeout").height),
+        "Hung the piece just moved, per game": f"{fmean(g['hung'] for g in games):.2f}",
+        "Clock at move 20 (median)": clock(_median(g["clock20"] for g in games)),
+        ">15s thinks under 2 min, per game": f"{fmean(g['slow_low'] for g in games):.2f}",
+        "Lost on time": str(sum(g["my_result"] == "timeout" for g in games)),
     }
 
 
@@ -72,32 +89,41 @@ def clock(s) -> str:
     return "-" if s is None else f"{int(s) // 60}:{int(s) % 60:02d}"
 
 
-def better_than(bench: pl.Series, value, higher_is_better: bool) -> str:
-    vals = bench.drop_nulls()
-    if value is None or not vals.len():
+def better_than(bench: list, value, higher_is_better: bool) -> str:
+    vals = _known(bench)
+    if value is None or not vals:
         return ""
-    n = (vals < value).sum() if higher_is_better else (vals > value).sum()
-    return f"{100 * n / vals.len():.0f}%"
+    n = sum(v < value if higher_is_better else v > value for v in vals)
+    return f"{100 * n / len(vals):.0f}%"
 
 
 @dataclass
 class Report:
-    bench: pl.DataFrame  # per-game KPIs of the benchmark games
-    recent: pl.DataFrame  # per-game KPIs of the games since `since`
+    bench: list[dict]  # the benchmark games with their KPIs
+    recent: list[dict]  # the games since `since` with theirs
     expected_bench: int  # benchmark games that exist, analysed or not
     since: datetime
 
 
 def compute(since: str | None = None, time_class: str = "rapid") -> Report:
-    games = pl.read_parquet(games_parquet()).filter(pl.col("time_class") == time_class)
-    moves = pl.read_parquet(moves_parquet())
-    kpi = per_game(moves).join(games, on="game_id").sort("end_time")
+    with db.connect() as con:
+        games = db.fetch_dicts(
+            con.execute("SELECT * EXCLUDE (pgn) FROM games WHERE time_class = ? ORDER BY end_time", [time_class])
+        )
+        moves = db.fetch_dicts(
+            con.execute(
+                "SELECT game_id, ply, mine, loss, cls, accuracy, uci, best_san, best_uci, clock_s, spent_s "
+                "FROM moves WHERE game_id IN (SELECT game_id FROM games WHERE time_class = ?)",
+                [time_class],
+            )
+        )
+    found = per_game(moves)
+    kpi = [found[g["game_id"]] | g for g in games if g["game_id"] in found]
     start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC) if since else BENCH_END
-    bench_games = games.filter(pl.col("end_time").is_between(BENCH_START, BENCH_END) & (pl.col("rules") == "chess"))
     return Report(
-        bench=kpi.filter(pl.col("end_time").is_between(BENCH_START, BENCH_END)),
-        recent=kpi.filter(pl.col("end_time") >= start),
-        expected_bench=bench_games.height,
+        bench=[g for g in kpi if BENCH_START <= g["end_time"] <= BENCH_END],
+        recent=[g for g in kpi if g["end_time"] >= start],
+        expected_bench=sum(BENCH_START <= g["end_time"] <= BENCH_END and g["rules"] == "chess" for g in games),
         since=start,
     )
 
@@ -105,19 +131,20 @@ def compute(since: str | None = None, time_class: str = "rapid") -> Report:
 def run(since: str | None = None, time_class: str = "rapid") -> None:
     rep = compute(since, time_class)
     bench, recent = rep.bench, rep.recent
-    if bench.height < rep.expected_bench:
+    if len(bench) < rep.expected_bench:
         print(
-            f"Warning: only {bench.height}/{rep.expected_bench} benchmark games are analysed; "
+            f"Warning: only {len(bench)}/{rep.expected_bench} benchmark games are analysed; "
             "run chess-coach analyse --since 2026-10-02"
         )
-    if not recent.height:
+    if not recent:
         print(f"No analysed {time_class} games since {rep.since.astimezone(PERTH):%Y-%m-%d %H:%M} AWST.")
         return
 
-    b, r = summary(bench), summary(recent)
+    r = summary(recent)
+    b = summary(bench) if bench else dict.fromkeys(r, "-")  # a player who began after the benchmark has none
     first = f"{BENCH_START.astimezone(PERTH):%d %b} - {BENCH_END.astimezone(PERTH):%d %b %Y}"
-    head = f"Benchmark ({bench.height}, {first})"
-    print(f"\n{'KPI':40s} {head:34s} Since ({recent.height})")
+    head = f"Benchmark ({len(bench)}, {first})"
+    print(f"\n{'KPI':40s} {head:34s} Since ({len(recent)})")
     for k in b:
         print(f"{k:40s} {b[k]:34s} {r[k]}")
 
@@ -125,13 +152,13 @@ def run(since: str | None = None, time_class: str = "rapid") -> None:
         "\nGames since (AWST)    Col Opponent              Res Mistakes  Acc   Clock@20 Punished Hung  "
         "Mistake rate better than"
     )
-    for g in recent.iter_rows(named=True):
+    for g in recent:
         when = g["end_time"].astimezone(PERTH).strftime("%a %d %b %H:%M")
         opp = f"{g['opp_username'][:14]} ({g['opp_rating']})"
         print(
             f"{when:21s} {g['my_color']:3s} {opp:21s} {g['outcome']:3s} {100 * g['err_rate']:5.1f}%   "
             f"{g['accuracy']:5.1f} {clock(g['clock20']):>8s} {g['punished']}/{g['chances']:<6} {g['hung']:<5} "
-            f"{better_than(bench['err_rate'], g['err_rate'], False)} of benchmark games"
+            f"{better_than([b['err_rate'] for b in bench], g['err_rate'], False)} of benchmark games"
         )
-    if recent.height < MIN_GAMES:
-        print(f"\nOnly {recent.height} games since: too few to call a real change (about {MIN_GAMES} needed).")
+    if len(recent) < MIN_GAMES:
+        print(f"\nOnly {len(recent)} games since: too few to call a real change (about {MIN_GAMES} needed).")

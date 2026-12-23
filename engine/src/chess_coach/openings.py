@@ -26,33 +26,16 @@ from functools import lru_cache
 from pathlib import Path
 
 import chess
-import polars as pl
+import duckdb
 
 from chess_coach import db
 from chess_coach.config import USER_AGENT, data_dir, games_parquet, parquet_dir
+from chess_coach.lazy import pl, schemas
 
 SOURCE = "https://github.com/lichess-org/chess-openings"
 RAW_URL = "https://raw.githubusercontent.com/lichess-org/chess-openings/master/{part}.tsv"
 PARTS = ("a", "b", "c", "d", "e")
 GAME_PLIES = 30  # lesson lines are at most 16 plies; the rest allows for other move orders
-
-OPENING_MOVES_SCHEMA = {
-    "game_id": pl.String,
-    "ply": pl.Int32,  # 1 is White's first move, as in the moves table
-    "mine": pl.Boolean,
-    "uci": pl.String,
-    "san": pl.String,
-    "key_before": pl.String,  # piece placement and side to move before the move
-    "key_after": pl.String,
-}
-BOOK_SCHEMA = {
-    "eco": pl.String,
-    "name": pl.String,
-    "pgn": pl.String,
-    "uci": pl.List(pl.String),
-    "san": pl.List(pl.String),
-    "plies": pl.Int32,
-}
 
 
 def openings_dir() -> Path:
@@ -133,7 +116,7 @@ def read_tsv(path: Path) -> list[dict]:
 def import_book() -> int:
     """Parse the downloaded files into openings.parquet. Returns the number of lines."""
     rows = [r for part in PARTS for r in read_tsv(openings_dir() / f"{part}.tsv")]
-    df = pl.DataFrame(rows, schema=BOOK_SCHEMA)
+    df = pl.DataFrame(rows, schema=schemas.BOOK)
     tmp = book_parquet().with_suffix(".tmp")
     df.write_parquet(tmp)
     os.replace(tmp, book_parquet())
@@ -294,8 +277,12 @@ def book() -> Book:
     path = book_parquet()
     if not path.exists():
         raise BookMissingError("The opening book has not been imported yet: run `chess-coach openings`.")
-    df = pl.read_parquet(path)
-    return Book([Opening(r["eco"], r["name"], tuple(r["uci"]), tuple(r["san"])) for r in df.iter_rows(named=True)])
+    con = duckdb.connect(":memory:")
+    try:
+        rows = con.execute("SELECT eco, name, uci, san FROM read_parquet(?)", [str(path)]).fetchall()
+    finally:
+        con.close()
+    return Book([Opening(eco, name, tuple(uci), tuple(san)) for eco, name, uci, san in rows])
 
 
 class BookMissingError(RuntimeError):
@@ -381,7 +368,7 @@ def build_opening_moves() -> int:
         found = game_rows(g["game_id"], g["pgn"] or "", g["my_color"])
         covered += bool(found)
         rows += found
-    df = pl.DataFrame(rows, schema=OPENING_MOVES_SCHEMA)
+    df = pl.DataFrame(rows, schema=schemas.OPENING_MOVES)
     tmp = opening_moves_parquet().with_suffix(".tmp")
     df.write_parquet(tmp)
     os.replace(tmp, opening_moves_parquet())

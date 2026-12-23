@@ -6,7 +6,7 @@ import duckdb
 import polars as pl
 import pytest
 
-from chess_coach import analyse, config, db, state
+from chess_coach import config, db, schemas, state
 
 
 def _write_games(n: int) -> None:
@@ -22,7 +22,7 @@ def _write_games(n: int) -> None:
     pl.DataFrame(rows).cast({"end_time": pl.Datetime("us", "UTC")}).select(
         [
             pl.col(c) if c in ("game_id", "url", "end_time") else pl.lit(None, t).alias(c)
-            for c, t in analyse.GAMES_SCHEMA.items()
+            for c, t in schemas.GAMES.items()
         ]
     ).write_parquet(config.games_parquet())
 

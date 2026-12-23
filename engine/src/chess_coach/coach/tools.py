@@ -18,7 +18,6 @@ from typing import Any
 import chess
 import chess.engine
 import jsonschema
-from claude_agent_sdk import ToolAnnotations, create_sdk_mcp_server, tool
 
 from chess_coach import (
     classify,
@@ -38,6 +37,7 @@ from chess_coach import (
     validate,
 )
 from chess_coach.coach import board, engine, explain
+from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 
 log = logging.getLogger("chess_coach.tools")
@@ -761,14 +761,14 @@ class Spec:
     name: str
     description: str
     schema: dict
-    annotations: ToolAnnotations
+    annotations: dict  # MCP's ToolAnnotations, as keyword arguments
     run: Callable[[dict, str | None], dict]  # (arguments, session id)
     where: str = "both"  # both | app (needs the app's board) | mcp (stands in for the board in a text chat)
 
 
-READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
-WRITES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
-FETCHES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True)
+READ_ONLY = dict(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+WRITES = dict(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+FETCHES = dict(readOnlyHint=False, destructiveHint=False, openWorldHint=True)
 
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
 
@@ -1390,9 +1390,10 @@ def build_server(session_id: str | None):
             payload, ok = await asyncio.to_thread(functools.partial(call, spec, args, session_id, board=True))
             return {"content": [{"type": "text", "text": as_text(payload)}]} | ({} if ok else {"is_error": True})
 
-        return tool(spec.name, spec.description, spec.schema, annotations=spec.annotations)(run)
+        annotations = sdk.ToolAnnotations(**spec.annotations)
+        return sdk.tool(spec.name, spec.description, spec.schema, annotations=annotations)(run)
 
-    return create_sdk_mcp_server(name=SERVER, version="1.0.0", tools=[wrap(s) for s in specs("app")])
+    return sdk.create_sdk_mcp_server(name=SERVER, version="1.0.0", tools=[wrap(s) for s in specs("app")])
 
 
 def tool_names() -> list[str]:

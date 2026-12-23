@@ -8,18 +8,19 @@ Unlike the clusters, which are found by unsupervised learning and need a few hun
 the first game, always mean the same thing, and can be compared from week to week.
 """
 
+from __future__ import annotations
+
 from collections import Counter
 from itertools import pairwise
 
 import chess
-import polars as pl
 
 from chess_coach import db, exchange
 from chess_coach.analyse import write_parquet
 from chess_coach.config import games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
-from chess_coach.schemas import GAME_REPORTS, MISTAKES
+from chess_coach.lazy import pl, schemas
 
 WINNING = 80.0  # win chance that counts as a winning position
 LOSING = 20.0
@@ -353,8 +354,8 @@ def compute(games: pl.DataFrame, moves: pl.DataFrame, events: pl.DataFrame) -> t
         if game_id in info:
             reports.append(game_report(info[game_id], part.to_dicts(), by_game.get(game_id, [])))
     return (
-        pl.DataFrame(rows, schema=MISTAKES).sort("end_time", "ply"),
-        pl.DataFrame(reports, schema=GAME_REPORTS).sort("end_time"),
+        pl.DataFrame(rows, schema=schemas.MISTAKES).sort("end_time", "ply"),
+        pl.DataFrame(reports, schema=schemas.GAME_REPORTS).sort("end_time"),
     )
 
 

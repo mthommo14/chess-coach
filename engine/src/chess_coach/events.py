@@ -5,15 +5,16 @@
 - Positions that were already decided are skipped: his win chance before the move under 15, or still over 85 after.
 """
 
+from __future__ import annotations
+
 import re
 
 import chess
-import polars as pl
 
 from chess_coach import db, tagger
 from chess_coach.analyse import write_parquet
 from chess_coach.config import games_parquet, moves_parquet, parquet_dir
-from chess_coach.schemas import EVENTS
+from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import MATE_CP
 
 MISSED_PREV_LOSS = 0.10
@@ -326,7 +327,7 @@ def compute(moves: pl.DataFrame, games: pl.DataFrame) -> pl.DataFrame:
             ev = build_event(game, prev, row, nxt)
             if ev:
                 out.append(ev)
-    return pl.DataFrame(out, schema=EVENTS).sort("end_time", "ply")
+    return pl.DataFrame(out, schema=schemas.EVENTS).sort("end_time", "ply")
 
 
 def run() -> pl.DataFrame:

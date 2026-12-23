@@ -11,10 +11,9 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 
-import polars as pl
-
 from chess_coach import state
 from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet
+from chess_coach.lazy import pl
 
 MAX_DAYS = 365
 REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise

@@ -18,9 +18,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
-import polars as pl
 
 from chess_coach.config import coach_db, data_dir, library_db, parquet_dir, state_db
+from chess_coach.lazy import pl
 
 
 class DatabaseBusyError(RuntimeError):
@@ -40,12 +40,12 @@ class Table:
 
 
 def _tables() -> list[Table]:
-    # Imported here so this module stays importable without pulling in every pipeline step.
-    from chess_coach import analyse, openings, schemas
+    # Imported here because it loads polars, which only a build needs.
+    from chess_coach import schemas
 
     return [
-        Table("games", "games.parquet", lambda: analyse.GAMES_SCHEMA, "One row per Chess.com game."),
-        Table("moves", "moves.parquet", lambda: analyse.MOVES_SCHEMA, "One row per engine-analysed move."),
+        Table("games", "games.parquet", lambda: schemas.GAMES, "One row per Chess.com game."),
+        Table("moves", "moves.parquet", lambda: schemas.MOVES, "One row per engine-analysed move."),
         Table("events", "events.parquet", lambda: schemas.EVENTS, "One row per error event, with features."),
         Table("mistakes", "mistakes.parquet", lambda: schemas.MISTAKES, "The kind of mistake each error event was."),
         Table("game_reports", "game_reports.parquet", lambda: schemas.GAME_REPORTS, "One row per analysed game."),
@@ -66,7 +66,7 @@ def _tables() -> list[Table]:
         Table(
             "opening_moves",
             "opening_moves.parquet",
-            lambda: openings.OPENING_MOVES_SCHEMA,
+            lambda: schemas.OPENING_MOVES,
             "The first 30 plies of every standard game, with the position before and after each move.",
         ),
     ]
@@ -129,6 +129,11 @@ def connect() -> Iterator[duckdb.DuckDBPyConnection]:
         yield con
     finally:
         con.close()
+
+
+def fetch_dicts(cur: duckdb.DuckDBPyConnection) -> list[dict]:
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
 
 
 def extension_dir() -> Path:

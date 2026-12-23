@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import polars as pl
 import zstandard
 
-from chess_coach import analyse, config, db, library, puzzles, schemas
+from chess_coach import config, db, library, puzzles, schemas
 
 BEFORE = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
 FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
@@ -77,7 +77,7 @@ def build(data_dir) -> None:
     pq = config.parquet_dir()
     pq.mkdir(parents=True, exist_ok=True)
     games = [
-        {c: None for c in analyse.GAMES_SCHEMA}
+        {c: None for c in schemas.GAMES}
         | {
             "game_id": gid,
             "url": f"https://www.chess.com/game/live/{gid}",
@@ -96,9 +96,9 @@ def build(data_dir) -> None:
         }
         for gid in ("1", "2")
     ]
-    pl.DataFrame(games, schema=analyse.GAMES_SCHEMA).write_parquet(config.games_parquet())
+    pl.DataFrame(games, schema=schemas.GAMES).write_parquet(config.games_parquet())
     moves = [
-        {c: None for c in analyse.MOVES_SCHEMA}
+        {c: None for c in schemas.MOVES}
         | {"game_id": "1", "ply": p, "mine": p % 2 == 1, "color": "w" if p % 2 else "b", "move_no": 1,
            "cls": "Best", "loss": 0.0,
            "mover_win_before": 50.0, "mover_win_after": 50.0, "non_pawn": 62, "depth": 18,
@@ -108,7 +108,7 @@ def build(data_dir) -> None:
            "fen_before": fen}
         for p, san, uci, fen in ((1, "e4", "e2e4", START), (2, "e5", "e7e5", AFTER_E4))
     ]  # fmt: skip
-    pl.DataFrame(moves, schema=analyse.MOVES_SCHEMA).write_parquet(config.moves_parquet())
+    pl.DataFrame(moves, schema=schemas.MOVES).write_parquet(config.moves_parquet())
     ev = pl.DataFrame([event()], schema=schemas.EVENTS)
     ev.write_parquet(pq / "events.parquet")
     clusters = [

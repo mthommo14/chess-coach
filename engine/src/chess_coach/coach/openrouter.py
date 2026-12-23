@@ -1,7 +1,7 @@
 """The coach on a model from OpenRouter, for where there is no Claude login (the hosted site).
 
-`OpenRouterClient` stands where `ClaudeSDKClient` does and hands out the same messages, so the chat, its events and
-the evals do not know which one is talking. It uses the same tools and the same instructions.
+`OpenRouterClient` stands where `ClaudeSDKClient` does and hands out messages of the same shape, so the chat, its
+events and the evals do not know which one is talking. It uses the same tools and the same instructions.
 
 Every call costs money, so a day has a ceiling (CHESS_COACH_DAILY_USD): once the calls since midnight UTC reach it,
 no new call is made. Turned on with CHESS_COACH_PROVIDER=openrouter, and never by the key alone.
@@ -15,11 +15,18 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
-from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage
-from claude_agent_sdk.types import StreamEvent
 
 from chess_coach import state
 from chess_coach.coach import tools
+from chess_coach.coach.messages import (
+    AssistantMessage,
+    ResultMessage,
+    StreamEvent,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+)
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen4-35b-a3b"
@@ -55,7 +62,7 @@ def _tools() -> list[dict]:
 
 
 def _event(event: dict, session_id: str) -> StreamEvent:
-    return StreamEvent(uuid="", session_id=session_id, event=event)
+    return StreamEvent(session_id=session_id, event=event)
 
 
 class OpenRouterClient:
@@ -125,8 +132,8 @@ class OpenRouterClient:
             self._messages += self._new
             state.add_chat_messages(self.session_id, self._new)
         yield ResultMessage(
-            subtype=failed or "success", duration_ms=0, duration_api_ms=0, is_error=failed is not None, num_turns=1,
-            session_id=self.session_id, api_error_status=status, total_cost_usd=self.cost, usage=dict(self.usage),
+            subtype=failed or "success", is_error=failed is not None, session_id=self.session_id,
+            api_error_status=status, total_cost_usd=self.cost, usage=dict(self.usage),
         )  # fmt: skip
 
     async def _run(self, name: str, args: dict, problem: str | None) -> tuple[str, bool]:

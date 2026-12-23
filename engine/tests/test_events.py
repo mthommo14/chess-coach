@@ -224,14 +224,14 @@ def test_build_event_walked_into_mate():
 def test_compute_skips_non_events_and_needs_his_moves():
     import polars as pl
 
-    from chess_coach.analyse import GAMES_SCHEMA, MOVES_SCHEMA
+    from chess_coach.schemas import GAMES, MOVES
 
-    game = {c: None for c in GAMES_SCHEMA} | GAME
+    game = {c: None for c in GAMES} | GAME
     prev = _row(ply=6, move_no=3, color="b", mine=False, fen_before=BEFORE_PREV, uci="g8f6", san="Nf6",
                 loss=0.6, best_uci="g7g6", best_line="g6")  # fmt: skip
     mine = _row(ply=7, move_no=4, color="w", mine=True, fen_before=BEFORE_MINE, uci="h5f7", san="Qxf7#",
                 best_uci="h5f7", best_san="Qxf7#", best_line="Qxf7#", mate_before=1, loss=0.0, cls="Best",
                 mover_win_before=84.0, mover_win_after=100.0, eval_before_cp=9999, eval_after_cp=10000)  # fmt: skip
-    moves = pl.DataFrame([{c: None for c in MOVES_SCHEMA} | r for r in (prev, mine)], schema=MOVES_SCHEMA)
-    out = ev.compute(moves, pl.DataFrame([game], schema=GAMES_SCHEMA))
+    moves = pl.DataFrame([{c: None for c in MOVES} | r for r in (prev, mine)], schema=MOVES)
+    out = ev.compute(moves, pl.DataFrame([game], schema=GAMES))
     assert out.height == 0

@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import analyse, api, classify, config, desktop, jobs, play, retry, schemas, web
+from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, web
 from tests import games, world
 
 
@@ -15,9 +15,9 @@ def client(built, monkeypatch):
     """The small world plus one whole analysed game, 900001."""
     g = games.game()
     path = config.games_parquet()
-    pl.concat([pl.read_parquet(path), pl.DataFrame([g], schema=analyse.GAMES_SCHEMA)]).write_parquet(path)
+    pl.concat([pl.read_parquet(path), pl.DataFrame([g], schema=schemas.GAMES)]).write_parquet(path)
     path = config.moves_parquet()
-    pl.concat([pl.read_parquet(path), pl.DataFrame(games.rows(g), schema=analyse.MOVES_SCHEMA)]).write_parquet(path)
+    pl.concat([pl.read_parquet(path), pl.DataFrame(games.rows(g), schema=schemas.MOVES)]).write_parquet(path)
     event = world.event(event_id="900001:7", game_id="900001", ply=7, clock_band="over_3m", spent_band="normal")
     events = config.parquet_dir() / "events.parquet"
     pl.concat([pl.read_parquet(events), pl.DataFrame([event], schema=schemas.EVENTS)]).write_parquet(events)

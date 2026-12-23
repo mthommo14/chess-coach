@@ -35,6 +35,7 @@ from mcp.types import (
     TextContent,
     TextResourceContents,
     Tool,
+    ToolAnnotations,
 )
 
 from chess_coach import __version__, db, knowledge, state
@@ -67,7 +68,7 @@ def build() -> Server:
         return ListToolsResult(tools=[
             Tool(
                 name=s.name, title=tools.LABELS.get(s.name), description=s.description, input_schema=s.schema,
-                annotations=s.annotations,
+                annotations=ToolAnnotations(**s.annotations),
             )
             for s in offered.values()
         ])  # fmt: skip

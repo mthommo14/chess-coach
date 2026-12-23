@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from chess_coach import analyse
+from chess_coach import analyse, schemas
 
 PGN = """[Event "Live Chess"]
 [White "example_player"]
@@ -18,7 +18,7 @@ EVALS = [30, 30, 30, 30, 30, 30, 90, -160, -160, -500, -500, -900, -900, -10000,
 
 def game(game_id: str = "900001", outcome: str = "L", color: str = "w", **changes) -> dict:
     result = {"W": "1-0", "L": "0-1", "D": "1/2-1/2"}[outcome if color == "w" else {"W": "L", "L": "W"}[outcome]]
-    base = {c: None for c in analyse.GAMES_SCHEMA} | {
+    base = {c: None for c in schemas.GAMES} | {
         "game_id": game_id, "url": f"https://www.chess.com/game/live/{game_id}",
         "end_time": datetime(2026, 12, 20, 3, 0, tzinfo=UTC), "time_class": "rapid", "time_control": "600",
         "base_s": 600, "inc_s": 0, "rated": True, "rules": "chess", "my_color": color, "my_rating": 1100,

@@ -8,6 +8,8 @@ Progress is saved every 10 games, so an interrupted run loses little.
 Speed: about 1 second per position per worker, so roughly 100 rapid games in 20 minutes on 7 workers.
 """
 
+from __future__ import annotations
+
 import contextlib
 import io
 import json
@@ -23,36 +25,14 @@ from pathlib import Path
 import chess
 import chess.engine
 import chess.pgn
-import polars as pl
 
 from chess_coach import stockfish
 from chess_coach.config import PERTH, games_parquet, moves_parquet, parquet_dir, raw_dir, username
+from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
 
 DRAWS = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
 PIECE_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
-
-GAMES_SCHEMA = {
-    "game_id": pl.String, "url": pl.String, "end_time": pl.Datetime("us", "UTC"),
-    "time_class": pl.String, "time_control": pl.String, "base_s": pl.Int32, "inc_s": pl.Int32,
-    "rated": pl.Boolean, "rules": pl.String, "my_color": pl.String,
-    "my_rating": pl.Int32, "opp_username": pl.String, "opp_rating": pl.Int32,
-    "my_result": pl.String, "opp_result": pl.String, "outcome": pl.String,
-    "eco": pl.String, "opening": pl.String,
-    "chesscom_acc_me": pl.Float64, "chesscom_acc_opp": pl.Float64, "pgn": pl.String,
-}  # fmt: skip
-MOVES_SCHEMA = {
-    "game_id": pl.String, "ply": pl.Int32, "move_no": pl.Int32, "color": pl.String, "mine": pl.Boolean,
-    "san": pl.String, "uci": pl.String, "fen_before": pl.String,
-    "best_uci": pl.String, "best_san": pl.String, "best_line": pl.String,
-    "eval_before_cp": pl.Int32, "eval_after_cp": pl.Int32, "mate_before": pl.Int32,
-    "mover_win_before": pl.Float64, "mover_win_after": pl.Float64, "loss": pl.Float64,
-    "cls": pl.String, "accuracy": pl.Float64,
-    "clock_s": pl.Float64, "spent_s": pl.Float64,
-    "mat_w": pl.Int32, "mat_b": pl.Int32, "non_pawn": pl.Int32,
-    "depth": pl.Int32, "engine": pl.String,
-}  # fmt: skip
-
 
 Progress = Callable[[int, int], None]  # (games finished, games to do)
 
@@ -110,7 +90,7 @@ def game_row(g: dict) -> dict:
 def build_games() -> pl.DataFrame:
     paths = sorted((raw_dir() / "games").glob("*.json"))
     rows = [game_row(g) for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
-    df = pl.DataFrame(rows, schema=GAMES_SCHEMA).unique("game_id", keep="last").sort("end_time")
+    df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df
 
@@ -242,13 +222,13 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
             on_move: Progress | None = None) -> None:  # fmt: skip
     cmd = stockfish.command()
     path = moves_parquet()
-    done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=MOVES_SCHEMA)
+    done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=schemas.MOVES)
     pending: list[dict] = []
 
     def save() -> None:
         nonlocal done, pending
         if pending:
-            done = pl.concat([done, pl.DataFrame(pending, schema=MOVES_SCHEMA)]).sort("game_id", "ply")
+            done = pl.concat([done, pl.DataFrame(pending, schema=schemas.MOVES)]).sort("game_id", "ply")
             write_parquet(done, path)
             pending = []
 
