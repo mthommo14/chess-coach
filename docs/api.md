@@ -1467,8 +1467,17 @@ Returns the `AiGame` with the other side thinking.
 
 ### GET /api/games
 
-Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `limit` (1 to 100, default 20) and `offset`.
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `limit` (1 to 100, default 20) and `offset`.
 Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
+`q` is what somebody types to find a game, up to 100 characters, such as `sicilian lost december`.
+
+- It looks through every game that is here, analysed or not, and with `q` the default of `time_class` is `all`.
+- Every word has to fit: a part of the opponent's username or of the opening's name, or the start of a result (`won`, `win`, `lost`, `loss`, `drew`, `draw`), of a kind of game, or of a date in the player's time zone (`2026-12-20`, `2026-12`, `2026`, `december` or `dec`, and `20` for the day).
+- Capitals, accents, hyphens and apostrophes make no difference, nor does `defence` for `defense`.
+- `total` is how many games fit, so an app that shows fewer can say so.
+- It cannot find what is not here: of a player who was added in the app, only the newest games are fetched.
+- It does not look inside games, so a move or a mistake finds nothing.
+
 `waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when the player's site was last asked.
 
 ### GET /api/games/{id}

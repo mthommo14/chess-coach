@@ -1,6 +1,8 @@
 """The player's games as the app and the coach read them: a list with one-line verdicts, and one game in full."""
 
 import re
+import unicodedata
+from datetime import datetime
 from functools import lru_cache
 
 from chess_coach import brilliant_games, classify, commentary, config, db, jobs, queries
@@ -69,9 +71,50 @@ _LIST_SQL = """
 _THEIRS = f"{_LIST_SQL} g.rules = 'chess'"
 
 
+_DATE = re.compile(r"\d{4}-\d\d(-\d\d)?")
+_RESULT_WORDS = {"W": ("won", "win"), "L": ("lost", "loss"), "D": ("drew", "draw")}
+
+
+def _plain(text: str) -> str:
+    """The bare small letters and figures, run together, with one spelling of defence."""
+    letters = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in letters if c.isalnum()).replace("defence", "defense")
+
+
+def _fits(words: list[str], game: dict, opening: str, played: datetime) -> bool:
+    """Whether every word is in the opponent's or the opening's name, or starts a result, a kind of game or a date."""
+    names = f"{_plain(game['opp_username'] or '')} {opening}"
+    day, month = f"{played:%Y-%m-%d}", f"{played:%B}".lower()
+    starts = (*_RESULT_WORDS[game["outcome"]], game["time_class"], day, month)
+
+    def fits(word: str) -> bool:
+        if _DATE.fullmatch(word):
+            return day.startswith(word)
+        if word.isdecimal() and len(word) <= 2 and int(word) == played.day:
+            return True
+        # Two figures are a day and not the start of every year.
+        return _plain(word) in names or (len(word) > 2 and any(start.startswith(word) for start in starts))
+
+    return all(fits(word) for word in words)
+
+
+def _found(con, q: str, where: str, params: list) -> list[str]:
+    """The ids of the games that `q` finds."""
+    words = [word for word in q.casefold().split() if _plain(word)]
+    if not words:
+        return []
+    games = queries.fetch_dicts(con.execute(
+        f"SELECT g.game_id, g.opp_username, g.opening, g.outcome, g.time_class, g.end_time FROM ({_THEIRS}{where}) g",
+        params,
+    ))  # fmt: skip
+    openings = {name: _plain(queries.readable_opening(name) or "") for name in {g["opening"] for g in games}}
+    zone = config.time_zone()
+    return [g["game_id"] for g in games if _fits(words, g, openings[g["opening"]], g["end_time"].astimezone(zone))]
+
+
 def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, analysed: bool | None = None,
-               outcome: str | None = None) -> tuple[list[dict], int]:  # fmt: skip
-    """Newest first. Returns (games, how many match)."""
+               outcome: str | None = None, q: str = "") -> tuple[list[dict], int]:  # fmt: skip
+    """Newest first. `q` is words to find a game by. Returns (games, how many match)."""
     where, params = "", []
     if time_class:
         where += " AND g.time_class = ?"
@@ -82,6 +125,8 @@ def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, 
         where += " AND g.outcome = ?"
         params.append({v: k for k, v in OUTCOMES.items()}[outcome])
     with db.connect() as con:
+        if q.strip():
+            where, params = " AND list_contains(?, g.game_id)", [_found(con, q, where, params)]
         total = con.execute(f"SELECT count(*) FROM ({_THEIRS}{where})", params).fetchone()[0]
         page = f"{_THEIRS}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
         rows = queries.fetch_dicts(con.execute(page, [*params, limit, offset]))

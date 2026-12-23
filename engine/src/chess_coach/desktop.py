@@ -4,10 +4,10 @@ Every route is a thin layer over the module the MCP tools use too, so the app an
 same thing about the same game. The shapes are in docs/api.md.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 import chess
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from chess_coach import (
@@ -246,13 +246,14 @@ def router() -> APIRouter:
     def games(
         outcome: Literal["won", "lost", "drew"] | None = None,
         time_class: Literal["rapid", "blitz", "bullet", "daily", "all"] | None = None,
+        q: Annotated[str, Query(max_length=100)] = "",
         limit: int = 20,
         offset: int = 0,
     ) -> dict:
         if not (1 <= limit <= 100 and 0 <= offset <= 1_000_000):
             raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 to 1,000,000.")
-        kind = time_class or config.time_class()
-        found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome)
+        kind = time_class or ("all" if q.strip() else config.time_class())
+        found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome, q)
         fresh = review.freshness()
         return {"games": found, "total": total, "player": player_name(), "newest_game": fresh["newest_game"],
                 "waiting": fresh["rapid_games_waiting"], "fetched_at": fresh["fetched_at"]}  # fmt: skip

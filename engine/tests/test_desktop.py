@@ -2,6 +2,7 @@
 
 import chess
 import chess.engine
+import duckdb
 import polars as pl
 import pytest
 from fastapi.testclient import TestClient
@@ -44,6 +45,35 @@ def test_the_games_list(client):
     assert client.get("/api/games?time_class=blitz").json()["total"] == 0
     _error(client.get("/api/games?limit=0"), 400, "bad_request")
     _error(client.get("/api/games?outcome=resigned"), 400, "bad_request")
+
+
+@pytest.mark.parametrize("q, found", [
+    ("someone", 1), ("SOME one", 1), ("someone lost", 1), ("someone won", 0), ("philidor defence", 1),
+    ("Petrov's", 0), ("2026-12-20", 1), ("2026-12", 1), ("2026-11", 0), ("dec 20", 1), ("20 december 2026", 1),
+    ("dec 21", 0), ("los", 1), ("rapid", 1), ("%", 0), ("!!", 0), ("  ", 1),
+])  # fmt: skip
+def test_games_are_found_by_what_somebody_types(client, q, found):
+    with duckdb.connect(str(config.coach_db())) as con:
+        con.execute("DELETE FROM games WHERE game_id <> '900001'")
+        # 23:30 on the 19th in London is the 20th in Perth.
+        con.execute("UPDATE games SET opp_username = 'Some-One', opening = 'Philidor Defense 3.d4', "
+                    "end_time = TIMESTAMPTZ '2026-12-19 23:30:00+00'")  # fmt: skip
+    out = client.get("/api/games", params={"q": q}).json()
+    assert (out["total"], len(out["games"])) == (found, found)
+
+
+def test_a_search_covers_every_kind_of_game_and_can_be_narrowed(client):
+    with duckdb.connect(str(config.coach_db())) as con:
+        con.execute("UPDATE games SET opp_username = 'numbat' || game_id, time_class = 'blitz' WHERE game_id = '2'")
+        con.execute("UPDATE games SET opp_username = 'numbat' || game_id WHERE game_id <> '2'")
+    every = client.get("/api/games", params={"q": "numbat"}).json()
+    assert every["total"] == 3 and "2" in [g["id"] for g in every["games"]]
+    assert client.get("/api/games", params={"q": "numbat", "time_class": "rapid"}).json()["total"] == 2
+    lost = client.get("/api/games", params={"q": "numbat", "outcome": "lost"}).json()
+    assert {g["outcome"] for g in lost["games"]} == {"lost"}
+    second = client.get("/api/games", params={"q": "numbat", "limit": 1, "offset": 1}).json()
+    assert second["total"] == 3 and [g["id"] for g in second["games"]] == [every["games"][1]["id"]]
+    _error(client.get("/api/games", params={"q": "x" * 101}), 400, "bad_request")
 
 
 def test_a_review_has_every_move_and_its_puzzles(client):
