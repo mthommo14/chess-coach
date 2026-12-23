@@ -39,6 +39,18 @@
   inset: -4px calc(50% - 72px) -26px;
 }
 
+/* The button of a page comes before the words about it, because under the board there is room for one of the two. */
+.pull ~ .middle .page {
+  display: flex;
+  flex-direction: column;
+}
+.pull ~ .middle .page > :is(.lead, .acts) {
+  order: -1;
+}
+.pull ~ .middle .page > .about {
+  margin-top: 14px;
+}
+
 /* ---------- the answers ---------- */
 
 /* Under the board the answers are one row that is pushed sideways, so that the coach's words always have three lines. */
@@ -86,7 +98,7 @@
   width: auto;
   max-width: 280px;
   padding: 4px 14px;
-  background: var(--sunk);
+  background: var(--press);
   white-space: nowrap;
 }
 .pull ~ .foot .opt.pressed {
