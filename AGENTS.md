@@ -84,6 +84,6 @@ These come from the original analysis the project grew out of and must stay the 
   Everyone in it can switch between the players it is set up with, and each player's games and saved work are kept apart from the others'.
   Everything else is for the owner's machine and a trusted home network, as the README's security section says.
 - New features or redesigns, and changes to the puzzle thresholds or the clustering, unless a brief asks for them.
-- A native Stockfish binary, an on-device engine, spaced repetition, and ratings for his own puzzles.
+- A native Stockfish binary, an on-device engine, and ratings for his own puzzles.
 - Changing Windows Firewall or any other machine setting, and installing global tools.
   If something is missing, report it.
