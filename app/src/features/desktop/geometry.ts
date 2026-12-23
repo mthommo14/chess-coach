@@ -1,27 +1,75 @@
-// Sizes of the workspace, from docs/desktop-ux.md. Pure, so the numbers are tested. The stylesheet has them as
-// custom properties and lays everything out from there.
+// The sizes of the three places, from docs/desktop-ux.md. Pure, so the numbers are tested. The board is worked out
+// first, always as eight whole squares, and the sheet takes what is left.
 
-/** Up to this width the coach shares the space under the board; wider, it has a column of its own. */
+/** Up to this width the sheet is under the board. */
 export const PHONE_MAX_WIDTH = 900;
+/** Up to this width the threads are a rail of small boards. */
+const RAIL_MAX_WIDTH = 1279;
+/** From this width the sheet grows beyond its best width. */
+const ROOMY_WIDTH = 1600;
+/** Up to this height the rows around the board are lower. */
+const LOW_MAX_HEIGHT = 779;
+/** Up to this height a phone lies on its side. */
+const SIDEWAYS_MAX_HEIGHT = 480;
+/** Up to this height a phone leaves out the strip and the line of moves. */
+const SMALL_MAX_HEIGHT = 640;
+
+/** The sheet's column at its best, and at its least beside the rail. */
+const TALK = 440;
+const TALK_LEAST = 360;
+/** The sheet's own margin at the right. */
+const MARGIN = 8;
+/** A sheet this wide has the moves in a column of their own. */
+const TWO_COLUMNS = 688;
 
 export interface Layout {
-  readonly phone: boolean;
-  /** The columns either side of the board. */
-  readonly left: number;
-  readonly dock: number;
-  /** The board's side, always eight whole squares. */
+  /** `side` is a phone on its side: the board at the left, the sheet at the right. */
+  readonly kind: 'wide' | 'rail' | 'phone' | 'side';
+  /** The width of the threads; 0 where they are in a drawer. */
+  readonly side: number;
+  /** The side of the board, always a multiple of 8. */
   readonly board: number;
+  /** The width of the sheet itself. */
+  readonly sheet: number;
+  /** The sheet has room for the moves beside the talk. */
+  readonly two: boolean;
+  /** The rows around the board are lower. */
+  readonly low: boolean;
 }
 
-const clamp = (least: number, value: number, most: number) => Math.min(most, Math.max(least, value));
-const squares = (room: number) => 8 * Math.floor(Math.max(200, room) / 8);
+export interface Moment {
+  /** What a phone's keyboard leaves to see; null while there is none. */
+  readonly typing?: number | null;
+  /** The first visit, which has no threads. */
+  readonly first?: boolean;
+}
 
-export function layoutOf(width: number, height: number): Layout {
+const squares = (room: number) => 8 * Math.floor(Math.max(160, room) / 8);
+
+export function layoutOf(width: number, height: number, { typing = null, first = false }: Moment = {}): Layout {
   if (width <= PHONE_MAX_WIDTH) {
-    return { phone: true, left: 0, dock: 0, board: squares(Math.min(width - 38, Math.max(264, height - 484))) };
+    const phone = { side: 0, sheet: width, two: false } as const;
+    if (typing !== null) return { ...phone, kind: 'phone', board: squares(Math.min(width - 6, typing - 176)), low: true };
+    if (height <= SIDEWAYS_MAX_HEIGHT && width > height) {
+      const board = squares(height - 12);
+      return { ...phone, kind: 'side', board, sheet: width - board - 20 - MARGIN, low: true };
+    }
+    const low = height <= SMALL_MAX_HEIGHT;
+    return { ...phone, kind: 'phone', board: first && low ? 224 : squares(Math.min(width - 6, Math.max(height - 416, 264))), low };
   }
-  const compact = width <= 1200;
-  const left = compact ? 260 : clamp(276, 0.22 * width, 364);
-  const dock = compact ? 276 : clamp(310, 0.26 * width, 462);
-  return { phone: false, left, dock, board: squares(Math.min(height - 176, width - left - dock - 64)) };
+  const low = height <= LOW_MAX_HEIGHT;
+  const over = low ? 184 : 228;
+  if (width <= RAIL_MAX_WIDTH) {
+    const side = 64;
+    const air = 48;
+    const board = squares(Math.min(height - over, width - side - TALK_LEAST - air));
+    const talk = Math.min(TALK, Math.max(TALK_LEAST, width - side - air - board));
+    return { kind: 'rail', side, board, sheet: talk - MARGIN, two: false, low };
+  }
+  const roomy = width >= ROOMY_WIDTH;
+  const side = low ? 240 : roomy ? 272 : 256;
+  const air = 64;
+  const board = squares(Math.min(height - over, width - side - TALK - air));
+  const sheet = (roomy ? width - side - board - air : TALK) - MARGIN;
+  return { kind: 'wide', side, board, sheet, two: sheet >= TWO_COLUMNS, low };
 }
