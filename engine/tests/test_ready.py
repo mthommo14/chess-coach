@@ -4,6 +4,7 @@ import pytest
 
 from chess_coach.coach import ready
 
+AT = "r1bqkbnr/pppppppp/2n5/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 9"
 TOLD = {
     "answer": "9.Bg5 allows 9...f6, which attacks your bishop on g5. It was about level before it; now they are a "
     "little better. 9.c3 was better: it protects your pawn on d4.",
@@ -14,8 +15,10 @@ TOLD = {
     "count": "Nothing is taken. The count does not change: level in points.",
     "at_the_end": "You have 1 queen; they have 1 queen; level in points",
     "who_is_better": "They are a little better, though the points are level.",
-    "now": "They are a little better.", "position": "start", "win_chance_after": 36,
-    "better": {"move": "9.c3", "in_short": "9.c3 was better: it protects your pawn on d4."},
+    "now": "They are a little better.", "position": AT, "win_chance_after": 36,
+    "better": {"move": "9.c3", "in_short": "9.c3 was better: it protects your pawn on d4.",
+               "why": "Protects your pawn on d4.",
+               "what_follows": ["9.c3: your pawn goes to c3 and protects your pawn on d4"]},
 }  # fmt: skip
 TAKEN = TOLD | {
     "answer": "9.Bh6 lets them win a bishop.", "in_short": "9.Bh6 lets them win a bishop.", "move": "9.Bh6",
@@ -31,8 +34,8 @@ TAKEN = TOLD | {
         ("what should i have played instead of Bg5", TOLD["answer"]),
         ("why was that bad, what should i have looked for?",
          TOLD["answer"] + " Before you move, ask what their next move could attack."),
-        ("why cant i just take back after that", "Nothing was taken, so there is nothing to take back. After 9...f6, "
-         "their pawn goes to f6 and attacks your bishop on g5."),
+        ("why cant i just take back after that", "You can take back, but it costs you: after fxg5 and Nxg5, they win a "
+         "bishop for a pawn."),
         ("who is better after 9.Bg5", "After 9.Bg5, they are a little better, though the points are level."),
     ],
 )  # fmt: skip
@@ -52,7 +55,7 @@ def test_a_question_about_one_move(asked, said):
     ],
 )  # fmt: skip
 def test_a_question_that_follows(asked, said):
-    assert ready.answer(asked, [], TOLD) == said
+    assert ready.answer(asked, [], [TOLD]) == said
 
 
 @pytest.mark.parametrize(
@@ -67,17 +70,44 @@ def test_a_question_that_follows(asked, said):
     ],
 )
 def test_everything_else_is_for_the_model(asked):
-    assert ready.answer(asked, [TOLD]) is None and ready.answer(asked, [], TOLD) is None
+    assert ready.answer(asked, [TOLD]) is None and ready.answer(asked, [], [TOLD]) is None
     assert ready.answer(asked, []) is None
+
+
+def test_a_clue_is_given_as_it_is_and_never_made_up():
+    assert ready.answer("give me a clue then, not the answer", [], [TOLD], "Look at every check.") == (
+        "Look at every check."
+    )
+    assert ready.answer("give me a hint", [TOLD]) is None
+
+
+def test_what_to_work_on_comes_from_the_tool():
+    found = {"answer": "Missed a winning capture: 30 times. Look at everything you can take.", "patterns": [{}]}
+    assert ready.about_the_player("What should I work on this week?", [found]) == (
+        f"{found['answer']} Shall I make you a puzzle set for that?"
+    )
+    assert ready.about_the_player("make me a plan for what to work on", [found]) is None
+    thrown = {"answer": "Against example_friend on 3 May, 12.Qb3.", "worst": {}}
+    assert ready.about_the_player("show me one i was winning and threw", [{"games": []}, thrown]) == thrown["answer"]
+    assert ready.about_the_player("what should i work on", [{"patterns": []}]) is None
+
+
+def test_the_reason_for_the_better_move_can_come_from_the_move_before():
+    without = TAKEN | {"better": TOLD["better"] | {"why": None, "in_short": "9.c3 was better: you stay level."}}
+    assert ready.answer("whats the best move there", [], [TOLD, without]) == TOLD["better"]["in_short"]
+    elsewhere = TOLD | {"position": "another"}
+    assert ready.answer("whats the best move there", [], [elsewhere, without]).startswith(
+        "9.c3 was better: you stay level."
+    )
 
 
 def test_the_better_move_stays_out_while_they_are_solving():
     kept = TOLD | {"better": "Kept back: they are still solving this."}
-    assert ready.answer("whats the best move", [], kept) is None
+    assert ready.answer("whats the best move", [], [kept]) is None
 
 
 def test_the_best_move_is_called_that():
-    assert ready.answer("whats the best move", [], {k: v for k, v in TOLD.items() if k != "better"}) == (
+    assert ready.answer("whats the best move", [], [{k: v for k, v in TOLD.items() if k != "better"}]) == (
         "9.Bg5 was the best move."
     )
 
@@ -93,6 +123,30 @@ def test_two_moves_are_compared():
     assert ready.answer("9.Bg5 or 9.Bh6?", [TAKEN | {"position": "another"}, TOLD]) is None
 
 
+def test_the_better_move_with_a_reason_is_named_when_two_are_compared():
+    level = TAKEN | {"better": TOLD["better"] | {"why": None, "in_short": "9.c3 was better: you stay level."}}
+    said = "9.c3 was better than both: it protects your pawn on d4."
+    assert ready.answer("9.Bg5 or 9.Bh6?", [level, TOLD]).endswith(said)
+    assert ready.answer("9.Bg5 or 9.Bh6?", [TOLD, level]).endswith(said)
+
+
+def test_what_the_best_move_does_is_said_when_its_reason_leaves_it_out():
+    wins = TOLD["better"] | {"in_short": "9.Bxh7 was better: you have mate in 5.",
+                             "what_follows": ["9.Bxh7+: your bishop takes their pawn on h7, check"]}  # fmt: skip
+    assert ready.answer("whats the best move", [], [TOLD | {"better": wins}]) == (
+        "9.Bxh7 was better: you have mate in 5. It takes their pawn on h7, check."
+    )
+
+
+def test_what_is_lost_comes_with_the_captures():
+    lost = TAKEN | {"count": "In all, they win a bishop."}
+    assert ready.answer("ok but what do i lose", [], [lost]) == (
+        "9...gxh6 takes your bishop on h6. In all, they win a bishop."
+    )
+    many = lost | {"what_follows": [*lost["what_follows"] * 4]}
+    assert ready.answer("ok but what do i lose", [], [many]) == "In all, they win a bishop."
+
+
 def test_what_the_other_side_can_play():
     theirs = TAKEN | {"by": "White, the opponent", "in_short": "9.Bh6 lets you win a bishop.", "label": "Blunder",
                       "now": "You are winning, and you are 3 points ahead."}  # fmt: skip
@@ -102,19 +156,33 @@ def test_what_the_other_side_can_play():
     assert ready.answer("cant they just play Bh6?", [theirs | {"in_short": "9.Bh6 is a mistake."}]).startswith(
         "They can, but it does not help them. "
     )
+    trade = theirs | {"in_short": "9.Bxh6 misses a way to win a knight.", "move": "9.Bxh6"}
+    assert ready.answer("cant they just take?", [trade]).startswith(
+        "They can, but 9.Bxh6 misses a way to win a knight. 9...gxh6 takes back. "
+    )
+    quiet = theirs | {"in_short": "9.g4 is an inaccuracy.", "move": "9.g4", "now": "You are winning.",
+                      "count": "Nothing is taken. The count does not change: you are 4 points ahead."}  # fmt: skip
+    assert ready.answer("cant they just play g4?", [quiet]) == (
+        "They can, but it does not help them. Nothing is taken, and you are still 4 points ahead. You are winning."
+    )
     fine = theirs | {"label": "Best", "in_short": "9.Bh6 is their best move."}
     assert ready.answer("what if they play Bh6", [fine]).startswith("They can. 9.Bh6 is their best move. You are ")
 
 
 def test_how_a_played_on_game_went():
     cost = "9.Bg5 cost you the most."
-    said = ready.answer("How did I do, and what should I have looked for?", [TOLD], None, cost)
+    said = ready.answer("How did I do, and what should I have looked for?", [TOLD], [], cost)
     assert said.startswith("9.Bg5 cost you the most. It allows 9...f6, ")
     assert said.endswith("Before you move, ask what their next move could attack.")
-    assert ready.answer("how did i do", [], None, "You did well.") == "You did well."
+    assert ready.answer("how did i do", [], [], "You did well.") == "You did well."
+    well = "You did well: none of your moves lost much."
+    assert ready.answer("which move was my worst", [], [], well) == "None of your moves lost much."
+    assert ready.answer("how did i do, what should i have looked for", [], [], "You did well.") == (
+        "You did well. There was nothing you had to spot."
+    )
 
 
 def test_a_bishop_that_was_taken_can_be_taken_back_only_when_the_line_does_so():
-    assert ready.answer("cant i take back?", [], TAKEN) is None
+    assert ready.answer("cant i take back?", [], [TAKEN]) is None
     back = TAKEN | {"what_follows": [*TAKEN["what_follows"], "10.Qxh6: your queen takes their pawn on h6"]}
-    assert ready.answer("cant i take back?", [], back) == f"You can: 10.Qxh6 takes back. {TOLD['count']}"
+    assert ready.answer("cant i take back?", [], [back]) == f"You can: 10.Qxh6 takes back. {TOLD['count']}"

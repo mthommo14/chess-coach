@@ -260,13 +260,14 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         line = _line(start, pv, min(len(pv), 2 * ahead))
         rows = facts.verdict_rows(start, best, (sign * cp_before, pv), (sign * cp_before, pv[1:]))
         said = facts.says_something(facts.why(rows, voice))
-        if said and _does_that_too(after, move, said):
+        if said and _does_that_too(start, after, move, said):
             said = None
+        said = said and facts.out_of_danger(said, start, best, voice)
         line = _told(start, line, asked=asked, quiet=not facts.wins_or_loses(said))
         about = replace(
             about, better=words.numbered(start.fen(), [best.uci()]), better_why=said,
             better_wins=_soon_wins(start, line),
-            refutes=_refutes(start, best, reply) if cp_before < MATE_FROM else None,
+            refutes=_refutes(start, best, reply, loses=lost > 0 and not said) if cp_before < MATE_FROM else None,
         )  # fmt: skip
         out["better"] = _better(about, start, line, sign * cp_before, voice, session_id)
     out["in_short"] = facts.reason(about, voice)
@@ -302,14 +303,20 @@ def _moves(ucis: list[str]) -> list[chess.Move]:
     return [chess.Move.from_uci(u) for u in ucis]
 
 
-def _does_that_too(after: chess.Board, move: chess.Move, said: str) -> bool:
-    """Whether the move that was played attacks all that the better one does: then that is not what made it better."""
+def _does_that_too(start: chess.Board, after: chess.Board, move: chess.Move, said: str) -> bool:
+    """Whether the move that was played does all that the better one does: then that is not what made it better."""
+    if said.startswith("Develops"):
+        home = chess.BB_RANK_1 if start.turn else chess.BB_RANK_8
+        return start.piece_type_at(move.from_square) in (chess.KNIGHT, chess.BISHOP) and bool(
+            home & chess.BB_SQUARES[move.from_square]
+        )
     squares = [chess.parse_square(s) for s in re.findall(r"\bon ([a-h][1-8])\b", said)]
     return said.startswith("Attacks") and bool(squares) and all(s in after.attacks(move.to_square) for s in squares)
 
 
-def _refutes(start: chess.Board, best: chess.Move, reply: list[str]) -> str | None:
-    """The mate the better move has against the reply that hurts the move played: the plainest reason there is."""
+def _refutes(start: chess.Board, best: chess.Move, reply: list[str], *, loses: bool) -> str | None:
+    """What the better move has against the reply that hurts the move played: the plainest reason there is. A mate is
+    always worth saying. With `loses` the reply won material, and it is looked up what it wins now."""
     b = start.copy(stack=False)
     b.push(best)
     answer = chess.Move.from_uci(reply[0]) if reply else None
@@ -323,7 +330,18 @@ def _refutes(start: chess.Board, best: chess.Move, reply: list[str]) -> str | No
         b.pop()
         if found:
             return f"{said} then runs into {words.numbered(b.fen(), [mate.uci()]).rstrip('#')}, mate"
-    return None
+    if not loses or b.is_game_over():
+        return None
+    line = [best.uci(), reply[0], *(m.uci() for m in _search(b, DEPTH).get("pv", [])[: 2 * AHEAD])]
+    points = exchange.settled(start, line)
+    if not points:
+        return None
+    gained = [exchange.balance(at, start.turn) - exchange.balance(start, start.turn) for _, at in points]
+    if min(gained) < 0:
+        return None
+    if gained[0] > 0 and gained[-1] > 0:
+        return f"{said} then loses {exchange.haul(start, points[0][1], start.turn)}"
+    return f"{said} then wins nothing"
 
 
 def _soon_wins(start: chess.Board, line: list[str]) -> str | None:
