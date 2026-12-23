@@ -3,6 +3,7 @@ import type { BoardArrow, GameReview, MoveLabel } from '@/api/types';
 
 import { drillHint } from '../drill';
 import { gradeOf, isMarked, worthMarking, type Grade } from '../reviewModel';
+import { isAsked } from '../store/layers';
 import type { Board } from '../store/model';
 
 export interface Overlay {
@@ -36,8 +37,8 @@ function own({ show, trial, subject, line, retry }: Board, { review, label }: Kn
     return { ...NOTHING, arrows: step.attacks.map((to) => ({ from, to, tone: 'neutral' })) };
   }
   if (trial) {
-    const asked = trial.find && trial.line.cursor === 0 ? trial.find : null;
-    return { grade: badge(trial.judged && trial.line.cursor === 1 ? gradeOf(trial.judged) : null), arrows: asked?.arrows ?? [], squares: asked?.highlights ?? [] };
+    const asked = isAsked(trial) ? trial.find : null;
+    return { grade: badge(trial.judged && trial.line.cursor === trial.lead + 1 ? gradeOf(trial.judged) : null), arrows: asked?.arrows ?? [], squares: asked?.highlights ?? [] };
   }
   switch (subject.kind) {
     case 'game': {

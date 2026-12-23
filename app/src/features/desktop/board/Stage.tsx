@@ -1,31 +1,33 @@
 // The board on show and the rows around it: who has the move, what the board is about, its moves, and its buttons.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { AiGame, GameReview } from '@/api/types';
 
 import { evaluationFor, useAppearance } from '../appearance';
 import { act, factsOf } from '../drive/acts';
-import { draw, flip, goPart, goTo, pause, playOnBoard, stepTo, takePieces } from '../drive/actions';
+import { draw, flip, goPart, goTo, pause, playOnBoard, stepTo } from '../drive/actions';
 import { useAiGame, usePlayer, useReview } from '../drive/data';
+import type { Evaluation } from '../drive/evaluation';
 import { useEvaluation } from '../drive/useEvaluation';
+import { analysisOf, useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
-import { shownFen, shownLine, shownMove } from '../store/line';
-import type { Board, Line as Moves } from '../store/model';
+import { shownFen, shownMove } from '../store/line';
+import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
-import { owesMove } from '../store/play';
 import { conceals, controllerOf, isLoading, stripOf, type Fact } from '../store/status';
-import { drillOf, sessionOf } from '../store/subjects';
 import { useBoard } from '../store/workspace';
 import { controlsOf } from './controlTable';
 import { DeskBoard } from './DeskBoard';
 import { Drive } from './Drive';
 import { EvalBar } from './EvalBar';
 import { Line } from './Line';
+import { aheadOf, lasting, lineOn, refusedOf, saidOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
 import { gradesFor, pliesOf, sentenceFor } from './plies';
 import { Chapters, Graph, Pips, Slot } from './Slot';
 import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, slotOf } from './slots';
+import { listenForTouch } from './sound';
 import { Strip } from './Strip';
 
 /** The buttons of the board on show. A phone on its side has them over the talk. */
@@ -36,25 +38,16 @@ export function Controls() {
 
 export function Stage({ size }: { readonly size: number }) {
   const board = useBoard();
-  const look = useAppearance();
-  const pen = usePen();
-  const evaluation = useEvaluation();
   const review = useReview(board).data;
   const ai = useAiGame(board).data;
+  const evaluation = useEvaluation();
   const level = usePlayer().data?.level.name ?? null;
+  const shown = evaluationFor(useAppearance(), level);
+  const hidden = conceals(board);
+  useEffect(listenForTouch, []);
 
-  const fen = shownFen(board);
-  const who = controllerOf(board);
   const strip = stripOf(board, { review, ai });
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
-  const hidden = conceals(board);
-  const shown = evaluationFor(look, level);
-  const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
-  const engine = look.arrows && !hidden && !board.show ? evaluation.lines.flatMap((line) => (line.moves[0] ? [line.moves[0].uci] : [])) : [];
-  const marks = overlayOf(board, { fen, review, label, engine });
-  const tried = board.subject.kind === 'note' ? board.subject.tries : (sessionOf(board)?.puzzle?.wrongCount ?? 0) + (drillOf(board)?.mistakes ?? 0);
-  const line = lineOn(board);
-  const labels = (ai?.moves ?? []).map((move): Grade | null => (move.label ? gradeOf({ label: move.label, mark: null }) : null));
   return (
     <>
       <Strip
@@ -65,78 +58,113 @@ export function Stage({ size }: { readonly size: number }) {
       />
       <div className="play">
         <EvalBar cp={evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
-        <DeskBoard
-          // Each board has its own selection and marks, and one does not glide into another.
-          key={board.id}
-          fen={isLoading(board) ? null : fen}
-          orientation={board.orientation}
-          size={size}
-          lastMove={shownMove(board)}
-          interactive={canMove(board)}
-          onMove={playOnBoard}
-          ahead={waitsFor(board)}
-          frame={who === 'you' ? null : who}
-          grade={marks.grade}
-          arrows={marks.arrows}
-          squares={marks.squares}
-          refused={tried}
-          drawing={board.drawn}
-          onDraw={draw}
-          pen={pen}
-          // A hand on the board stops the coach, and the pieces are the player's.
-          onTouch={() => (who === 'coach' ? takePieces() : pause())}
-        />
+        <Position board={board} review={review} ai={ai} evaluation={evaluation} size={size} />
       </div>
-      <About board={board} review={review} ai={ai} />
-      <div className="track">
-        <Line plies={pliesOf(line, gradesFor(board, review, labels))} at={line.cursor} sentence={sentenceFor(board)} onPick={stepTo} />
-        <Controls />
-      </div>
+      <Moves board={board} review={review} ai={ai} />
     </>
   );
 }
 
-/** The moves under the board: those of whatever is on it. */
-function lineOn(board: Board): Moves {
-  const { show } = board;
-  if (!show) return shownLine(board);
-  return { start: show.start, moves: show.steps.map(({ uci, san, fen }) => ({ uci, san, fen, by: 'coach', note: null })), cursor: show.at };
+/** The board itself, with what is drawn on it. */
+function Position({ board, review, ai, evaluation, size }: {
+  readonly board: Board;
+  readonly review: GameReview | null;
+  readonly ai: AiGame | null;
+  readonly evaluation: Evaluation;
+  readonly size: number;
+}) {
+  const { arrows } = useAppearance();
+  const pen = usePen();
+  const fen = shownFen(board);
+  const who = controllerOf(board);
+  // The best moves as one word: Stockfish says something new many times a second, and seldom another move.
+  const best = arrows && !board.show && !conceals(board) ? evaluation.lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : '';
+  const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
+  const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
+  const ahead = aheadOf(board, ai);
+  return (
+    <DeskBoard
+      // Each board has its own selection and marks, and one does not glide into another.
+      key={board.id}
+      fen={isLoading(board) ? null : fen}
+      orientation={board.orientation}
+      size={size}
+      lastMove={shownMove(board)}
+      interactive={ahead === null && canMove(board)}
+      onMove={playOnBoard}
+      ahead={ahead}
+      frame={who === 'you' ? null : who}
+      grade={over.grade}
+      arrows={over.arrows}
+      squares={over.squares}
+      refused={refusedOf(board)}
+      drawing={board.drawn}
+      onDraw={draw}
+      pen={pen}
+      // A hand on the board stops what plays by itself, and the pieces are the player's. A game between others goes on.
+      onTouch={() => {
+        if (board.show?.playing || board.runs || (board.subject.kind === 'walk' && board.subject.going)) pause();
+      }}
+    />
+  );
 }
 
-/** The player's colour while the other side thinks, so that a move can be lined up. */
-function waitsFor(board: Board) {
-  if (board.trial || board.show) return null;
-  const { subject } = board;
-  const theirs = owesMove(board) || (subject.kind === 'ai' && subject.status === 'playing' && board.line.moves.some((move) => move.by === 'me'));
-  return theirs && board.line.cursor === board.line.moves.length ? board.side : null;
-}
-
-function About({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
-  const { subject, line } = board;
-  const kind = slotOf(board);
-  if (!kind) return null;
-  const course = subject.kind === 'game' ? review && courseOfGame(review) : ai && courseOfAiGame(ai);
+/** What the board is about, its moves and the buttons. */
+function Moves({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
+  // The line, the graph and the parts say where they are when the keyboard moves along them, so it is not said twice.
+  const [reading, setReading] = useState(false);
+  const line = lineOn(board);
+  const labels = (ai?.moves ?? []).map((move): Grade | null => (move.label ? gradeOf({ label: move.label, mark: null }) : null));
   return (
     <div className="track">
-      <Slot>
-        {subject.kind === 'walk' && subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}
-        {kind === 'graph' && course ? <Graph course={course} ply={line.cursor} onSeek={goTo} /> : null}
-        {subject.kind === 'puzzles' && subject.session ? <Pips {...pipsOf(subject.session)} /> : null}
-      </Slot>
+      <div onFocus={() => setReading(true)} onBlur={() => setReading(false)}>
+        <About board={board} review={review} ai={ai} />
+        <Line plies={pliesOf(line, gradesFor(board, review, labels))} at={line.cursor} sentence={sentenceFor(board)} onPick={stepTo} />
+      </div>
+      <Controls />
+      <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
+        {isLoading(board) ? '' : saidOf(line)}
+        {/* The same words for another move are said again. */}
+        {line.cursor % 2 === 1 ? '\u00a0' : ''}
+      </span>
     </div>
   );
 }
 
+function About({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
+  const { subject, line } = board;
+  switch (slotOf(board)) {
+    case null:
+      return null;
+    case 'chapters':
+      return <Slot>{subject.kind === 'walk' && subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}</Slot>;
+    case 'pips':
+      return <Slot>{subject.kind === 'puzzles' && subject.session ? <Pips {...pipsOf(subject.session)} /> : null}</Slot>;
+    case 'graph':
+      if (subject.kind === 'ai') return <Slot>{ai ? <AiGraph board={board} ai={ai} /> : null}</Slot>;
+      return <Slot>{review ? <Graph course={courseOfGame(review)} ply={line.cursor} onSeek={goTo} /> : null}</Slot>;
+  }
+}
+
+/** A game that is still going on has only what Stockfish has found here. */
+function AiGraph({ board, ai }: { readonly board: Board; readonly ai: AiGame }) {
+  const engine = useEngine();
+  const { lines } = useAppearance();
+  const { moves, cursor } = board.line;
+  const found = moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? null);
+  return <Graph course={courseOfAiGame(ai, found)} ply={cursor} onSeek={goTo} />;
+}
+
+function often(tick: () => void) {
+  const timer = setInterval(tick, 250);
+  return () => clearInterval(timer);
+}
+const never = () => () => undefined;
+
 /** A fact in words, with how long it has been going on. */
 function useFact(fact: Fact | null): string | null {
-  const [now, setNow] = useState(Date.now);
-  const since = fact?.since ?? null;
-  useEffect(() => {
-    if (!since) return undefined;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [since]);
-  if (!fact || !since) return fact?.says ?? null;
-  const seconds = Math.round((now - Date.parse(since)) / 1000);
-  return seconds > 0 ? `${fact.says} for ${seconds} s` : fact.says;
+  const since = fact?.since ? Date.parse(fact.since) : null;
+  const seconds = () => (since === null ? 0 : Math.max(0, Math.floor((Date.now() - since) / 1000)));
+  const lasts = useSyncExternalStore(since === null ? never : often, seconds, seconds);
+  return fact && lasting(fact.says, lasts);
 }

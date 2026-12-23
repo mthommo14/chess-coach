@@ -8,6 +8,8 @@ import { endingOf, isOver, shownFen, showStep } from '../store/line';
 import { turnOf, type Board } from '../store/model';
 
 const MATED = 10_000;
+/** Enough for a line that is 36 high. */
+const COURSE_DEPTH = 12;
 
 export interface EvaluatedLine {
   /** White's evaluation. */
@@ -77,6 +79,15 @@ export function evaluationOf(board: Board, engine: EngineState, review: GameRevi
   return { fen, cp: best[0]?.cp ?? null, lines: best, status };
 }
 
+/** Longer games keep the end of their graph empty until the server has gone through them: the engine remembers no more. */
+const COURSE = 240;
+
+/** A game between AIs that is still going on gets its graph from the engine here, from the start on, when it has nothing else to do. */
+function coursePositions({ subject, line, trial }: Board): Look[] {
+  if (subject.kind !== 'ai' || subject.status === null || subject.status === 'done' || trial) return [];
+  return line.moves.slice(0, COURSE).filter((move) => !isOver(move.fen)).map((move) => ({ fen: move.fen, lines: 1, depth: COURSE_DEPTH }));
+}
+
 /** The positions the engine has to look at for this board, the one on show first. */
 export function looksFor(board: Board, review: GameReview | null, lines: number): Look[] {
   const fen = shownFen(board);
@@ -88,9 +99,10 @@ export function looksFor(board: Board, review: GameReview | null, lines: number)
     const order = [...ahead.keys()].slice(show.at);
     return order.filter((index) => known[index] === null && !isOver(ahead[index]!)).map((index) => ({ fen: ahead[index]!, lines: 1, depth: STEP_DEPTH }));
   }
-  if (isOver(fen)) return [];
+  const behind = coursePositions(board);
+  if (isOver(fen)) return behind;
   const stored = storedFor(board, review);
   if (stored && stored.line.length > 0 && lines === 1) return [];
-  return [{ fen, lines, depth: FULL_DEPTH }];
+  return [{ fen, lines, depth: FULL_DEPTH }, ...behind];
 }
 

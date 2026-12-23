@@ -1,0 +1,58 @@
+// What the stage takes from the board on show, besides what the store says of it already. Pure.
+import type { AiGame, Color } from '@/api/types';
+
+import { drillTurn } from '../drill';
+import { colorName, turnOf, type Board, type Line } from '../store/model';
+import { fenAt, shownLine } from '../store/line';
+import { owesMove } from '../store/play';
+import { aiSide, drillOf, sessionOf } from '../store/subjects';
+import { sayMove } from '../format';
+
+/** The moves under the board: those of whatever is on it. */
+export function lineOn(board: Board): Line {
+  const { show } = board;
+  if (!show) return shownLine(board);
+  return { start: show.start, moves: show.steps.map(({ uci, san, fen }) => ({ uci, san, fen, by: 'coach', note: null })), cursor: show.at };
+}
+
+/** The player's colour while the other side is about to move, so that a move can be lined up. */
+export function aheadOf(board: Board, ai: AiGame | null): Color | null {
+  const { subject, line, side, trial, show } = board;
+  if (trial || show || line.cursor < line.moves.length) return null;
+  switch (subject.kind) {
+    case 'play':
+      return owesMove(board) ? side : null;
+    case 'puzzles':
+      return sessionOf(board)?.puzzle?.phase === 'replying' ? side : null;
+    case 'lesson': {
+      const drill = drillOf(board);
+      return drill && drillTurn(drill) === 'opponent' ? side : null;
+    }
+    case 'ai': {
+      const mine = ai?.id === subject.id ? aiSide(ai) : null;
+      return subject.status === 'playing' && mine !== null && turnOf(fenAt(line)) !== mine ? mine : null;
+    }
+    case 'game':
+    case 'walk':
+    case 'note':
+      return null;
+  }
+}
+
+/** How often a move on this board was not the answer. It only ever grows, so each one sends its piece back. */
+export const refusedOf = (board: Board): number =>
+  board.subject.kind === 'note' ? board.subject.tries : (sessionOf(board)?.puzzle?.wrongCount ?? 0) + (drillOf(board)?.mistakes ?? 0);
+
+/** The move that led to the position on the board, for who does not see it: "Black, knight takes f7". */
+export function saidOf(line: Line): string {
+  const move = line.moves[line.cursor - 1];
+  if (!move) return line.moves.length > 0 ? 'Before the first move' : '';
+  const mover = turnOf(line.cursor === 1 ? line.start : line.moves[line.cursor - 2]!.fen);
+  return `${colorName(mover)}, ${sayMove(move.san)}`;
+}
+
+/** "thinking for 12 s": something that takes time, and how long it has. */
+export function lasting(says: string, seconds: number): string {
+  if (seconds < 1) return says;
+  return seconds < 60 ? `${says} for ${seconds} s` : `${says} for ${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}

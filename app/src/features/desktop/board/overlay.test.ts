@@ -33,6 +33,21 @@ describe('a step of a lesson', () => {
   test('and they are gone while the player tries a move', () => expect(overlayOf(walk(3, { trying: 'e2e4' }), known).arrows).toEqual([]));
 });
 
+describe('moves that are tried', () => {
+  const judged = { label: 'Mistake', mark: null };
+  const trial = (cursor: number, count: number, more = {}) => board({ kind: 'game' }, { trial: { line: line(count, cursor), before: null, retryOf: null, judged: null, find: null, lead: 0, ...more } as never });
+  test('the first one wears what the review makes of it', () => {
+    expect(overlayOf(trial(1, 2, { judged }), known).grade).toBe('mistake');
+    expect(overlayOf(trial(2, 2, { judged }), known).grade).toBeNull();
+  });
+  const find = { arrows: [arrow('a1', 'a2')], highlights: ['a1'] };
+  test('what the coach asks is drawn once the moves up to it are played, and until one is tried', () => {
+    expect(overlayOf(trial(1, 2, { find, lead: 2 }), known).squares).toEqual([]);
+    expect(overlayOf(trial(2, 2, { find, lead: 2 }), known)).toMatchObject({ arrows: find.arrows, squares: ['a1'] });
+    expect(overlayOf(trial(3, 3, { find, lead: 2, judged }), known)).toMatchObject({ grade: 'mistake', arrows: [], squares: [] });
+  });
+});
+
 test('a clue belongs to its position', () => {
   const clue = { fen: START_FEN, arrows: [], squares: ['e2'] };
   expect(overlayOf(board({ kind: 'play' }, { clue }), known).squares).toEqual(['e2']);

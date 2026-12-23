@@ -373,8 +373,11 @@ export function DeskBoard(props: DeskBoardProps) {
   const refusals = useRef(props.refused ?? 0);
   useLayoutEffect(() => {
     const count = props.refused ?? 0;
+    if (count === refusals.current) return;
     if (count > refusals.current && tried.current) bringBack(tried.current.from, place(tried.current.to), 140);
     refusals.current = count;
+    // Asking for the answer counts like a wrong move, and then no piece comes back.
+    tried.current = null;
   });
 
   // A piece put down by hand is already where it goes, and what it took is gone with it.

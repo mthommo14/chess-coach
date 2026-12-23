@@ -29,7 +29,7 @@ export function pliesOf(line: Pick<Line, 'start' | 'moves'>, gradeAt: (index: nu
 export function gradesFor(board: Board, review: GameReview | null, labels: readonly (Grade | null)[] = []): (index: number) => Grade | null {
   const { subject, trial, show } = board;
   if (show) return () => null;
-  if (trial) return (index) => (index === 0 && trial.judged ? gradeOf(trial.judged) : null);
+  if (trial) return (index) => (index === trial.lead && trial.judged ? gradeOf(trial.judged) : null);
   if (subject.kind === 'game' && review?.id === subject.id) {
     return (index) => {
       const move = review.moves[index];
