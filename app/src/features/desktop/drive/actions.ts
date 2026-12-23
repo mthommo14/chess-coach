@@ -32,7 +32,7 @@ import { putAiGame } from './aiGames';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, triedShow, whyShow } from './shows';
-import { goWalk, helpInWalk, messageOf, nextInWalk, startWalk, tell, tryInWalk } from './walks';
+import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, startWalk, tell, tryInWalk } from './walks';
 
 const { change, update } = workspace;
 const newThreadId = () => localId('t');
@@ -124,6 +124,17 @@ export function stepBoard(delta: number) {
 /** What an open page shows becomes a thread as soon as something is done with it, and any page gives way to the thread. */
 const settle = () => update((space) => threads.takeLook(space, newThreadId(), now()));
 
+/** A lesson goes on in its thread, also when the page of lessons only shows it. The id is that of its board there. */
+function lessonGoesOn(): string {
+  const { subject } = workspace.onShow();
+  if (threads.isLooking(workspace.get())) {
+    settle();
+    // What the step says belongs in the new thread too.
+    if (subject.kind === 'walk' && subject.walk) showWalk(workspace.onShow().id, subject.walk);
+  }
+  return workspace.onShow().id;
+}
+
 function addToThread(board: Board) {
   settle();
   update((space) => threads.touch(threads.addBoard(space, space.active, board), space.active, now()));
@@ -211,7 +222,7 @@ const mine = (text: string) => ({ kind: 'user', id: localId('u'), text, createdA
 /** A lesson on the board, in a thread of its own. Without `how` it asks first how the player would like it. */
 export function teach(source: Pick<WalkRequest, 'note' | 'opening' | 'line' | 'step'>, title: string, how?: WalkHow) {
   const board = freeBoard(newId());
-  const asked = `Teach me ${title.replace(/^The /, 'the ')}`;
+  const asked = source.opening || /^The /.test(title) ? `Teach me the ${title.replace(/^The /, '')}` : `Teach me this: ${title}`;
   update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now(), { asked }));
   const { id } = workspace.active();
   tell(id, [mine(asked)], {
@@ -230,7 +241,8 @@ export const lookAt = (boards: readonly Board[], active?: string) => update((spa
 
 /** A move by the player, whatever it means there. */
 export function playOnBoard(uci: string) {
-  settle();
+  if (workspace.onShow().subject.kind === 'walk') lessonGoesOn();
+  else settle();
   const before = workspace.onShow();
   const { id } = before;
   const drilled = drillOf(before);
@@ -267,8 +279,8 @@ export function stepBy(delta: 1 | -1) {
   const board = workspace.onShow();
   if (!board.trial && !board.show && board.subject.kind === 'walk') {
     const { cursor, moves } = board.line;
-    if (delta === 1 && cursor === moves.length) return nextInWalk(board.id);
-    if (delta === -1 && cursor === 0) return void goWalk(board.id, { to: 'back' });
+    if (delta === 1 && cursor === moves.length) return nextInWalk(lessonGoesOn());
+    if (delta === -1 && cursor === 0) return void goWalk(lessonGoesOn(), { to: 'back' });
   }
   change((it) => step(it, delta));
 }
@@ -291,10 +303,10 @@ export function pause() {
 
 /** On with it, from where it was stopped. A game that is over is played through, one move after another. */
 export function goOn() {
-  const { subject, id, show, trial } = workspace.onShow();
+  const { subject, show, trial } = workspace.onShow();
   if (show) return change(playShow);
   if (trial) return goBack();
-  if (subject.kind === 'walk') return nextInWalk(id);
+  if (subject.kind === 'walk') return nextInWalk(lessonGoesOn());
   if (subject.kind === 'ai' && subject.status === 'paused') return void tellAiGame(subject.id, 'resume');
   if (subject.kind === 'game' || subject.kind === 'ai') change(run);
 }
@@ -302,7 +314,7 @@ export function goOn() {
 /** "Let me play": the pieces are the player's, over whatever was going on. */
 export const takePieces = () => change((board) => startTrial(board));
 
-export const goPart = (part: string) => goWalk(workspace.onShow().id, { part });
+export const goPart = (part: string) => goWalk(lessonGoesOn(), { part });
 export const flip = () => change((board) => ({ ...board, orientation: other(board.orientation) }));
 /** Arrows and squares of the player's own, on the position on the board. */
 export const draw = (drawn: Drawn) => change((board) => ({ ...board, drawn: drawn.strokes.length > 0 ? drawn : null }));
@@ -333,7 +345,7 @@ const mark = (id: string, fen: string, uci: string) =>
 export function hint() {
   const board = workspace.onShow();
   const { subject, id } = board;
-  if (subject.kind === 'walk') return void helpInWalk(id, false);
+  if (subject.kind === 'walk') return void helpInWalk(lessonGoesOn(), false);
   if (subject.kind === 'puzzles') {
     // What to look for comes first, in words, and the piece after it. Without the server there are no words.
     const puzzle = sessionOf(board)?.puzzle;
@@ -351,7 +363,7 @@ export function hint() {
 export function showMe() {
   const board = workspace.onShow();
   const { subject, id, retry: ply } = board;
-  if (subject.kind === 'walk') return void helpInWalk(id, true);
+  if (subject.kind === 'walk') return void helpInWalk(lessonGoesOn(), true);
   if (subject.kind === 'puzzles') return puzzleAct('reveal');
   if (subject.kind === 'note' && subject.answer) return change((now_) => noteTry(now_, subject.answer!.uci), id);
   if (drillOf(board)) return changeDrill(drillHelp, id);
@@ -359,8 +371,8 @@ export function showMe() {
 }
 
 export function skip() {
-  const { subject, id } = workspace.onShow();
-  if (subject.kind === 'walk') nextInWalk(id);
+  const { subject } = workspace.onShow();
+  if (subject.kind === 'walk') nextInWalk(lessonGoesOn());
   // Skipped is gone past: the answer is not told, and the next one is there.
   else change((board) => openPuzzle(actOnPuzzle(board, { type: 'skip', now: now() }), (sessionOf(board)?.index ?? 0) + 1, now()));
 }
