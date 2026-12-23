@@ -180,6 +180,7 @@ def test_nobody_waits_for_another_job_to_read_a_review(client, no_later_steps, m
     with lock.pipeline(), pytest.raises(lock.PipelineBusyError):
         jobs.run(job_id)
     assert seen[-1] is True
+    assert client.get(f"/api/jobs/{job_id}").json()["step"] == "Adding it to the other games"  # what the app goes by
 
 
 def test_a_game_that_somebody_waits_for_gets_its_share_of_a_busy_machine(monkeypatch):

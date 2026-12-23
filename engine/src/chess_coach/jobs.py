@@ -377,6 +377,8 @@ def _game(job_id: str, args: dict) -> dict:
         if not rows:
             raise JobError("There are no moves in that game.")
         _show(job_id, game, rows, None)
+    # Another job can have the tables for minutes. The new step tells the app that the whole review can be read.
+    state.update_job(job_id, step="Adding it to the other games", done=0, total=0)
     with _alone():
         one_game.add(game, rows)
         result = {"game_id": game_id, "new_games": int(new), "ready": 1}
