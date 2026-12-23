@@ -11,8 +11,9 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import captions, commentary, events
+from chess_coach import captions, commentary, events, exchange
 
+OPENING = 26  # pieces and pawns that are still there
 MIDDLE = (chess.D4, chess.E4, chess.D5, chess.E5)
 _PLAIN = re.compile(r"(?:You|They) (?:play|castle)\b")  # the caption of a move that takes and threatens nothing
 
@@ -55,6 +56,8 @@ def _idea(board: chess.Board, move: chess.Move, you: chess.Color, caption: dict)
     after.push(move)
     if not after.is_checkmate() and (given := _gives(board, after, move, you)):
         return Idea(given, [], True, True)
+    if _pawn_back(board, after, move):
+        return Idea(f"{'You have your' if board.turn == you else 'They have their'} pawn back.", [], True)
     said, plain = caption["says"], _PLAIN.match(caption["says"])
     if not plain and not said.endswith("out of danger."):
         return Idea(said, caption["attacks"], True)
@@ -62,6 +65,16 @@ def _idea(board: chess.Board, move: chess.Move, you: chess.Color, caption: dict)
     if purpose and (plain or purpose[1]):
         return Idea(*purpose, not plain)
     return Idea(said, [], not plain)
+
+
+def _pawn_back(board: chess.Board, after: chess.Board, move: chess.Move) -> bool:
+    """Whether a move of the opening takes back the one pawn its side was short of. With every piece still there, a pawn
+    is all that a gambit has cost."""
+    if board.piece_type_at(move.to_square) != chess.PAWN or exchange.balance(board, board.turn) != -1:
+        return False
+    white, black = (board.occupied_co[color] & ~board.pawns for color in chess.COLORS)
+    whole = chess.popcount(white) == chess.popcount(black) and chess.popcount(board.occupied) >= OPENING
+    return whole and exchange.gain(after.copy(stack=False), move.to_square) == 0
 
 
 def _given(board: chess.Board, after: chess.Board, move: chess.Move) -> int:
@@ -152,7 +165,9 @@ def _pawn(
         return f"{whose} pawn on {to} challenges {other} pawn on {at}.", [at]
     if move.to_square in MIDDLE:
         opened = _opened(board, after, move)
-        return f"{whose} pawn takes space in the middle{f' and lets the {opened} out' if opened else ''}.", []
+        does = f"goes to {to}, takes space in the middle and lets the {opened} out" if opened else (
+            f"goes to {to} and takes space in the middle")  # fmt: skip
+        return f"{whose} pawn {does}.", []
     guards = [chess.square_name(q) for q in aimed if q in MIDDLE]
     return (f"{whose} pawn on {to} keeps an eye on {guards[0]}.", []) if guards else None
 

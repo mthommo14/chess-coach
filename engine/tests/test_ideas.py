@@ -14,7 +14,8 @@ def last(pgn: str, you: chess.Color = chess.WHITE) -> ideas.Idea:
 @pytest.mark.parametrize(
     ("pgn", "says"),
     [
-        ("1. e4", "Your pawn takes space in the middle and lets the bishop and queen out."),
+        ("1. e4", "Your pawn goes to e4, takes space in the middle and lets the bishop and "
+         "queen out."),
         ("1. e4 e5 2. Nf3 Nc6 3. Bc4", "Your bishop comes out and looks at f7, beside their king."),
         ("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O", "You castle: your king is safer, and your rook comes to the middle."),
         ("1. d4 Nf6 2. c4 e6 3. Nc3 d5 4. Bg5", "Your bishop comes out and pins their knight on f6: behind it stands "
@@ -33,6 +34,14 @@ def test_a_sacrifice_says_what_is_given_and_why_the_king_should_not_take():
     found = last("1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Ng5 h6 6. Nxf7")
     assert found.says == "You give your knight for their pawn on f7. If their king takes, it can never castle."
     assert found.gives and found.concrete
+
+
+def test_a_gambit_pawn_that_comes_back_is_said_to_be_back():
+    scotch = "1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4 Nf6 5. e5 d5 6. Bb5 Ne4 7. Nxd4"
+    assert last(scotch).says == "You have your pawn back."
+    assert last(scotch, chess.BLACK).says == "They have their pawn back."
+    assert "back" not in last("1. e4 e5 2. Nf3 Nc6 3. Nxe5").says  # it was not short of one
+    assert "pawn back" not in last("1. d4 d5 2. c4 dxc4 3. e3 b5 4. a4 c6 5. axb5 cxb5 6. Qf3 Nc6 7. Bxc4").says
 
 
 def test_a_rook_has_an_open_file_only_while_there_are_pawns_of_its_own():
