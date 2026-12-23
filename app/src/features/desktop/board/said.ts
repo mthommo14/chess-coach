@@ -52,20 +52,24 @@ function clueOf(board: Board): string {
   return piece ? `Hint: the ${pieceName(piece.code)} on ${piece.square}` : '';
 }
 
-/** What is said when something changes on the board: the move, and then what is asked now, or how it came out. */
-export function saidOn(board: Board, strip: Pick<Strip, 'left'>): string {
+/** What is said when something changes on the board: what has happened, and what is asked now or how it came out. */
+export interface Said {
+  readonly news: string;
+  readonly asks: string;
+}
+
+export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   const game = saidInGame(board);
-  if (game !== null) return game;
+  if (game !== null) return { news: game, asks: '' };
   const move = saidOf(lineOn(board));
-  if (board.show) return `${strip.left}${move ? `: ${move}` : ''}`;
-  if (!isSaidOver(board)) return move;
+  if (board.show) return { news: sentences([`${strip.left}${move ? `: ${move}` : ''}`]), asks: '' };
+  if (!isSaidOver(board)) return { news: sentences([move]), asks: '' };
   const session = sessionOf(board);
   const missed = missOf(board) !== null;
   const begins = session?.puzzle?.phase === 'solving' && board.line.moves.length <= 1 && !missed;
   const over = sayMoves(strip.left);
-  // The move is no news after a wrong try, nor where the coach has looked at it since. One that mates has said so itself.
-  const known = missed || (board.subject.kind === 'walk' && phaseOf(board) === 'answered');
-  return sentences([begins ? `Puzzle ${session.index + 1}` : '', known ? '' : move, move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]);
+  // After a wrong try the move before it is no news, and a move that mates has said so itself.
+  return { news: missed ? '' : sentences([begins ? `Puzzle ${session.index + 1}` : '', move]), asks: sentences([move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]) };
 }
 
 const ORDER = 'KQRBNP';

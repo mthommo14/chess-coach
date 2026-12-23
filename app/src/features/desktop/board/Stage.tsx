@@ -25,7 +25,7 @@ import { Line } from './Line';
 import { aheadOf, lasting, lineOn, refusedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { Clocks } from './play/Clocks';
-import { saidOn } from './said';
+import { saidOn, type Said } from './said';
 import { useRefusal } from './play/useRefusal';
 import { usePen } from './pen';
 import { gradesFor, pliesOf, sentenceFor } from './plies';
@@ -126,8 +126,11 @@ function Position({ board, review, ai, evaluation, gone, size, onRefuse }: {
   );
 }
 
+/** Words that are read out again although they are the same. */
+const again = (words: string, count: number) => (words && count % 2 === 1 ? `${words}\u00a0` : words);
+
 /** What the board is about, its moves and the buttons. */
-function Moves({ board, review, ai, said }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null; readonly said: string }) {
+function Moves({ board, review, ai, said }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null; readonly said: Said }) {
   // The line, the graph and the parts say where they are when the keyboard moves along them, so it is not said twice.
   const [reading, setReading] = useState(false);
   const line = lineOn(board);
@@ -140,9 +143,9 @@ function Moves({ board, review, ai, said }: { readonly board: Board; readonly re
       </div>
       <Controls />
       <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
-        {isLoading(board) ? '' : said}
-        {/* The same words for another move, or for another wrong one, are said again. */}
-        {(line.cursor + refusedOf(board)) % 2 === 1 ? '\u00a0' : ''}
+        {/* Each of the two is of its own, so that only what is new is read out. The same words about another move, or
+            about another wrong one, are said again. */}
+        <span>{isLoading(board) ? '' : again(said.news, line.cursor)}</span> <span>{isLoading(board) ? '' : again(said.asks, refusedOf(board))}</span>
       </span>
     </div>
   );
