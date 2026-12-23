@@ -44,7 +44,7 @@ player() {
     "$root/.local/player.json" "$1"
 }
 
-# The players besides the usual one, without where their data is on this computer. Nothing when there are none.
+# The players besides the usual one: who they are. The rest is published with their games. Nothing when there are none.
 more_players() {
   setting CHESS_COACH_MORE_PLAYERS | python3 -c '
 import json, pathlib, sys
@@ -53,7 +53,7 @@ if not text and file.exists():
     text = file.read_text(encoding="utf-8-sig")
 players = json.loads(text or "[]")
 if players:
-    print(json.dumps([{k: v for k, v in p.items() if k != "data"} for p in players]), end="")' "$root/.local/players.json"
+    print(json.dumps([{k: p.get(k) for k in ("id", "username", "name")} for p in players]), end="")' "$root/.local/players.json"
 }
 
 for tool in vercel npx python3; do command -v "$tool" >/dev/null || fail "$tool was not found."; done

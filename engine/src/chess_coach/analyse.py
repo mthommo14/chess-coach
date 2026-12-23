@@ -27,7 +27,7 @@ import chess.pgn
 
 from chess_coach import stockfish
 from chess_coach.collect import played_in
-from chess_coach.config import PERTH, games_parquet, moves_parquet, parquet_dir, raw_dir, username
+from chess_coach.config import games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
 
@@ -271,7 +271,7 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
 
 def _start(days: int | None, since: str | None) -> datetime:
     if since:
-        return datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=PERTH).astimezone(UTC)
+        return datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=time_zone()).astimezone(UTC)
     return datetime.now(UTC) - timedelta(days=days if days is not None else 30)
 
 
@@ -321,7 +321,7 @@ def run(
     if game_ids is not None:
         print(f"engine analysis: {len(todo)} of {len(game_ids)} chosen games are new")
     else:
-        since_text = f"{start.astimezone(PERTH):%Y-%m-%d %H:%M} AWST"
+        since_text = f"{start.astimezone(time_zone()):%Y-%m-%d %H:%M %Z}"
         print(f"engine analysis: {len(todo)} new {time_class} games since {since_text}")
         if none := none_played(days, since, time_class):
             print(f"{none} Choose others with --time-class, or look further back with --days.")

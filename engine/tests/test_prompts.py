@@ -3,6 +3,7 @@
 import re
 
 from chess_coach.coach import prompts, tools
+from chess_coach.config import Coaching
 
 
 def spec(name: str, where: str = "mcp") -> tools.Spec:
@@ -36,6 +37,16 @@ def test_what_is_always_read_stays_small():
     assert len(prompts.INSTRUCTIONS) < 2_000  # clients cut longer instructions
     for text in (prompts.rules_for_text_chat(), prompts.app_prompt()):
         assert "{{" not in text and "Rules for chess facts" in text
+
+
+def test_the_notes_go_by_the_players_own_focus_and_time_zone(monkeypatch):
+    monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "look at every check first")
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Asia/Tokyo")
+    said = prompts.contract("data", board=True)
+    assert "Coaching focus agreed with the player: look at every check first" in said
+    assert "the player is in Asia/Tokyo, now UTC+09:00." in said
+    monkeypatch.setattr(prompts, "coaching", Coaching)
+    assert prompts.NO_FOCUS in prompts.contract("data", board=True)
 
 
 def test_a_job_is_explained_once_in_a_conversation(built):

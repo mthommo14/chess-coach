@@ -12,7 +12,7 @@ import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 import { signOut } from '@/features/signin/SignInGate';
 import { useWorkspace } from '@/features/workspace/WorkspaceProvider';
 import { haptics } from '@/lib/haptics';
-import { formatPerthDateTime } from '@/lib/time';
+import { formatDateTime } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -144,7 +144,7 @@ function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
           {progress}
         </AppText>
         <AppText textRole="label" color={colors.foregroundMuted} numberOfLines={1}>
-          {set.count} {set.count === 1 ? 'puzzle' : 'puzzles'} · {formatPerthDateTime(set.created_at)}
+          {set.count} {set.count === 1 ? 'puzzle' : 'puzzles'} · {formatDateTime(set.created_at)}
         </AppText>
       </View>
       <Icon name="chevronRight" size={15} color={colors.iconSubtle} weight="semibold" />

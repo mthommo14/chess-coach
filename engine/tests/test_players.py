@@ -219,18 +219,20 @@ def test_an_unknown_player_is_refused_and_no_choice_is_the_usual_one(both):
     assert both.get("/api/games", headers={players.HEADER: "main"}).text == both.get("/api/games").text
     health = both.get("/api/health", headers={players.HEADER: "nobody"}).json()
     assert health["players"] == [
-        {"id": "main", "username": "example_player", "name": "Alex"},
-        {"id": "friend", "username": "example_friend", "name": "Sam"},
+        {"id": "main", "username": "example_player", "name": "Alex", "time_zone": "Australia/Perth"},
+        {"id": "friend", "username": "example_friend", "name": "Sam", "time_zone": "Australia/Perth"},
     ]
 
 
 def test_a_job_is_told_whose_games_it_is_about(friend, monkeypatch):
     seen = []
+    monkeypatch.setenv("CHESS_COACH_COACHING_START", "2026-11-01")  # the usual player's, and not for the other
     monkeypatch.setattr(jobs.subprocess, "Popen", lambda *a, env, **k: seen.append(env) or type("P", (), {"pid": 1}))
     jobs._spawn(state.add_job("refresh", {})[0]["id"])
     with config.playing_as(friend):
         jobs._spawn(state.add_job("refresh", {})[0]["id"])
         assert (config.data_dir() / "job_logs").exists()
+    assert seen[1]["CHESS_COACH_COACHING_START"] == "" and seen[1]["CHESS_COACH_TIME_ZONE"] == "Australia/Perth"
     named = [(e["CHESS_COACH_USERNAME"], e["CHESS_COACH_DATA_DIR"]) for e in seen]
     assert named == [("example_player", str(config.data_dir())), ("example_friend", str(friend.data))]
 
@@ -238,10 +240,19 @@ def test_a_job_is_told_whose_games_it_is_about(friend, monkeypatch):
 @pytest.mark.parametrize("text", [
     "{", "5", '[{"id": "a"}]', '[{"id": "main", "username": "x"}]', '[{"id": "a-b; DROP", "username": "x"}]',
     '[{"id": "a", "username": "x"}, {"id": "a", "username": "y"}]',
+    '[{"id": "a", "username": "x", "time_zone": "Mars/Olympus"}]',
 ])  # fmt: skip
 def test_a_list_that_is_wrong_stops_the_start(built, monkeypatch, text):
     from chess_coach import api
 
     monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", text)
     with pytest.raises(players.PlayersError):
+        api.create_app()
+
+
+def test_a_wrong_time_zone_stops_the_start(built, monkeypatch):
+    from chess_coach import api
+
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Mars/Olympus")
+    with pytest.raises(ValueError, match="Mars/Olympus is no time zone"):
         api.create_app()

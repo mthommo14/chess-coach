@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS sign_ins (
 CREATE TABLE IF NOT EXISTS sign_in_tries (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     what        TEXT NOT NULL,            -- 'code' asked for one, 'check' entered one
-    who         TEXT NOT NULL,            -- a hash of the network address, or 'owner' for the allowed address
+    who         TEXT NOT NULL,            -- a hash: of a network, or of the address codes are sent to
     at          REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sign_in_tries_who ON sign_in_tries(what, who, at);
@@ -227,16 +227,27 @@ ALTER TABLE chat_turns ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;  -- 1 when 
         hosted_once="""
 CREATE TABLE invites (
     id           TEXT PRIMARY KEY,
-    secret_hash  TEXT NOT NULL,           -- SHA-256 of what the link carries, so the table alone lets no one in
+    secret_hash  TEXT NOT NULL UNIQUE,    -- SHA-256 of what the link carries, so the table alone lets no one in
     created_at   REAL NOT NULL,
-    expires_at   REAL NOT NULL
+    expires_at   REAL NOT NULL,
+    used_by      TEXT,                    -- the address it was first opened with, which it then belongs to
+    revoked_at   REAL
 );
 CREATE TABLE guest_sign_ins (
     token_hash  TEXT PRIMARY KEY,         -- SHA-256 of the cookie
     invite_id   TEXT NOT NULL REFERENCES invites(id),
-    email       TEXT NOT NULL,            -- what the guest wrote, only to tell sessions apart: nobody checked it
     created_at  REAL NOT NULL,
     expires_at  REAL NOT NULL
+);
+""",
+    ),
+    Migration(
+        5,
+        "which player a model call was for",
+        """
+CREATE TABLE model_spend_by (             -- unless it was the usual one
+    spend_id  INTEGER PRIMARY KEY,        -- the id in model_spend
+    player    TEXT NOT NULL
 );
 """,
     ),

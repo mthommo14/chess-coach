@@ -5,13 +5,15 @@ MCP gets the same from `start_session`. The notes for a job come later, with the
 (`contract`), so neither reads how to build an opening lesson when the question was about last night's game.
 """
 
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from chess_coach.config import hosted, player_name, username
+from chess_coach.config import coaching, hosted, player_name, username
 
 PLAYBOOK = Path(__file__).with_name("playbook")
 TEXT_ONLY = "\n# In a text chat\n"  # a job's last section, for a coach with no board
+NO_FOCUS = "No coaching focus has been agreed with the player yet."
 
 
 def _read(name: str) -> str:
@@ -24,7 +26,13 @@ def fill(text: str) -> str:
         rule = f"The player's name is {name}. You do not need it in every reply."
     else:
         rule = "You have not been told the player's name, so do not address them by one."
-    return text.replace("{{USERNAME}}", username()).replace("{{NAME_RULE}}", rule)
+    text = text.replace("{{USERNAME}}", username()).replace("{{NAME_RULE}}", rule)
+    if "{{TIME_ZONE}}" in text or "{{FOCUS}}" in text:
+        goes_by = coaching()
+        now = datetime.now(goes_by.time_zone)
+        focus = f"Coaching focus agreed with the player: {goes_by.focus}" if goes_by.focus else NO_FOCUS
+        text = text.replace("{{TIME_ZONE}}", f"{goes_by.time_zone.key}, now UTC{now:%:z}").replace("{{FOCUS}}", focus)
+    return text
 
 
 def _always(who: str, surface: str, surface_title: str) -> str:

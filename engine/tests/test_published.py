@@ -30,7 +30,8 @@ def there(sent, tmp_path_factory, monkeypatch):
     """The hosted copy's empty folder."""
     monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path_factory.mktemp("hosted")))
     monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
-    return sent
+    with config.playing_as(None):  # as `players.Choose` does for each request
+        yield sent
 
 
 def test_the_bucket_is_private_and_names_nobody(sent):
@@ -168,6 +169,35 @@ def test_each_player_has_a_shelf_and_the_rest_is_stored_once(friend, supabase, t
             with db.connect() as con:
                 seen[config.username()] = con.execute("SELECT min(opp_username) FROM games").fetchone()[0]
     assert seen == {"example_player": "opp1", "example_friend": "pal1"}
+
+
+def test_each_players_coaching_settings_are_published(friend, supabase, tmp_path_factory, monkeypatch):
+    openings.openings_dir().mkdir()
+    for part in openings.PARTS:
+        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
+    openings.import_book()
+    monkeypatch.setenv("CHESS_COACH_COACHING_START", "2026-11-01T11:45")
+    monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "Look twice.")
+    mine = config.coaching()
+    listed = json.loads(os.environ["CHESS_COACH_MORE_PLAYERS"])
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", json.dumps([listed[0] | {"time_zone": "Europe/London"}]))
+    published.publish()
+    assert not [n for n in (b"example_", b"Example_", b"Alex", b"Sam") if n in supabase.objects["shared/manifest.json"]]
+
+    for name in config.COACHING_VARIABLES.values():
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path_factory.mktemp("hosted")))
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", '[{"id": "friend", "username": "example_friend"}]')
+    with config.playing_as(None):
+        assert config.coaching() == config.Coaching()  # nothing was fetched yet
+        published.ensure()
+        assert config.coaching() == mine and mine.start and "benchmark" in queries.kpi_summary()
+    assert [p["time_zone"] for p in players.listed()] == ["Australia/Perth", "Europe/London"]
+    with config.playing_as(players.find("friend")):
+        published.ensure()
+        assert config.coaching().start is None and config.coaching().focus is None
+        assert "benchmark" not in queries.kpi_summary()
 
 
 def test_nothing_is_sent_while_a_player_has_no_data(friend, supabase):

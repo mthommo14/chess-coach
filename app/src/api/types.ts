@@ -115,6 +115,8 @@ export interface Player {
   readonly id: string;
   readonly username: string;
   readonly name: string | null;
+  /** The IANA name of the zone their days and times are shown in. */
+  readonly time_zone: string;
 }
 
 export interface Health {

@@ -3,7 +3,7 @@ tools: get_mistakes, get_profile, find_thrown_games
 ---
 # What goes wrong, and whether it is changing
 
-Reads: `get_mistakes` for the kinds of mistake that repeat, ranked by the points they cost; `get_profile` for rating, clock and the benchmark; `find_thrown_games` for the games they were winning and did not win.
+Reads: `get_mistakes` for the kinds of mistake that repeat, ranked by the points they cost; `get_profile` for rating, clock and how the last games compare with the ones before; `find_thrown_games` for the games they were winning and did not win.
 
 1. Lead with the costliest one and what share of the lost points it is.
 2. Say how many games it rests on. `note` says when that is too few: then it is a first hint, not a pattern.
