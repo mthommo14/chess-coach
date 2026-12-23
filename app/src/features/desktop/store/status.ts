@@ -181,7 +181,7 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
         case 'paused':
           return strip(line.cursor === 0 ? 'Go on when you like.' : `We are at move ${Number(fenAt(line).split(' ')[5]) - (turnOf(fenAt(line)) === 'white' ? 1 : 0)}. Go on when you like.`);
         case 'done':
-          return strip(`That is ${subject.title.replace(/^The /, 'the ')}.`);
+          return strip(/^The /.test(subject.title) ? `That is the ${subject.title.slice(4)}.` : 'That is the whole lesson.');
         default:
           return strip('Go on when you like.');
       }
