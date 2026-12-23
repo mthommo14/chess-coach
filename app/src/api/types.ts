@@ -185,8 +185,9 @@ export interface BoardEvent {
   readonly point?: number | null;
 }
 
-export type BoardMode = 'free' | BoardEventKind | 'puzzle';
-export type MoveBy = 'me' | 'coach' | 'puzzle';
+export type BoardMode = 'free' | BoardEventKind | 'puzzle' | 'lesson';
+/** Who played a move: `engine` is Stockfish as the opponent, and `lesson` a move of the lesson's own line. */
+export type MoveBy = 'me' | 'coach' | 'puzzle' | 'engine' | 'lesson';
 
 export interface BoardMove extends Move {
   readonly by: MoveBy;
@@ -208,6 +209,15 @@ export interface BoardPuzzle {
   readonly revealed: boolean;
 }
 
+/** The opening lesson on the board: `learn` steps through a line, and `drill` plays it from memory. */
+export interface BoardLesson {
+  readonly lesson_id: string;
+  readonly line_id: string;
+  readonly part: 'learn' | 'drill';
+  readonly finished: boolean;
+  readonly wrong_moves: readonly WrongMove[];
+}
+
 export interface BoardAnswer extends Move {
   readonly event_id: string;
 }
@@ -226,6 +236,7 @@ export interface BoardState {
   readonly puzzle: BoardPuzzle | null;
   /** The reviewed game a `free` board was opened from, and the move. */
   readonly game?: BoardGame | null;
+  readonly lesson?: BoardLesson | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];
@@ -259,11 +270,22 @@ export type ChatEvent =
     }
   | { readonly event: 'done'; readonly data: Record<string, never> };
 
+/** One question and its answer as the server kept them. `events` is empty while the turn is running. */
+export interface ChatTurn {
+  readonly message: string;
+  readonly board: BoardState | null;
+  readonly status: 'running' | 'done' | 'stopped' | 'failed';
+  readonly events: readonly ChatEvent[];
+  readonly created_at: IsoTimestamp;
+}
+
 export type ChatEventName = ChatEvent['event'];
 
 export type AttemptResult = 'solved' | 'failed' | 'skipped';
 
 export interface AttemptRequest {
+  /** The same each time this result is sent, so that a repeat counts once. */
+  readonly id?: string;
   readonly set_id: string | null;
   readonly puzzle_id: string;
   readonly result: AttemptResult;
@@ -277,7 +299,7 @@ export interface OkResponse {
   readonly ok: true;
 }
 
-// ---------- games, reviews and progress (the desktop screens) ----------
+// ---------- games, reviews and progress (the web workspace) ----------
 
 export type GameOutcome = 'won' | 'lost' | 'drew';
 export type TimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily';
@@ -349,9 +371,20 @@ export interface ReviewMoment {
   readonly contexts: readonly string[];
 }
 
-/** A move of a line, with what it does on the board in a few words, or null when there is nothing plain to say. */
+/** A move of a line, with one sentence for the player about what it does, and what the moved piece now attacks when that is its point. */
 export interface ToldMove extends Move {
-  readonly does: string | null;
+  readonly says: string;
+  readonly attacks: readonly string[];
+}
+
+/** What a wrong answer to a puzzle runs into: the move, then the reply until the damage is done. */
+export interface WrongMoveAnswer extends Move {
+  readonly fen: string;
+  readonly label: MoveLabel;
+  readonly win_before: number;
+  readonly win_after: number;
+  readonly comment: string;
+  readonly line: readonly ToldMove[];
 }
 
 /** What a move's label does not say: it is still in the opening book, a sound move that offers material, or a mate missed or allowed in a game already won or lost. */
@@ -442,56 +475,6 @@ export interface TrainingPattern {
   readonly meaning: string;
 }
 
-export interface PracticeGame {
-  readonly id: string;
-  readonly game_id: string | null;
-  readonly ply: number | null;
-  readonly color: Color;
-  readonly level: number;
-  readonly start_fen: string;
-  readonly fen: string;
-  readonly moves: readonly Move[];
-  readonly line: string;
-  readonly your_turn: boolean;
-  readonly stockfish_played: string | null;
-  readonly result: string | null;
-}
-
-export type PracticeGameRequest =
-  | { readonly game_id: string; readonly ply: number; readonly level: number }
-  | { readonly fen: string; readonly color?: Color; readonly level: number };
-
-/** The player's move that cost the most in a practice game. */
-export interface CostliestMove extends Move {
-  /** Its place in the practice game's moves. */
-  readonly index: number;
-  readonly move: string;
-  readonly fen: string;
-  readonly label: MoveLabel;
-  readonly win_before: number;
-  readonly win_after: number;
-  readonly comment: string;
-  /** The move and what it runs into, from `fen`. */
-  readonly line: readonly ToldMove[];
-  readonly best_line: readonly ToldMove[];
-}
-
-export interface PracticeComparison {
-  readonly id: string;
-  readonly color: Color;
-  readonly result: string | null;
-  readonly moves_played: number;
-  readonly win_at_start: number;
-  readonly win_now: number;
-  readonly depth: number;
-  readonly costliest: CostliestMove | null;
-  readonly game: {
-    readonly outcome: GameOutcome;
-    readonly opponent: string;
-    readonly win_at_same_move: number | null;
-  } | null;
-}
-
 export interface ProgressMistake extends TrainingPattern {
   readonly count: number;
   readonly games: number;
@@ -536,45 +519,15 @@ export interface ProgressReport {
   readonly checks: readonly CoachNote[];
 }
 
-// ---------- games between two models ----------
-
-export interface AiPlayer {
-  readonly model: string;
-  readonly name: string;
-  readonly accuracy: number | null;
-  readonly labels: Readonly<Partial<Record<MoveLabel, number>>>;
-}
-
-/** What the model said and what Stockfish says. Stockfish's part is null until the game has been analysed. */
-export interface AiMove extends Move {
-  readonly ply: number;
-  /** The model's own reason, written before Stockfish saw the move. */
-  readonly said: string;
-  readonly seconds: number;
-  /** The illegal moves it tried first. */
-  readonly refused: readonly string[];
-  readonly label?: MoveLabel | null;
-  /** White's evaluation after the move. */
-  readonly eval_cp?: number | null;
-  readonly best?: string | null;
-  readonly comment?: string | null;
-}
-
-export interface AiGameSummary {
-  readonly id: string;
-  readonly white: AiPlayer;
-  readonly black: AiPlayer;
-  readonly effort: string;
-  readonly started_at: IsoTimestamp;
-  readonly result: string;
-  readonly ended_by: string;
-  /** The loser's costliest move; null in a draw. */
-  readonly turning_ply: number | null;
-  readonly plies?: number;
-}
-
-export interface AiGame extends AiGameSummary {
-  readonly moves: readonly AiMove[];
+/** Which step of Stockfish's strength gives away about as much a move as the player does. */
+export interface Strength {
+  /** Null until enough games are analysed. */
+  readonly level: number | null;
+  /** How surely it is that step and not the next: the player's own average is only known so well. */
+  readonly confidence: 'good' | 'fair' | 'low' | null;
+  /** Analysed rapid games of the player's it rests on, and how many it takes. */
+  readonly games: number;
+  readonly games_needed: number;
 }
 
 // ---------- opening lessons ----------
@@ -630,6 +583,8 @@ export interface Lesson extends LessonSummary {
 }
 
 export interface LessonProgressRequest {
+  /** The same each time this result is sent, so that a repeat counts once. */
+  readonly id?: string;
   readonly lesson_id: string;
   readonly line_id: string;
   readonly mistakes: number;

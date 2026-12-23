@@ -1,6 +1,6 @@
 import type { Lesson, LessonLeave, LessonMove } from '@/api/types';
 
-import { firstNote, openingLine, openingPosition, startHere } from './lessonModel';
+import { branchName, openingLine, startHere } from './lessonModel';
 
 const move = (uci: string, san: string, by: 'you' | 'opponent', note: string | null = null): LessonMove => ({
   uci, san, by, note, win: 50, popularity: null, games: 0, source: 'book',
@@ -34,16 +34,11 @@ test('a lesson opens on the line to learn first, then on the first one not drill
   expect(openingLine({ ...lesson(), lines: [{ ...a!, drills: 1 }, { ...b!, drills: 2 }] }).id).toBe('a');
 });
 
-test('the notes are visited in order', () => {
+test('a line is named by the moves that tell it from the others', () => {
   const { lines } = lesson();
-  expect(firstNote(lines[1]!, 0)).toBe(3);
-  expect(firstNote(lines[1]!, 3)).toBeNull();
-  expect(firstNote(lines[0]!, 0)).toBeNull();
-});
-
-test('an opening is shown at the last position all its lines share', () => {
-  expect(openingPosition(lesson())).toEqual({
-    fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
-    lastMove: { from: 'e7', to: 'e5' },
-  });
+  expect(branchName({ lines }, lines[0]!)).toBe('2.Nf3');
+  expect(branchName({ lines }, lines[1]!)).toBe('2.Nc3');
+  const longer = { ...lines[0]!, id: 'c', moves: [...lines[0]!.moves, move('b8c6', 'Nc6', 'opponent'), move('f1b5', 'Bb5', 'you')] };
+  const other = { ...lines[0]!, id: 'd', moves: [...lines[0]!.moves, move('g8f6', 'Nf6', 'opponent')] };
+  expect([longer, other, lines[1]!].map((line) => branchName({ lines: [longer, other, lines[1]!] }, line))).toEqual(['2...Nc6 3.Bb5', '2...Nf6', '2.Nc3']);
 });

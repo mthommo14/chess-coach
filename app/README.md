@@ -1,28 +1,30 @@
 # ChessBrain app
 
-The app for ChessBrain, in two layouts.
-In a browser window 900 pixels or wider it is the desktop workspace described next.
-Anywhere else it is the phone app: a chat with the coach and, beside it, a Practice board that he and the coach share.
+The app for ChessBrain, in two parts.
+In a browser, at any width, it is the workspace described next.
+In Expo Go on an iPhone it is the phone app: a chat with the coach and, beside it, a Practice board that he and the coach share.
 The coach puts positions, lines and moves to find on the board; he moves pieces, and the coach sees what he did with his next message.
 Puzzle sets play on the same board.
-It runs in Expo Go on iPhone with no custom native build, and on the web for testing.
+The phone app needs no custom native build, and a browser no longer shows it.
 
 - Expo SDK 58 (React Native 0.88, React 19.3), Expo Router, TypeScript in strict mode.
 - Package manager: npm (Node 24, npm 11).
 - The API it talks to is `docs/api.md` at the repo root.
 
-## The desktop workspace
+## The web workspace
 
-`src/features/desktop/` is plain DOM and one stylesheet, scoped under `.cc`, and the phone never loads it (`DesktopApp.tsx` is an empty stand-in for native).
+`src/features/desktop/` is plain DOM with its own stylesheets, scoped under `.cc`.
+Only the `.web.tsx` routes load it, so the phone app never does.
 [docs/desktop-ux.md](docs/desktop-ux.md) is its design.
 
-- One rail, one board and one dock on every working screen, so the board stays where it is from Coach to Review to Puzzles.
-- The address says where you are: `/?view=review&game=<id>&ply=<n>`, and Back works.
-- The chat, the shared board, the puzzle rules and the API client are the phone app's own code, so the two behave the same.
-- The board's colours, coordinates, highlights, dots and size are the player's choice, kept in the browser.
+- One board in the middle, Stockfish and one tool on the left, the coach on the right.
+  Up to 900 pixels wide, the tool and the coach share the space under the board.
+- Boards are tabs: a game against Stockfish, one of the player's games, a puzzle set or an opening lesson.
+- Stockfish runs in the browser, from `public/engine/`.
+- The chat's stream, the puzzle rules, the attempt queue and the API client are the phone app's own code, so the two behave the same.
 - `npm run build:web` writes `dist/`, which the backend serves at `http://localhost:8000`.
 
-## The two panes on a phone or a narrow window
+## The two panes of the phone app
 
 - On a screen 768 points or wider, such as a tablet, Chat is on the left and Practice on the right, with a divider that can be dragged.
   The board pane keeps at least 360 points, the chat keeps at least 360, and the board pane takes at most 70% of the width, as in T3 Code's web app.
@@ -63,7 +65,7 @@ All commands run from `app/`.
 | Command | What it does |
 |---|---|
 | `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
-| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock serves the phone layout only; the desktop workspace needs the real backend. |
+| `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock serves the phone app only; the web workspace needs the real backend. |
 | `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
@@ -73,7 +75,10 @@ All commands run from `app/`.
 | `npm run check` | Type check, lint and tests in one go. |
 | `npm run doctor` | Run `expo-doctor`. |
 | `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
-| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/flatPieces.ts` from the piece SVGs in `assets/pieces/`. |
+| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` from the piece SVGs in `assets/pieces/`. |
+| `npm run pieces:fetch` | Fetch the piece sets in `public/pieces/` that come from Lichess, at a fixed commit. |
+| `npm run icons` | Draw the app's icons and the favicon from the mark in `Brand.tsx`. It needs `CHROME=/path/to/chrome`. |
+| `npm run about` | Rebuild `public/about.html` from `THIRD_PARTY_NOTICES.md`. |
 | `npx expo export --platform ios` | Prove the iOS bundle builds (output in `dist/`). |
 | `npx expo export --platform web` | Build the web target (output in `dist/`). |
 
@@ -120,16 +125,17 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 
 | Path | What it holds |
 |---|---|
-| `src/app/` | Routes: the workspace with Chat and Practice (`index.tsx`) and the set list (`sets.tsx`). |
+| `src/app/` | Routes: the phone app's Chat and Practice (`index.tsx`) and set list (`sets.tsx`), and the web workspace (`_layout.web.tsx`). |
 | `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
 | `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
 | `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |
-| `src/features/desktop/` | The desktop workspace: shell, board, screens, palette, geometry and stylesheet. |
-| `src/features/workspace/` | How the panes share the screen: the rules (`paneRules.ts`), the provider (pane on screen, dots, divider width) and the divider. |
+| `src/features/desktop/` | The web workspace: `store/` (tabs and what happens on them), `engine/` (Stockfish in the browser), `drive/` (what connects them), `board/`, `left/`, `library/`, `coach/`, `shell/` and `styles/`. |
+| `src/features/workspace/` | How the phone app's panes share the screen: the rules (`paneRules.ts`), the provider (pane on screen, dots, divider width) and the divider. |
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture and piece generators. |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon and About page generators. |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
-| `docs/desktop-ux.md` | The design of the desktop workspace. |
-| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the Cburnett chess pieces, the typefaces and the icons. |
+| `docs/desktop-ux.md` | The design of the web workspace. |
+| `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons and the About page. |
+| `THIRD_PARTY_NOTICES.md` | Licences for the T3 Code design, the chess pieces, Stockfish, the typefaces and the icons. |

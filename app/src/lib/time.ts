@@ -66,9 +66,6 @@ export function formatDateTime(iso: string): string {
   return date ? `${date}, ${formatTime(iso)}` : '';
 }
 
-// The names from when every player was in Perth, which src/features/desktop still uses.
-export { formatDate as formatPerthDate, formatTime as formatPerthTime };
-
 /** Whole seconds as "12s", "1m 05s". */
 export function formatElapsed(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, seconds)}s`;

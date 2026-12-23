@@ -1,12 +1,11 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ReplyActions } from '@/features/chat/AssistantMessage';
 import { ChatPane } from '@/features/chat/ChatPane';
 import { useChat } from '@/features/chat/ChatProvider';
-import { PlayerSwitch } from '@/features/players/PlayerSwitch';
 import { PracticePane } from '@/features/practice/PracticePane';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { refreshSetSummaries } from '@/features/puzzle/setSummaries';
@@ -146,12 +145,6 @@ export default function WorkspaceScreen() {
               }
         }
       />
-      <PlayerSwitch look="phone" />
-      {Platform.OS === 'web' ? (
-        <AppText textRole="caption" color={colors.foregroundSecondary} style={styles.hint}>
-          To see your game reviews, widen the window or zoom out.
-        </AppText>
-      ) : null}
       <View style={styles.row} onLayout={onLayout}>
         {area ? (
           <>
@@ -213,7 +206,6 @@ function HeaderTitle(props: { readonly subtitle: string | null; readonly alert: 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  hint: { textAlign: 'center', paddingHorizontal: 12, paddingBottom: 4 },
   row: { flex: 1, flexDirection: 'row' },
   fill: { flex: 1 },
   hidden: { display: 'none' },

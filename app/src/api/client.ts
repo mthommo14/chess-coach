@@ -8,11 +8,10 @@ import { playerHeaders } from './player';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
-  AiGame,
-  AiGameSummary,
   AttemptRequest,
   ChatEvent,
   ChatRequest,
+  ChatTurn,
   ErrorBody,
   ErrorCode,
   GameOutcome,
@@ -26,16 +25,15 @@ import type {
   LessonProgressRequest,
   LessonSummary,
   OkResponse,
-  PracticeComparison,
-  PracticeGame,
-  PracticeGameRequest,
   Profile,
   ProgressReport,
   PuzzleSet,
   PuzzleSetSummary,
+  Strength,
   TrainingPattern,
   TrainingSetRequest,
   TriedMove,
+  WrongMoveAnswer,
 } from './types';
 
 /** A failed API call, carrying the contract's error code and a message safe to show. */
@@ -162,6 +160,8 @@ export const api = {
     requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`, { signal }),
   postAttempt: (attempt: AttemptRequest) =>
     requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
+  chat: async (sessionId: string, signal?: AbortSignal) =>
+    (await requestJson<{ turns: ChatTurn[] }>(`/chat/${encodeURIComponent(sessionId)}`, { signal })).turns,
   interrupt: (sessionId: string) =>
     requestJson<OkResponse>(`/chat/${encodeURIComponent(sessionId)}/interrupt`, {
       method: 'POST',
@@ -176,28 +176,17 @@ export const api = {
   jobs: async (signal?: AbortSignal) => (await requestJson<{ jobs: Job[] }>('/jobs', { signal })).jobs,
   job: (id: string, signal?: AbortSignal) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }),
   startJob: (job: JobRequest) => requestJson<Job>('/jobs', { method: 'POST', body: job }),
+  strength: (signal?: AbortSignal) => requestJson<Strength>('/strength', { signal }),
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,
   tryMove: (game: string, ply: number, move: string) =>
     requestJson<TriedMove>(`/games/${encodeURIComponent(game)}/try`, { method: 'POST', body: { ply, move } }),
+  wrongMove: (fen: string, move: string) => requestJson<WrongMoveAnswer>('/wrong-move', { method: 'POST', body: { fen, move } }),
   makeTrainingSet: (request: TrainingSetRequest) =>
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
-  startPracticeGame: (request: PracticeGameRequest) =>
-    requestJson<PracticeGame>('/practice-games', { method: 'POST', body: request }),
-  practiceGame: (id: string, signal?: AbortSignal) =>
-    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}`, { signal }),
-  /** `seen` is how many moves the board shows; `moved_on` comes back when the game has a different number. */
-  practiceMove: (id: string, move: string, seen: number) =>
-    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/moves`, { method: 'POST', body: { move, seen } }),
-  practiceTakeBack: (id: string, seen: number) =>
-    requestJson<PracticeGame>(`/practice-games/${encodeURIComponent(id)}/take-back`, { method: 'POST', body: { seen } }),
-  practiceComparison: (id: string, signal?: AbortSignal) =>
-    requestJson<PracticeComparison>(`/practice-games/${encodeURIComponent(id)}/comparison`, { signal }),
   lessons: async (signal?: AbortSignal) => (await requestJson<{ lessons: LessonSummary[] }>('/lessons', { signal })).lessons,
   lesson: (id: string, signal?: AbortSignal) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`, { signal }),
-  aiGames: async (signal?: AbortSignal) => (await requestJson<{ games: AiGameSummary[] }>('/ai-games', { signal })).games,
-  aiGame: (id: string, signal?: AbortSignal) => requestJson<AiGame>(`/ai-games/${encodeURIComponent(id)}`, { signal }),
   postLessonProgress: (body: LessonProgressRequest) =>
     requestJson<OkResponse>('/lesson-progress', { method: 'POST', body }),
 };

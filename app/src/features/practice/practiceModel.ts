@@ -5,21 +5,9 @@
 // been played from there, each with who played it; `cursor` is how many of them are on screen.
 // Moving from an earlier position replaces what came after it. A puzzle keeps its grading in the
 // puzzle machine, and its moves are copied into the same history.
-import type { AttemptRequest, BoardAnswer, BoardEvent, BoardGame, BoardState, Color, PuzzleSet } from '@/api/types';
-import {
-  attemptPayload,
-  carryOn,
-  createPuzzleState,
-  isFinished,
-  moveFromUci,
-  playUci,
-  puzzleReducer,
-  restoreFinished,
-  type LastMove,
-  type PlayedMove,
-  type PuzzleAction,
-  type PuzzleState,
-} from '@/features/puzzle/puzzleMachine';
+import type { BoardAnswer, BoardEvent, BoardGame, BoardState, Color, PuzzleSet } from '@/api/types';
+import { isFinished, moveFromUci, playUci, type LastMove, type PlayedMove, type PuzzleAction, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { actOnSession, overlook, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -28,20 +16,6 @@ export interface FindTry {
   readonly uci: string;
   readonly san: string;
   readonly correct: boolean;
-}
-
-/** A puzzle set playing on the board. */
-export interface PuzzleSession {
-  readonly set: PuzzleSet;
-  /** The puzzle on the board; `set.puzzles.length` once the set is finished and its summary shows. */
-  readonly index: number;
-  readonly progress: SetProgress;
-  /** Null on the summary. */
-  readonly puzzle: PuzzleState | null;
-  /** How many moves of "Play out" (his game's move and the punishing line) are on the board, or null. */
-  readonly replay: number | null;
-  /** The finished attempt still to be saved and posted. */
-  readonly pendingAttempt: AttemptRequest | null;
 }
 
 export type Activity =
@@ -175,9 +149,6 @@ export function findSolved(state: PracticeState): boolean {
 
 // ---------- what the board is about ----------
 
-/** Piece placement and side to move: what makes two positions the same one. */
-const samePlace = (a: string, b: string) => a.split(' ', 2).join(' ') === b.split(' ', 2).join(' ');
-
 /** "Move 14, White to play"; null for the start of a game, which is about nothing. */
 export function placeName(fen: string): string | null {
   if (samePlace(fen, START_FEN)) return null;
@@ -267,46 +238,13 @@ function eventLine(event: BoardEvent): PlayedMove[] {
   return line;
 }
 
-/** Notes on the device what already counts in the puzzle on the board, so leaving it does not wipe it. */
-function noteStarted(progress: SetProgress, puzzle: PuzzleState): SetProgress {
-  if (isFinished(puzzle)) return progress.started ? { ...progress, started: null } : progress;
-  const { mistakes, hints, revealed, wrongMoves } = puzzle;
-  if (mistakes === 0 && hints === 0 && !revealed) return progress;
-  return { ...progress, started: { id: puzzle.puzzle.id, mistakes, hints, revealed, wrongMoves } };
-}
-
-/** Whether a line plays a move the player still has to find, from the position it is to be found in. */
-function givesAway({ puzzle, ply }: PuzzleState, start: string, line: readonly PlayedMove[]): boolean {
-  const toFind = puzzle.kind === 'tactic' ? [] : puzzle.acceptable.map((move) => ({ fen: puzzle.fen, uci: move.uci }));
-  let fen = puzzle.fen;
-  for (const [index, move] of (puzzle.kind === 'tactic' ? puzzle.solution : []).entries()) {
-    if (index % 2 === 0 && index >= ply) toFind.push({ fen, uci: move.uci });
-    fen = playUci(fen, move.uci)?.fen ?? fen;
-  }
-  return line.some((move, index) => {
-    const before = index === 0 ? start : line[index - 1]!.fen;
-    return toFind.some((one) => one.uci === move.uci && samePlace(one.fen, before));
-  });
-}
-
-/**
- * The unfinished puzzle behind what the coach puts on the board. Asking about it is free, and so is
- * seeing why a try fails; only a line that plays the answer counts, as the solution being shown.
- */
-function overlook(session: PuzzleSession, event: BoardEvent, line: readonly PlayedMove[]): PuzzleSession {
-  const { puzzle } = session;
-  if (!puzzle || puzzle.revealed || isFinished(puzzle) || !givesAway(puzzle, event.fen, line)) return session;
-  const shown = { ...puzzle, revealed: true };
-  return { ...session, puzzle: shown, progress: noteStarted(session.progress, shown) };
-}
-
 /** The coach knows what it put on the board, so the event's own moves count as seen. */
 function fromEvent(state: PracticeState, event: BoardEvent, id: string): PracticeState {
   const line = eventLine(event);
   const activity: Activity =
     event.kind === 'find_move' ? { kind: 'find_move', id, event, tries: [] } : { kind: event.kind, id, event };
   const left = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
-  const interrupted = left && overlook(left, event, line);
+  const interrupted = left && overlook(left, event.fen, line);
   return {
     ...state,
     activity,
@@ -323,16 +261,13 @@ function fromEvent(state: PracticeState, event: BoardEvent, id: string): Practic
 /** The board for puzzle `index` of a session: a fresh attempt, or the finished one he left. */
 function puzzleBoard(
   state: PracticeState,
-  base: Omit<PuzzleSession, 'puzzle' | 'replay' | 'pendingAttempt'> & { pendingAttempt?: AttemptRequest | null },
+  base: Pick<PuzzleSession, 'set' | 'index' | 'progress'> & Partial<Pick<PuzzleSession, 'pendingAttempt'>>,
   id: string,
   now: number,
 ): PracticeState {
   const puzzle = base.set.puzzles[base.index];
-  const known = puzzle ? base.progress.results[puzzle.id] : undefined;
-  const left = puzzle && base.progress.started?.id === puzzle.id ? base.progress.started : null;
-  const fresh = puzzle && !known ? createPuzzleState(puzzle, now) : null;
-  const puzzleState = puzzle && known ? restoreFinished(puzzle, known, now) : fresh && left ? carryOn(fresh, left) : fresh;
-  const session: PuzzleSession = { ...base, puzzle: puzzleState, replay: null, pendingAttempt: base.pendingAttempt ?? null };
+  const session = sessionAt(base, base.index, now);
+  const puzzleState = session.puzzle;
   // On the summary the board keeps the position it had, or shows the set's last puzzle.
   const lastPuzzle = base.set.puzzles[base.set.puzzles.length - 1];
   const lastFen = state.activity.kind === 'puzzle' ? shownFen(state) : (lastPuzzle?.fen ?? START_FEN);
@@ -383,36 +318,12 @@ function withSession(state: PracticeState, session: PuzzleSession): PracticeStat
 function applyPuzzle(state: PracticeState, action: PuzzleAction): PracticeState {
   if (state.activity.kind !== 'puzzle') return state;
   const { session } = state.activity;
-  if (!session.puzzle) return state;
-  const before = session.puzzle;
-  const puzzle = puzzleReducer(before, action);
-  if (puzzle === before) return state;
-  let progress = session.progress;
-  let pendingAttempt = session.pendingAttempt;
-  if (!isFinished(before) && isFinished(puzzle)) {
-    const attempt = attemptPayload(puzzle, session.set.id);
-    if (attempt) {
-      pendingAttempt = attempt;
-      progress = {
-        ...progress,
-        results: {
-          ...progress.results,
-          [attempt.puzzle_id]: {
-            result: attempt.result,
-            firstTry: attempt.first_try,
-            mistakes: attempt.mistakes,
-            hints: attempt.hints,
-            revealed: puzzle.revealed,
-          },
-        },
-      };
-    }
-  }
-  progress = noteStarted(progress, puzzle);
+  const next = actOnSession(session, action);
+  if (next === session) return state;
   const atEnd = state.cursor >= state.moves.length;
-  const moves = puzzle.played;
+  const moves = next.puzzle!.played;
   return {
-    ...withSession(state, { ...session, puzzle, progress, pendingAttempt }),
+    ...withSession(state, next),
     moves,
     // A move arriving while he looks back at an earlier one leaves him where he is.
     cursor: atEnd ? moves.length : Math.min(state.cursor, moves.length),

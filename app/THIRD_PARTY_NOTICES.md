@@ -9,7 +9,7 @@ The chat screen's design and behaviour were adapted from the mobile app in T3 Co
 No source files were copied whole.
 The colour tokens, type scale, spacing, radii, animation timings and interaction behaviour of the thread feed, work log, composer, floating working control, cards and basic UI components were re-implemented for Expo Go, as listed in `app/docs/t3-port-notes.md`.
 The workspace's layout was adapted from T3 Code's web and mobile apps (`apps/web` and `apps/mobile`): the side panel's widths and drag rule, the pane divider and the segmented control, also listed in `app/docs/t3-port-notes.md`.
-The desktop workspace follows its web app in the sizes and radii of controls, the neutral greys and the timing of menus and tips, written anew as plain CSS.
+The web workspace follows its web app in the sizes and radii of controls, the neutral greys and the timing of menus and tips, written anew as plain CSS.
 No T3 names, logos, wordmarks or icons are used, in line with T3 Code's `TRADEMARK.md`.
 
 Licence text:
@@ -40,7 +40,7 @@ SOFTWARE.
 
 ## Chess pieces: Colin M.L. Burnett (Cburnett)
 
-The phone's pieces, and the “Classic” set on the desktop, are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from `https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces`.
+The phone app's pieces, and the “Classic” set in the browser, are the standard SVG set by Colin M.L. Burnett (Wikimedia Commons user Cburnett), from `https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces`.
 The original files are kept unchanged in `app/assets/pieces/cburnett/` (`Chess_klt45.svg` and the other eleven), and `app/dev/build-pieces.mjs` converts them into `app/src/features/board/pieceSvgs.ts`, turning inline styles into attributes and changing nothing else.
 
 The licence was checked at the source on 2026-12-20.
@@ -80,21 +80,42 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Chess pieces: Celtic, Fantasy and Spatial
+
+These three sets were drawn by Maurizio Monge and are used under the MIT licence.
+They are unchanged from Lichess's repository (`https://github.com/lichess-org/lila`, commit `63d3e5025b18497003f2590959d7f00e48ebbd89`, `public/piece/`), where `COPYING.md` names their author and licence.
+They are in `app/public/pieces/`, each with the full licence beside it.
+
+## Chess pieces: Chessnut
+
+This set was drawn by Alexis Luengas and is used under the Apache License 2.0.
+It is unchanged from the same commit of Lichess's repository.
+It is in `app/public/pieces/chessnut/` with the full licence beside it.
+
+## Stockfish
+
+Stockfish, copyright T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors, is licensed under the GNU General Public License, version 3.
+The browser runs it as a program of its own, in a worker, and talks to it only in the text protocol that chess programs share.
+It is the single-threaded lite build of Stockfish 19 in the npm package `stockfish` 19.0.1, copyright 2026 Chess.com, LLC, by Nathan Rugg, unchanged.
+Its net is by Chris Bao (sscg13).
+Its source is at `https://github.com/nmrugg/stockfish.js` under the tag of that version, and Stockfish's own at `https://github.com/official-stockfish/Stockfish`.
+It is in `app/public/engine/19.0.1/` with the full licence, `COPYING.txt`, beside it.
+
 ## Inter
 
-The desktop web app's typeface is Inter, copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the SIL Open Font License, Version 1.1.
+The web app's typeface is Inter, copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the SIL Open Font License, Version 1.1.
 The file is cut down to the Latin characters the app shows and compressed to WOFF2.
-It is in `public/fonts/` with the full licence.
+It is in `app/public/fonts/` with the full licence.
 
 ## Kanit
 
 The letters of the ChessBrain wordmark are outlines from Kanit, copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit), licensed under the SIL Open Font License, Version 1.1.
-The headlines of the desktop web app's pages are set in Kanit Medium, in the Latin subset that Fontsource packages (`@fontsource/kanit`).
-It is `public/fonts/kanit-medium.woff2`, with the full licence beside it.
+The font itself is not included.
+The licence is `app/public/fonts/kanit-OFL.txt`.
 
 ## Lucide
 
-The desktop web app's icons are paths from Lucide (https://lucide.dev), copied into `src/features/desktop/icons.ts`.
+The web app's icons are paths from Lucide (https://lucide.dev), copied into `app/src/features/desktop/icons.ts`.
 
 Licence text:
 

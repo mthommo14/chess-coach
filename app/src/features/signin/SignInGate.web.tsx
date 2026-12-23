@@ -1,4 +1,6 @@
 import '@/features/desktop/desktop.css';
+import '@/features/desktop/styles/parts.css';
+import '@/features/desktop/styles/sign-in.css';
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
@@ -14,6 +16,9 @@ import { playersOf } from '@/features/players/usePlayers';
 import { setTimeZone, timeZone } from '@/lib/time';
 
 import { AGAIN_SECONDS, cleanCode, inviteSecret, sendAgainText } from './signInText';
+
+/** How often a server that did not answer is asked again. */
+const AGAIN_MS = 10_000;
 
 /** Shows the app to a browser that may use it. On the player's own computer that is every browser. */
 export function SignInGate({ children }: { readonly children: ReactNode }) {
@@ -46,6 +51,11 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     void check();
   }, [check]);
+  useEffect(() => {
+    if (!failed) return;
+    const again = setInterval(() => void check(), AGAIN_MS);
+    return () => clearInterval(again);
+  }, [failed, check]);
   // Where the app is open before the server has answered, times already drawn for another zone are drawn again.
   if (access === 'in') return <Fragment key={zone}>{children}</Fragment>;
   if (access === 'out') return <Page>{invite === null ? <SignIn /> : <Join secret={invite} />}</Page>;

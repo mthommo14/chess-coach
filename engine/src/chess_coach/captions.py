@@ -1,0 +1,147 @@
+"""One short sentence for each move of a line, said to the player: "The knight takes your queen on d4."
+
+The app shows them one at a time under the board while it plays the line, so every move has one. Fixed rules over the
+position alone: nothing is searched, and nothing is claimed that cannot be seen on the board.
+"""
+
+import chess
+
+from chess_coach import commentary, events, exchange
+
+WORTH_COUNTING = 2  # a line that ends this many pawns apart is summed up on its last quiet move
+
+
+class _Step:
+    """A move, the position it is played in, and the words for both sides."""
+
+    def __init__(self, board: chess.Board, move: chess.Move, you: chess.Color):
+        self.board, self.move = board, move
+        self.after = board.copy(stack=False)
+        self.after.push(move)
+        self.mine = board.turn == you
+        self.who = "You" if self.mine else "They"
+        self.their = "their" if self.mine else "your"  # whose the pieces are that the move is aimed at
+        self.own = "your" if self.mine else "the"
+        self.piece = commentary.PIECES[board.piece_type_at(move.from_square) or chess.PAWN]
+        self.to = chess.square_name(move.to_square)
+        self.taken = None
+        if board.is_capture(move):
+            kind = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
+            self.taken = kind or chess.PAWN
+
+    @property
+    def mover(self) -> str:
+        return f"{'Your' if self.mine else 'The'} {self.piece}"
+
+
+def _fork(s: _Step) -> tuple[str, list[str]] | None:
+    """The two dearest pieces a move attacks at once: a third would only be more to read."""
+    kinds = exchange.forks(s.board, s.move)[:2]
+    if not kinds:
+        return None
+    aimed = [q for q in s.after.attacks(s.move.to_square) if s.after.color_at(q) == s.after.turn]
+    first = next(q for q in aimed if s.after.piece_type_at(q) == kinds[0])
+    squares = [first, next(q for q in aimed if q != first and s.after.piece_type_at(q) == kinds[1])]
+    one, two = (commentary.PIECES[k] for k in kinds)
+    both = f"{one} and {two}" if one != two else f"two {one}s"
+    if s.taken:
+        said = f"{s.mover} takes {s.their} {commentary.PIECES[s.taken]} and attacks {s.their} {both}."
+    else:
+        said = f"{'Your' if s.mine else 'One'} {s.piece} attacks {s.their} {both}."
+    return said, [chess.square_name(square) for square in squares]
+
+
+def _takes(s: _Step, before: _Step | None) -> str:
+    taken = commentary.PIECES[s.taken or chess.PAWN]
+    check = ", with check" if s.after.is_check() else ""
+    if before and before.taken and before.move.to_square == s.move.to_square:
+        lost = commentary.PIECES[before.taken]
+        if events.EXCHANGE_VALUES[before.taken] == events.EXCHANGE_VALUES[s.taken or chess.PAWN]:
+            return f"{s.who} take back on {s.to}{check}."
+        return f"{s.who} get a {taken} for {'your' if s.mine else 'their'} {lost}{check}."
+    if s.move.promotion:
+        return f"{s.mover} takes {s.their} {taken} and becomes a {commentary.PIECES[s.move.promotion]}{check}."
+    return f"{s.mover} takes {s.their} {taken} on {s.to}{check}."
+
+
+def _quiet(s: _Step) -> tuple[str, list[str]] | None:
+    """A threat, or a piece brought to safety, when the move does either."""
+    does = commentary.what_it_does(s.board, s.move)
+    if does is None:
+        return None
+    if does == "threatens mate":
+        return f"{s.who} threaten mate.", []
+    if does.startswith("attacks"):
+        squares = exchange.threats(s.board, s.move)[:2]
+        named = " and ".join(
+            f"{commentary.PIECES[s.after.piece_type_at(q) or chess.PAWN]} on {chess.square_name(q)}" for q in squares
+        )
+        return f"{s.mover} attacks {s.their} {named}.", [chess.square_name(q) for q in squares]
+    if does.startswith("moves"):
+        return f"{s.who} move {s.own} {s.piece} out of danger.", []
+    return f"{s.who} protect {does.removeprefix('protects ').replace('the ', f'{s.own} ', 1)}.", []
+
+
+def _sum(start: chess.Board, s: _Step) -> str | None:
+    """What the line has cost by its end: "They have a queen for a knight." """
+    you = s.board.turn if s.mine else not s.board.turn
+    net = exchange.balance(s.after, you) - exchange.balance(start, you)
+    if abs(net) < WORTH_COUNTING or s.after.is_check() or exchange.offered(s.after) > 0:
+        return None
+    winner = you if net > 0 else not you
+    won, paid = _gone(start, s.after, not winner), _gone(start, s.after, winner)
+    both = [piece for piece in won if piece in paid]  # an even trade is no news
+    for piece in both:
+        won.remove(piece)
+        paid.remove(piece)
+    if not won or len(won) > 2 or len(paid) > 2:
+        return None
+    price = f" for {_list(paid)}" if paid else ""
+    return f"{'You' if net > 0 else 'They'} have won {_list(won)}{price}."
+
+
+def _gone(start: chess.Board, end: chess.Board, color: chess.Color) -> list[chess.PieceType]:
+    """The pieces `color` has lost, dearest first. Pawns are left out: the board shows them, and pieces decide."""
+    kinds = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT)
+    return [k for k in kinds for _ in range(len(start.pieces(k, color)) - len(end.pieces(k, color)))]
+
+
+def _list(kinds: list[chess.PieceType]) -> str:
+    return " and ".join(f"a {commentary.PIECES[k]}" for k in kinds)
+
+
+def _caption(start: chess.Board, s: _Step, before: _Step | None, last: bool) -> tuple[str, list[str]]:
+    if s.after.is_checkmate():
+        return ("Checkmate. You win." if s.mine else "That is checkmate."), []
+    if fork := _fork(s):
+        return fork
+    if s.taken:
+        return _takes(s, before), []
+    if s.move.promotion:
+        return f"{s.mover} becomes a {commentary.PIECES[s.move.promotion]}.", []
+    if s.after.is_check():
+        return f"{s.mover} gives check.", []
+    if s.board.is_check():
+        return f"{s.who} have to answer the check first.", []
+    if last and (total := _sum(start, s)):
+        return total, []
+    if quiet := _quiet(s):
+        return quiet
+    if s.board.is_castling(s.move):
+        return f"{s.who} castle.", []
+    return f"{s.who} play {s.own} {s.piece} to {s.to}.", []
+
+
+def captions(fen: str, ucis: list[str], you: chess.Color, start: str | None = None) -> list[dict]:
+    """A sentence for each move of a line, and the squares the moved piece now attacks when that is its point.
+
+    `start` is where the line is counted from, when it is not `fen`: a mistake's line begins before the mistake."""
+    board, out, before = chess.Board(fen), [], None
+    counted = chess.Board(start or fen)
+    for i, uci in enumerate(ucis):
+        step = _Step(board.copy(stack=False), chess.Move.from_uci(uci), you)
+        says, attacks = _caption(counted, step, before, i == len(ucis) - 1)
+        out.append({"says": says, "attacks": attacks})
+        board.push(step.move)
+        before = step
+    return out

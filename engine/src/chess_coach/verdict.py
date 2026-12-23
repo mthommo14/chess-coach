@@ -9,7 +9,7 @@ from functools import lru_cache
 import chess
 import chess.pgn
 
-from chess_coach import analyse, commentary, db, events, quick, triage, words
+from chess_coach import analyse, captions, commentary, db, events, quick, triage, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain
 from chess_coach.config import coach_db
@@ -54,19 +54,19 @@ def evaluate(b: chess.Board, depth: int = DEPTH, game_id: str | None = None) -> 
     return score.score(mate_score=MATE_CP), score.mate(), list(found.get("pv", []))
 
 
-def told(fen: str, ucis: list[str]) -> list[dict]:
-    """The moves of a line with a few words on what each does on the board, or null when there is nothing to see.
+def told(fen: str, ucis: list[str], you: chess.Color, start: str | None = None) -> list[dict]:
+    """The moves of a line, each with a sentence for the player (`you`) about what it does. See `captions.py`.
 
     Kept, because a review has hundreds of lines. The caller gets the kept list, so it must not change it."""
-    return _told(fen, tuple(ucis))
+    return _told(fen, tuple(ucis), you, start)
 
 
 @lru_cache(maxsize=4096)
-def _told(fen: str, ucis: tuple[str, ...]) -> list[dict]:
-    b, out = chess.Board(fen), []
-    for fact in explain._facts(b, list(ucis)):
-        out.append({"uci": fact["uci"], "san": b.san_and_push(chess.Move.from_uci(fact["uci"])), "does": fact["does"]})
-    return out
+def _told(fen: str, ucis: tuple[str, ...], you: chess.Color, start: str | None) -> list[dict]:
+    b = chess.Board(fen)
+    said = captions.captions(fen, list(ucis), you, start)
+    sans = [b.san_and_push(chess.Move.from_uci(uci)) for uci in ucis]
+    return [{"uci": uci, "san": san} | one for uci, san, one in zip(ucis, sans, said, strict=True)]
 
 
 def _as_game(b: chess.Board, color: chess.Color) -> dict:
@@ -102,7 +102,7 @@ def runs_into(fen: str, text: str) -> dict:
     return {
         "uci": row["uci"], "san": row["san"], "fen": b.fen(), "label": row["cls"],
         "win_before": round(row["mover_win_before"], 1), "win_after": round(row["mover_win_after"], 1),
-        "comment": comment, "line": told(fen, line),
+        "comment": comment, "line": told(fen, line, not b.turn),
     }  # fmt: skip
 
 
@@ -148,6 +148,6 @@ def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | 
         "index": i, "move": words.numbered(row["fen_before"], [row["uci"]]), "uci": row["uci"], "san": row["san"],
         "fen": row["fen_before"], "label": row["cls"], "win_before": round(row["mover_win_before"], 1),
         "win_after": round(row["mover_win_after"], 1), "comment": said["comment"],
-        "line": told(row["fen_before"], [row["uci"], *reply][:SHOWN]),
-        "best_line": told(row["fen_before"], best[:SHOWN]),
+        "line": told(row["fen_before"], [row["uci"], *reply][:SHOWN], color == "white"),
+        "best_line": told(row["fen_before"], best[:SHOWN], color == "white"),
     }  # fmt: skip

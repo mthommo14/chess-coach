@@ -1,6 +1,6 @@
 import { choosePlayer } from '@/api/player';
 
-import { playerName, playersOf } from './usePlayers';
+import { playersOf } from './usePlayers';
 
 jest.mock('@/api/player', () => ({ choosePlayer: jest.fn(), chosenPlayer: () => null }));
 
@@ -16,7 +16,6 @@ describe('usePlayers', () => {
     expect(playersOf(BOTH, 'friend').loaded).toBe(FRIEND);
     expect(playersOf(BOTH, 'gone').loaded).toBe(ALEX);
     expect(playersOf([], 'friend')).toMatchObject({ players: [], loaded: null });
-    expect(BOTH.map(playerName)).toEqual(['Alex', 'example_friend']);
   });
 
   it('switches to another player, and the usual one is kept as no choice at all', () => {

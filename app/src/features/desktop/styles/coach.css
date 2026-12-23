@@ -1,0 +1,284 @@
+/* The coach's column: what was said, and the text box. */
+
+.cc aside {
+  --pad: 21px;
+  grid-area: right;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.cc[data-layout='compact'] aside {
+  --pad: 14px;
+}
+.cc .heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--tabs);
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.cc .heading strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.cc .heading .icon {
+  width: 17px;
+  height: 17px;
+}
+.cc .heading > span {
+  display: flex;
+  gap: 22px;
+  color: var(--muted);
+}
+
+/* ---------- what was said ---------- */
+
+.cc .feed {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  padding: 30px var(--pad) 12px;
+}
+.cc .feed:focus-visible {
+  outline-offset: -2px;
+}
+.cc .feed p {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 24px;
+}
+.cc .bubble {
+  display: flex;
+  gap: 7px;
+  width: fit-content;
+  max-width: 94%;
+  margin: 0 0 25px auto;
+  padding: 10px 13px;
+  border-radius: 13px 13px 3px 13px;
+  background: var(--wash);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.cc :is(.answer, .aside, .working, .problem, .caption):not(:last-child) {
+  margin-bottom: 30px;
+}
+.cc .words > * + * {
+  margin-top: 12px;
+}
+.cc .words :is(ol, ul) {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.cc .words ul {
+  list-style: disc;
+}
+.cc .words li::marker {
+  color: var(--muted);
+}
+.cc .words h3 {
+  font-size: 16px;
+  line-height: 24px;
+}
+.cc .words em {
+  font-style: italic;
+}
+.cc .words a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cc .words :is(code, pre) {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+.cc .words pre,
+.cc .words .table {
+  overflow-x: auto;
+}
+.cc .words pre {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--wash);
+}
+.cc .words table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.cc .words :is(th, td) {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.cc .words blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--edge);
+}
+.cc .words hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+}
+.cc .feed .aside {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.cc .feed .working {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.cc .working i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: cc-pulse 1.4s ease-in-out infinite;
+}
+.cc .problem {
+  padding: 13px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.cc .feed .problem p {
+  font-size: 14px;
+  line-height: 21px;
+}
+.cc .problem .btn {
+  margin-top: 10px;
+}
+.cc .caption strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--blue);
+  font-size: 17px;
+}
+.cc .caption h2 {
+  margin-bottom: 10px;
+}
+.cc .mobilepause {
+  display: none;
+}
+.cc .welcome h2 {
+  margin-bottom: 10px;
+}
+.cc .suggestions {
+  margin-top: 14px;
+}
+.cc .suggest {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 42px;
+  color: var(--second);
+}
+.cc .suggest + .suggest {
+  border-top: 1px solid var(--line);
+}
+.cc .suggest .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.cc .suggest .icon:last-child {
+  margin-left: auto;
+}
+@media (hover: hover) {
+  .cc .suggest:hover,
+  .cc .suggest:hover .icon {
+    color: var(--blue);
+  }
+}
+
+/* ---------- the text box ---------- */
+
+.cc .composer {
+  flex: none;
+  padding: 14px 14px 16px;
+}
+.cc .composer > div {
+  padding: 12px 11px 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: var(--surface);
+  cursor: text;
+}
+.cc .composer > div:focus-within {
+  border-color: var(--blue);
+}
+.cc .composer textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 420;
+  line-height: 24px;
+  resize: none;
+}
+.cc .composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.cc .composer footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.cc .composer footer > .icon-btn .icon {
+  width: 19px;
+  height: 19px;
+}
+.cc .composer .context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.cc .context .icon {
+  width: 14px;
+  height: 14px;
+}
+.cc .composer .send {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.cc .composer .send::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.cc .composer .send:focus-visible {
+  border-radius: 50%;
+}

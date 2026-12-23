@@ -1,52 +1,28 @@
-import { Chess, type Square } from 'chess.js';
+import type { Color } from '@/api/types';
 
-import type { Color, GameSummary } from '@/api/types';
+import { lessonRequest, toLearn } from './openingBook';
 
-import { IDEAS, mostMet, others } from './openingBook';
+const games = (opening: string | null, color: Color, count: number) => Array.from({ length: count }, () => ({ opening, color }));
 
-const game = (opening: string | null, color: Color, outcome = 'won') => ({ opening, color, outcome }) as unknown as GameSummary;
-const times = (count: number, ...of: Parameters<typeof game>) => Array.from({ length: count }, () => game(...of));
-const placement = (name: string) => IDEAS.find((one) => one.name === name)!.fen.split(' ')[0];
-
-test('every idea is a position of its own with the last move on the board', () => {
-  expect(IDEAS).toHaveLength(8);
-  expect(new Set(IDEAS.map((one) => one.fen)).size).toBe(8);
-  for (const one of IDEAS) {
-    const board = new Chess(one.fen);
-    expect(board.get(one.lastMove.to as Square)?.color).toBe(board.turn() === 'w' ? 'b' : 'w');
-    expect(board.get(one.lastMove.from as Square)).toBeFalsy();
-  }
-  expect(placement('London System')).toBe('rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/5N2/PPP1PPPP/RN1QKB1R');
-  expect(placement("King's Indian Defense")).toBe('rnbqk2r/ppppppbp/5np1/8/2PP4/2N5/PP2PPPP/R1BQKBNR');
+test('the openings the player meets most come first, by family and side', () => {
+  const met = [...games('French Defense: Exchange', 'white', 3), ...games('French Defense: Winawer', 'white', 2), ...games('Ponziani Opening', 'white', 9)];
+  expect(toLearn(met, []).slice(0, 2)).toEqual([
+    { name: 'Ponziani Opening', side: 'white' },
+    { name: 'French Defense', side: 'white' },
+  ]);
 });
 
-test('the openings met most come first, by side, without the catch-alls and the ones met once', () => {
-  const met = mostMet([
-    ...times(9, "King's Pawn Opening", 'white'),
-    ...times(3, 'Sicilian Defense: Najdorf Variation', 'white'),
-    ...times(2, 'Sicilian Defense', 'white', 'lost'),
-    ...times(4, 'Ruy Lopez Opening: Classical Central Variation', 'black'),
-    ...times(3, "Queen's Gambit", 'black'),
-    ...times(2, 'Caro-Kann Defense', 'white'),
-    game('French Defense', 'white'),
-    game(null, 'white'),
-  ]);
-  expect(met.map((one) => [one.name, one.side, one.games.length])).toEqual([
-    ['Sicilian Defense', 'white', 5],
-    ['Ruy Lopez', 'black', 4],
-    ["Queen's Gambit", 'black', 3],
-    ['Caro-Kann Defense', 'white', 2],
-  ]);
-  expect(met[1]!.fen.split(' ')[0]).toBe('r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R');
+test('one game is no habit, and a catch-all name is no subject', () => {
+  const met = [...games('Bird Opening', 'black', 1), ...games("King's Pawn Opening", 'white', 30), ...games(null, 'white', 5)];
+  expect(toLearn(met, [])[0]).toEqual({ name: 'Italian Game', side: 'white' });
 });
 
-test('without enough games there are two rows of ideas, and an idea is not shown twice', () => {
-  expect(mostMet(times(5, 'Scotch Game', 'white'))).toEqual([]);
-  expect(others([])).toHaveLength(8);
-  const scotch = IDEAS.find((one) => one.name === 'Scotch Game')!;
-  expect(others([scotch]).map((one) => one.name)).toEqual(['Vienna Gambit', 'Caro-Kann Defense', 'London System', 'Italian Game']);
-  expect(others([scotch], ['Vienna Gambit']).map((one) => one.name)).toEqual(['Caro-Kann Defense', 'London System', 'Italian Game', 'French Defense']);
-  expect(others([], ['Vienna Gambit']).at(-1)!.name).toBe('Vienna Gambit');
-  // The same opening from the other side is another lesson.
-  expect(others([{ ...scotch, side: 'black' }]).map((one) => one.name)).toContain('Scotch Game');
+test('each is offered once, and not when there is a lesson on it', () => {
+  const offered = toLearn([...games('Italian Game', 'white', 4), ...games('Italian Game', 'black', 3)], [{ name: 'Scotch Game', side: 'white' }]).map((one) => one.name);
+  expect(offered.filter((name) => name === 'Italian Game')).toHaveLength(1);
+  expect(offered).not.toContain('Scotch Game');
+});
+
+test('the request is in the words a player would use', () => {
+  expect(lessonRequest({ name: 'Caro-Kann Defense', side: 'black' })).toBe('Teach me the Caro-Kann Defense as Black.');
 });

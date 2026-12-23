@@ -28,9 +28,18 @@ async function kept(): Promise<QueuedAttempt[]> {
 export const submitAttempt = (attempt: AttemptRequest): Promise<void> => submit({ attempt });
 export const submitDrill = (drill: LessonProgressRequest): Promise<void> => submit({ drill });
 
+/** Changes what is kept, with no other window of the browser changing it at the same time. */
+async function change(how: (queue: readonly QueuedAttempt[]) => readonly QueuedAttempt[]): Promise<void> {
+  const write = async () => writeJson(KEY, how(await kept()));
+  const locks = typeof navigator === 'undefined' ? undefined : (navigator as { readonly locks?: LockManager }).locks;
+  // A page over plain http on the home network has no locks, and neither does the phone app, which has one window.
+  if (locks) await locks.request(KEY, write);
+  else await write();
+}
+
 async function submit(result: Omit<QueuedAttempt, 'id'>): Promise<void> {
   const queued = { id: localId('att'), ...result };
-  await writeJson(KEY, [...(await kept()), queued]);
+  await change((queue) => [...queue, queued]);
   if (!(await kept()).some((one) => one.id === queued.id)) unkept = [...unkept, queued];
   // A flush already running may have read the queue before this attempt joined it.
   if (flushing) await flushing;
@@ -43,11 +52,9 @@ export function flushAttempts(): Promise<void> {
       const sent = new Set<string>();
       for (const queued of [...(await kept()), ...unkept]) {
         try {
-          // The id goes along, so one the backend already has, but whose answer got lost, is not counted twice.
-          const attempt = queued.attempt && { ...queued.attempt, id: queued.id };
-          const drill = queued.drill && { ...queued.drill, id: queued.id };
-          if (attempt) await api.postAttempt(attempt);
-          if (drill) await api.postLessonProgress(drill);
+          // Two windows can send the same result. It carries its own id, so the server can count it once.
+          if (queued.attempt) await api.postAttempt({ ...queued.attempt, id: queued.id });
+          if (queued.drill) await api.postLessonProgress({ ...queued.drill, id: queued.id });
           sent.add(queued.id);
         } catch (error) {
           // The backend refused it for good (its set is gone, or the puzzle is not in it): sending it
@@ -58,7 +65,7 @@ export function flushAttempts(): Promise<void> {
       // Re-read so attempts queued while this flush ran are kept.
       const waiting = (queued: QueuedAttempt) => !sent.has(queued.id);
       unkept = unkept.filter(waiting);
-      await writeJson(KEY, (await kept()).filter(waiting));
+      await change((queue) => queue.filter(waiting));
     } finally {
       flushing = null;
     }

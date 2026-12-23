@@ -39,7 +39,10 @@ def test_the_costliest_move_is_named_with_its_reason(practice):
     assert worst["comment"].startswith("Lets them win") and "Your win chance went from" in worst["comment"]
     assert worst["win_after"] < worst["win_before"] - 20
     assert [m["san"] for m in worst["line"][:2]] == ["Qxe5+", "Nxe5"]
-    assert [m["does"] for m in worst["line"][:2]] == ["takes the pawn on e5, check", "takes the queen on e5"]
+    assert [m["says"] for m in worst["line"][:2]] == [
+        "Your queen takes their pawn on e5, with check.",
+        "They get a queen for their pawn.",
+    ]
     b = chess.Board(worst["fen"])
     assert worst["best_line"][0]["uci"] != worst["uci"]
     for m in worst["line"]:
@@ -111,8 +114,8 @@ def test_a_wrong_answer_shows_what_it_runs_into(built):
     assert out["label"] == "Blunder" and out["win_after"] < out["win_before"] - 20
     assert out["comment"].startswith("Lets them win") and "the knight on c6 guarded e5" in out["comment"]
     assert out["line"][:2] == [
-        {"uci": "h5e5", "san": "Qxe5+", "does": "takes the pawn on e5, check"},
-        {"uci": "c6e5", "san": "Nxe5", "does": "takes the queen on e5"},
+        {"uci": "h5e5", "san": "Qxe5+", "says": "Your queen takes their pawn on e5, with check.", "attacks": []},
+        {"uci": "c6e5", "san": "Nxe5", "says": "They get a queen for their pawn.", "attacks": []},
     ]
     b = chess.Board(HANGS)
     b.push_san("Qxe5+")
@@ -123,7 +126,7 @@ def test_a_wrong_answer_that_allows_mate_is_played_to_the_mate(built):
     out = verdict.runs_into("r5k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1", "Rb7")
     assert out["comment"].startswith("Allows mate in 2. Your win chance would go from ")
     assert [m["san"] for m in out["line"]] == ["Rb7", "Ra1+", "Rb1", "Rxb1#"]
-    assert out["line"][-1]["does"] == "takes the rook on b1, checkmate"
+    assert out["line"][-1]["says"] == "That is checkmate."
 
 
 def _fixed(monkeypatch, fen: str, before: tuple[int, list[str]], after: tuple[int, list[str]]) -> None:

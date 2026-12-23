@@ -1,60 +1,27 @@
-// Sizes of the desktop workspace, from docs/desktop-ux.md. Pure, so the numbers are tested.
-// desktop.css changes the type and spacing at the same widths.
+// Sizes of the workspace, from docs/desktop-ux.md. Pure, so the numbers are tested. The stylesheet has them as
+// custom properties and lays everything out from there.
 
-/** The desktop screens show from this width; anything narrower keeps the phone and tablet layout. */
-export const DESKTOP_MIN_WIDTH = 900;
-/** Room kept left of the board on every screen, so it never moves when the evaluation bar shows. */
-export const BAR_GUTTER = 24;
-/** The rows above and below the board. */
-export const STRIP = 52;
-/** The rail with its icons alone. */
-export const NARROW_RAIL = 56;
-/** Below this width the rail has no room for its words. */
-export const WIDE_RAIL_FROM = 1180;
-/** Below this the page scrolls. */
-const MIN_HEIGHT = 560;
+/** Up to this width the coach shares the space under the board; wider, it has a column of its own. */
+export const PHONE_MAX_WIDTH = 900;
 
-export interface DeskLayout {
-  readonly rail: number;
-  /** The rail shows icons alone: by choice, or for want of room. */
-  readonly narrow: boolean;
-  readonly dock: number;
-  /** The dock's side inset. */
-  readonly pad: number;
-  readonly height: number;
-  readonly stage: number;
-  readonly cell: number;
-  readonly board: number;
-  /** The board's place in the stage; `top` is the top of the row above it. */
+export interface Layout {
+  readonly phone: boolean;
+  /** The columns either side of the board. */
   readonly left: number;
-  readonly top: number;
+  readonly dock: number;
+  /** The board's side, always eight whole squares. */
+  readonly board: number;
 }
 
-function sizes(width: number) {
-  if (width >= 1660) return { rail: 256, dock: Math.round(Math.min(540, Math.max(460, width * 0.25))), pad: 24, gutter: 28 };
-  if (width >= 1360) return { rail: 232, dock: 408, pad: 20, gutter: 20 };
-  if (width >= WIDE_RAIL_FROM) return { rail: 200, dock: 384, pad: 16, gutter: 16 };
-  return { rail: NARROW_RAIL, dock: 352, pad: 16, gutter: 12 };
-}
+const clamp = (least: number, value: number, most: number) => Math.min(most, Math.max(least, value));
+const squares = (room: number) => 8 * Math.floor(Math.max(200, room) / 8);
 
-export function deskLayout(viewportWidth: number, viewportHeight: number, scale = 1, folded = false): DeskLayout {
-  const { gutter, dock, pad, ...size } = sizes(viewportWidth);
-  const rail = folded ? NARROW_RAIL : size.rail;
-  const height = Math.max(MIN_HEIGHT, viewportHeight);
-  const stage = viewportWidth - rail - dock;
-  const room = Math.min(stage - 2 * gutter - BAR_GUTTER, height - 2 * STRIP);
-  const cell = Math.max(1, Math.floor((room * Math.min(1, Math.max(0.7, scale))) / 8));
-  const board = cell * 8;
-  return {
-    rail,
-    narrow: rail === NARROW_RAIL,
-    dock,
-    pad,
-    height,
-    stage,
-    cell,
-    board,
-    left: Math.round((stage - board - BAR_GUTTER) / 2) + BAR_GUTTER,
-    top: Math.round((height - board) / 2) - STRIP,
-  };
+export function layoutOf(width: number, height: number): Layout {
+  if (width <= PHONE_MAX_WIDTH) {
+    return { phone: true, left: 0, dock: 0, board: squares(Math.min(width - 38, Math.max(264, height - 484))) };
+  }
+  const compact = width <= 1200;
+  const left = compact ? 260 : clamp(276, 0.22 * width, 364);
+  const dock = compact ? 276 : clamp(310, 0.26 * width, 462);
+  return { phone: false, left, dock, board: squares(Math.min(height - 176, width - left - dock - 64)) };
 }

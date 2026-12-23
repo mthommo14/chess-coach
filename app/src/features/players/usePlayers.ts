@@ -1,5 +1,4 @@
-// Whose games the app can show, whose it shows now, and the way to someone else's. Everything a screen needs to offer
-// the choice; `PlayerSwitch` is the plainest use of it.
+// Whose games the app can show, whose it shows now, and the way to someone else's.
 import { useSyncExternalStore } from 'react';
 
 import { choosePlayer, chosenPlayer } from '@/api/player';
@@ -14,8 +13,6 @@ export interface Players {
   /** Starts the app again as this player's. Nothing happens for the one already loaded or an id nobody has. */
   readonly choose: (id: string) => void;
 }
-
-export const playerName = (player: Player): string => player.name ?? player.username;
 
 /** What `chosen` (null for the usual player) means in this list. */
 export function playersOf(players: readonly Player[], chosen: string | null): Players {

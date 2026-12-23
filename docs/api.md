@@ -285,10 +285,10 @@ The Practice board as the app sends it with a chat message.
   It tells the coach which game is meant when there are several against the same opponent; an unknown `game_id` is ignored.
 - `start_fen` and `moves` are what happened on the board since the coach last saw it.
   `start_fen` is the position the coach last saw, or, if the board has started something new since, the position that started.
-  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `engine` (Stockfish's reply in a game against it), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
+  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played, or a move it made for the player), `engine` (Stockfish as the opponent), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
-  A question about a game played on against Stockfish carries that whole game: `start_fen` is where it started and `moves` are all its moves by `me` and `engine`, so the coach can say which of the player's moves cost the most.
+  A question about a game played on against Stockfish carries that whole game, on a `free` board: `start_fen` is where it started and `moves` are all its moves by `me` and `engine`, so the coach can say which of the player's moves cost the most.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
@@ -483,7 +483,7 @@ A `GameSummary` plus everything the review screen shows.
       "comment": "A book move: King's Pawn Game.",
       "best_comment": null,
       "best_line": [],
-      "reply_line": [{ "uci": "c7c5", "san": "c5", "does": null }],
+      "reply_line": [{ "uci": "c7c5", "san": "c5", "says": "They play the pawn to c5.", "attacks": [] }],
       "stop": false
     }
   ],
@@ -506,8 +506,9 @@ A `GameSummary` plus everything the review screen shows.
   `comment` is one or two sentences about the move, by fixed rules from the stored lines.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
-  `does` says in a few words what a move of a line does on the board, such as `takes the queen on e5` or `check`, and is `null` when there is nothing plain to say.
-  It is worked out from the position, never written by a model.
+  `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
+  Every move has one, by fixed rules from the position, never written by a model.
+  `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
 
@@ -801,6 +802,7 @@ Returns `200 { "ok": true }`.
 
 - An unknown `set_id` gets `404` with `not_found`.
 - A `puzzle_id` that is not in the set gets `400` with `bad_request`, and so does `first_try: true` with a `result` other than `solved`.
+- The app also sends `id`, its own name for this attempt, which stays the same when it sends the attempt again.
 - The app queues attempts it could not post and sends them later; it drops an attempt the backend refused with `404` or `400`, because sending it again cannot succeed.
 
 ### GET /api/lessons
@@ -821,6 +823,7 @@ Records one finished drill of one line.
 
 - `id` works as it does for attempts.
 - `mistakes` is how many wrong moves he played in the drill.
+- The app also sends `id`, as with an attempt.
 - `completed` is true when he played the line to its end; the app sends only those, and the backend counts only those in `drills` and `drilled_lines`.
 
 Returns `200 { "ok": true }`.
@@ -884,7 +887,7 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
   "mark": null,
   "eval_cp": -576,
   "comment": "You keep the advantage.",
-  "reply_line": [{ "uci": "d3d4", "san": "d4", "does": null }],
+  "reply_line": [{ "uci": "d3d4", "san": "d4", "says": "They play the pawn to d4.", "attacks": [] }],
   "played": false
 }
 ```
@@ -909,15 +912,15 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
   "win_after": 5.2,
   "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance would go from 47% to 5%.",
   "line": [
-    { "uci": "h5e5", "san": "Qxe5+", "does": "takes the pawn on e5, check" },
-    { "uci": "c6e5", "san": "Nxe5", "does": "takes the queen on e5" }
+    { "uci": "h5e5", "san": "Qxe5+", "says": "Your queen takes their pawn on e5, with check.", "attacks": [] },
+    { "uci": "c6e5", "san": "Nxe5", "says": "They get a queen for their pawn.", "attacks": [] }
   ]
 }
 ```
 
 - Nothing in the answer names Stockfish's choice: `comment` only says what the wrong move allows, and `line` stops before the player would play that choice a move later.
 - `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
-- `fen` is the position after the move, `does` means what it does on a `ReviewMove`, and the win chances are those of the side that moved.
+- `fen` is the position after the move, `says` and `attacks` mean what they do on a `ReviewMove`, and the win chances are those of the side that moved.
 - `label` can be a good one, for a move that is sound but is not the answer; `comment` then says so.
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
@@ -1009,10 +1012,10 @@ How the practice game went, which of the player's own moves cost the most, and h
     "win_after": 5.2,
     "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance went from 47% to 5%.",
     "line": [
-      { "uci": "h5e5", "san": "Qxe5+", "does": "takes the pawn on e5, check" },
-      { "uci": "c6e5", "san": "Nxe5", "does": "takes the queen on e5" }
+      { "uci": "h5e5", "san": "Qxe5+", "says": "Your queen takes their pawn on e5, with check.", "attacks": [] },
+      { "uci": "c6e5", "san": "Nxe5", "says": "They get a queen for their pawn.", "attacks": [] }
     ],
-    "best_line": [{ "uci": "f1c4", "san": "Bc4", "does": "threatens mate" }]
+    "best_line": [{ "uci": "f1c4", "san": "Bc4", "says": "You threaten mate.", "attacks": [] }]
   },
   "game": { "outcome": "lost", "opponent": "someone", "win_at_same_move": 38.0 }
 }
@@ -1026,7 +1029,7 @@ How the practice game went, which of the player's own moves cost the most, and h
 - `index` is the move's place in the practice game's `moves`, `move` its name with the move number, and `fen` the position before it.
 - `label` and `comment` mean what they do on a `ReviewMove`.
 - `line` is the move and what it runs into, and `best_line` is Stockfish's choice and what follows, both from `fen` and up to 7 plies.
-- `does` means what it does on a `ReviewMove`.
+- `says` and `attacks` mean what they do on a `ReviewMove`.
 - `game` is `null` when the practice game did not start from one of the player's games.
 
 A comparison takes a few seconds the first time, and up to about 20 for a long game.
@@ -1071,6 +1074,21 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
   The app must not claim a change from one group.
 - `clock` counts 10-minute games without increment that reached move 20 with a recorded clock, and how many still had `seconds` left.
 - `goals` and `checks` are what the coach wrote down with the player, newest first, each `{ "id", "kind", "text", "evidence", "status", "outcome", "created_at", "updated_at" }`.
+
+### GET /api/strength
+
+Which step of Stockfish's strength gives away about as much win chance a move as the player does.
+
+```json
+{ "level": 3, "confidence": "fair", "games": 44, "games_needed": 10 }
+```
+
+- `level` is 1 to 8 as in [PracticeGame](#practicegame), and `null` with fewer than `games_needed` analysed rapid games.
+- `games` counts the analysed rapid games it rests on.
+- `confidence` is `null` with `level`, and otherwise says how many steps the 95% range of the player's own average reaches over: `good` is this one only, `fair` is two next to each other, and `low` is more.
+- Only moves with a win chance of 10 to 90 before them count, for the player and for the steps.
+- The numbers for the steps are in `engine/src/chess_coach/levels.json`, measured by `engine/experiments/strength.py`.
+- It is a step to play against and not a rating, and the app must not show one.
 
 ## Running the backend
 

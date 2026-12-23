@@ -1,0 +1,118 @@
+import { useId, useState } from 'react';
+
+import { api } from '@/api/client';
+import type { Color } from '@/api/types';
+
+import { ask } from '../coach/turns';
+import { openLesson } from '../drive/actions';
+import { useNewestGames } from '../games';
+import { Icon } from '../Icon';
+import { lessonRequest, toLearn } from '../openingBook';
+import { reload, useResource } from '../resource';
+import { colorName } from '../store/model';
+import { closeLibrary } from '../store/tabs';
+import { useTab, workspace } from '../store/workspace';
+import { Btn, Failed, Row, Seg, Side, Skeleton } from '../ui';
+
+export function OpeningsLibrary() {
+  const [making, setMaking] = useState(false);
+  const { data, error } = useResource('lessons', () => api.lessons());
+  if (making) return <NewLesson taught={(data ?? []).map((one) => ({ name: one.opening.name, side: one.side }))} onBack={() => setMaking(false)} />;
+  return (
+    <>
+      <h1>My lessons</h1>
+      {data ? (
+        data.length > 0 ? (
+          data.map((lesson) => (
+            <Row
+              key={lesson.id}
+              icon="book-open"
+              title={lesson.opening.name}
+              label={`${lesson.opening.name} as ${colorName(lesson.side)}, ${lesson.drilled_lines} of ${lesson.line_count} lines drilled`}
+              extra={colorName(lesson.side)}
+              onClick={() => openLesson(lesson)}
+            />
+          ))
+        ) : (
+          <p>No lessons yet.</p>
+        )
+      ) : error ? (
+        <Failed onRetry={() => reload('lessons')}>{error}</Failed>
+      ) : (
+        <Skeleton label="Loading your lessons" lines={3} />
+      )}
+      <div className="actions">
+        <Btn look="outline" icon="plus" onClick={() => setMaking(true)}>
+          New lesson
+        </Btn>
+      </div>
+    </>
+  );
+}
+
+/** Only the opening and the side: the coach writes the rest. */
+function NewLesson({ taught, onBack }: { readonly taught: Parameters<typeof toLearn>[1]; readonly onBack: () => void }) {
+  const list = useId();
+  const tab = useTab();
+  const offers = toLearn(useNewestGames().data?.games ?? [], taught);
+  const [name, setName] = useState('');
+  const [side, setSide] = useState<Color>('white');
+  const working = tab.chat.turn.status !== 'idle';
+  const create = () => {
+    if (!name.trim() || working) return;
+    ask(tab.id, lessonRequest({ name: name.trim(), side }));
+    workspace.update(closeLibrary);
+  };
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        create();
+      }}
+    >
+      <button type="button" className="return" onClick={onBack}>
+        <Icon name="arrow-left" />
+        My lessons
+      </button>
+      <h1>New lesson</h1>
+      <label className="field">
+        <span>Opening</span>
+        <input
+          type="text"
+          list={list}
+          value={name}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(event) => {
+            setName(event.target.value);
+            const known = offers.find((one) => one.name === event.target.value);
+            if (known) setSide(known.side);
+          }}
+        />
+        <datalist id={list}>
+          {offers.map((one) => (
+            <option key={one.name} value={one.name} />
+          ))}
+        </datalist>
+      </label>
+      <div className="field">
+        <span>Side</span>
+        <Seg
+          label="Side"
+          value={side}
+          options={[
+            { value: 'white', label: <><Side color="white" />White</> },
+            { value: 'black', label: <><Side color="black" />Black</> },
+          ]}
+          onChange={setSide}
+        />
+      </div>
+      {working ? <p className="small">The coach is still answering.</p> : null}
+      <div className="actions">
+        <Btn type="submit" look="primary" icon="book-open" disabled={!name.trim() || working}>
+          Ask the coach
+        </Btn>
+      </div>
+    </form>
+  );
+}

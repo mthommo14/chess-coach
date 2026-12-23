@@ -1,7 +1,5 @@
-// The desktop colours: near-black and near-white grounds, one blue for what matters and quiet greys for the rest
-// (docs/desktop-ux.md). They fill the same ThemeColors the phone uses, so shared parts such as the chat follow.
-import type { ThemeColors } from '@/theme/tokens';
-
+// The workspace's colours (docs/desktop-ux.md): a grey surround, white or charcoal panels, one blue for the next thing
+// to do, and the board's own colours, which the player chooses.
 import type { Grade } from './reviewModel';
 
 export type Scheme = 'light' | 'dark';
@@ -11,224 +9,137 @@ export interface BoardColours {
   readonly dark: string;
 }
 
-export interface Preset extends BoardColours {
-  readonly id: string;
-  readonly name: string;
-}
+/** What the board starts with. */
+export const BOARD: BoardColours = { light: '#EBE7DA', dark: '#778698' };
 
-export const PRESETS: readonly Preset[] = [
-  { id: 'harbour', name: 'Harbour', light: '#EBE7DA', dark: '#778698' },
-  { id: 'clay', name: 'Clay', light: '#F9E2CD', dark: '#AD745E' },
-  { id: 'heather', name: 'Heather', light: '#EEE6F5', dark: '#8E7CA7' },
-  { id: 'forest', name: 'Forest', light: '#E4EFDF', dark: '#658F84' },
-  { id: 'coffee', name: 'Coffee', light: '#F5E7D6', dark: '#A07E66' },
-  { id: 'graphite', name: 'Graphite', light: '#E5E8EA', dark: '#7E8490' },
-];
-export const HARBOUR = PRESETS[0]!;
-
-/** Each value is also a CSS variable of the same name, which `desktop.css` reads. */
+/** Each value is also a CSS variable of the same name. */
 interface Tokens {
-  /** Around the board and behind a page. */
+  /** Around the board. */
   readonly ground: string;
-  /** The rail and the dock. */
-  readonly side: string;
-  /** What is lifted off either: a field, a menu, a message box. */
+  readonly panel: string;
+  /** The text box, a field and a menu. */
   readonly surface: string;
   readonly ink: string;
-  /** Running text and the labels of controls. */
   readonly second: string;
   readonly muted: string;
-  /** Lines, fills and edges are this at a low opacity. */
-  readonly rgb: string;
+  readonly line: string;
+  readonly edge: string;
+  readonly wash: string;
+  readonly blue: string;
   /** The one main button. */
   readonly accent: string;
-  /** Focus, the current place and anything else to notice. */
-  readonly blue: string;
-  /** The edge of a text field. */
-  readonly field: string;
-  readonly brilliant: string;
-  readonly good: string;
-  readonly book: string;
-  readonly warn: string;
-  readonly hot: string;
+  /** The row or choice that is on. */
+  readonly tint: string;
   readonly bad: string;
+  readonly warn: string;
+  readonly good: string;
 }
 
 export const TOKENS: Record<Scheme, Tokens> = {
   light: {
-    ground: '#FDFDFD',
-    side: '#F7F7F7',
+    ground: '#F4F5F7',
+    panel: '#FFFFFF',
     surface: '#FFFFFF',
-    ink: '#202020',
-    second: '#535353',
-    muted: '#696969',
-    rgb: '0 0 0',
-    accent: '#265ECB',
+    ink: '#1B1E24',
+    second: '#464D58',
+    muted: '#666E7A',
+    line: '#DFE2E7',
+    edge: '#CCD0D6',
+    wash: '#EEF1F5',
     blue: '#245BC5',
-    field: '#888888',
-    brilliant: '#137288',
-    good: '#16724E',
-    book: '#695491',
-    warn: '#945601',
-    hot: '#A54C1A',
+    accent: '#265ECB',
+    tint: '#E9F0FF',
     bad: '#BC3044',
+    warn: '#935E00',
+    good: '#16724E',
   },
   dark: {
-    ground: '#080808',
-    side: '#0E0E0E',
-    surface: '#181818',
-    ink: '#F2F2F2',
-    second: '#C6C6C6',
-    muted: '#9B9B9B',
-    rgb: '255 255 255',
-    accent: '#3268D4',
+    ground: '#111316',
+    panel: '#17191D',
+    surface: '#202329',
+    ink: '#F2F3F5',
+    second: '#C9CDD3',
+    muted: '#A0A6B0',
+    line: '#30343A',
+    edge: '#444A54',
+    wash: '#242830',
     blue: '#88B3FF',
-    field: '#888888',
-    brilliant: '#68D6EF',
-    good: '#67CFA3',
-    book: '#BAA4E2',
-    warn: '#ECB65F',
-    hot: '#FFA474',
+    accent: '#3268D4',
+    tint: '#22334F',
     bad: '#FF8189',
+    warn: '#F3CB56',
+    good: '#67CFA3',
   },
 };
 
-/** The near-black that reads on every light square. */
-const INK = '#151515';
+type Tone = 'plain' | 'bad' | 'warn';
 
-/** Drawn on the board, whose squares are the same in both themes. */
-const ON_BOARD = {
-  arrow: '#224C90',
-  'arrow-good': '#16724E',
-  'arrow-bad': '#BC3044',
-} as const;
-
-/** The tint on the squares of a move: its grade's, or this when it has none. */
-const PLAIN_MOVE = '#81BAFF';
-const MOVE_TINTS: Record<Grade, string> = {
-  brilliant: '#6DD4E1',
-  best: '#87D5A7',
-  excellent: '#87D5A7',
-  good: '#B3C7CD',
-  book: '#CCB5EF',
-  inaccuracy: '#FFBE56',
-  mistake: '#FF9B52',
-  blunder: '#FA8386',
-  missed_mate: '#FA8386',
-  allowed_mate: '#FA8386',
+/** The squares of the last move, on a light square and on a dark one. They hold on every board. */
+export const MOVE_TINTS: Record<Tone, BoardColours> = {
+  plain: { light: '#B5D2F3', dark: '#81ACE0' },
+  warn: { light: '#F3DD9F', dark: '#D6B468' },
+  bad: { light: '#EFB0A9', dark: '#CC7D7D' },
 };
 
-export function boardTint(grade: Grade | null | undefined): string {
-  return grade ? MOVE_TINTS[grade] : PLAIN_MOVE;
-}
+const TONE: Partial<Record<Grade, Tone>> = { inaccuracy: 'warn', mistake: 'bad', blunder: 'bad', missed_mate: 'bad', allowed_mate: 'bad' };
 
-export function desktopColors(scheme: Scheme, board: BoardColours): ThemeColors {
-  const c = TOKENS[scheme];
-  // React Native for web drops the newer `rgb(r g b / a)`.
-  const tint = (opacity: number) => `rgba(${c.rgb.split(' ').join(', ')}, ${opacity})`;
-  return {
-    screen: c.side,
-    card: c.surface,
-    header: c.side,
-    input: c.surface,
-    glassSurface: c.surface,
-    glassFallback: c.surface,
-    segmentSelected: c.surface,
-    composerSurface: c.surface,
-    cardAlt: c.surface,
-    groupedCard: tint(0.05),
-    subtle: tint(0.05),
-    secondary: tint(0.05),
-    segmentTrack: tint(0.05),
-    mdCodeBg: tint(0.05),
-    mdBlockquoteBg: 'transparent',
-    subtleStrong: tint(0.09),
-    userBubble: tint(0.085),
-    foreground: c.ink,
-    secondaryForeground: c.ink,
-    headerForeground: c.ink,
-    mdStrong: c.ink,
-    mdCodeText: c.ink,
-    userBubbleForeground: c.ink,
-    icon: c.second,
-    mdBody: c.second,
-    mdInlineCodeText: c.second,
-    foregroundSecondary: c.muted,
-    foregroundMuted: c.muted,
-    placeholder: c.muted,
-    iconMuted: c.muted,
-    iconSubtle: c.muted,
-    userBubbleForegroundMuted: c.muted,
-    border: tint(0.1),
-    borderSubtle: tint(0.1),
-    separator: tint(0.1),
-    headerBorder: tint(0.1),
-    mdHr: tint(0.1),
-    inputBorder: tint(0.16),
-    composerBorder: tint(0.16),
-    mdBlockquoteBorder: tint(0.16),
-    primary: c.accent,
-    prominentAction: c.accent,
-    primaryForeground: '#FFFFFF',
-    prominentActionForeground: '#FFFFFF',
-    primaryText: c.blue,
-    focus: c.blue,
-    mdLink: c.blue,
-    warning: tint(0.05),
-    warningForeground: c.warn,
-    warningBorder: c.warn,
-    success: tint(0.05),
-    successForeground: c.good,
-    danger: tint(0.05),
-    dangerForeground: c.bad,
-    dangerBorder: c.bad,
-    backdrop: '#00000066',
-    shadow: '#000000',
-    composerShadowOpacity: 0,
-    boardLight: board.light,
-    boardDark: board.dark,
-    boardCoordOnLight: inkOn(board.light),
-    boardCoordOnDark: inkOn(board.dark),
-    boardLastMove: `${PLAIN_MOVE}8F`,
-    boardSelected: '#A7CAFA',
-    boardMoveDot: INK,
-    boardCheck: '#BC3044BF',
-    boardHint: ON_BOARD.arrow,
-    boardArrowNeutral: ON_BOARD.arrow,
-    boardArrowGood: ON_BOARD['arrow-good'],
-    boardArrowBad: ON_BOARD['arrow-bad'],
-    boardHighlight: `${ON_BOARD.arrow}66`,
-  };
-}
+/** How the squares of a move are coloured: by its grade when it cost something. */
+export const moveTint = (grade: Grade | null | undefined): BoardColours => MOVE_TINTS[(grade && TONE[grade]) || 'plain'];
 
 /** The palette as CSS custom properties. */
 export function cssVariables(scheme: Scheme, board: BoardColours): Record<`--${string}`, string> {
   return Object.fromEntries(
     Object.entries({
       ...TOKENS[scheme],
-      ...ON_BOARD,
       'sq-light': board.light,
       'sq-dark': board.dark,
-      'ink-on-light': inkOn(board.light),
-      'ink-on-dark': inkOn(board.dark),
+      'on-light': coordinateOn(board.light, board.dark),
+      'on-dark': coordinateOn(board.dark, board.light),
     }).map(([name, value]) => [`--${name}`, value]),
   );
 }
+
+// ---------- the colours to choose from ----------
+
+const SHADES = ['pale', 'light', 'medium', 'deep', 'dark'] as const;
+const HUES: Readonly<Record<string, readonly [string, string, string, string, string]>> = {
+  clay: ['#F8DECE', '#D7AB99', '#AD745E', '#915445', '#713831'],
+  sand: ['#F5E7D6', '#D4B589', '#A07E66', '#835A3A', '#62412D'],
+  straw: ['#EBE7DA', '#CEC2A0', '#AA9667', '#826E4A', '#635837'],
+  olive: ['#EDF0D5', '#BBC48E', '#919B63', '#747E49', '#4D5934'],
+  sage: ['#E4EFDF', '#9DC3AD', '#658F84', '#477768', '#2F574B'],
+  teal: ['#D5EBED', '#94BEC4', '#588995', '#35677B', '#2B4B56'],
+  slate: ['#DFEBF8', '#A4BAD3', '#778698', '#506887', '#324B69'],
+  violet: ['#EEE6F5', '#B9A6CA', '#8E7CA7', '#715D8E', '#4A3A61'],
+  rose: ['#F7DFE9', '#D6A4B9', '#AE768E', '#92566F', '#6B364F'],
+  grey: ['#E5E8EA', '#B7BCC2', '#7E8490', '#555F70', '#373C46'],
+};
+
+export interface Swatch {
+  readonly colour: string;
+  /** "Deep teal": said to a screen reader, and shown on a rest of the pointer. */
+  readonly name: string;
+}
+
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Ten across, five down, from pale to dark. */
+export const SWATCHES: readonly Swatch[] = SHADES.flatMap((shade, row) => Object.entries(HUES).map(([hue, colours]) => ({ colour: colours[row]!, name: upper(`${shade} ${hue}`) })));
+
+export const swatchName = (colour: string) => SWATCHES.find((one) => one.colour === colour)?.name ?? 'Own colour';
 
 // ---------- contrast ----------
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Six hex digits, with or without the hash, as `#RRGGBB`; null for anything else. */
-export function parseHex(text: string): string | null {
-  const value = text.trim().startsWith('#') ? text.trim() : `#${text.trim()}`;
-  return HEX.test(value) ? value.toUpperCase() : null;
-}
+/** A stored colour as `#RRGGBB`; null for anything else. */
+export const parseHex = (text: string): string | null => (HEX.test(text) ? text.toUpperCase() : null);
 
-export function luminance(hex: string): number {
-  const value = parseInt(hex.slice(1, 7), 16);
-  const [r, g, b] = [16, 8, 0].map((shift) => {
-    const channel = ((value >> shift) & 255) / 255;
+const channels = (hex: string) => [16, 8, 0].map((shift) => (parseInt(hex.slice(1), 16) >> shift) & 255);
+
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((value) => {
+    const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -239,10 +150,16 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The near-black or white that reads better on a square. */
-export function inkOn(square: string): string {
-  return contrast(INK, square) >= contrast('#FFFFFF', square) ? INK : '#FFFFFF';
-}
+/** Two square colours closer than this are hard to tell apart. */
+export const MIN_SQUARE_CONTRAST = 1.6;
 
-/** Below this the two square colours are hard to tell apart. */
-export const MIN_SQUARE_CONTRAST = 3;
+const darker = (hex: string) => `#${channels(hex).map((value) => Math.round(value * 0.7).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+/** Letters this small have to stand out at least this much; white is as good as it gets on a mid grey. */
+const READABLE = 4.5;
+const WHITE_IS_ENOUGH = 3;
+
+/** The letters and numbers on a square: a deeper shade of the other squares, or whichever of white and black reads. */
+export function coordinateOn(square: string, other: string): string {
+  if (contrast(darker(other), square) >= READABLE) return darker(other);
+  return contrast('#FFFFFF', square) >= WHITE_IS_ENOUGH ? '#FFFFFF' : '#15181D';
+}
