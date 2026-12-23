@@ -6,7 +6,7 @@ Only a move the game did not see needs a search. The move that was played and St
 import chess
 import chess.engine
 
-from chess_coach import commentary, db, events, queries, review
+from chess_coach import brilliant, brilliant_games, commentary, db, events, queries, review
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
@@ -42,7 +42,7 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
     if move.uci() == row["uci"]:
         # The review has already said what it thinks of this one, with the whole game to go by.
         said = next(m for m in review.review(game_id)["moves"] if m["ply"] == ply)
-        kept = ("san", "uci", "label", "mark", "eval_cp", "comment", "reply_line")
+        kept = ("san", "uci", "label", "mark", "brilliant", "eval_cp", "comment", "reply_line")
         return {k: said[k] for k in kept} | {"fen": after.fen(), "played": True}
     if after.is_game_over():
         cp, line = (sign * MATE_CP if after.is_checkmate() else 0), None
@@ -59,14 +59,27 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
     # Two searches of nearly the same position can disagree a little; a move cannot improve on the best one.
     loss = max(0.0, (before - win) / 100)
     best = move.uci() == row["best_uci"] or after.is_checkmate()
+    found = _brilliant(row, by_ply.get(ply - 1), move) if loss < brilliant.AS_GOOD / 100 else None
     tried = row | {
         "uci": move.uci(), "san": start.san(move), "eval_after_cp": cp, "mover_win_after": min(win, before),
-        "loss": loss, "cls": classify(loss, best),
+        "loss": loss, "cls": classify(loss, best), "brilliant": found,
     }  # fmt: skip
     reply = {"fen_before": after.fen(), "best_line": line, "san": ""}
     said = commentary.comment([r for r in (by_ply.get(ply - 1), tried, reply) if r], 1 if ply - 1 in by_ply else 0)
     return {
         "san": tried["san"], "uci": tried["uci"], "fen": after.fen(), "label": tried["cls"], "mark": said["mark"],
-        "eval_cp": cp, "comment": said["comment"], "reply_line": said["reply_line"],
+        "brilliant": said["brilliant"], "eval_cp": cp, "comment": said["comment"], "reply_line": said["reply_line"],
         "played": False,
     }  # fmt: skip
+
+
+def _brilliant(row: dict, before: dict | None, move: chess.Move) -> dict | None:
+    """What makes `move` brilliant, when it is as good as the best one. The analysis has settled that one."""
+    if move.uci() == row["best_uci"]:
+        return brilliant_games.in_game(row["game_id"]).get(row["ply"], {}).get("missed_brilliant")
+    lead = (before["fen_before"], before["uci"]) if before else None
+    limit = chess.engine.Limit(depth=DEPTH, time=SECONDS)
+    verdict = brilliant.judge(
+        brilliant.set_up(row["fen_before"], lead), move, lambda b, multipv: engine.analyse(b, limit, multipv=multipv)
+    )
+    return brilliant.describe(row["fen_before"], move.uci(), lead) if verdict.fails is None else None

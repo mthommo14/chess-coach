@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import chess
 
-from chess_coach import exchange
+from chess_coach import brilliant, exchange
 from chess_coach.events import phase as phase_of
 from chess_coach.words import ideas, numbered
 
@@ -25,6 +25,8 @@ def mine_to_api(row: dict, cluster_titles: dict[int, str]) -> dict:
     if row["flavour"] != "refute_mine" and row["played_uci"]:
         played = {"uci": row["played_uci"], "san": row["played_san"], "loss": round(row["played_loss"], 4)}
     cid = row["cluster_id"]
+    solution = row["solution"] or []
+    lead = (row["fen_before_lead_in"], row["lead_in"]["uci"]) if row["lead_in"] else None
     return {
         "id": row["id"],
         "source": "mine",
@@ -34,7 +36,7 @@ def mine_to_api(row: dict, cluster_titles: dict[int, str]) -> dict:
         "orientation": row["orientation"],
         "lead_in": _move(row["lead_in"]),
         "fen_before_lead_in": row["fen_before_lead_in"],
-        "solution": [_move(m) for m in row["solution"] or []],
+        "solution": [_move(m) for m in solution],
         "acceptable": [{"uci": m["uci"], "san": m["san"], "win": m["win"]} for m in row["acceptable"] or []],
         "played": played,
         "refutation": [_move(m) for m in row["refutation"] or []],
@@ -52,6 +54,7 @@ def mine_to_api(row: dict, cluster_titles: dict[int, str]) -> dict:
             "my_color": row["my_color"],
             "move_no": row["move_no"],
         },
+        "brilliant": brilliant.describe(row["fen"], solution[0]["uci"], lead) if solution else None,
         "explanation": row["explanation"],
     }
 
@@ -142,5 +145,6 @@ def library_to_api(row: dict) -> dict:
         "phase": phase,
         "cluster": None,
         "game": None,
+        "brilliant": brilliant.describe(fen, moves[1], (before, moves[0])),
         "explanation": explanation,
     }
