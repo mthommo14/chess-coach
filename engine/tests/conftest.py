@@ -11,10 +11,12 @@ from fastapi.testclient import TestClient
 _nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_cleanup_errors=True)
 os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 
-from chess_coach import cache, config  # noqa: E402
+from chess_coach import cache, config, openings  # noqa: E402
 from chess_coach.coach import tools  # noqa: E402
 from tests import world  # noqa: E402
 from tests.chat_fakes import FakeClient  # noqa: E402
+
+the_book = openings.book  # a test may put another one in its place
 
 
 @pytest.fixture(autouse=True)
@@ -41,9 +43,11 @@ def every_conversation_is_new(monkeypatch):
 
 @pytest.fixture
 def data_dir(tmp_path, monkeypatch):
-    """An empty, isolated data directory for the test."""
+    """An empty, isolated data directory for the test. An opening book read from another one is not in it."""
     monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path))
-    return tmp_path
+    the_book.cache_clear()
+    yield tmp_path
+    the_book.cache_clear()
 
 
 @pytest.fixture

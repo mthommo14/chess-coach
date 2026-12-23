@@ -12,7 +12,7 @@ import chess
 import pytest
 
 from chess_coach import api, cli, jobs, level, stockfish
-from chess_coach.coach import engine, tools
+from chess_coach.coach import engine, explain, tools
 
 FAKE = str(Path(__file__).with_name("uci_fake.py"))
 ANALYSE = next(s for s in tools.specs("mcp") if s.name == "analyse_position")
@@ -71,18 +71,58 @@ def test_a_search_is_done_again_on_a_new_process(program, way, limit):
 def test_a_strong_player_is_told_what_was_looked_at_deep_enough(data_dir, monkeypatch, said, depth):
     """The coach said that a line kept a pawn, from moves at its end that the search had hardly looked at."""
     asked, line = [], ["d4", "Nf6", "c4", "e6", "g3", "d5", "Bg2", "dxc4"]
+    score = chess.engine.PovScore(chess.engine.Cp(30), chess.WHITE)
 
     def analyse(b, limit, multipv=None):
         asked.append(limit.depth)
         c = b.copy()
-        score = chess.engine.PovScore(chess.engine.Cp(30), chess.WHITE)
         return [{"score": score, "pv": [c.push_san(san) for san in line], "depth": limit.depth}]
 
     monkeypatch.setattr(engine, "analyse", analyse)
+    monkeypatch.setattr(explain, "_search", lambda b, depth: {"score": score})
     level.say(said)
     told = tools.analyse_position({})
     assert asked == [depth] and told["lines"][0]["line"] == "1. d4 Nf6 2. c4 e6 3. g3 d5"
     assert (f"depth {depth}" in told.get("next", "")) == (said == "strong")
+
+
+@pytest.mark.parametrize("said", ["club", "strong"])
+def test_a_line_stops_before_a_move_that_makes_its_score_wrong(data_dir, monkeypatch, said):
+    """Told with +0.6, and White is winning after 8...c6 9.Nxd5: a search at depth 22 had little left for its end."""
+    before = ["d4", "Nf6", "c4", "e6", "g3", "d5", "Bg2", "dxc4", "Nf3", "a6", "O-O"]
+    looked = []
+
+    def score(cp: int) -> chess.engine.PovScore:
+        return chess.engine.PovScore(chess.engine.Cp(cp), chess.WHITE)
+
+    def pv(b: chess.Board, line: str) -> list[chess.Move]:
+        c = b.copy()
+        return [c.push_san(san) for san in line.split()]
+
+    def analyse(b, limit, multipv=None):
+        lines = {"b5 Ne5 Nd5 Nc3 c6 Nxd5": 60, "Nc6 Nc3 Rb8 e4 b5 h3": 40}
+        return [{"score": score(cp), "pv": pv(b, line), "depth": limit.depth} for line, cp in lines.items()]
+
+    def search(b, depth):
+        looked.append(b.fen())
+        lost = b.piece_at(chess.C6) == chess.Piece.from_symbol("p")  # after 8...c6
+        return {"score": score(200 if lost else 45)}
+
+    monkeypatch.setattr(engine, "analyse", analyse)
+    monkeypatch.setattr(explain, "_search", search)
+    level.say(said)
+    told = tools.analyse_position({"moves": before})["lines"]
+    assert [found["line"] for found in told] == ["6...b5 7. Ne5 Nd5 8. Nc3", "6...Nc6 7. Nc3 Rb8 8. e4 b5 9. h3"]
+    assert len(looked) == 4  # the first line three times, the other one once
+
+
+def test_a_line_to_mate_is_told_to_its_end(monkeypatch):
+    b = chess.Board("6k1/5ppp/8/8/8/8/7P/3RR1K1 w - - 0 1")
+    mate = [chess.Move.from_uci("e1e8")]
+    longer = [chess.Move.from_uci(uci) for uci in ("h2h3", "h7h6", "e1e8", "g8h7")]
+    sure = chess.engine.PovScore(chess.engine.Mate(5), chess.WHITE)
+    monkeypatch.setattr(explain, "_search", lambda b, depth: {"score": sure})
+    assert explain.that_hold(b, [(stockfish.MATE_CP - 1, mate), (stockfish.MATE_CP - 3, longer)]) == [mate, longer]
 
 
 def test_one_that_goes_wrong_twice_says_so_and_the_next_search_starts_afresh(program):

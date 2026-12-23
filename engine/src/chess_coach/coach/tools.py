@@ -430,11 +430,10 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     if voice.by_number:  # they check what they are told, and play the lines on their own board
         depth = max(depth, 22)
     infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
+    scores = [info["score"].white().score(mate_score=MATE_CP) for info in infos]
+    whole = [info.get("pv", [])[: 8 if info["score"].is_mate() else 6] for info in infos]
     out = []
-    for info in infos:
-        cp = info["score"].white().score(mate_score=MATE_CP)
-        # The end of a line was hardly looked at: with every move of it the search had less depth left.
-        pv = info.get("pv", [])[: 8 if info["score"].is_mate() else 6]
+    for cp, pv in zip(scores, explain.that_hold(pos, list(zip(scores, whole, strict=True))), strict=True):
         # Positions along Stockfish's lines may go on the board later in this conversation.
         line_board = pos.copy(stack=False)
         for move in pv:

@@ -7,6 +7,7 @@ the line is Stockfish's own, and what is won or lost is counted along that line.
 
 import contextlib
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import lru_cache
 
@@ -28,6 +29,7 @@ AHEAD = 5  # moves by each side after the move
 SHORTEST = 3  # moves told, the one asked about included: it, the reply and the answer to that
 MAX_AHEAD = 7  # with the move itself this still fits on the board (practice.MAX_LINE)
 MATE_FROM = MATE_CP - 1000
+INACCURACY = 5  # points of win chance, about half a pawn in a level position
 
 
 @lru_cache(maxsize=512)
@@ -76,6 +78,29 @@ def _line(b: chess.Board, pv: list[chess.Move], plies: int) -> list[str]:
         out.append(move.uci())
         b.push(move)
     return out
+
+
+def that_hold(start: chess.Board, lines: list[tuple[int, list[chess.Move]]]) -> list[list[chess.Move]]:
+    """Each of Stockfish's lines from `start` up to where the score it is told with is still right, given as White's.
+
+    A search looks at the end of its own line with little depth left, and a mistake there makes the line bad advice. So
+    the last position is searched by itself, and the one before it for as long as a score differs by an inaccuracy."""
+
+    def holds(cp: int, pv: list[chess.Move]) -> list[chess.Move]:
+        for n in range(len(pv), 1, -1):
+            b = start.copy(stack=False)
+            for move in pv[:n]:
+                b.push(move)
+            if b.is_checkmate():
+                now = -MATE_CP if b.turn else MATE_CP
+            else:
+                now = 0 if b.is_game_over() else _search(b, deep_enough(b))["score"].white().score(mate_score=MATE_CP)
+            if abs(win_pct(now) - win_pct(cp)) < INACCURACY:
+                return pv[:n]
+        return pv[:1]
+
+    with ThreadPoolExecutor(engine.PROCESSES) as pool:
+        return list(pool.map(lambda line: holds(*line), lines))
 
 
 def _told(start: chess.Board, ucis: list[str], *, asked: bool, quiet: bool = False) -> list[str]:
