@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import type { BoardEvent, Color, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
 
+import { READING } from '../shell/first/told';
 import { START_FEN } from '../store/model';
 import type { KnownLine } from './moves';
 
@@ -133,22 +134,30 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   const led = set === undefined ? 0 : items.findLastIndex((item) => made(item, set)) + 1;
   let place = told.length - 1;
   let asked = false;
+  const news = new Set<TranscriptItem>();
   for (const item of items.slice(led)) {
     // What nobody asked for and is about no board, such as news of the player's games, stands where the talk has got to.
     if (item.kind === 'notice') {
+      news.add(item);
       (after[place] ?? rest).push({ kind: 'item', item });
+      continue;
+    }
+    // Only what was found is news: how far the reading is stays where it began, or it would push every puzzle out of sight.
+    if (item.id === READING) {
+      (after[0] ?? rest).push({ kind: 'item', item });
       continue;
     }
     const about = placeOf(item, told);
     const remark = item.kind === 'assistant' && !asked;
+    if (remark && about === null) news.add(item);
     // A question about another board, such as the game beside the puzzles, is the newest thing in the talk.
     const elsewhere = item.kind === 'user' && item.board !== null;
     place = about ?? (remark || elsewhere ? told.length - 1 : place);
     asked = item.kind === 'user';
     const here = after[place] ?? rest;
     // A word on a puzzle stays with what was said of it, and the news stands under both.
-    const news = remark && about !== null ? here.findLastIndex((entry) => entry.kind !== 'item' || entry.item.kind !== 'notice') + 1 : here.length;
-    here.splice(news, 0, { kind: 'item', item });
+    const at = remark && about !== null ? here.findLastIndex((entry) => entry.kind !== 'item' || !news.has(entry.item)) + 1 : here.length;
+    here.splice(at, 0, { kind: 'item', item });
   }
   const said = [...items.slice(0, led).map((item): Entry => ({ kind: 'item', item })), ...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
   if (!stands) return said;

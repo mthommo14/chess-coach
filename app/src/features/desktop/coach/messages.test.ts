@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { BoardEvent } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
 
+import { READING } from '../shell/first/told';
 import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
 import { readMoves } from './moves';
 
@@ -109,7 +110,13 @@ test('a word on a puzzle stands under what was said of it, and the news under bo
   const over: Told = { id: 'p0', spot: { kind: 'ply', ply: 0, fen: 'fen0', flip: false }, parts: [] };
   const news = { kind: 'notice', id: 'news' } as unknown as TranscriptItem;
   const remark = { ...item([text('You found it in the end.')]), id: 'remark', board: { fen: 'x', puzzle: { puzzle_id: 'p', index: 0, status: 'solved', wrong_moves: [] } } } as unknown as AssistantItem;
-  expect(entriesOf([news, remark], [over]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'remark', 'news']);
+  const found = { ...item([text('I found a moment of yours.')]), id: 'found' };
+  const reading = { ...item([text('I am reading your newest games.')]), id: READING };
+  const order = (items: readonly TranscriptItem[], told: readonly Told[]) => entriesOf(items, told).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  expect(order([news, remark], [over])).toEqual(['p0', 'remark', 'news']);
+  expect(order([found, remark], [over])).toEqual(['p0', 'remark', 'found']);
+  // How far the reading of the games is stays where it began.
+  expect(order([reading, remark], [{ id: 'why', spot: null, parts: [] }, over])).toEqual(['why', READING, 'p0', 'remark']);
 });
 
 test('a remark nobody asked for stays with its puzzle when more of them are over', () => {
