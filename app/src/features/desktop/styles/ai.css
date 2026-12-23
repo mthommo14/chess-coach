@@ -12,7 +12,9 @@
 }
 .pick {
   display: flex;
-  flex: 1000 0 auto;
+  /* Both sides are as wide as each other, so choosing somebody moves nothing. */
+  flex: 1000 0 0;
+  min-width: max-content;
   flex-direction: column;
   justify-content: center;
   gap: 2px;

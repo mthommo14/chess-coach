@@ -2,7 +2,7 @@ import type { AiGame, AiMove } from '@/api/types';
 
 import { lineFrom } from '../store/line';
 import { newBoard, START_FEN, type Board, type Subject } from '../store/model';
-import { aiOffers, endOf, noteOn } from './aiTalk';
+import { aiOffers, endOf, moverOf, noteOn } from './aiTalk';
 
 const LINE = lineFrom(START_FEN, [{ uci: 'f2f3' }, { uci: 'e7e5' }, { uci: 'g2g4' }, { uci: 'd8h4' }], 'engine');
 const move = (set: Partial<AiMove>) => ({ san: 'g4', refused: [], ...set }) as AiMove;
@@ -18,6 +18,11 @@ test('what Stockfish made of a move stands apart from what the side said, and on
   expect(noteOn(move({ label: 'Best', comment: 'Keeps the game level.', best: 'g4' }), fen)).toBeNull();
   expect(noteOn(move({ refused: ['Ke4', 'Nd5'] }), fen)).toBe('Tried Ke4 and Nd5 first, which is not allowed.');
   expect(noteOn(move({ refused: ['Ke4'], label: 'Mistake', comment: 'Loses a pawn.', best: null }), fen)).toBe('Tried Ke4 first, which is not allowed. Stockfish: Loses a pawn.');
+});
+
+test('the moves from before the player took a side are not theirs', () => {
+  const mine = game({ white: { ...side('You', null), id: 'you' }, from: { id: 'x', ply: 2 } });
+  expect([moverOf(mine, 'white', 1), moverOf(mine, 'black', 2), moverOf(mine, 'white', 3)]).toEqual(['White', 'Opus 5.6', 'You']);
 });
 
 test('how it came out is said once Stockfish has looked at it', () => {

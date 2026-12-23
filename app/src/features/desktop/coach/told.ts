@@ -13,7 +13,7 @@ import { fenAt, moveName } from '../store/line';
 import { colorName, turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
 import { missOf } from '../store/subjects';
-import { endOf, isSilent, noteOn, SILENT } from './aiTalk';
+import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
 import type { Told } from './messages';
 
 /** What the server knows about the board, as far as it is here. */
@@ -116,7 +116,7 @@ function aboutAiGame(board: Board, game: AiGame | null): readonly Told[] {
       id: `move ${index + 1}`,
       spot: { kind: 'ply', ply: index + 1, fen: after.fen, flip: board.subject.kind === 'ai' && board.subject.mine === 'black' },
       // Stockfish answers in no time.
-      speaker: { color, name: game[color].name, seconds: move.seconds !== null && move.seconds >= 1 ? move.seconds : null },
+      speaker: { color, name: moverOf(game, color, index + 1), seconds: move.seconds !== null && move.seconds >= 1 ? move.seconds : null },
       parts: [`${moveName(before, move.san)} ${move.said}`.trim()],
       note: noteOn(move, before),
     }];

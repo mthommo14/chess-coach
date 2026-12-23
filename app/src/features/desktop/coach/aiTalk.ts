@@ -1,12 +1,12 @@
 // What is said and offered about a game between AIs beyond the sides' own words: what Stockfish made of a move, how the
 // game came out, and what can be done with it now. Pure.
-import type { AiGame, AiMove } from '@/api/types';
+import type { AiGame, AiMove, Color } from '@/api/types';
 
 import { endingWords, outcomeOf } from '../aiModel';
 import { plural } from '../format';
 import { gradeOf, isBad } from '../reviewModel';
 import { fenAt, isOver, moveName, nameAt } from '../store/line';
-import type { Board, Line } from '../store/model';
+import { colorName, type Board, type Line } from '../store/model';
 
 /** Under a move, apart from the side's own words, which were written before Stockfish saw it. `fen` is the board before it. */
 export function noteOn({ refused, label, comment, best, san }: AiMove, fen: string): string | null {
@@ -20,6 +20,9 @@ export function noteOn({ refused, label, comment, best, san }: AiMove, fen: stri
       .join(' ') || null
   );
 }
+
+/** Who played a move. Those from before the player took a side were not theirs. */
+export const moverOf = (game: Pick<AiGame, 'white' | 'black' | 'from'>, color: Color, ply: number): string => (game[color].id === 'you' && ply <= (game.from?.ply ?? 0) ? colorName(color) : game[color].name);
 
 /** Nobody in it says why they move, so a row for every move would say nothing. */
 export const isSilent = ({ white, black }: Pick<AiGame, 'white' | 'black'>): boolean => ![white, black].some(({ id }) => id.startsWith('claude-'));
