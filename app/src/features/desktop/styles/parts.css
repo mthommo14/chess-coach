@@ -253,6 +253,10 @@ kbd {
   color: var(--ink);
   box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
+/* What is raised is darker than the groove it lies in here, and could not be told from it. */
+[data-theme='dark'] .seg [aria-checked='true'] {
+  background: color-mix(in oklab, var(--ink) 18%, var(--sunk));
+}
 .seg button:disabled {
   opacity: 0.4;
 }
@@ -808,6 +812,7 @@ kbd {
     height: 40px;
   }
   .seg button {
+    min-width: 40px;
     height: 40px;
   }
   .menu button {

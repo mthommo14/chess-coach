@@ -32,15 +32,19 @@ export function Line({ plies, at, sentence, onPick }: {
 }) {
   const root = useRef<HTMLDivElement>(null);
   const count = plies.length;
+  // The grades come later than the moves, and make them wider.
+  useLayoutEffect(() => place(root.current!), [at, plies]);
   useLayoutEffect(() => {
     const line = root.current!;
-    place(line);
     if (line.contains(document.activeElement)) currentIn(line)?.focus({ preventScroll: true });
   }, [at, count]);
-  // Another width puts another part of it in sight.
+  // So does the font, and another width puts another part of it in sight.
   useEffect(() => {
-    const watch = new ResizeObserver(() => place(root.current!));
-    watch.observe(root.current!);
+    const line = root.current!;
+    const again = () => place(line);
+    const watch = new ResizeObserver(again);
+    watch.observe(line);
+    void document.fonts.ready.then(again);
     return () => watch.disconnect();
   }, []);
   const stop = at === 0 ? 1 : at;

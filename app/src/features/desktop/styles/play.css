@@ -248,9 +248,15 @@
   .set-up .asked {
     margin-top: 12px;
   }
-  /* The three of them in one row. */
+  /* The three of them in one row, in reach however far the rest is scrolled. */
   .set-up .acts {
+    position: sticky;
+    bottom: -16px;
     gap: 4px;
+    margin-bottom: -16px;
+    padding: 6px 0 16px;
+    background: var(--sheet);
+    box-shadow: 0 -8px 8px var(--sheet);
   }
   .set-up .acts .btn {
     padding: 0 10px;

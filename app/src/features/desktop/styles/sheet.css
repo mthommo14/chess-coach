@@ -555,6 +555,12 @@
   .opt {
     min-height: 44px;
   }
+  .moves > li:not(.branch) {
+    min-height: 40px;
+  }
+  .moves > li:not(.branch) .ply {
+    padding: 8px 10px;
+  }
   .type {
     align-items: flex-end;
   }
