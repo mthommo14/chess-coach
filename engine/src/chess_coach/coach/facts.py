@@ -215,7 +215,7 @@ def verdict_rows(
     return [row, reply]
 
 
-_CHANGE = re.compile(r"\s*(Your|Their) win chance (went|would go) from \d+% to \d+%\.")
+_CHANGE = re.compile(r"\s*(Your|Their) win chance (went from \d+% to|would be) \d+%\.")
 
 
 _ON = re.compile(r"\bthe (king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])\b")

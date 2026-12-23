@@ -160,7 +160,7 @@ def test_a_wrong_answer_shows_what_it_runs_into(built):
 
 def test_a_wrong_answer_that_allows_mate_is_played_to_the_mate(built):
     out = verdict.runs_into("r5k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1", "Rb7")
-    assert out["comment"].startswith("Allows mate in 2. Your win chance would go from ")
+    assert out["comment"].startswith("Allows mate in 2. Your win chance would be ") and "from" not in out["comment"]
     assert [m["san"] for m in out["line"]] == ["Rb7", "Ra1+", "Rb1", "Rxb1#"]
     assert out["line"][-1]["says"] == "That is checkmate."
 

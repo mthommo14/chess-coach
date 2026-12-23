@@ -328,7 +328,8 @@ def runs_into(rows: list[dict], i: int) -> tuple[str, int]:
         return "Checkmate.", 1
     if m.after.is_stalemate():
         return "Stalemate: there is no legal move, so the game is drawn.", 1
-    change = f"Your win chance would go from {round(row['mover_win_before'])}% to {round(row['mover_win_after'])}%."
+    # Only where it would end: what it was tells how much there is to find.
+    change = f"Your win chance would be {round(row['mover_win_after'])}%."
     if missed := _missed_mate(m):
         damage = _damage(m, change)
         return (f"{missed} {damage[0]}", damage[1]) if damage else (missed, 2)
