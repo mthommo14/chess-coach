@@ -7,7 +7,7 @@ import type { GameReview, Lesson, LessonLine, Path, PathDo, WrongMoveAnswer } fr
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
-import { lineToDrill, nextOf, stepNow } from '../library/lessons/shelf';
+import { inSentence, lineToDrill, nextOf, stepNow } from '../library/lessons/shelf';
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
@@ -293,6 +293,9 @@ const COSTLY = 'Which of my moves cost the most?';
 const WORTH_A_LOOK = 10;
 const wasSaid = (items: readonly TranscriptItem[], words: string) => items.some((item) => item.kind === 'user' && item.text === words);
 
+/** In a lesson the way back under the board says "Back to the lesson" too, and leads to the one on show. */
+const backTo = ({ subject }: Board, from: Board): string => (from.subject.kind === 'walk' && subject.kind === 'walk' ? `Back to ${inSentence(subject.title)}` : 'Back to the lesson');
+
 /**
  * What the app offers on this board, until something is said. A lesson that waits on another board of the thread is
  * always one press away, and after the last puzzle of a set a game that was left for it. Null when there is nothing to add.
@@ -304,7 +307,7 @@ export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'board
   const lesson = walkOf(thread);
   const game = isDone(board) ? thread.boards.findLast((one) => isGame(one) && one.line.moves.length > 0) : undefined;
   const back = [
-    ...(lesson && lesson.id !== board.id ? [does('Back to the lesson', { kind: 'board', id: lesson.id })] : []),
+    ...(lesson && lesson.id !== board.id ? [does(backTo(lesson, board), { kind: 'board', id: lesson.id })] : []),
     ...(game ? [does('Back to your game', { kind: 'board', id: game.id })] : []),
   ];
   if (!set && back.length === 0) return offers;

@@ -164,6 +164,9 @@ describe('a lesson on the board', () => {
     expect(labels(freeBoard('b'), [], KNOWN, lesson())).toEqual([null, 'Back to the lesson']);
     expect(labels(at(2), [], KNOWN, lesson())!.at(-1)).toBe('Back to the lesson');
     expect(labels(freeBoard('b'), [], KNOWN, lesson({ walk: { ...walk!, status: 'done' } }))).toBeNull();
+    // From another lesson it goes by its name.
+    const knight = newBoard('k', { ...(lesson().subject as WalkSubject), id: 'k', title: 'The knight', walk: { ...walk!, status: 'done' } });
+    expect(labels(knight, [], KNOWN, lesson({ title: 'The pawn' }))).toEqual([null, 'Back to the pawn']);
   });
 });
 
