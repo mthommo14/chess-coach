@@ -127,7 +127,6 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
 }) {
   const { hosted } = useSite();
   const [opened] = useState(Date.now);
-  const going = useJobs().some((job) => job.kind !== 'game' && isGoing(job));
   const how = mistake ? <Btn onClick={() => visit('progress', mistake.pattern)}>How do you know?</Btn> : null;
   const play = <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>;
   switch (does) {
@@ -146,7 +145,7 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
       const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
       return (
         <>
-          <Btn look="ink" busy={going} onClick={() => void refreshGames(more?.days)}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</Btn>
+          <LookBtn days={more?.days}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</LookBtn>
           {how}
         </>
       );
@@ -156,12 +155,18 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
   }
 }
 
+/** Has games fetched and looked at. While that goes on it says so, since the line about it can be out of sight on a phone. */
+function LookBtn({ days, children }: { readonly days?: number; readonly children: string }) {
+  const going = useJobs().some((job) => job.kind !== 'game' && isGoing(job));
+  return going ? <Btn look="ink" icon="refresh-cw" busy>Looking at games</Btn> : <Btn look="ink" onClick={() => void refreshGames(days)}>{children}</Btn>;
+}
+
 /** The ways to have more games of one's own here. */
 function Bring({ site }: { readonly site: PlayerSite | null }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      {site ? <Btn look="ink" onClick={() => void refreshGames()}>Look for new games</Btn> : <Btn look="ink" onClick={() => visit('you', 'change')}>From Chess.com or Lichess</Btn>}
+      {site ? <LookBtn>Look for new games</LookBtn> : <Btn look="ink" onClick={() => visit('you', 'change')}>From Chess.com or Lichess</Btn>}
       <Btn onClick={() => setAdding(true)}>Paste a game</Btn>
       {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
     </>

@@ -62,7 +62,7 @@ function Mine() {
     ...(player?.site && !hosted ? [{ id: 'look', title: 'Look for new games', detail: fetchingWords(job, player.fetched_at), onClick: look }] : []),
     ...(player ? [{ id: 'level', title: 'Your level', end: LEVEL_NAME[player.level.name], onClick: change }] : []),
     // Who was set up by hand is taken away by hand.
-    ...(player?.added_here && !hosted ? [{ id: 'remove', title: 'Remove this player', detail: 'You can bring them back', onClick: () => setRemoving(true) }] : []),
+    ...(player?.added_here && !hosted ? [{ id: 'remove', title: 'Remove this player', detail: 'You can bring them back on this page', onClick: () => setRemoving(true) }] : []),
     { id: 'about', title: 'About and licences', onClick: () => void window.open(ABOUT, '_blank', 'noopener') },
     ...(hosted ? [{ id: 'out', title: 'Sign out', onClick: leave }] : []),
   ];

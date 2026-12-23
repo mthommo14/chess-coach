@@ -98,10 +98,10 @@ describe('several players', () => {
   test('removing says what goes, and leaves out what is not there', () => {
     expect(removing({ ...player, name: 'example_friend' })).toEqual({
       asks: 'Remove example_friend?',
-      says: 'Their 412 games, 14 puzzle sets, 1 lesson and 9 conversations leave ChessBrain. Nothing is erased, and you can bring them back.',
+      says: 'Their 412 games, 14 puzzle sets, 1 lesson and 9 conversations leave ChessBrain. Nothing is erased, and you can bring them back on this page.',
     });
-    expect(removing({ ...player, games: 1, saved: nobody.saved }).says).toBe('Their 1 game leaves ChessBrain. Nothing is erased, and you can bring them back.');
-    expect(removing(nobody)).toEqual({ asks: 'Remove this player?', says: 'They have nothing saved here yet. You can bring them back.' });
+    expect(removing({ ...player, games: 1, saved: nobody.saved }).says).toBe('Their 1 game leaves ChessBrain. Nothing is erased, and you can bring them back on this page.');
+    expect(removing(nobody)).toEqual({ asks: 'Remove this player?', says: 'They have nothing saved here yet. You can bring them back on this page.' });
   });
 });
 

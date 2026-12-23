@@ -125,6 +125,6 @@ export function removing(player: Pick<PlayerDetails, 'name' | 'username' | 'game
   const called = calledOf(player);
   return {
     asks: called === 'You' ? 'Remove this player?' : `Remove ${called}?`,
-    says: parts.length > 0 ? `Their ${listOf(parts)} ${parts.length === 1 && parts[0]!.startsWith('1 ') ? 'leaves' : 'leave'} ChessBrain. Nothing is erased, and you can bring them back.` : 'They have nothing saved here yet. You can bring them back.',
+    says: parts.length > 0 ? `Their ${listOf(parts)} ${parts.length === 1 && parts[0]!.startsWith('1 ') ? 'leaves' : 'leave'} ChessBrain. Nothing is erased, and you can bring them back on this page.` : 'They have nothing saved here yet. You can bring them back on this page.',
   };
 }
