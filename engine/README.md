@@ -24,7 +24,7 @@ No code assumes any other location.
 
 ```
 <data>/
-  raw/                 Chess.com JSON: games/YYYY-MM.json, profile.json, stats.json
+  raw/<username>/      Chess.com JSON: games/YYYY-MM.json, profile.json, stats.json
   parquet/             the pipeline's tables, one parquet file each (the source of truth for coach.duckdb)
   coach.duckdb         analytics database, rebuilt by the pipeline from parquet/
   state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
@@ -85,7 +85,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 
 | Command | What it does |
 |---|---|
-| `collect [--all]` | Downloads Chess.com data into `<data>/raw/`. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
+| `collect [--all]` | Downloads Chess.com data into `<data>/raw/<username>/`, or `<data>/raw/` itself where that already holds this player's games. Older months are cached; the newest two are always refetched because Chess.com files games by US date. `--all` refetches every month. |
 | `analyse [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--depth 18] [--workers N]` | Rebuilds `games.parquet` from `raw/`, then engine-analyses every selected game not yet in `moves.parquet` (rules `chess` only). `--since` is a Perth date. Progress is saved every 10 games. |
 | `kpis [--since YYYY-MM-DD] [--time-class rapid]` | Prints the KPI report: the benchmark against the games since (default: since the benchmark ended). |
 | `events` | Finds the error events in the analysed games, computes their features and tactical themes, writes `events.parquet` and rebuilds `coach.duckdb`. Prints counts and feature shares. |

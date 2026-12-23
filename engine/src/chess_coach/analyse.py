@@ -1,6 +1,6 @@
 """Turn raw Chess.com JSON into parquet.
 
-Stage 1 rebuilds parquet/games.parquet from every file in raw/games/ (one row per game, takes seconds).
+Stage 1 rebuilds parquet/games.parquet from every month in config.raw_dir() (one row per game, takes seconds).
 Stage 2 runs Stockfish 19 lite over every position of the selected games and adds one row per move to
 parquet/moves.parquet. Games already in moves.parquet are skipped, so reruns only analyse new games.
 Progress is saved every 10 games, so an interrupted run loses little.
@@ -26,6 +26,7 @@ import chess.engine
 import chess.pgn
 
 from chess_coach import stockfish
+from chess_coach.collect import played_in
 from chess_coach.config import PERTH, games_parquet, moves_parquet, parquet_dir, raw_dir, username
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
@@ -88,7 +89,10 @@ def game_row(g: dict) -> dict:
 
 def build_games() -> pl.DataFrame:
     paths = sorted((raw_dir() / "games").glob("*.json"))
-    rows = [game_row(g) for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
+    found = [g for p in paths for g in json.loads(p.read_text(encoding="utf-8"))["games"]]
+    rows = [game_row(g) for g in found if played_in(g)]
+    if n := len(found) - len(rows):  # without the player in it there is no "my colour" and no result
+        print(f"{n} game{'s' * (n > 1)} on disk {'are' if n > 1 else 'is'} not {username()}'s and left out.")
     df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df

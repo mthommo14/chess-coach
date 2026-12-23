@@ -18,7 +18,7 @@ def sent(built, supabase):
         rows = "eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n"
         (openings.openings_dir() / f"{part}.tsv").write_text(rows)
     openings.import_book()
-    config.raw_dir().mkdir(exist_ok=True)
+    config.raw_dir().mkdir(parents=True)
     (config.raw_dir() / "stats.json").write_text('{"chess_rapid": {"last": {"rating": 1130}}}')
     os.utime(config.raw_dir() / "stats.json", (1_700_000_000, 1_700_000_000))
     published.publish()
