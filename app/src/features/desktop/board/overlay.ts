@@ -1,9 +1,10 @@
 // What is drawn over the pieces: a badge for the last move, the squares it is about, and arrows. Pure.
-import type { BoardArrow, GameReview, MoveLabel } from '@/api/types';
+import type { BoardArrow, GameReview, MoveLabel, ReviewMove } from '@/api/types';
 
 import { drillHint } from '../drill';
-import { gradeOf, isMarked, worthMarking, type Grade } from '../reviewModel';
+import { gradeOf, isBad, isMarked, tellsBetter, worthMarking, type Grade } from '../reviewModel';
 import { isAsked } from '../store/layers';
+import { moveName } from '../store/line';
 import type { Board } from '../store/model';
 import { brilliantAt } from '../store/subjects';
 
@@ -26,11 +27,19 @@ export interface Known {
 const NOTHING: Overlay = { grade: null, arrows: [], squares: [] };
 
 const arrow = (uci: string): BoardArrow => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), tone: 'neutral' });
+/** A move of a review that gave something away, and `fen` after it: the answer the words speak of, and the better move once it was told. */
+function aboutSlip(move: ReviewMove, fen: string, told: readonly number[]): readonly BoardArrow[] {
+  if (!isBad(gradeOf(move))) return [];
+  const reply = move.reply_line[0];
+  const answers = reply && move.comment.includes(moveName(fen, reply.san));
+  const best = tellsBetter(move, told) ? move.best_line[0] : undefined;
+  return [...(answers ? [{ ...arrow(reply.uci), tone: 'bad' as const }] : []), ...(best ? [{ ...arrow(best.uci), tone: 'good' as const }] : [])];
+}
 const badge = (grade: Grade | null): Grade | null => (grade && worthMarking(grade) ? grade : null);
 const same = (a: BoardArrow) => (b: BoardArrow) => a.from === b.from && a.to === b.to;
 
 /** What the board says by itself, before a hint and Stockfish's arrows. */
-function own(board: Board, { review, label }: Known): Overlay {
+function own(board: Board, { fen, review, label }: Known): Overlay {
   const { show, trial, subject, line, retry } = board;
   if (show) {
     const step = show.steps[show.at - 1];
@@ -47,7 +56,7 @@ function own(board: Board, { review, label }: Known): Overlay {
   switch (subject.kind) {
     case 'game': {
       const move = retry === null && review?.id === subject.id ? review.moves[line.cursor - 1] : undefined;
-      return { ...NOTHING, grade: move && isMarked(move) ? badge(gradeOf(move)) : null };
+      return move && isMarked(move) ? { ...NOTHING, grade: badge(gradeOf(move)), arrows: aboutSlip(move, fen, subject.told ?? []) } : NOTHING;
     }
     case 'ai':
       return { ...NOTHING, grade: badge(label && gradeOf({ label, mark: null })) };

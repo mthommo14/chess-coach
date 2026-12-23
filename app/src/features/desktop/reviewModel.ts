@@ -45,6 +45,12 @@ export const worthMarking = (grade: Grade) => WORTH_MARKING.has(grade);
 /** Whether there was nothing better. */
 export const isBest = (grade: Grade) => grade === 'best' || grade === 'brilliant';
 
+/** Whether there was a better move that can be named. */
+export const hasBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mark'>): boolean => Boolean(move.best) && move.best !== move.san && isBad(gradeOf(move));
+
+/** Whether it is named: from a player who can still look for it, it is kept back. `told` has the moves whose better one was told. */
+export const tellsBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mark' | 'by' | 'ply'>, told: readonly number[]): boolean => hasBetter(move) && (move.by !== 'you' || told.includes(move.ply));
+
 /** Whether a move is worth marking in the list: a stop of the review, a slip or something brilliant. */
 export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boolean {
   return move.stop || worthMarking(gradeOf(move));

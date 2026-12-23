@@ -9,7 +9,7 @@ const board = (subject: object, set: Partial<Board> = {}) => newBoard('b', subje
 const arrow = (from: string, to: string) => ({ from, to, tone: 'neutral' });
 
 describe('the badge of the last move', () => {
-  const review = { id: 'g', moves: [{ label: 'Best', mark: null, stop: true }, { label: 'Mistake', mark: null, stop: true }] } as unknown as GameReview;
+  const review = { id: 'g', moves: [{ label: 'Best', mark: null, stop: true }, { label: 'Mistake', mark: null, stop: true, comment: '', reply_line: [], best_line: [] }] } as unknown as GameReview;
   const game = (cursor: number, set: Partial<Board> = {}) => board({ kind: 'game', id: 'g' }, { line: line(2, cursor), ...set });
   test('is for a move that is worth one', () => {
     expect(overlayOf(game(2), { ...known, review }).grade).toBe('mistake');
@@ -21,6 +21,24 @@ describe('the badge of the last move', () => {
     expect(overlayOf(game(2, { retry: 2 }), { ...known, review }).grade).toBeNull();
   });
   test('between AIs it comes when the game is over', () => expect(overlayOf(board({ kind: 'ai' }), { ...known, label: 'Blunder' }).grade).toBe('blunder'));
+});
+
+describe('a move of a review that gave something away', () => {
+  const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const slip = { ply: 1, by: 'you', san: 'e4', uci: 'e2e4', label: 'Mistake', mark: null, stop: true, best: 'd4', best_line: [{ uci: 'd2d4', san: 'd4' }], reply_line: [{ uci: 'c7c5', san: 'c5' }], comment: 'Does nothing about 1...c5.' };
+  const drawn = (move: object = {}, told?: readonly number[]) =>
+    overlayOf(board({ kind: 'game', id: 'g', told }, { line: line(1, 1) }), { ...known, fen: e4, review: { id: 'g', moves: [{ ...slip, ...move }] } as unknown as GameReview }).arrows;
+  const reply = { ...arrow('c7', 'c5'), tone: 'bad' };
+  const better = { ...arrow('d2', 'd4'), tone: 'good' };
+  test('shows the answer that the words speak of', () => {
+    expect(drawn()).toEqual([reply]);
+    expect(drawn({ comment: 'Leaves the pawn on d4 alone.' })).toEqual([]);
+  });
+  test('and the better move when it was told, or was the other side’s to find', () => {
+    expect(drawn({}, [1])).toEqual([reply, better]);
+    expect(drawn({ by: 'opponent' })).toEqual([reply, better]);
+  });
+  test('and nothing at a good move', () => expect(drawn({ label: 'Best', by: 'opponent' })).toEqual([]));
 });
 
 describe('a step of a lesson', () => {

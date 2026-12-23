@@ -8,7 +8,7 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import { lineToDrill } from '../library/lessons/shelf';
-import { gradeOf, isBad, isBest, momentsOf } from '../reviewModel';
+import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
 import { isAgainst, playEnding } from '../store/play';
@@ -16,7 +16,7 @@ import { missOf } from '../store/subjects';
 import { walkOf, walkQuestion } from '../store/walk';
 import { aiOffers, type AiOffer } from './aiTalk';
 import { withLesson } from './pieces';
-import { hasBetter, type Known } from './told';
+import type { Known } from './told';
 
 /** A move, the position it was played in and the move that led there: what the server is asked about a sacrifice. */
 export interface Sacrifice {

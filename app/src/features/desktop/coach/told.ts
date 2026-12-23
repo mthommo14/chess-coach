@@ -8,7 +8,7 @@ import { formatLine } from '@/features/puzzle/moveText';
 import { firstSentences, plural } from '../format';
 import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
-import { gradeOf, isBad, isBest, momentsOf } from '../reviewModel';
+import { gradeOf, isBad, isBest, momentsOf, tellsBetter } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
@@ -56,17 +56,13 @@ export function aboutMove(name: string, comment: string): string {
   return `${name}${joint}${lower(comment)}`;
 }
 
-/** Whether there was a better move that can be named. */
-export const hasBetter = (move: Pick<ReviewMove, 'best' | 'san' | 'label' | 'mark'>): boolean => Boolean(move.best) && move.best !== move.san && isBad(gradeOf(move));
-
 function aboutBest(move: ReviewMove): string {
   const said = move.best_comment;
   return `${moveName(move.fen_before, move.best!)} was better${!said ? '.' : DOES.test(said) ? `. It ${lower(said)}` : `: ${lower(said)}`}`;
 }
 
-/** The better move is kept from a player who can still look for it. */
 const momentWords = (move: ReviewMove, told: readonly number[]): string =>
-  [aboutMove(moveName(move.fen_before, move.san), move.comment), hasBetter(move) && (move.by !== 'you' || told.includes(move.ply)) ? aboutBest(move) : null].filter(Boolean).join('\n\n');
+  [aboutMove(moveName(move.fen_before, move.san), move.comment), tellsBetter(move, told) ? aboutBest(move) : null].filter(Boolean).join('\n\n');
 
 const NOT_YET = 'I have not looked at this game yet. Go through it on the board, and ask me about any move.';
 
