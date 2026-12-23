@@ -38,9 +38,10 @@ import { Strip } from './Strip';
 export function Controls() {
   const board = useBoard();
   const { data: ai } = useAiGame(board);
+  const review = useReview(board).data;
   // A board that only shows what a page says has nothing to go through.
   if (board.caption && board.retry === null && !board.trial && !board.show) return null;
-  return <Drive row={controlsOf(board, factsOf(board, useReview(board).data))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
+  return <Drive row={controlsOf(board, factsOf(board, review))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
 }
 
 export function Stage({ size }: { readonly size: number }) {
