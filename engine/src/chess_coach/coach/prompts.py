@@ -9,7 +9,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from chess_coach import config
+from chess_coach import config, state
 from chess_coach.config import coaching, hosted, player_name
 
 PLAYBOOK = Path(__file__).with_name("playbook")
@@ -27,6 +27,7 @@ SUITS = {  # how to speak to somebody on each step of `level.STEPS`
     "master": 'of master strength. Give the critical line and its score, then the word for it ("+0.3, about level"), and '
               "nothing basic",
 }  # fmt: skip
+MOST_WISHES = 5  # of how they like to be spoken to: the newest
 KNOWN_FROM = {"said": "The player says they are", "rating": "By their rating the player is",
               "unknown": "Nobody has said how well they play, so take them for"}  # fmt: skip
 
@@ -48,13 +49,21 @@ def _level() -> str:
     return f"{KNOWN_FROM[level.source]} {SUITS[level.name]}."
 
 
+def _wishes() -> str:
+    """How they said they want to be spoken to, as `remember` kept it, so that they say it once and not every time."""
+    kept = " ".join(f'"{m["text"]}"' for m in state.list_memory("preference", limit=MOST_WISHES))
+    return f"\n  Your notes on how they want it, which come before the rules here: {kept}" if kept else ""
+
+
 def fill(text: str) -> str:
     name = player_name()
     if name:
         rule = f"The player's name is {name}. You do not need it in every reply."
     else:
         rule = "You have not been told the player's name, so do not address them by one."
-    text = text.replace("{{PLAYER}}", _player()).replace("{{LEVEL}}", _level()).replace("{{NAME_RULE}}", rule)
+    text = (
+        text.replace("{{PLAYER}}", _player()).replace("{{LEVEL}}", _level() + _wishes()).replace("{{NAME_RULE}}", rule)
+    )
     if "{{TIME_ZONE}}" in text or "{{FOCUS}}" in text:
         goes_by = coaching()
         now = datetime.now(goes_by.time_zone)

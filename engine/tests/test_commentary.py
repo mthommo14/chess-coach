@@ -239,9 +239,9 @@ def test_a_wrong_answer_that_misses_a_mate_hears_of_the_mate_first():
     fen = "r4Bk1/ppp2ppp/4b3/q7/5Qn1/8/PPP2PPP/2K1RB1R b - - 0 15"
     r = row(fen, "a8f8", 9999, -100, "Qxe1#")
     assert commentary.runs_into([r, after(r, "Bc4 Bxc4")], 0) == ("That takes a bishop. There was checkmate.", 2)
-    worse = row(fen, "a5c3", 9997, -900, "Qxe1#")
-    said, plies = commentary.runs_into([worse, after(worse, "bxc3 Rxf8 Bc4 Bxc4 Qxc4")], 0)
-    assert said.startswith("There was mate in 3. Lets them win a queen") and plies > 2
+    worse = row("6k1/5ppp/8/8/8/8/1Q3PPP/R5K1 w - - 0 1", "b2g7", 9999, -300, "Ra8#")
+    said, plies = commentary.runs_into([worse, after(worse, "Kxg7 h3 h6")], 0)
+    assert said.startswith("That takes a pawn. There was checkmate. Lets them win a queen for a pawn") and plies == 2
     mates = row(fen, "a5e1", 9999, 10000, "Qxe1#")
     assert commentary.runs_into([mates], 0)[0] == "Checkmate."
     assert words.ideas(["hangingPiece", "mate", "mateIn1", "oneMove"]) is None

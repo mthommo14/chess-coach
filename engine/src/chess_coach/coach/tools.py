@@ -1608,7 +1608,8 @@ SPECS: list[Spec] = [
         "remember",
         "Note something for later sessions, written to the player as you, because the app shows it. goal: only what "
         "the player calls their goal; asking how far off a rating is does not make it one. session: what you worked "
-        "on. check: what to look at next time. preference: how the player likes to work.",
+        "on. check: what to look at next time. preference: how the player wants to be spoken to or likes to work, kept "
+        "as soon as they say it, without being asked.",
         {
             "type": "object",
             "properties": {

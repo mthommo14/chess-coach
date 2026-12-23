@@ -19,6 +19,6 @@ Find the job, start with its first tool, and follow the notes (`how_to`) that co
 | Lines to drill from memory, or their record in an opening | `find_openings` |
 | A rule, a term, a famous player or game, an idea, a kind of position; how to study, nerves, a bad week, time trouble, stronger opponents; this app, its keys, their account | `search_knowledge` |
 | To play from a position, or an endgame set up for them | `start_practice_game` |
-| To set a goal, or go back to an earlier session | `remember`, `get_memory` |
+| To set a goal, be spoken to in another way, or go back to an earlier session | `remember`, `get_memory` |
 
 Do not call a second tool when the first one answered the question.

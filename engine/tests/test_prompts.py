@@ -74,6 +74,19 @@ def test_the_rules_stay_small_for_every_player(data_dir, monkeypatch):
         assert len(prompts.rules_for_text_chat()) < 7_000 and len(prompts.app_prompt()) < 11_000, name
 
 
+def test_how_they_want_to_be_spoken_to_is_there_in_the_next_conversation(data_dir):
+    """ "Don't assume I know the modern names" was forgotten in the next tab."""
+    before = prompts.app_prompt()
+    assert "Your notes on how they want it" not in before
+    said = "You don't know the modern names of things, so I say what they mean."
+    kept = tools.remember({"kind": "preference", "text": said})["memory"]
+    tools.remember({"kind": "check", "text": "Look at the clock."})
+    for prompt in (prompts.app_prompt(), prompts.rules_for_text_chat()):
+        assert f'come before the rules here: "{said}"' in prompt and "Look at the clock" not in prompt
+    tools.update_memory({"id": kept["id"], "status": "dropped"})
+    assert prompts.app_prompt() == before
+
+
 def test_the_notes_go_by_the_players_own_focus_and_time_zone(monkeypatch):
     monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "look at every check first")
     monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Asia/Tokyo")
