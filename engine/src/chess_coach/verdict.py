@@ -9,10 +9,9 @@ from functools import lru_cache
 import chess
 import chess.pgn
 
-from chess_coach import analyse, captions, commentary, db, events, quick, triage, words
+from chess_coach import analyse, captions, commentary, events, quick, triage, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain
-from chess_coach.config import coach_db
 from chess_coach.stockfish import MATE_CP
 
 DEPTH = explain.DEPTH  # as deep as the game review, so the two can be compared
@@ -26,19 +25,6 @@ class VerdictError(ValueError):
     """A move that cannot be judged, in words the player can read."""
 
 
-def _reviewed(b: chess.Board, game_id: str | None) -> tuple | None:
-    """What the review of a game says about this position: `game_id`'s when it has it, else the newest."""
-    if not coach_db().exists():
-        return None
-    with db.connect() as con:
-        return con.execute(
-            "SELECT eval_before_cp, mate_before, best_uci, best_line FROM moves "
-            "WHERE fen_before = ? AND eval_before_cp IS NOT NULL "
-            "ORDER BY game_id = ? DESC, game_id DESC LIMIT 1",
-            [b.fen(), game_id or ""],
-        ).fetchone()
-
-
 def evaluate(b: chess.Board, depth: int = DEPTH, game_id: str | None = None) -> tuple:
     """(centipawns, mate, line) from White's side, as `analyse.evaluate` gives them: from the player's analysed games
     when the position is in one, `game_id` first, else searched and kept."""
@@ -46,9 +32,9 @@ def evaluate(b: chess.Board, depth: int = DEPTH, game_id: str | None = None) -> 
         return (-MATE_CP if b.turn == chess.WHITE else MATE_CP), None, []
     if b.is_game_over():
         return 0, None, []
-    if depth == DEPTH and (stored := _reviewed(b, game_id)):
-        cp, mate, best, line = stored
-        return cp, mate, [chess.Move.from_uci(u) for u in events.line_ucis(b.fen(), line) or [best] if u]
+    if depth == DEPTH and (stored := explain.reviewed(b, game_id)):
+        line = events.line_ucis(b.fen(), stored["best_line"]) or [stored["best_uci"]]
+        return stored["eval_before_cp"], stored["mate_before"], [chess.Move.from_uci(uci) for uci in line]
     found = explain._search(b, depth)
     score = found["score"].white()
     return score.score(mate_score=MATE_CP), score.mate(), list(found.get("pv", []))
@@ -95,12 +81,15 @@ def runs_into(fen: str, text: str) -> dict:
     row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
     reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
     comment, enough = commentary.runs_into([row, reply], 0)
+    # The puzzle was checked with another search, so close to its limit this one can like a move that it refuses.
+    # The puzzle's word counts: the move gets no good label, and nothing is played as if it were bad.
+    bad = row["cls"] in commentary.BAD
     line = [move.uci(), *(m.uci() for m in after[2])][: max(2, min(enough, LONGEST))]
     # The better move often still works a move later, and the line must not play it for a player who is looking for it.
     answer = best[2][0].uci() if best[2] else None
-    line = next((line[:i] for i in range(2, len(line), 2) if line[i] == answer), line)
+    line = next((line[:i] for i in range(2, len(line), 2) if line[i] == answer), line) if bad else line[:1]
     return {
-        "uci": row["uci"], "san": row["san"], "fen": b.fen(), "label": row["cls"],
+        "uci": row["uci"], "san": row["san"], "fen": b.fen(), "label": row["cls"] if bad else None,
         "win_before": round(row["mover_win_before"], 1), "win_after": round(row["mover_win_after"], 1),
         "comment": comment, "line": told(fen, line, not b.turn),
     }  # fmt: skip

@@ -298,7 +298,7 @@ def _moves_text(start: chess.Board, moves: list[tuple[chess.Move, str]]) -> str:
     return ", ".join(out)
 
 
-def _score_text(cp: int) -> str:
+def score_text(cp: int) -> str:
     if abs(cp) >= MATE_CP - 1000:
         n = MATE_CP - abs(cp)
         return f"White mates in {n}" if cp > 0 else f"Black mates in {n}"
@@ -315,7 +315,7 @@ def _after_move(board: chess.Board, move: chess.Move) -> str:
     cp = info["score"].white().score(mate_score=MATE_CP)
     pv = info.get("pv", [])[:4]
     line = f" and expects {numbered(after.fen(), [m.uci() for m in pv])}" if pv else ""
-    return f"After it Stockfish gives {_score_text(cp)}{line}."
+    return f"After it Stockfish gives {score_text(cp)}{line}."
 
 
 def _game_line(at: dict | None) -> str | None:
@@ -835,7 +835,7 @@ def _engine_view(board: chess.Board, depth: int) -> dict:
     info = engine.analyse(board, chess.engine.Limit(depth=depth))
     cp = info["score"].white().score(mate_score=MATE_CP)
     pv = [m.uci() for m in info.get("pv", [])[:6]]
-    return {"eval": _score_text(cp), "best_line": numbered(board.fen(), pv) if pv else None}
+    return {"eval": score_text(cp), "best_line": numbered(board.fen(), pv) if pv else None}
 
 
 def show_position(args: dict, session_id: str | None) -> dict:
@@ -917,7 +917,7 @@ def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
         best = before.get("pv", [None])[0]
         loss = max(0.0, (win_before - win_after) / 100)
         label = classify(loss, boards[i + 1].is_checkmate() or (best is not None and best.uci() == m["uci"]))
-        out.append({"move": text, "label": label} | ({"eval_after": _score_text(cp_after)} if cp_after is not None
+        out.append({"move": text, "label": label} | ({"eval_after": score_text(cp_after)} if cp_after is not None
                                                      else {"result": boards[i + 1].result()}))  # fmt: skip
     return out
 

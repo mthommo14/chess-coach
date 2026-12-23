@@ -351,13 +351,6 @@ def get_training_history(args: dict) -> dict:
     return queries.training_history(days=int(args.get("days", 30)))
 
 
-def _score_text(cp: int) -> str:
-    if abs(cp) >= MATE_CP - 1000:
-        n = MATE_CP - abs(cp)
-        return f"White mates in {n}" if cp > 0 else f"Black mates in {n}"
-    return f"{cp / 100:+.2f} (White's view)"
-
-
 def analyse_position(args: dict, session_id: str | None = None) -> dict:
     try:
         pos = chess.Board(args.get("fen") or chess.STARTING_FEN)
@@ -390,7 +383,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         out.append(
             {
                 "line": pos.variation_san(pv),
-                "eval": _score_text(cp),
+                "eval": board.score_text(cp),
                 "white_win_chance": round(win_pct(cp), 1),
             }
         )

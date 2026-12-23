@@ -40,8 +40,9 @@ def _search(b: chess.Board, depth: int) -> dict:
     return _searched(b.fen(), depth)
 
 
-def _reviewed(b: chess.Board) -> dict | None:
-    """The game review's own row for this position, so the coach quotes the numbers the review shows."""
+def reviewed(b: chess.Board, game_id: str | None = None) -> dict | None:
+    """The game review's own row for this position, so that everything here quotes the numbers the review shows:
+    `game_id`'s when it has the position, else the newest."""
     if not coach_db().exists():
         return None
     with db.connect() as con:
@@ -50,8 +51,8 @@ def _reviewed(b: chess.Board) -> dict | None:
                 "SELECT m.*, n.best_line AS reply_line FROM moves m "
                 "LEFT JOIN moves n ON n.game_id = m.game_id AND n.ply = m.ply + 1 "
                 "WHERE m.fen_before = ? AND m.best_uci IS NOT NULL AND m.eval_before_cp IS NOT NULL "
-                "ORDER BY m.game_id DESC LIMIT 1",
-                [b.fen()],
+                "ORDER BY m.game_id = ? DESC, m.game_id DESC LIMIT 1",
+                [b.fen(), game_id or ""],
             )
         )
     return rows[0] if rows else None
@@ -129,7 +130,7 @@ def standing(b: chess.Board, voice: facts.Voice) -> str | None:
     """Who is better in a position, in words only: a short search has no exact number to give."""
     if b.is_game_over():
         return None
-    stored = _reviewed(b)
+    stored = reviewed(b)
     if stored:
         cp = stored["eval_before_cp"]
     else:
@@ -165,7 +166,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     after.push(move)
 
     sign = 1 if mover == chess.WHITE else -1
-    stored = _reviewed(start)
+    stored = reviewed(start)
     if stored:
         pv = [chess.Move.from_uci(u) for u in events.line_ucis(start.fen(), stored["best_line"])]
         pv = pv or [chess.Move.from_uci(stored["best_uci"])]
