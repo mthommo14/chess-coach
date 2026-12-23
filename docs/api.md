@@ -1629,6 +1629,7 @@ Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_
 - It does not look inside games, so a move or a mistake finds nothing.
 
 With `yours=false` it is the games of others that were pasted and kept, and none of the player's own.
+`q` then looks in the names of both players.
 
 `waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when the player's site was last asked.
 
@@ -1685,7 +1686,7 @@ Returns `{ "id": "pgn3f9a1c22b7d0", "job": Job }`.
 - `result` is `1-0`, `0-1` or `1/2-1/2`, and is only looked at when `read` gave `null`: then the app asks how the game ended, because without it the answer is `400`.
 - A game from the player's own account is not kept a second time: `id` is then the one it has with their other games.
 - The same game kept again is the same `id`, with the newest `side` and `yours`.
-  When `side` or `yours` changed, it is analysed again.
+  When `side` or `yours` changed, it is analysed again, and a job that still goes by the old answer is stopped.
 - Only standard chess can be kept, or the answer is `400`.
   It can begin from a set-up position.
 - The hosted copy answers `503` with `unavailable`.

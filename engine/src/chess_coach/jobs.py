@@ -62,16 +62,26 @@ def start(kind: str, args: dict) -> dict:
             raise JobError(f"Choose one of {', '.join(TIME_CLASSES)}.")
         args = {"days": days, "time_class": time_class}
     elif kind == "game":
-        args = {"game_id": str(args["game_id"])}
+        args = _about(str(args["game_id"]))
     else:
         raise JobError(f"There is no job called {kind}.")
     for job in active():
         if job["kind"] == kind and job["args"] == args:
             return job
+        if kind == "game" and job["args"]["game_id"] == args["game_id"]:
+            _stop(job)  # it goes by what was said before. What Stockfish found is kept
     job, added = state.add_job(kind, args)
     if added:
         _spawn(job["id"])
     return job
+
+
+def _about(game_id: str) -> dict:
+    """What a job on this game goes by. Of a pasted game that is also whose it is said to be, which can change."""
+    from chess_coach import pasted
+
+    kept = pasted.find(game_id)
+    return {"game_id": game_id} | ({"side": kept["my_color"], "rules": kept["rules"]} if kept else {})
 
 
 def _spawn(job_id: str) -> None:
@@ -189,9 +199,13 @@ def shown(job: dict) -> dict:
 def stop_all() -> None:
     """End the chosen player's jobs with every process they started. What was finished is kept."""
     for job in active():
-        if job["pid"] is not None and _alive(job["pid"], job["id"]):  # and is not another process by now
-            _end(job["pid"])
-        state.update_job(job["id"], status="failed", error="It was stopped.")
+        _stop(job)
+
+
+def _stop(job: dict) -> None:
+    if job["pid"] is not None and _alive(job["pid"], job["id"]):  # and is not another process by now
+        _end(job["pid"])
+    state.update_job(job["id"], status="failed", error="It was stopped.")
 
 
 def _end(pid: int) -> None:

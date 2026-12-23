@@ -102,8 +102,10 @@ def _plain(text: str) -> str:
 
 
 def _fits(words: list[str], game: dict, opening: str, played: datetime) -> bool:
-    """Whether every word is in the opponent's or the opening's name, or starts a result, a kind of game or a date."""
-    names = f"{_plain(game['opp_username'] or '')} {opening}"
+    """Whether every word is in the opponent's or the opening's name, or starts a result, a kind of game or a date. A
+    game of others is found by both names."""
+    players = (game["rules"] == STUDY and _players(game["pgn"])) or game["opp_username"] or ""
+    names = f"{_plain(players)} {opening}"
     day, month = f"{played:%Y-%m-%d}", f"{played:%B}".lower()
     starts = (*_RESULT_WORDS[game["outcome"]], game["time_class"], day, month)
 
@@ -124,7 +126,8 @@ def _found(con, q: str, chosen: str, params: list) -> list[str]:
     if not words:
         return []
     games = queries.fetch_dicts(con.execute(
-        f"SELECT g.game_id, g.opp_username, g.opening, g.outcome, g.time_class, g.end_time FROM ({chosen}) g",
+        "SELECT g.game_id, g.opp_username, g.opening, g.outcome, g.time_class, g.end_time, g.rules, "
+        f"CASE WHEN g.rules = '{STUDY}' THEN g.pgn END AS pgn FROM ({chosen}) g",
         params,
     ))  # fmt: skip
     openings = {name: _plain(queries.readable_opening(name) or "") for name in {g["opening"] for g in games}}

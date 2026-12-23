@@ -249,6 +249,23 @@ def test_a_game_that_was_looked_at_is_not_searched_again(client, no_later_steps,
     assert found["analysed"] and not found["yours"]
 
 
+def test_who_played_it_can_be_said_while_it_is_looked_at(client, no_later_steps, monkeypatch):
+    ended = []
+    monkeypatch.setattr(jobs, "_alive", lambda *_: True)
+    monkeypatch.setattr(jobs, "_end", ended.append)
+    game_id, first = job_of(client, CLUB, yours=False)
+    state.update_job(first, pid=7, status="running")
+    assert client.post("/api/jobs", json={"kind": "game", "game": game_id}).json()["id"] == first
+    assert job_of(client, CLUB, yours=False) == (game_id, first) and not ended
+
+    again, second = job_of(client, CLUB, side="black", yours=True)
+    assert again == game_id and second != first and ended == [7]
+    assert client.get(f"/api/jobs/{first}").json()["status"] == "failed"
+    jobs.run(second)
+    found = client.get(f"/api/games/{game_id}").json()
+    assert (found["analysed"], found["yours"], found["color"]) == (True, True, "black")
+
+
 def test_games_of_others_have_a_list_of_their_own(client, no_later_steps):
     pages = ("/api/games?time_class=all", "/api/progress", "/api/profile", "/api/strength", "/api/player", "/api/path")
     jobs.run(job_of(client, CLUB)[1])
@@ -261,6 +278,7 @@ def test_games_of_others_have_a_list_of_their_own(client, no_later_steps):
         (game_id, "Morphy against Duke Karl / Count Isouard", False)
     ]
     assert client.get("/api/games?yours=false&q=duke").json()["total"] == 1
+    assert client.get("/api/games?yours=false&q=morphy").json()["total"] == 1
     assert client.get("/api/games?q=duke").json()["total"] == 0
     assert [g["players"] for g in before[pages[0]]["games"]] == [None]
 
