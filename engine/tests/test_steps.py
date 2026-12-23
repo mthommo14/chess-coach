@@ -43,6 +43,13 @@ def test_a_quicker_mate_is_worth_more_than_any_taste():
     assert steps._score(in_one, chess.BLACK) < steps._score(in_two, chess.BLACK) < 0
 
 
+def test_the_browser_gets_every_step_in_order():
+    table = steps.table()
+    assert [one["step"] for one in table] == list(range(1, 11))
+    assert table[0] == {"step": 1, "depth": 4, "thinks_of": 0.45, "sees": 0.4, "taste": 60}
+    assert table[9] == {"step": 10, "depth": 16, "skill": 20}
+
+
 def test_what_a_move_takes_at_first_sight():
     board = chess.Board("1n2k3/P7/8/3pP3/8/8/8/4K3 w - d6 0 1")
     worth = {san: steps.gain(board, board.parse_san(san)) for san in ("exd6", "axb8=Q", "a8=Q", "Ke2")}

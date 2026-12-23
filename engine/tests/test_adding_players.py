@@ -64,6 +64,7 @@ def refused(reply, status: int, code: str) -> str:
 def test_a_first_visit_and_somebody_without_an_account(nobody, client):
     assert client.get("/api/health").json()["players"] == []
     assert "Nobody is set up here yet" in refused(client.get("/api/games"), 404, "not_found")
+    assert len(client.get("/api/steps").json()["steps"]) == 10  # a first game against Stockfish needs nobody
 
     sam = add(client, name="  Sam ", level="new", time_zone="Europe/London")
     assert (sam["name"], sam["site"], sam["username"], sam["added_here"]) == ("Sam", None, "", True)

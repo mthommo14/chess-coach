@@ -2037,6 +2037,24 @@ Which step of Stockfish's strength gives away about as much win chance a move as
 - The numbers for the steps and for people are in `engine/src/chess_coach/levels.json`, measured by `engine/experiments/strength.py`.
 - It is a step to play against and not a rating, and the app must not show one.
 
+### GET /api/steps
+
+The ten steps of Stockfish's strength as an opponent, for the app, which plays them itself in the browser.
+They are the same for everybody and need no player, so a first game can be played before anybody is added.
+
+```json
+{
+  "steps": [
+    { "step": 1, "depth": 4, "thinks_of": 0.45, "sees": 0.4, "taste": 60 },
+    { "step": 4, "depth": 3, "skill": 0 }
+  ]
+}
+```
+
+- All ten are there, from the easiest; `step` is the `level` of a [PracticeGame](#practicegame).
+- A step has either `skill`, Stockfish's own Skill Level at that `depth`, or `thinks_of`, `sees` and `taste`: a beginner, who does not think of every move and overlooks what some of them run into.
+  `engine/src/chess_coach/steps.py` has the rules for those, and the app follows them with the same numbers.
+
 ### GET /api/encyclopedia
 
 The coach's own chess notes, by topic, to browse.

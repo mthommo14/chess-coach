@@ -26,6 +26,7 @@ from chess_coach import (
     retry,
     review,
     state,
+    steps,
     strength,
     training,
     verdict,
@@ -348,6 +349,10 @@ def router() -> APIRouter:
     @r.get("/strength")
     def player_strength() -> dict:
         return strength.player()
+
+    @r.get("/steps")
+    def opponent_steps() -> dict:
+        return {"steps": steps.table()}
 
     @r.get("/training-options")
     def training_options() -> dict:

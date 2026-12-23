@@ -12,14 +12,15 @@ purpose. Stockfish looks at every legal move at a small depth, and then the oppo
 What it overlooks looks to it like an ordinary move, plus whatever it takes. So most of its moves are sensible, and
 now and then it leaves a piece hanging, takes a guarded pawn with its queen, or misses a mate.
 
-The browser plays the same steps in `app/src/features/desktop/engine/levels.ts`. `experiments/strength.py` measures
-them, and engine/README.md has the results.
+The browser gets the table from `GET /api/steps` and plays by the same rules in
+`app/src/features/desktop/engine/steps.ts`. `experiments/strength.py` measures them, and engine/README.md has the
+results.
 """
 
 import random
 import statistics
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import chess
 import chess.engine
@@ -71,6 +72,11 @@ class Look:
     move: chess.Move
     score: int  # centipawns for the side to move
     reply: chess.Move | None  # the best answer to it
+
+
+def table() -> list[dict]:
+    """The steps for the browser, which plays them itself."""
+    return [{"step": n, **asdict(step)} for n, step in LEVELS.items()]
 
 
 def reply(board: chess.Board, level: int) -> chess.Move:

@@ -16,7 +16,7 @@ from tests import world
 
 # The same for everyone, and nothing in them is about a player.
 SHARED = {
-    "/api/health", "/api/training-options", "/api/ai-players", "/api/ai-games", "/api/ai-games/{game_id}",
+    "/api/health", "/api/steps", "/api/training-options", "/api/ai-players", "/api/ai-games", "/api/ai-games/{game_id}",
     "/api/encyclopedia", "/api/encyclopedia/search", "/api/encyclopedia/{topic}/{name}",
 }  # fmt: skip
 OWN = {

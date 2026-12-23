@@ -297,8 +297,9 @@ def restore(player_id: str) -> Player:
 
 
 def _about_nobody(path: str) -> bool:
-    """These are about the browser or about who is here, and some are answered before a sign-in."""
-    return path == "/api/health" or path.startswith(("/api/sign-", "/api/join")) or path.startswith("/api/players")
+    """These are about the browser, about who is here or about Stockfish, and some are answered before a sign-in."""
+    free = ("/api/sign-", "/api/join", "/api/players")
+    return path in ("/api/health", "/api/steps") or path.startswith(free)
 
 
 class Choose:
