@@ -1782,11 +1782,12 @@ Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set
 ```json
 {
   "patterns": [{ "pattern": "missed_mate", "title": "Missed a forced mate", "meaning": "..." }],
-  "again": { "due": 4, "next_at": "2026-12-25T09:30:00Z", "after_days": 2 }
+  "again": { "due": 4, "first": Start, "next_at": "2026-12-25T09:30:00Z", "after_days": 2 }
 }
 ```
 
 - `again.due` is how many puzzles that went wrong are due to come back now, and `next_at` when the next one after those is, or `null`.
+  `first` is the one that has waited longest, a `Start` as in `GET /api/training-starts`, or `null`.
   `after_days` is how many days after a puzzle went wrong it comes back for the first time.
 
 ### GET /api/training-starts
@@ -1803,6 +1804,7 @@ A position to begin with for each idea and each kind of brilliant move, with `?l
 - A `Start` is a puzzle that the player has not tried, without anything of its answer.
   `last_move` is the move that led to the position, or `null`.
 - It stays the same all day, until the player has tried it.
+- The brilliant move of the day is never among them.
 - To solve it, make a set with it as `first`: the player can have made their move on the position by then.
 - A kind or an idea that has no puzzle at this level is left out, and without the puzzle library both are empty.
 

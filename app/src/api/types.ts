@@ -757,7 +757,7 @@ export interface TrainingPattern {
 export interface TrainingOptions {
   readonly patterns: readonly TrainingPattern[];
   /** The puzzles that went wrong and come back: how many are due now, when the next one is, and how long each waits at first. */
-  readonly again: { readonly due: number; readonly next_at: IsoTimestamp | null; readonly after_days: number };
+  readonly again: { readonly due: number; readonly first: PuzzleStart | null; readonly next_at: IsoTimestamp | null; readonly after_days: number };
 }
 
 /** A puzzle nobody has solved yet, as it stands on the board: nothing in it tells the answer. */

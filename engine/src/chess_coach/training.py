@@ -320,11 +320,21 @@ def _subject(wish: Wish) -> str:
     return f"{subject[0].upper()}{subject[1:]}"
 
 
+def start_of(puzzle: dict) -> dict:
+    """A puzzle as it stands before it is solved, with the move that led to it and nothing of its answer."""
+    lead = puzzle["lead_in"]
+    return {
+        "puzzle_id": puzzle["id"], "fen": puzzle["fen"], "orientation": puzzle["orientation"],
+        "rating": puzzle["rating"], "last_move": lead["uci"] if lead else None,
+    }  # fmt: skip
+
+
 def coming_back() -> dict:
-    """How many puzzles are due to come back, and when the next one after those is."""
+    """How many puzzles are due to come back, the one to begin with, and when the next one after those is."""
     back = comeback.schedule(state.attempts())
-    return {"due": len(comeback.due(back)), "next_at": queries.iso(comeback.next_after(back)),
-            "after_days": comeback.WAITS[0].days}  # fmt: skip
+    due = _puzzles(comeback.due(back))
+    return {"due": len(due), "first": start_of(due[0]) if due else None,
+            "next_at": queries.iso(comeback.next_after(back)), "after_days": comeback.WAITS[0].days}  # fmt: skip
 
 
 def find_set(title: str | None) -> dict | None:

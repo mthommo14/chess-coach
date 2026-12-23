@@ -14,21 +14,14 @@ THEMES = ("fork", "pin", "skewer", "discoveredAttack", "hangingPiece", "trappedP
 SPARE = 40  # drawn for each, so that there are others once the first ones were tried
 
 
-def start_of(puzzle: dict) -> dict:
-    """A puzzle as it stands before it is solved, with the move that led to it."""
-    lead = puzzle["lead_in"]
-    return {
-        "puzzle_id": puzzle["id"], "fen": puzzle["fen"], "orientation": puzzle["orientation"],
-        "rating": puzzle["rating"], "last_move": lead["uci"] if lead else None,
-    }  # fmt: skip
-
-
 def starts(level: str | None = None) -> dict:
     """At `level`, one of `training.LEVELS`, or at the player's own."""
     day = datetime.now(config.time_zone()).strftime("%Y-%m-%d")
     wish = training.Wish(level=level)
     low, high = training.LEVELS[level or config.level().name]
-    tried = state.attempted_ids()
+    today = library.brilliant_of_the_day(day, *training.LEVELS[config.level().name])
+    # The move of the day is not shown under its kind, which would give it away.
+    tried = state.attempted_ids() | {f"lichess:{today}"}
 
     def fresh(drawn: dict[str, list[str]]) -> dict[str, str]:
         left = {name: next((i for i in ids if i not in tried), None) for name, ids in drawn.items()}
@@ -41,8 +34,8 @@ def starts(level: str | None = None) -> dict:
     kinds, themes = fresh(_kinds(*asked, low, high)), fresh(_themes(*asked, *wish.band))
     puzzles = queries.get_puzzles([*kinds.values(), *themes.values()])
     return {
-        "kinds": {name: start_of(puzzles[kinds[name]]) for name in brilliant.KINDS if name in kinds},
-        "themes": {name: start_of(puzzles[themes[name]]) for name in THEMES if name in themes},
+        "kinds": {name: training.start_of(puzzles[kinds[name]]) for name in brilliant.KINDS if name in kinds},
+        "themes": {name: training.start_of(puzzles[themes[name]]) for name in THEMES if name in themes},
     }
 
 

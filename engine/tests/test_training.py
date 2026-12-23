@@ -223,7 +223,7 @@ def test_an_own_puzzle_waits_too_unless_there_is_nothing_else(ready, monkeypatch
 
 
 def test_the_options_say_what_is_due_and_what_is_next(ready, monkeypatch):
-    assert training.coming_back() == {"due": 0, "next_at": None, "after_days": 2}
+    assert training.coming_back() == {"due": 0, "first": None, "next_at": None, "after_days": 2}
     _went_wrong(monkeypatch, lichess_tst01=3, lichess_tst02=1)
     out = training.coming_back()
     assert out["due"] == 1 and out["next_at"][:10] == _at(1)[:10]
