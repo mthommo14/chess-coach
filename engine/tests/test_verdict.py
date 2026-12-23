@@ -3,8 +3,9 @@
 import chess
 import pytest
 
-from chess_coach import play, state, verdict
+from chess_coach import exchange, level, play, state, verdict
 from chess_coach.coach import engine
+from tests import games
 
 # White's queen can take a pawn that a knight guards.
 HANGS = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
@@ -60,6 +61,41 @@ def test_a_game_without_a_bad_move_says_so(practice):
     out = practice(chess.STARTING_FEN, "white", "e4", "e5", "Nf3", "Nc6")
     assert out["costliest"] is None and 45 < out["win_now"] < 60
     assert practice(chess.STARTING_FEN, "white")["costliest"] is None
+
+
+def played_from(fen: str, *sans: str) -> chess.Board:
+    b = chess.Board(fen)
+    for san in sans:
+        b.push_san(san)
+    return b
+
+
+@pytest.mark.parametrize("fen, sans, lost", [
+    (HANGS, ("Qxe5+", "Nxe5"), [(0, 8, "a queen for a pawn")]),
+    # An even trade gives nothing away, whoever takes first, and a pawn is told as a pawn.
+    ("4k3/8/2p5/3n4/8/2N5/8/4K3 w - - 0 1", ("Nxd5", "cxd5", "Kd2"), []),
+    ("4k3/8/2p5/3n4/8/2N1P3/3P4/4K3 w - - 0 1", ("e4", "Nxc3", "dxc3"), []),
+    ("4k3/8/8/4p3/3P4/8/8/4K3 w - - 0 1", ("Ke2", "exd4", "Kd3"), [(0, 1, "a pawn")]),
+    ("4k3/8/8/8/8/3n4/8/R3K3 w Q - 0 1", ("Kd1", "Nb2+", "Kc1", "Kd7", "Ra2", "Kd6", "Ra1", "Kd5"), []),
+])  # fmt: skip
+def test_what_a_game_gave_away(fen, sans, lost):
+    b = played_from(fen, *sans)
+    given = exchange.given_away(b.root(), [m.uci() for m in b.move_stack], chess.WHITE)
+    assert [(g.index, g.points, g.won) for g in given] == lost
+
+
+def test_a_piece_given_for_a_mate_is_not_a_piece_lost(data_dir):
+    """The queen goes to h7 and is taken, and the rook mates: nothing was lost that mattered."""
+    start = "5r1k/4Nppp/8/7Q/8/3R4/5PPP/6K1 w - - 0 1"
+    assert verdict.piece_lost(played_from(start, "Qxh7+", "Kxh7", "Rh3#"), "white") is None
+    assert verdict.piece_lost(played_from(HANGS, "Qxe5+", "Nxe5"), "white")["won"] == "a queen for a pawn"
+
+
+def test_who_hears_of_the_piece_and_who_of_the_win_chance(data_dir):
+    b = played_from(chess.STARTING_FEN, *games.A_ROOK_LOST.split())
+    assert verdict.to_look_at(b, "white")["move"] == "6.Ra3"
+    level.say("club")
+    assert verdict.to_look_at(b, "white")["move"] == "4.h4"
 
 
 def test_only_the_worst_suspects_are_searched_in_full(monkeypatch):

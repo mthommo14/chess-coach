@@ -6,10 +6,10 @@ The find-the-move answers and the line labels come from the real Stockfish, as t
 import chess
 import pytest
 
-from chess_coach import knowledge, queries, state
-from chess_coach.coach import board, engine, tools
+from chess_coach import knowledge, level, queries, state
+from chess_coach.coach import board, engine, first, tools
 from chess_coach.coach.sse import Translator
-from tests import world
+from tests import games, world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
 TWO_MATES = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1"  # Ra8# and Re8#
@@ -115,14 +115,39 @@ def test_describe_a_puzzle_in_progress_marks_the_answer_as_secret(built):
 
 def test_describe_a_game_played_on_from_a_position(built):
     """Every move by its owner, and the one that cost the most, so nobody has to work out who played what."""
+    level.say("club")
     played = moves(("h5e5", "me"), ("c6e5", "engine"))
     hangs = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
     end = chess.Board(hangs)
     for uci in ("h5e5", "c6e5"):
         end.push_uci(uci)
     text = board.describe(board.parse_state(board_json(start_fen=hangs, moves=played, fen=end.fen())), "s1")
-    assert "The player's own moves were 3.Qxe5+; every other move was Stockfish's." in text
-    assert "The player's move that cost the most: 3.Qxe5+, a blunder" in text
+    assert "every move of White is the player's and every move of Black is Stockfish's: 3.Qxe5+ Nxe5." in text
+    assert "3.Qxe5+: your queen takes their pawn on e5, check; 3...Nxe5: their knight takes your queen on e5." in text
+    assert "The player's move that cost the most: 3.Qxe5+, a blunder. Lets them win a queen for a pawn" in text
+
+
+def lost_a_rook() -> tuple[list[dict], str]:
+    """An adult's first game: the rook goes to a3, is taken, and nobody says a word."""
+    b, played = chess.Board(), []
+    for san in games.A_ROOK_LOST.split():
+        by = "me" if b.turn else "engine"
+        played.append((b.push_san(san).uci(), by))
+    return moves(*played), b.fen()
+
+
+def test_a_beginner_hears_first_of_the_piece_they_lost(built):
+    """By win chance 4.h4 cost more, but the rook is what they lost and what they ask about."""
+    played, end = lost_a_rook()
+    parsed = board.parse_state(board_json(moves=played, fen=end))
+    level.say("beginner")
+    text = board.describe(parsed, "s1")
+    assert "6...Bxa3: their bishop takes your rook on a3" in text
+    assert "The move that lost the player the most material: 6.Ra3. With 6...Bxa3 they won a rook." in text
+    assert "Only if they ask for more: by win chance 4.h4 cost more." in text
+    assert first.opening("why is my position so bad?", parsed) == "6.Ra3 cost you the most."
+    level.say("club")
+    assert "The player's move that cost the most: 4.h4, a mistake." in board.describe(parsed, "s1")
 
 
 def test_describe_says_when_he_stepped_back():

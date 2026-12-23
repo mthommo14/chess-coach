@@ -72,13 +72,13 @@ def game(message: str) -> Game | None:
 
 
 def costliest(played: Game) -> dict[str, dict]:
-    """The move that cost each side the most, the player's alone when it is known which side they had."""
+    """The move of each side to talk about first, the player's alone when it is known which side they had."""
     from chess_coach import verdict
 
     if len(played.board.move_stack) < WORTH_A_LOOK:
         return {}
     sides = [played.yours] if played.yours else ["white", "black"]
-    found = {side: verdict.costliest(played.board, side) for side in sides}
+    found = {side: verdict.to_look_at(played.board, side) for side in sides}
     return {side: worst for side, worst in found.items() if worst}
 
 

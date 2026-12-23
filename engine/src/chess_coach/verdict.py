@@ -9,7 +9,7 @@ from functools import lru_cache
 import chess
 import chess.pgn
 
-from chess_coach import analyse, captions, commentary, events, quick, triage, words
+from chess_coach import analyse, captions, commentary, config, events, exchange, quick, triage, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import explain
 from chess_coach.stockfish import MATE_CP
@@ -19,6 +19,8 @@ SUSPECTS = 5  # moves of a practice game searched in full, because the player is
 FEWEST = 3  # searched in full even when the scan finds nothing: it misses a mistake now and then
 SHOWN = 1 + 2 * 3  # the move itself, then the best three moves by each side
 LONGEST = 1 + 2 * 5  # a wrong answer's line goes on until the damage is done, a mate in 5 at the most
+A_PIECE = 2  # points: less than this given away is a pawn, which is not what decides a beginner's game
+GAVE_UP = 150  # centipawns: a move that gives a piece and costs less by Stockfish's count was a good idea
 
 
 class VerdictError(ValueError):
@@ -95,14 +97,14 @@ def runs_into(fen: str, text: str) -> dict:
     }  # fmt: skip
 
 
-def _played(b: chess.Board, color: str, game_id: str | None) -> list[dict]:
+def _played(b: chess.Board, color: str, game_id: str | None, also: tuple[int, ...] = ()) -> list[dict]:
     """Review rows for the moves that led to `b`. As in `quick`, a scan of every position finds the moves worth a full
-    search; here those are only the player's own, the worst FEWEST to SUSPECTS of them."""
+    search; here those are only the player's own, the worst FEWEST to SUSPECTS of them, and those in `also`."""
 
     def suspects(rows: list[dict]) -> list[int]:
         mine = sorted((i for i, r in enumerate(rows) if r["mine"]), key=lambda i: rows[i]["loss"], reverse=True)
         flagged = sum(rows[i]["mine"] for i in triage.flagged(rows))
-        return mine[: min(SUSPECTS, max(FEWEST, flagged))]
+        return [*mine[: min(SUSPECTS, max(FEWEST, flagged))], *also]
 
     return quick.look(_as_game(b, color == "white"), lambda p, depth: evaluate(p, depth, game_id), suspects)
 
@@ -118,14 +120,41 @@ def smallest_slip(b: chess.Board, color: str, game_id: str | None = None) -> dic
 
 
 def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
-    """The move of `color` that lost the most on the way to `b`, or None when none was worse than Good.
+    """The move of `color` that lost the most win chance on the way to `b`, or None when none was worse than Good.
 
     `b` carries the moves that led to it, and `game_id` is the game the practice game started from."""
     rows = _played(b, color, game_id)
     bad = [i for i, r in enumerate(rows) if r["mine"] and r["depth"] == DEPTH and r["cls"] in commentary.BAD]
-    if not bad:
+    return _told_of(rows, max(bad, key=lambda n: rows[n]["loss"]), color, game_id) if bad else None
+
+
+def piece_lost(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
+    """The move of `color` that gave away the most material as the game went, a piece at least, told as `costliest`
+    tells one, with `won`, what the other side had for it, and `taken`, the move that took it. None when there is none,
+    or when Stockfish has nothing against giving it."""
+    given = [g for g in exchange.given_away(b.root(), [m.uci() for m in b.move_stack], color == "white")
+             if g.points >= A_PIECE][:FEWEST]  # fmt: skip
+    if not given:
         return None
-    i = max(bad, key=lambda n: rows[n]["loss"])
+    rows = _played(b, color, game_id, tuple(g.index for g in given))
+    sign = 1 if color == "white" else -1
+    for g in given:
+        row = rows[g.index]
+        if row["cls"] in commentary.BAD or sign * (row["eval_before_cp"] - row["eval_after_cp"]) >= GAVE_UP:
+            reply = rows[g.index + 1]
+            taken = words.numbered(reply["fen_before"], [reply["uci"]])
+            return _told_of(rows, g.index, color, game_id) | {"won": g.won, "taken": taken}
+    return None
+
+
+def to_look_at(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:
+    """The move to talk about first after a game: to somebody new to chess or a beginner the piece they lost, whatever
+    a quieter move cost by win chance, and to everybody else the costliest."""
+    first = piece_lost(b, color, game_id) if config.level().name in ("new", "beginner") else None
+    return first or costliest(b, color, game_id)
+
+
+def _told_of(rows: list[dict], i: int, color: str, game_id: str | None) -> dict:
     row = rows[i]
     said = commentary.comment(rows, i)
     before = chess.Board(row["fen_before"])

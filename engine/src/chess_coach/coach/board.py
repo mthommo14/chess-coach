@@ -509,10 +509,10 @@ def _took_part(parsed: BoardState) -> bool:
 
 
 def costliest_move(parsed: BoardState) -> dict | None:
-    """The player's own move that lost the most in what they played on, by the same rules as the app's own verdict."""
+    """The player's own move to talk about first in what they played on, by the same rules as the app's own verdict."""
     from chess_coach import verdict
 
-    return verdict.costliest(_played_out(parsed), parsed.orientation)
+    return verdict.to_look_at(_played_out(parsed), parsed.orientation)
 
 
 def smallest_slip(parsed: BoardState) -> dict | None:
@@ -528,18 +528,32 @@ def _played_out(parsed: BoardState) -> chess.Board:
     return b
 
 
+def _took(start: chess.Board, moves: list[chess.Move], voice: facts.Voice) -> str:
+    """Every capture with its owner: "where did my rook go?" is asked long after it went."""
+    told = facts.line(start, [m.uci() for m in moves], voice)
+    return "; ".join(one for one in told if " takes " in one)
+
+
 def _played_on(parsed: BoardState, voice: facts.Voice) -> list[str]:
-    b, own = parsed.start.copy(stack=False), []
-    for move, by in parsed.moves:
-        if by == "me":
-            own.append(numbered(b.fen(), [move.uci()]))
-        b.push(move)
-    out = [f"The player played on against Stockfish from {parsed.start.fen()}. "
-           f"The player's own moves were {', '.join(own)}; every other move was Stockfish's."]  # fmt: skip
+    from chess_coach import verdict
+
+    b, moves = _played_out(parsed), [move for move, _ in parsed.moves]
+    mine, theirs = ("White", "Black") if voice.player else ("Black", "White")
+    out = [f"The player played on against Stockfish from {parsed.start.fen()}. The whole game, in which every move of "
+           f"{mine} is the player's and every move of {theirs} is Stockfish's: "
+           f"{numbered(parsed.start.fen(), [m.uci() for m in moves])}."]  # fmt: skip
+    if took := _took(parsed.start, moves, voice):
+        out.append(f"What was taken, in order: {took}.")
     worst = costliest_move(parsed)
-    if worst is not None:
-        out.append(f"The player's move that cost the most: {worst['move']}, a {worst['label'].lower()}, from "
-                   f"{worst['win_before']:.0f}% to {worst['win_after']:.0f}%. {worst['comment']}")  # fmt: skip
+    if worst is not None and "won" in worst:
+        out.append(f"The move that lost the player the most material: {worst['move']}. With {worst['taken']} they won "
+                   f"{worst['won']}. That is what to talk about first when they ask what went wrong.")  # fmt: skip
+        most = verdict.costliest(b, parsed.orientation)
+        if most is not None and most["index"] != worst["index"]:
+            out.append(f"Only if they ask for more: by win chance {most['move']} cost more. {most['comment']}")
+    elif worst is not None:
+        out.append(f"The player's move that cost the most: {worst['move']}, a {worst['label'].lower()}. "
+                   f"{worst['comment']}")  # fmt: skip
     elif slip := smallest_slip(parsed):
         out.append(f"How the player did: well. No move of theirs lost much, so there was nothing they had to see. The "
                    f"one that gave the most away was {slip['move']}, about {slip['cost']}% of win chance, which is too "

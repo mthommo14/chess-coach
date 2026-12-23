@@ -182,7 +182,7 @@ def compare(sim_id: str) -> dict:
         "id": sim_id, "color": sim["color"], "result": sim["result"], "moves_played": len(sim["moves"]),
         "win_at_start": at_start, "win_now": _win(b, sim) if sim["moves"] else at_start,
         "depth": verdict.DEPTH, "game": None,
-        "costliest": verdict.costliest(b, sim["color"], sim["game_id"]) if sim["moves"] else None,
+        "costliest": verdict.to_look_at(b, sim["color"], sim["game_id"]) if sim["moves"] else None,
     }  # fmt: skip
     if sim["game_id"] and sim["ply"]:
         with db.connect() as con:

@@ -101,6 +101,34 @@ def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 
+@dataclass(frozen=True)
+class Given:
+    """What a move of a game gave away, as the game went."""
+
+    index: int  # of the move
+    points: int
+    won: str  # what the other side has for it: "a rook", "a queen for a bishop"
+
+
+def given_away(start: chess.Board, moves: list[str], color: chess.Color) -> list[Given]:
+    """The moves of `color` after which something was taken and not won back with the next move, dearest first."""
+    boards = [start.copy(stack=False)]
+    for uci in moves:
+        boards.append(boards[-1].copy(stack=False))
+        boards[-1].push_uci(uci)
+    out = []
+    for i, before in enumerate(boards[:-2]):
+        taken = chess.Move.from_uci(moves[i + 1])
+        if before.turn != color or not boards[i + 1].is_capture(taken):
+            continue
+        end = max(range(i + 2, min(i + 4, len(boards))), key=lambda n: balance(boards[n], color))
+        points = balance(before, color) - balance(boards[end], color)
+        if points > 0:
+            made = new_pieces(before, moves[i:end], not color)
+            out.append(Given(i, points, haul(before, boards[end], not color, made)))
+    return sorted(out, key=lambda g: -g.points)
+
+
 def new_pieces(start: chess.Board, line: list[str], color: chess.Color) -> list[chess.PieceType]:
     """What `color`'s pawns turned into over a line, for those still on the board at the end of it."""
     board = start.copy(stack=False)

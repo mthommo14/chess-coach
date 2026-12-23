@@ -12,6 +12,8 @@ PGN = """[Event "Live Chess"]
 {moves} {result}
 """
 MOVES = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#"
+# A first game against Stockfish. White gives a rook with 6.Ra3; by win chance 4.h4 cost more.
+A_ROOK_LOST = "e4 d5 d3 dxe4 a4 e5 h4 Nf6 Nh3 Nc6 Ra3 Bxa3 b3 Bb4+"
 # White's evaluation in centipawns at the start and after every ply. 4.Nxe5 is the losing mistake.
 EVALS = [30, 30, 30, 30, 30, 30, 90, -160, -160, -500, -500, -900, -900, -10000, -10000]
 
