@@ -52,6 +52,15 @@ export const ICONS = {
   'trash-2': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   'undo-2': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  // Drawn for ChessBrain, in the same manner.
+  user: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>',
+  users: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-18a4 4 0 0 1 0 8m1 4q4 0 4 6"/>',
+  menu: '<path d="M3 5h18M3 12h18M3 19h18"/>',
+  sliders: '<path d="M3 6h4m4 0h10M3 18h10m4 0h4"/><circle cx="9" cy="6" r="2.6"/><circle cx="15" cy="18" r="2.6"/>',
+  palette: '<path d="M12 22a10 10 0 1 1 10-10q0 4-4 4h-3q-2 0-1 3 1 3-2 3Z"/><g fill="currentColor"><circle cx="6.5" cy="12" r=".7"/><circle cx="9" cy="7.5" r=".7"/><circle cx="14.5" cy="7.5" r=".7"/><circle cx="17.5" cy="11.5" r=".7"/></g>',
+  history: '<path d="M3 4v5h5M3.3 9a9 9 0 1 1 0 6M12 7v5l3 2"/>',
+  board: '<rect x="3" y="3" height="18" width="18" rx="2"/><path fill="currentColor" stroke="none" d="M3 12h9V3H4Zm9 0v9h8l1-9Z"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

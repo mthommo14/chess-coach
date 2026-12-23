@@ -1,8 +1,9 @@
-// Where to begin in an opening lesson, and what to stop at. Pure.
+// Where to begin in an opening lesson, and what its lines are called. Pure.
 import type { Lesson, LessonLeave, LessonLine, LessonMove } from '@/api/types';
+import { formatLine } from '@/features/puzzle/moveText';
 import { playUci } from '@/features/puzzle/puzzleMachine';
 
-import { START } from './reviewModel';
+import { START_FEN } from './store/model';
 
 export interface LessonStart {
   readonly line: LessonLine;
@@ -20,7 +21,7 @@ export function startHere(lesson: Lesson): LessonStart | null {
   const leave = leaves.reduce<LessonLeave | null>((best, one) => (best === null || one.games > best.games ? one : best), null);
   if (!leave) return null;
   for (const line of lesson.lines) {
-    let fen = START;
+    let fen = START_FEN;
     for (const [index, move] of line.moves.entries()) {
       if (place(fen) === place(leave.fen) && leave.lesson_moves.some((one) => one.uci === move.uci)) {
         return { line, leave, move, ply: index + 1 };
@@ -40,22 +41,16 @@ export function openingLine(lesson: Lesson): LessonLine {
   return lesson.lines.find((line) => line.drills === 0) ?? lesson.lines[0]!;
 }
 
-/** The position every line of the lesson goes through, which is what the opening looks like, and the move that reached it. */
-export function openingPosition(lesson: Lesson): { readonly fen: string; readonly lastMove: { readonly from: string; readonly to: string } | null } {
-  const [first, ...others] = lesson.lines;
-  let fen = START;
-  let lastMove = null;
-  for (const [index, move] of (first?.moves ?? []).entries()) {
-    const after = others.every((line) => line.moves[index]?.uci === move.uci) ? playUci(fen, move.uci) : null;
-    if (!after) break;
-    fen = after.fen;
-    lastMove = { from: move.uci.slice(0, 2), to: move.uci.slice(2, 4) };
-  }
-  return { fen, lastMove };
+function agreement(a: LessonLine, b: LessonLine): number {
+  const differs = a.moves.findIndex((move, index) => b.moves[index]?.uci !== move.uci);
+  return differs === -1 ? a.moves.length : differs;
 }
 
-/** The next move after `ply` that has something written about it, or null when there is none. */
-export function firstNote(line: LessonLine, ply: number): number | null {
-  const index = line.moves.findIndex((move, at) => at >= ply && move.note !== null);
-  return index === -1 ? null : index + 1;
+/** A line by the two moves that tell it from the others: "4.d4 exd4". */
+export function branchName(lesson: Pick<Lesson, 'lines'>, line: LessonLine): string {
+  const from = Math.max(0, ...lesson.lines.filter((one) => one !== line).map((one) => agreement(line, one)));
+  // A line that is the start of another has nothing of its own, so its last two moves name it.
+  const at = from < line.moves.length ? from : Math.max(0, line.moves.length - 2);
+  const fen = line.moves.slice(0, at).reduce((before, move) => playUci(before, move.uci)?.fen ?? before, START_FEN);
+  return formatLine(fen, line.moves.slice(at, at + 2)) || line.name;
 }

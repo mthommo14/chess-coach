@@ -1,5 +1,7 @@
 // Stockfish's eight steps of strength as an opponent. The same table as `play.LEVELS` in the engine, whose
 // `levels.json` says how much win chance each step gives away a move.
+import type { Strength } from '@/api/types';
+
 import type { Opponent } from '../store/model';
 
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -27,3 +29,19 @@ export const OPPONENTS: readonly { readonly value: Opponent; readonly label: str
 export const GENTLE: Level = 3;
 
 export const opponentName = (opponent: Opponent): string => OPPONENTS.find((one) => one.value === opponent)!.label;
+
+/** The step an opponent plays at. */
+export function levelOf(opponent: Opponent, strength: Strength | null): Level {
+  if (opponent !== 'near') return opponent;
+  const level = strength?.level ?? GENTLE;
+  return level in LEVELS ? (level as Level) : GENTLE;
+}
+
+/** A step by its name, or by the two it lies between. */
+export function levelName(level: Level): string {
+  const named = OPPONENTS.filter((one): one is { value: Level & Opponent; label: string } => one.value !== 'near');
+  const exact = named.find((one) => one.value === level);
+  if (exact) return exact.label;
+  const above = named.findIndex((one) => one.value > level);
+  return `${named[above - 1]!.label} to ${named[above]!.label.toLowerCase()}`;
+}

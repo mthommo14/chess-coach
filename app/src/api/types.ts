@@ -549,6 +549,17 @@ export interface ProgressReport {
   readonly checks: readonly CoachNote[];
 }
 
+/** Which step of Stockfish's strength gives away about as much a move as the player does. */
+export interface Strength {
+  /** Null until enough games are analysed. */
+  readonly level: number | null;
+  /** How surely it is that step and not the next: the player's own average is only known so well. */
+  readonly confidence: 'good' | 'fair' | 'low' | null;
+  /** Analysed rapid games of the player's it rests on, and how many it takes. */
+  readonly games: number;
+  readonly games_needed: number;
+}
+
 // ---------- games between two models ----------
 
 export interface AiPlayer {

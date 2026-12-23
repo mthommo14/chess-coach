@@ -32,6 +32,7 @@ import type {
   ProgressReport,
   PuzzleSet,
   PuzzleSetSummary,
+  Strength,
   TrainingPattern,
   TrainingSetRequest,
   TriedMove,
@@ -174,6 +175,7 @@ export const api = {
   jobs: async (signal?: AbortSignal) => (await requestJson<{ jobs: Job[] }>('/jobs', { signal })).jobs,
   job: (id: string, signal?: AbortSignal) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }),
   startJob: (job: JobRequest) => requestJson<Job>('/jobs', { method: 'POST', body: job }),
+  strength: (signal?: AbortSignal) => requestJson<Strength>('/strength', { signal }),
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,

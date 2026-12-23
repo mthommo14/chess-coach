@@ -1,0 +1,401 @@
+/* The left pane: Stockfish, the switch, and the tool that is open. */
+
+.cc .left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+/* ---------- Stockfish ---------- */
+
+.cc .stock {
+  flex: none;
+  padding: 0 var(--pad) 17px;
+}
+.cc .sfhead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: var(--tabs);
+}
+.cc .sfhead strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.cc .sfhead b {
+  color: var(--second);
+  font-weight: 550;
+}
+.cc .sfhead .icon-btn {
+  margin-left: auto;
+  color: var(--second);
+}
+.cc .variant {
+  height: 22px;
+  overflow: hidden;
+  color: var(--second);
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: pre;
+  word-spacing: 3px;
+}
+.cc .btn.reveal {
+  height: 22px;
+  color: var(--blue);
+}
+
+/* ---------- the switch ---------- */
+
+.cc .modes {
+  display: flex;
+  flex: none;
+  height: 36px;
+  margin: 0 var(--pad);
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--wash);
+  color: var(--second);
+}
+.cc .modes button {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 510;
+}
+.cc .modes .selected {
+  border-radius: 5px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px #0001;
+  color: var(--blue);
+  font-weight: 630;
+}
+
+/* ---------- a tool ---------- */
+
+.cc .left > section {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px var(--pad) 20px;
+}
+.cc .left h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  margin-bottom: 8px;
+}
+.cc .left h1 em {
+  font-size: 14px;
+  font-weight: 570;
+  letter-spacing: -0.02em;
+}
+.cc :is(.meta, .return) {
+  margin-bottom: 13px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cc .return {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--blue);
+  font-weight: 530;
+}
+.cc .return .icon {
+  width: 16px;
+  height: 16px;
+}
+.cc .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 18px;
+}
+/* The least of them stands apart from the rest. */
+.cc .left .actions > .plain:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.cc .small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.cc .switchrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  font-weight: 500;
+}
+.cc .ruled {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.cc .value {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  color: var(--second);
+  font-weight: 450;
+}
+.cc .value .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- a move of a game ---------- */
+
+.cc .graph {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.cc .graphhead {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.cc .plot {
+  position: relative;
+  height: 76px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.cc .plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+}
+.cc .plot-black {
+  fill: #35383d;
+}
+.cc .plot-white {
+  fill: #e7e8e9;
+}
+.cc .plot-level {
+  fill: none;
+  stroke: #8e939b;
+  stroke-dasharray: 3 3;
+}
+.cc .plot-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #6f9cf0;
+}
+.cc .plot-cursor.costly {
+  background: #ff8991;
+}
+.cc .point {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #265ecb;
+  transform: translate(-50%, -50%);
+}
+.cc .point.costly {
+  background: #c8374c;
+}
+.cc .stop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+}
+.cc .stop .icon {
+  width: 17px;
+  height: 17px;
+}
+.cc .stop .next {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  height: 40px;
+  font-size: 13px;
+  font-weight: 540;
+}
+.cc .stop .next span {
+  flex: 1;
+  text-align: center;
+}
+.cc .stop [aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+/* ---------- moves ---------- */
+
+.cc .movelist > div {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr;
+  align-items: center;
+  height: 36px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.cc .movelist > div > small {
+  padding-right: 10px;
+  text-align: right;
+}
+.cc .movelist :is(button, span) {
+  justify-self: start;
+  padding: 3px 12px;
+  border-radius: 5px;
+  font-weight: 510;
+}
+.cc .movelist .muted {
+  font-weight: 450;
+}
+.cc .movelist em {
+  margin-left: 6px;
+}
+.cc .movelist [aria-current] {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 620;
+}
+.cc p + .movelist {
+  margin-top: 14px;
+}
+
+/* ---------- a line being shown ---------- */
+
+.cc .sequence {
+  margin: 18px 0 16px;
+  border-top: 1px solid var(--line);
+}
+.cc .sequence button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.cc .sequence .before {
+  justify-content: space-between;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cc .sequence .before[aria-current] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.cc .ply {
+  height: 43px;
+  padding: 0 12px;
+}
+.cc .ply > small:first-child {
+  width: 52px;
+}
+.cc .ply b {
+  font-size: 15px;
+}
+.cc .ply > small:last-child {
+  margin-left: auto;
+  font-size: 14px;
+}
+.cc .ply.now {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.cc .ply.now :is(b, small) {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+/* ---------- a puzzle set ---------- */
+
+.cc .progress {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 28px;
+}
+.cc .progress button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--wash);
+  font-size: 12px;
+}
+.cc .progress .icon {
+  width: 60%;
+  height: 60%;
+}
+.cc .progress .solved {
+  color: var(--good);
+}
+.cc .progress .failed {
+  color: var(--bad);
+}
+.cc .progress :is(.skipped, :disabled) {
+  color: var(--muted);
+}
+.cc .progress [aria-current] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+  color: var(--blue);
+  font-weight: 630;
+}
+
+/* ---------- Stockfish's settings ---------- */
+
+.cc .sep {
+  margin: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.cc .options h3 {
+  font-size: 16px;
+  font-weight: 610;
+}
+.cc .options .select {
+  margin: 12px 0 8px;
+}
+.cc .options h3 + p {
+  margin: 4px 0 12px;
+}
+.cc .lines-found {
+  padding: 0;
+  list-style: none;
+}
+.cc .lines-found li {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  color: var(--second);
+  font-size: 13px;
+}
+.cc .lines-found b {
+  width: 46px;
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .cc .modes button:not(.selected):hover,
+  .cc .value:hover,
+  .cc .stop button:not([aria-disabled='true']):hover {
+    color: var(--ink);
+  }
+  .cc .movelist button:not([aria-current]):hover,
+  .cc .sequence button:not(.now, [aria-current]):hover {
+    background: var(--wash);
+  }
+}

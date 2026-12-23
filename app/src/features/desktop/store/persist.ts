@@ -188,7 +188,7 @@ export function readTab(value: unknown, now: number, elsewhere = false): Tab | n
     last: readShow(stored.last),
     retry: typeof stored.retry === 'number' ? stored.retry : null,
     note: text(fields(stored.note).title) || text(fields(stored.note).text) ? (stored.note as Tab['note']) : null,
-    pane: oneOf(stored.pane, ['tool', 'moves', 'engine'], 'tool'),
+    pane: oneOf(stored.pane, ['tool', 'moves', 'engine'] as const, 'tool'),
     coachUp: flag(stored.coachUp),
     opponent: oneOf(stored.opponent, ['near', 1, 3, 5, 8] as const, 'near'),
     lines: oneOf(stored.lines, [1, 2, 3] as const, 1),

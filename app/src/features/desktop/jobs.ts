@@ -82,7 +82,7 @@ export function startJob(request: JobRequest, name?: string) {
       schedule();
     },
     (error: unknown) => {
-      showToast(error instanceof ApiError ? error.message : 'That could not be started.', 'error');
+      showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error' });
     },
   );
 }

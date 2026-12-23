@@ -243,7 +243,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       // A reply that was streaming when the app closed can never finish now: the backend stops a
       // turn whose app went away. Say so and offer to send the message again, rather than
       // marking it "Stopped" as if the player had stopped it.
-      const cut = action.items.some((item) => item.kind === 'assistant' && item.status === 'streaming');
+      // A message with no reply at all was refused, for example because the sign-in had run out.
+      const cut = action.items.some((item) => item.kind === 'assistant' && item.status === 'streaming') || action.items.at(-1)?.kind === 'user';
       const items = action.items.map((item) =>
         item.kind === 'assistant' && item.status === 'streaming'
           ? { ...item, status: 'failed' as const, parts: settleTools(item.parts, 'stopped') }

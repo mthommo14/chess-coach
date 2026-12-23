@@ -1,4 +1,4 @@
-import { createContext, memo, use, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -45,11 +45,8 @@ export interface BoardProps {
   readonly testID?: string;
 }
 
-/** The drawings of the pieces. The desktop puts in the set picked in Appearance. */
-export const PieceSetContext = createContext<Readonly<Record<PieceCode, string>>>(PIECE_SVGS);
-
 export const PieceGlyph = memo(function PieceGlyph(props: { readonly code: PieceCode; readonly size: number }) {
-  return <SvgXml xml={use(PieceSetContext)[props.code]} width={props.size} height={props.size} />;
+  return <SvgXml xml={PIECE_SVGS[props.code]} width={props.size} height={props.size} />;
 });
 
 export function Board(props: BoardProps) {
