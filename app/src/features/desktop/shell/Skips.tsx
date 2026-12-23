@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 
 const toText = () => document.querySelector<HTMLElement>('.type textarea');
 /** The board is one stop: the square that was used last. */
-const toBoard = () => document.querySelector<HTMLElement>('#board [data-square][tabindex="0"]');
+export const toBoard = () => document.querySelector<HTMLElement>('#board [data-square][tabindex="0"]');
 
 export function Skips() {
   const go = (to: () => HTMLElement | null) => (event: MouseEvent) => {

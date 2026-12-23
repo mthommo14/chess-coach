@@ -9,6 +9,7 @@ import { START_FEN } from '../../store/model';
 import { newId, useBoard } from '../../store/workspace';
 import { Btn, pickByKey, Segment, SideSquare } from '../../ui';
 import { CLOCKS } from './clock';
+import { closeForBoard } from './open';
 import { againstWhom, boardFor, FIRST_WISHES, type Wishes } from './wishes';
 
 const SIDES = [
@@ -32,7 +33,7 @@ export function NewGame({ fen, onClose }: { readonly fen: string | null; readonl
 
   const begin = () => {
     startGame(boardFor(newId(), wishes, from === 'here' ? here : null, Math.random()));
-    closeOver();
+    closeForBoard();
   };
   return (
     <Over label="A new game" className="new-game" onClose={onClose}>

@@ -11,7 +11,7 @@ export const CLOCKS = [
   { value: 'none', label: 'None', minutes: 0, seconds: 0 },
   { value: '5', label: '5', minutes: 5, seconds: 0 },
   { value: '10', label: '10', minutes: 10, seconds: 0 },
-  { value: '15', label: '15 + 10', minutes: 15, seconds: 10 },
+  { value: '15', label: '15 + 10 s', minutes: 15, seconds: 10 },
   { value: '30', label: '30', minutes: 30, seconds: 0 },
 ] as const;
 export type ClockName = (typeof CLOCKS)[number]['value'];

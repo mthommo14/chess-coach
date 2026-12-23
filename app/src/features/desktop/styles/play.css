@@ -84,9 +84,6 @@
   min-height: 0;
   margin-top: 10px;
 }
-.new-game .how > .set:last-child:not(:first-child) {
-  margin-top: 8px;
-}
 :is(.new-game, .set-up) .seg button {
   padding: 0 10px;
 }
@@ -101,18 +98,25 @@
 .hands {
   position: relative;
   display: grid;
-  grid-template-columns: var(--size) 224px;
+  grid-template-columns: var(--size) 264px;
   gap: 0 28px;
   -webkit-touch-callout: none;
 }
 .hands > h2 {
   grid-column: 1 / -1;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
+.there {
+  display: grid;
+  gap: 8px;
+}
+/* The pieces lie on a strip of the board, so that they stand out in the dark too. */
 .tray {
   display: flex;
-  height: 48px;
-  align-items: center;
+  height: 44px;
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: var(--sq-light);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -120,22 +124,22 @@
 .tray button {
   display: grid;
   flex: 1;
-  height: 44px;
+  height: 40px;
   place-items: center;
-  border-radius: var(--r-control);
+  border-radius: var(--r-mark);
   cursor: grab;
 }
 .tray img {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   pointer-events: none;
 }
 .tray .off {
-  color: var(--ink-2);
+  color: color-mix(in oklab, var(--mark) 85%, #000);
   cursor: pointer;
 }
 .tray [aria-pressed='true'] {
-  background: var(--tint);
+  background: color-mix(in oklab, var(--sq-dark) 45%, var(--sq-light));
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .desk.ready {
@@ -147,7 +151,7 @@
 .set-up .how {
   display: flex;
   flex-direction: column;
-  padding-top: 48px;
+  padding-top: 52px;
 }
 .fills {
   display: flex;
@@ -155,8 +159,8 @@
   gap: 8px;
 }
 .rights {
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 8px;
+  grid-template-columns: max-content max-content;
+  gap: 2px 12px;
 }
 .rights > b {
   grid-column: 1 / -1;
@@ -201,9 +205,11 @@
 }
 
 @media (hover: hover) {
-  .whom button:not([aria-checked='true']):hover,
-  .tray button:not([aria-pressed='true']):hover {
+  .whom button:not([aria-checked='true']):hover {
     background: var(--sunk);
+  }
+  .tray button:not([aria-pressed='true']):hover {
+    background: color-mix(in oklab, var(--sq-dark) 22%, var(--sq-light));
   }
 }
 
@@ -223,6 +229,9 @@
   .whom button {
     height: 44px;
   }
+  .whom button:last-child {
+    grid-column: 1 / -1;
+  }
   .new-game .how {
     min-height: 234px;
   }
@@ -238,6 +247,13 @@
   }
   .set-up .asked {
     margin-top: 12px;
+  }
+  /* The three of them in one row. */
+  .set-up .acts {
+    gap: 4px;
+  }
+  .set-up .acts .btn {
+    padding: 0 10px;
   }
   .wrong {
     min-height: 36px;

@@ -1,6 +1,9 @@
 // Which window of the board is open: the one that begins a game, or the one a position is set up in.
 import { useSyncExternalStore } from 'react';
 
+import { closeOver } from '../../shell/Over';
+import { toBoard } from '../../shell/Skips';
+
 export type Open =
   /** `fen` is where the game begins, when that is known already. */
   | { readonly what: 'game'; readonly fen: string | null }
@@ -17,6 +20,12 @@ function set(next: Open | null) {
 export const newGame = (fen: string | null = null) => set({ what: 'game', fen });
 export const setUp = () => set({ what: 'setup' });
 export const closeWindow = () => set(null);
+
+/** Closes it because there is something new on the board, and that is where the focus goes. */
+export function closeForBoard() {
+  closeOver();
+  requestAnimationFrame(() => toBoard()?.focus({ preventScroll: true }));
+}
 
 function subscribe(listener: () => void) {
   listeners.add(listener);

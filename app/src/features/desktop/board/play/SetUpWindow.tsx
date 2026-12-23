@@ -15,7 +15,7 @@ import { useBoard } from '../../store/workspace';
 import { Btn, Segment, SideSquare } from '../../ui';
 import { Coordinates, SquareGrid } from '../BoardParts';
 import { PieceImage, pieceName } from '../pieces';
-import { newGame } from './open';
+import { closeForBoard, newGame } from './open';
 import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, put, RIGHTS, setupFrom, shift, toggle, type Setup } from './setup';
 
 const KINDS = ['K', 'Q', 'R', 'B', 'N', 'P'] as const;
@@ -25,7 +25,7 @@ const TURNS = [
 ] as const;
 
 /** Room for everything but the board, beside it or under it. */
-const ROOM = { wide: { across: 292, down: 232 }, narrow: { across: 48, down: 392 } } as const;
+const ROOM = { wide: { across: 332, down: 240 }, narrow: { across: 48, down: 400 } } as const;
 const NARROW = 700;
 /** How far a press may wander and still be a press. */
 const SLACK = 5;
@@ -262,9 +262,9 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
               </button>
             ))}
           </div>
-          <p className="wrong" role="status">{blank ? 'Take pieces from the trays, or type their letters on a square.' : (problem ?? ended)}</p>
+          <p className="wrong" role="status">{blank ? (width < NARROW ? 'Take pieces from the trays.' : 'Take pieces from the trays, or type their letters on a square.') : (problem ?? ended)}</p>
           <div className="acts">
-            <Btn look="ink" disabled={problem !== null} onClick={() => pasteBoard(fenOf(setup)) && closeOver()}>Put it on the board</Btn>
+            <Btn look="ink" disabled={problem !== null} onClick={() => pasteBoard(fenOf(setup)) && closeForBoard()}>Put it on the board</Btn>
             <Btn look="quiet" disabled={problem !== null || ended !== null} onClick={() => newGame(fenOf(setup))}>Play from here</Btn>
             <Btn onClick={closeOver}>Cancel</Btn>
           </div>
