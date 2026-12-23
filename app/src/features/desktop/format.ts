@@ -32,16 +32,20 @@ export function barText(cp: number): string {
   return tenths < 100 ? (tenths / 10).toFixed(1) : (Math.abs(cp) / 100).toFixed(0);
 }
 
-/** How much of the bar is White's, in percent. */
-export function barPercent(cp: number): number {
-  if (mateIn(cp) !== null) return cp > 0 ? 100 : 0;
-  return Math.min(94, Math.max(6, 50 + (5 * cp) / 100));
+/** White's win chance in percent, by the engine's own formula (`stockfish.win_pct`), so a picture and a sentence agree. */
+function whiteWins(cp: number): number {
+  return 100 / (1 + Math.exp(-0.00368208 * cp));
 }
 
-/** Where a score sits on the graph, 0 at the top and 1 at the bottom. */
+/** How much of the bar is White's, in percent. Only a mate fills it. */
+export function barPercent(cp: number): number {
+  if (mateIn(cp) !== null) return cp > 0 ? 100 : 0;
+  return Math.min(99, Math.max(1, whiteWins(cp)));
+}
+
+/** Where White's win chance sits on the graph, 0 at the top and 1 at the bottom. The line and its dots stay off the edges. */
 export function graphY(cp: number): number {
-  if (mateIn(cp) !== null) return cp > 0 ? 0.04 : 0.96;
-  return 0.5 - (0.3977 * Math.max(-1000, Math.min(1000, cp))) / 1000;
+  return Math.min(0.96, Math.max(0.04, 1 - whiteWins(cp) / 100));
 }
 
 /** "10 + 0" for "600", "15 + 10" for "900+10", "3 days" for a daily game. */

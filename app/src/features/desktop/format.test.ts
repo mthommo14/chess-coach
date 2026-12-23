@@ -10,15 +10,18 @@ test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(null)).toBe('No evaluation');
 });
 
-test('the bar and the graph keep the extremes for a mate', () => {
+test('the bar and the graph show the win chance the text gives', () => {
+  // A score of -6.87 is a win chance of 7% in the engine's sentence.
+  expect(barPercent(-687)).toBeCloseTo(7.4, 1);
+  expect(graphY(-687)).toBeCloseTo(0.926, 3);
+  expect(barPercent(150)).toBeCloseTo(63.5, 1);
   expect(barPercent(0)).toBe(50);
-  expect(barPercent(5000)).toBe(94);
+  expect(barPercent(5000)).toBe(99);
   expect(barPercent(9998)).toBe(100);
   expect(barPercent(-9998)).toBe(0);
   expect([0, -42, 994, 995, -1930, 9997].map(barText)).toEqual(['0.0', '0.4', '9.9', '10', '19', 'M3']);
   expect(graphY(0)).toBe(0.5);
-  expect(graphY(9998)).toBeLessThan(graphY(5000));
-  expect(graphY(-9998)).toBeGreaterThan(graphY(-5000));
+  expect([5000, 9998, -5000, -9998].map(graphY)).toEqual([0.04, 0.04, 0.96, 0.96]);
 });
 
 test('time controls and clocks', () => {

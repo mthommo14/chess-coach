@@ -14,7 +14,7 @@ export interface GraphMove {
   readonly eval_cp: number | null;
 }
 
-/** White's evaluation after every move. Click or drag to go to a move; the arrow keys step through it. */
+/** White's win chance after every move. Click or drag to go to a move; the arrow keys step through it. */
 export function EvalGraph(props: {
   readonly moves: readonly GraphMove[];
   readonly ply: number;
@@ -56,7 +56,7 @@ export function EvalGraph(props: {
   return (
     <div className="chart">
       <div className="between">
-        <small>Evaluation for White</small>
+        <small>White’s win chance</small>
         <small className="bits">
           <span>{name(ply)}</span>
           {props.spent === null ? null : <span>{secondsText(props.spent)} spent</span>}
@@ -135,7 +135,7 @@ export function EvalGraph(props: {
   );
 }
 
-/** The upright bar beside the board, White's share at the foot unless the board is turned round. */
+/** The upright bar beside the board: White's win chance, at the foot unless the board is turned round. */
 export function EvalBar({ cp, flipped }: { readonly cp: number | null; readonly flipped: boolean }) {
   const text = cp === null ? null : barText(cp);
   return (

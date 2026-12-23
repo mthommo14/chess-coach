@@ -323,7 +323,8 @@ Only the note of the report grows with its text.
 A brilliant move leaves at least two pawns' worth to be taken, costs less than 0.02 expected points, and is neither a capture nor played in a game already won.
 
 The graph and the bar are from White's side, with White light on dark.
-The bar's white part is `clamp(6, 50 + 5 * pawns, 94)%`, and the graph runs from -10 to +10 pawns.
+Both show White's win chance by the formula the engine's sentences use, so “7%” in the text is 7% of the bar and of the graph.
+The bar keeps 1% for the losing side until there is a mate, and the graph keeps its line 4% off the top and the bottom.
 The graph is dark in both themes, so its dots have a dark ring in the dark theme and a white one in the light.
 It has a dot at each of the player's own inaccuracies, mistakes and blunders, in the colours of the table, so the dots and the counts agree.
 A missed or allowed mate counts and is coloured under the grade of its points.
