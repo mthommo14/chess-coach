@@ -1,4 +1,6 @@
 // How the desktop screens write scores, clocks, dates and results. Pure.
+import { Chess, type Square } from 'chess.js';
+
 import type { GameOutcome } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
@@ -104,4 +106,12 @@ export function firstSentences(text: string, count: number): string {
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString('en')} ${count === 1 ? one : many}`;
+}
+
+const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
+
+/** A hint in words: the piece to move, and where it is. There is only one king, so its square is not needed. */
+export function hintText(fen: string, square: string): string {
+  const type = new Chess(fen).get(square as Square)?.type;
+  return type === 'k' ? 'Look at your king.' : `Look at your ${type ? PIECES[type] : 'piece'} on ${square}.`;
 }

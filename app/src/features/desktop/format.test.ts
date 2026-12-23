@@ -1,4 +1,4 @@
-import { barPercent, barText, dayText, firstSentences, lineText, plyName, scoreText, timeText } from './format';
+import { barPercent, barText, dayText, firstSentences, hintText, lineText, plyName, scoreText, timeText } from './format';
 
 test('scores are White\'s, in pawns, with mates counted', () => {
   expect(scoreText(35)).toBe('+0.35');
@@ -47,4 +47,10 @@ test('moves by their number', () => {
 test('the first sentences of a text are not cut at a move number', () => {
   expect(firstSentences('The Vienna Gambit plays 3.f4 early. It wins space. Learn it first.', 2)).toBe('The Vienna Gambit plays 3.f4 early. It wins space.');
   expect(firstSentences('One sentence.', 2)).toBe('One sentence.');
+});
+
+test('a hint names the piece', () => {
+  const fen = '4k3/8/8/8/8/5N2/8/4K3 w - - 0 1';
+  expect(hintText(fen, 'f3')).toBe('Look at your knight on f3.');
+  expect(hintText(fen, 'e1')).toBe('Look at your king.');
 });

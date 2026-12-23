@@ -13,7 +13,7 @@ import { pauseShow, playShow } from '../store/layers';
 import { showName } from '../store/line';
 import type { Show, Tab } from '../store/model';
 import { openLibrary, shortOpening } from '../store/tabs';
-import { useWorkspace, workspace } from '../store/workspace';
+import { workspace } from '../store/workspace';
 import { Btn } from '../ui';
 import { Markdown } from './Markdown';
 import { promptOf } from './prompt';
@@ -184,13 +184,12 @@ function NoteView({ tab }: { readonly tab: Tab }) {
 
 /** Before anything is said: one line about the board, or the three ways in from an untouched one. */
 function Start({ tab, prompt }: { readonly tab: Tab; readonly prompt: string | null }) {
-  const { library } = useWorkspace();
   if (prompt) return <div className="answer"><Markdown text={prompt} /></div>;
   if (tab.subject.kind !== 'play' || tab.line.moves.length > 0) return null;
   const open = (name: 'games' | 'puzzles' | 'openings') => () => workspace.update((space) => openLibrary(space, name));
   return (
     <div className="welcome">
-      {library ? null : <h2>What shall we practise?</h2>}
+      <h2>What shall we practise?</h2>
       <Suggest onClick={open('games')}>Review a game</Suggest>
       <Suggest onClick={open('puzzles')}>Solve a puzzle</Suggest>
       <Suggest onClick={open('openings')}>Learn an opening</Suggest>

@@ -8,7 +8,7 @@ import { ask } from '../coach/turns';
 import { hint, plays, reveal, show, skip } from '../drive/actions';
 import { useSet } from '../drive/data';
 import { lastMoveName, missShow } from '../drive/shows';
-import { firstSentences } from '../format';
+import { firstSentences, hintText } from '../format';
 import { Icon } from '../Icon';
 import { reload, useResource } from '../resource';
 import { gradeName, type Grade } from '../reviewModel';
@@ -42,13 +42,13 @@ export function PuzzleTool({ tab }: { readonly tab: Tab }) {
 }
 
 function Solving({ tab, session }: { readonly tab: Tab; readonly session: PuzzleSession }) {
-  const { puzzle, phase, hintSquare } = session.puzzle!;
+  const { puzzle, phase, hintSquare, fen } = session.puzzle!;
   const after = lastMoveName(tab);
   const several = puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1;
   return (
     <>
       <h1>{colorName(puzzle.orientation)} to move</h1>
-      <p>{hintSquare ? `Look at your piece on ${hintSquare}.` : several ? `Find one of the ${puzzle.acceptable.length} best moves.` : after ? `After ${after}` : 'Find the best move.'}</p>
+      <p>{hintSquare ? hintText(fen, hintSquare) : several ? `Find one of the ${puzzle.acceptable.length} best moves.` : after ? `After ${after}` : 'Find the best move.'}</p>
       <div className="actions">
         {hintSquare ? null : (
           <Btn look="outline" icon="lightbulb" disabled={phase !== 'solving'} onClick={hint}>
@@ -74,7 +74,7 @@ function Miss({ miss, hintSquare }: { readonly miss: WrongMove; readonly hintSqu
         {moveName(miss.fen, miss.san)} {grade ? <em className={grade}>{gradeName(grade)}</em> : null}
       </h1>
       <p>{data ? firstSentences(data.comment, 1) : 'Not the one.'}</p>
-      {hintSquare ? <p>Look at your piece on {hintSquare}.</p> : null}
+      {hintSquare ? <p>{hintText(miss.fen, hintSquare)}</p> : null}
       <div className="actions">
         {data && data.line.length > 1 ? (
           <Btn look="primary" icon="play" onClick={() => show(missShow(miss.fen, data, plays()))}>

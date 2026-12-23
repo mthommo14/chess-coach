@@ -82,6 +82,17 @@
   appearance: none;
   text-overflow: ellipsis;
 }
+/* The browser's own triangle for a list of suggestions lies unseen under the chevron, and still opens it. */
+.cc .select input {
+  padding-right: 34px;
+}
+.cc .select input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 34px;
+  height: 100%;
+  opacity: 0;
+}
 .cc .select .icon {
   position: absolute;
   right: 11px;
@@ -99,7 +110,7 @@
 .cc .field > :is(.select, input) {
   width: 100%;
 }
-.cc .field > span {
+.cc .field > span:not(.select) {
   font-size: 13px;
   font-weight: 540;
 }

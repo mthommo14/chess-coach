@@ -77,18 +77,21 @@ function NewLesson({ taught, onBack }: { readonly taught: Parameters<typeof toLe
       <h1>New lesson</h1>
       <label className="field">
         <span>Opening</span>
-        <input
-          type="text"
-          list={list}
-          value={name}
-          maxLength={80}
-          autoComplete="off"
-          onChange={(event) => {
-            setName(event.target.value);
-            const known = offers.find((one) => one.name === event.target.value);
-            if (known) setSide(known.side);
-          }}
-        />
+        <span className="select">
+          <input
+            type="text"
+            list={list}
+            value={name}
+            maxLength={80}
+            autoComplete="off"
+            onChange={(event) => {
+              setName(event.target.value);
+              const known = offers.find((one) => one.name === event.target.value);
+              if (known) setSide(known.side);
+            }}
+          />
+          <Icon name="chevron-down" />
+        </span>
         <datalist id={list}>
           {offers.map((one) => (
             <option key={one.name} value={one.name} />
