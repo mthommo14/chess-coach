@@ -23,6 +23,8 @@ export interface BoardTabsProps {
     readonly onRename: (id: string, name: string) => void;
     readonly onClose: (id: string) => void;
     readonly onAdd: (which: 'same' | 'start') => void;
+    /** Not from a puzzle that is to be solved: on a board of its own Stockfish would say the answer. */
+    readonly canCopy: boolean;
     /** False when it is neither a game nor a position. */
     readonly onPaste: (text: string) => boolean;
     /** A game against somebody, and a position that is put together by hand. */
@@ -132,7 +134,7 @@ export function BoardTabs({ boards, active, onOpen, edit }: BoardTabsProps) {
             className="ib"
             bare
             items={[
-              { id: 'same', label: 'Same position', run: () => edit.onAdd('same') },
+              ...(edit.canCopy ? [{ id: 'same', label: 'Same position', run: () => edit.onAdd('same') }] : []),
               { id: 'start', label: 'From the start', run: () => edit.onAdd('start') },
               { id: 'paste', label: 'Paste a game or a position', run: () => setPasting(true) },
               { id: 'setup', label: 'Set up a position', run: edit.onSetUp },
