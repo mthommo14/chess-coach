@@ -97,7 +97,8 @@ export function SquareGrid(props: {
             const code = props.pieces.get(square);
             const selected = square === props.selected;
             const name = [square, code ? pieceName(code) : 'empty', selected && 'picked up', props.targets.includes(square) && 'can go here', square === props.check && 'in check'];
-            return <div key={square} role="gridcell" data-square={square} tabIndex={square === props.stop ? 0 : -1} aria-label={name.filter(Boolean).join(', ')} aria-selected={selected} />;
+            // By its place, so that the focus stays on the board when it is turned.
+            return <div key={col} role="gridcell" data-square={square} tabIndex={square === props.stop ? 0 : -1} aria-label={name.filter(Boolean).join(', ')} aria-selected={selected} />;
           })}
         </div>
       ))}

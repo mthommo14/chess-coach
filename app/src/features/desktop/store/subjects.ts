@@ -89,7 +89,11 @@ export function withPuzzle(board: Board, session: PuzzleSession): Board {
 export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, now: number): Board {
   if (board.subject.kind !== 'puzzles' || board.subject.id !== set.id || board.subject.session) return board;
   const { resume } = board.subject;
-  if (!resume) return withPuzzle(board, sessionAt({ set, progress }, resumeIndex(set, progress), now));
+  if (!resume) {
+    const begun = sessionAt({ set, progress }, resumeIndex(set, progress), now);
+    // One that is over shows how its last puzzle ended.
+    return withPuzzle(begun.puzzle ? board : withPuzzle(board, sessionAt(begun, set.puzzles.length - 1, now)), begun);
+  }
   const session = sessionAt({ set, progress, pendingAttempt: resume.pending }, Math.min(resume.index, set.puzzles.length), now);
   const { puzzle } = session;
   // A finished one keeps the player's own moves and wrong tries. A half-solved one starts again, with what counts against it.

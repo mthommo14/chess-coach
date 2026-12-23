@@ -214,6 +214,18 @@ test('a set that was begun on another device goes on after the puzzle that is fi
   expect(sessionOf(openPuzzle(second, 0, 0))!.index).toBe(0);
 });
 
+test('a set that is over opens at the end of its last puzzle', () => {
+  const result = { firstTry: true, mistakes: 0, hints: 0 };
+  const results = { [FORK.id]: { ...result, result: 'skipped' as const }, [OTHER.id]: { ...result, result: 'solved' as const } };
+  const over = setLoaded(setBoard('p', 's1'), SET, { ...EMPTY_PROGRESS, results }, 0);
+  expect(sessionOf(over)).toMatchObject({ index: 2, puzzle: null });
+  // The move that led to it, and its solution.
+  expect(over.line.moves).toHaveLength(1 + OTHER.solution.length);
+  expect(over.line.cursor).toBe(over.line.moves.length);
+  // What was solved on another device is not known here, so only where it began is.
+  expect(setLoaded(setBoard('p', 's1'), { ...SET, attempted: 2 }, EMPTY_PROGRESS, 0).line.moves).toEqual([]);
+});
+
 test('a position of the player\'s own is told with every move made on it, whoever made it', () => {
   const alone = move(move(positionBoard('p', START_FEN), 'e2e4', 0), 'e7e5', 0);
   expect(boardForCoach(step(alone, -1))).toMatchObject({ mode: 'free', start_fen: START_FEN, moves: [{ uci: 'e2e4', by: 'me' }, { uci: 'e7e5', by: 'me' }] });
