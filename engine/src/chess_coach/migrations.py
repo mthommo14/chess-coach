@@ -285,4 +285,11 @@ ALTER TABLE chat_sessions ADD COLUMN color TEXT;       -- one of the app's names
 ALTER TABLE chat_sessions ADD COLUMN deleted_at TEXT;  -- it can be brought back for a while (chats.py)
 """,
     ),
+    Migration(
+        9,
+        "puzzle sets without an end",
+        """
+ALTER TABLE puzzle_sets ADD COLUMN goes_on TEXT;       -- JSON: what its next puzzles should be like (practice.py)
+""",
+    ),
 )

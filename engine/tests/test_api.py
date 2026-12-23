@@ -105,6 +105,7 @@ def test_puzzle_sets_list_and_get(client):
     assert [s["id"] for s in sets] == [second["id"], first["id"]]  # newest first
     assert set(sets[0]) == {
         "id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try", "first_fen", "orientation",
+        "endless",
     }  # fmt: skip
     got = client.get(f"/api/puzzle-sets/{second['id']}").json()
     assert got["count"] == 5 and [p["id"] for p in got["puzzles"]] == ids

@@ -22,6 +22,7 @@ from chess_coach import (
     jobs,
     pasted,
     pictures,
+    practice,
     progress,
     retry,
     review,

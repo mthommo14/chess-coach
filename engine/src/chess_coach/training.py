@@ -8,7 +8,7 @@ from easier to harder, and does not ask for the same idea twice in a row when it
 import re
 import secrets
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import chess
 
@@ -56,6 +56,8 @@ class Wish:
     brilliant: str | None = None  # "any" or one of brilliant.KINDS: only puzzles whose answer is a brilliant move
     again: bool = False  # only puzzles that are due to come back
     seen_move: tuple[str, int] | None = None  # the (game, ply) the player has just looked at
+    first: str | None = None  # the puzzle to begin with, because the player has its position in front of them
+    ratings: tuple[int, int] | None = None  # the library ratings themselves, in place of `level` and `harder`
 
     def __post_init__(self) -> None:
         if not 1 <= self.count <= MAX_SET:
@@ -72,6 +74,8 @@ class Wish:
 
     @property
     def band(self) -> tuple[int, int]:
+        if self.ratings:
+            return self.ratings
         if self.level is None:
             return rating_band(self.harder)
         low, high = LEVELS[self.level]
@@ -79,8 +83,22 @@ class Wish:
 
 
 def pick(wish: Wish) -> list[dict]:
-    """The puzzles for a set, in the order to play them. A mix takes up to half from the player's games and the rest
-    from the library, more of one when the other is short."""
+    """The puzzles for a set, in the order to play them."""
+    if wish.first is None:
+        return _fitting(wish)
+    begins = _puzzles([wish.first])
+    if not begins:
+        raise TrainingError("That puzzle is not there any more.")
+    try:
+        others = [p for p in _fitting(replace(wish, first=None)) if p["id"] != wish.first]
+    except TrainingError:
+        others = []
+    return begins + others[: wish.count - 1]
+
+
+def _fitting(wish: Wish) -> list[dict]:
+    """A mix takes up to half from the player's games and the rest from the library, more of one when the other is
+    short."""
     back = comeback.schedule(state.attempts())
     due = [p for p in _puzzles(comeback.due(back)) if _fits(p, wish)]
     if wish.again:
@@ -242,12 +260,12 @@ def _in_order(puzzles: list[dict], wish: Wish) -> list[dict]:
     left = [p for _, p in sorted(placed, key=lambda x: x[0])]
     out: list[dict] = []
     while left:
-        other = (i for i, p in enumerate(left[:NEAR]) if not out or not _alike(out[-1], p, wish))
+        other = (i for i, p in enumerate(left[:NEAR]) if not out or not alike(out[-1], p, wish))
         out.append(left.pop(next(other, 0)))
     return out
 
 
-def _alike(a: dict, b: dict, wish: Wish) -> bool:
+def alike(a: dict, b: dict, wish: Wish) -> bool:
     if a["game"] and b["game"] and a["game"]["id"] == b["game"]["id"]:
         return True
     idea = _idea(a, wish)
@@ -257,7 +275,7 @@ def _alike(a: dict, b: dict, wish: Wish) -> bool:
 # ---------- sets ----------
 
 
-def _unused(title: str) -> str:
+def free_title(title: str) -> str:
     """`title`, numbered when there is already a set of that name, so that two can be told apart."""
     taken = {s["title"] for s in state.list_sets()}
     n, name = 1, title[:80]
@@ -288,7 +306,7 @@ def build(count: int = 10, *, title: str | None = None, session_id: str | None =
     back = comeback.schedule(state.attempts())
     if not asked.again and (again := sum(p["id"] in back for p in puzzles)):
         rationale += f" {again} of them went wrong before and {'comes' if again == 1 else 'come'} back."
-    summary = state.create_set(_unused(title or _subject(asked)), rationale, puzzles, session_id)
+    summary = state.create_set(free_title(title or _subject(asked)), rationale, puzzles, session_id)
     return summary | {"from_your_games": mine, "asked_for": count}
 
 

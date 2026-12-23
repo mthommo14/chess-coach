@@ -345,10 +345,12 @@ A brilliant move from one of the player's own games: one that they played, or on
   "attempted": 3,
   "solved_first_try": 2,
   "first_fen": "3r2k1/rb3p2/p3p1p1/1p2P2q/1P4N1/P2B1P1Q/7P/3R1K2 w - - 1 35",
-  "orientation": "white"
+  "orientation": "white",
+  "endless": false
 }
 ```
 
+- `endless` is `true` for practice that gets its next puzzle from `POST /api/puzzle-sets/{id}/more`; `count` is then how many there have been so far.
 - `attempted` is how many of the set's puzzles have at least one recorded attempt in the set, so it never exceeds `count`.
 - `first_fen` and `orientation` are those of the set's first puzzle, for a small board beside it, and `null` for a set without puzzles.
 - `solved_first_try` is how many of the set's puzzles were solved first try on their first recorded attempt in the set.
@@ -1751,6 +1753,8 @@ Request, every field optional:
 - `again` is `true` for a set of only the puzzles that are due to come back, see below.
 - `just_seen` is a move of one of the player's games that they have just looked at, such as the position on the home page.
   The set leaves out the puzzles from that move, unless nothing else fits.
+- `first` is the id of the puzzle to begin with, for when the player already has its position in front of them.
+- `endless` is `true` for practice without an end, see below; it goes with `theme`, `brilliant`, `source` and `level`.
 - A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
 - A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.
   After the third time it is done with, and a wrong answer on the way starts it over.
@@ -1758,6 +1762,20 @@ Request, every field optional:
 - A set can hold fewer puzzles than asked for when fewer fit; when none fit the answer is `400`.
 - `{ "game_id": "143211223344", "ply": 13 }` instead makes a set of the puzzles from that one move, and without `ply` of the puzzles from the whole game, or returns the one made before.
   It gets `404` with `not_found` when there is no such game or no puzzle from it.
+
+Practice without an end is a set with `endless: true` that begins with one puzzle.
+Asking for the same practice again on the same day returns the one there is.
+
+### POST /api/puzzle-sets/{id}/more
+
+The next puzzles of a set that is `endless`.
+Request: `{ "have": 5 }`, how many of its puzzles the app has.
+Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set first when there are none.
+
+- Post the attempt at the last puzzle before asking, because the next one is chosen by how the ones before it went: 40 rating points harder after one that was solved at the first try, and 100 easier after one that went wrong.
+- Every fifth puzzle is one that is due to come back, when there is one, and with the source `mix` every third is from the player's own games.
+- Asking twice for the same puzzle returns the same one, so two windows stay together.
+- A set that is not endless gets `404` with `not_found`, and `400` means that there is no other puzzle like that.
 
 ### GET /api/training-options
 

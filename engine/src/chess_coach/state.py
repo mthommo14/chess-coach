@@ -112,12 +112,15 @@ def init() -> None:
 # ---------- puzzle sets ----------
 
 
-def create_set(title: str, rationale: str, puzzles: list[dict], session_id: str | None = None) -> dict:
+def create_set(
+    title: str, rationale: str, puzzles: list[dict], session_id: str | None = None, goes_on: dict | None = None
+) -> dict:
+    """With `goes_on` it has no end: that is what its next puzzles should be like (practice.py)."""
     set_id = new_id("set")
     with connect() as con:
         con.execute(
-            "INSERT INTO puzzle_sets (id, title, rationale, created_at, session_id) VALUES (?, ?, ?, ?, ?)",
-            (set_id, title, rationale, now_iso(), session_id),
+            "INSERT INTO puzzle_sets (id, title, rationale, created_at, session_id, goes_on) VALUES (?, ?, ?, ?, ?, ?)",
+            (set_id, title, rationale, now_iso(), session_id, json.dumps(goes_on) if goes_on is not None else None),
         )
         con.executemany(
             "INSERT INTO puzzle_set_items (set_id, position, puzzle_id, puzzle_json) VALUES (?, ?, ?, ?)",
@@ -128,8 +131,25 @@ def create_set(title: str, rationale: str, puzzles: list[dict], session_id: str 
     return summary
 
 
+def goes_on(set_id: str) -> dict | None:
+    """What the next puzzles of a set without an end should be like, or None for a set that ends."""
+    with connect() as con:
+        row = con.execute("SELECT goes_on FROM puzzle_sets WHERE id = ?", (set_id,)).fetchone()
+    return json.loads(row["goes_on"]) if row and row["goes_on"] else None
+
+
+def add_to_set(set_id: str, position: int, puzzle: dict) -> None:
+    """At that place. Two windows that ask at once get the puzzle of the first."""
+    with connect() as con:
+        con.execute(
+            "INSERT INTO puzzle_set_items (set_id, position, puzzle_id, puzzle_json) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (set_id, position) DO NOTHING",
+            (set_id, position, puzzle["id"], json.dumps(puzzle)),
+        )
+
+
 _SUMMARY_SQL = """
-SELECT s.id, s.title, s.rationale, s.created_at,
+SELECT s.id, s.title, s.rationale, s.created_at, s.goes_on IS NOT NULL AS endless,
        (SELECT count(*) FROM puzzle_set_items i WHERE i.set_id = s.id) AS count,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a WHERE a.set_id = s.id) AS attempted,
        (SELECT count(DISTINCT a.puzzle_id) FROM attempts a
@@ -145,7 +165,8 @@ def _summary(row: sqlite3.Row) -> dict:
     """A set as the list shows it, with the position it opens on."""
     first = json.loads(row["first_json"]) if row["first_json"] else {}
     keys = ("id", "title", "rationale", "created_at", "count", "attempted", "solved_first_try")
-    return {k: row[k] for k in keys} | {"first_fen": first.get("fen"), "orientation": first.get("orientation")}
+    opens = {"first_fen": first.get("fen"), "orientation": first.get("orientation")}
+    return {k: row[k] for k in keys} | opens | {"endless": bool(row["endless"])}
 
 
 def list_sets() -> list[dict]:
