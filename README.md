@@ -145,8 +145,9 @@ Shake the phone to open Expo Go's menu if you need to reload by hand.
 ## Put a private copy online
 
 This is optional, and nothing above needs it.
-It is a second copy of ChessBrain on [Vercel](https://vercel.com), for one person, who signs in with a code or a link sent by email.
-[Supabase](https://supabase.com) sends the email and stores the data.
+It is a second copy of ChessBrain on [Vercel](https://vercel.com), for one person, who signs in with a code sent by email.
+[Supabase](https://supabase.com) stores the data and makes the code, and Resend sends it.
+Nothing needs setting in Supabase's dashboard.
 Your own computer still fetches and analyses the games, and publishes the result.
 
 What is different there:
@@ -157,7 +158,8 @@ What is different there:
 - The coach runs on a model from OpenRouter, which costs money for every message, up to a limit a day. See [engine/README.md](engine/README.md#the-coach-on-openrouter).
 - The first request after a quiet time is slower, because the site has to start and fetch your data.
 
-You need a Supabase project, a Vercel account with its command line tool signed in, and an OpenRouter key.
+You need a Supabase project, a Vercel account with its command line tool signed in, an OpenRouter key and a free [Resend](https://resend.com) account.
+Make the Resend account with the address you will sign in with: without a domain of your own, it only sends to that one.
 Use a Supabase project that holds nothing else.
 
 1. Put the settings in `.env` at the top of the repository, which is not committed:
@@ -168,7 +170,8 @@ Use a Supabase project that holds nothing else.
    SUPABASE_DB_HOST=<the host of the transaction pooler, from the project's Connect button>
    SUPABASE_DB_PASSWORD=<the database password>
    OPENROUTER_API_KEY=<your key>
-   ALLOWED_EMAIL=<the one address that may sign in>
+   RESEND_API_KEY=<a key that may only send>
+   ALLOWED_EMAIL=<the one address that may sign in, the same as your Resend account's>
    CHESS_COACH_VERCEL_SCOPE=<your Vercel team>
    CHESS_COACH_VERCEL_REGION=<the Vercel region nearest to the Supabase project, such as syd1>
    ```
@@ -189,13 +192,6 @@ Use a Supabase project that holds nothing else.
    `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
    Without `--production` you get a preview with an address of its own.
    Vercel makes the very first deployment of a new project the live one, so it refuses a preview until there has been one with `--production`.
-
-4. In Supabase, under Authentication, URL Configuration, set the Site URL to the site's address, and add `https://<the site>/api/sign-in/link` to the redirect URLs.
-   Without this the link in the email does not lead back to the site.
-
-Supabase's own mail service sends two emails an hour, only to members of the Supabase project's team, and on the free plan the email holds a link and no code.
-Open that link in the browser that asked for it.
-For a code to type, connect your own mail service under Authentication, Emails, SMTP Settings, and put `{{ .Token }}` in the "Magic link" and "Confirm sign up" templates.
 
 After new games are analysed on your computer, run `publish` again.
 The site notices within a minute, with no new deployment.

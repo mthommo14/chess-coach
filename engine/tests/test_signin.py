@@ -1,6 +1,9 @@
 """Signing in to the hosted copy, and that nothing is answered without it."""
 
+import asyncio
+import json
 import re
+import threading
 import time
 
 import pytest
@@ -14,7 +17,7 @@ WRONG = {"error": {"code": "bad_request", "message": "That code did not work. Ch
 
 
 @pytest.fixture
-def site(shared, built, supabase, monkeypatch):
+def site(shared, built, supabase, resend, monkeypatch):
     """The hosted app with published data, and nobody signed in."""
     from chess_coach import openings, server
 
@@ -26,7 +29,6 @@ def site(shared, built, supabase, monkeypatch):
     for name, value in {
         "CHESS_COACH_HOSTED": "1", "ALLOWED_EMAIL": f" {OWNER.title()} ", "SUPABASE_DB_HOST": "db",
         "SUPABASE_DB_PASSWORD": "test", "CHESS_COACH_PROVIDER": "openrouter", "OPENROUTER_API_KEY": "test",
-        "CHESS_COACH_SITE": "", "VERCEL_PROJECT_PRODUCTION_URL": "chess.example", "VERCEL_URL": "chess-1.example",
     }.items():  # fmt: skip
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", 0.3)
@@ -89,9 +91,9 @@ def test_health_says_little_to_a_stranger(site, supabase):
     }  # fmt: skip
 
 
-def test_a_code_signs_in_and_signing_out_ends_it(site, supabase):
+def test_a_code_signs_in_and_signing_out_ends_it(site, supabase, resend):
     assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
-    assert [m["email"] for m in supabase.sent] == [OWNER]
+    assert len(resend.sent) == 1
     reply = enter(site, OWNER.upper(), f" {CODE} ")
     assert reply.status_code == 200 and reply.json() == {"ok": True} and supabase.ended == 1
     cookie = next(c for c in reply.headers.get_list("set-cookie") if c.startswith(f"{signin.COOKIE}="))
@@ -107,22 +109,7 @@ def test_a_code_signs_in_and_signing_out_ends_it(site, supabase):
     assert site.get("/api/games", headers={"cookie": f"{signin.COOKIE}={token}"}).status_code == 401  # nor a kept copy
 
 
-def test_the_link_in_the_email_works_in_the_same_browser(site, supabase):
-    site.post("/api/sign-in/code", json={"email": OWNER})
-    assert supabase.sent[0]["back_to"] == f"{SITE}/api/sign-in/link" and supabase.sent[0]["code_challenge"]
-    kept = dict(site.cookies)
-    site.cookies.clear()
-    assert site.get("/api/sign-in/link?code=from-the-link").headers["location"] == "/?sign_in=browser"
-    site.cookies.update(kept)
-    assert site.get("/api/sign-in/link?code=wrong").headers["location"] == "/?sign_in=link"
-    assert site.get("/api/sign-in/link").headers["location"] == "/?sign_in=link"
-    assert site.get("/api/games").status_code == 401
-    reply = site.get("/api/sign-in/link?code=from-the-link")
-    assert (reply.status_code, reply.headers["location"]) == (303, "/")
-    assert site.get("/api/games").status_code == 200
-
-
-def test_another_address_gets_the_same_reply_and_no_email(site, supabase):
+def test_another_address_gets_the_same_reply_and_no_email(site, supabase, resend):
     replies, took = [], []
     for email in (OWNER, "someone@example.com"):
         started = time.monotonic()
@@ -131,13 +118,92 @@ def test_another_address_gets_the_same_reply_and_no_email(site, supabase):
         site.cookies.clear()
     assert replies[0].json() == replies[1].json() and replies[0].status_code == replies[1].status_code
     assert sorted(replies[0].headers) == sorted(replies[1].headers) and abs(took[0] - took[1]) < 0.15
-    assert len(supabase.sent) == 1
+    assert len(supabase.made) == len(resend.sent) == 1
     assert enter(site, "someone@example.com").json() == enter(site, OWNER, "000000").json() == WRONG
 
 
-def test_a_failed_email_is_not_shown(site, supabase):
+FAILED = {
+    "error": {
+        "code": "unavailable",
+        "message": "The email with the code could not be sent. Try again in a few minutes.",
+    }
+}
+
+
+def test_the_email_holds_the_code_and_no_link(site, supabase, resend):
+    site.post("/api/sign-in/code", json={"email": OWNER})
+    assert supabase.made == [{"type": "magiclink", "email": OWNER}]
+    (email,) = resend.sent
+    assert (email["from"], email["to"]) == ("ChessBrain <onboarding@resend.dev>", [OWNER])
+    assert email["subject"] == f"{CODE} is your ChessBrain code"
+    for part in (email["text"], email["html"]):
+        assert CODE in part and "one hour" in part and "If you did not ask for this, ignore it." in part
+        assert not re.search(r"http|www|href|<img|link", part)
+
+
+@pytest.mark.parametrize("answers", [[403], [500, 500], [None, None]])
+def test_an_email_that_could_not_be_sent_is_told_to_everyone_alike(site, resend, answers, caplog):
+    resend.answers = answers
+    owner = site.post("/api/sign-in/code", json={"email": OWNER})
+    stranger = site.post("/api/sign-in/code", json={"email": "someone@example.com"})
+    assert owner.status_code == stranger.status_code == 503 and owner.json() == stranger.json() == FAILED
+    assert "did not take" in caplog.text or "could not be reached" in caplog.text
+    assert CODE not in caplog.text and "re_test" not in caplog.text and OWNER not in caplog.text
+    assert site.post("/api/sign-in/code", json={"email": OWNER}).status_code == 200  # there is no gap after a failure
+    assert len(resend.sent) == 1
+
+
+def test_a_failure_is_forgotten_after_an_hour(site, resend):
+    resend.answers = [403]
+    site.post("/api/sign-in/code", json={"email": OWNER})
+    _age_tries(3700)
+    assert site.post("/api/sign-in/code", json={"email": "someone@example.com"}).status_code == 200
+
+
+def test_trying_again_after_no_answer_cannot_send_it_twice(site, resend):
+    resend.answers = [None]
+    assert site.post("/api/sign-in/code", json={"email": OWNER}).status_code == 200
+    assert len(resend.sent) == 1 and len(resend.keys) == 2 and len(set(resend.keys)) == 1
+
+
+def test_asking_again_within_a_minute_leaves_the_code_that_is_on_its_way(site, supabase, resend):
+    for _ in range(2):
+        assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
+    assert len(supabase.made) == len(resend.sent) == 1
+    _age_tries(61)
+    site.post("/api/sign-in/code", json={"email": OWNER})
+    assert len(resend.sent) == 2
+    enter(site)  # which uses the code up, so there is nothing to wait for
+    site.post("/api/sign-in/code", json={"email": OWNER}, headers={"x-real-ip": "203.0.113.8"})
+    assert len(resend.sent) == 3
+
+
+def test_a_slow_email_does_not_hold_up_the_reply(site, resend, monkeypatch):
+    """Seen from below the test client, which waits for the work after a reply."""
+    replied = threading.Event()
+    real = signin._email_a_code
+    monkeypatch.setattr(signin, "_email_a_code", lambda: replied.wait(10) and real())
+
+    async def receive():
+        return {"type": "http.request", "body": json.dumps({"email": OWNER}).encode()}
+
+    async def send(message):
+        assert resend.sent == [] and message.get("status", 200) == 200
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            replied.set()
+
+    scope = {
+        "type": "http", "method": "POST", "path": "/api/sign-in/code", "raw_path": b"", "query_string": b"",
+        "headers": [(b"host", b"chess.example"), (b"content-type", b"application/json")], "scheme": "https",
+        "http_version": "1.1", "client": ("203.0.113.9", 1), "root_path": "",
+    }  # fmt: skip
+    asyncio.run(site.app(scope, receive, send))
+    assert replied.is_set() and len(resend.sent) == 1
+
+
+def test_when_supabase_is_away_no_code_is_made(site, supabase):
     supabase.away = True
-    assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
+    assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == FAILED
     assert enter(site).json() == WRONG
 
 
@@ -163,7 +229,7 @@ def _age_tries(seconds: int) -> None:
         con.execute("UPDATE sign_in_tries SET at = at - ?", (seconds,))
 
 
-def test_a_day_of_guessing_reaches_supabase_twenty_times_and_the_link_still_works(site, supabase, monkeypatch):
+def test_a_day_of_guessing_reaches_supabase_twenty_times(site, supabase, monkeypatch):
     monkeypatch.setattr(signin, "WRONG_REPLY_SECONDS", 0)
     site.post("/api/sign-in/code", json={"email": OWNER})
     for hour in range(4):
@@ -175,29 +241,17 @@ def test_a_day_of_guessing_reaches_supabase_twenty_times_and_the_link_still_work
         _age_tries(3700)
     assert supabase.checked == 20
     assert enter(site).json() == WRONG  # the right code, but the guesses are used up
-    assert site.get("/api/sign-in/link?code=from-the-link").headers["location"] == "/"
-    assert site.get("/api/games").status_code == 200
+    _age_tries(86400)
+    assert enter(site).status_code == 200
 
 
-def test_the_owner_gets_ten_emails_a_day_at_most(site, supabase):
+def test_the_owner_gets_ten_emails_a_day_at_most(site, resend, monkeypatch):
+    monkeypatch.setattr(signin, "EMAIL_GAP_SECONDS", 0)
     for hour in range(4):
         for n in range(5):
             site.post("/api/sign-in/code", json={"email": OWNER}, headers={"x-real-ip": f"203.0.{hour}.{n}"})
-        assert len(supabase.sent) == min(5 * (hour + 1), 10)
+        assert len(resend.sent) == min(5 * (hour + 1), 10)
         _age_tries(3700)
-
-
-@pytest.mark.parametrize(
-    "host", ["evil.example", "chess.example.evil.example", "chess.example:444", "chess.example@evil.example"]
-)
-def test_the_link_never_leads_to_an_address_that_is_not_ours(site, supabase, host):
-    site.post("/api/sign-in/code", json={"email": OWNER}, headers={"host": host, "x-forwarded-host": host})
-    assert supabase.sent[0]["back_to"] == f"{SITE}/api/sign-in/link"
-
-
-def test_the_link_leads_back_to_the_deployment_that_was_asked(site, supabase):
-    site.post("/api/sign-in/code", json={"email": OWNER}, headers={"host": "chess-1.example"})
-    assert supabase.sent[0]["back_to"] == "https://chess-1.example/api/sign-in/link"
 
 
 def test_guesses_from_many_networks_are_limited_without_saying_so(site, monkeypatch):
@@ -212,7 +266,6 @@ def test_a_proof_for_someone_else_does_not_sign_in(site, supabase):
     site.post("/api/sign-in/code", json={"email": OWNER})
     supabase.user = "someone@example.com"
     assert enter(site).json() == WRONG
-    assert site.get("/api/sign-in/link?code=from-the-link").headers["location"] == "/?sign_in=link"
     assert site.get("/api/games").status_code == 401
 
 
@@ -240,6 +293,11 @@ def test_without_a_setting_it_does_not_start(shared, data_dir, monkeypatch):
     monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
     monkeypatch.delenv("ALLOWED_EMAIL", raising=False)
     with pytest.raises(RuntimeError, match="ALLOWED_EMAIL"):
+        api.create_app()
+    for name in signin.NEEDED:
+        monkeypatch.setenv(name, "test")
+    monkeypatch.setenv("CHESS_COACH_STATE", "sqlite")
+    with pytest.raises(RuntimeError, match="CHESS_COACH_STATE=postgres"):
         api.create_app()
 
 

@@ -92,7 +92,7 @@ fi
 
 if [ "$send" = yes ]; then
   echo "Sending the settings for $target."
-  for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY ALLOWED_EMAIL \
+  for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL \
     CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME; do
     value="$(setting "$name")"
     [ "$name" != CHESS_COACH_USERNAME ] || value="${value:-$(player username)}"

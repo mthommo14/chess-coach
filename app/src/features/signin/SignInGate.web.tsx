@@ -10,7 +10,7 @@ import { cssVariables } from '@/features/desktop/palette';
 import { useScheme } from '@/features/desktop/scheme';
 import { Blank, Btn, Notice } from '@/features/desktop/ui';
 
-import { cleanCode, linkProblem, withoutLinkProblem } from './signInText';
+import { AGAIN_SECONDS, cleanCode, sendAgainText } from './signInText';
 
 /** Shows the app to a browser that may use it. On the player's own computer that is every browser. */
 export function SignInGate({ children }: { readonly children: ReactNode }) {
@@ -77,13 +77,34 @@ function Page({ children }: { readonly children: ReactNode }) {
 }
 
 /** Two short steps: where to send the email, then the code that is in it. */
+/** Seconds left of the wait before another email, by the clock, because a phone stops the page while its mail is open. */
+function useCountdown(): readonly [number, () => void] {
+  const [until, setUntil] = useState(0);
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!until) return;
+    const timer = setInterval(() => {
+      const now = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setLeft(now);
+      if (now === 0) clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [until]);
+  const start = useCallback(() => {
+    setUntil(Date.now() + AGAIN_SECONDS * 1000);
+    setLeft(AGAIN_SECONDS);
+  }, []);
+  return [left, start];
+}
+
 function SignIn() {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(() => linkProblem(window.location.search));
+  const [problem, setProblem] = useState<string | null>(null);
   const [again, setAgain] = useState(false);
+  const [wait, startWait] = useCountdown();
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     field.current?.focus();
@@ -103,7 +124,7 @@ function SignIn() {
       setBusy(false);
     }
   };
-  const sendCode = () => api.askForCode(email.trim());
+  const sendCode = () => api.askForCode(email.trim()).then(startWait);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -111,7 +132,7 @@ function SignIn() {
       void ask(sendCode, () => setStep('code'));
     } else {
       // A fresh page: nothing that failed while signed out is kept.
-      void ask(() => api.signIn(email.trim(), cleanCode(code)), () => window.location.replace(withoutLinkProblem(window.location)));
+      void ask(() => api.signIn(email.trim(), cleanCode(code)), () => window.location.reload());
     }
   };
   const back = () => {
@@ -125,18 +146,18 @@ function SignIn() {
     <form className="sign-in-card" onSubmit={submit}>
       <Lockup />
       <div>
-        <h1>{step === 'email' ? 'Sign in' : 'Check your email'}</h1>
+        <h1>{step === 'email' ? 'Sign in' : 'Enter the code from the email'}</h1>
         <p>
           {step === 'email' ? (
-            'You will get an email to sign in with.'
+            'You will get an email with a code to sign in with.'
           ) : (
             <>
-              If <strong>{email.trim()}</strong> can sign in here, an email is on its way. Enter the code from it, or open its link in this browser.
+              If <strong>{email.trim()}</strong> can sign in here, an email is on its way. It can take a minute, so look in spam too.
             </>
           )}
         </p>
       </div>
-      {problem ? <Notice tone="error">{problem}</Notice> : again ? <Notice>Sent again. Only the newest email works.</Notice> : null}
+      {problem ? <Notice tone="error">{problem}</Notice> : again ? <Notice>Asked for another. It can take a minute, and only the newest code works.</Notice> : null}
       {step === 'email' ? (
         <div>
           <label className="field-label" htmlFor="sign-in-email">Email</label>
@@ -164,12 +185,12 @@ function SignIn() {
         </div>
       )}
       <Btn type="submit" look="primary" busy={busy}>
-        {step === 'email' ? 'Email me' : 'Sign in'}
+        {step === 'email' ? 'Email me the code' : 'Sign in'}
       </Btn>
       {step === 'code' ? (
         <div className="between">
           <Btn icon="arrow-left" onClick={back}>Other address</Btn>
-          <Btn disabled={busy} onClick={() => void ask(sendCode, () => setAgain(true))}>Send again</Btn>
+          <Btn disabled={busy || wait > 0} onClick={() => void ask(sendCode, () => setAgain(true))}>{sendAgainText(wait)}</Btn>
         </div>
       ) : null}
     </form>

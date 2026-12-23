@@ -77,3 +77,17 @@ def supabase(monkeypatch):
     published.forget()
     yield fake
     published.forget()
+
+
+@pytest.fixture
+def resend(monkeypatch):
+    """A stand-in Resend, which sends no email."""
+    from chess_coach import mail
+    from tests.resend_fake import Resend
+
+    fake = Resend()
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    real = mail.client.__wrapped__()
+    real._transport = httpx.MockTransport(fake)
+    monkeypatch.setattr(mail, "client", lambda: real)
+    return fake

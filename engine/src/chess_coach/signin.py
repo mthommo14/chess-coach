@@ -1,60 +1,57 @@
 """Who may use the hosted copy: one person, who proves they can read the mail of one address.
 
-- Supabase sends the email and checks the code. Its answer is used once, here on the server: the browser gets a
+- Supabase makes the code and checks it, and `mail.py` sends it. The answer is used once, here: the browser gets a
   session of our own, a random token in a cookie that scripts cannot read, and never sees a key or a Supabase token.
 - The one address is ALLOWED_EMAIL. Any other address gets the same reply after the same time, and no email.
-- Supabase's standard email holds a link and no code, so the link works too: it comes back to `/api/sign-in/link`,
-  tied by a second short-lived cookie to the browser that asked for it (the PKCE flow).
 - `Gate` stands before the whole app and refuses everything under `/api` that is not named in `OPEN`, so a route
   added later is closed without anyone remembering to close it.
 """
 
 import asyncio
-import base64
 import contextlib
 import hashlib
 import hmac
 import ipaddress
 import logging
 import os
+import re
 import secrets
 import time
-from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from chess_coach import published, state, supabase
+from chess_coach import mail, published, state, supabase
 
 log = logging.getLogger("chess_coach.signin")
 
 COOKIE = "__Host-chessbrain"  # the prefix makes browsers insist on Secure, Path=/ and this exact host
-LINK_COOKIE = "__Host-chessbrain-link"
 DAYS = 30
-LINK_PATH = "/api/sign-in/link"
-LINK_SECONDS = 3600  # as long as Supabase's email is good for
 OPEN = {
     ("GET", "/api/health"),
     ("POST", "/api/sign-in/code"),
     ("POST", "/api/sign-in"),
-    ("GET", LINK_PATH),
 }
-NEEDED = ("ALLOWED_EMAIL", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD")
+NEEDED = (
+    "ALLOWED_EMAIL", "RESEND_API_KEY",
+    "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD",
+)  # fmt: skip
 
 # How many, in how many seconds: for one network address, which is told, and for the allowed address, which is not.
 # At most 20 guesses a day reach Supabase, 7,300 a year. If a code were waiting at every one of them, the chance that a
 # stranger guesses one in a year is 1 in 137 with codes of 6 digits, and 1 in 13,700 with 8. One network can use at
-# most half of a day's guesses and emails. A link is not guessed: it needs a secret from the browser that asked for it.
-# So it has a limit of its own, and still signs the owner in when a stranger has used up the guesses.
+# most half of a day's guesses and emails. The price: strangers on two networks who know the address can use up a day,
+# and the owner can then not sign in anew until it is over. A browser that is signed in stays so for its 30 days.
 HOUR, DAY = 3600, 86400
-LIMITS = {"code": ((3, 900), (5, DAY)), "check": ((5, 900), (10, DAY)), "link": ((20, 900),)}
+LIMITS = {"code": ((3, 900), (5, DAY)), "check": ((5, 900), (10, DAY))}
 OWNER_LIMITS = {"code": ((5, HOUR), (10, DAY)), "check": ((10, HOUR), (20, DAY))}
-CODE_REPLY_SECONDS = 2.0  # every request for a code is answered after exactly this long
+CODE_REPLY_SECONDS = 3.0  # every request for a code is answered after exactly this long
 WRONG_REPLY_SECONDS = 1.5
+EMAIL_GAP_SECONDS = 60  # a new code ends the one before it, so none is made while an email may still be on its way
 
 
 def check_settings() -> None:
@@ -62,23 +59,8 @@ def check_settings() -> None:
     missing = [k for k in NEEDED if not os.environ.get(k, "").strip()]
     if missing:
         raise RuntimeError(f"The hosted copy needs {', '.join(missing)}.")
-    if not _addresses():
-        raise RuntimeError("The hosted copy needs CHESS_COACH_SITE, its own host name, where Vercel does not give it.")
     if os.environ.get("CHESS_COACH_STATE") != "postgres":
         raise RuntimeError("The hosted copy needs CHESS_COACH_STATE=postgres: its disk is wiped and never shared.")
-
-
-def _addresses() -> list[str]:
-    """This site's own host names. Vercel names them: the live one, the branch's and this deployment's."""
-    names = os.environ.get("CHESS_COACH_SITE", "").split(",")
-    names += [os.environ.get(f"VERCEL_{k}", "") for k in ("PROJECT_PRODUCTION_URL", "BRANCH_URL", "URL")]
-    return [n.strip().lower() for n in names if n.strip()]
-
-
-def _link_target(request: Request) -> str:
-    """Where the link in the email leads. The Host header only chooses among our own names, and is never copied."""
-    ours, asked = _addresses(), request.headers.get("host", "").lower()
-    return f"https://{asked if asked in ours else ours[0]}{LINK_PATH}"
 
 
 def _allowed() -> str:
@@ -147,23 +129,47 @@ def _end_session(token: str) -> None:
         con.execute("DELETE FROM sign_ins WHERE token_hash = ?", (_hash(token),))
 
 
-def _set_cookie(reply, name: str, value: str, seconds: int, same_site: str) -> None:
-    reply.set_cookie(name, value, max_age=seconds, path="/", secure=True, httponly=True, samesite=same_site)
-
-
 # ---------- Supabase Auth ----------
 
 
-def _send(email: str, challenge: str, back_to: str) -> None:
+def _note(what: str) -> None:
+    with state.connect() as con:
+        con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, 'owner', ?)", (what, time.time()))
+
+
+def _last_email() -> tuple[str, float]:
+    """What became of the last code (`sent`, `failed` to be sent, or `used`), and how many seconds ago."""
+    with state.connect() as con:
+        sql = "SELECT what, at FROM sign_in_tries WHERE what IN ('sent', 'failed', 'used') ORDER BY at DESC LIMIT 1"
+        found = con.execute(sql).fetchone()
+    return (found[0], time.time() - found[1]) if found else ("sent", float("inf"))
+
+
+def _email_a_code() -> None:
+    what, ago = _last_email()
+    if what == "sent" and ago < EMAIL_GAP_SECONDS:
+        return
     if _over("code", "owner", OWNER_LIMITS["code"]):
         log.warning("no sign-in email sent: too many were asked for")
         return
-    reply = supabase.client().post(
-        "/auth/v1/otp", params={"redirect_to": back_to},
-        json={"email": email, "create_user": True, "code_challenge": challenge, "code_challenge_method": "s256"},
-    )  # fmt: skip
-    if not reply.is_success:
-        log.warning("Supabase did not send the sign-in email: %s %s", reply.status_code, _reason(reply))
+    what = "failed"
+    try:
+        # The admin call returns the code and sends nothing.
+        body = {"type": "magiclink", "email": _allowed()}
+        made = supabase.client().post("/auth/v1/admin/generate_link", json=body, timeout=5)
+        code = str(made.json().get("email_otp")) if made.is_success else ""
+        if not re.fullmatch("[0-9]{6,10}", code):
+            log.warning("Supabase made no sign-in code: %s %s", made.status_code, _reason(made))
+        elif mail.send_code(_allowed(), code):
+            what = "sent"
+    except (httpx.HTTPError, ValueError) as err:
+        log.warning("Supabase made no sign-in code: %s", type(err).__name__)
+    _note(what)
+
+
+def _email_is_down() -> bool:
+    what, ago = _last_email()
+    return what == "failed" and ago < HOUR
 
 
 def _reason(reply: httpx.Response) -> str:
@@ -190,11 +196,6 @@ def _check_code(email: str, code: str) -> bool:
     return _proven(supabase.client().post("/auth/v1/verify", json=body))
 
 
-def _check_link(auth_code: str, verifier: str) -> bool:
-    body = {"auth_code": auth_code, "code_verifier": verifier}
-    return _proven(supabase.client().post("/auth/v1/token", params={"grant_type": "pkce"}, json=body))
-
-
 # ---------- the routes ----------
 
 
@@ -208,37 +209,32 @@ class SignInIn(BaseModel):
 
 
 def router() -> APIRouter:
-    from chess_coach.api import ApiError
+    from chess_coach.api import ApiError, error_body
 
     r = APIRouter()
 
     async def allow(what: str, request: Request) -> None:
         if seconds := await run_in_threadpool(_over, what, _who(request), LIMITS[what]):
             wait = "Wait 15 minutes, then try again" if seconds < DAY else "Try again tomorrow"
-            link = "" if what == "link" else " The link in an email you already have still works."
-            raise ApiError(429, "too_many", f"Too many tries. {wait}.{link}")
+            raise ApiError(429, "too_many", f"Too many tries. {wait}.")
 
     @r.post("/sign-in/code")
     async def ask_for_code(body: CodeIn, request: Request) -> JSONResponse:
         started = time.monotonic()
         await allow("code", request)
-        verifier = secrets.token_urlsafe(48)
-        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         sending = None
         if _is_allowed(body.email):
-            sending = asyncio.create_task(_try_to_send(challenge, _link_target(request)))
+            sending = asyncio.create_task(run_in_threadpool(_email_a_code))
         await asyncio.sleep(max(0.0, started + CODE_REPLY_SECONDS - time.monotonic()))
-        reply = JSONResponse({"ok": True})
-        if sending:  # the reply does not wait for a slow email, but Vercel may stop this server when the request ends
+        # A failure is told to everyone who asks after it, so that it does not point at the one address.
+        if await run_in_threadpool(_email_is_down):
+            text = "The email with the code could not be sent. Try again in a few minutes."
+            reply = JSONResponse(error_body("unavailable", text), 503)
+        else:
+            reply = JSONResponse({"ok": True})
+        if sending:  # the reply does not wait for a slow email, and Vercel keeps this server running until it is done
             reply.background = BackgroundTask(asyncio.wait, [sending])
-        _set_cookie(reply, LINK_COOKIE, verifier, LINK_SECONDS, "lax")  # lax: the link arrives from another site
         return reply
-
-    async def _try_to_send(challenge: str, back_to: str) -> None:
-        try:
-            await run_in_threadpool(_send, _allowed(), challenge, back_to)
-        except Exception as err:
-            log.warning("the sign-in email could not be asked for: %s", type(err).__name__)
 
     @r.post("/sign-in")
     async def sign_in(body: SignInIn, request: Request) -> JSONResponse:
@@ -252,27 +248,10 @@ def router() -> APIRouter:
         if not right:
             await asyncio.sleep(max(0.0, started + WRONG_REPLY_SECONDS - time.monotonic()))
             raise ApiError(400, "bad_request", "That code did not work. Check it, or ask for a new one.")
+        await run_in_threadpool(_note, "used")
         reply = JSONResponse({"ok": True})
-        _set_cookie(reply, COOKIE, await run_in_threadpool(_start_session), DAYS * 86400, "strict")
-        reply.delete_cookie(LINK_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
-        return reply
-
-    @r.get("/sign-in/link")
-    async def follow_link(request: Request, code: str = "") -> RedirectResponse:
-        """Where the link in the email ends. It answers with a page, because a person is looking at it."""
-        await allow("link", request)
-        verifier = request.cookies.get(LINK_COOKIE)
-        problem = "link"
-        if not verifier:
-            problem = "browser"
-        elif 0 < len(code) <= 200:
-            with contextlib.suppress(httpx.HTTPError):
-                if await run_in_threadpool(_check_link, code, verifier):
-                    problem = ""
-        reply = RedirectResponse(f"/?{urlencode({'sign_in': problem})}" if problem else "/", status_code=303)
-        if not problem:
-            _set_cookie(reply, COOKIE, await run_in_threadpool(_start_session), DAYS * 86400, "strict")
-            reply.delete_cookie(LINK_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+        token = await run_in_threadpool(_start_session)
+        reply.set_cookie(COOKIE, token, max_age=DAYS * DAY, path="/", secure=True, httponly=True, samesite="strict")
         return reply
 
     @r.post("/sign-out")

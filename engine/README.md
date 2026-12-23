@@ -398,7 +398,7 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and refuses background jobs. The server does not start when a setting it needs is missing. |
 | `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
 | `ALLOWED_EMAIL` | The one address that may sign in. |
-| `CHESS_COACH_SITE` | The site's own host names, with commas between them. Not needed on Vercel, which gives them. The link in the email only ever leads to one of these. |
+| `RESEND_API_KEY` | Sends the email with the code. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its sign-in and its file storage. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
@@ -409,7 +409,7 @@ It is the same API with these switched on, and the local copy uses none of it.
   The server fetches them at the first signed-in request, and looks for a newer manifest once a minute.
 - **The part of the library**: ratings 700 to 2000 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
   `publish` prints what it kept and what it left out.
-- **Sign-in** (`signin.py`): Supabase sends the email and checks the code or the link, and the server then sets a session cookie of its own.
+- **Sign-in** (`signin.py`): Supabase makes the code and checks it, `mail.py` sends it, and the server then sets a session cookie of its own.
   The limits on guesses and emails, and the chance they leave a stranger, are beside `LIMITS`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
