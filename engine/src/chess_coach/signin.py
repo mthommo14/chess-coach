@@ -25,6 +25,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from chess_coach import published, state, supabase
@@ -206,9 +207,6 @@ class SignInIn(BaseModel):
     code: str = Field(pattern=r"^\s*[0-9]{6,10}\s*$")
 
 
-_sending: set[asyncio.Task] = set()
-
-
 def router() -> APIRouter:
     from chess_coach.api import ApiError
 
@@ -226,19 +224,21 @@ def router() -> APIRouter:
         await allow("code", request)
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        sending = None
         if _is_allowed(body.email):
-            task = asyncio.create_task(run_in_threadpool(_send, _allowed(), challenge, _link_target(request)))
-            _sending.add(task)
-            task.add_done_callback(_sent)
+            sending = asyncio.create_task(_try_to_send(challenge, _link_target(request)))
         await asyncio.sleep(max(0.0, started + CODE_REPLY_SECONDS - time.monotonic()))
         reply = JSONResponse({"ok": True})
+        if sending:  # the reply does not wait for a slow email, but Vercel may stop this server when the request ends
+            reply.background = BackgroundTask(asyncio.wait, [sending])
         _set_cookie(reply, LINK_COOKIE, verifier, LINK_SECONDS, "lax")  # lax: the link arrives from another site
         return reply
 
-    def _sent(task: asyncio.Task) -> None:
-        _sending.discard(task)
-        if not task.cancelled() and task.exception() is not None:
-            log.warning("the sign-in email could not be asked for: %s", type(task.exception()).__name__)
+    async def _try_to_send(challenge: str, back_to: str) -> None:
+        try:
+            await run_in_threadpool(_send, _allowed(), challenge, back_to)
+        except Exception as err:
+            log.warning("the sign-in email could not be asked for: %s", type(err).__name__)
 
     @r.post("/sign-in")
     async def sign_in(body: SignInIn, request: Request) -> JSONResponse:
