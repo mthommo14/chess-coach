@@ -92,6 +92,13 @@ test('a remark nobody asked for stays with its puzzle when more of them are over
   expect(entriesOf([remark], [at(0), at(1), at(2)]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'p1', 'remark', 'p2']);
 });
 
+test('news that is about no board stands at the end, and not beside the last remark about a puzzle', () => {
+  const at = (ply: number): Told => ({ id: `p${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] });
+  const remark = { ...item([text('So.')]), id: 'remark', board: { fen: 'x', puzzle: { puzzle_id: 'p', index: 0, status: 'solved', wrong_moves: [] } } } as unknown as AssistantItem;
+  const news = { ...item([text('I have looked at your last game.')]), id: 'news' };
+  expect(entriesOf([remark, news], [at(0), at(1)]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'remark', 'p1', 'news']);
+});
+
 test('the tools that are left out are tools of the server', () => {
   const server = readFileSync(join(__dirname, '../../../../../engine/src/chess_coach/coach/tools.py'), 'utf8');
   const labels = server.slice(server.indexOf('LABELS = {'), server.indexOf('SEARCH_SECONDS'));

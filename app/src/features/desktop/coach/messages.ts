@@ -128,9 +128,12 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
   const rest: Entry[] = [];
   let place = told.length - 1;
   let fen: string | null = null;
+  let asked = false;
   for (const item of items) {
-    if (item.kind !== 'notice') place = placeOf(item, told) ?? place;
+    // What nobody asked for and is about no board, such as news of the player's games, stands where the talk has got to.
+    if (item.kind !== 'notice') place = placeOf(item, told) ?? (item.kind === 'user' || asked ? place : told.length - 1);
     if (item.kind === 'user') fen = item.board?.fen ?? null;
+    if (item.kind !== 'notice') asked = item.kind === 'user';
     (after[place] ?? rest).push({ kind: 'item', item, fen });
   }
   const said = [...told.flatMap((row, index): Entry[] => [{ kind: 'told', row }, ...after[index]!]), ...rest];
