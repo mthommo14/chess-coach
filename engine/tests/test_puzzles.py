@@ -406,6 +406,30 @@ def test_library_explanation_names_what_is_won():
     assert catalog.library_explanation(fen, "g8g7", after, ["d1d8"], []) == "After 1...Kg7, 2.Rxd8 wins a rook."
 
 
+def test_library_explanation_counts_only_what_happens_in_the_puzzle():
+    # The bishop took a pawn before the puzzle began, and the player never saw it there.
+    before = "r5k1/5ppp/3b4/4P3/8/7P/5PP1/4R1K1 b - - 0 1"
+    fen = "r5k1/5ppp/8/4b3/8/7P/5PP1/4R1K1 w - - 0 2"
+    text = catalog.library_explanation(before, "d6e5", fen, ["e1e5"], [])
+    assert text == "After 1...Bxe5, 2.Rxe5 wins a bishop."
+    # A bishop that took a bishop is only taken back, whatever the count says from there.
+    text = catalog.library_explanation(before.replace("P3/8/7P", "B3/8/7P"), "d6e5", fen, ["e1e5"], [])
+    assert text == "After 1...Bxe5, 2.Rxe5 wins."
+
+
+def test_a_strong_player_is_told_which_moves_are_the_only_ones():
+    """Everybody takes the queen. What makes it hard are the two quiet moves after it."""
+    fen, line = "8/6pk/7p/p2q4/8/1Q4P1/P5PK/8 b - - 1 38", ["d5b3", "a2b3", "h7g6", "g3g4", "g6f6"]
+    assert catalog.only_moves(fen, line, ["crushing"]) == "39...Kg6 and 40...Kf6 are the only moves that win."
+    assert catalog.only_moves(fen, line[:3], ["equality"]) == "39...Kg6 is the only move that holds."
+    assert catalog.only_moves(fen, line, ["mateIn3"]) == "" == catalog.only_moves(fen, line[:1], [])
+    before = "8/6pk/7p/p2q4/8/8/P2Q2PP/6K1 w - - 0 1"
+    assert catalog.only_moves(before, ["g1h1"], []) == ""  # said already: "1.Kh1 wins"
+    row = LIB_ROW | {"themes": ["crushing"]}
+    plain, strong = (catalog.library_to_api(row, strong=s)["explanation"] for s in (False, True))
+    assert strong.startswith(plain)
+
+
 def test_a_safe_move_explanation_says_what_the_move_is_for_and_what_the_other_one_cost():
     # Black has just taken a knight on c3. Taking back is right, and moving the b-pawn lets the piece go.
     before = "rnbqk1nr/1p3ppp/p3p3/b1ppP3/3P4/P1N2N2/1PPB1PPP/R2QKB1R b KQkq - 0 7"

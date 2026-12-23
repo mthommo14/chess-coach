@@ -248,6 +248,7 @@ Field rules:
 - `brilliant` is a `Brilliant` when the answer is a brilliant move, and `null` otherwise.
   It gives the answer away, so the app shows it only after the puzzle is finished.
 - `explanation` is two to four short sentences built from engine output, never written by a language model at request time.
+  For a player of the level `strong` or `master` that of a library puzzle also names the quiet moves that are the only ones to win: "39...Kg6 and 40...Kf6 are the only moves that win."
   For a tactic it says what the first move achieves, the idea when the themes name one, the engine's line after the solution, and for his own games what he played and how the game stood after it.
   For a `safe_move` puzzle it names the best move and how many moves count, the engine's line after the best move, and what his move did.
   It does not repeat the solution, the accepted moves or the rating, which the app shows next to it.

@@ -323,10 +323,16 @@ def get_puzzles(ids: list[str]) -> dict[str, dict]:
     if lich:
         with library() as lib:
             if lib is not None:
-                for row in fetch_dicts(lib.execute("SELECT * FROM puzzles WHERE list_contains(?, puzzle_id)", [lich])):
-                    p = catalog.library_to_api(row)
-                    out[p["id"]] = p
+                rows = fetch_dicts(lib.execute("SELECT * FROM puzzles WHERE list_contains(?, puzzle_id)", [lich]))
+                out |= {p["id"]: p for p in _from_library(rows)}
     return out
+
+
+def _from_library(rows: list[dict]) -> list[dict]:
+    from chess_coach import level  # only now: it reads the rating from here
+
+    strong = bool(rows) and level.reads_scores()
+    return [catalog.library_to_api(row, strong=strong) for row in rows]
 
 
 ORDERS = {
@@ -442,7 +448,7 @@ def search_library(
         marks = ", ".join("?" * len(ids or []))
         rows = fetch_dicts(lib.execute(f"SELECT * FROM puzzles WHERE puzzle_id IN ({marks})", ids)) if ids else []
     rows.sort(key=lambda r: ids.index(r["puzzle_id"]))
-    return [catalog.library_to_api(r) for r in rows], total
+    return _from_library(rows), total
 
 
 def library_by_tags(
@@ -464,7 +470,7 @@ def library_by_tags(
                 [tags, to_move, rating_min, rating_max, min_popularity, tried, salt, max(1, min(limit, 100))],
             )
         )
-    return [catalog.library_to_api(r) for r in rows]
+    return _from_library(rows)
 
 
 def my_puzzles_in_games(game_ids: list[str], limit: int) -> list[dict]:
