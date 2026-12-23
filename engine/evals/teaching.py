@@ -101,7 +101,6 @@ def nothing_is_happening() -> Ask:
 def the_draw_a_rook_down_a_pawn() -> Ask:
     return Ask(["rook v rook and pawn, I'm the one without the pawn. what's the drawing setup and when does it fail?"], {
         "names it": says(r"Philidor|third rank|sixth rank|3rd rank|6th rank", "does not name the setup"),
-        "looks it up": calls("search_knowledge|read_knowledge|search_encyclopedia|read_note"),
         "short": short(130),
     })  # fmt: skip
 

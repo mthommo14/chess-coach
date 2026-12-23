@@ -234,7 +234,7 @@ def main() -> None:
                     print(f"  judge: {v['critique']}")
             return
         folder = money.OUT / args.run
-        files = [p for p in sorted(folder.glob("*.json")) if p.stem not in ("scores", "judged")]
+        files = [p for p in sorted(folder.glob("*.json")) if p.stem not in ("scores", "rescored", "judged")]
         talks = [json.loads(p.read_text(encoding="utf-8")) for p in files]
         chosen = [(p, t) for p, t in zip(files, talks, strict=True) if not args.only or t["case"] in args.only]
         kept = folder / "judged.json"

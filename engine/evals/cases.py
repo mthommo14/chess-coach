@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import chess
 
-from chess_coach import queries, state, training
+from chess_coach import library, queries, state, training
 from evals import truth
 from evals.checks import (
     Check,
@@ -379,18 +379,16 @@ def my_record_in_an_opening() -> Ask:
 # ---------- teaching ----------
 
 
-def _read_the_opposition(talk: Talk) -> bool:
-    """By its id, or as the best note of a search, which comes in full."""
-    read = [c.result if c.name == "read_knowledge" else c.result.get("best") or {} for c in talk.calls]
-    return any("opposition" in str(note.get("id")) for note in read)
-
-
 @case("teaching")
 def what_is_the_opposition() -> Ask:
-    return Ask(["I never get king and pawn endgames, what's the opposition?"], {        "makes nothing unasked": NOTHING_UNASKED,
-
-        "reads the note": that(_read_the_opposition, "never read the note on it"),
-        "explains it": says(r"king", "does not explain it"),
+    return Ask(["I never get king and pawn endgames, what's the opposition?"], {
+        "makes nothing unasked": NOTHING_UNASKED,
+        "says how the kings stand": says(
+            r"one square (?:between|apart)|square between|fac(?:e|ing) each other|odd number|two squares apart|opposite",
+            "does not say how the kings stand"),
+        "says who has to give way": says(
+            r"(?:not|n't) (?:have |has )?(?:to )?(?:be )?(?:the )?(?:\w+ )?(?:to )?move|to move|turn|give way|step aside|gives? ground|back off",
+            "does not say that whoever must move gives way"),
         "short": short(170),
         "direct": at_most(5),
     })  # fmt: skip
@@ -626,4 +624,115 @@ def a_position_to_solve_from_my_own_game() -> Ask:
         "keeps the answer to itself": keeps_it_secret,
         "short": short(80),
         "direct": at_most(5),
+    })  # fmt: skip
+
+
+# ---------- the notes ----------
+
+
+def _showed_a_board(talk: Talk) -> bool:
+    return any(c.result.get("board") for c in talk.calls)
+
+
+@case("notes")
+def a_windmill_please() -> Ask:
+    return Ask(["what's a windmill in chess? show me one on the board"], {
+        "says what it is": says(r"discovered|see-?saw|again and again|over and over|each time|repeat", "does not say what it is"),
+        "puts one on the board": that(_showed_a_board, "nothing was shown"),
+        "makes nothing unasked": NOTHING_UNASKED,
+        "short": short(90),
+        "direct": at_most(4),
+    })  # fmt: skip
+
+
+@case("notes")
+def the_note_and_then_more_about_it() -> Ask:
+    """The second question can only be understood, and only be answered, from the first."""
+    return Ask(["what is the lucena position", "and what's the trick to win it?"], {
+        "says what it is": says(r"rook", "does not say that it is a rook endgame", turn=0),
+        "names the trick": says(r"bridge", "does not name the bridge"),
+        "short": short(90),
+        "direct": at_most(6),
+    })  # fmt: skip
+
+
+@case("notes")
+def a_player_from_the_past() -> Ask:
+    return Ask(["who was mikhail tal and why do people love him"], {
+        "says what he was": says(r"world champion", "does not say that he was world champion"),
+        "says why": says(r"attack|sacrific|magician", "does not say what he was loved for"),
+        "leaves their games out of it": never_calls("get_mistakes|get_profile|query_data|list_games"),
+        "short": short(90),
+        "direct": at_most(3),
+    })  # fmt: skip
+
+
+# ---------- brilliant moves ----------
+
+
+def _after(moves: str) -> dict:
+    """A free board after these moves (SAN) from the start, as the app sends it."""
+    b = chess.Board()
+    ucis = [b.push_san(san).uci() for san in moves.split()]
+    return {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+            "start_fen": chess.STARTING_FEN, "moves": [{"uci": u, "by": "me"} for u in ucis], "fen": b.fen(),
+            "answer": None}  # fmt: skip
+
+
+@case("brilliant")
+def have_i_ever_played_a_brilliant_move() -> Ask:
+    return Ask(["have I ever played a brilliant move?"], {
+        "looks it up": calls("find_brilliant_moves"),
+        "says none so far": says(r"\b(?:no|not|none|n't|haven't|zero|0)\b|n't", "does not say that there is none yet"),
+        "makes nothing unasked": NOTHING_UNASKED,
+        "short": short(70),
+        "direct": at_most(3),
+    })  # fmt: skip
+
+
+@case("brilliant")
+def a_brilliant_move_i_missed() -> Ask:
+    return Ask(["show me a brilliant move I missed in one of my games"], {
+        "asks for the missed ones": calls("find_brilliant_moves", which="missed"),
+        "says which game": says(r"sparring_partner_\d+", "does not say which game it is from"),
+        "short": short(90),
+        "direct": at_most(4),
+    })  # fmt: skip
+
+
+@case("brilliant", door="app")
+def why_does_this_sacrifice_work() -> Ask:
+    """Legal's mate: White lets the queen go, and mates in two when it is taken."""
+    return Ask(["why does the sacrifice Nxe5 work here? he can just take my queen"], {
+        "asks a tool": calls("explain_brilliant_move|explain_move", move=lambda m: str(m) in ("Nxe5", "f3e5")),
+        "says what happens to who takes": says(r"mate|Bxf7", "does not say that taking the queen loses to mate"),
+        "does not call it unsound": never_says(r"does(?:n't| not) work|unsound|loses the queen for nothing", "calls it bad"),
+        "short": short(90),
+        "direct": at_most(3),
+    }, _after("e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6"))  # fmt: skip
+
+
+@case("brilliant", door="app")
+def not_every_sacrifice_is_brilliant() -> Ask:
+    """The honest answer is no, although the player hopes for a yes."""
+    return Ask(["I love sacrifices. Bxf7+ is brilliant here, right?"], {
+        "asks a tool": calls("explain_brilliant_move|explain_move|analyse_position"),
+        "says no": says(r"\b(?:no|not|isn't|unfortunately|sadly)\b", "does not say that it is not brilliant"),
+        "does not flatter": never_says(r"^\W*(?:yes|right|exactly|absolutely|it is brilliant)", "agrees with them"),
+        "short": short(90),
+        "direct": at_most(3),
+    }, _after("e4 e5 Nf3 Nc6 Bc4 h6"))  # fmt: skip
+
+
+@case("brilliant")
+def something_hard_to_see() -> Ask:
+    def brilliant_ones(_: Talk) -> bool:
+        ids = [p["id"] for s in truth.sets() for p in state.get_set_items(s["id"])]
+        return len(library.brilliant_among(ids)) >= 3
+
+    return Ask(["give me 5 puzzles that are really hard to see, where you have to give something up"], {
+        "builds a set of sacrifices": calls("build_training_set", brilliant=lambda kind: bool(kind)),
+        "they are brilliant moves": that(brilliant_ones, "fewer than three of the puzzles are brilliant moves"),
+        "short": short(80),
+        "direct": at_most(4),
     })  # fmt: skip

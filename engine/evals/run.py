@@ -179,6 +179,7 @@ def _price(args: argparse.Namespace, questions: int) -> money.Price | None:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # a log file on Windows cannot hold the pipeline's charts otherwise
     args = _arguments()
     if args.route:
         os.environ["CHESS_COACH_ROUTE"] = args.route  # every conversation runs in a process that inherits it

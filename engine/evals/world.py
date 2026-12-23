@@ -17,7 +17,7 @@ PLAYER = Path(__file__).with_name("player")
 GAMES = PLAYER / "games.json"
 MOVES = PLAYER / "moves.parquet"
 LIBRARY = PLAYER / "library.csv.zst"
-CACHES = ("puzzle_checks.parquet", "puzzle_refine.parquet")
+CACHES = ("puzzle_checks.parquet", "puzzle_refine.parquet", "brilliant_checks.parquet")
 NEWEST_AGO = 3 * 3600
 LIBRARY_SIZE = 6000
 
@@ -104,6 +104,7 @@ def build(folder: Path) -> Path:
     library.csv_path().parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(LIBRARY, library.csv_path())
     library.import_csv()
+    library.index_brilliant(workers=1)
     _pipeline()
     state.init()
     return folder
