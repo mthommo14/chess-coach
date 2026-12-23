@@ -1,6 +1,7 @@
 """The coach on an OpenRouter model, against a stand-in for its server: no test spends money."""
 
 import json
+import re
 
 import httpx
 import pytest
@@ -116,7 +117,10 @@ def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     body = {"session_id": None, "message": "why is 3.Qxe5+ bad?", "board": board}
     events = parse_stream(client.post("/api/chat", json=body).text)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
-    assert said.startswith("3.Qxe5+ lets them win a queen for a pawn: their knight on c6 guarded e5. ")
+    # For a pawn or for a knight as well: that depends on how far Stockfish gets in the time it has.
+    assert re.match(
+        r"3\.Qxe5\+ lets them win a queen for a \w+ with 3\.\.\.Nxe5: their knight on c6 guarded e5\. ", said
+    )
     assert sent == [] and state.spent_today() == 0
 
     follow_up = body | {"session_id": events[0][1]["session_id"], "message": "so whos better?"}

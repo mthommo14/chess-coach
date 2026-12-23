@@ -116,6 +116,11 @@ def _lead(lead: int, voice: Voice) -> str:
     return f"you are {points(lead)} {'ahead' if lead > 0 else 'behind'}"
 
 
+def _counted(lead: int, voice: Voice) -> str:
+    """The same as the end of a sentence."""
+    return _lead(lead, voice) if lead else "the points are level"
+
+
 def count(board: chess.Board, voice: Voice) -> str:
     """What each side has and who has more: nobody who reads it has to count pieces."""
     first = chess.WHITE if voice.player is None else voice.player
@@ -135,13 +140,13 @@ def change(start: chess.Board, end: chess.Board, voice: Voice) -> str:
     if before == after:
         gone = len(start.piece_map()) - len(end.piece_map())
         said = "What comes off is an even trade" if gone else "Nothing is taken"
-        return f"{said}. The count does not change: {_lead(after, voice)}."
+        return f"{said}. The count does not change: {_counted(after, voice)}."
     winner = first if after > before else not first
     won = exchange.haul(start, end, winner)
     won = f"{points(after - before)} of material" if won == "material" else won
     verb = "wins" if voice.player is None else "win"
-    return (f"In all, {voice.who(winner)} {verb} {won}. Before it, {_lead(before, voice)}; "
-            f"at the end, {_lead(after, voice)}.")  # fmt: skip
+    return (f"In all, {voice.who(winner)} {verb} {won}. Before it, {_counted(before, voice)}; "
+            f"at the end, {_counted(after, voice)}.")  # fmt: skip
 
 
 def standing(win: float, voice: Voice, color: chess.Color) -> str:
@@ -230,6 +235,46 @@ def _object(voice: Voice, color: chess.Color) -> str:
     return "you" if color == voice.player else "them"
 
 
+def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
+    """What kind of move a player who is solving should look for, and with `more` which piece it is. Never the move."""
+    after = board.copy(stack=False)
+    after.push(best)
+    if board.is_check():
+        said = "You are in check. Go through every way out of it before you choose."
+    elif after.is_checkmate():
+        said = "There is a mate here. Look at every check you have."
+    elif after.is_check():
+        several = sum(board.gives_check(m) for m in board.legal_moves) > 1
+        said = (
+            "Look at every check you have. One of them works." if several else "You have a check. Look where it leads."
+        )
+    elif board.is_capture(best):
+        several = sum(1 for _ in board.generate_legal_captures()) > 1
+        said = (
+            "Look at everything you can take. One of those captures works." if several
+            else "There is one thing you can take. Look where it leads."
+        )  # fmt: skip
+    else:
+        attacked, saved = exchange.threats(board, best), exchange.saves(board, best)
+        said = "It is not a check or a capture. "
+        if exchange.threatens_mate(board, best):
+            said += "Look for a move that threatens mate."
+        elif len(attacked) > 1:
+            said += "Look for one move that attacks two things."
+        elif saved is not None:
+            guard = "a safe square for it" if saved == best.from_square else "a move that guards it"
+            said += f"One of your pieces is in danger. Find it, then {guard}."
+        elif attacked:
+            said += "Look for a move that attacks something of theirs."
+        else:
+            said += "Ask what they want to play next, and look for a move that is ready for it."
+    return (
+        f"{said} The piece to move is your {chess.piece_name(board.piece_type_at(best.from_square) or 1)}."
+        if more
+        else said
+    )
+
+
 # ---------- the whole answer ----------
 
 _VERB = re.compile(
@@ -241,7 +286,7 @@ _SAYS_NOTHING = re.compile(
     r"There was|Castling was better|Fine, though|(?:You|They|White|Black) keeps? the|Keeps the|Holds on"
     r"|The best there is|Completely winning|The game is already lost"
 )
-_ONLY_GOES = re.compile(r" goes to [a-h][1-8](?: and(?= attacks| threatens))?")
+_ONLY_GOES = re.compile(r" goes to [a-h][1-8](?: and(?= attacks| threatens| protects))?")
 
 
 def sentence(said: str) -> str:
@@ -254,6 +299,15 @@ def says_something(said: str | None) -> str | None:
     return None if said is None or _SAYS_NOTHING.match(said) else said
 
 
+def by_the_count(said: str | None, won: str | None) -> str | None:
+    """`Lets them win a rook and a pawn: ...` with what is won by the end of the line, so that it agrees with the count.
+    The review counts from after the move and to the first quiet point."""
+    if said is None or won is None or won == "material":
+        return said
+    return re.sub(r"(?<=\b[Ll]ets )(them|you|White|Black) win (?:an?|two|three|four) .*?(?=,|:| with a|\.)",
+                  lambda m: f"{m[1]} win {won}", said, count=1)  # fmt: skip
+
+
 def wins_or_loses(said: str | None) -> bool:
     """Whether the review's sentence is about material or mate, so that the end of the line is what matters."""
     return bool(said and _SAYS_HOW.search(said))
@@ -261,6 +315,33 @@ def wins_or_loses(said: str | None) -> bool:
 
 def _stay(stands: str) -> str:
     return stands.replace(" are ", " stay ", 1).replace(" is ", " stays ", 1)
+
+
+def wins_what_was_missed(said: str, why: str | None) -> str:
+    """`Wins a pawn.` for the better move, in the words of the move that missed it: `Wins a bishop for a pawn.`"""
+    missed = re.search(r"\b[Mm]isses a way to win ([^,.]+)", why or "")
+    return f"Wins {missed[1]}." if missed and said.startswith("Wins ") else said
+
+
+def what_it_takes(said: str, board: chess.Board, played: chess.Move, voice: Voice) -> str:
+    """`Wins material.` when too much comes off to list, with the piece it takes instead: `Takes their queen on f7.`"""
+    if said != "Wins material." or not board.is_capture(played) or board.is_en_passant(played):
+        return said
+    return f"Takes {_named(board, played.to_square, voice)} on {chess.square_name(played.to_square)}."
+
+
+def out_of_danger(said: str, board: chess.Board, played: chess.Move, voice: Voice) -> str:
+    """`Moves the knight out of danger.` with what it was in danger from: `Moves your knight away from their queen on
+    f6.`"""
+    if not re.fullmatch(r"Moves the \w+ out of danger\.", said):
+        return said
+    by = min(board.attackers(not board.turn, played.from_square),
+             key=lambda s: board.piece_type_at(s) or chess.KING, default=None)  # fmt: skip
+    if by is None:
+        return said
+    mine, theirs = (_named(board, s, voice) for s in (played.from_square, by))
+    free = "" if board.attackers(board.turn, played.from_square) else ", which could take it for free"
+    return f"Moves {mine} away from {theirs} on {chess.square_name(by)}{free}."
 
 
 def _reason(said: str | None, stands: str) -> str:
@@ -298,15 +379,55 @@ class Told:
     mate: bool = False  # Stockfish sees a mate, and the line is on the way to it
 
 
+_DOES = re.compile(r"\b(?:takes|attacks|threatens) .*?(?=, check|$)")
+_WORTH = ("pawn", "knight", "bishop", "rook", "queen")
+
+
+def _how(t: Told) -> str:
+    """How the reply wins it: `, which attacks your knight on g5`, or the capture it leads to."""
+    if does := _DOES.search(t.follows[1].partition(": ")[2]):
+        return f", which {does[0]}"
+    takes = [
+        (m[0], step.partition(":")[0]) for step in t.follows[3::2] if (m := re.search(r"\btakes .*?(?=,|$)", step))
+    ]
+    if not takes:
+        return ""
+    does, by = max(takes, key=lambda x: _WORTH.index(x[0].split()[2]))
+    return f", and then {by} {does}"
+
+
+def _said_how(out: str, t: Told) -> str:
+    """The sentence, going on to how it is won when it stops at the move that starts it."""
+    if len(t.follows) < 2:
+        return out
+    reply = t.follows[1].partition(":")[0]
+    if out.endswith(f"starting with {reply}."):
+        return f"{out[:-1]}{_how(t)}."
+    return _with_the_capture(out, t)
+
+
+def _with_the_capture(out: str, t: Told) -> str:
+    """ "lets them win a queen for a bishop: their rook on e8 guarded e7" leaves out the move that does it."""
+    reply, _, does = t.follows[1].partition(": ")
+    won = re.search(r" lets \w+ win an? (\w+)(?: for an? \w+)?(?=: |, but|, and it is)", out)
+    taken = re.search(r"\btakes \w+ (\w+)", does)
+    if won is None or taken is None or taken[1] != won[1] or reply in out:
+        return out
+    return f"{out[: won.end()]} with {reply}{out[won.end() :]}"
+
+
 def reason(t: Told, voice: Voice) -> str:
     """What is wrong or right with the move, without who is better for it."""
     theirs = voice.player is not None and t.mover != voice.player
     why = says_something(t.why)
+    if why and "even trade" in why and t.lead[0] != t.lead[1]:
+        why = None  # even at first, and not by the end of the line that is told
     if t.fine:
         if t.won and not why:  # it gives something up, and there was nothing much better to do
             still = (f"and it is still {'their' if theirs else 'the'} best move" if t.label == "Best"
                      else f"but nothing else was much better{' for them' if theirs else ''}")  # fmt: skip
-            return f"{t.move} lets {_object(voice, not t.mover)} win {t.won}, {still}."
+            out = f"{t.move} lets {_object(voice, not t.mover)} win {t.won}, {still}."
+            return _with_the_capture(out, t) if len(t.follows) > 1 else out
         if t.label == "Best":
             out = f"{t.move} is {'their' if theirs else 'the'} best move."
         else:
@@ -315,18 +436,20 @@ def reason(t: Told, voice: Voice) -> str:
     if t.won and not wins_or_loses(why):
         winner = _object(voice, not t.mover)
         starting = f", starting with {t.follows[1].partition(':')[0]}" if len(t.follows) > 1 else ""
-        return f"{t.move} lets {winner} win {t.won}{starting}."
+        return _said_how(f"{t.move} lets {winner} win {t.won}{starting}.", t)
     out = _about(t.move, why) if why else f"{t.move} is {'an' if t.label[0] in 'AEIOU' else 'a'} {t.label.lower()}."
     if t.again:
         return f"{out.rstrip('.')}, so it has to move again."
     if len(t.follows) < 2 or wins_or_loses(why):
-        return out
+        return _said_how(out, t)
     replied, _, does = t.follows[1].partition(": ")
     if len(t.follows) > 2 and "x" in replied and "x" in t.follows[2].partition(":")[0] and t.lead[0] == t.lead[1]:
         return f"{out} Next come {replied} and {t.follows[2].partition(':')[0]}, an even trade."
     does = _ONLY_GOES.sub("", does)
+    if len(does.split()) > 2:
+        return f"{out} Next comes {replied}: {does}."
     # "their pawn" alone: it goes somewhere, and nothing can be seen to happen
-    return f"{out} Next comes {replied}: {does}." if len(does.split()) > 2 else out
+    return f"{out} The best reply is {replied}."
 
 
 def answer(t: Told, voice: Voice) -> str:
@@ -352,7 +475,7 @@ def _at_the_end(t: Told, voice: Voice) -> str:
     """The count, when the line changes it. It is only true once the line has been played, so this says so."""
     if t.lead[0] == t.lead[1]:
         return ""
-    return f", and at the end of the line {_lead(t.lead[1], voice) if t.lead[1] else 'the points are level'}"
+    return f", and at the end of the line {_counted(t.lead[1], voice)}"
 
 
 def now(t: Told, voice: Voice) -> str:

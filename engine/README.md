@@ -303,9 +303,9 @@ So everything that can be worked out is worked out by code, and the model is ask
 - `coach/first.py` runs the tool that a question plainly needs before the model is asked: the move that is named, the last wrong try, the costliest move of a game played on, the mistakes that repeat, the games thrown away.
   It goes by fixed rules, and a question that no rule knows runs nothing: the model then picks its tools itself.
 - `coach/ready.py` answers a plain question from that result, and the model is not asked at all.
-  Plain means one of a few kinds: why a move is bad, which of two is better, whether they can just take, who is better, what is left, what comes next, how a game played on went.
+  Plain means one of a few kinds: why a move is bad, which of two is better, whether they can just take, who is better, what is left, what comes next, how a game played on went, a clue to the puzzle on the board, what to work on, and the game that was thrown away.
   A small model asked to repeat those answers often added a wrong reason of its own.
-  Anything longer or more open, such as a clue, a plan or "how do I stop doing this", goes to the model with the same facts.
+  Anything longer or more open, such as a plan or "how do I stop doing this", goes to the model with the same facts.
 - `coach/proof.py` reads the model's answer before the player does.
   A move, a percentage, a count, a claim about who is better or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
   A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.

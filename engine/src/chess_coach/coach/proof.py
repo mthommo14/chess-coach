@@ -5,6 +5,7 @@ returned, a piece given to the wrong side, a percentage from nowhere. Those can 
 of them goes back to the model once, with what is wrong; what is still wrong after that is cut out by the sentence.
 """
 
+import contextlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -231,19 +232,24 @@ def cut(text: str, bad: list[tuple[str, str]]) -> str:
     return "".join(s for s in sentences(text) if not any(words in s for words, _ in bad)).strip()
 
 
+def results(messages: list[dict]) -> list[dict]:
+    """What the tools returned, in order."""
+    out = []
+    for m in messages:
+        with contextlib.suppress(ValueError):
+            told = json.loads(m["content"]) if m["role"] == "tool" else None
+            if isinstance(told, dict):
+                out.append(told)
+    return out
+
+
 def explained(messages: list[dict]) -> list[dict]:
     """The moves `explain_move` told about, as it told them, the latest last."""
     out = []
-    for m in messages:
-        if m["role"] != "tool":
-            continue
-        try:
-            told = json.loads(m["content"])
-        except ValueError:
-            continue
-        if isinstance(told, dict) and "why_it_was_so_bad" in told:
+    for told in results(messages):
+        if "why_it_was_so_bad" in told:
             told = {"answer": told.get("answer"), **told["why_it_was_so_bad"]}
-        if isinstance(told, dict) and told.get("move") and "what_follows" in told:
+        if told.get("move") and "what_follows" in told:
             out.append(told)
     return out
 

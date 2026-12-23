@@ -88,3 +88,22 @@ def test_a_lesson_is_answered_from_its_own_line():
         screen=chess.Board(), wrong=[], lesson={"lesson_id": "x"}, game=None,
     )  # fmt: skip
     assert first.calls("why e4?", at) == []
+
+
+def test_a_clue_goes_by_the_answer_of_the_puzzle(monkeypatch):
+    puzzle = {"set_id": None, "puzzle_id": "lichess:x", "status": "solving"}
+    stored = {"fen": HANGS, "solution": [{"uci": "h5f7"}, {"uci": "e8f7"}, {"uci": "g1f3"}], "acceptable": []}
+    monkeypatch.setattr(board, "_stored", lambda p: stored)
+    at = shown(mode="puzzle", puzzle=puzzle)
+    said = first.opening("give me a clue then, not the answer", at)
+    assert said == "Look at every check you have. One of them works."
+    assert first.opening("another hint please", at) == f"{said} The piece to move is your queen."
+    later = chess.Board(HANGS)
+    for uci in ("h5f7", "e8f7"):
+        later.push_uci(uci)
+    then = shown(mode="puzzle", puzzle=puzzle, fen=later.fen())
+    assert first.opening("a hint?", then).startswith("It is not a check or a capture.")
+    # Somewhere the answer never goes there is nothing to go by, and once it is solved there is no secret.
+    away = shown(mode="puzzle", puzzle=puzzle, fen=chess.STARTING_FEN)
+    assert first.opening("a hint?", away) == ""
+    assert first.opening("a hint?", shown(mode="puzzle", puzzle=puzzle | {"status": "solved"})) == ""

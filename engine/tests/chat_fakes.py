@@ -44,6 +44,7 @@ class FakeClient:
     def __init__(self, options):
         self.options = options
         self.interrupted = False
+        self.pausing = False  # everything before the first "pause" has been read
         FakeClient.instances.append(self)
 
     async def connect(self):
@@ -58,6 +59,7 @@ class FakeClient:
                 yield result(True, None, "error_during_execution")
                 return
             if m == "pause":
+                self.pausing = True
                 await asyncio.sleep(0.3)
                 continue
             yield m
