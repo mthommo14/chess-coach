@@ -1,4 +1,4 @@
-import { moveReader, spokenMove, type KnownLine, type Piece } from './moves';
+import { moveReader, sayMoves, type KnownLine, type Piece } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Ng5 h6 6.Nxf7 */
@@ -64,8 +64,7 @@ test('web addresses, words and squares in words are left alone', () => {
   expect(moveReader([ALIEN])(text)).toEqual([{ kind: 'words', text }]);
 });
 
-test('a move is said in words', () => {
-  expect(['Nxf7', 'e4', 'exd5', 'Qh5+', 'O-O', '0-0-0', 'e8=Q#', 'Nbd2', 'R1xe2'].map(spokenMove)).toEqual([
-    'knight takes f7', 'e4', 'e takes d5', 'queen h5, check', 'castles short', 'castles long', 'e8 becomes a queen, checkmate', 'knight b d2', 'rook 1 takes e2',
-  ]);
+test('moves are said in words, and squares are left alone', () => {
+  expect(sayMoves('6.Nxf7 Kxf7 is forced. Then Qh5+ looks at e5.')).toBe('6, knight takes f7 king takes f7 is forced. Then queen h5, check looks at e5.');
+  expect(sayMoves('Black plays 0-0.')).toBe('Black plays castles kingside.');
 });

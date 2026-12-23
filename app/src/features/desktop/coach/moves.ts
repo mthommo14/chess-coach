@@ -4,6 +4,7 @@
 // none. Pure.
 import { Chess } from 'chess.js';
 
+import { sayMove } from '../format';
 import { START_FEN } from '../store/model';
 
 export interface FoundMove {
@@ -147,16 +148,9 @@ export function moveReader(lines: readonly KnownLine[], at: Place | null = null)
 
 export type MoveReader = ReturnType<typeof moveReader>;
 
-const PIECES: Readonly<Record<string, string>> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
-
-/** "Knight takes f7, check": a move as it is said, for a screen reader. */
-export function spokenMove(san: string): string {
-  const mate = san.endsWith('#') ? ', checkmate' : san.endsWith('+') ? ', check' : '';
-  const plain = san.replace(/[+#]$/, '').replaceAll('0', 'O');
-  if (plain === 'O-O') return `castles short${mate}`;
-  if (plain === 'O-O-O') return `castles long${mate}`;
-  const [, piece = '', from = '', takes = '', to = '', becomes = ''] = /^([KQRBN]?)([a-h]?[1-8]?)(x?)([a-h][1-8])(?:=([QRBN]))?$/.exec(plain) ?? [];
-  if (!to) return san;
-  const who = [PIECES[piece] ?? '', from].filter(Boolean).join(' ');
-  return `${[who, takes ? 'takes' : '', to].filter(Boolean).join(' ')}${becomes ? ` becomes a ${PIECES[becomes]}` : ''}${mate}`;
-}
+/** The same words with every move said, for a screen reader: "knight takes f7". A square stays a square. */
+export const sayMoves = (text: string): string =>
+  text.replace(MOVE, (whole, number: string | undefined, _dots, _bare, san: string) => {
+    if (number === undefined && PAWN_STEP.test(san)) return whole;
+    return `${number === undefined ? '' : `${number}, `}${sayMove(san.replaceAll('0', 'O'))}`;
+  });

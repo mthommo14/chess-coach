@@ -1,0 +1,539 @@
+/* The sheet: its head, the talk, the moves, and the text box with the answers to press (coach/). */
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 8px 8px 8px 0;
+  border-radius: var(--r-sheet);
+  background: var(--sheet);
+  box-shadow: var(--lift);
+}
+.sheet > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 52px;
+  padding: 0 8px 0 20px;
+}
+.sheet > header > div {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sheet > header small {
+  flex: none;
+  max-width: 60%;
+  color: var(--ink-3);
+}
+/* The name while it is being changed: the same words in the same place. */
+.sheet > header input {
+  flex: 1;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  background: var(--sunk);
+  font: var(--t-head);
+}
+.sheet > header input:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 1.5px var(--edge);
+}
+.sheet > .middle {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- the talk ---------- */
+
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 20px 24px;
+}
+.talk > li {
+  scroll-margin: 16px 0 28px;
+  border-radius: var(--r-row);
+}
+.talk > li:focus-visible {
+  outline-offset: 6px;
+}
+.talk > .me {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 8px 14px;
+  border-radius: var(--r-box);
+  background: var(--tint);
+  white-space: pre-wrap;
+}
+.talk > .me .move {
+  margin: 0;
+  padding: 0;
+}
+.say {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 14px;
+}
+.say > div {
+  max-width: 640px;
+}
+.say > .sign {
+  margin-top: 1px;
+}
+.spot {
+  align-self: start;
+  margin-top: 1px;
+  border-radius: var(--r-mark);
+}
+/* The one that is on the board now. */
+.now > .spot,
+.spot:focus-visible {
+  outline: 0;
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--accent);
+}
+.aside {
+  color: var(--ink-3);
+}
+.say > div > * + * {
+  margin-top: 10px;
+}
+/* What it is doing, in the place where its words will be. */
+.doing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+}
+.looked {
+  color: var(--ink-3);
+}
+.looked > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+}
+.looked .icon {
+  transition: rotate var(--quick) var(--out);
+}
+.looked [aria-expanded='true'] .icon {
+  rotate: 90deg;
+}
+.looked ul {
+  padding: 4px 0 2px;
+  font: var(--t-small);
+}
+.looked li {
+  padding: 2px 0;
+}
+.say > div > .looked + * {
+  margin-top: 4px;
+}
+.say .btn {
+  margin-top: 12px;
+}
+/* One side of a game between AIs, over its move. */
+.speaker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.speaker > span:last-child {
+  margin-left: auto;
+}
+.talk .made {
+  width: auto;
+  margin: 6px -10px -2px;
+}
+
+.words > * + * {
+  margin-top: 10px;
+}
+.words > h3 {
+  margin-top: 18px;
+}
+.words > h3:first-child {
+  margin-top: 0;
+}
+.words em {
+  font-weight: 560;
+}
+.words a {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+.words :is(ul, ol) {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+.words ul {
+  list-style: disc;
+}
+.words ol {
+  list-style: decimal;
+}
+.words li::marker {
+  color: var(--ink-3);
+}
+.words li > :is(ul, ol) {
+  margin-top: 6px;
+}
+.words blockquote {
+  padding-left: 14px;
+  box-shadow: inset 2px 0 var(--line);
+  color: var(--ink-2);
+}
+.words code {
+  font: inherit;
+  font-weight: 560;
+}
+.words pre {
+  overflow-x: auto;
+  padding: 10px 14px;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+  font: 13px/20px ui-monospace, Consolas, monospace;
+}
+.words hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+}
+.words .table {
+  overflow-x: auto;
+}
+.words table {
+  border-collapse: collapse;
+  font: var(--t-small);
+}
+.words :is(th, td) {
+  padding: 6px 16px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.words th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* A long message of the player's own, such as a pasted game. */
+.me > .long {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.me > button {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+
+/* Back to the newest words, over the text box. */
+.newest {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  width: 36px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--float);
+  animation: arrive var(--quick) var(--out);
+}
+
+/* ---------- the text box, with the answers on top ---------- */
+
+.foot {
+  flex: none;
+  padding: 0 12px 12px;
+}
+.answers {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 180ms var(--out);
+}
+/* The answer that was pressed can be seen for a moment first. */
+.answers.gone {
+  grid-template-rows: 0fr;
+  transition-delay: 120ms;
+}
+@starting-style {
+  .answers {
+    grid-template-rows: 0fr;
+  }
+}
+.answers > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.ask {
+  padding: 12px 8px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ask > h3 {
+  padding: 0 8px 6px;
+  font: var(--t-ui);
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: var(--r-control);
+  font: var(--t-ui);
+}
+.opt small {
+  display: block;
+  color: var(--ink-3);
+}
+.opt kbd {
+  background: var(--sunk);
+  color: var(--ink-2);
+}
+.opt:focus-visible {
+  outline-offset: -2px;
+}
+.opt.pressed {
+  background: var(--tint);
+}
+.type {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 6px 6px 8px;
+}
+.type textarea {
+  flex: 1;
+  height: 36px;
+  max-height: 144px;
+  padding: 7px 6px;
+  overflow-y: auto;
+  line-height: 22px;
+  resize: none;
+}
+.type > .ib {
+  border-radius: 50%;
+}
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition:
+    opacity var(--quick),
+    transform var(--quick) var(--out);
+}
+.send[aria-disabled='true'] {
+  opacity: 0.4;
+}
+.send:not([aria-disabled='true']):active {
+  transform: scale(0.94);
+}
+.send i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* ---------- the moves ---------- */
+
+.moves {
+  --num: 44px;
+  padding: 8px 12px 20px;
+  font: var(--t-ui);
+}
+.moves > li {
+  display: grid;
+  grid-template-columns: var(--num) 1fr 1fr;
+  align-items: center;
+  min-height: 32px;
+}
+.moves .num {
+  padding-left: 8px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.moves .ply {
+  justify-self: start;
+}
+/* What was tried from here, under the move it left from. */
+.moves > .branch {
+  display: block;
+  min-height: 0;
+  padding: 2px 8px 8px var(--num);
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.moves > .branch .ply {
+  color: inherit;
+}
+.moves > .branch .num {
+  padding: 0;
+}
+.score {
+  display: none;
+}
+.sheet.two {
+  display: grid;
+  grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr) 248px;
+}
+.sheet.two > :is(header, .middle, .foot) {
+  grid-column: 1;
+}
+.sheet.two > .score {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 2 / 4 / 3;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+.score > h2 {
+  padding: 16px 20px 8px;
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+.score .moves {
+  --num: 32px;
+  padding: 0 12px 12px;
+}
+.score .moves > li:not(.branch) {
+  min-height: 30px;
+}
+
+@media (hover: hover) {
+  .opt:hover {
+    background: var(--tint);
+  }
+  .opt:hover small {
+    color: var(--ink-2);
+  }
+  .looked > button:hover,
+  .me > button:hover {
+    color: var(--ink);
+  }
+  .words a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ---------- on a phone ---------- */
+
+@media (max-width: 900px) {
+  .sheet {
+    flex: 1;
+    margin: 4px 0 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  }
+  .sheet::before {
+    content: '';
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 6px auto 0;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  /* The title and Moves are in the bar over the board. */
+  .sheet > header {
+    display: none;
+  }
+  .talk {
+    gap: 16px;
+    padding: 12px 16px 16px;
+  }
+  .foot {
+    padding: 0 8px 8px;
+  }
+  .ask {
+    padding: 8px 8px 4px;
+  }
+  .opt {
+    min-height: 44px;
+  }
+  .type {
+    align-items: flex-end;
+  }
+  .type textarea {
+    height: 44px;
+    padding: 11px 6px;
+  }
+  .send {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+  .newest {
+    width: 44px;
+  }
+}
+/* Two answers beside each other, so that the coach's last words can still be read. */
+@media (max-width: 900px) and (max-height: 640px) {
+  .foot {
+    display: flex;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .foot > .box {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .answers {
+    min-height: 0;
+  }
+  .ask {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4px;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .ask > h3 {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+  .opt {
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 17px;
+  }
+}
+/* A phone on its side has the sheet at the right of the board. */
+@media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+  .sheet {
+    margin: 0 8px 0 0;
+  }
+}

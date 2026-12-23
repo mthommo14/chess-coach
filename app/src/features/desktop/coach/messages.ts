@@ -1,0 +1,182 @@
+// What was said, as the talk shows it: which position each part of an answer is about, what the coach looked at for it,
+// and what it is doing while it writes. Pure.
+import { Chess } from 'chess.js';
+
+import type { BoardEvent, Color, LessonSummary, PuzzleSetSummary } from '@/api/types';
+import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
+
+import { START_FEN } from '../store/model';
+import type { KnownLine } from './moves';
+
+/** What a piece of the talk is about, for the small picture beside it, and to put it back on the board. */
+export type Spot =
+  | { readonly kind: 'event'; readonly event: BoardEvent }
+  /** A move of the board's own line: a moment of a game, a move of two AIs. */
+  | { readonly kind: 'ply'; readonly ply: number; readonly fen: string; readonly flip: boolean };
+
+export type Made = { readonly kind: 'set'; readonly set: PuzzleSetSummary } | { readonly kind: 'lesson'; readonly lesson: LessonSummary };
+
+/** One row: the picture at the left, and what stands beside it, in order. */
+export interface Row {
+  readonly id: string;
+  readonly spot: Spot | null;
+  readonly parts: readonly (string | Made)[];
+}
+
+/** What the app says by itself about what is on the board. It is worked out each time, and not kept. */
+export interface Told extends Row {
+  /** A side of a game between AIs, over its move. */
+  readonly speaker?: { readonly color: Color; readonly name: string; readonly seconds: number | null };
+  /** A quiet line under the words. */
+  readonly note?: string | null;
+}
+
+export type Entry =
+  | { readonly kind: 'told'; readonly row: Told }
+  /** `fen` is the board when the player asked. */
+  | { readonly kind: 'item'; readonly item: TranscriptItem; readonly fen: string | null };
+
+export interface Answer {
+  /** What it looked at before it answered, in the server's words. */
+  readonly looked: readonly string[];
+  readonly rows: readonly Row[];
+  /** What it is doing now, while nothing is being written. */
+  readonly doing: string | null;
+}
+
+/**
+ * The tools that do something and look nothing up: what they do is in the talk or on the board already.
+ * `messages.test.ts` holds them against the server's list.
+ */
+export const DOES: ReadonlySet<string> = new Set([
+  'show_position', 'show_line', 'set_find_move', 'create_puzzle_set', 'build_training_set', 'open_puzzle_set', 'opening_puzzles', 'more_like_it',
+  'draft_opening_lesson', 'create_opening_lesson', 'start_practice_game', 'play_practice_move', 'teach', 'lesson_step', 'offer_choices',
+  'watch_solving', 'set_level', 'get_memory', 'remember', 'update_memory', 'puzzle_clue', 'puzzle_answer', 'keep_looking',
+]);
+
+const lookedAt = (parts: readonly AssistantPart[]) =>
+  [...new Set(parts.flatMap((part) => (part.kind === 'tool' && part.status === 'ok' && part.summary && !DOES.has(part.name) ? [part.summary] : [])))];
+
+function doingOf({ parts, status }: AssistantItem, stopping: boolean): string | null {
+  if (status !== 'streaming') return null;
+  if (stopping) return 'Stopping';
+  const running = parts.findLast((part) => part.kind === 'tool' && part.status === 'running');
+  if (running?.kind === 'tool') return running.label;
+  const last = parts.at(-1);
+  return last?.kind === 'text' && last.text.trim() ? null : 'Thinking';
+}
+
+/** What a row about a board says when the coach put it up without a word. */
+const captionOf = (event: BoardEvent) => event.prompt ?? event.caption;
+
+/** Each board begins a row of its own, with the words that come after it. */
+function rowsOf(item: AssistantItem): readonly Row[] {
+  const rows: { id: string; spot: Spot | null; parts: (string | Made)[] }[] = [];
+  const row = () => {
+    if (rows.length === 0) rows.push({ id: item.id, spot: null, parts: [] });
+    return rows.at(-1)!;
+  };
+  for (const part of item.parts) {
+    if (part.kind === 'board') rows.push({ id: part.id, spot: { kind: 'event', event: part.event }, parts: [] });
+    else if (part.kind === 'puzzle_set') row().parts.push({ kind: 'set', set: part.set });
+    else if (part.kind === 'lesson') row().parts.push({ kind: 'lesson', lesson: part.lesson });
+    else if (part.kind === 'text' && part.text.trim()) {
+      const { parts } = row();
+      const before = parts.at(-1);
+      if (typeof before === 'string') parts[parts.length - 1] = `${before}\n\n${part.text.trim()}`;
+      else parts.push(part.text.trim());
+    }
+  }
+  if (item.status === 'streaming') return rows;
+  const done: Row[] = [];
+  for (const one of rows) {
+    const before = done.at(-1);
+    // A board that ends the words before it is the one they are about.
+    if (one.spot?.kind !== 'event' || one.parts.length > 0) done.push(one);
+    else if (before && before.spot === null) done[done.length - 1] = { ...before, spot: one.spot };
+    else done.push({ ...one, parts: [captionOf(one.spot.event)] });
+  }
+  return done;
+}
+
+export const answerOf = (item: AssistantItem, stopping = false): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, stopping) });
+
+/** After which of the rows about the moves a question stands: the one it was asked at. Null when it does not say. */
+function placeOf({ board }: UserItem, told: readonly Told[]): number | null {
+  if (!board) return null;
+  const same = told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.fen === board.fen);
+  if (same !== -1) return same;
+  const ply = board.game?.ply;
+  return ply === undefined ? null : Math.max(0, told.findLastIndex((row) => row.spot?.kind === 'ply' && row.spot.ply <= ply));
+}
+
+/**
+ * The whole talk in order. What the app says about the moves of a game stands in the order of the game, and a question
+ * with its answer after the move it was about, so it reads the same after a reload.
+ */
+export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[]): readonly Entry[] {
+  const after: Entry[][] = told.map(() => []);
+  const rest: Entry[] = [];
+  let place = told.length - 1;
+  let fen: string | null = null;
+  for (const item of items) {
+    if (item.kind === 'user') {
+      place = placeOf(item, told) ?? place;
+      fen = item.board?.fen ?? null;
+    }
+    (after[place] ?? rest).push({ kind: 'item', item, fen });
+  }
+  return [...told.flatMap((row, index) => [{ kind: 'told', row } as const, ...after[index]!]), ...rest];
+}
+
+// ---------- the position a row is about ----------
+
+/** The moves of an event, as something words can be about. */
+export function linesOf(event: BoardEvent): readonly KnownLine[] {
+  const line = { start: event.fen, moves: event.moves };
+  // What led there and what it plays are one line, so "5.Ng5" and "6.Nxf7" are both found in it.
+  return event.lead ? [{ start: event.lead.fen, moves: [...event.lead.moves, ...event.moves] }, line] : [line];
+}
+
+/** Where the event leaves the board: with its line played as far as it plays by itself. */
+export function endOf(event: BoardEvent): string {
+  const moves = event.moves.slice(0, event.point ?? event.moves.length);
+  if (moves.length === 0) return event.fen;
+  try {
+    const chess = new Chess(event.fen);
+    for (const { uci } of moves) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+    return chess.fen();
+  } catch {
+    return event.fen;
+  }
+}
+
+export const pictureOf = (spot: Spot): { readonly fen: string; readonly flip: boolean } =>
+  spot.kind === 'ply' ? spot : { fen: endOf(spot.event), flip: spot.event.orientation === 'black' };
+
+/** An unnumbered move in the words is about this position. */
+export function whereOf(spot: Spot | null, fen: string | null): { readonly line: KnownLine; readonly length: number } {
+  if (spot?.kind !== 'event') return { line: { start: spot?.fen ?? fen ?? START_FEN, moves: [] }, length: 0 };
+  const line = linesOf(spot.event)[0]!;
+  return { line, length: line.moves.length };
+}
+
+// ---------- as it arrives ----------
+
+const MARKS = ['**', '*', '`'] as const;
+
+/** Words that are still arriving, without the signs of a bold word that has only begun. */
+export function soFar(text: string): string {
+  const cut = text.lastIndexOf('\n\n') + 1;
+  let last = text
+    .slice(cut)
+    .replace(/\[([^\]]*)(?:\]\([^)]*)?$/, '$1')
+    .replace(/[*`]+$/, '');
+  for (const mark of MARKS) {
+    const rest = mark === '*' ? last.replaceAll('**', '') : last;
+    // A star before a space begins an item of a list.
+    const count = (mark === '*' ? rest.replace(/^\s*\* /gm, '') : rest).split(mark).length - 1;
+    if (count % 2 === 1) last = `${last.trimEnd()}${mark}`;
+  }
+  return text.slice(0, cut) + last;
+}

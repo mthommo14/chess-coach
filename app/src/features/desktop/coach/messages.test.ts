@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { BoardEvent } from '@/api/types';
+import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
+
+import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
+import { moveReader } from './moves';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const event = (id: string, set: Partial<BoardEvent> = {}): BoardEvent => ({
+  id, kind: 'position', fen: START, orientation: 'white', caption: `About ${id}.`, arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null, ...set,
+});
+const text = (words: string): AssistantPart => ({ kind: 'text', id: `t:${words}`, text: words });
+const tool = (name: string, set: Partial<Extract<AssistantPart, { kind: 'tool' }>> = {}): AssistantPart => ({
+  kind: 'tool', id: `p:${name}`, toolId: name, name, label: `Doing ${name}`, status: 'ok', summary: `Did ${name}`, ...set,
+});
+const board = (one: BoardEvent): AssistantPart => ({ kind: 'board', id: `p:${one.id}`, event: one });
+const item = (parts: readonly AssistantPart[], status: AssistantItem['status'] = 'done'): AssistantItem => ({ kind: 'assistant', id: 'a', parts, createdAt: '', status });
+const drawn = (one: AssistantItem) => answerOf(one).rows.map(({ spot, parts }) => [spot?.kind === 'event' ? spot.event.id : null, ...parts]);
+
+test('each board begins a row with the words that follow it', () => {
+  expect(drawn(item([text('Two ideas.'), board(event('b1')), text('First this.'), board(event('b2')), text('Then that.')]))).toEqual([
+    [null, 'Two ideas.'], ['b1', 'First this.'], ['b2', 'Then that.'],
+  ]);
+});
+
+test('a board at the end belongs to the words before it, and one without words says what it is', () => {
+  expect(drawn(item([text('Look at f7.'), board(event('b1'))]))).toEqual([['b1', 'Look at f7.']]);
+  expect(drawn(item([board(event('b1')), board(event('b2', { prompt: 'What can the knight take?' }))]))).toEqual([['b1', 'About b1.'], ['b2', 'What can the knight take?']]);
+});
+
+test('while it is written nothing changes its place', () => {
+  expect(drawn(item([text('Look at f7.'), board(event('b1'))], 'streaming'))).toEqual([[null, 'Look at f7.'], ['b1']]);
+});
+
+test('what it made stands among the words', () => {
+  const set = { id: 's', title: 'Forks', rationale: '', created_at: '', count: 10, attempted: 0, solved_first_try: 0 };
+  const parts = [text('Ten forks.'), { kind: 'puzzle_set', id: 'p', set } as const, text('Start when you like.')];
+  expect(drawn(item(parts))).toEqual([[null, 'Ten forks.', { kind: 'set', set }, 'Start when you like.']]);
+});
+
+test('it says what it looked at once each, and not what it did', () => {
+  const parts = [tool('list_games', { summary: 'Read 5 games' }), tool('review_game', { summary: 'Read 5 games' }), tool('get_mistakes'), tool('show_line'), tool('query_data', { status: 'failed' }), text('So.')];
+  expect(answerOf(item(parts)).looked).toEqual(['Read 5 games', 'Did get_mistakes']);
+});
+
+test('it says what it is doing until its words come', () => {
+  const doing = (...parts: AssistantPart[]) => answerOf(item(parts, 'streaming')).doing;
+  expect(doing()).toBe('Thinking');
+  expect(doing(tool('list_games', { status: 'running' }))).toBe('Doing list_games');
+  expect(doing(tool('list_games'))).toBe('Thinking');
+  expect(doing(tool('list_games'), text('You castled'))).toBeNull();
+  expect(answerOf(item([text('You castled')], 'streaming'), true).doing).toBe('Stopping');
+  expect(answerOf(item([])).doing).toBeNull();
+});
+
+test('a question stands after the move it was about, also when it was asked later', () => {
+  const at = (ply: number): Told => ({ id: `m${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] });
+  const asks = (id: string, board: object | null) => ({ kind: 'user', id, text: id, createdAt: '', board }) as unknown as UserItem;
+  const reply = (id: string): AssistantItem => ({ ...item([text('So.')]), id });
+  const order = (items: Parameters<typeof entriesOf>[0], told: readonly Told[]) => entriesOf(items, told).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id));
+  const first: Told = { id: 'first', spot: null, parts: [] };
+  expect(order([asks('q1', { fen: 'x', game: { game_id: 'g', ply: 29 } }), reply('a1'), asks('q2', null), asks('q3', { fen: 'fen14' }), reply('a3')], [first, at(14), at(28), at(30)])).toEqual([
+    'first', 'm14', 'q3', 'a3', 'm28', 'q1', 'a1', 'q2', 'm30',
+  ]);
+  expect(order([asks('q1', { fen: 'x', game: { game_id: 'g', ply: 3 } })], [first, at(14)])).toEqual(['first', 'q1', 'm14']);
+  expect(order([reply('a1'), asks('q1', { fen: 'x' })], [])).toEqual(['a1', 'q1']);
+  expect(entriesOf([asks('q1', { fen: 'x' }), reply('a1')], [])[1]).toEqual({ kind: 'item', item: reply('a1'), fen: 'x' });
+});
+
+test('the tools that are left out are tools of the server', () => {
+  const server = readFileSync(join(__dirname, '../../../../../engine/src/chess_coach/coach/tools.py'), 'utf8');
+  const labels = server.slice(server.indexOf('LABELS = {'), server.indexOf('SEARCH_SECONDS'));
+  for (const name of DOES) expect(labels).toContain(`"${name}":`);
+});
+
+const LEAD = { fen: START, moves: [{ uci: 'e2e4', san: 'e4', note: null }, { uci: 'e7e5', san: 'e5', note: null }] };
+const AFTER = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+
+test('the picture is the board as the event leaves it, from the side it is seen from', () => {
+  const line = event('b', { kind: 'line', orientation: 'black', moves: [...LEAD.moves, { uci: 'g1f3', san: 'Nf3', note: null }] });
+  expect(endOf({ ...line, point: 2 })).toBe(AFTER);
+  expect(endOf(line)).toContain('5N2/PPPP1PPP');
+  expect(pictureOf({ kind: 'event', event: { ...line, point: 2 } })).toEqual({ fen: AFTER, flip: true });
+});
+
+test('moves in the words about a question are found in what led to it', () => {
+  const asks = event('b', { kind: 'find_move', fen: AFTER, lead: LEAD });
+  const spot = { kind: 'event', event: asks } as const;
+  const where = whereOf(spot, null);
+  const found = moveReader([where.line], where)('After 1...e5 there is Nc3.').flatMap((piece) => (piece.kind === 'move' ? [[piece.san, piece.line.moves.length]] : []));
+  expect(found).toEqual([['e5', 2], ['Nc3', 3]]);
+  expect(whereOf(null, AFTER)).toEqual({ line: { start: AFTER, moves: [] }, length: 0 });
+});
+
+test('words that are still arriving show no half of a sign', () => {
+  expect(soFar('Look at **the kni')).toBe('Look at **the kni**');
+  expect(soFar('Look at **')).toBe('Look at ');
+  expect(soFar('It is *very')).toBe('It is *very*');
+  expect(soFar('See [the note](https://exam')).toBe('See the note');
+  expect(soFar('* one\n* two')).toBe('* one\n* two');
+  expect(soFar('**Done.** And 7...g6')).toBe('**Done.** And 7...g6');
+});
