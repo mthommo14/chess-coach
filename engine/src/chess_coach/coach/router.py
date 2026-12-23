@@ -19,7 +19,7 @@ ID = Field(min_length=1, max_length=120)
 class BoardMoveIn(BaseModel):
     uci: str = UCI
     san: str = SAN
-    by: Literal["me", "coach", "puzzle", "lesson"]
+    by: Literal["me", "coach", "puzzle", "lesson", "engine"]
 
 
 class WrongMoveIn(BaseModel):

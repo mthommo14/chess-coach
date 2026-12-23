@@ -1,0 +1,132 @@
+import type { EnginePort } from './client';
+import { analysisOf, Engine } from './engine';
+
+const A = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const B = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+/** A worker that says only what the test makes it say. */
+class FakePort implements EnginePort {
+  onmessage: EnginePort['onmessage'] = null;
+  onerror: EnginePort['onerror'] = null;
+  readonly sent: string[] = [];
+  closed = false;
+  postMessage(message: string) {
+    this.sent.push(message);
+    if (message === 'uci') this.say('uciok');
+    if (message === 'isready') this.say('readyok');
+  }
+  terminate() {
+    this.closed = true;
+  }
+  say(message: string) {
+    this.onmessage?.({ data: message });
+  }
+  get searches() {
+    return this.sent.filter((message) => message.startsWith('position')).map((message) => message.slice('position fen '.length));
+  }
+}
+
+function open() {
+  const ports: FakePort[] = [];
+  const engine = new Engine(() => {
+    const port = new FakePort();
+    ports.push(port);
+    return port;
+  }, () => 1000);
+  return { engine, ports, port: () => ports.at(-1)! };
+}
+
+const info = (cp: number, depth = 12) => `info depth ${depth} multipv 1 score cp ${cp} pv e2e4 e7e5`;
+const look = (fen: string, lines = 1, depth = 18) => ({ fen, lines, depth });
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+test('a score shows as it deepens, and stays when the search is over', () => {
+  const { engine, port } = open();
+  engine.look([look(A)]);
+  port().say(info(20, 4));
+  expect(analysisOf(engine.get(), A)).toBeNull();
+  port().say(info(25, 9));
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 9, finished: 0, lines: [{ cp: 25 }] });
+  port().say(info(31, 18));
+  port().say('bestmove e2e4');
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 18, finished: 18 });
+  engine.look([look(A)]);
+  expect(port().searches).toEqual([A]);
+});
+
+test('what the engine still says about the last position is never taken for the new one', () => {
+  const { engine, port } = open();
+  engine.look([look(A)]);
+  engine.look([look(B)]);
+  expect(port().sent.at(-1)).toBe('stop');
+  port().say(info(500));
+  expect(port().searches).toEqual([A]);
+  port().say('bestmove a2a3');
+  expect(port().searches).toEqual([A, B]);
+  expect(engine.get().found.size).toBe(0);
+  port().say(info(40));
+  expect(analysisOf(engine.get(), B)!.lines[0]!.cp).toBe(-40);
+  expect(analysisOf(engine.get(), A)).toBeNull();
+});
+
+test('one search at a time, and only the last position asked for', () => {
+  const { engine, port } = open();
+  for (const fen of [A, B, A, B]) engine.look([look(fen)]);
+  expect(port().sent.filter((message) => message === 'stop')).toHaveLength(1);
+  port().say('bestmove a2a3');
+  expect(port().searches).toEqual([A, B]);
+});
+
+test('the opponent goes first, at its own strength, and then the analysis is full strength again', () => {
+  const { engine, port } = open();
+  const played: string[] = [];
+  engine.look([look(B)]);
+  engine.play(B, 3, (uci) => played.push(uci));
+  port().say('bestmove a7a6');
+  expect(played).toEqual([]);
+  expect(port().sent.slice(-3)).toEqual(['setoption name Skill Level value 2', `position fen ${B}`, 'go depth 5 movetime 5000']);
+  port().say('bestmove e7e5');
+  expect(played).toEqual(['e7e5']);
+  expect(port().sent).toContain('setoption name Skill Level value 20');
+  expect(port().sent.at(-1)).toBe('go depth 18 movetime 1000');
+});
+
+test('a move that is no longer wanted is not played', () => {
+  const { engine, port } = open();
+  const played: string[] = [];
+  const stop = engine.play(B, 3, (uci) => played.push(uci));
+  stop();
+  port().say('bestmove e7e5');
+  expect(played).toEqual([]);
+});
+
+test('a hidden page rests, and carries on when it is seen again', () => {
+  const { engine, port } = open();
+  engine.look([look(A)]);
+  engine.rest(true);
+  expect(port().sent.at(-1)).toBe('stop');
+  port().say('bestmove a2a3');
+  expect(port().searches).toHaveLength(1);
+  engine.rest(false);
+  expect(port().searches).toEqual([A, A]);
+});
+
+test('an engine that will not start says so, and Retry starts another', () => {
+  const { engine, ports } = open();
+  engine.look([look(A)]);
+  ports[0]!.onerror?.({});
+  expect(engine.get().status).toBe('failed');
+  expect(ports[0]!.closed).toBe(true);
+  engine.retry();
+  expect(ports).toHaveLength(2);
+  expect(ports[1]!.searches).toEqual([A]);
+});
+
+test('an engine that stops answering counts as failed', () => {
+  const { engine } = open();
+  engine.look([look(A)]);
+  jest.advanceTimersByTime(20_000);
+  expect(engine.get().status).toBe('failed');
+});

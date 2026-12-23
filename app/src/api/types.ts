@@ -174,8 +174,9 @@ export interface BoardEvent {
   readonly point?: number | null;
 }
 
-export type BoardMode = 'free' | BoardEventKind | 'puzzle';
-export type MoveBy = 'me' | 'coach' | 'puzzle';
+export type BoardMode = 'free' | BoardEventKind | 'puzzle' | 'lesson';
+/** Who played a move: `engine` is Stockfish as the opponent, and `lesson` a move of the lesson's own line. */
+export type MoveBy = 'me' | 'coach' | 'puzzle' | 'engine' | 'lesson';
 
 export interface BoardMove extends Move {
   readonly by: MoveBy;
@@ -197,6 +198,15 @@ export interface BoardPuzzle {
   readonly revealed: boolean;
 }
 
+/** The opening lesson on the board: `learn` steps through a line, and `drill` plays it from memory. */
+export interface BoardLesson {
+  readonly lesson_id: string;
+  readonly line_id: string;
+  readonly part: 'learn' | 'drill';
+  readonly finished: boolean;
+  readonly wrong_moves: readonly WrongMove[];
+}
+
 export interface BoardAnswer extends Move {
   readonly event_id: string;
 }
@@ -215,6 +225,7 @@ export interface BoardState {
   readonly puzzle: BoardPuzzle | null;
   /** The reviewed game a `free` board was opened from, and the move. */
   readonly game?: BoardGame | null;
+  readonly lesson?: BoardLesson | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];

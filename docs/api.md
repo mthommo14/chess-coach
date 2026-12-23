@@ -268,13 +268,15 @@ The Practice board as the app sends it with a chat message.
   It tells the coach which game is meant when there are several against the same opponent; an unknown `game_id` is ignored.
 - `start_fen` and `moves` are what happened on the board since the coach last saw it.
   `start_fen` is the position the coach last saw, or, if the board has started something new since, the position that started.
-  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
+  `moves` are the moves played from there, in order, each with `by`: `me` (the player), `coach` (a line the coach played, or a move it made for the player), `engine` (Stockfish as the opponent), `puzzle` (a puzzle's lead-in, the opponent's replies, and a shown solution) or `lesson` (a lesson's move the app played: every move of the line in `learn`, and in a drill the opponent's moves and the lesson's move after a wrong one).
   The coach can read a lesson's lines, so in `learn` the line's own moves count as seen and only the moves he plays off the line are sent.
   It is empty when nothing was played.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
-- `orientation` is the side at the bottom of the board.
+- `orientation` is the player's own side.
+  Turning the board round does not change it.
+- A game the player plays on against Stockfish is a `free` board: `start_fen` is where that game began, and `moves` are all of its moves, by `me` and `engine`.
 - `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.
   The backend grades it against the answers it stored with that event and tells the coach whether it was right.
   An `answer` for an event the backend does not know gets `400`.
