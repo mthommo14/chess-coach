@@ -1,0 +1,59 @@
+/* The page of games. */
+
+/* What finds one: at the right of the first section's head. */
+.finders {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -8px 0 -8px auto;
+}
+.find {
+  max-width: 640px;
+  margin-top: 24px;
+}
+.find small {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.find + .section > header,
+.find + .games > .section:first-child > header {
+  margin-top: 20px;
+}
+
+/* The last list, while the next one is on its way. */
+.games {
+  transition: opacity 160ms;
+}
+.games.old {
+  opacity: 0.5;
+}
+/* A player can have thousands. Those out of sight are not drawn. */
+.games .row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 54px;
+}
+.after {
+  padding-top: 12px;
+}
+
+/* ---------- a game that was pasted ---------- */
+
+.add-game .acts {
+  margin-top: 20px;
+}
+.asked {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 18px;
+}
+.asked > b {
+  font: var(--t-ui);
+}
+.asked > .seg {
+  max-width: 100%;
+}
+.asked .seg > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

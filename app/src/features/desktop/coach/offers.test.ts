@@ -1,4 +1,4 @@
-import type { GameReview, ReviewMove } from '@/api/types';
+import type { GameReview, Job, ReviewMove } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TranscriptItem } from '@/features/chat/chatReducer';
 
 import { lineFrom } from '../store/line';
@@ -14,7 +14,7 @@ const review = {
   moments: [{ ply: 2 }, { ply: 3 }],
   moves: [move(1), move(2, { by: 'opponent', label: 'Mistake' }), move(3, { label: 'Blunder', puzzles: ['p'] }), move(4)],
 } as unknown as GameReview;
-const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null };
+const KNOWN: Known = { review, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [] };
 const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: null, endedAt: null, ready: true, toSee: [2, 3] };
 const at = (cursor: number, set: Partial<Board> = {}) => newBoard('b', subject, { line: { ...LINE, cursor }, ...set });
 const inThread = (board: Board, items: readonly TranscriptItem[] = [], ...others: readonly Board[]) => ({ boards: [board, ...others], active: board.id, chat: { ...INITIAL_CHAT_STATE, items } });
@@ -98,4 +98,36 @@ test('questions about a position are offered on a board that was set up, and go 
   expect(labels(set)).toEqual([null, 'Is this ending won?', 'What is my plan here?']);
   expect(labels(set, [{ kind: 'notice', id: 'n', text: '', createdAt: '' } as TranscriptItem])).toBeNull();
   expect(labels(freeBoard('b'))).toBeNull();
+});
+
+describe('around a game', () => {
+  const played = { ...review, opening_played: 'Vienna Game: Stanley Variation' } as unknown as GameReview;
+
+  test('its opening leads to a lesson while the moves are those of the book', () => {
+    const book = { ...played, moves: [move(1, { mark: 'book' }), ...review.moves.slice(1)] } as unknown as GameReview;
+    for (const cursor of [0, 1]) expect(labels(at(cursor), [], { ...KNOWN, review: book })).toContain('Teach me the Vienna Game');
+    expect(labels(at(1), [], { ...KNOWN, review: { ...book, moves: review.moves } as unknown as GameReview })).not.toContain('Teach me the Vienna Game');
+    const offer = offersOf(at(0), { ...KNOWN, review: book }, inThread(at(0)))!.options.at(-1);
+    expect(offer).toMatchObject({ act: { kind: 'opening', name: 'Vienna Game: Stanley Variation', title: 'The Vienna Game' } });
+  });
+
+  test('a mistake of a kind that has puzzles leads to them, and never one of the opponent', () => {
+    const ideas = [{ pattern: 'missed_tactic', title: 'Missed a tactic', meaning: '' }];
+    const first = review.moments[0]!.ply;
+    const with_ = (by: 'you' | 'opponent') =>
+      ({ ...review, moments: review.moments.map((one) => ({ ...one, pattern: 'Missed a tactic' })), moves: review.moves.map((one) => (one.ply === first ? { ...one, by, label: 'Blunder' } : one)) }) as unknown as GameReview;
+    expect(labels(at(first), [], { ...KNOWN, ideas, review: with_('you') })).toContain('Puzzles on this idea');
+    expect(labels(at(first), [], { ...KNOWN, ideas, review: with_('opponent') })).not.toContain('Puzzles on this idea');
+    expect(labels(at(first), [], { ...KNOWN, review: with_('you') })).not.toContain('Puzzles on this idea');
+  });
+
+  test('one that nobody has looked at can be looked at, where there is a computer for it', () => {
+    const early = { analysed: false, moments: [], moves: [], opening_played: 'Vienna Game' } as unknown as GameReview;
+    const job = { kind: 'game', status: 'running' } as Job;
+    expect(labels(at(0), [], { ...KNOWN, review: early })).toEqual([null, 'Look at it now', 'Teach me the Vienna Game']);
+    expect(labels(at(2), [], { ...KNOWN, review: early })).toEqual([null, 'Look at it now']);
+    expect(labels(at(2), [], { ...KNOWN, review: early, job })).toBeNull();
+    expect(labels(at(2), [], { ...KNOWN, review: early, job: { ...job, status: 'failed' } })).toEqual([null, 'Try it again']);
+    expect(labels(at(2), [], { ...KNOWN, review: early, analyses: false })).toBeNull();
+  });
 });

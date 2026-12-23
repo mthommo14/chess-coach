@@ -4,16 +4,16 @@ import { api } from '@/api/client';
 import { useSite } from '@/api/site';
 import type { GameSummary, ProgressMistake, ProgressReport } from '@/api/types';
 
-import { analysisTime, moreToAnalyse } from '../coverage';
+import { moreToAnalyse } from '../coverage';
 import { openGame } from '../drive/actions';
 import { useProgress } from '../drive/data';
-import { plural } from '../format';
+import { dayText, plural } from '../format';
 import { refreshGames, useNewestGames } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, useJobs } from '../jobs';
 import { reload } from '../resource';
 import { Blank, Btn, Failed, Row, Skeleton } from '../ui';
-import { GameRow } from './GamesLibrary';
+import { rowOf } from './games/words';
 import { useSetMaker } from './practise';
 
 const OTHERS = 5;
@@ -101,7 +101,7 @@ function Examples({ mistake, maker, onBack }: { readonly mistake: ProgressMistak
       {maker.error ? <p className="bad">{maker.error}</p> : null}
       <h3 className="movesh">Games</h3>
       {data ? (
-        games.length > 0 ? games.map((game) => <GameRow key={game.id} game={game} onClick={() => openExample(game, mistake.pattern)} />) : <p>None in your last {data.games.length}.</p>
+        games.length > 0 ? games.map((game) => <Row key={game.id} {...rowOf(game)} fen={game.board?.fen} flip={game.board?.orientation === 'black'} end={dayText(game.ended_at)} onClick={() => openExample(game, mistake.pattern)} />) : <p>None in your last {data.games.length}.</p>
       ) : error ? (
         <Failed onRetry={() => reload('games:newest')}>{error}</Failed>
       ) : (
@@ -128,7 +128,7 @@ function More({ report }: { readonly report: ProgressReport }) {
       {hosted || !more ? null : (
         <div className="actions">
           <Btn look="outline" busy={going} onClick={() => void refreshGames(more.days)}>
-            {going ? (refresh.step ?? 'Analysing') : `Analyse ${more.games} more, ${analysisTime(more.games)}`}
+            {going ? (refresh.step ?? 'Analysing') : `Analyse ${more.games} more`}
           </Btn>
         </div>
       )}

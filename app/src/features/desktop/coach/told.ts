@@ -1,12 +1,13 @@
 // What the app itself says in the talk about the board on show, in the coach's voice: the first words of a thread, the
 // verdict on a game and its moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each
 // time from what the server already said, without a model, and nothing of it is kept. Pure.
-import type { AiGame, GameReview, Lesson, Note, ReviewMove, Strength, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, Note, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
 import { firstSentences, plural, plyName } from '../format';
 import { startHere } from '../lessonModel';
+import { jobWords } from '../library/games/words';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
@@ -25,6 +26,12 @@ export interface Known {
   readonly miss: WrongMoveAnswer | null;
   /** Which of Stockfish's steps is near the player's own level. */
   readonly strength: Strength | null;
+  /** The analysis of the game on the board, while it goes on or when it failed. */
+  readonly job: Job | null;
+  /** Stockfish can be asked to analyse a game. */
+  readonly analyses: boolean;
+  /** The kinds of mistake there are puzzles for. */
+  readonly ideas: readonly TrainingPattern[];
 }
 
 /** Names that keep their capital inside a sentence. */
@@ -48,10 +55,15 @@ function aboutBest(move: ReviewMove): string | null {
 
 const momentWords = (move: ReviewMove): string => [aboutMove(plyName(move.ply, move.san), move.comment), aboutBest(move)].filter(Boolean).join('\n\n');
 
-function aboutGame(board: Board, subject: GameSubject, review: GameReview | null): readonly Told[] {
-  if (!review || !subject.ready) return [];
-  if (!review.analysed) return [{ id: 'verdict', spot: null, parts: ['I have not looked at this game yet. Go through it on the board, and ask me about any move.'] }];
-  const waiting = new Set(subject.toSee);
+const NOT_YET = 'I have not looked at this game yet. Go through it on the board, and ask me about any move.';
+
+function aboutGame(board: Board, subject: GameSubject, { review, job }: Known): readonly Told[] {
+  if (!subject.ready) return [];
+  if (!review?.analysed) {
+    const words = !job ? review && NOT_YET : job.status === 'failed' ? (job.error ?? 'Stockfish could not look at this game.') : `${jobWords(job)}. You can go through it already.`;
+    return words ? [{ id: 'verdict', spot: null, parts: [words] }] : [];
+  }
+  const waiting = new Set(subject.toSee ?? []);
   const seen = momentsOf(review).filter((ply) => !waiting.has(ply) && board.line.moves[ply - 1]);
   return [
     ...(review.verdict ? [{ id: 'verdict', spot: null, parts: [review.verdict] }] : []),
@@ -122,7 +134,8 @@ const wasSetUp = (items: readonly TranscriptItem[]) => items.some((item) => item
 function strengthWords(opponent: Opponent, strength: Strength | null): string | null {
   const step = opponent === 'near' ? (strength?.level ?? null) : opponent;
   if (step === null) return null;
-  return strength?.level === step ? `Step ${step} gives away about as much as you do, going by your last ${plural(strength.games, 'game')}.` : `Stockfish plays at step ${step} of 10.`;
+  if (strength?.level !== step) return `Stockfish plays at step ${step} of 10.`;
+  return strength.confidence ? `Step ${step} gives away about as much as you do, going by your last ${plural(strength.games, 'game')}.` : `Stockfish plays at step ${step} of 10, which suits your level.`;
 }
 
 const GOALS = { win: 'You can win this.', draw: 'You can hold this.' } as const;
@@ -135,11 +148,12 @@ function aboutPlay(board: Board, { goal, label }: PlaySubject, strength: Strengt
 }
 
 /** What is said about the board, in the order of the game or the set. `items` is what was said in its thread. */
-export function toldOf(board: Board, { review, lesson, ai, note, strength }: Known, items: readonly TranscriptItem[] = []): readonly Told[] {
+export function toldOf(board: Board, known: Known, items: readonly TranscriptItem[] = []): readonly Told[] {
+  const { lesson, ai, note, strength } = known;
   const { subject } = board;
   const row = (words: string | null): readonly Told[] => (words ? [{ id: 'first', spot: null, parts: [words] }] : []);
   switch (subject.kind) {
-    case 'game': return aboutGame(board, subject, review);
+    case 'game': return aboutGame(board, subject, known);
     case 'puzzles': return aboutPuzzles(subject);
     case 'lesson': return aboutLesson(lesson);
     case 'ai': return aboutAiGame(board, ai);

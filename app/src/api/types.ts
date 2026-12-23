@@ -587,6 +587,8 @@ export interface GameSummary {
   readonly mistakes: number | null;
   readonly blunders: number | null;
   readonly patterns: readonly string[];
+  /** Played by the player, and not a game of others that was pasted. */
+  readonly yours: boolean;
   /** Where it turned, or its last position. */
   readonly board: Picture | null;
 }
@@ -695,8 +697,44 @@ export interface GameReview extends GameSummary {
   readonly report: GameReport | null;
   readonly moments: readonly ReviewMoment[];
   readonly moves: readonly ReviewMove[];
+  /** Every move of a game that is not analysed, and empty for one that is. */
+  readonly line: readonly Move[];
+  /** The longest opening of the book that was played, by the name a lesson on it starts with. */
+  readonly opening_played: string | null;
   readonly depth: number | null;
   readonly player: string;
+}
+
+/** A game that was pasted, before it is kept. */
+export interface ReadGame {
+  /** It was played with the player's own account, so it has a review of its own. */
+  readonly id: string | null;
+  readonly from: 'pgn' | PlayerSite;
+  readonly white: string | null;
+  readonly black: string | null;
+  readonly result: GameResult | null;
+  readonly date: string | null;
+  readonly event: string | null;
+  readonly time_control: string | null;
+  /** The side the player had, when their username is on it. */
+  readonly yours: Color | null;
+  readonly start_fen: string;
+  readonly fen: string;
+  readonly moves: readonly Move[];
+  readonly pgn: string;
+  /** How many further games were in the text. */
+  readonly more: number;
+}
+
+export type GameResult = '1-0' | '0-1' | '1/2-1/2';
+
+export interface KeepGame {
+  readonly pgn: string;
+  /** Whose eyes the review is written for. */
+  readonly side: Color;
+  readonly yours: boolean;
+  /** Only for a game that does not say it itself. */
+  readonly result: GameResult | null;
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';

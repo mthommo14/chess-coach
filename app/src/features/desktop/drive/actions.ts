@@ -3,7 +3,7 @@
 import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
-import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Lesson, LessonLine, LineMove, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
+import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Lesson, LessonLine, LineMove, Move, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
@@ -20,7 +20,7 @@ import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type 
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
-import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
+import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
@@ -165,11 +165,16 @@ export const closeBoard = (id: string) => update((space) => threads.closeBoard(s
 const open = (...boards: readonly Board[]) => update((space) => threads.openSubject(space, newThreadId(), boards, now()));
 
 export function openGame(game: Parameters<typeof gameBoard>[1] & Pick<GameSummary, 'id'>, ply?: number) {
-  open(gameBoard(newId(), game));
+  const known = peek<GameReview>(`game:${game.id}`);
+  const board = gameBoard(newId(), game);
+  open(known ? gameLoaded(board, known) : board);
   // A game that is already open goes to the move that was asked for; one that is loading goes there when it has.
   const { id } = workspace.onShow();
   if (ply !== undefined) void api.game(game.id).then((review) => change((board) => gameLoaded(board, review, ply), id), () => undefined);
 }
+
+/** One that was pasted, with its moves, while Stockfish has yet to look at it. */
+export const openPlayed = (game: Parameters<typeof playedBoard>[1], moves: readonly Move[]) => open(playedBoard(newId(), game, moves));
 
 export const openSet = (set: { readonly id: string; readonly title?: string | null }) => open(setBoard(newId(), set.id, set.title ?? null));
 /** A puzzle that has no set yet. When the page shows it already, it stays on its board. */

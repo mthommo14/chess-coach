@@ -15,7 +15,7 @@ import { phaseOf } from './walk';
 const LONGEST_TITLE = 40;
 
 /** "Ponziani" for "Ponziani Opening": what the opening is called when it is spoken of. */
-export const shortOpening = (name: string) => name.split(':')[0]!.replace(/ (?:Opening|Game|Defen[cs]e)$/, '');
+export const shortOpening = (name: string) => name.split(':')[0]!.replace(/(?<!'s) (?:Opening|Game|Defen[cs]e)$/, '');
 
 /** Cut at a word, with three dots. */
 export function cut(text: string, most = LONGEST_TITLE): string {
@@ -89,7 +89,7 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
   const { subject, line } = main;
   switch (subject.kind) {
     case 'game':
-      if (subject.toSee.length > 0) return `${plural(subject.toSee.length, 'moment')} to look at`;
+      if (subject.toSee?.length) return `${plural(subject.toSee.length, 'moment')} to look at`;
       return subject.endedAt ? `Game, ${dayText(subject.endedAt, now)}` : 'Game';
     case 'puzzles':
       // A practice without an end has no count.

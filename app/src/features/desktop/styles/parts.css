@@ -293,6 +293,10 @@ kbd {
   height: 36px;
   padding: 0 8px;
 }
+/* The box around it shows where the typing goes. */
+.entry input:focus-visible {
+  outline: 0;
+}
 .entry > small {
   color: var(--ink-3);
 }

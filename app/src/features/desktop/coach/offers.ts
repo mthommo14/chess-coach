@@ -31,6 +31,12 @@ export type Act =
   | { readonly kind: 'again'; readonly ply: number }
   /** The puzzles made from this game. */
   | { readonly kind: 'puzzles'; readonly game: string }
+  /** Puzzles on the kind of mistake this move was. */
+  | { readonly kind: 'idea'; readonly pattern: string; readonly game: string; readonly ply: number }
+  /** Stockfish looks at this game. */
+  | { readonly kind: 'look'; readonly game: string }
+  /** A lesson on an opening of the book. */
+  | { readonly kind: 'opening'; readonly name: string; readonly title: string }
   /** Against Stockfish, from the position on the board. */
   | { readonly kind: 'play' }
   | { readonly kind: 'games' }
@@ -67,13 +73,32 @@ const WHY_BRILLIANT = 'Why is it brilliant?';
 /** The move before it, which says whether taking is taking back. */
 const before = (lead: string | null | undefined, fen: string | null | undefined): Sacrifice['before'] => (lead && fen ? { lead_in: lead, fen_before_lead_in: fen } : null);
 
-function afterMoment({ id, toSee }: GameSubject, review: GameReview, ply: number, fen: string, items: readonly TranscriptItem[]): Offers | null {
+/** A lesson on the opening that was played, by the name of the whole opening and not of the line in it. */
+function openingOf(review: GameReview | null): readonly Offer[] {
+  const name = review?.opening_played;
+  if (!name) return [];
+  const title = `The ${name.split(':')[0]}`;
+  return [does(`Teach me the ${name.split(':')[0]}`, { kind: 'opening', name, title })];
+}
+
+/** A game that Stockfish has not looked at. */
+function beforeAnalysis({ id }: GameSubject, { review, job, analyses }: Known, ply: number): Offers | null {
+  const look = analyses && (!job || job.status === 'failed') ? [does(job ? 'Try it again' : 'Look at it now', { kind: 'look', game: id })] : [];
+  const options = [...look, ...(ply === 0 ? openingOf(review) : [])];
+  return options.length === 0 ? null : { prompt: null, options };
+}
+
+const MOST = 5;
+
+function afterMoment({ id, toSee }: GameSubject, review: GameReview, ideas: Known['ideas'], ply: number, fen: string, items: readonly TranscriptItem[]): Offers | null {
   const moments = momentsOf(review);
   const next = moments.find((one) => one > ply);
   const at = moments.indexOf(ply);
   if (at === -1) {
-    if (next === undefined) return null;
-    return { prompt: null, options: [does(toSee.length === moments.length ? 'Show me the first moment' : 'Next moment', { kind: 'go', ply: next })] };
+    // While the moves are still those of the book, and before the first of them.
+    const opening = ply === 0 || review.moves[ply - 1]?.mark === 'book' ? openingOf(review) : [];
+    const options = [...(next === undefined ? [] : [does(toSee?.length === moments.length ? 'Show me the first moment' : 'Next moment', { kind: 'go', ply: next })]), ...opening];
+    return options.length === 0 ? null : { prompt: null, options };
   }
   const move = review.moves[ply - 1]!;
   const bad = isBad(gradeOf(move));
@@ -83,15 +108,18 @@ function afterMoment({ id, toSee }: GameSubject, review: GameReview, ply: number
       ? does(WHY_BRILLIANT, { kind: 'brilliant', move: { fen: move.fen_before, uci: move.uci, before: before(lead?.uci, lead?.fen_before) } })
       : say(bad ? 'Why is it bad?' : 'Why is it good?');
   const last = next === undefined;
+  const mistake = review.moments.find((one) => one.ply === ply)?.pattern;
+  const idea = bad && move.by === 'you' ? ideas.find(({ title }) => title === mistake) : undefined;
   return {
     prompt: moments.length === 1 ? null : `Moment ${at + 1} of ${moments.length}`,
     options: [
       ...(bad && move.by === 'you' ? [does('Let me try this one again', { kind: 'again', ply })] : []),
       ...(wasAsked(items, fen, why.message) ? [] : [why]),
       ...(last ? [] : [does('Next moment', { kind: 'go', ply: next })]),
+      ...(idea && !last ? [does('Puzzles on this idea', { kind: 'idea', pattern: idea.pattern, game: id, ply })] : []),
       ...(last && review.moves.some(({ puzzles }) => puzzles.length > 0) ? [does('Puzzles from this game', { kind: 'puzzles', game: id })] : []),
-      ...(last ? [does('Play it on from here', { kind: 'play' }), does('Look at another game', { kind: 'games' })] : []),
-    ],
+      ...(last ? [does('Play it on from here', { kind: 'play' }), does('Look at another game', { kind: 'games' }), ...openingOf(review)] : []),
+    ].slice(0, MOST),
   };
 }
 
@@ -123,14 +151,16 @@ const ofAiGame = (one: AiOffer): Offer => (one.kind === 'say' ? say(one.label) :
 
 const only = (offer: Offer): Offers => ({ prompt: null, options: [offer] });
 
-function onBoard(board: Board, { review, miss, note, ai }: Known, items: readonly TranscriptItem[]): Offers | null {
+function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): Offers | null {
+  const { review, miss, note, ai, ideas } = known;
   const { subject, line, side } = board;
   if (board.trial) return afterTry(board);
   if (board.retry !== null) return null;
   const fen = fenAt(line);
   switch (subject.kind) {
     case 'game':
-      return review?.analysed && subject.ready ? afterMoment(subject, review, line.cursor, fen, items) : null;
+      if (!subject.ready) return null;
+      return review?.analysed ? afterMoment(subject, review, ideas, line.cursor, fen, items) : beforeAnalysis(subject, known, line.cursor);
     case 'puzzles':
       return runsInto(board, miss) ? only(HAPPENS) : afterPuzzle(subject, fen, items);
     case 'walk':

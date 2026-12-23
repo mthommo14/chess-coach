@@ -78,8 +78,8 @@ export interface GameSubject {
   readonly endedAt: string | null;
   /** Its moves are on the board. */
   readonly ready: boolean;
-  /** The moments of the review that have not been on the board yet, by their ply. */
-  readonly toSee: readonly number[];
+  /** The moments of the review that have not been on the board yet, by their ply. Null while the game is not analysed. */
+  readonly toSee: readonly number[] | null;
 }
 
 /** A puzzle on the board before there is a set with it (`waiting.ts`). */

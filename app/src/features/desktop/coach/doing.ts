@@ -1,15 +1,17 @@
 // What pressing an answer does: the app does it by itself where it can, and the coach is asked where it cannot.
 import { api } from '@/api/client';
-import type { BoardEvent, BrilliantLine, BrilliantWhy, Color } from '@/api/types';
+import type { BoardEvent, BrilliantLine, BrilliantWhy, Color, TrainingSetRequest } from '@/api/types';
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
 import { choose, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBoard, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { messageOf, tell } from '../drive/walks';
+import { startJob } from '../jobs';
 import { invalidate } from '../resource';
 import { boardForCoach } from '../store/forCoach';
 import { shownFen } from '../store/line';
 import type { Board, Thread } from '../store/model';
+import { titleOf } from '../store/names';
 import { setBoard } from '../store/subjects';
 import { putBoard, touch } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
@@ -31,10 +33,10 @@ async function alone(thread: string, work: () => Promise<void>) {
   }
 }
 
-/** The puzzles made from this game, on a board beside it. */
-const puzzlesOf = (thread: string, game: string) =>
+/** Puzzles that come from this game or from a mistake in it, on a board beside it. */
+const puzzlesOf = (thread: string, request: TrainingSetRequest) =>
   alone(thread, async () => {
-    const { id, title } = await api.makeTrainingSet({ game_id: game });
+    const { id, title } = await api.makeTrainingSet(request);
     invalidate('sets');
     workspace.update((space) => touch(putBoard(space, thread, setBoard(newId(), id, title)), thread, Date.now()));
   });
@@ -91,7 +93,10 @@ function act(one: Act, words: string) {
   switch (one.kind) {
     case 'go': return goTo(one.ply);
     case 'again': return retry(one.ply);
-    case 'puzzles': return void puzzlesOf(thread.id, one.game);
+    case 'puzzles': return void puzzlesOf(thread.id, { game_id: one.game });
+    case 'idea': return void puzzlesOf(thread.id, { count: 10, pattern: one.pattern, source: 'mix', just_seen: { game_id: one.game, ply: one.ply } });
+    case 'look': return void startJob({ kind: 'game', game: one.game }, titleOf(thread));
+    case 'opening': return teach({ opening: one.name }, one.title);
     case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
     case 'games': return visit('games');
     case 'takeBack': return takeBack();

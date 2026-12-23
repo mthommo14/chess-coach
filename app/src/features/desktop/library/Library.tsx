@@ -4,14 +4,14 @@ import type { ComponentType } from 'react';
 import type { LibraryView } from '../store/model';
 import { AiGames } from './AiGames';
 import { Encyclopedia } from './Encyclopedia';
-import { GamesLibrary } from './GamesLibrary';
+import { Games } from './Games';
 import { Lessons } from './Lessons';
 import { ProgressLibrary } from './ProgressLibrary';
 import { Puzzles } from './Puzzles';
 import { You } from './You';
 
 const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
-  games: GamesLibrary,
+  games: Games,
   puzzles: Puzzles,
   lessons: Lessons,
   ai: AiGames,
@@ -21,7 +21,7 @@ const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
 };
 
 /** Those that are made of `Page`, which has its own room around it. The others get it here until they are, and then this goes. */
-const WHOLE: ReadonlySet<LibraryView> = new Set(['puzzles', 'ai', 'lessons', 'encyclopedia']);
+const WHOLE: ReadonlySet<LibraryView> = new Set(['games', 'puzzles', 'ai', 'lessons', 'encyclopedia']);
 
 export function Library({ view }: { readonly view: LibraryView }) {
   const Page = PAGES[view];

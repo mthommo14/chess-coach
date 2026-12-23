@@ -1,4 +1,4 @@
-import { analysisTime, moreToAnalyse } from './coverage';
+import { moreToAnalyse } from './coverage';
 
 const NOW = Date.parse('2026-12-20T12:00:00Z');
 /** Games that ended this many days ago; the ones listed in `done` are analysed. */
@@ -19,9 +19,5 @@ describe('how far back to analyse', () => {
   it('offers nothing when all are analysed or out of reach', () => {
     expect(moreToAnalyse(games([1, 2], [1, 2]), 2, 20, NOW)).toBeNull();
     expect(moreToAnalyse(games([400]), 0, 20, NOW)).toBeNull();
-  });
-
-  it('says how long it takes', () => {
-    expect([1, 13, 89, 91, 150].map(analysisTime)).toEqual(['about 2 minutes', 'about 20 minutes', 'about 2 hours', 'about 2 hours', 'about 4 hours']);
   });
 });

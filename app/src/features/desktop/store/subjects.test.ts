@@ -11,7 +11,7 @@ import { canMove, move } from './moves';
 import { engineMove, gameFrom, playFen, positionBoard } from './play';
 import { conceals, contextOf, controllerOf, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
+  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
@@ -46,20 +46,35 @@ test('a board says that it is loading until there is something on it', () => {
 });
 
 describe('a finished game', () => {
-  test('opens at the player\'s own first moment, and keeps its place after that', () => {
+  test('opens at its first moment, whoever played it, and keeps its place after that', () => {
     const board = reviewed();
-    expect(board.line.cursor).toBe(3);
-    expect(contextOf(board)).toBe('2.Qh5');
-    const back = step(board, -2);
-    expect(gameLoaded(back, REVIEW)).toBe(back);
-    expect(gameLoaded(back, REVIEW, 2).line.cursor).toBe(2);
+    expect(board.line.cursor).toBe(2);
+    expect(contextOf(board)).toBe('1...e5');
+    const on = step(board, 1);
+    expect(gameLoaded(on, REVIEW)).toBe(on);
+    expect(gameLoaded(on, REVIEW, 1).line.cursor).toBe(1);
   });
 
   test('counts the moments that have not been on the board yet', () => {
     const left = (board: Board) => (board.subject.kind === 'game' ? board.subject.toSee : null);
-    expect(left(reviewed())).toEqual([2]);
-    expect(left(step(reviewed(), -1))).toEqual([]);
+    expect(left(reviewed())).toEqual([3]);
+    expect(left(step(reviewed(), 1))).toEqual([]);
     expect(left(gameLoaded(gameBoard('g', REVIEW), REVIEW, 1))).toEqual([2, 3]);
+  });
+
+  test('that is not analysed has its moves from the start, and learns its moments where it stands', () => {
+    const line = REVIEW.moves.map(({ uci, san }) => ({ uci, san }));
+    const early = { ...REVIEW, analysed: false, moments: [], moves: [], line } as unknown as GameReview;
+    const board = gameLoaded(gameBoard('g', early), early);
+    expect(board.line).toMatchObject({ cursor: 0, moves: [{ san: 'e4', by: 'me' }, { san: 'e5', by: 'engine' }, { san: 'Qh5', by: 'me' }] });
+    expect(board.subject).toMatchObject({ ready: true, toSee: null });
+    const later = gameLoaded(step(board, 2), REVIEW);
+    expect(later.line.cursor).toBe(2);
+    expect(later.subject).toMatchObject({ toSee: [3] });
+    // One that was pasted has them before the server does.
+    const pasted = playedBoard('g', REVIEW, line);
+    expect(pasted.line).toEqual(board.line);
+    expect(gameLoaded(pasted, early)).toBe(pasted);
   });
 
   test('that was opened by its id alone is turned to the player\'s side once it is known', () => {
@@ -69,7 +84,7 @@ describe('a finished game', () => {
 
   test('is told to the coach by its id and move, on the player\'s own side', () => {
     const told = boardForCoach({ ...reviewed(), orientation: 'black' });
-    expect(told).toMatchObject({ mode: 'free', game: { game_id: 'g1', ply: 3 }, orientation: 'white', moves: [], start_fen: told.fen });
+    expect(told).toMatchObject({ mode: 'free', game: { game_id: 'g1', ply: 2 }, orientation: 'white', moves: [], start_fen: told.fen });
   });
 });
 

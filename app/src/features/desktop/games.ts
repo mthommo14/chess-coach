@@ -1,32 +1,77 @@
-// The list of games, shared by the parts that read it, and the check for new ones.
+// The list of games, shared by the parts that read it, and the look for new ones.
 import { api } from '@/api/client';
-import type { GameOutcome, GamesPage } from '@/api/types';
+import type { GameOutcome, GamesPage, GameSummary, TimeClass } from '@/api/types';
 
-import type { IconName } from './Icon';
 import { startJob } from './jobs';
-import { useResource } from './resource';
+import { peek, provide, useResource } from './resource';
 
-/** The mark of each result. */
-export const RESULT: Record<GameOutcome, { readonly icon: IconName; readonly tone: 'good' | 'bad' | 'muted' }> = {
-  won: { icon: 'circle-check', tone: 'good' },
-  lost: { icon: 'circle-x', tone: 'bad' },
-  drew: { icon: 'circle-minus', tone: 'muted' },
-};
+const PAGE = 25;
+/** Every game, those that ended one way, or those of one speed. */
+export type Filter = 'all' | GameOutcome | TimeClass;
 
-export const PAGE = 25;
-export type Filter = 'all' | GameOutcome;
+const OUTCOMES: readonly Filter[] = ['won', 'lost', 'drew'];
+const isOutcome = (filter: Filter): filter is GameOutcome => OUTCOMES.includes(filter);
 
-export const pageKey = (filter: Filter, page: number) => `games:${filter}:${page}`;
-
-/** One page of games of every speed. A null page loads nothing. */
-export function useGames(filter: Filter, page: number | null) {
-  return useResource<GamesPage>(page === null ? null : pageKey(filter, page), () =>
-    api.games({ speed: 'all', limit: PAGE, offset: (page ?? 0) * PAGE, ...(filter === 'all' ? {} : { outcome: filter }) }),
-  );
+/** What the list is narrowed to: a kind of game, and words to find an opponent or an opening by. */
+export interface Asked {
+  readonly filter: Filter;
+  readonly words: string;
 }
 
-/** The newest rapid games, as many as the server gives at once: enough to search, and to see how far back the analysis has got. */
+const ask = ({ filter, words }: Asked, limit: number, offset: number) =>
+  api.games({
+    limit,
+    offset,
+    speed: filter === 'all' || isOutcome(filter) ? 'all' : filter,
+    ...(isOutcome(filter) ? { outcome: filter } : {}),
+    ...(words ? { q: words } : {}),
+  });
+
+/** The newest games of every speed. */
+export const useGames = () => useResource<GamesPage>('games:first', () => ask({ filter: 'all', words: '' }, PAGE, 0));
+
+/** The newest rapid games, as many as the server gives at once: enough to see how far back the analysis has got. */
 export const useNewestGames = () => useResource<GamesPage>('games:newest', () => api.games({ limit: 100 }));
 
-/** Fetches the newest games and analyses the rapid ones of the last `days`. */
-export const refreshGames = (days: number) => startJob({ kind: 'refresh', days });
+// ---------- a list that grows ----------
+
+const AT_ONCE = 50;
+
+export interface GameList {
+  readonly games: readonly GameSummary[];
+  readonly total: number;
+}
+
+/** How many pages of each list are on show, so that all of them are asked for again when something changed. */
+const shown = new Map<string, number>();
+
+export const listKey = ({ filter, words }: Asked) => `games:list:${filter}:${words}`;
+
+/** Pages after one another. A game that ended in the meantime moves the others along, so one can come twice. */
+export function joined(pages: readonly GameList[]): GameList {
+  const games = new Map(pages.flatMap((page) => page.games).map((game) => [game.id, game]));
+  return { games: [...games.values()], total: pages.at(-1)!.total };
+}
+
+/** The games that fit, the newest first, as far as they were asked for. */
+export function useGameList(asked: Asked) {
+  const key = listKey(asked);
+  return useResource<GameList>(key, async () => joined(await Promise.all(Array.from({ length: shown.get(key) ?? 1 }, (_, page) => ask(asked, AT_ONCE, page * AT_ONCE)))));
+}
+
+/** The next page, after those that are here. */
+export async function moreGames(asked: Asked): Promise<void> {
+  const key = listKey(asked);
+  const pages = shown.get(key) ?? 1;
+  const next = await ask(asked, AT_ONCE, pages * AT_ONCE);
+  const here = peek<GameList>(key);
+  if (!here || (shown.get(key) ?? 1) !== pages) return;
+  shown.set(key, pages + 1);
+  provide(key, joined([here, next]));
+}
+
+/** Days of games a look for new ones goes back over. */
+const LOOK_DAYS = 7;
+
+/** Fetches the newest games and analyses those of the last `days`. */
+export const refreshGames = (days: number = LOOK_DAYS) => startJob({ kind: 'refresh', days });

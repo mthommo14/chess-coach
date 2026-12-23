@@ -47,3 +47,15 @@ test('a job the server has forgotten is not waited for, and one it could not be 
   await jest.advanceTimersByTimeAsync(60_000);
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+test('a game is read again at each step of its analysis, for it is ready before its puzzles are', async () => {
+  const at = (step: string) => job({ kind: 'game', game_id: '5', step });
+  start.mockResolvedValue(at('Analysing it in full'));
+  read.mockResolvedValueOnce(at('Analysing it in full')).mockResolvedValue(at('Checking new puzzles'));
+  await startJob({ kind: 'game', game: '5' });
+  await jest.advanceTimersByTimeAsync(1600);
+  expect(invalidate).not.toHaveBeenCalled();
+  await jest.advanceTimersByTimeAsync(1600);
+  expect(invalidate).toHaveBeenCalledTimes(1);
+  expect(invalidate).toHaveBeenCalledWith('game:5');
+});

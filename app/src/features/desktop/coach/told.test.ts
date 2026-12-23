@@ -1,4 +1,4 @@
-import type { AiGame, GameReview, Lesson, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, Note, PuzzleSet, ReviewMove, Strength, Walk, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { sessionAt } from '@/features/puzzle/session';
 
@@ -8,7 +8,7 @@ import { gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, job: null, analyses: true, ideas: [] };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -129,6 +129,8 @@ describe('a board of the player\'s own', () => {
   test('begins with who has the other side, and how strong it is once that is known', () => {
     expect(said(gameFrom('b', {}))).toEqual(['Ask me whenever you like.']);
     expect(said(gameFrom('b', {}), { ...NOTHING, strength })).toEqual(['Step 4 gives away about as much as you do, going by your last 44 games. Ask me whenever you like.']);
+    // Without enough games to go by, the step comes from the level of the player.
+    expect(said(gameFrom('b', {}), { ...NOTHING, strength: { ...strength, level: 1, confidence: null, games: 0 } })).toEqual(['Stockfish plays at step 1 of 10, which suits your level. Ask me whenever you like.']);
     expect(said(gameFrom('b', { level: 3, goal: 'win' }), { ...NOTHING, strength })).toEqual(['You can win this. Stockfish plays at step 3 of 10. Ask me whenever you like.']);
   });
 
@@ -173,4 +175,16 @@ test('a lesson that waits says at which move', () => {
   expect(at('paused', 4)!.parts).toEqual(['We are at move 2. Go on when you like.']);
   expect(at('paused', 0)!.parts).toEqual(['We are at move 1. Go on when you like.']);
   expect(at('going', 3)).toBeNull();
+});
+
+test('a game that is not analysed says so, and what goes on while it is', () => {
+  const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, ready: true, toSee: null };
+  const review = { analysed: false, moments: [], moves: [] } as unknown as GameReview;
+  const job = { kind: 'game', status: 'running', step: 'Analysing it in full', done: 34, total: 80, error: null } as Job;
+  const said = (known: Partial<Known>) => words(toldOf(board(subject), { ...NOTHING, ...known }));
+  expect(said({ review })).toEqual(['I have not looked at this game yet. Go through it on the board, and ask me about any move.']);
+  // One that was pasted is on the board before the server has it.
+  expect(said({ job })).toEqual(['Stockfish is looking at the moves, 34 of 80. You can go through it already.']);
+  expect(said({ review, job: { ...job, status: 'failed', error: 'Stockfish stopped.' } })).toEqual(['Stockfish stopped.']);
+  expect(said({})).toEqual([]);
 });

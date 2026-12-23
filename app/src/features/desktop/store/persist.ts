@@ -120,7 +120,7 @@ function readSubject(value: unknown): Subject | null {
         opponent: text(stored.opponent),
         endedAt: text(stored.endedAt),
         ready: flag(stored.ready),
-        toSee: list(stored.toSee).filter((ply) => typeof ply === 'number'),
+        toSee: stored.toSee === null ? null : list(stored.toSee).filter((ply) => typeof ply === 'number'),
       };
     case 'puzzles':
       return { kind: 'puzzles', id, title, count: count(stored.count), done: count(stored.done), session: null, resume: readResume(stored.resume), waits: readWaits(stored.waits) };

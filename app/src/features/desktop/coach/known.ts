@@ -1,7 +1,12 @@
 // What the server knows about a board, for what is said and offered about it.
-import { useAiGame, useLesson, useMiss, useNote, useReview, useStrength } from '../drive/data';
+import { useSite } from '@/api/site';
+
+import { useAiGame, useLesson, useMiss, useNote, useReview, useStrength, useTraining } from '../drive/data';
+import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import type { Known } from './told';
+
+const NONE: Known['ideas'] = [];
 
 /** Whether what there is to say about a board is still on its way. */
 export function useWaits(board: Board): boolean {
@@ -11,6 +16,7 @@ export function useWaits(board: Board): boolean {
 
 export function useKnown(board: Board): Known {
   const { subject } = board;
+  const game = subject.kind === 'game' ? subject.id : null;
   return {
     review: useReview(board).data,
     lesson: useLesson(board).data,
@@ -18,5 +24,9 @@ export function useKnown(board: Board): Known {
     note: useNote(subject.kind === 'note' ? subject.id : null).data,
     miss: useMiss(board).data,
     strength: useStrength().data,
+    job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
+    // The hosted copy has no computer for it.
+    analyses: !useSite().hosted,
+    ideas: useTraining().data?.patterns ?? NONE,
   };
 }

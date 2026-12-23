@@ -51,7 +51,12 @@ async function poll() {
       else failed = true;
     }
     else if (result.value.status === 'done') finished(result.value);
-    else put(result.value);
+    else {
+      const { game_id: game, step } = result.value;
+      put(result.value);
+      // A game can be read before the last of its puzzles is checked.
+      if (game && step !== active[index]!.step) invalidate(`game:${game}`);
+    }
   }
   misses = failed ? misses + 1 : 0;
   schedule();
@@ -73,14 +78,17 @@ export function resumeJobs() {
   );
 }
 
+/** Waits for a job that was started another way. `name` is what its toast calls it. */
+export function followJob(job: Job, name?: string) {
+  if (name) names.set(job.id, name);
+  put(job);
+  schedule();
+}
+
 /** Starts a job. `name` is what its toast calls it. */
 export function startJob(request: JobRequest, name?: string) {
   return api.startJob(request).then(
-    (job) => {
-      if (name) names.set(job.id, name);
-      put(job);
-      schedule();
-    },
+    (job) => followJob(job, name),
     (error: unknown) => {
       showToast(error instanceof ApiError ? error.message : 'That could not be started.', { tone: 'error' });
     },

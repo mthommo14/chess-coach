@@ -2,7 +2,7 @@
 import type { GameReview } from '@/api/types';
 
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
-import type { Board, Line } from '../store/model';
+import { START_FEN, type Board, type Line } from '../store/model';
 import { brilliantAt } from '../store/subjects';
 
 export interface Ply {
@@ -52,7 +52,8 @@ export function sentenceFor(board: Board): string | null {
     case 'ai':
       return subject.status === 'playing' ? 'The first move is on its way.' : null;
     case 'game':
-      return subject.ready ? 'This game has no moves.' : null;
+      // From another position than the first it is a picture of the game, and its moves are on their way.
+      return subject.ready && board.line.start === START_FEN ? 'This game has no moves.' : null;
     case 'lesson':
       return subject.drill ? 'Play the first move of the line.' : null;
     case 'note':

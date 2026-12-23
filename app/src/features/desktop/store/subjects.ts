@@ -1,5 +1,5 @@
 // Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
-import type { AiGame, GameReview, GameSummary, Lesson, LessonLine, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
+import type { AiGame, Color, GameReview, GameSummary, Lesson, LessonLine, Move, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
 import { createPuzzleState, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
@@ -14,27 +14,43 @@ import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type LessonSub
 export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'time_class' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at'>>): Board =>
   newBoard(
     id,
-    { kind: 'game', id: game.id, speed: game.time_class, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, ready: false, toSee: [] },
+    { kind: 'game', id: game.id, speed: game.time_class, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, ready: false, toSee: null },
     { side: game.color, orientation: game.color },
   );
 
-/** Puts the game's moves on its board, at the first of its moments, or at `ply`. A board that has them keeps its place. */
+const gameLine = (moves: readonly Move[], color: Color, start = START_FEN) => lineFrom(start, moves, (index) => ((index % 2 === 0) === (color === 'white') ? 'me' : 'engine'));
+
+/** A game whose moves are known before the server has it: one that was pasted. */
+export const playedBoard = (id: string, game: Parameters<typeof gameBoard>[1], moves: readonly Move[]): Board => {
+  const board = gameBoard(id, game);
+  return board.subject.kind === 'game' ? { ...board, subject: { ...board.subject, ready: true }, line: gameLine(moves, game.color) } : board;
+};
+
+/**
+ * Puts the game's moves on its board, at the first of its moments, or at `ply`. A board that has them keeps its place, and
+ * learns what there is to see once the game is analysed.
+ */
 export function gameLoaded(board: Board, review: GameReview, ply?: number): Board {
   if (board.subject.kind !== 'game' || board.subject.id !== review.id) return board;
   const { subject } = board;
-  const placed = subject.ready && board.line.moves.length === review.moves.length;
-  if (placed && ply === undefined) return subject.opponent === null ? { ...board, subject: { ...subject, opponent: review.opponent, endedAt: review.ended_at } } : board;
-  const line = lineFrom(review.moves[0]?.fen_before ?? START_FEN, review.moves, (index) => (review.moves[index]!.by === 'you' ? 'me' : 'engine'));
-  const moments = momentsOf(review);
-  const first = moments.find((at) => review.moves[at - 1]?.by === 'you') ?? moments[0];
-  const cursor = Math.min(line.moves.length, ply ?? first ?? 0);
-  const toSee = (placed ? subject.toSee : moments).filter((at) => at !== cursor);
+  const { time_class: speed, outcome, opponent, ended_at: endedAt, moves, color } = review;
+  const played = moves.length > 0 ? moves : review.line;
+  const moments = review.analysed ? momentsOf(review) : null;
+  const known = { ...subject, speed, outcome, opponent, endedAt, ready: true };
+  const placed = subject.ready && board.line.moves.length === played.length;
+  if (placed && ply === undefined) {
+    const toSee = subject.toSee ?? moments?.filter((at) => at !== board.line.cursor) ?? null;
+    return subject.opponent === opponent && toSee === subject.toSee ? board : { ...board, subject: { ...known, toSee } };
+  }
+  const line = gameLine(played, color, moves[0]?.fen_before);
+  const cursor = Math.min(line.moves.length, ply ?? moments?.[0] ?? 0);
+  const toSee = (placed ? (subject.toSee ?? moments) : moments)?.filter((at) => at !== cursor) ?? null;
   return {
     ...board,
-    subject: { ...subject, speed: review.time_class, outcome: review.outcome, opponent: review.opponent, endedAt: review.ended_at, ready: true, toSee },
+    subject: { ...known, toSee },
     line: { ...line, cursor },
     // A game opened by its id alone is only now known to be the player's as one colour.
-    ...(subject.opponent === null ? { side: review.color, orientation: review.color } : {}),
+    ...(subject.opponent === null ? { side: color, orientation: color } : {}),
     trial: null,
     show: null,
     retry: null,

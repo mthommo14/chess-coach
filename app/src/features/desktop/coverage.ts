@@ -22,11 +22,3 @@ export function moreToAnalyse(games: readonly Pick<GameSummary, 'ended_at' | 'an
   const days = Math.max(1, Math.floor(last) + 1);
   return { days, games: ages.filter((age) => age < days).length };
 }
-
-/** At about a minute and a half a game, as measured on two cores: "about 15 minutes", "about 2 hours". */
-export function analysisTime(games: number): string {
-  const minutes = games * 1.5;
-  if (minutes < 5) return `about ${Math.ceil(minutes)} minutes`;
-  if (minutes < 90) return `about ${Math.round(minutes / 5) * 5} minutes`;
-  return `about ${Math.round(minutes / 60)} hours`;
-}

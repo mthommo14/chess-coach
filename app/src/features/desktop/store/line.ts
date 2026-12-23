@@ -67,7 +67,7 @@ const clamp = (value: number, most: number) => Math.max(0, Math.min(most, value)
 /** A moment of the game that has been on the board is no longer one to look at. */
 function seen(board: Board): Board {
   const { subject, line } = board;
-  if (subject.kind !== 'game' || !subject.toSee.includes(line.cursor)) return board;
+  if (subject.kind !== 'game' || !subject.toSee?.includes(line.cursor)) return board;
   return { ...board, subject: { ...subject, toSee: subject.toSee.filter((ply) => ply !== line.cursor) } };
 }
 
