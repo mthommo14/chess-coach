@@ -34,18 +34,24 @@ log = logging.getLogger("chess_coach.signin")
 COOKIE = "__Host-chessbrain"  # the prefix makes browsers insist on Secure, Path=/ and this exact host
 LINK_COOKIE = "__Host-chessbrain-link"
 DAYS = 30
+LINK_PATH = "/api/sign-in/link"
 LINK_SECONDS = 3600  # as long as Supabase's email is good for
 OPEN = {
     ("GET", "/api/health"),
     ("POST", "/api/sign-in/code"),
     ("POST", "/api/sign-in"),
-    ("GET", "/api/sign-in/link"),
+    ("GET", LINK_PATH),
 }
 NEEDED = ("ALLOWED_EMAIL", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD")
 
-# (tries, seconds): for one network address, which is told, and for the allowed address, which is not.
-LIMITS = {"code": (5, 900), "check": (10, 900)}
-OWNER_LIMITS = {"code": (6, 3600), "check": (30, 3600)}
+# How many, in how many seconds: for one network address, which is told, and for the allowed address, which is not.
+# At most 20 guesses a day reach Supabase, 7,300 a year. If a code were waiting at every one of them, the chance that a
+# stranger guesses one in a year is 1 in 137 with codes of 6 digits, and 1 in 13,700 with 8. One network can use at
+# most half of a day's guesses and emails. A link is not guessed: it needs a secret from the browser that asked for it.
+# So it has a limit of its own, and still signs the owner in when a stranger has used up the guesses.
+HOUR, DAY = 3600, 86400
+LIMITS = {"code": ((3, 900), (5, DAY)), "check": ((5, 900), (10, DAY)), "link": ((20, 900),)}
+OWNER_LIMITS = {"code": ((5, HOUR), (10, DAY)), "check": ((10, HOUR), (20, DAY))}
 CODE_REPLY_SECONDS = 2.0  # every request for a code is answered after exactly this long
 WRONG_REPLY_SECONDS = 1.5
 
@@ -55,8 +61,23 @@ def check_settings() -> None:
     missing = [k for k in NEEDED if not os.environ.get(k, "").strip()]
     if missing:
         raise RuntimeError(f"The hosted copy needs {', '.join(missing)}.")
+    if not _addresses():
+        raise RuntimeError("The hosted copy needs CHESS_COACH_SITE, its own host name, where Vercel does not give it.")
     if os.environ.get("CHESS_COACH_STATE") != "postgres":
         raise RuntimeError("The hosted copy needs CHESS_COACH_STATE=postgres: its disk is wiped and never shared.")
+
+
+def _addresses() -> list[str]:
+    """This site's own host names. Vercel names them: the live one, the branch's and this deployment's."""
+    names = os.environ.get("CHESS_COACH_SITE", "").split(",")
+    names += [os.environ.get(f"VERCEL_{k}", "") for k in ("PROJECT_PRODUCTION_URL", "BRANCH_URL", "URL")]
+    return [n.strip().lower() for n in names if n.strip()]
+
+
+def _link_target(request: Request) -> str:
+    """Where the link in the email leads. The Host header only chooses among our own names, and is never copied."""
+    ours, asked = _addresses(), request.headers.get("host", "").lower()
+    return f"https://{asked if asked in ours else ours[0]}{LINK_PATH}"
 
 
 def _allowed() -> str:
@@ -81,17 +102,17 @@ def _who(request: Request) -> str:
     return hmac.new(os.environ["SUPABASE_SECRET_KEY"].encode(), given.encode(), "sha256").hexdigest()
 
 
-def _over(what: str, who: str, limit: tuple[int, int]) -> bool:
-    """Count this try, and say whether there have been too many. It is counted first, so tries sent together all
-    see each other."""
-    tries, seconds = limit
+def _over(what: str, who: str, limits: tuple[tuple[int, int], ...]) -> int:
+    """Count this try, and return the seconds of the longest limit it breaks, or 0. It is counted first, so tries
+    sent together all see each other."""
     now = time.time()
     with state.connect() as con:
-        con.execute("DELETE FROM sign_in_tries WHERE at < ?", (now - 86400,))
+        con.execute("DELETE FROM sign_in_tries WHERE at < ?", (now - DAY,))
         con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, ?, ?)", (what, who, now))
     with state.connect() as con:
         sql = "SELECT count(*) FROM sign_in_tries WHERE what = ? AND who = ? AND at > ?"
-        return con.execute(sql, (what, who, now - seconds)).fetchone()[0] > tries
+        broken = [s for tries, s in limits if con.execute(sql, (what, who, now - s)).fetchone()[0] > tries]
+    return max(broken, default=0)
 
 
 # ---------- the session ----------
@@ -134,7 +155,7 @@ def _set_cookie(reply, name: str, value: str, seconds: int, same_site: str) -> N
 
 def _send(email: str, challenge: str, back_to: str) -> None:
     if _over("code", "owner", OWNER_LIMITS["code"]):
-        log.warning("no sign-in email sent: too many were asked for this hour")
+        log.warning("no sign-in email sent: too many were asked for")
         return
     reply = supabase.client().post(
         "/auth/v1/otp", params={"redirect_to": back_to},
@@ -194,8 +215,10 @@ def router() -> APIRouter:
     r = APIRouter()
 
     async def allow(what: str, request: Request) -> None:
-        if await run_in_threadpool(_over, what, _who(request), LIMITS[what]):
-            raise ApiError(429, "too_many", "Too many tries. Wait 15 minutes, then try again.")
+        if seconds := await run_in_threadpool(_over, what, _who(request), LIMITS[what]):
+            wait = "Wait 15 minutes, then try again" if seconds < DAY else "Try again tomorrow"
+            link = "" if what == "link" else " The link in an email you already have still works."
+            raise ApiError(429, "too_many", f"Too many tries. {wait}.{link}")
 
     @r.post("/sign-in/code")
     async def ask_for_code(body: CodeIn, request: Request) -> JSONResponse:
@@ -204,8 +227,7 @@ def router() -> APIRouter:
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         if _is_allowed(body.email):
-            back_to = str(request.url_for("sign_in_link").replace(scheme="https"))
-            task = asyncio.create_task(run_in_threadpool(_send, _allowed(), challenge, back_to))
+            task = asyncio.create_task(run_in_threadpool(_send, _allowed(), challenge, _link_target(request)))
             _sending.add(task)
             task.add_done_callback(_sent)
         await asyncio.sleep(max(0.0, started + CODE_REPLY_SECONDS - time.monotonic()))
@@ -235,10 +257,10 @@ def router() -> APIRouter:
         reply.delete_cookie(LINK_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return reply
 
-    @r.get("/sign-in/link", name="sign_in_link")
+    @r.get("/sign-in/link")
     async def follow_link(request: Request, code: str = "") -> RedirectResponse:
         """Where the link in the email ends. It answers with a page, because a person is looking at it."""
-        await allow("check", request)
+        await allow("link", request)
         verifier = request.cookies.get(LINK_COOKIE)
         problem = "link"
         if not verifier:

@@ -14,6 +14,8 @@ class Supabase:
         self.objects: dict[str, bytes] = {}
         self.uploads: list[str] = []
         self.sent: list[dict] = []  # the emails asked for
+        self.user = OWNER  # whom its answers name
+        self.checked = 0  # codes it was asked about
         self.ended = 0  # its own sessions that were ended
         self.away = False
         self.challenge: str | None = None
@@ -54,10 +56,11 @@ class Supabase:
         return httpx.Response(400, json={"statusCode": "404", "error": "not_found", "message": "Object not found"})
 
     def _auth(self, path: str, request: httpx.Request, body: dict) -> httpx.Response:
-        session = {"access_token": "theirs", "refresh_token": "r", "user": {"email": OWNER}}
+        session = {"access_token": "theirs", "refresh_token": "r", "user": {"email": self.user}}
         if path == "otp":
             self.sent.append(body | {"back_to": request.url.params["redirect_to"]})
             return httpx.Response(200, json={})
+        self.checked += path == "verify"
         if path == "verify" and body == {"type": "email", "email": OWNER, "token": CODE}:
             return httpx.Response(200, json=session)
         if path == "token" and body["auth_code"] == "from-the-link":

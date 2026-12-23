@@ -576,19 +576,23 @@ Only on the hosted copy, like the three below.
 Request: `{ "email": "alex@example.com" }`.
 Asks for a sign-in email, which holds a code, a link, or both.
 Returns `200` with `{ "ok": true }` for every address, after the same time, whether or not an email was sent.
-`429` with `too_many` after five requests in 15 minutes from one network address.
+`429` with `too_many` after three requests in 15 minutes or five in a day from one network address.
+The owner's address gets at most five emails an hour and ten a day; past that the answer is the same and no email is sent.
+The link in the email leads to one of the site's own addresses, whatever the request's `Host` says.
 
 ### POST /api/sign-in
 
 Request: `{ "email": "alex@example.com", "code": "123456" }`, with a code of 6 to 10 digits.
 Returns `200` with `{ "ok": true }` and sets the session cookie.
 Anything that is not the right code for the right address gets the same `400` with `bad_request`.
-`429` with `too_many` after ten tries in 15 minutes from one network address.
+`429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
+Past ten tries an hour or twenty a day for the owner's address, from everywhere together, even the right code gets that `400`.
 
 ### GET /api/sign-in/link
 
 Where the link in the email leads, with `?code=` added by Supabase.
 It signs in the browser that asked for the email and redirects to `/`.
+It works when the tries for codes are used up, and has a limit of its own: twenty in 15 minutes from one network address.
 When it cannot, it redirects to `/?sign_in=link` (the link is used, old or not valid) or `/?sign_in=browser` (another browser asked for it), and the app says so.
 
 ### POST /api/sign-out

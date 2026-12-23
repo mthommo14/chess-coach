@@ -7,7 +7,7 @@ describe('signing in', () => {
 
   it('says why a link did not work, and nothing when there was none', () => {
     expect(linkProblem('?sign_in=link')).toMatch('new email');
-    expect(linkProblem('?view=games&sign_in=browser')).toMatch('another browser');
+    expect(linkProblem('?view=games&sign_in=browser')).toMatch('the browser that asked for it');
     expect(linkProblem('?sign_in=other')).toBeNull();
     expect(linkProblem('')).toBeNull();
   });

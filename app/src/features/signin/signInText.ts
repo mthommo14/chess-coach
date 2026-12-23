@@ -5,7 +5,7 @@ export const cleanCode = (typed: string): string => typed.replace(/\s/g, '');
 
 const LINK_PROBLEMS: Record<string, string> = {
   link: 'That link did not work. It may be old or already used, so ask for a new email.',
-  browser: 'That link opened in another browser than the one that asked for it. Ask for the email here, then open its link here.',
+  browser: 'That link only works in the browser that asked for it. To sign in on this one, enter your email below, then open the link in the new email here.',
 };
 
 /** Why the link in the email did not sign the player in, from the address it came back to. */

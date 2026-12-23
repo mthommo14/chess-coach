@@ -26,6 +26,7 @@ def site(shared, built, supabase, monkeypatch):
     for name, value in {
         "CHESS_COACH_HOSTED": "1", "ALLOWED_EMAIL": f" {OWNER.title()} ", "SUPABASE_DB_HOST": "db",
         "SUPABASE_DB_PASSWORD": "test", "CHESS_COACH_PROVIDER": "openrouter", "OPENROUTER_API_KEY": "test",
+        "CHESS_COACH_SITE": "", "VERCEL_PROJECT_PRODUCTION_URL": "chess.example", "VERCEL_URL": "chess-1.example",
     }.items():  # fmt: skip
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", 0.3)
@@ -141,24 +142,85 @@ def test_a_failed_email_is_not_shown(site, supabase):
 
 
 def test_tries_are_limited_for_each_network(site, supabase):
-    for n in range(1, 8):
+    for n in range(1, 6):
         reply = site.post("/api/sign-in/code", json={"email": "a@b.c"}, headers={"x-real-ip": "203.0.113.5"})
-        assert reply.status_code == (200 if n <= 5 else 429)
-    assert "Too many" in reply.json()["error"]["message"]
-    for n in range(12):  # the same household, by IPv6
+        assert reply.status_code == (200 if n <= 3 else 429)
+    assert "15 minutes" in reply.json()["error"]["message"]
+    for n in range(6):  # the same household, by IPv6
         reply = site.post(
             "/api/sign-in", json={"email": OWNER, "code": "000000"}, headers={"x-real-ip": f"2001:db8::{n + 1}"}
         )
     assert reply.status_code == 429
     assert enter(site).status_code == 200  # another network is not held up
+    _age_tries(1000)
+    for _ in range(3):
+        reply = site.post("/api/sign-in/code", json={"email": "a@b.c"}, headers={"x-real-ip": "203.0.113.5"})
+    assert reply.status_code == 429 and "tomorrow" in reply.json()["error"]["message"]
+
+
+def _age_tries(seconds: int) -> None:
+    with state.connect() as con:
+        con.execute("UPDATE sign_in_tries SET at = at - ?", (seconds,))
+
+
+def test_a_day_of_guessing_reaches_supabase_twenty_times_and_the_link_still_works(site, supabase, monkeypatch):
+    monkeypatch.setattr(signin, "WRONG_REPLY_SECONDS", 0)
+    site.post("/api/sign-in/code", json={"email": OWNER})
+    for hour in range(4):
+        for n in range(10):
+            reply = site.post(
+                "/api/sign-in", json={"email": OWNER, "code": "000000"}, headers={"x-real-ip": f"203.0.{hour}.{n}"}
+            )
+            assert reply.json() == WRONG
+        _age_tries(3700)
+    assert supabase.checked == 20
+    assert enter(site).json() == WRONG  # the right code, but the guesses are used up
+    assert site.get("/api/sign-in/link?code=from-the-link").headers["location"] == "/"
+    assert site.get("/api/games").status_code == 200
+
+
+def test_the_owner_gets_ten_emails_a_day_at_most(site, supabase):
+    for hour in range(4):
+        for n in range(5):
+            site.post("/api/sign-in/code", json={"email": OWNER}, headers={"x-real-ip": f"203.0.{hour}.{n}"})
+        assert len(supabase.sent) == min(5 * (hour + 1), 10)
+        _age_tries(3700)
+
+
+@pytest.mark.parametrize(
+    "host", ["evil.example", "chess.example.evil.example", "chess.example:444", "chess.example@evil.example"]
+)
+def test_the_link_never_leads_to_an_address_that_is_not_ours(site, supabase, host):
+    site.post("/api/sign-in/code", json={"email": OWNER}, headers={"host": host, "x-forwarded-host": host})
+    assert supabase.sent[0]["back_to"] == f"{SITE}/api/sign-in/link"
+
+
+def test_the_link_leads_back_to_the_deployment_that_was_asked(site, supabase):
+    site.post("/api/sign-in/code", json={"email": OWNER}, headers={"host": "chess-1.example"})
+    assert supabase.sent[0]["back_to"] == "https://chess-1.example/api/sign-in/link"
 
 
 def test_guesses_from_many_networks_are_limited_without_saying_so(site, monkeypatch):
-    monkeypatch.setitem(signin.OWNER_LIMITS, "check", (3, 3600))
+    monkeypatch.setitem(signin.OWNER_LIMITS, "check", ((3, 3600),))
     for n in range(4):
         body = {"email": OWNER, "code": CODE if n == 3 else "000000"}
         reply = site.post("/api/sign-in", json=body, headers={"x-real-ip": f"203.0.113.{n}"})
         assert reply.json() == WRONG
+
+
+def test_a_proof_for_someone_else_does_not_sign_in(site, supabase):
+    site.post("/api/sign-in/code", json={"email": OWNER})
+    supabase.user = "someone@example.com"
+    assert enter(site).json() == WRONG
+    assert site.get("/api/sign-in/link?code=from-the-link").headers["location"] == "/?sign_in=link"
+    assert site.get("/api/games").status_code == 401
+
+
+@pytest.mark.parametrize("token", ["", "x", "theirs", "%27%20OR%201=1", "A" * 43, "A" * 5000])
+def test_a_made_up_session_is_refused(site, token):
+    enter(site)
+    site.cookies.clear()
+    assert site.get("/api/games", headers={"cookie": f"{signin.COOKIE}={token}"}).status_code == 401
 
 
 def test_an_old_session_and_one_for_another_owner_are_over(site, monkeypatch):
