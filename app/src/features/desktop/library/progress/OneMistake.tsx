@@ -1,9 +1,10 @@
 // How it is known: what the mistake is, how it is counted, and the games it happened in.
-import type { GameSummary, ProgressMistake, ProgressReport } from '@/api/types';
+import type { GameSummary, PlayerSite, ProgressMistake, ProgressReport } from '@/api/types';
 
 import { visit } from '../../drive/actions';
 import { useNewestGames } from '../../games';
 import { reload } from '../../resource';
+import { speedName } from '../../shell/first/visit';
 import { Btn, Failed, Notice, Skeleton } from '../../ui';
 import { Back } from '../Back';
 import { sectionsOf, rowOf } from '../games/words';
@@ -13,7 +14,7 @@ import { gameSight, newestSight, openThere } from './sights';
 import type { Practice } from './usePractice';
 import { ACCURACY, COUNTED, factsOf, oftenWords } from './words';
 
-export function OneMistake({ mistake, report, practice }: { readonly mistake: ProgressMistake; readonly report: ProgressReport; readonly practice: Practice }) {
+export function OneMistake({ mistake, report, site, practice }: { readonly mistake: ProgressMistake; readonly report: ProgressReport; readonly site: PlayerSite | null; readonly practice: Practice }) {
   const { analysed_games: seen, time_class: kind, mistakes } = report;
   const { data, error } = useNewestGames();
   const colorOf = useThreadColors();
@@ -26,7 +27,7 @@ export function OneMistake({ mistake, report, practice }: { readonly mistake: Pr
       <Page lead={mistake.title} about={mistake.meaning} acts={<Btn look="ink" busy={practice.making === mistake.pattern} onClick={() => practice.onMistake(mistake)}>Work on it</Btn>}>
         {practice.error ? <Notice tone="error">{practice.error}</Notice> : null}
         <Section title="How often">
-          {factsOf(mistake, seen, kind).map((fact) => <p key={fact}>{fact}</p>)}
+          {factsOf(mistake, seen, speedName(kind, site)).map((fact) => <p key={fact}>{fact}</p>)}
         </Section>
         <Section title="How it is counted">
           <p>{COUNTED}</p>

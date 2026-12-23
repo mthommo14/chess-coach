@@ -9,6 +9,7 @@ import { choiceOf } from '@/features/players/usePlayers';
 
 import { visit as openPage } from '../../drive/actions';
 import { followJob } from '../../jobs';
+import { useFocusBack } from '../../shell/first/focusBack';
 import { factsOf, found, NEW_VISIT, otherSite, remedyLabel, SITE_NAME, type Failure, type Remedy, type Visit } from '../../shell/first/visit';
 import { Btn, Field, Segment } from '../../ui';
 import { accountTrouble } from './words';
@@ -23,9 +24,11 @@ export function Account() {
   const again = useRef<() => void>(() => undefined);
   const field = useRef<HTMLInputElement>(null);
   const { account, trouble } = visit;
+  const press = useFocusBack(trouble, field);
 
   const work = (what: () => Promise<Visit | void>) => {
     again.current = () => work(what);
+    press();
     setBusy(true);
     setVisit((now) => ({ ...now, trouble: null }));
     what().then(

@@ -33,7 +33,7 @@ const trend = (recent: number, previous: number | null) => ({ ...report().trend!
 
 describe('the first sentence', () => {
   test('says the two counts, and that they can be luck', () => {
-    expect(leadOf(report(), 400, 412, 230)).toEqual({
+    expect(leadOf(report(), 400, 412, 230, 'chess.com')).toEqual({
       lead: 'You left a piece hanging in 6 of your last 20 games.',
       about: 'It was 9 of the 20 before. That can still be luck.',
       does: 'work',
@@ -42,7 +42,7 @@ describe('the first sentence', () => {
   });
 
   test('leaves luck out only where chance is very unlikely to be all of it', () => {
-    const about = (recent: number, previous: number) => leadOf(report({ trend: trend(recent, previous) }), 400, 412, 230).about;
+    const about = (recent: number, previous: number) => leadOf(report({ trend: trend(recent, previous) }), 400, 412, 230, 'chess.com').about;
     expect(about(4, 11)).toBe('It was 11 of the 20 before. That can still be luck.');
     expect(about(4, 12)).toBe('It was 12 of the 20 before.');
     expect(about(12, 4)).toBe('It was 4 of the 20 before.');
@@ -50,40 +50,41 @@ describe('the first sentence', () => {
   });
 
   test('the same as before is neither luck nor a change', () => {
-    expect(leadOf(report({ trend: trend(6, 6) }), 400, 412, 230).about).toBe('It was 6 of the 20 before as well.');
+    expect(leadOf(report({ trend: trend(6, 6) }), 400, 412, 230, 'chess.com').about).toBe('It was 6 of the 20 before as well.');
   });
 
   test('none and all are words', () => {
-    expect(leadOf(report({ trend: trend(0, 5) }), 400, 412, 230).lead).toBe('You left a piece hanging in none of your last 20 games.');
-    expect(leadOf(report({ trend: trend(20, 5) }), 400, 412, 230).lead).toBe('You left a piece hanging in all of your last 20 games.');
+    expect(leadOf(report({ trend: trend(0, 5) }), 400, 412, 230, 'chess.com').lead).toBe('You left a piece hanging in none of your last 20 games.');
+    expect(leadOf(report({ trend: trend(20, 5) }), 400, 412, 230, 'chess.com').lead).toBe('You left a piece hanging in all of your last 20 games.');
   });
 
   test('claims nothing from one group', () => {
-    expect(leadOf(report({ analysed_games: 26, trend: trend(6, null) }), 400, 412, 230).about).toBe('There are no 20 before them yet to compare with.');
+    expect(leadOf(report({ analysed_games: 26, trend: trend(6, null) }), 400, 412, 230, 'chess.com').about).toBe('There are no 20 before them yet to compare with.');
   });
 
   test('below twenty games there is a hint and no pattern', () => {
     const few = report({ analysed_games: 12, mistakes: [mistake('left_piece_hanging', 'Left a piece hanging', { games: 4 })], trend: { ...report().trend!, recent: null, previous: null } });
-    expect(leadOf(few, 400, 412, 230)).toMatchObject({ lead: '12 of the 20 games it takes to see a pattern.', about: 'A first hint: you left a piece hanging in 4 of them. That can still be luck.', does: 'look' });
-    expect(leadOf({ ...few, mistakes: [], trend: null }, 400, 412, 230).about).toBe('I have found no costly mistake in them so far.');
+    expect(leadOf(few, 400, 412, 230, 'chess.com')).toMatchObject({ lead: '12 of the 20 games it takes to see a pattern.', about: 'A first hint: you left a piece hanging in 4 of them. That can still be luck.', does: 'look' });
+    expect(leadOf({ ...few, mistakes: [], trend: null }, 400, 412, 230, 'chess.com').about).toBe('I have found no costly mistake in them so far.');
   });
 
   test('without games it says how to begin', () => {
     const none = report({ analysed_games: 0, mistakes: [], trend: null });
-    expect(leadOf(none, 0, 0, 0)).toEqual({ lead: 'No games yet.', about: 'Play one, or bring yours.', does: 'begin', mistake: null });
-    expect(leadOf(none, 5, 5, 0)).toMatchObject({ lead: 'I have not looked at your games yet.', does: 'look' });
-    expect(leadOf(none, 1, 1, 0).lead).toBe('I have not looked at your game yet.');
-    expect(leadOf(none, 5, 40, 12).lead).toBe('I have not looked at your rapid games yet.');
-    expect(leadOf({ ...none, time_class: 'daily' }, 0, 40, 12)).toMatchObject({ lead: 'There are no daily games here yet.', does: 'kind' });
+    expect(leadOf(none, 0, 0, 0, null)).toEqual({ lead: 'No games yet.', about: 'Play one, or bring yours.', does: 'begin', mistake: null });
+    expect(leadOf(none, 5, 5, 0, 'chess.com')).toMatchObject({ lead: 'I have not looked at your games yet.', does: 'look' });
+    expect(leadOf(none, 1, 1, 0, 'chess.com').lead).toBe('I have not looked at your game yet.');
+    expect(leadOf(none, 5, 40, 12, 'chess.com').lead).toBe('I have not looked at your rapid games yet.');
+    expect(leadOf({ ...none, time_class: 'daily' }, 0, 40, 12, 'chess.com')).toMatchObject({ lead: 'There are no daily games here yet.', does: 'kind' });
+    expect(leadOf({ ...none, time_class: 'daily' }, 0, 40, 12, 'lichess').lead).toBe('There are no correspondence games here yet.');
   });
 
   test('somebody whose games have no costly mistake is told so', () => {
-    expect(leadOf(report({ mistakes: [], trend: null }), 400, 412, 230)).toMatchObject({ lead: 'I found no costly mistake in the 230 games I have looked at.', mistake: null });
+    expect(leadOf(report({ mistakes: [], trend: null }), 400, 412, 230, 'chess.com')).toMatchObject({ lead: 'I found no costly mistake in the 230 games I have looked at.', mistake: null });
   });
 
   test('games of another kind that were looked at are not in these numbers', () => {
-    expect(countedOnly(report(), { analysed_games: 260 })).toBe('Only your rapid games count here.');
-    expect(countedOnly(report(), { analysed_games: 230 })).toBeNull();
+    expect(countedOnly(report(), { analysed_games: 260, site: 'chess.com' })).toBe('Only your rapid games count here.');
+    expect(countedOnly(report(), { analysed_games: 230, site: 'chess.com' })).toBeNull();
     expect(countedOnly(report(), null)).toBeNull();
   });
 });

@@ -163,24 +163,21 @@ export const remedyLabel = (remedy: Remedy, site: PlayerSite): string => (remedy
 
 // ---------- the account ----------
 
-const SPEEDS: readonly { readonly speed: TimeClass; readonly name: string }[] = [
-  { speed: 'rapid', name: 'Rapid' },
-  { speed: 'blitz', name: 'Blitz' },
-  { speed: 'bullet', name: 'Bullet' },
-  { speed: 'daily', name: 'Daily' },
-];
+const SPEEDS: readonly TimeClass[] = ['rapid', 'blitz', 'bullet', 'daily'];
+
+/** What a kind of game is called where they play: games over days are "daily" on Chess.com, "correspondence" on Lichess. */
+export const speedName = (speed: TimeClass, site: PlayerSite | null): string => (speed === 'daily' && site === 'lichess' ? 'correspondence' : speed);
 
 /** Whether there are rated games on the account. */
-export const hasPlayed = ({ ratings }: Account): boolean => SPEEDS.some(({ speed }) => ratings[speed] !== null);
+export const hasPlayed = ({ ratings }: Account): boolean => SPEEDS.some((speed) => ratings[speed] !== null);
 
 /** What the account shows to everyone, for somebody to know it as theirs: "Rapid 1134, blitz 980", "On Chess.com since 2021". */
 export function factsOf(account: Account): readonly string[] {
   const { ratings, joined_at, site } = account;
-  const played = SPEEDS.flatMap(({ speed, name }) => (ratings[speed] === null ? [] : [`${name} ${ratings[speed]}`]));
-  const [first, ...rest] = played;
+  const played = SPEEDS.flatMap((speed) => (ratings[speed] === null ? [] : [`${speedName(speed, site)} ${ratings[speed]}`])).join(', ');
   const year = joined_at ? new Date(joined_at).getUTCFullYear() : null;
   return [
-    first ? [first, ...rest.map((one) => one[0]!.toLowerCase() + one.slice(1))].join(', ') : 'No rated games yet',
+    played ? played[0]!.toUpperCase() + played.slice(1) : 'No rated games yet',
     year ? `On ${SITE_NAME[site]} since ${year}` : `On ${SITE_NAME[site]}`,
   ];
 }

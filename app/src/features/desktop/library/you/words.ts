@@ -1,11 +1,11 @@
 // What the page about the player says: who they are, how well they play and how that is known, and what goes with them
 // when they are removed. Pure.
-import type { Job, LevelName, Player, PlayerDetails, TimeClass } from '@/api/types';
+import type { Job, LevelName, NoteKind, Player, PlayerDetails, PlayerSite, TimeClass, TrainingPlan } from '@/api/types';
 import { calledOf } from '@/features/players/usePlayers';
 
 import { dayText, plural } from '../../format';
 import { doingWords } from '../../shell/first/told';
-import { SITE_NAME, troubleOf, type Failure, type Trouble, type Visit } from '../../shell/first/visit';
+import { SITE_NAME, speedName, troubleOf, type Failure, type Trouble, type Visit } from '../../shell/first/visit';
 
 export const LEVEL_NAME: Readonly<Record<LevelName, string>> = { new: 'New to chess', beginner: 'Beginner', club: 'Club level', strong: 'Strong player', master: 'Master' };
 
@@ -32,28 +32,26 @@ const BY_RATING = 'rating';
 export function levelChoices({ level, rating }: Pick<PlayerDetails, 'level' | 'rating'>): readonly LevelChoice[] {
   const own = LEVELS.map(({ level: one, says }): LevelChoice => ({ id: one, level: one, label: LEVEL_NAME[one], says }));
   if (level.by_rating === null) return own;
-  const from = rating ? `, from your ${rating.time_class} rating of ${rating.value} on ${SITE_NAME[rating.site]}` : '';
+  const from = rating ? `, from your ${speedName(rating.time_class, rating.site)} rating of ${rating.value} on ${SITE_NAME[rating.site]}` : '';
   return [{ id: BY_RATING, level: null, label: 'What my rating says', says: `${LEVEL_NAME[level.by_rating]}${from}` }, ...own];
 }
 
 /** Which of them is picked. None while nobody has said, and there is no rating. */
 export const pickedLevel = ({ level }: Pick<PlayerDetails, 'level'>): string | null => (level.source === 'rating' ? BY_RATING : level.source === 'said' ? level.name : null);
 
-export const SPEEDS: readonly { readonly value: TimeClass; readonly label: string }[] = [
-  { value: 'rapid', label: 'Rapid' },
-  { value: 'blitz', label: 'Blitz' },
-  { value: 'bullet', label: 'Bullet' },
-  { value: 'daily', label: 'Daily' },
-];
-
 const low = (words: string) => words[0]!.toLowerCase() + words.slice(1);
+const high = (words: string) => words[0]!.toUpperCase() + words.slice(1);
+
+/** The kinds of games to choose from, as they are called where this player plays. */
+export const speedChoices = (site: PlayerSite | null): readonly { readonly value: TimeClass; readonly label: string }[] =>
+  (['rapid', 'blitz', 'bullet', 'daily'] as const).map((value) => ({ value, label: high(speedName(value, site)) }));
 
 /** "Club level, from your rapid rating of 1134 on Chess.com." */
 export function levelWords({ level, rating, site }: Pick<PlayerDetails, 'level' | 'rating' | 'site'>): string {
   const name = LEVEL_NAME[level.name];
   switch (level.source) {
     case 'rating':
-      return rating ? `${name}, from your ${rating.time_class} rating of ${rating.value} on ${SITE_NAME[rating.site]}.` : `${name}, from your rating.`;
+      return rating ? `${name}, from your ${speedName(rating.time_class, rating.site)} rating of ${rating.value} on ${SITE_NAME[rating.site]}.` : `${name}, from your rating.`;
     case 'said': {
       const other = level.by_rating !== null && level.by_rating !== level.name;
       return `${name}, as you told me.${other ? ` Your rating${site ? ` on ${SITE_NAME[site]}` : ''} would say ${low(LEVEL_NAME[level.by_rating!])}.` : ''}`;
@@ -94,6 +92,20 @@ export function accountTrouble(visit: Pick<Visit, 'site' | 'username' | 'step'>,
   const trouble = troubleOf(visit, failure);
   if (trouble.waits) return { ...trouble, says: 'ChessBrain is not running. Start it, and try again.', remedies: ['again'], waits: false };
   return trouble.remedies.includes('without') ? { ...trouble, says: `${SITE_NAME[visit.site]} is not answering. Try again in a moment.`, remedies: ['again'] } : trouble;
+}
+
+/** What a note of the coach is, over its words. */
+export const NOTE_WORDS: Readonly<Record<NoteKind, string>> = { goal: 'Your goal', preference: 'How you like it', session: 'What we worked on', check: 'To look at next time' };
+
+const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+/** "Saturday 26 December", for a date without a time. */
+export const dayWords = (date: string): string => DAY.format(new Date(`${date}T00:00:00Z`)).replace(',', '');
+
+/** Under the name of a plan: what it has for today, or when it begins or ended. */
+export function planWords({ days, today }: Pick<TrainingPlan, 'days' | 'today'>): string {
+  const now = days.find(({ on }) => on === today);
+  if (now) return `Today: ${now.what}`;
+  return today < days[0]!.on ? `Begins on ${dayWords(days[0]!.on)}` : `Ended on ${dayWords(days.at(-1)!.on)}`;
 }
 
 function listOf(parts: readonly string[]): string {

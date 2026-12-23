@@ -1,8 +1,9 @@
 // What the page of progress says, and no more than the numbers can carry. Pure.
-import type { PlayerDetails, ProgressBlock, ProgressMistake, ProgressReport, PuzzleStart, PuzzleStarts, TimeClass } from '@/api/types';
+import type { PlayerDetails, PlayerSite, ProgressBlock, ProgressMistake, ProgressReport, PuzzleStart, PuzzleStarts } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
 import { dayText, plural } from '../../format';
+import { speedName } from '../../shell/first/visit';
 import { THEMES } from '../../themes';
 
 /** How far apart two groups of twenty have to be: chance does that less than once in thirty times. */
@@ -39,8 +40,9 @@ function before({ recent, previous, games_needed: needed }: NonNullable<Progress
 }
 
 /** `here` is how many games of the kind that counts are here, looked at or not. `looked` is how many of any kind were. */
-export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number, looked: number): Lead {
-  const { analysed_games: seen, games_needed: needed, mistakes, trend, time_class: kind } = report;
+export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number, looked: number, site: PlayerSite | null): Lead {
+  const { analysed_games: seen, games_needed: needed, mistakes, trend } = report;
+  const kind = speedName(report.time_class, site);
   const mistake = mistakes.find(({ pattern }) => pattern === trend?.pattern) ?? mistakes[0] ?? null;
   if (seen === 0) {
     if (all === 0) return { lead: 'No games yet.', about: 'Play one, or bring yours.', does: 'begin', mistake: null };
@@ -64,8 +66,8 @@ export function lookWords(more: number, seen: number, here: number): string {
 }
 
 /** Which games are counted, where others were looked at too. */
-export const countedOnly = ({ analysed_games: seen, time_class: kind }: Pick<ProgressReport, 'analysed_games' | 'time_class'>, player: Pick<PlayerDetails, 'analysed_games'> | null): string | null =>
-  player && player.analysed_games > seen ? `Only your ${kind} games count here.` : null;
+export const countedOnly = ({ analysed_games: seen, time_class: kind }: Pick<ProgressReport, 'analysed_games' | 'time_class'>, player: Pick<PlayerDetails, 'analysed_games' | 'site'> | null): string | null =>
+  player && player.analysed_games > seen ? `Only your ${speedName(kind, player.site)} games count here.` : null;
 
 // ---------- accuracy ----------
 
@@ -131,7 +133,7 @@ const WHEN: Readonly<Record<string, string>> = {
 const FEW = 5;
 
 /** How often it was, what it cost, and when: "Of these, 18 came right after a mistake of theirs and 16 while you were ahead." */
-export function factsOf({ count, games, share_of_loss: share, often }: Pick<ProgressMistake, 'count' | 'games' | 'share_of_loss' | 'often'>, analysed: number, kind: TimeClass): readonly string[] {
+export function factsOf({ count, games, share_of_loss: share, often }: Pick<ProgressMistake, 'count' | 'games' | 'share_of_loss' | 'often'>, analysed: number, kind: string): readonly string[] {
   const facts = [`${plural(count, 'time')}, in ${games.toLocaleString('en')} of the ${plural(analysed, `${kind} game`)} I have looked at.`];
   if (share >= 0.01) facts.push(`That is ${Math.round(share * 100)}% of all the win chance your mistakes gave away.`);
   // What is so of every one of them is in its name already.

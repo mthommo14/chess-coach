@@ -42,7 +42,7 @@ export function Progress() {
   return (
     <div ref={place} className="progress" {...arrival}>
       {ready ? (
-        mistake ? <OneMistake key={mistake.pattern} mistake={mistake} report={data} practice={practice} /> : <Report report={data} player={player.data} newest={newest.data} practice={practice} />
+        mistake ? <OneMistake key={mistake.pattern} mistake={mistake} report={data} site={player.data?.site ?? null} practice={practice} /> : <Report report={data} player={player.data} newest={newest.data} practice={practice} />
       ) : (
         <Page lead="Progress">{error ? <Failed onRetry={() => reload('progress')}>{error}</Failed> : <Skeleton label="Loading your progress" rows={6} />}</Page>
       )}
@@ -58,7 +58,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
   const [all, setAll] = useState(false);
   const colorOf = useThreadColors();
   const starts = useStarts(player?.level.name ?? null).data;
-  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0);
+  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null);
   const { shown, point } = useSight('progress', lead.mistake && newestSight(lead.mistake));
   const ideas = ideasOf(puzzles, starts);
   const days = daysWords(report.days_in_a_row);

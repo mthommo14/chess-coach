@@ -15,7 +15,7 @@ import { Back } from '../Back';
 import { Page, Section } from '../Page';
 import { Account } from './Account';
 import { useExampleBoard } from './board';
-import { accountWords, levelChoices, pickedLevel, SPEEDS } from './words';
+import { accountWords, levelChoices, pickedLevel, speedChoices } from './words';
 
 /** One change at a time. What goes wrong is said, and nothing has changed then. */
 function useChange() {
@@ -122,7 +122,7 @@ function Kind({ player }: { readonly player: PlayerDetails }) {
   const { busy, change } = useChange();
   return (
     <Section title="The games that count" about="Your rating, your progress and what to work on come from these. The others are here all the same.">
-      <Segment label="The games that count" value={player.time_class} options={SPEEDS} disabled={busy} onChange={(kind) => void change({ time_class: kind })} />
+      <Segment label="The games that count" value={player.time_class} options={speedChoices(player.site)} disabled={busy} onChange={(kind) => void change({ time_class: kind })} />
     </Section>
   );
 }

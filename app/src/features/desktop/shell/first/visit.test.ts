@@ -68,7 +68,8 @@ describe('the questions of a first visit', () => {
 describe('an account', () => {
   it('is shown by what everybody can see of it', () => {
     expect(factsOf(ACCOUNT)).toEqual(['Rapid 1134, blitz 980', 'On Chess.com since 2021']);
-    expect(factsOf({ ...ACCOUNT, site: 'lichess', joined_at: null, ratings: { rapid: null, blitz: null, bullet: 1500, daily: null } })).toEqual(['Bullet 1500', 'On Lichess']);
+    expect(factsOf({ ...ACCOUNT, site: 'lichess', joined_at: null, ratings: { rapid: null, blitz: null, bullet: 1500, daily: 1710 } })).toEqual(['Bullet 1500, correspondence 1710', 'On Lichess']);
+    expect(factsOf({ ...ACCOUNT, ratings: { rapid: null, blitz: null, bullet: null, daily: 1200 } })[0]).toBe('Daily 1200');
   });
 
   it('that has never played is no trouble: the first game is played here', () => {
