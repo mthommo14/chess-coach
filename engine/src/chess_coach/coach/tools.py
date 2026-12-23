@@ -1821,8 +1821,8 @@ SPECS: list[Spec] = [
     Spec(
         "whats_next",
         "What the player should do or learn next, and where they stand: their path, the same as on the screen, with "
-        "the reason from their own numbers. Say its `says`, and choose nothing else in its place. `start` begins a "
-        "step when they say yes.",
+        "the reason from their own numbers. Call it with nothing at all to look. Say its `says`, and choose nothing "
+        "else in its place. `start` begins a step it has shown, when they say yes.",
         {
             "type": "object",
             "properties": {
