@@ -116,3 +116,20 @@ def test_the_key_alone_does_not_turn_it_on(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test")
     assert not openrouter.enabled()
     assert type(chat.new_client("s", False)).__name__ == "ClaudeSDKClient"
+
+
+def test_a_tool_that_breaks_does_not_end_the_turn(server, monkeypatch, caplog):
+    client, replies, sent = server
+
+    def broken(*_, **__):
+        raise ValueError("secret detail")
+
+    monkeypatch.setattr(chat.tools.review, "list_games", broken)
+    replies += [stream(*asks("list_games", '{"limit": 1}')), stream({"content": "I could not look that up."})]
+    events = ask(client, "How did my last game go?")
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "text_delta", "done"]
+    assert events[2][1]["ok"] is False
+    told = json.loads(sent[1]["messages"][3]["content"])
+    assert "list_games" in told["error"] and "secret detail" not in json.dumps(events) + told["error"]
+    assert "secret detail" in caplog.text  # the log has it
+    assert len(state.chat_messages(events[0][1]["session_id"])) == 4

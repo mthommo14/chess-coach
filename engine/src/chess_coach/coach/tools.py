@@ -33,6 +33,7 @@ from chess_coach import (
     queries,
     review,
     state,
+    stockfish,
     training,
     validate,
 )
@@ -748,7 +749,7 @@ def start_session(args: dict) -> dict:
 
 
 # What a tool may refuse with a message the model can act on.
-REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError)
+REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError)
 
 
 # ---------- the registry ----------
@@ -1355,7 +1356,7 @@ def _how_to(tool_name: str, session_id: str | None, *, board: bool) -> dict:
 
 
 def call(spec: Spec, args: dict, session_id: str | None, *, board: bool = False) -> tuple[dict, bool]:
-    """Run a tool. Returns (payload, ok); a problem the model can fix comes back as a message, not an exception.
+    """Run a tool. Returns (payload, ok); whatever goes wrong comes back as a message, never as an exception.
 
     `board` says whether the player has the app's board, which decides what the job's notes tell the coach."""
     payload, ok = _run(spec, args, session_id)
@@ -1376,6 +1377,10 @@ def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:
         message = str(err)
     except db.DatabaseMissingError:
         message = "There is no analysed data yet. Start a refresh to fetch and analyse the player's games."
+    except (Exception, SystemExit):  # a fault of ours costs one answer, not the turn; without Node it is a SystemExit
+        log.exception("%s failed", spec.name)
+        broke = f"{spec.name} broke. The same call will not work either. Use another tool, or say you could not look."
+        return {"error": broke, "summary": "That could not be looked up"}, False  # the player reads the summary
     finally:
         log.info("%s took %.1f s", spec.name, time.monotonic() - started)
     return {"error": message, "summary": message}, False

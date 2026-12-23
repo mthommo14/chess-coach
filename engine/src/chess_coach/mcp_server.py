@@ -41,8 +41,6 @@ from mcp.types import (
 from chess_coach import __version__, db, knowledge, state
 from chess_coach.coach import engine, prompts, tools
 
-log = logging.getLogger("chess_coach.mcp")
-
 NAME = "chess-coach"
 NOTE_URI = "chess-coach://knowledge/"
 PROMPTS = {
@@ -78,11 +76,7 @@ def build() -> Server:
         if spec is None:
             payload, ok = {"error": f"There is no tool called {params.name}."}, False
         else:
-            try:
-                payload, ok = await anyio.to_thread.run_sync(tools.call, spec, params.arguments or {}, session)
-            except Exception:
-                log.exception("%s failed", params.name)
-                payload, ok = {"error": "That tool failed. The server's log has the details."}, False
+            payload, ok = await anyio.to_thread.run_sync(tools.call, spec, params.arguments or {}, session)
         return CallToolResult(content=[TextContent(type="text", text=tools.as_text(payload))], is_error=not ok)
 
     async def list_prompts(_: ServerRequestContext, __: PaginatedRequestParams | None) -> ListPromptsResult:
