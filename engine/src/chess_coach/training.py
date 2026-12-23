@@ -120,9 +120,10 @@ def _fitting(wish: Wish) -> list[dict]:
 
 def _nothing_fits(wish: Wish) -> str:
     if wish.source == "mine":
-        return "None of your own games has a puzzle like that yet. Choose Both or Library."
+        none = "None of your own games has a puzzle like that yet."
+        return f"{none} Choose Both or Library." if queries.library_ready() else none
     if not queries.library_ready():
-        return "The Lichess puzzle library is not installed, and none of your own puzzles match."
+        return "The Lichess puzzle library is not installed, and none of your own games has a puzzle like that yet."
     if wish.brilliant:
         return "There is no brilliant move like that left at this level. Try another kind or level."
     return "No puzzles match that. Try a wider theme."

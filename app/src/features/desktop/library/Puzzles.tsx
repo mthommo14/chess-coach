@@ -9,6 +9,7 @@ import type { BrilliantPage, LevelName, PuzzleSetSummary, PuzzleStarts, Training
 
 import { beginPuzzle, openSet, visit } from '../drive/actions';
 import { useBrilliant, useProgress, useSets, useStarts, useTraining } from '../drive/data';
+import { useGames } from '../games';
 import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
 import { Btn, Failed, Notice, Skeleton } from '../ui';
@@ -47,6 +48,7 @@ function Choices({ page, starts, again }: { readonly page: BrilliantPage; readon
   const { today, mine, level } = page;
   const rates = useProgress().data?.puzzles.themes ?? [];
   const maker = useSetMaker();
+  const played = useGames().data?.total !== 0;
   const words = leadOf(page, again);
   const missed = missedReady(mine.missed.moves);
   const due = again.first ? againReady(again.first, again.due) : null;
@@ -77,8 +79,16 @@ function Choices({ page, starts, again }: { readonly page: BrilliantPage; readon
     <Page lead={words.lead} about={words.about} acts={acts}>
       {maker.error ? <Notice tone="error">{maker.error}</Notice> : null}
       {missing ? (
-        <Notice action={<Btn look="quiet" busy={maker.making === 'mine'} onClick={() => void maker.make('mine', { count: USUAL, source: 'mine' })}>Puzzles from my games</Btn>}>
-          The puzzle library is not on this computer. Your own games still give you puzzles.
+        <Notice
+          action={
+            played ? (
+              <Btn look="quiet" busy={maker.making === 'mine'} onClick={() => void maker.make('mine', { count: USUAL, source: 'mine' })}>Puzzles from my games</Btn>
+            ) : (
+              <Btn look="quiet" onClick={() => visit('games')}>Add a game</Btn>
+            )
+          }
+        >
+          The puzzle library is not on this computer. {played ? 'Your own games still give you puzzles.' : 'Your own games can give you puzzles too, once there are some.'}
         </Notice>
       ) : null}
       <Brilliant page={page} own={starts} shown={shown} onPoint={see} onOpen={begin} />

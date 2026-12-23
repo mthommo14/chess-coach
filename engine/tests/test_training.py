@@ -107,7 +107,12 @@ def test_theme_names_read_as_words():
 
 @pytest.mark.parametrize(
     ("source", "installed", "words"),
-    [("mine", True, "own games"), ("library", False, "not installed"), ("library", True, "wider theme")],
+    [
+        ("mine", True, "Choose Both"),
+        ("mine", False, "own games has a puzzle like that yet.$"),
+        ("library", False, "not installed"),
+        ("library", True, "wider theme"),
+    ],
 )
 def test_an_empty_search_says_what_is_missing(ready, monkeypatch, source, installed, words):
     monkeypatch.setattr(training.queries, "library_ready", lambda: installed)
