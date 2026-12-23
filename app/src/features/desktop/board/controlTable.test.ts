@@ -38,6 +38,7 @@ describe('what is laid over a board', () => {
   });
   test('a position without moves has nothing to play', () => expect(row(board({ kind: 'game' }, { show: show({ steps: [] }) }), { back: 'Back to the game' })).toBe(`${steps('')} | Back to the game (ink)`));
   test('a move of the game that is tried again', () => expect(row(board({ kind: 'game' }, { retry: 12 }), { back: 'Back to the game' })).toBe('Hint, Show me | Back to the game (ink)'));
+  test('and the same on a page that shows it, where there is nothing to go back to', () => expect(row(board({ kind: 'game' }, { retry: 12 }))).toBe('Hint, Show me | '));
 });
 
 describe('a game', () => {
