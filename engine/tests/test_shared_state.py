@@ -45,6 +45,9 @@ def _use_everything() -> dict:
         state.set_setting("level", said)
     state.set_setting("gone", "x")
     state.set_setting("gone", None)
+    lesson_on_the_board = state.add_walk("s1", {"title": "50% \0 off", "parts": []}, {"part": "moves", "at": 1})
+    state.save_walk_plan(lesson_on_the_board, {"title": "é", "parts": [1]})
+    state.save_walk_place(lesson_on_the_board, {"part": "moves", "at": 3})
     moved = [state.save_simulation(sim["id"], ["e2e4"], None, []), state.save_simulation(sim["id"], ["x"], None, [])]
     found = {
         "set": state.get_set_summary(made["id"]), "sets": state.list_sets(), "items": state.get_set_items(made["id"]),
@@ -56,7 +59,8 @@ def _use_everything() -> dict:
         "memory": state.list_memory(include_closed=True), "open": state.list_memory(),
         "job": state.get_job(job["id"]), "jobs": state.list_jobs(active_only=True), "one_job": (new, again),
         "settings": [state.get_setting("level"), state.get_setting("gone")],
-        "sim": state.get_simulation(sim["id"]), "moved": moved, "counts": state.counts(),
+        "sim": state.get_simulation(sim["id"]), "moved": moved,
+        "walk": state.get_walk(lesson_on_the_board), "walks": state.list_walks(5), "counts": state.counts(),
     }  # fmt: skip
     assert same["id"] == job["id"]
     assert (len(found["attempts"]), len(found["drills"])) == (4, 3)

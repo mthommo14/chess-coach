@@ -262,4 +262,18 @@ CREATE TABLE player_settings (
 );
 """,
     ),
+    Migration(
+        7,
+        "lessons on the board",
+        """
+CREATE TABLE walks (
+    id          TEXT PRIMARY KEY,
+    session_id  TEXT,                     -- the conversation it belongs to
+    plan_json   TEXT NOT NULL,            -- its parts and their moves (coach/plan.py)
+    place_json  TEXT NOT NULL,            -- where the player is (coach/walks.py)
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+""",
+    ),
 )
