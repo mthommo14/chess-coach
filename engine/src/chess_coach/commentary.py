@@ -376,7 +376,8 @@ def _lets(m: _Move, their: str, verb: str, ply: int | None = None) -> str:
     won = m.haul([m.row["uci"], *m.reply], ply or m.played.ply, not m.me, m.run > 0)
     text = f"{verb} {their} win {won}{_with(idea)}"
     reply = chess.Move.from_uci(m.reply[0])
-    if reply.to_square == m.move.to_square and idea is None:
+    # When it is guarded on both sides that is a trade, and what is won comes later in the line.
+    if reply.to_square == m.move.to_square and idea is None and exchange.gain(m.after, reply.to_square) > 0:
         return f"{text}: {_piece_on(m.after, reply.from_square)} guarded {chess.square_name(reply.to_square)}"
     text = f"{text}, starting with {words.numbered(m.after.fen(), m.reply[:1])}"
     because = _left_behind(m, reply) if idea is None else None

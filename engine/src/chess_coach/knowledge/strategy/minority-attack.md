@@ -9,7 +9,8 @@ related: openings/queens-gambit-declined, strategy/backward-pawn, strategy/pawn-
 
 Fewer pawns attack more pawns, to leave a weakness behind.
 The model is the exchange variation of the Queen's Gambit: White pushes the b-pawn to b5 against the pawns on b7 and c6.
-Whatever Black does, a weak pawn is left on c6, b7 or d5, and White's rooks are already on that side.
+Whatever Black does, a weak pawn is left on c6, b7 or d5, for White's rooks to attack.
+White first puts a rook on b1, because b4 at once can lose a pawn.
 It takes time, so Black looks for play on the kingside or a knight on the square c4.
 
 ## Asked

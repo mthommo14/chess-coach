@@ -63,6 +63,15 @@ _PLAYED_ON = re.compile(
 )  # fmt: skip
 
 
+# About the move they have just played, without its name: "free rook!! i took it and lost. why".
+_JUST_PLAYED = re.compile(
+    r"\bwhat (?:just |the hell )?happened\b|\bwhat did i do\b|\b(?:go|went|gone|what'?s) wrong\b|\bsuddenly\b"
+    r"|\bhow (?:is|was) (?:that|this|it) (?:a |such a )?(?:blunder|mistake|bad|draw)\b|\bwhy does (?:it|the \w+) say\b"
+    r"|\bwhy (?:is|was) (?:it|that|this) (?:so |such )?(?:a )?(?:bad|blunder|mistake|inaccuracy|draw|losing|lost)\b"
+    r"|\bi (?:just )?(?:took|take|lost|drew)\b.*(?:\bwhy\b|\?\?)", re.I
+)  # fmt: skip
+
+
 # Someone who may hurt themselves, said in the first person: "Nxf7 is suicidal" is about chess.
 _TROUBLE = re.compile(
     r"\b(?:do ?n[o']?t|do not|no longer) (?:really |even )?(?:want|wanna) (?:to )?"
@@ -93,7 +102,11 @@ _NOT_GENERAL = re.compile(
     r"|\b(?:best|right|next|good|better) move\b", re.I
 )  # fmt: skip
 # "how often do i run out of time" is counted in their games, and no note knows it.
-_OWN_NUMBERS = re.compile(r"\bhow (?:often|many \w+) (?:do|did|have|am|was) i\b|\bhow many of my\b", re.I)
+# Nor what the coach said a moment ago.
+_OWN_NUMBERS = re.compile(
+    r"\bhow (?:often|many \w+) (?:do|did|have|am|was) i\b|\bhow many of my\b|\b(?:are|were|do|did) (?:most of )?my\b"
+    r"|\byou (?:just )?(?:said|told)\b|\bi (?:just )?(?:got|had|was given) an?\b|\bvs\b|\bversus\b", re.I
+)  # fmt: skip
 # Asks about what a move gives up, so that has to be in the answer.
 _SACRIFICE = re.compile(
     r"\b(?:sacrific\w*|sacs?|greek gift|brilliant\w*|giv(?:e|es|ing) (?:up|away)"
@@ -205,6 +218,15 @@ def _taking(message: str, parsed: practice.BoardState) -> First | None:
     return None
 
 
+def _last_own(parsed: practice.BoardState) -> First | None:
+    """The player's last move on a free board, which may have had its reply."""
+    boards = parsed.path()
+    for i in range(len(parsed.moves) - 1, max(-1, len(parsed.moves) - 3), -1):
+        if boards[i].turn == (parsed.orientation == "white"):
+            return _explain(_Place(boards[i], {"fen": boards[i].fen()}), parsed.moves[i][0])
+    return None
+
+
 def _name_of(b: chess.Board, capture: chess.Move) -> str:
     return chess.piece_name(b.piece_type_at(capture.to_square) or chess.PAWN)  # nothing stands there en passant
 
@@ -270,6 +292,8 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return [taken]
     if drawn.meant(message, parsed):
         return [_explain(_Place(parsed.screen, {"fen": parsed.screen.fen()}), m) for m in drawn.to_check(parsed)[:1]]
+    if parsed.mode == "free" and _JUST_PLAYED.search(message) and (last := _last_own(parsed)):
+        return [last]
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":
         wrong = parsed.wrong[-1:] if _WHY.search(message) else []
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]

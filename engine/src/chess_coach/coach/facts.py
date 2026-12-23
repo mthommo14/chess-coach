@@ -339,6 +339,11 @@ def by_the_count(said: str | None, won: str | None) -> str | None:
                   lambda m: f"{m[1]} win {won}", said, count=1)  # fmt: skip
 
 
+def only_attacks(said: str | None) -> bool:
+    """Whether the review has no more to say of a bad move than what the reply attacks, or nothing at all."""
+    return not said or re.fullmatch(r"Allows \d+\.+\S+, which attacks [^,]*\.", said) is not None
+
+
 def lets_win(said: str | None, won: str | None) -> bool:
     """Whether what is wrong with a move is what it lets the other side win, and not what it missed."""
     said = said or ""
@@ -453,7 +458,7 @@ _WORTH = ("pawn", "knight", "bishop", "rook", "queen")
 
 def _how(t: Told) -> str:
     """How the reply wins it: `, which attacks your knight on g5`, or the capture it leads to."""
-    if does := _DOES.search(t.follows[1].partition(": ")[2]):
+    if (does := _DOES.search(t.follows[1].partition(": ")[2])) and not _traded(t.follows):
         return f", which {does[0]}"
     takes = [
         (m[0], step.partition(":")[0]) for step in t.follows[3::2] if (m := re.search(r"\btakes .*?(?=,|$)", step))
@@ -462,6 +467,15 @@ def _how(t: Told) -> str:
         return ""
     does, by = max(takes, key=lambda x: _WORTH.index(x[0].split()[2]))
     return f", and then {by} {does}"
+
+
+_TAKEN = re.compile(r"\btakes \w+ (\w+ on [a-h][1-8])")
+
+
+def _traded(follows: list[str]) -> bool:
+    """Whether the reply takes a piece and loses one of the same kind on the same square."""
+    taken = [m[1] if (m := _TAKEN.search(step)) else None for step in follows[1:3]]
+    return len(taken) == 2 and taken[0] is not None and taken[0] == taken[1]
 
 
 def _said_how(out: str, t: Told) -> str:
@@ -530,9 +544,12 @@ def answer(t: Told, voice: Voice) -> str:
     said = reason(t, voice)
     out = [said, t.gave_up, f"{capital(stands)}{_at_the_end(t, voice)}."]
     if t.mated:  # who is better, and the count, say nothing any more
-        out = [f"{t.move} is checkmate." if len(t.follows) == 1 else _to_the_mate(said, t.follows), t.gave_up, t.mated]
-    elif t.gave_up and _WINS_THAT.search(said) and not t.scores[0]:  # what it loses says how the game stands
-        out.pop()
+        out = [
+            f"{t.move} is checkmate." if len(t.follows) == 1 else _to_the_mate(said, t.follows),
+            t.gave_up or t.mated,
+        ]
+    elif not t.scores[0] and t.label in ("Mistake", "Blunder") and (t.better_mated or _WINS_THAT.search(said)):
+        out.pop()  # what it loses, or the mate it missed, says how the game stands
     if t.better and not t.fine:
         out += [better(t), t.better_mated]
     return " ".join(x for x in out if x)

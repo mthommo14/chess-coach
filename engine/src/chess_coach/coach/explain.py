@@ -100,13 +100,14 @@ def _told(start: chess.Board, ucis: list[str], *, asked: bool, quiet: bool = Fal
     return ucis[: next((ply for ply, b in stops if ply >= SHORTEST and made(b)), stops[-1][0])]
 
 
-def _costs(start: chess.Board, line: list[str]) -> bool:
-    """Whether the move loses something by the end of the line, however quiet the reply looks."""
-    stops = exchange.settled(start, line)
-    if not stops:
-        return False
-    end = stops[-1][1]
-    return exchange.balance(end, start.turn) < exchange.balance(start, start.turn) or _a_piece_for_pawns(start, end)
+def _lost_by(start: chess.Board, line: list[str]) -> int | None:
+    """How many moves in the line has cost the side to move something for good, however quiet the reply looks."""
+    had, ply = exchange.balance(start, start.turn), None
+    for i, b in reversed(exchange.settled(start, line)):
+        if exchange.balance(b, start.turn) >= had and not _a_piece_for_pawns(start, b):
+            break
+        ply = i
+    return ply if ply is None else max(ply, min(SHORTEST, len(line)))
 
 
 def _a_piece_for_pawns(start: chess.Board, end: chess.Board) -> bool:
@@ -225,8 +226,17 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     because = facts.missed_free_piece(facts.why(rows, voice, solving=solving), free)
     asked = bool(args.get("ahead"))
     whole = [move.uci(), *reply]
-    costs = label in commentary.BAD and _costs(start, whole)  # though perhaps not at once
-    played = _told(start, whole, asked=asked, quiet=not costs and not facts.wins_or_loses(because))
+    lost_by = _lost_by(start, whole) if label in commentary.BAD else None  # though perhaps not at once
+    if hits := facts.only_attacks(because):
+        if label in ("Mistake", "Blunder") and lost_by is None:
+            whole = [move.uci(), *_line(after, _moves(reply), 2 * ahead + 4)]
+            lost_by = _lost_by(start, whole)
+            whole = whole if lost_by else whole[: len(reply) + 1]
+        because = None if lost_by else because  # it attacks one thing and wins another, which is what the move costs
+    if hits and lost_by and not asked:
+        played = whole[:lost_by]
+    else:
+        played = _told(start, whole, asked=asked, quiet=not lost_by and not facts.wins_or_loses(because))
     line_boards = _boards(start, played)
     result = exchange.swing(start, played, mover)
     scores = facts.score(sign * cp_before, voice), facts.score(sign * cp_after, voice)
@@ -277,6 +287,9 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         said = facts.says_something(facts.why(rows, voice))
         if said and _does_that_too(start, after, move, said):
             said = None
+        ends = _boards(start, line)[-1]
+        if said and "even trade" in said and exchange.balance(ends, mover) != exchange.balance(start, mover):
+            said = None  # even at first, and not by the end of the line
         said = f"Takes {free} for free." if free and said and said.startswith("Wins ") else said
         said = said and facts.wins_what_was_missed(said, because)
         said = said and facts.out_of_danger(facts.what_it_takes(said, start, best, voice), start, best, voice)
@@ -361,6 +374,8 @@ def _refutes(start: chess.Board, after: chess.Board, best: chess.Move, reply: li
             return f"{said} then runs into {words.numbered(b.fen(), [mate.uci()]).rstrip('#')}, mate"
     b.pop()
     same = b.is_capture(answer) == after.is_capture(answer)  # else it is another move by the same name
+    if not b.is_capture(answer) and commentary.what_it_does(b, answer) is None:
+        return None  # it hits nothing any more, so nothing has to stop it
     b.push(answer)
     if not loses or not same or b.is_game_over():
         return None

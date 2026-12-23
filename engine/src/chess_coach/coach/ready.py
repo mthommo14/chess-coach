@@ -55,7 +55,7 @@ _LOOKED_FOR = re.compile(
 # A move they have played and lost by, and a move they think of playing. Each has one answer when the move is bad.
 _WENT_WRONG = re.compile(
     r"\bwhy\b|\bwhat (?:just )?happened\b|\bwhat did i do\b|\b(?:go|went|gone|did i do|what'?s|is|was) wrong\b"
-    r"|\bblunder\b|\bmistake\b|\bbad\b|\blos(?:e|t|ing)\b|\bonly drew\b|\?\?", re.I
+    r"|\bblunder\b|\bmistake\b|\bbad\b|\blos(?:e|t|ing)\b|\bonly drew\b", re.I
 )  # fmt: skip
 _SHALL_I = re.compile(
     r"\b(?:should|shall|can|could|do) i\b|\bi (?:just )?(?:take|play|go|push|castle)\b.*\bright\b"
@@ -131,11 +131,9 @@ def verdict(question: str, fresh: Sequence[dict], earlier: Sequence[dict] = ()) 
         return None
     check = told.get("next_time") or ""
     check = f" {check}" if check and check not in _checks_told(earlier) else ""
-    if _WENT_WRONG.search(question):
-        return told["answer"] + check
-    if _SHALL_I.search(question):
+    if not _WENT_WRONG.search(question) and _SHALL_I.search(question):
         return f"No. {_STOOD.sub('Then ', told['answer']).replace(' was better: ', ' is better: ')}{check}"
-    return None
+    return told["answer"] + check if _WENT_WRONG.search(question) or "??" in question else None
 
 
 def _checks_told(earlier: Sequence[dict]) -> str:
