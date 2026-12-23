@@ -246,13 +246,12 @@ def test_chat_stream_end_to_end(chat_client):
     assert names == ["session", "text_delta", "tool_start", "tool_end", "puzzle_set", "done"]
     sid = events[0][1]["session_id"]
     assert state.get_chat_session(sid)["sdk_session_id"] == "s"
-    first = FakeClient.instances[0].options
-    assert first.session_id == sid and first.resume is None
+    assert FakeClient.instances[0].options.resume is None
 
     FakeClient.script = [*text_block_events("Again."), result()]
     resp = chat_client.post("/api/chat", json={"session_id": sid, "message": "more"})
     assert [e[0] for e in parse_stream(resp.text)] == ["session", "text_delta", "done"]
-    assert FakeClient.instances[1].options.resume == sid
+    assert FakeClient.instances[1].options.resume == "s" and FakeClient.instances[1].prompt == "more"
 
 
 def test_chat_without_a_board_sends_the_message_as_it_is(chat_client):
@@ -330,8 +329,8 @@ def test_a_turn_whose_app_went_away_gives_way_to_a_new_one(built, monkeypatch):
 
     async def scenario():
         manager = chat.ChatManager()
-        sid, resume = await manager.begin(None)
-        stream = manager.stream(sid, resume, "long", None)
+        sid = await manager.begin(None)
+        stream = manager.stream(sid, "long", None)
         assert (await anext(stream)).startswith("event: session")
         assert (await anext(stream)).startswith("event: text_delta")  # the coach has begun
         assert not await manager.take_over(sid, wait=0.2)  # the app is still reading: a real conflict
@@ -357,8 +356,8 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
 
     async def scenario():
         manager = chat.ChatManager()
-        sid, resume = await manager.begin(None, "long")
-        stream = manager.stream(sid, resume, "long", None)
+        sid = await manager.begin(None, "long")
+        stream = manager.stream(sid, "long", None)
 
         async def consume():
             async for _ in stream:

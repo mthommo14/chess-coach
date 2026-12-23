@@ -73,8 +73,9 @@ def chat_client(built, monkeypatch):
 
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
     monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
-    FakeClient.instances = []
-    with TestClient(server.create_app(probe=False)) as c:
+    monkeypatch.setattr(chat.sdk, "get_session_info", FakeClient.session_info)
+    FakeClient.instances, FakeClient.sessions = [], {"s"}
+    with TestClient(server.create_app(probe=False), base_url="http://localhost") as c:
         yield c
 
 

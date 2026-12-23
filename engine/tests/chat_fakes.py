@@ -40,6 +40,11 @@ class FakeClient:
 
     script: ClassVar[list] = []
     instances: ClassVar[list] = []
+    sessions: ClassVar[set] = {"s"}  # the conversations Claude Code still has a file of
+
+    @classmethod
+    def session_info(cls, session_id, directory=None):
+        return session_id in cls.sessions or None
 
     def __init__(self, options):
         self.options = options

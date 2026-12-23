@@ -183,8 +183,8 @@ def test_another_copy_can_stop_the_answer_and_then_ask(shared, data_dir, monkeyp
 
     async def scenario() -> str:
         here, there = chat.ChatManager(), chat.ChatManager()
-        sid, resume = await here.begin(None)
-        answer = asyncio.create_task(_read(here.stream(sid, resume, "hi")))
+        sid = await here.begin(None)
+        answer = asyncio.create_task(_read(here.stream(sid, "hi")))
         await asyncio.sleep(0.3)
         with pytest.raises(chat.TurnTakenError):
             await there.begin(sid)
@@ -207,7 +207,7 @@ def test_a_database_that_is_away_is_said_plainly(shared, built, monkeypatch):
 
     monkeypatch.setattr(postgres, "settings", lambda: {"host": "127.0.0.1", "port": 1, "connect_timeout": 1})
     monkeypatch.setattr(postgres, "WAIT_SECONDS", 1)
-    with TestClient(server.create_app(probe=False)) as client:
+    with TestClient(server.create_app(probe=False), base_url="http://localhost") as client:
         reply = client.get("/api/puzzle-sets")
     assert reply.status_code == 503 and "saved work" in reply.json()["error"]["message"]
 

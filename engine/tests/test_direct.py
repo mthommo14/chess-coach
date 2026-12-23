@@ -210,8 +210,8 @@ def test_the_coach_hears_what_was_said_without_it(stockfish, chat_client):
     FakeClient.script = [*text_block_events("It is solid."), result()]
     chat(chat_client, "Is it any good?", session_id=session_id)
     prompt = FakeClient.instances[-1].prompt
-    assert 'They said "Teach me the Caro-Kann" and the app answered for you' in prompt
-    assert prompt.endswith("Is it any good?")
+    assert "The player: Teach me the Caro-Kann\nThe app, for you: " in prompt
+    assert prompt.endswith("\n\nIs it any good?")
     chat(chat_client, "Sure?", session_id=session_id)
     assert FakeClient.instances[-1].prompt == "Sure?"  # it was told once
 
@@ -238,7 +238,7 @@ def test_what_the_app_cannot_do_after_all_goes_to_the_coach(stockfish, chat_clie
 def test_with_a_cheap_model_the_words_of_the_tool_are_the_answer(stockfish, server):  # noqa: F811
     client, replies, sent = server
     replies.append(stream(*asks("teach", json.dumps({"opening": "Shilling Trick", "how": "watch"}))))
-    events = chat(client, "Could we look at that Italian trick a bit, and you play it?")
+    events = chat(client, "Could you play that one for me on the board?")
     assert names(events) == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
     assert len(sent) == 1  # it was not asked a second time
     walk = walks.view(the(events, "board")["walk"]["id"])

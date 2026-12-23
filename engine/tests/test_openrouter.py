@@ -234,7 +234,7 @@ def test_the_key_alone_does_not_turn_it_on(monkeypatch):
     monkeypatch.delenv("CHESS_COACH_PROVIDER", raising=False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "test")
     assert not openrouter.enabled()
-    assert type(chat.new_client("s", False)).__name__ == "ClaudeSDKClient"
+    assert type(chat.new_client("s", None)).__name__ == "ClaudeSDKClient"
 
 
 def test_a_tool_that_breaks_does_not_end_the_turn(server, monkeypatch, caplog):

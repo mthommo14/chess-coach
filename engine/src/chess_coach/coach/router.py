@@ -143,13 +143,13 @@ def chat_router(manager: ChatManager) -> APIRouter:
             if body.session_id is not None and not await manager.take_over(body.session_id):
                 raise TurnTakenError(body.session_id)
             sent = body.board.model_dump(mode="json") if body.board is not None else None
-            session_id, resume = await manager.begin(body.session_id, message, sent)
+            session_id = await manager.begin(body.session_id, message, sent)
         except TurnTakenError as err:
             raise ApiError(409, "conflict", "The coach is still answering in this conversation.") from err
         except KeyError as err:
             raise ApiError(404, "not_found", f"Conversation {body.session_id} does not exist.") from err
         turn = manager.turns[session_id]
-        return Answer(manager.stream(session_id, resume, message, parsed), lambda: manager.leave(turn))
+        return Answer(manager.stream(session_id, message, parsed), lambda: manager.leave(turn))
 
     @router.get("/chat/{session_id}")
     async def read(session_id: str) -> dict:

@@ -17,8 +17,6 @@ from chess_coach.coach import board as practice
 from chess_coach.coach import doing, first, plan, tools, walks, watch
 
 ID = "app_"  # how the id of a tool call begins that the app made by itself
-MOST_TOLD = 8  # turns without the coach that it hears about with the next message
-LONGEST_TOLD = 240  # characters of what was said in one of them
 
 
 @dataclass(frozen=True)
@@ -224,21 +222,6 @@ def run(do: Do, parsed: practice.BoardState | None, session_id: str) -> tuple[di
     return payload, ok and bool(payload.get("says"))
 
 
-# ---------- telling the coach afterwards ----------
-
-
 def by_itself(turn: dict) -> bool:
     """Whether the app answered this turn of a stored conversation."""
     return any(e["event"] == "tool_end" and e["data"]["id"].startswith(ID) and e["data"]["ok"] for e in turn["events"])
-
-
-def since_the_coach(session_id: str) -> str:
-    """What was said without the coach since it last spoke, so that it does not answer as if it had not happened."""
-    told = []
-    for turn in reversed([t for t in state.chat_turns(session_id) if t["status"] != "running"]):
-        if not by_itself(turn) or len(told) == MOST_TOLD:
-            break
-        said = " ".join(e["data"]["text"] for e in turn["events"] if e["event"] == "text_delta")
-        told.append(f'They said "{turn["message"][:LONGEST_TOLD]}" and the app answered for you: '
-                    f'"{" ".join(said.split())[:LONGEST_TOLD]}"')  # fmt: skip
-    return f"[Since you last spoke. {' '.join(reversed(told))}]" if told else ""

@@ -80,7 +80,7 @@ async def leave_after(app, body: dict, part: str, spec: str = "2.3") -> None:
     scope = {
         "type": "http", "asgi": {"version": "3.0", "spec_version": spec}, "http_version": "1.1", "method": "POST",
         "scheme": "http", "path": "/api/chat", "raw_path": b"/api/chat", "query_string": b"", "root_path": "",
-        "headers": [(b"host", b"testserver"), (b"content-type", b"application/json")], "state": {},
+        "headers": [(b"host", b"localhost"), (b"content-type", b"application/json")], "state": {},
     }  # fmt: skip
     await app(scope, receive, send)
 
@@ -160,14 +160,44 @@ def test_a_question_whose_server_died_is_not_running_for_ever(client):
     assert [t["status"] for t in read(client, "s1")] == ["failed", "done"]
 
 
+def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(client):
+    """It does so after 30 days, and never had it on another computer. The coach is then told what was said."""
+    FakeClient.script = SAID
+    sid = ask(client, "What do I keep getting wrong?")
+    FakeClient.sessions.clear()
+    FakeClient.script = [*text_block_events("Look at every capture first."), result()]
+    ask(client, "How do I stop that?", sid)
+    asked = FakeClient.instances[-1]
+    assert asked.options.resume is None and asked.options.session_id not in ("s", sid)
+    assert "The player: What do I keep getting wrong?\nYou: Let me look. You hang pieces." in asked.prompt
+    assert asked.prompt.endswith("\n\nHow do I stop that?")
+    assert [t["status"] for t in read(client, sid)] == ["done", "done"]
+
+    FakeClient.sessions.add("s")
+    ask(client, "Thanks.", sid)
+    assert FakeClient.instances[-1].options.resume == "s" and FakeClient.instances[-1].prompt == "Thanks."
+
+
+def test_a_long_conversation_is_told_again_from_its_end(client):
+    FakeClient.script = [*text_block_events("word " * 400), result()]
+    sid = ask(client, "first")
+    for n in range(24):
+        ask(client, f"question {n}", sid)
+    FakeClient.sessions.clear()
+    ask(client, "And now?", sid)
+    prompt = FakeClient.instances[-1].prompt
+    assert "(What came before is left out.)" in prompt and "The player: first" not in prompt
+    assert "question 23" in prompt and len(prompt) < 13_000
+
+
 def test_a_request_that_ends_before_the_answer_was_passed_on_frees_the_conversation(client):
     """The coach is done, the reader is slow, and then the request is cancelled."""
     FakeClient.script = SAID
 
     async def scenario() -> None:
         manager = chat.ChatManager()
-        sid, resume = await manager.begin(None, "hi")
-        stream = manager.stream(sid, resume, "hi")
+        sid = await manager.begin(None, "hi")
+        stream = manager.stream(sid, "hi")
         await anext(stream)
         await anext(stream)
         while (await manager.read(sid))["turns"][0]["status"] == "running":
@@ -204,8 +234,8 @@ def test_another_copy_can_end_the_answer_nobody_is_reading(shared, data_dir, mon
 
     async def scenario() -> None:
         here, there = chat.ChatManager(), chat.ChatManager()
-        sid, resume = await here.begin(None, "long")
-        stream = here.stream(sid, resume, "long")
+        sid = await here.begin(None, "long")
+        stream = here.stream(sid, "long")
         await anext(stream)
         assert (await there.read(sid))["turns"][0]["status"] == "running"
         with pytest.raises(chat.TurnTakenError):

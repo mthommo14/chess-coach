@@ -1,0 +1,43 @@
+"""What Claude is told of a conversation it has no record of itself.
+
+The app answers some messages without it (`direct.py`), and Claude Code deletes a conversation after 30 days or never
+had it, when it was held on another computer. The app keeps every question and answer, so the coach can go on as if it
+had been there.
+"""
+
+from chess_coach import state
+from chess_coach.coach import direct
+
+SHORT, WHOLE = 2_000, 12_000  # characters: of what the app answered, and of a conversation that has to be told again
+LONGEST = 600  # of one question or one answer
+
+
+def missed(session_id: str, remembers: bool) -> str:
+    """What to say before the player's message: the turns since the coach last spoke, or all of them when it does not
+    remember any. The oldest are left out when there are too many."""
+    told, room = [], SHORT if remembers else WHOLE
+    for turn in reversed([t for t in state.chat_turns(session_id) if t["status"] != "running"]):
+        by_itself = direct.by_itself(turn)
+        if remembers and not by_itself:
+            break
+        text = _told(turn, by_itself)
+        if len(text) > room:
+            told.append("(What came before is left out.)")
+            break
+        room -= len(text)
+        told.append(text)
+    if not told:
+        return ""
+    opening = "Since you last spoke" if remembers else "You have talked before, and this is what was said"
+    return f"[{opening}, oldest first:\n{'\n'.join(reversed(told))}]"
+
+
+def _told(turn: dict, by_itself: bool) -> str:
+    said = "".join(e["data"]["text"] for e in turn["events"] if e["event"] == "text_delta")
+    asked = f"The player: {_short(turn['message']) or '(played a move on the board)'}"
+    return f"{asked}\n{'The app, for you' if by_itself else 'You'}: {_short(said) or '(no answer)'}"
+
+
+def _short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= LONGEST else f"{text[: LONGEST - 3].rstrip()}..."

@@ -1524,14 +1524,21 @@ SPECS: list[Spec] = [
             "properties": {
                 "opening": {"type": "string", "description": "its name"},
                 "note": {"type": "string", "description": "the id of a note with boards, from search_knowledge"},
-                "moves": _STR_LIST | {"description": "a line from a tool, with title, and fen when it does not begin "
-                                      "at the start of a game"},
+                "moves": _STR_LIST
+                | {
+                    "description": "a line from a tool, with title, and fen when it does not begin "
+                    "at the start of a game"
+                },
                 "fen": {"type": "string"},
                 "title": {"type": "string"},
                 "side": _SIDE | {"description": "the player's side; default the side that plays the opening"},
-                "how": {"type": "string", "enum": list(walks.HOW), "description": "together: you play it and stop "
-                        "where they should find a move; you_play: they play every move of their side; watch: you play "
-                        "it all. Leave it out unless they have said, and they get the three to choose from"},
+                "how": {
+                    "type": "string",
+                    "enum": list(walks.HOW),
+                    "description": "together: you play it and stop "
+                    "where they should find a move; you_play: they play every move of their side; watch: you play "
+                    "it all. Leave it out unless they have said, and they get the three to choose from",
+                },
             },
         },
         annotations=WRITES,
@@ -1544,8 +1551,11 @@ SPECS: list[Spec] = [
         {
             "type": "object",
             "properties": {
-                "to": {"type": "string", "enum": [*walks.TO, "clue", "answer"], "description": "again: this step once "
-                       "more, also to come back to the lesson after something else"},
+                "to": {
+                    "type": "string",
+                    "enum": [*walks.TO, "clue", "answer"],
+                    "description": "again: this step once more, also to come back to the lesson after something else",
+                },
                 "move": {"type": "string", "description": "the player's own answer, SAN or UCI"},
                 "part": {"type": "string", "description": "the id of a part, such as next or trap"},
                 "how": {"type": "string", "enum": list(walks.HOW)},

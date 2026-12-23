@@ -5,8 +5,9 @@
 - The coach has only the in-process tools in `tools.py`: no built-in tools (`tools=[]`), no settings, CLAUDE.md
   or plugins (`setting_sources=[]`, plus CLAUDE_CODE_DISABLE_CLAUDE_MDS), no skills (`skills=[]`), no other MCP
   servers or claude.ai connectors (`strict_mcp_config`), no auto memory, and an empty working directory of its own.
-- A conversation's first turn creates an SDK session with the same id the app sees; later turns resume it. SDK
-  sessions are files under ~/.claude/projects/, so conversations survive an API restart.
+- Later turns of a conversation resume its Claude session, whose id is kept with it. Claude Code stores a session as
+  a file under ~/.claude/projects/ on this computer and deletes it after 30 days. When it is gone, the conversation
+  goes on in a new session that is told what was said (`recap.py`).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import state, turns
-from chess_coach.coach import board, direct, first, messages, openrouter, tools
+from chess_coach.coach import board, direct, first, messages, openrouter, recap, tools
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -75,11 +76,12 @@ def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = T
     )
 
 
-def _prompt(message: str, parsed: board.BoardState | None, session_id: str) -> str:
-    """The message with the board he sent described before it. Runs Stockfish for an answer or a wrong try."""
+def _prompt(message: str, parsed: board.BoardState | None, session_id: str, remembers: bool = True) -> str:
+    """The message with the board he sent described before it. Runs Stockfish for an answer or a wrong try.
+    `remembers` says whether Claude has its own record of the conversation."""
     board.remember_typed(session_id, message)
-    # A model from OpenRouter has the whole conversation in its own record already (`_by_itself`).
-    parts = [] if openrouter.enabled() else [direct.since_the_coach(session_id)]
+    # A model from OpenRouter has the whole conversation in the app's record already (`_by_itself`).
+    parts = [] if openrouter.enabled() else [recap.missed(session_id, remembers)]
     if parsed is not None:
         try:
             parts.append(board.describe(parsed, session_id))
@@ -89,11 +91,22 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str) -> s
     return "\n\n".join(p for p in (*parts, message) if p)
 
 
-def new_client(session_id: str, resume: bool):
-    """Who does the talking: Claude on this machine's login, or a model from OpenRouter where that is turned on."""
+def _claudes_own(session_id: str) -> str | None:
+    """The Claude session this conversation goes on in, while Claude Code still has it."""
+    if openrouter.enabled():
+        return None
+    row = state.get_chat_session(session_id)
+    known = row and row["sdk_session_id"]
+    return known if known and sdk.get_session_info(known, directory=str(workdir())) else None
+
+
+def new_client(session_id: str, claudes: str | None):
+    """Who does the talking: Claude on this machine's login, or a model from OpenRouter where that is turned on.
+    `claudes` is the Claude session to go on in, or None for a new one."""
     if openrouter.enabled():
         return openrouter.OpenRouterClient(session_id, system_prompt())
-    return sdk.ClaudeSDKClient(options=options(session_id, resume, tools.build_server(session_id)))
+    server = tools.build_server(session_id)
+    return sdk.ClaudeSDKClient(options=options(claudes or str(uuid.uuid4()), claudes is not None, server))
 
 
 class TurnTakenError(RuntimeError):
@@ -158,18 +171,14 @@ class ChatManager:
             await asyncio.sleep(0.1)
         return session_id not in self.turns
 
-    async def begin(self, session_id: str | None, message: str = "", board: dict | None = None) -> tuple[str, bool]:
-        """Reserve a turn and keep the question. Returns (session_id, resume). Raises KeyError for an unknown session,
-        and TurnTakenError when the session is still being answered."""
+    async def begin(self, session_id: str | None, message: str = "", board: dict | None = None) -> str:
+        """Reserve a turn and keep the question. Returns the session's id. Raises KeyError for an unknown session, and
+        TurnTakenError when the session is still being answered."""
         if session_id is None:
             session_id = str(uuid.uuid4())
             await asyncio.to_thread(state.save_chat_session, session_id, None)
-            resume = False
-        else:
-            row = await asyncio.to_thread(state.get_chat_session, session_id)
-            if row is None:
-                raise KeyError(session_id)
-            resume = row["sdk_session_id"] is not None
+        elif await asyncio.to_thread(state.get_chat_session, session_id) is None:
+            raise KeyError(session_id)
         if session_id in self.turns:
             raise TurnTakenError(session_id)
         turn = self.turns[session_id] = Turn(session_id)
@@ -179,7 +188,7 @@ class ChatManager:
         except BaseException:
             await self._release(turn)
             raise
-        return session_id, resume
+        return session_id
 
     async def _claim(self, turn: Turn, wait: float = TAKE_OVER_SECONDS) -> None:
         """Take the conversation for this copy of the app, waiting for an answer that was told to stop."""
@@ -244,12 +253,10 @@ class ChatManager:
 
     # ----- streaming -----
 
-    async def stream(
-        self, session_id: str, resume: bool, message: str, parsed: board.BoardState | None = None
-    ) -> AsyncIterator[str]:
+    async def stream(self, session_id: str, message: str, parsed: board.BoardState | None = None) -> AsyncIterator[str]:
         turn = self.turns[session_id]
         queue: asyncio.Queue[str | None] = asyncio.Queue()
-        producer = asyncio.create_task(self._produce(turn, resume, message, parsed, queue))
+        producer = asyncio.create_task(self._produce(turn, message, parsed, queue))
         beating = asyncio.create_task(self._keep_claim(turn)) if shared_state() else None
         try:
             yield sse("session", {"session_id": session_id})
@@ -290,9 +297,7 @@ class ChatManager:
                     beating.cancel()
                 await self._release(turn)
 
-    async def _produce(
-        self, turn: Turn, resume: bool, message: str, parsed: board.BoardState | None, queue: asyncio.Queue
-    ) -> None:
+    async def _produce(self, turn: Turn, message: str, parsed: board.BoardState | None, queue: asyncio.Queue) -> None:
         tr = turn.translator
 
         async def emit(events) -> None:
@@ -303,8 +308,9 @@ class ChatManager:
         try:
             if await self._by_itself(turn, message, parsed, emit):
                 return
-            prompt = await asyncio.to_thread(_prompt, message, parsed, turn.session_id)
-            client = new_client(turn.session_id, resume)
+            claudes = await asyncio.to_thread(_claudes_own, turn.session_id)
+            prompt = await asyncio.to_thread(_prompt, message, parsed, turn.session_id, claudes is not None)
+            client = new_client(turn.session_id, claudes)
             await client.connect()
             turn.client = client
             try:
