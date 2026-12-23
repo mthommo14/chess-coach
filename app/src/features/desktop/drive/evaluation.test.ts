@@ -15,6 +15,7 @@ const fenAfter = (ply: number) => (ply === 0 ? START_FEN : line.moves[ply - 1]!.
 const REVIEW = {
   id: 'g1',
   analysed: true,
+  depth: 18,
   moves: line.moves.map(({ uci, san }, index) => ({
     ply: index + 1, uci, san, fen_before: fenAfter(index), eval_cp: [30, 40, -20, 250][index], label: index === 3 ? 'Blunder' : 'Good', by: index % 2 ? 'opponent' : 'you',
     comment: index === 3 ? 'Loses the e5 pawn. And more.' : '', best_comment: 'Guards the pawn.',
@@ -32,7 +33,7 @@ const NOTHING: EngineState = { status: 'ready', found: new Map() };
 
 test('an analysed game shows the numbers kept with it, and asks the engine for nothing', () => {
   const board = game(2);
-  expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: 40, status: 'ready' });
+  expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: 40, depth: 18, status: 'ready' });
   expect(looksFor(board, REVIEW, 1)).toEqual([]);
 });
 
@@ -48,7 +49,7 @@ test('"why" starts before the move, with the scores the game already has', () =>
   expect(show.startCp).toBe(-20);
   expect(show.steps.map((step) => step.says)).toEqual(['Loses the e5 pawn.', 'The queen takes the pawn.']);
   const board = startShow(game(4), show);
-  expect(evaluationOf(board, NOTHING, REVIEW, 1).cp).toBe(-20);
+  expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: -20, depth: null });
   // Only the reply has no number of its own yet.
   expect(looksFor(board, REVIEW, 1)).toMatchObject([{ fen: show.steps[1]!.fen, depth: STEP_DEPTH }]);
   expect(drawn(board, REVIEW).grade).toBeNull();
@@ -70,7 +71,7 @@ test('two attacks at once are drawn, from the square the piece landed on', () =>
 test('what the engine has found for the position on the board is its score', () => {
   const board = tryMove(game(2), 'g1f3');
   const at = evaluationOf(board, found(board.trial!.line.moves[0]!.fen, 10, 'b8c6'), null, 1);
-  expect(at.cp).toBe(10);
+  expect(at).toMatchObject({ cp: 10, depth: 12 });
   expect(at.lines).toEqual([{ cp: 10, moves: [{ uci: 'b8c6', san: 'Nc6' }] }]);
 });
 

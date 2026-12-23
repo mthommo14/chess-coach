@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { Color } from '@/api/types';
+import type { Color, Move } from '@/api/types';
 
 import type { Evaluation as Shown } from '../appearance';
 import type { Evaluation } from '../drive/evaluation';
@@ -18,7 +18,7 @@ export interface Who {
 }
 
 /** One line over the board: who or what it is about, and at the right Stockfish or a fact. */
-export function Strip({ who, fact, place = null, evaluation, shown, clocks = null }: {
+export function Strip({ who, fact, place = null, evaluation, shown, over = false, clocks = null }: {
   readonly who: Who | null;
   /** Said at the right in place of Stockfish. */
   readonly fact: string | null;
@@ -27,6 +27,8 @@ export function Strip({ who, fact, place = null, evaluation, shown, clocks = nul
   /** Null where it is kept from the player, or has nothing to say. */
   readonly evaluation: Evaluation | null;
   readonly shown: Shown;
+  /** Stockfish's lines stand over the strip, each on a line of its own. */
+  readonly over?: boolean;
   /** The time of both sides, in place of everything else at the right. */
   readonly clocks?: ReactNode;
 }) {
@@ -39,28 +41,53 @@ export function Strip({ who, fact, place = null, evaluation, shown, clocks = nul
         </span>
       ) : null}
       {place !== null ? <span className="engine fact place">{place}</span> : null}
-      {clocks ?? (fact !== null ? <span className="engine fact">{fact}</span> : evaluation && shown !== 'off' ? <Engine evaluation={evaluation} shown={shown} /> : null)}
+      {clocks ?? (fact !== null ? <span className="engine fact">{fact}</span> : evaluation && shown !== 'off' ? <Engine evaluation={evaluation} shown={shown} over={over} /> : null)}
     </div>
   );
 }
 
-/** What Stockfish thinks, and for who reads numbers its best line, as many whole moves as fit. */
-function Engine({ evaluation, shown }: { readonly evaluation: Evaluation; readonly shown: 'numbers' | 'words' }) {
-  const { cp, fen, lines, status } = evaluation;
+/** What Stockfish thinks, and for who reads numbers how deep it looked and its best line, unless that stands over it. */
+function Engine({ evaluation, shown, over }: { readonly evaluation: Evaluation; readonly shown: 'numbers' | 'words'; readonly over: boolean }) {
+  const { cp, fen, lines, depth, status } = evaluation;
   if (cp === null) return status === 'failed' ? <span className="engine fact">Stockfish did not start</span> : null;
   if (shown === 'words') return <span className="engine fact">{evaluationWords(cp)}</span>;
+  const deep = depth === null ? null : `depth ${depth}`;
+  if (over && lines.length > 0) return <span className="engine fact">{deep && `Stockfish, ${deep}`}</span>;
   const best = lines[0]?.moves ?? [];
-  const plies = pliesOf({ start: fen, moves: best.map((move) => ({ ...move, by: 'engine' as const, fen: '', note: null })) });
   return (
     <span className="engine">
-      <span className="sr-only">{`Stockfish: ${evaluationNumber(cp)}${best.length > 0 ? `. Best line: ${best.map((move) => sayMove(move.san)).join(', ')}` : ''}`}</span>
+      <span className="sr-only">{`Stockfish: ${evaluationNumber(cp)}${deep ? `, ${deep}` : ''}${best.length > 0 ? `. Best line: ${spoken(best)}` : ''}`}</span>
       <b aria-hidden>{evaluationNumber(cp)}</b>
-      {plies.map((ply) => (
-        <span key={ply.at} className="next" aria-hidden>
-          {ply.number ? <span className="num">{ply.number}</span> : null}
-          <Notation san={ply.san} />
-        </span>
-      ))}
+      {deep ? <span className="depth" aria-hidden>{deep}</span> : null}
+      <Plies fen={fen} moves={best} />
     </span>
   );
+}
+
+const spoken = (moves: readonly Move[]): string => moves.map((move) => sayMove(move.san)).join(', ');
+
+/** Stockfish's lines with their scores, the best first. The place is kept for them while there are none. */
+export function Lines({ evaluation }: { readonly evaluation: Evaluation | null }) {
+  return (
+    <div className="lines">
+      {evaluation?.lines.map(({ cp, moves }, index) => (
+        <p key={index}>
+          <span className="sr-only">{`${evaluationNumber(cp)}: ${spoken(moves)}`}</span>
+          <b aria-hidden>{evaluationNumber(cp)}</b>
+          <Plies fen={evaluation.fen} moves={moves} />
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The moves of a line, as many whole ones as fit. */
+function Plies({ fen, moves }: { readonly fen: string; readonly moves: readonly Move[] }) {
+  const plies = pliesOf({ start: fen, moves: moves.map((move) => ({ ...move, by: 'engine' as const, fen: '', note: null })) });
+  return plies.map((ply) => (
+    <span key={ply.at} className="next" aria-hidden>
+      {ply.number ? <span className="num">{ply.number}</span> : null}
+      <Notation san={ply.san} />
+    </span>
+  ));
 }

@@ -119,6 +119,10 @@ export const wornColor = ({ board }: Pick<Appearance, 'board'>, color: ThreadCol
 export const evaluationFor = ({ evaluation }: Pick<Appearance, 'evaluation'>, level: LevelName | null): Evaluation =>
   evaluation ?? (level === 'new' || level === 'beginner' ? 'words' : 'numbers');
 
+/** How many lines of Stockfish stand over the strip: none where they are not read, and a single one stands in it. */
+export const linesOver = (look: Pick<Appearance, 'evaluation' | 'lines'>, level: LevelName | null): number =>
+  look.lines > 1 && evaluationFor(look, level) === 'numbers' ? look.lines : 0;
+
 // ---------- the store ----------
 
 let current: Appearance | null = null;

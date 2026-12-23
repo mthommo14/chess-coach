@@ -24,6 +24,8 @@ export interface Evaluation {
   readonly cp: number | null;
   /** The best lines from here, the best first. */
   readonly lines: readonly EvaluatedLine[];
+  /** How many moves deep Stockfish looked for them; null where nobody looked again. */
+  readonly depth: number | null;
   readonly status: 'thinking' | 'ready' | 'failed' | 'over';
 }
 
@@ -60,25 +62,27 @@ function finalScore(fen: string): number {
 
 export function evaluationOf(board: Board, engine: EngineState, review: GameReview | null, lines: number): Evaluation {
   const fen = shownFen(board);
-  if (isOver(fen)) return { fen, cp: finalScore(fen), lines: [], status: 'over' };
+  if (isOver(fen)) return { fen, cp: finalScore(fen), lines: [], depth: null, status: 'over' };
   const found = analysisOf(engine, fen, board.show ? 1 : lines);
   const best = (found?.lines ?? []).map((line) => ({ cp: line.cp, moves: named(fen, line.moves) }));
+  const depth = best.length > 0 ? found!.depth : null;
   const status = best.length > 0 ? 'ready' : engine.status === 'failed' ? 'failed' : 'thinking';
 
   if (board.show) {
     // The line being shown is what comes next, whatever else Stockfish would now play.
     const { show } = board;
-    const cp = (show.at === 0 ? show.startCp : showStep(show)!.cp) ?? best[0]?.cp ?? null;
+    const known = show.at === 0 ? show.startCp : showStep(show)!.cp;
+    const cp = known ?? best[0]?.cp ?? null;
     const rest = show.steps.slice(show.at).map(({ uci, san }) => ({ uci, san }));
     const shown = rest.length > 0 && cp !== null ? [{ cp, moves: rest }] : best;
-    return { fen, cp, lines: shown, status: cp === null ? status : 'ready' };
+    return { fen, cp, lines: shown, depth: known === null ? depth : null, status: cp === null ? status : 'ready' };
   }
   const stored = storedFor(board, review);
   if (stored && (lines === 1 || best.length === 0)) {
     const line = stored.line.length > 0 ? [{ cp: stored.cp, moves: stored.line }] : best.slice(0, 1);
-    return { fen, cp: stored.cp, lines: line, status: 'ready' };
+    return { fen, cp: stored.cp, lines: line, depth: review!.depth, status: 'ready' };
   }
-  return { fen, cp: best[0]?.cp ?? null, lines: best, status };
+  return { fen, cp: best[0]?.cp ?? null, lines: best, depth, status };
 }
 
 /** Longer games keep the end of their graph empty until the server has gone through them: the engine remembers no more. */

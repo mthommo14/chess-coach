@@ -469,6 +469,31 @@
   font: var(--t-small);
   white-space: nowrap;
 }
+/* Kept free while there are none, so that the board stays where it is. */
+.lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: var(--lines);
+  overflow: hidden;
+  padding: 0 2px 0 18px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.lines p {
+  display: flex;
+  flex-wrap: wrap;
+  height: 20px;
+  margin: 0;
+  overflow: hidden;
+  line-height: 20px;
+}
+.lines b {
+  min-width: 48px;
+  margin-right: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
 .who {
   display: flex;
   flex: 0 1 auto;
@@ -502,10 +527,13 @@
   color: var(--ink);
   font-weight: 600;
 }
-.engine .next {
+.engine .depth {
+  padding: 0 4px;
+}
+:is(.engine, .lines) .next {
   padding: 0 3px;
 }
-.engine .num {
+:is(.engine, .lines) .num {
   margin: 0 4px 0 3px;
 }
 .play {
@@ -788,6 +816,9 @@
     height: 28px;
     padding: 0 2px;
   }
+  .lines {
+    padding: 0 2px;
+  }
   .engine .next,
   .place + .fact {
     display: none;
@@ -860,8 +891,16 @@
     left: calc(var(--b) + 36px);
     width: auto;
   }
+  .stage .lines {
+    position: absolute;
+    z-index: 1;
+    top: 80px;
+    right: 24px;
+    left: calc(var(--b) + 36px);
+    width: auto;
+  }
   .app:has(.above) > .sheet::before {
-    height: 32px;
+    height: calc(32px + var(--lines, 0px));
     margin-top: 0;
     background: none;
   }
@@ -914,6 +953,9 @@
   }
   .app:has(.phonebar .drive) .above {
     top: 94px;
+  }
+  .app:has(.phonebar .drive) .lines {
+    top: 120px;
   }
   .phonebar .drive .ib {
     width: 40px;

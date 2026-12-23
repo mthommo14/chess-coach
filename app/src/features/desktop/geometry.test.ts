@@ -38,6 +38,16 @@ test('every window has whole squares, and the three places fit beside one anothe
   expect(wrong).toEqual([]);
 });
 
+test('the lines of Stockfish have their height kept free, and only a phone with little room takes it from the talk', () => {
+  expect(layoutOf(1280, 720)).toMatchObject({ board: 536, lines: 0 });
+  expect(layoutOf(1280, 720, { over: 3 })).toMatchObject({ board: 472, lines: 60 });
+  expect(layoutOf(1024, 768, { over: 2 })).toMatchObject({ board: 544, lines: 40 });
+  expect(layoutOf(390, 844, { over: 3 })).toMatchObject({ board: 368, lines: 60 });
+  expect(layoutOf(320, 568, { over: 3 })).toMatchObject({ board: 264, lines: 60 });
+  // The keyboard leaves no room for them.
+  expect(layoutOf(390, 844, { over: 3, typing: 500 })).toMatchObject({ board: 320, lines: 0 });
+});
+
 test('the keyboard and the first visit make the board of a phone smaller', () => {
   expect(layoutOf(390, 844, { typing: 500 }).board).toBe(320);
   expect(layoutOf(390, 844, { typing: 250 }).board).toBe(160);

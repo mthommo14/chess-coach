@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { AiGame, GameReview } from '@/api/types';
 
-import { evaluationFor, useAppearance } from '../appearance';
+import { evaluationFor, linesOver, useAppearance } from '../appearance';
 import { act, factsOf } from '../drive/acts';
 import { draw, flip, goPart, goTo, pause, playOnBoard, stepTo } from '../drive/actions';
 import { useAiGame, useGone, usePlayer, useReview } from '../drive/data';
@@ -33,7 +33,7 @@ import { gradesFor, pliesOf, sentenceFor } from './plies';
 import { Chapters, Graph, Pips, Slot } from './Slot';
 import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, pipsToCome, slotOf } from './slots';
 import { listenForTouch } from './sound';
-import { Strip } from './Strip';
+import { Lines, Strip } from './Strip';
 
 /** The buttons of the board on show. A phone on its side has them over the talk. */
 export function Controls() {
@@ -54,7 +54,8 @@ export function Stage({ size }: { readonly size: number }) {
   const gone = useGone(board);
   const evaluation = useEvaluation();
   const level = usePlayer().data?.level.name ?? null;
-  const shown = evaluationFor(useAppearance(), level);
+  const look = useAppearance();
+  const shown = evaluationFor(look, level);
   const hidden = conceals(board);
   useEffect(listenForTouch, []);
 
@@ -63,15 +64,19 @@ export function Stage({ size }: { readonly size: number }) {
   const session = isUnsolved(board) ? sessionOf(board) : null;
   const [refusal, refuse] = useRefusal(shownFen(board));
   const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
+  const over = linesOver(look, level) > 0;
+  const said = strip.right === 'engine' && !hidden ? evaluation : null;
   return (
     <>
+      {over ? <Lines evaluation={said} /> : null}
       <Strip
         who={refusal === null ? { text: strip.left, side: strip.side, sign: strip.who === 'coach' } : { text: refusal }}
         fact={fact}
         place={session && session.set.puzzles.length > 1 && !board.trial && !board.show ? pipsOf(session).count : null}
         clocks={clock ? <Clocks clock={clock} fen={playFen(board)} /> : null}
-        evaluation={strip.right === 'engine' && !hidden ? evaluation : null}
+        evaluation={said}
         shown={shown}
+        over={over}
       />
       <div className="play">
         <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />

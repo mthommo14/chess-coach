@@ -14,6 +14,9 @@ const SIDEWAYS_MAX_HEIGHT = 480;
 /** Up to this height a phone leaves out the strip and the line of moves. */
 const SMALL_MAX_HEIGHT = 640;
 
+/** One of Stockfish's lines over the strip. */
+const LINE = 20;
+
 /** The sheet's column at its best, and at its least beside the rail. */
 const TALK = 440;
 const TALK_LEAST = 360;
@@ -35,6 +38,8 @@ export interface Layout {
   readonly two: boolean;
   /** The rows around the board are lower. */
   readonly low: boolean;
+  /** The height kept free for Stockfish's lines, so that the board does not move when they come. */
+  readonly lines: number;
 }
 
 export interface Moment {
@@ -42,34 +47,37 @@ export interface Moment {
   readonly typing?: number | null;
   /** The first visit, which has no threads. */
   readonly first?: boolean;
+  /** How many of Stockfish's lines stand over the strip. */
+  readonly over?: number;
 }
 
 const squares = (room: number) => 8 * Math.floor(Math.max(160, room) / 8);
 
-export function layoutOf(width: number, height: number, { typing = null, first = false }: Moment = {}): Layout {
+export function layoutOf(width: number, height: number, { typing = null, first = false, over = 0 }: Moment = {}): Layout {
+  const lines = over * LINE;
   if (width <= PHONE_MAX_WIDTH) {
-    const phone = { side: 0, sheet: width, two: false } as const;
-    if (typing !== null) return { ...phone, kind: 'phone', board: squares(Math.min(width - 6, typing - 176)), low: true };
+    const phone = { side: 0, sheet: width, two: false, lines } as const;
+    if (typing !== null) return { ...phone, kind: 'phone', board: squares(Math.min(width - 6, typing - 176)), low: true, lines: 0 };
     if (height <= SIDEWAYS_MAX_HEIGHT && width > height) {
       const board = squares(height - 12);
       return { ...phone, kind: 'side', board, sheet: width - board - 20 - MARGIN, low: true };
     }
     const low = height <= SMALL_MAX_HEIGHT;
-    return { ...phone, kind: 'phone', board: first && low ? 224 : squares(Math.min(width - 6, Math.max(height - 416, 264))), low };
+    return { ...phone, kind: 'phone', board: first && low ? 224 : squares(Math.min(width - 6, Math.max(height - 416 - lines, 264))), low };
   }
   const low = height <= LOW_MAX_HEIGHT;
-  const over = low ? 184 : 228;
+  const around = (low ? 184 : 228) + lines;
   if (width <= RAIL_MAX_WIDTH) {
     const side = 64;
     const air = 48;
-    const board = squares(Math.min(height - over, width - side - TALK_LEAST - air));
+    const board = squares(Math.min(height - around, width - side - TALK_LEAST - air));
     const talk = Math.min(TALK, Math.max(TALK_LEAST, width - side - air - board));
-    return { kind: 'rail', side, board, sheet: talk - MARGIN, two: false, low };
+    return { kind: 'rail', side, board, sheet: talk - MARGIN, two: false, low, lines };
   }
   const roomy = width >= ROOMY_WIDTH;
   const side = low ? 240 : roomy ? 272 : 256;
   const air = 64;
-  const board = squares(Math.min(height - over, width - side - TALK - air));
+  const board = squares(Math.min(height - around, width - side - TALK - air));
   const sheet = (roomy ? width - side - board - air : TALK) - MARGIN;
-  return { kind: 'wide', side, board, sheet, two: sheet >= TWO_COLUMNS, low };
+  return { kind: 'wide', side, board, sheet, two: sheet >= TWO_COLUMNS, low, lines };
 }
