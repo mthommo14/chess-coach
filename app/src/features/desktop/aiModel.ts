@@ -37,6 +37,7 @@ const ENDINGS: Readonly<Record<string, string>> = {
   'insufficient material': 'Neither side can give mate any more',
   'fifty moves': NO_PROGRESS,
   'seventyfive moves': NO_PROGRESS,
+  stopped: 'Ended early',
   'no legal move given': 'No legal move in three tries',
 };
 

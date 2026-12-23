@@ -8,7 +8,7 @@ import { setPen, usePen } from './pen';
 /** The buttons under the board. Turning it and drawing on it are always at the right, whatever else there is. */
 export function Drive({ row, names, onAct, onTurn }: {
   readonly row: ControlRow;
-  /** Who has each side now, for the one who takes the other. */
+  /** Who has each side now, for the one who takes the other. Nobody plays against themselves. */
   readonly names: { readonly white: string; readonly black: string } | null;
   readonly onAct: (act: Act) => void;
   readonly onTurn: () => void;
@@ -50,7 +50,7 @@ function One({ control, names = null, onAct }: { readonly control: Control; read
         items={[
           { id: 'white', label: 'Play White', more: names ? `against ${names.black}` : undefined, run: () => onAct('white') },
           { id: 'black', label: 'Play Black', more: names ? `against ${names.white}` : undefined, run: () => onAct('black') },
-        ]}
+        ].filter(({ id }) => names?.[id === 'white' ? 'black' : 'white'] !== 'You')}
       >
         {icon ? <Icon name={icon} /> : null}
         <span>{label}</span>

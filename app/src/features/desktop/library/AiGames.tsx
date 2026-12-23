@@ -68,7 +68,14 @@ export function AiGames() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstId, empty]);
 
-  if ((!data && !error) || (!players.data && !players.error)) return <Page lead="AI games"><Skeleton label="Loading the games" rows={4} /></Page>;
+  if ((!data && !error) || (!players.data && !players.error)) return <Page lead="Games between AIs"><Skeleton label="Loading the games" rows={4} /></Page>;
+  if (!data && !players.data) {
+    const again = () => {
+      reload('ai-games');
+      reload('ai-players');
+    };
+    return <Page lead="Games between AIs"><Failed onRetry={again}>{error}</Failed></Page>;
+  }
 
   /** Shows a game once it is here, so that the board is never empty in between. */
   const point = async (id: string) => {

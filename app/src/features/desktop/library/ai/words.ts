@@ -63,7 +63,7 @@ export function leadOf(game: Known, cp: number | null): Lead {
 /** With no game going on: what became of the last one. */
 export function lastWords(game: Pick<AiGameRow, 'white' | 'black' | 'result' | 'turning_move'> | undefined): string {
   const outcome = game && outcomeOf(game);
-  if (!outcome) return 'Claude models, Stockfish, or you. Each says why it plays a move.';
+  if (!outcome) return 'Claude models, Stockfish, or you. A Claude model says why it plays each move.';
   return `Last time ${outcome.replace(/^You\b/, 'you')}.${game.turning_move ? ` It turned on ${game.turning_move}.` : ''}`;
 }
 
