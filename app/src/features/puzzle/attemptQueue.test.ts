@@ -32,8 +32,17 @@ describe('attempt queue', () => {
   it('sends an attempt and keeps nothing', async () => {
     postAttempt.mockResolvedValue({ ok: true });
     await submitAttempt(attempt('p1'));
-    expect(postAttempt).toHaveBeenCalledWith(attempt('p1'));
+    expect(postAttempt).toHaveBeenCalledWith({ ...attempt('p1'), id: expect.stringMatching(/^att_/) });
     expect(await queued()).toEqual([]);
+  });
+
+  it('sends an attempt again under the same id, so the backend counts it once', async () => {
+    postAttempt.mockRejectedValueOnce(new ApiError('unavailable', 'Down.', null)).mockResolvedValue({ ok: true });
+    await submitAttempt(attempt('p1'));
+    await submitAttempt(attempt('p2'));
+    const [first, again, other] = postAttempt.mock.calls.map(([sent]) => sent.id);
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
   });
 
   it('sends an attempt the device could not keep', async () => {
@@ -64,7 +73,7 @@ describe('attempt queue', () => {
     await submitDrill(drill);
     expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject([{ drill }]);
     await flushAttempts();
-    expect(postLessonProgress).toHaveBeenLastCalledWith(drill);
+    expect(postLessonProgress).toHaveBeenLastCalledWith({ ...drill, id: expect.stringMatching(/^att_/) });
     expect(postAttempt).not.toHaveBeenCalled();
     expect(JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]')).toEqual([]);
   });

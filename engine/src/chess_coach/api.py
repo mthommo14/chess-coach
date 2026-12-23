@@ -4,7 +4,7 @@ import contextlib
 import logging
 import os
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
 
 import duckdb
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, config, db, desktop, lessons, players, published, queries, state
+from chess_coach import __version__, config, db, desktop, lessons, players, published, queries, state, stockfish
 
 log = logging.getLogger("chess_coach.api")
 
@@ -45,7 +45,11 @@ def _token_check(token: str | None):
     return check
 
 
+WriteId = Annotated[str, Field(min_length=1, max_length=120)]  # a result sent again under the same id is kept once
+
+
 class AttemptIn(BaseModel):
+    id: WriteId | None = None
     set_id: str | None = None
     puzzle_id: str = Field(min_length=1, max_length=200)
     result: Literal["solved", "failed", "skipped"]
@@ -56,6 +60,7 @@ class AttemptIn(BaseModel):
 
 
 class LessonProgressIn(BaseModel):
+    id: WriteId | None = None
     lesson_id: str = Field(min_length=1, max_length=120)
     line_id: str = Field(min_length=1, max_length=20)
     mistakes: int = Field(ge=0, le=1000)
@@ -97,6 +102,10 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     async def busy_db(_: Request, err: duckdb.IOException) -> JSONResponse:
         log.warning("database busy: %s", err)
         return JSONResponse(error_body("unavailable", "The data is being refreshed. Try again in a moment."), 503)
+
+    @app.exception_handler(stockfish.EngineFailedError)
+    async def no_engine(_: Request, err: stockfish.EngineFailedError) -> JSONResponse:
+        return JSONResponse(error_body("unavailable", str(err)), 503)
 
     if config.shared_state():
         from chess_coach import postgres
@@ -164,7 +173,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             if body.puzzle_id not in {p["id"] for p in state.get_set_items(body.set_id)}:
                 raise ApiError(400, "bad_request", f"Puzzle {body.puzzle_id} is not in set {body.set_id}.")
         state.record_attempt(
-            body.puzzle_id, body.result, body.first_try, body.mistakes, body.hints, body.ms, body.set_id
+            body.puzzle_id, body.result, body.first_try, body.mistakes, body.hints, body.ms, body.set_id, body.id
         )
         return {"ok": True}
 
@@ -186,7 +195,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             raise ApiError(404, "not_found", f"Lesson {body.lesson_id} does not exist.")
         if body.line_id not in {ln["id"] for ln in found["lines"]}:
             raise ApiError(400, "bad_request", f"Line {body.line_id} is not in lesson {body.lesson_id}.")
-        state.record_drill(body.lesson_id, body.line_id, body.mistakes, body.completed)
+        state.record_drill(body.lesson_id, body.line_id, body.mistakes, body.completed, body.id)
         return {"ok": True}
 
     api.include_router(desktop.router())

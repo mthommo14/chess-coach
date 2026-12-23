@@ -17,125 +17,8 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+from chess_coach import migrations
 from chess_coach.config import data_dir, playing_as, shared_state, state_db
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS puzzle_sets (
-    id          TEXT PRIMARY KEY,
-    title       TEXT NOT NULL,
-    rationale   TEXT NOT NULL,
-    created_at  TEXT NOT NULL,            -- ISO 8601 UTC
-    session_id  TEXT                      -- chat session that created it, if any
-);
-CREATE TABLE IF NOT EXISTS puzzle_set_items (
-    set_id      TEXT NOT NULL REFERENCES puzzle_sets(id),
-    position    INTEGER NOT NULL,         -- 0-based play order
-    puzzle_id   TEXT NOT NULL,
-    puzzle_json TEXT NOT NULL,            -- the Puzzle as served when the set was created
-    PRIMARY KEY (set_id, position)
-);
-CREATE TABLE IF NOT EXISTS attempts (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    set_id      TEXT,
-    puzzle_id   TEXT NOT NULL,
-    result      TEXT NOT NULL CHECK (result IN ('solved', 'failed', 'skipped')),
-    first_try   INTEGER NOT NULL,         -- 1 when solved with no wrong move, hint or reveal
-    mistakes    INTEGER NOT NULL,
-    hints       INTEGER NOT NULL,
-    ms          INTEGER NOT NULL,
-    created_at  TEXT NOT NULL             -- ISO 8601 UTC
-);
-CREATE INDEX IF NOT EXISTS attempts_puzzle ON attempts(puzzle_id);
-CREATE INDEX IF NOT EXISTS attempts_set ON attempts(set_id);
-CREATE TABLE IF NOT EXISTS chat_sessions (
-    session_id      TEXT PRIMARY KEY,     -- the id the app sees
-    sdk_session_id  TEXT,                 -- the Claude Agent SDK session to resume
-    created_at      TEXT NOT NULL,
-    updated_at      TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS chat_messages (  -- conversations with an OpenRouter model; Claude keeps its own
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id    TEXT NOT NULL,
-    message_json  TEXT NOT NULL             -- one message, as it is sent to the model
-);
-CREATE INDEX IF NOT EXISTS chat_messages_session ON chat_messages(session_id, id);
-CREATE TABLE IF NOT EXISTS model_spend (    -- what each paid model call cost, for the daily ceiling
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    usd         REAL NOT NULL,
-    created_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS board_events (
-    id          TEXT PRIMARY KEY,         -- the BoardEvent id the app sends back while the board shows it
-    session_id  TEXT,                     -- chat session whose coach made it
-    kind        TEXT NOT NULL,            -- position | line | find_move
-    event_json  TEXT NOT NULL,            -- the BoardEvent as sent, including a find_move's answers
-    created_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS lessons (
-    id            TEXT PRIMARY KEY,
-    title         TEXT NOT NULL,
-    opening_name  TEXT NOT NULL,          -- as the chess-openings dataset names it
-    eco           TEXT NOT NULL,
-    side          TEXT NOT NULL CHECK (side IN ('white', 'black')),
-    intro         TEXT NOT NULL,
-    lines_json    TEXT NOT NULL,          -- [LessonLine] without drills and last_mistakes (from lesson_drills)
-    links_json    TEXT NOT NULL,
-    puzzle_set_id TEXT,
-    session_id    TEXT,                   -- chat session whose coach made it
-    created_at    TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS lesson_drills (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    lesson_id   TEXT NOT NULL REFERENCES lessons(id),
-    line_id     TEXT NOT NULL,
-    mistakes    INTEGER NOT NULL,
-    completed   INTEGER NOT NULL,
-    created_at  TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS lesson_drills_lesson ON lesson_drills(lesson_id);
-CREATE TABLE IF NOT EXISTS coach_memory (
-    id          TEXT PRIMARY KEY,
-    kind        TEXT NOT NULL CHECK (kind IN ('goal', 'session', 'check', 'preference')),
-    text        TEXT NOT NULL,
-    evidence    TEXT,                     -- the numbers or games behind it, as the coach wrote them
-    status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'dropped')),
-    outcome     TEXT,                     -- what came of it, written when it is closed
-    created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS jobs (
-    id          TEXT PRIMARY KEY,
-    kind        TEXT NOT NULL,            -- refresh | game
-    args_json   TEXT NOT NULL,
-    status      TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
-    step        TEXT NOT NULL,            -- one plain line on what it is doing
-    done        INTEGER NOT NULL DEFAULT 0,
-    total       INTEGER NOT NULL DEFAULT 0,
-    result_json TEXT,
-    error       TEXT,
-    pid         INTEGER,
-    created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS puzzle_mistakes (  -- wrong moves in a puzzle played in text, until it is finished
-    set_id      TEXT NOT NULL,
-    puzzle_id   TEXT NOT NULL,
-    mistakes    INTEGER NOT NULL,
-    PRIMARY KEY (set_id, puzzle_id)
-);
-CREATE TABLE IF NOT EXISTS simulations (
-    id          TEXT PRIMARY KEY,
-    game_id     TEXT,                     -- the game the position came from, if any
-    ply         INTEGER,                  -- the position is the one before this ply of that game
-    start_fen   TEXT NOT NULL,
-    color       TEXT NOT NULL CHECK (color IN ('white', 'black')),
-    level       INTEGER NOT NULL,
-    moves_json  TEXT NOT NULL,            -- UCI moves played from start_fen
-    result      TEXT,                     -- 1-0, 0-1, 1/2-1/2, or null while it goes on
-    created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
-);
-"""
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -178,12 +61,33 @@ def connect() -> Iterator[_Connection]:
         # SQLite does not wait its turn to switch a new file to WAL, so threads that open it together would fail.
         with _opening:
             con.execute("PRAGMA journal_mode=WAL")
-            con.executescript(SCHEMA)
+            _migrate(con)
         con.execute("PRAGMA foreign_keys=ON")
         with con:
             yield con
     finally:
         con.close()
+
+
+def _migrate(con: _Connection) -> None:
+    """Take the steps this file has not had, each in one transaction."""
+    had = _steps_had(con)
+    for step in migrations.MIGRATIONS:
+        if step.number in had:
+            continue
+        with con:
+            con.begin_exclusive()
+            if step.number in _steps_had(con):  # another process took it meanwhile
+                continue
+            for sql in migrations.statements(migrations.TABLE + step.everywhere):
+                con.execute(sql)
+            con.execute(migrations.DONE, (step.number, step.name, now_iso()))
+
+
+def _steps_had(con: _Connection) -> set[int]:
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'migrations'").fetchone() is None:
+        return set()
+    return {r[0] for r in con.execute("SELECT number FROM migrations")}
 
 
 @contextlib.contextmanager
@@ -265,13 +169,21 @@ def get_set_items(set_id: str) -> list[dict]:
 
 
 def record_attempt(
-    puzzle_id: str, result: str, first_try: bool, mistakes: int, hints: int, ms: int, set_id: str | None
+    puzzle_id: str,
+    result: str,
+    first_try: bool,
+    mistakes: int,
+    hints: int,
+    ms: int,
+    set_id: str | None,
+    write_id: str | None = None,
 ) -> None:
+    """One with a `write_id` that is here already changes nothing."""
     with connect() as con:
         con.execute(
-            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso()),
+            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso(), write_id),
         )
 
 
@@ -339,6 +251,39 @@ def add_chat_messages(session_id: str, messages: list[dict]) -> None:
             "INSERT INTO chat_messages (session_id, message_json) VALUES (?, ?)",
             [(session_id, json.dumps(m, ensure_ascii=False)) for m in messages],
         )
+
+
+def add_chat_turn(session_id: str, message: str, board: dict | None) -> int:
+    """What the player asked, kept before it is answered."""
+    with connect() as con:
+        # Only one turn runs at a time, so one that still says so was cut off with the program that ran it.
+        con.execute(
+            "UPDATE chat_history SET status = 'failed' WHERE session_id = ? AND status = 'running'", (session_id,)
+        )
+        return con.execute(
+            "INSERT INTO chat_history (session_id, message, board_json, status, events_json, created_at) "
+            "VALUES (?, ?, ?, 'running', '[]', ?) RETURNING id",
+            (session_id, message, json.dumps(board) if board else None, now_iso()),
+        ).fetchone()[0]
+
+
+def end_chat_turn(turn_id: int, status: str, events: list[dict]) -> None:
+    with connect() as con:
+        con.execute(
+            "UPDATE chat_history SET status = ?, events_json = ? WHERE id = ?",
+            (status, json.dumps(events, ensure_ascii=False), turn_id),
+        )
+
+
+def chat_turns(session_id: str) -> list[dict]:
+    """The conversation, oldest first. The last turn may say it is running when the program that ran it is gone."""
+    with connect() as con:
+        rows = con.execute("SELECT * FROM chat_history WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
+    return [
+        {"message": r["message"], "board": json.loads(r["board_json"]) if r["board_json"] else None,
+         "status": r["status"], "events": json.loads(r["events_json"]), "created_at": r["created_at"]}
+        for r in rows
+    ]  # fmt: skip
 
 
 def add_spend(usd: float) -> None:
@@ -464,11 +409,13 @@ def get_lesson(lesson_id: str) -> dict | None:
     return _lesson_summary(row, drills) | {"intro": row["intro"], "lines": lines, "links": links}
 
 
-def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool) -> None:
+def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool, write_id: str | None = None) -> None:
+    """One with a `write_id` that is here already changes nothing."""
     with connect() as con:
         con.execute(
-            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at) VALUES (?, ?, ?, ?, ?)",
-            (lesson_id, line_id, mistakes, int(completed), now_iso()),
+            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (lesson_id, line_id, mistakes, int(completed), now_iso(), write_id),
         )
 
 
@@ -631,10 +578,31 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
 
 # ---------- reset ----------
 
-STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "model_spend",
+STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "chat_history",
+                "model_spend",
                 "board_events", "lessons",
                 "lesson_drills", "coach_memory", "jobs", "simulations",
                  "puzzle_mistakes")  # fmt: skip
+
+
+NOT_SHOWN = ("chat_messages", "chat_history", "model_spend")  # the conversations themselves, and what they cost
+Shown = dict[str, tuple[list[tuple[str, str]], str]]
+_TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
+
+
+def shown() -> Shown:
+    """The state for the coach's SQL tool: each table's columns with DuckDB's types, and its rows as one JSON text."""
+    names = [t for t in STATE_TABLES if t not in NOT_SHOWN]
+    if shared_state():
+        from chess_coach import postgres
+
+        return postgres.tables_as_json(names)
+    out: Shown = {}
+    with connect() as con:
+        for name in names:
+            columns = [(r["name"], _TYPES[r["type"]]) for r in con.execute(f"PRAGMA table_info({name})")]
+            out[name] = columns, json.dumps([dict(r) for r in con.execute(f"SELECT * FROM {name}")])
+    return out
 
 
 def counts() -> dict[str, int]:

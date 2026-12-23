@@ -1,0 +1,192 @@
+"""The state's tables change by numbered steps. What a player has saved comes through every one of them, in SQLite and
+in Postgres. `data/` holds a state as it was before there were steps, made by the code of that day."""
+
+import sqlite3
+import threading
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from chess_coach import config, migrations, state
+from chess_coach.migrations import Migration
+
+DATA = Path(__file__).parent / "data"
+NEXT = migrations.MIGRATIONS[-1].number + 1
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def database(request, data_dir):
+    if request.param == "postgres":
+        request.getfixturevalue("shared")
+    return request.param
+
+
+@pytest.fixture
+def before(database) -> str:
+    """The database holds a state from before there were steps."""
+    if database == "sqlite":
+        con = sqlite3.connect(config.state_db())
+        con.executescript((DATA / "state-before-migrations.sql").read_text())
+        con.close()
+    else:
+        from chess_coach import postgres
+
+        with psycopg.connect(**postgres.settings(), autocommit=True) as con:
+            con.execute((DATA / "state-before-migrations.postgres.sql").read_text())
+    return database
+
+
+def raw(database: str, sql: str) -> list[tuple]:
+    """Straight from the database, past the code under test."""
+    if database == "sqlite":
+        con = sqlite3.connect(config.state_db())
+        try:
+            return con.execute(sql).fetchall()
+        finally:
+            con.close()
+    from chess_coach import postgres
+
+    with psycopg.connect(**postgres.settings(), autocommit=True) as con:
+        con.execute(f"SET search_path TO {postgres.SCHEMA_NAME}")
+        return con.execute(sql).fetchall()
+
+
+def columns(database: str, table: str) -> list[str]:
+    if database == "sqlite":
+        return [r[1] for r in raw(database, f"PRAGMA table_info({table})")]
+    sql = "SELECT column_name FROM information_schema.columns WHERE table_schema = 'chess_coach' AND table_name = "
+    return [r[0] for r in raw(database, f"{sql}'{table}' ORDER BY ordinal_position")]
+
+
+def tables(database: str) -> list[str]:
+    if database == "sqlite":
+        found = raw(database, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    else:
+        found = raw(database, "SELECT tablename FROM pg_tables WHERE schemaname = 'chess_coach'")
+    return sorted(r[0] for r in found)
+
+
+def everything(database: str, of: dict[str, list[str]]) -> dict[str, list[tuple]]:
+    """Every row of these tables, in these columns."""
+    quoted = {t: ", ".join(f'"{c}"' for c in named) for t, named in of.items()}
+    return {t: sorted(raw(database, f"SELECT {named} FROM {t}"), key=repr) for t, named in quoted.items()}
+
+
+def test_a_state_from_before_there_were_steps_is_taken_as_it_is(before):
+    was = {t: columns(before, t) for t in tables(before)}
+    rows = everything(before, was)
+    assert rows["attempts"] and rows["lessons"] and rows["chat_messages"] and rows["puzzle_set_items"]
+
+    state.counts()
+
+    assert everything(before, was) == rows
+    assert [r[0] for r in raw(before, "SELECT number FROM migrations ORDER BY number")] == [
+        m.number for m in migrations.MIGRATIONS
+    ]
+    invited = {"invites", "guest_sign_ins"} if before == "postgres" else set()  # only the hosted copy has guests
+    assert set(tables(before)) - set(was) == {"migrations", "chat_history"} | invited
+    [made] = state.list_sets()
+    assert (made["title"], made["count"], made["attempted"], made["solved_first_try"]) == ("100% forks?", 2, 2, 1)
+    assert state.chat_messages("s1")[0]["content"] == "What about 50%?"
+    assert state.get_lesson("les_1")["lines"][0]["drills"] == 1
+    state.record_attempt("lichess:a", "solved", True, 0, 0, 1, made["id"])
+    assert [a["id"] for a in state.attempts()] == [1, 2, 3, 4]
+
+
+def test_a_new_state_has_the_tables_an_old_one_ends_up_with(before, tmp_path_factory, monkeypatch):
+    state.counts()
+    old = {t: columns(before, t) for t in tables(before)}
+    if before == "sqlite":
+        monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path_factory.mktemp("new")))
+    else:
+        from chess_coach import postgres
+
+        postgres.close()
+        with psycopg.connect(**postgres.settings(), autocommit=True) as con:
+            con.execute("DROP SCHEMA chess_coach CASCADE")
+    state.counts()
+    assert {t: columns(before, t) for t in tables(before)} == old
+
+
+def add(monkeypatch, *sql: str) -> None:
+    """A later version of the program, with one more step."""
+    from chess_coach import postgres
+
+    postgres.close()
+    step = Migration(NEXT, "test", "\n".join(sql))
+    monkeypatch.setattr(migrations, "MIGRATIONS", (*migrations.MIGRATIONS, step))
+
+
+def test_a_later_step_reaches_a_state_that_is_in_use(before, monkeypatch):
+    state.counts()
+    add(monkeypatch, "ALTER TABLE attempts ADD COLUMN note TEXT; -- why; and when", "CREATE TABLE more (a TEXT);")
+    assert [a["note"] for a in state.attempts()] == [None] * 3
+    assert columns(before, "more") == ["a"]
+    state.counts()  # and is not run again
+
+
+def test_a_step_that_fails_leaves_nothing_behind_and_is_tried_again(before, monkeypatch):
+    state.counts()
+    good = migrations.MIGRATIONS
+    add(monkeypatch, "ALTER TABLE attempts ADD COLUMN note TEXT;", "INSERT INTO nowhere VALUES (1);")
+    for _ in range(2):
+        with pytest.raises((sqlite3.OperationalError, psycopg.Error), match="nowhere"):
+            state.counts()
+    assert "note" not in columns(before, "attempts") and len(raw(before, "SELECT * FROM attempts")) == 3
+    monkeypatch.setattr(migrations, "MIGRATIONS", good)
+    add(monkeypatch, "ALTER TABLE attempts ADD COLUMN note TEXT;")
+    assert state.attempts()[0]["note"] is None
+
+
+def test_an_older_program_still_works_on_newer_tables(database, monkeypatch):
+    """While a new version goes live, and if it has to be taken back."""
+    older = migrations.MIGRATIONS
+    add(monkeypatch, "ALTER TABLE attempts ADD COLUMN note TEXT;")
+    state.counts()
+    monkeypatch.setattr(migrations, "MIGRATIONS", older)
+    state.record_attempt("lichess:a", "solved", True, 0, 0, 1, None)
+    assert len(state.attempts()) == 1
+
+
+def test_programs_that_start_together_take_each_step_once(before):
+    errors = []
+
+    def start() -> None:
+        try:
+            if before == "sqlite":
+                state.counts()
+            else:
+                from chess_coach import postgres
+
+                kwargs = postgres.settings() | {"autocommit": True, "row_factory": postgres._rows}
+                with psycopg.connect(**kwargs) as con:
+                    postgres.migrate(con, postgres.SCHEMA_NAME)
+        except Exception as err:
+            errors.append(err)
+
+    threads = [threading.Thread(target=start) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert len(raw(before, "SELECT number FROM migrations")) == len(migrations.MIGRATIONS)
+
+
+def test_each_player_can_have_a_schema_and_only_the_usual_one_knows_who_is_signed_in(shared):
+    state.counts()
+    with psycopg.connect(**shared.settings(), autocommit=True, row_factory=shared._rows) as con:
+        shared.migrate(con, "chess_coach_friend")
+        sql = "SELECT tablename FROM pg_tables WHERE schemaname = %s"
+        usual, friend = ({r[0] for r in con.execute(sql, (name,))} for name in ("chess_coach", "chess_coach_friend"))
+        closed = con.execute(
+            "SELECT bool_and(relrowsecurity) FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace "
+            "WHERE nspname = 'chess_coach_friend' AND relkind = 'r'"
+        ).fetchone()[0]
+    assert usual - friend == {"sign_ins", "sign_in_tries", "invites", "guest_sign_ins"} and friend < usual
+    assert "chat_turns" in friend and closed
+
+
+def test_the_steps_are_numbered_in_order():
+    assert [m.number for m in migrations.MIGRATIONS] == list(range(1, len(migrations.MIGRATIONS) + 1))

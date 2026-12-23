@@ -126,7 +126,7 @@ def clearly_best(infos: list[dict], pov: chess.Color, board: chess.Board) -> tup
     return True, ""
 
 
-def check_tactic(engine: chess.engine.SimpleEngine, fen: str) -> dict:
+def check_tactic(engine: stockfish.Engine, fen: str) -> dict:
     board = chess.Board(fen)
     solver = board.turn
     limit = chess.engine.Limit(depth=TACTIC_DEPTH)
@@ -153,7 +153,7 @@ def check_tactic(engine: chess.engine.SimpleEngine, fen: str) -> dict:
     return {"ok": True, "reason": "", "cp": solver_cp, "second_cp": second_cp, "line": [m.uci() for m in line]}
 
 
-def check_safe(engine: chess.engine.SimpleEngine, fen: str, played: str) -> dict:
+def check_safe(engine: stockfish.Engine, fen: str, played: str) -> dict:
     board = chess.Board(fen)
     mover = board.turn
     n = board.legal_moves.count()
@@ -179,7 +179,7 @@ def check_safe(engine: chess.engine.SimpleEngine, fen: str, played: str) -> dict
     return result | {"ok": True, "reason": ""}
 
 
-def refine_safe(engine: chess.engine.SimpleEngine, fen: str, played: str, first: dict) -> dict:
+def refine_safe(engine: stockfish.Engine, fen: str, played: str, first: dict) -> dict:
     """The second look at a safe-move puzzle that passed the depth-14 check (see the module docstring)."""
     board = chess.Board(fen)
     mover = board.turn
@@ -219,7 +219,7 @@ def refine_safe(engine: chess.engine.SimpleEngine, fen: str, played: str, first:
     return result | {"ok": True, "reason": ""}
 
 
-def refine_tactic(engine: chess.engine.SimpleEngine, fen: str, first: dict) -> dict:
+def refine_tactic(engine: stockfish.Engine, fen: str, first: dict) -> dict:
     """The engine's line after a tactic's solution, at the game-analysis depth, for the explanation and themes."""
     board = chess.Board(fen)
     for u in first["line"]:
@@ -260,7 +260,7 @@ def run_refine(
         write_parquet(pl.DataFrame(rows, schema={"key": pl.String, "version": pl.Int64, "result": pl.String}), path)
 
     engines: queue.Queue = queue.Queue()
-    started = [stockfish.open_engine() for _ in range(min(workers, len(todo)))]
+    started = [stockfish.Engine() for _ in range(min(workers, len(todo)))]
     for e in started:
         engines.put(e)
 
@@ -330,7 +330,7 @@ def run_checks(cands: list[Candidate], workers: int, on_progress: Progress | Non
         write_parquet(pl.DataFrame(rows, schema={"key": pl.String, "version": pl.Int64, "result": pl.String}), path)
 
     engines: queue.Queue = queue.Queue()
-    started = [stockfish.open_engine() for _ in range(min(workers, len(todo)))]
+    started = [stockfish.Engine() for _ in range(min(workers, len(todo)))]
     for e in started:
         engines.put(e)
 

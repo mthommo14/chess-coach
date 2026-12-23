@@ -3,19 +3,28 @@
 This is the build Chess.com runs in the browser. Install it with `npm ci` in engine/.
 """
 
+import concurrent.futures
+import contextlib
+import logging
 import math
 import shutil
+import threading
 import uuid
+from collections.abc import Callable
 
 import chess
 import chess.engine
 
 from chess_coach.config import ENGINE_ROOT, shared_dir
 
+log = logging.getLogger("chess_coach.stockfish")
+
 ENGINE_JS = ENGINE_ROOT / "node_modules" / "stockfish" / "bin" / "stockfish-19-lite-single.js"
 ENGINE_NAME = "stockfish@19.0.1 lite-single"
 MATE_CP = 10_000  # mate scores are stored as +/-10000 centipawns
 HASH_MB = 128
+DEADLINE = 300.0  # seconds for one search in the pipeline, where most take one and none is known to take a minute
+GRACE = 10.0  # seconds for everything that is not a search, such as starting
 # What a hosted copy brings along, because its computer has no Node: put there by scripts/deploy.sh and hosting/trim.py.
 BROUGHT_ALONG = ENGINE_ROOT.parent / "stockfish"
 
@@ -49,11 +58,82 @@ def _unpacked_node() -> str:
     return str(node)
 
 
-def open_engine() -> chess.engine.SimpleEngine:
-    """Start one engine process (one search thread)."""
-    engine = chess.engine.SimpleEngine.popen_uci(command())
-    engine.configure({"Hash": HASH_MB})
-    return engine
+class EngineFailedError(RuntimeError):
+    """Stockfish hung or died, and so did the one that replaced it."""
+
+    def __init__(self) -> None:
+        super().__init__("Stockfish did not answer, and nor did a new one. Try again in a minute.")
+
+
+# A process that ends can also cancel the search that waits for it.
+_BROKEN = (chess.engine.EngineError, concurrent.futures.CancelledError, TimeoutError)
+
+
+class Engine:
+    """One Stockfish process with one search thread, started on first use, for one search at a time.
+
+    A search that takes longer than `deadline`, or whose process dies, is done again on a new process, once. It is
+    not cut short instead, because the results are kept under the depth that was asked for. A search with a time in
+    its limit has that long, and `GRACE` more to answer.
+    """
+
+    def __init__(self, deadline: float = DEADLINE):
+        self._deadline = deadline
+        self._process: chess.engine.SimpleEngine | None = None
+        self._over = False
+
+    def analyse(self, board: chess.Board, limit: chess.engine.Limit, **kwargs):
+        return self._search(lambda process: process.analyse(board, limit, **kwargs))
+
+    def play(self, board: chess.Board, limit: chess.engine.Limit, **kwargs) -> chess.engine.PlayResult:
+        return self._search(lambda process: process.play(board, limit, **kwargs))
+
+    def _search(self, work: Callable):
+        for _ in range(2):
+            if self._over:
+                break
+            watch = None
+            try:
+                process = self._process = self._process or _start()
+                if self._over:  # by now
+                    break
+                watch = threading.Timer(self._deadline, process.close)  # which kills it, and that ends the wait
+                watch.start()
+                return work(process)
+            except _BROKEN as err:
+                log.warning("Stockfish stopped in the middle of a search: %s: %s", type(err).__name__, err)
+                self._kill()
+            except BaseException:  # not its fault, but it may still be busy with that search
+                self._kill()
+                raise
+            finally:
+                if watch is not None:
+                    watch.cancel()
+        self._kill()
+        raise EngineFailedError
+
+    def _kill(self) -> None:
+        process, self._process = self._process, None
+        if process is not None:
+            process.close()
+
+    def quit(self) -> None:
+        """End the process, also when another thread waits for it. No search starts another after this."""
+        self._over = True
+        if process := self._process:
+            with contextlib.suppress(*_BROKEN):
+                process.quit()
+        self._kill()
+
+
+def _start() -> chess.engine.SimpleEngine:
+    process = chess.engine.SimpleEngine.popen_uci(command(), timeout=GRACE)
+    try:
+        process.configure({"Hash": HASH_MB})
+    except BaseException:
+        process.close()
+        raise
+    return process
 
 
 def score_cp(score: chess.engine.PovScore, pov: chess.Color) -> int:

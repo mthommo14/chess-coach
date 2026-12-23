@@ -121,7 +121,14 @@ def shared_state() -> bool:
 
 
 def raw_dir() -> Path:
-    return data_dir() / "raw"
+    """What Chess.com sent about this player. Each username has a folder in `raw`, so a change of username never mixes
+    two players' games. Files straight in `raw` are from before that, and stay in use for the player they are about."""
+    top = data_dir() / "raw"
+    try:
+        about = json.loads((top / "profile.json").read_text(encoding="utf-8"))["username"].lower()
+    except (OSError, ValueError, KeyError):
+        about = None
+    return top if about == username() else top / username()
 
 
 def parquet_dir() -> Path:

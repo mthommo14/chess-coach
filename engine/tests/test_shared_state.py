@@ -2,10 +2,9 @@
 however many copies of the app are running."""
 
 import asyncio
-import threading
 from concurrent.futures import ThreadPoolExecutor
 
-import psycopg
+import duckdb
 import pytest
 
 from chess_coach import db, postgres, state, turns
@@ -20,6 +19,8 @@ def _use_everything() -> dict:
     state.record_attempt("mine:1:2:x", "failed", False, 2, 0, 900, made["id"])
     state.record_attempt("mine:1:2:x", "solved", True, 0, 0, 900, made["id"])
     state.record_attempt("lichess:a", "solved", True, 0, 1, 900, made["id"])
+    for _ in range(2):
+        state.record_attempt("lichess:a", "solved", True, 0, 0, 900, None, "att_1")
     for _ in range(3):
         state.add_puzzle_mistake(made["id"], "lichess:a")
     state.save_chat_session("s1", None)
@@ -32,7 +33,8 @@ def _use_everything() -> dict:
         "lines": [{"id": "l1", "name": "n", "moves": []}, {"id": "l2", "name": "m", "moves": []}], "links": [],
     }  # fmt: skip
     state.create_lesson("les_1", lesson, None, None)
-    state.record_drill("les_1", "l1", 1, True)
+    for write_id in (None, None, "att_2", "att_2"):
+        state.record_drill("les_1", "l1", 1, True, write_id)
     memory = state.add_memory("goal", "Check captures")
     state.update_memory(memory["id"], None, "done", "Did it")
     job, new = state.add_job("game", {"game_id": "1"})
@@ -52,6 +54,7 @@ def _use_everything() -> dict:
         "sim": state.get_simulation(sim["id"]), "moved": moved, "counts": state.counts(),
     }  # fmt: skip
     assert same["id"] == job["id"]
+    assert (len(found["attempts"]), len(found["drills"])) == (4, 3)
     return _plain(found)
 
 
@@ -78,7 +81,7 @@ def test_the_tables_are_private(shared):
             "WHERE nspname = ? AND relkind = 'r' AND NOT relrowsecurity", (postgres.SCHEMA_NAME,),
         ).fetchall()  # fmt: skip
         tables = con.execute("SELECT count(*) FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchone()
-    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 5
+    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 6
 
 
 def test_a_failed_block_is_undone(shared):
@@ -95,33 +98,20 @@ def test_the_ceiling_holds_when_calls_arrive_together(shared):
     assert state.spent_today() == pytest.approx(0.05)
 
 
-def test_starting_twice_at_once_makes_the_tables_once(shared):
-    kwargs = shared.settings() | {"autocommit": True, "row_factory": shared._rows}
-    errors = []
-
-    def start() -> None:
-        try:
-            with psycopg.connect(**kwargs) as con:
-                shared._create_tables(con, shared.SCHEMA_NAME)
-        except Exception as err:
-            errors.append(err)
-
-    threads = [threading.Thread(target=start) for _ in range(5)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert errors == []
-
-
-def test_the_sql_tool_sees_the_state_but_not_the_conversations(shared, built):
+@pytest.mark.parametrize("kept_in", ["sqlite", "postgres"])
+def test_the_sql_tool_sees_the_state_but_not_the_conversations(kept_in, request, built):
+    if kept_in == "postgres":
+        request.getfixturevalue("shared")
     made = state.create_set("Forks", "r", [{"id": "mine:1:2:x"}])
     state.record_attempt("mine:1:2:x", "solved", True, 0, 0, 900, made["id"])
     sql = "SELECT s.title, a.first_try FROM state.attempts a JOIN state.puzzle_sets s ON s.id = a.set_id"
     assert db.run_readonly_query(sql)["rows"] == [["Forks", 1]]
     assert db.run_readonly_query("SELECT count(*) FROM state.lessons")["rows"] == [[0]]
-    with pytest.raises(Exception, match="chat_messages"):
-        db.run_readonly_query("SELECT * FROM state.chat_messages")
+    for hidden in ("chat_messages", "model_spend"):
+        with pytest.raises(duckdb.CatalogException, match=hidden):
+            db.run_readonly_query(f"SELECT * FROM state.{hidden}")
+    rows = db.run_readonly_query("SELECT database_name, table_name FROM duckdb_tables() WHERE 'state' <> ''")["rows"]
+    assert ["state", "attempts"] in rows and not {"chat_messages", "model_spend"} & {name for _, name in rows}
 
 
 def test_a_conversation_is_answered_by_one_copy_at_a_time(shared, monkeypatch):

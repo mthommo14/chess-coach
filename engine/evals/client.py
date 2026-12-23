@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
 
-from chess_coach import db
 from chess_coach.coach.messages import kind
 from chess_coach.config import ENGINE_ROOT
 
@@ -133,7 +132,6 @@ async def talk(turns: list, door: str, model: str, effort: str | None = None, sh
     `shown` is the board on the player's screen, for the app."""
     out = Talk(model=model, door=door)
     session = str(uuid.uuid4())
-    db.install_extensions()  # as both servers do when they start
     async with _connected(door, model, effort, session) as client:
         for turn in turns:
             asked = turn(out) if callable(turn) else turn

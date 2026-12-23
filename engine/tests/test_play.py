@@ -72,9 +72,13 @@ def test_a_move_made_while_stockfish_was_thinking_wins(monkeypatch):
 def test_a_stockfish_that_died_is_replaced():
     board = chess.Board()
     limit = chess.engine.Limit(depth=4)
+
+    def kill() -> None:
+        os.kill(engine._engine._process.transport.get_pid(), signal.SIGKILL)
+
     engine.analyse(board, limit)
-    os.kill(engine._engine.transport.get_pid(), signal.SIGKILL)
+    kill()
     assert engine.analyse(board, limit)["pv"]
-    os.kill(engine._engine.transport.get_pid(), signal.SIGKILL)
+    kill()
     assert engine.play(board, limit, {"Skill Level": 0}) in board.legal_moves
     engine.close()

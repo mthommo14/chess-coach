@@ -58,6 +58,9 @@ uv run chess-coach library
 ```
 
 Allow about three minutes a game on a small two-core computer.
+It analyses rapid games.
+If you play another speed, add `--time-class blitz` (or `bullet`, `daily` or `all`), and to look further back, `--days 30`.
+Games of every speed can be reviewed and give puzzles, but the rating and the progress numbers count rapid games only.
 The library is a 300 MB download and takes a few minutes more.
 Everything lands in `engine/data/`, which is not committed.
 
@@ -327,4 +330,5 @@ npx expo-doctor
 
 ChessBrain is free software under the GNU Affero General Public License, version 3 or later: see [LICENSE](LICENSE).
 It includes and uses other people's work, listed in [NOTICE.md](NOTICE.md).
+A running copy shows all of it at `/notices.txt`, the hosted one as well, without a sign-in.
 It is not affiliated with Chess.com, Lichess, Anthropic or T3 Tools.

@@ -4,7 +4,7 @@
   "functions": {
     "app.py": { "maxDuration": 300, "excludeFiles": "public/**" }
   },
-  "rewrites": [{ "source": "/((?!api/|api$|_expo/|assets/|fonts/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|api$|notices\\.txt$|_expo/|assets/|fonts/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

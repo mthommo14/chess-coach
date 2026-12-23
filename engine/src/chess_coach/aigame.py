@@ -179,7 +179,7 @@ def review(path: Path) -> dict:
     game = json.loads(path.read_text(encoding="utf-8"))
     text = pgn(game)
     source = {"game_id": game["id"], "pgn": text, "my_color": "w", "base_s": None, "inc_s": None}
-    engine = stockfish.open_engine()
+    engine = stockfish.Engine()
     try:
         rows = analyse.analyse_game(engine, source, DEPTH)
     finally:

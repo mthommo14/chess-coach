@@ -116,7 +116,10 @@ def _refresh(args: argparse.Namespace) -> None:
 
     steps = [
         ("collect", lambda: collect.run()),
-        ("analyse", lambda: analyse.run(days=args.days, since=args.since, workers=args.workers)),
+        (
+            "analyse",
+            lambda: analyse.run(args.days, args.since, time_class=args.time_class, workers=args.workers),
+        ),
         ("openings", openings.refresh),
         ("events", events.run),
         ("classify", classify.run),
@@ -218,6 +221,9 @@ def _reset_state(args: argparse.Namespace) -> None:
     )
 
 
+TIME_CLASS = "rapid, blitz, bullet, daily, or all (default rapid)"  # what to analyse
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="chess-coach", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -230,7 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games that ended in the last N days (default 30)")
     when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
-    p.add_argument("--time-class", default="rapid", help="rapid, blitz, bullet, daily, or all (default rapid)")
+    p.add_argument("--time-class", default="rapid", help=TIME_CLASS)
     p.add_argument("--depth", type=int, default=18, help="engine search depth (default 18, the benchmark depth)")
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_analyse)
@@ -274,6 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     when = p.add_mutually_exclusive_group()
     when.add_argument("--days", type=int, default=30, help="analyse games from the last N days (default 30)")
     when.add_argument("--since", help="analyse games that ended on or after this Perth date, YYYY-MM-DD")
+    p.add_argument("--time-class", default="rapid", help=TIME_CLASS)
     p.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     p.set_defaults(func=_refresh)
 
