@@ -79,7 +79,7 @@ class PracticeGameIn(Body):
     game_id: str | None = Field(None, max_length=40)
     ply: int | None = Field(None, ge=1, le=1000)
     color: Literal["white", "black"] | None = None
-    level: int = Field(play.DEFAULT_LEVEL, ge=1, le=max(play.LEVELS))
+    level: int | None = Field(None, ge=1, le=max(play.LEVELS))
 
 
 class PracticeMoveIn(Body):
