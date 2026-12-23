@@ -84,3 +84,11 @@ test('with more than one line wanted the engine looks at an analysed game too', 
   expect(looksFor(game(2), REVIEW, 3)).toMatchObject([{ lines: 3, depth: FULL_DEPTH }]);
   expect(evaluationOf(game(2), NOTHING, REVIEW, 3)).toMatchObject({ cp: 40, status: 'ready' });
 });
+
+test('a game between AIs that is still going on gets its graph from the engine, after the position on the board', () => {
+  const ai = (status: 'playing' | 'done' | 'your_move', mine: 'white' | null = null): Board => ({ ...newBoard('t', { kind: 'ai', id: 'a1', status, mine } as Board['subject']), line: { ...line, cursor: 3 } });
+  expect(looksFor(ai('playing'), null, 1).map(({ fen, depth }) => [fen, depth])).toEqual([[fenAfter(3), FULL_DEPTH], ...[1, 2, 3, 4].map((ply) => [fenAfter(ply), 12])]);
+  expect(looksFor(ai('done'), null, 1)).toHaveLength(1);
+  // Whoever plays in it is not told how they stand.
+  expect(looksFor(ai('your_move', 'white'), null, 1).filter(({ depth }) => depth === 12)).toEqual([]);
+});
