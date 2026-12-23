@@ -2,7 +2,8 @@
 // For the phone app they stay as they are: inline `style` declarations become plain attributes so react-native-svg's
 // SvgXml draws them the same on iOS and the web.
 // For the browser they are drawn again as the house pieces, Classic: one thinner line, warm white and charcoal in place
-// of pure white and black, and quiet inner lines. The figurines, for moves inside text, are the same shapes in one colour.
+// of pure white and black, and quiet inner lines. The figurines, for moves inside text, are the same shapes in one colour,
+// but for the bishop, which has a drawing of its own.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,6 +114,22 @@ function classic(shape, { fill, edge, inner }) {
   );
 }
 
+/**
+ * Filled with one colour and as small as a letter, the bishop of the set is taken for a pawn. This one is told by the cut
+ * in its mitre and the gap over its foot, which are still there at 14 pixels.
+ */
+const BISHOP =
+  '<mask id="cut"><path fill="#fff" d="M0 0h45v45H0z"/><path fill="none" stroke="#000" stroke-width="3.3" stroke-linecap="round" d="M22.6 22.8L32 13.4"/></mask>' +
+  '<g mask="url(#cut)" fill="currentColor"><circle cx="22.5" cy="7.4" r="3.1"/>' +
+  '<path d="M22.5 10C28.5 13.6 33.2 19 32.2 24.6C31.6 27.2 30 28.9 28.4 30H16.6C15 28.9 13.4 27.2 12.8 24.6C11.8 19 16.5 13.6 22.5 10z"/>' +
+  '<path d="M15 32.3h15l2.5 3H36v4.5H9v-4.5h3.5z"/></g>';
+
+function figurine(letter, shape) {
+  if (letter === 'B') return BISHOP;
+  const cross = shape.cross.replace('/>', ' stroke-width="3"/>');
+  return `<g transform="translate(0 ${shape.down})" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${cross}${shape.body}</g>`;
+}
+
 const shapes = Object.entries(NAMES).map(([piece, letter]) => [letter, shapesOf(piece)]);
 const art = join(app, 'src', 'features', 'desktop', 'board', 'pieceArt.ts');
 writeFileSync(
@@ -131,12 +148,7 @@ ${Object.entries(LOOK)
 /** The figurines: what goes inside an SVG with the box FIGURINE_BOX, in the colour of the text around it. */
 export const FIGURINE_BOX = '4 4 37 37';
 export const FIGURINES = {
-${shapes
-  .map(
-    ([letter, shape]) =>
-      `  ${letter}: '<g transform="translate(0 ${shape.down})" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${shape.cross.replace('/>', ' stroke-width="3"/>')}${shape.body}</g>',`,
-  )
-  .join('\n')}
+${shapes.map(([letter, shape]) => `  ${letter}: '${figurine(letter, shape)}',`).join('\n')}
 } as const;
 `,
 );
