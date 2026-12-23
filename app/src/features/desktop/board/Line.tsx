@@ -34,7 +34,7 @@ export function Line({ plies, at, sentence, onPick }: {
   const stop = at === 0 ? 1 : at;
   return (
     <div ref={root} className="line" role={count > 0 ? 'group' : undefined} aria-label={count > 0 ? 'Moves' : undefined}>
-      {count === 0 ? sentence : null}
+      {count === 0 && sentence ? <span className="clip">{sentence}</span> : null}
       {plies.map((ply) => (
         <Move key={ply.at} ply={ply} current={ply.at === at} later={ply.at > at} stop={ply.at === stop} onPick={onPick} />
       ))}

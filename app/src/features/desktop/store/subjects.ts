@@ -1,5 +1,5 @@
 // Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
-import type { AiGame, GameReview, GameSummary, Lesson, LessonLine, Note, PuzzleSet } from '@/api/types';
+import type { AiGame, GameReview, GameSummary, Lesson, LessonLine, Note, NoteBoard, PuzzleSet } from '@/api/types';
 import { createPuzzleState, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
@@ -246,22 +246,37 @@ export const isMyAiMove = ({ subject, line, side }: Board): boolean =>
 
 // ---------- a note of the encyclopedia ----------
 
+/** How much of a sentence there is room for on a tab. */
+const TAB = 30;
+
+/** What tells a board of a note from the others: its own name, its words when they are few, or what is said of the position. */
+function noteBoardName({ name, answer, text, verdict }: NoteBoard, all: readonly NoteBoard[]): string | null {
+  if (name || all.length < 2) return name;
+  if (answer) return 'A move to find';
+  const words = text.replace(/\.$/, '');
+  if (words.length <= TAB) return words || null;
+  if (verdict && all.filter((one) => one.verdict === verdict).length === 1) return verdict;
+  const [start] = words.split(/[,:] /);
+  return start!.length <= TAB ? start! : null;
+}
+
 /** Every board of a note. A line starts before its first move; one with a question waits for the answer. */
 export const noteBoards = (newId: () => string, note: Pick<Note, 'id' | 'title' | 'boards'>): Board[] =>
   note.boards.map((one, at) =>
     newBoard(
       newId(),
-      { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, question: one.question, tries: 0 },
-      { name: one.name, line: lineFrom(one.start_fen, one.answer ? [] : one.moves, 'lesson'), side: one.orientation, orientation: one.orientation },
+      { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, question: one.question, tries: 0, verdict: one.verdict, text: one.text, after: one.answer && one.moves[0]?.uci === one.answer.uci ? one.moves.slice(1) : [] },
+      { name: noteBoardName(one, note.boards), line: lineFrom(one.start_fen, one.answer ? [] : one.moves, 'lesson'), side: one.orientation, orientation: one.orientation },
     ),
   );
 
-/** The answer to a note's question. Any other move goes back. */
+/** The answer to a note's question, and with it the moves that follow, to step through. Any other move goes back. */
 export function noteTry(board: Board, uci: string): Board {
   const { subject } = board;
   if (subject.kind !== 'note' || !subject.answer) return board;
   const right = subject.answer.uci === uci;
-  const line = right ? extend(board.line, uci, 'me') : null;
+  const found = right ? extend(board.line, uci, 'me') : null;
+  const line = found && { ...found, moves: [...found.moves, ...lineFrom(found.moves.at(-1)!.fen, subject.after, 'lesson').moves] };
   const next: NoteSubject = line ? { ...subject, answer: null } : { ...subject, tries: subject.tries + 1 };
   return { ...board, subject: next, ...(line ? { line } : {}) };
 }

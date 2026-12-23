@@ -6,7 +6,7 @@ import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { riskTitle } from '../board/play/risk';
 import { drillTurn } from '../drill';
 import { isAsked, isLeading } from './layers';
-import { fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
+import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
 import { colorName, other, START_FEN, turnOf, type Board } from './model';
 import { AGAINST, hasBegun, isAgainst, isGame, isPlaying, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiMove, isUnsolved, missOf } from './subjects';
@@ -163,8 +163,13 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
       if (subject.status === 'reviewing') return strip(ai ? `Stockfish is looking at the moves, ${ai.reviewed} of ${ai.moves.length}` : 'Stockfish is looking at the moves');
       return strip(subject.title, 'engine');
     }
-    case 'note':
-      return subject.answer ? strip(subject.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen)) : strip(board.name ?? toMove(fen), 'engine', turnOf(fen));
+    case 'note': {
+      if (subject.answer) return strip(subject.tries > 0 ? 'Not that one. Your move' : 'Your move', null, turnOf(fen));
+      const ending = endingOf(line);
+      const right = subject.verdict ? fact(subject.verdict) : 'engine';
+      if (ending) return strip(ENDINGS[ending], subject.verdict === ENDINGS[ending] ? null : right);
+      return line.moves[line.cursor - 1]?.by === 'me' ? strip('That is the move', right) : strip(toMove(fen), right, turnOf(fen));
+    }
   }
 }
 

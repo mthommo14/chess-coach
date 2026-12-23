@@ -142,7 +142,7 @@ describe('a board of the player\'s own', () => {
 
 test('a note says what it is about', () => {
   const note = { about: 'A piece that cannot move without giving up a better one.' } as unknown as Note;
-  const subject: Subject = { kind: 'note', id: 'tactics/pin', title: 'Pin', at: 0, answer: null, question: null, tries: 0 };
+  const subject: Subject = { kind: 'note', id: 'tactics/pin', title: 'Pin', at: 0, answer: null, question: null, tries: 0, verdict: null, text: '', after: [] };
   expect(words(toldOf(board(subject), { ...NOTHING, note }))).toEqual(['A piece that cannot move without giving up a better one.']);
   expect(toldOf(board(subject), NOTHING)).toEqual([]);
 });

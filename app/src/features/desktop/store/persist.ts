@@ -132,7 +132,7 @@ function readSubject(value: unknown): Subject | null {
     case 'ai':
       return { kind: 'ai', id, title: title ?? 'AI game', status: AI_STATUS.find((status) => status === stored.status) ?? null };
     case 'note':
-      return { kind: 'note', id, title: title ?? 'Note', at: count(stored.at), answer: readMove(stored.answer), question: text(stored.question), tries: count(stored.tries) };
+      return { kind: 'note', id, title: title ?? 'Note', at: count(stored.at), answer: readMove(stored.answer), question: text(stored.question), tries: count(stored.tries), verdict: text(stored.verdict), text: text(stored.text) ?? '', after: list(stored.after).flatMap((one) => readMove(one) ?? []) };
     default:
       return null;
   }

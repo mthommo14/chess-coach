@@ -53,9 +53,10 @@ export function sentenceFor(board: Board): string | null {
       return subject.ready ? 'This game has no moves.' : null;
     case 'lesson':
       return subject.drill ? 'Play the first move of the line.' : null;
+    case 'note':
+      return (subject.answer ? subject.question : subject.text) || null;
     case 'puzzles':
     case 'walk':
-    case 'note':
       return null;
   }
 }

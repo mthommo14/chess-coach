@@ -143,6 +143,12 @@ export interface NoteSubject {
   readonly question: string | null;
   /** How often another move was tried. */
   readonly tries: number;
+  /** What the note says of the position. It has none while there is a move to find. */
+  readonly verdict: string | null;
+  /** The note's words under its board. They can give the answer away. */
+  readonly text: string;
+  /** The moves after the answer, which come on the board with it. */
+  readonly after: readonly Move[];
 }
 
 export type Subject = PlaySubject | GameSubject | PuzzlesSubject | LessonSubject | WalkSubject | AiSubject | NoteSubject;
