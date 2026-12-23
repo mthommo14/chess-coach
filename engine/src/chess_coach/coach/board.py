@@ -613,6 +613,9 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     path = parsed.path()
     remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
     you = parsed.orientation == "white"  # the app keeps the board on the player's side
+    of_others = None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
+    mine, theirs = ("White", "Black") if you else ("Black", "White")
+    you = None if of_others else you
     voice = facts.Voice(you, by_number=level.reads_scores())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
     sit(session_id, you, parsed.screen if asks_for_a_move(parsed) else None)
@@ -626,9 +629,6 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     ]
     if _took_part(parsed):
         lines += _played_on(parsed, voice)
-    of_others = None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
-    mine, theirs = ("White", "Black") if you else ("Black", "White")
-    you = None if of_others else you
     elif parsed.mode == "free":
         lines.append(_game_line(parsed.game) or "Mode: the player's own board, for free play.")
     elif puzzle:
