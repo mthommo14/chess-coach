@@ -109,3 +109,16 @@ export function addStroke(strokes: readonly Stroke[], stroke: Stroke): readonly 
   const rest = strokes.filter((one) => one !== there);
   return there?.tone === stroke.tone ? rest : [...rest, stroke];
 }
+
+/** The contract takes this many arrows and this many squares, the newest. */
+const MOST_DRAWN = 20;
+
+/** What the player has drawn on the position on the board, as a question to the coach carries it (`drawn` in docs/api.md). */
+export function drawnOn(drawing: Drawing | null, fen: string): { readonly arrows: readonly { readonly from: string; readonly to: string }[]; readonly squares: readonly string[] } | null {
+  if (!drawing || drawing.fen !== fen || drawing.strokes.length === 0) return null;
+  const { strokes } = drawing;
+  return {
+    arrows: strokes.filter(({ from, to }) => from !== to).slice(-MOST_DRAWN).map(({ from, to }) => ({ from, to })),
+    squares: strokes.filter(({ from, to }) => from === to).slice(-MOST_DRAWN).map(({ from }) => from),
+  };
+}

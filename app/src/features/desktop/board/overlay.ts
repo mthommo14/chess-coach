@@ -1,0 +1,76 @@
+// What is drawn over the pieces: a badge for the last move, the squares it is about, and arrows. Pure.
+import type { BoardArrow, GameReview, MoveLabel } from '@/api/types';
+
+import { drillHint } from '../drill';
+import { gradeOf, isMarked, worthMarking, type Grade } from '../reviewModel';
+import type { Board } from '../store/model';
+
+export interface Overlay {
+  readonly grade: Grade | null;
+  readonly arrows: readonly BoardArrow[];
+  readonly squares: readonly string[];
+}
+
+export interface Known {
+  /** The position on the board. */
+  readonly fen: string;
+  readonly review: GameReview | null;
+  /** What Stockfish called the last move of a game between AIs, once that game is over. */
+  readonly label: MoveLabel | null;
+  /** The first moves of Stockfish's lines, when the player wants them as arrows and may see them here. */
+  readonly engine: readonly string[];
+}
+
+const NOTHING: Overlay = { grade: null, arrows: [], squares: [] };
+
+const arrow = (uci: string): BoardArrow => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), tone: 'neutral' });
+const badge = (grade: Grade | null): Grade | null => (grade && worthMarking(grade) ? grade : null);
+const same = (a: BoardArrow) => (b: BoardArrow) => a.from === b.from && a.to === b.to;
+
+/** What the board says by itself, before a hint and Stockfish's arrows. */
+function own({ show, trial, subject, line, retry }: Board, { review, label }: Known): Overlay {
+  if (show) {
+    const step = show.steps[show.at - 1];
+    if (!step) return { ...NOTHING, arrows: show.arrows, squares: show.highlights };
+    const from = step.uci.slice(2, 4);
+    return { ...NOTHING, arrows: step.attacks.map((to) => ({ from, to, tone: 'neutral' })) };
+  }
+  if (trial) {
+    const asked = trial.find && trial.line.cursor === 0 ? trial.find : null;
+    return { grade: badge(trial.judged && trial.line.cursor === 1 ? gradeOf(trial.judged) : null), arrows: asked?.arrows ?? [], squares: asked?.highlights ?? [] };
+  }
+  switch (subject.kind) {
+    case 'game': {
+      const move = retry === null && review?.id === subject.id ? review.moves[line.cursor - 1] : undefined;
+      return { ...NOTHING, grade: move && isMarked(move) ? badge(gradeOf(move)) : null };
+    }
+    case 'ai':
+      return { ...NOTHING, grade: badge(label && gradeOf({ label, mark: null })) };
+    case 'puzzles': {
+      const square = subject.session?.puzzle?.hintSquare;
+      return square ? { ...NOTHING, squares: [square] } : NOTHING;
+    }
+    case 'lesson': {
+      const hint = subject.drill && drillHint(subject.drill);
+      return hint ? { ...NOTHING, arrows: [{ ...hint, tone: 'neutral' }] } : NOTHING;
+    }
+    case 'walk': {
+      const step = subject.walk?.board;
+      // The arrows of a step are about the position its moves lead to.
+      if (!step || subject.trying || line.cursor < line.moves.length) return NOTHING;
+      return { ...NOTHING, arrows: step.arrows, squares: step.highlights };
+    }
+    case 'play':
+    case 'note':
+      return NOTHING;
+  }
+}
+
+export function overlayOf(board: Board, known: Known): Overlay {
+  const said = own(board, known);
+  const clue = board.clue?.fen === known.fen ? board.clue : null;
+  const arrows = [...said.arrows];
+  // Two that lie on one another are one, and the coach's goes before Stockfish's.
+  for (const one of [...(clue?.arrows ?? []), ...known.engine.map(arrow)]) if (!arrows.some(same(one))) arrows.push(one);
+  return { grade: said.grade, arrows, squares: [...new Set([...said.squares, ...(clue?.squares ?? [])])] };
+}

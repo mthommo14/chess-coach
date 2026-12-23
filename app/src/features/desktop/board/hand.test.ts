@@ -1,7 +1,7 @@
 import { legalDestinations } from '@/features/board/pieces';
 
 import { START_FEN } from '../store/model';
-import { aheadDestinations, aheadNow, addStroke, aimedAt, isNext, ownSquares, toneOf, type Stroke } from './hand';
+import { aheadDestinations, aheadNow, addStroke, aimedAt, drawnOn, isNext, ownSquares, toneOf, type Stroke } from './hand';
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -76,4 +76,14 @@ test('drawing the same again takes it away, and another colour takes its place',
 test('the keys choose the colour', () => {
   const none = { shiftKey: false, ctrlKey: false, altKey: false };
   expect([none, { ...none, shiftKey: true }, { ...none, ctrlKey: true }, { ...none, altKey: true }].map(toneOf)).toEqual(['neutral', 'good', 'bad', 'bad']);
+});
+
+test('what was drawn goes to the coach with the position it was drawn on, the newest twenty', () => {
+  const stroke = (from: string, to: string) => ({ from, to, tone: 'neutral' as const });
+  const drawing = { fen: 'here', strokes: [stroke('b7', 'c6'), stroke('d5', 'd5')] };
+  expect(drawnOn(drawing, 'here')).toEqual({ arrows: [{ from: 'b7', to: 'c6' }], squares: ['d5'] });
+  expect(drawnOn(drawing, 'elsewhere')).toBeNull();
+  expect(drawnOn({ fen: 'here', strokes: [] }, 'here')).toBeNull();
+  const many = Array.from({ length: 25 }, (_, index) => stroke('a1', `${'abcdefgh'[index % 8]}${2 + Math.floor(index / 8)}`));
+  expect(drawnOn({ fen: 'here', strokes: many }, 'here')!.arrows.map(({ to }) => to)).toEqual(many.slice(5).map(({ to }) => to));
 });

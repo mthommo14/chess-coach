@@ -66,6 +66,7 @@ const buffers = new Map<Sound, AudioBuffer>();
 
 /** A page may only make a sound once somebody has touched it, so nothing is prepared before the first press or key. */
 function wake() {
+  if (!appearance().sounds) return;
   context ??= new AudioContext({ latencyHint: 'interactive' });
   if (context.state !== 'running') void context.resume();
 }

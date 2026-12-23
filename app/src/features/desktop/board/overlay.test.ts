@@ -1,0 +1,51 @@
+import type { GameReview } from '@/api/types';
+
+import { newBoard, START_FEN, type Board, type Subject } from '../store/model';
+import { overlayOf, type Known } from './overlay';
+
+const known: Known = { fen: START_FEN, review: null, label: null, engine: [] };
+const line = (count: number, cursor: number) => ({ start: START_FEN, moves: Array(count).fill({ san: 'e4' }) as never[], cursor });
+const board = (subject: object, set: Partial<Board> = {}) => newBoard('b', subject as Subject, set);
+const arrow = (from: string, to: string) => ({ from, to, tone: 'neutral' });
+
+describe('the badge of the last move', () => {
+  const review = { id: 'g', moves: [{ label: 'Best', mark: null, stop: true }, { label: 'Mistake', mark: null, stop: true }] } as unknown as GameReview;
+  const game = (cursor: number, set: Partial<Board> = {}) => board({ kind: 'game', id: 'g' }, { line: line(2, cursor), ...set });
+  test('is for a move that is worth one', () => {
+    expect(overlayOf(game(2), { ...known, review }).grade).toBe('mistake');
+    expect(overlayOf(game(1), { ...known, review }).grade).toBeNull();
+    expect(overlayOf(game(0), { ...known, review }).grade).toBeNull();
+  });
+  test('and not for another game, or while the move is tried again', () => {
+    expect(overlayOf(game(2), { ...known, review: { ...review, id: 'h' } }).grade).toBeNull();
+    expect(overlayOf(game(2, { retry: 2 }), { ...known, review }).grade).toBeNull();
+  });
+  test('between AIs it comes when the game is over', () => expect(overlayOf(board({ kind: 'ai' }), { ...known, label: 'Blunder' }).grade).toBe('blunder'));
+});
+
+describe('a step of a lesson', () => {
+  const step = { arrows: [arrow('f7', 'd8')], highlights: ['f7'] };
+  const walk = (cursor: number, more = {}) => board({ kind: 'walk', walk: { board: step }, trying: null, ...more }, { line: line(3, cursor) });
+  test('its arrows wait until its moves have been played', () => {
+    expect(overlayOf(walk(2), known).arrows).toEqual([]);
+    expect(overlayOf(walk(3), known)).toMatchObject({ arrows: step.arrows, squares: ['f7'] });
+  });
+  test('and they are gone while the player tries a move', () => expect(overlayOf(walk(3, { trying: 'e2e4' }), known).arrows).toEqual([]));
+});
+
+test('a clue belongs to its position', () => {
+  const clue = { fen: START_FEN, arrows: [], squares: ['e2'] };
+  expect(overlayOf(board({ kind: 'play' }, { clue }), known).squares).toEqual(['e2']);
+  expect(overlayOf(board({ kind: 'play' }, { clue }), { ...known, fen: 'another' }).squares).toEqual([]);
+});
+
+test('an arrow of Stockfish is not drawn over one that is there', () => {
+  const clue = { fen: START_FEN, arrows: [arrow('e2', 'e4') as never], squares: [] };
+  expect(overlayOf(board({ kind: 'play' }, { clue }), { ...known, engine: ['e2e4', 'd2d4', 'd2d4'] }).arrows).toEqual([arrow('e2', 'e4'), arrow('d2', 'd4')]);
+});
+
+test('a line that is shown points at what the moved piece attacks', () => {
+  const show = { steps: [{ uci: 'g5f7', attacks: ['d8', 'h8'] }], at: 1, arrows: [arrow('a1', 'a2')], highlights: ['a1'] } as never;
+  expect(overlayOf(board({ kind: 'game' }, { show }), known).arrows).toEqual([arrow('f7', 'd8'), arrow('f7', 'h8')]);
+  expect(overlayOf(board({ kind: 'game' }, { show: { ...(show as object), at: 0 } as never }), known)).toMatchObject({ arrows: [arrow('a1', 'a2')], squares: ['a1'] });
+});
