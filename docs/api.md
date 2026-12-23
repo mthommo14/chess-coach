@@ -553,6 +553,7 @@ The Practice board as the app sends it with a chat message.
     { "uci": "d4c6", "san": "Nxc6", "by": "puzzle" }
   ],
   "fen": "r1bq1rk1/pp2ppbp/2Np1np1/8/4P3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 9",
+  "drawn": { "arrows": [{ "from": "b7", "to": "c6" }], "squares": ["d5"] },
   "answer": null
 }
 ```
@@ -582,6 +583,15 @@ The Practice board as the app sends it with a chat message.
 - When the coach puts one of the open puzzle's own positions on the board before it is solved, the app keeps the puzzle where it was and offers the way back to it.
   `revealed` becomes true only when a line plays a move the player has still to find.
 - `fen` is the position on screen, which is not the end of `moves` when he has stepped back.
+- `drawn` is what the player has drawn on the position on screen (`fen`): arrows and marked squares, each list in the order they were drawn.
+  It is `null` or missing when nothing is drawn, and either list may be left out.
+  It holds only the player's own marks, never those of the coach, a lesson or the engine.
+  At most 20 arrows and 20 squares are taken; when there are more, the app sends the newest.
+  A square that does not exist, or an arrow from a square to itself, gets `400`.
+  An arrow need not be a legal move: the coach is told which move it would be, or what it points from and to when it is none.
+  "This", "here" and "why not this?" then mean the drawing, the newest arrow first.
+  Stockfish checks the newest two arrows that are legal moves before the coach answers, as it does for a move the player names.
+  Where the player has a move to find (a puzzle, a `find_move`, a question in a lesson), an arrow is not checked, because that could give the move away: the coach asks them to try it on the board.
 - `orientation` is the player's own side: their colour in a game or against Stockfish, the side to solve for in a puzzle, the lesson's side, and `white` when nothing says otherwise.
   It is not the flipped view, because the coach reads it as who "you" is.
 - `answer` is `null` except on a turn the app starts by itself when he plays a move for a `find_move` event: `{ "event_id", "uci", "san" }`.
