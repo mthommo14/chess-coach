@@ -327,7 +327,8 @@ class OpenRouterClient:
             "stream": True,
             "max_tokens": most,
             "reasoning": {"effort": effort},
-            "provider": PRIVACY | {
+            "provider": PRIVACY
+            | {
                 "allow_fallbacks": True,
                 "max_price": {"prompt": terms().prompt, "completion": terms().completion},
             },
