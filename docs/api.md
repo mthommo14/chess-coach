@@ -1766,6 +1766,7 @@ Request, every field optional:
 - `just_seen` is a move of one of the player's games that they have just looked at, such as the position on the home page.
   The set leaves out the puzzles from that move, unless nothing else fits.
 - `first` is the id of the puzzle to begin with, for when the player already has its position in front of them.
+  With it, a set of the same name and length that begins with that puzzle is returned as it is while none of its puzzles has been done.
 - `endless` is `true` for practice without an end, see below; it goes with `theme`, `brilliant`, `source` and `level`.
 - A set goes from easier to harder, does not ask for the same idea twice in a row when it can help it, and leaves out the library puzzles the player has tried before.
 - A puzzle that went wrong comes back: it is due 2 days later, and then 7 and 21 days after each time it is solved first try.

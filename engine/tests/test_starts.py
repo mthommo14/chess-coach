@@ -39,6 +39,18 @@ def test_a_set_begins_with_it(ready):
     assert (made["first_fen"], made["title"]) == (one["fen"], "Loose ends")
 
 
+def test_the_same_set_is_not_made_twice_before_it_was_tried(ready):
+    theme, one = next(iter(starts.starts("strong")["themes"].items()))
+
+    def ask(title="Loose ends"):
+        return training.build(count=3, themes=[theme], level="strong", first=one["puzzle_id"], title=title)
+
+    made = ask()
+    assert ask()["id"] == made["id"] and ask("Other ends")["id"] != made["id"]
+    state.record_attempt(one["puzzle_id"], "failed", False, 1, 0, 1000, made["id"])
+    assert ask()["id"] != made["id"]
+
+
 def test_without_a_library_there_is_none(ready, monkeypatch):
     monkeypatch.setattr(queries, "library_ready", lambda: False)
     assert starts.starts() == {"kinds": {}, "themes": {}}

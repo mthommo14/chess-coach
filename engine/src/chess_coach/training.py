@@ -295,14 +295,25 @@ def build(count: int = 10, *, title: str | None = None, session_id: str | None =
     """Pick and store a set, with the fields of `Wish`. Returns its summary with how many puzzles came from where."""
     asked = Wish(count, **wish)
     puzzles = pick(asked)
+    name = title or _subject(asked)
     mine = sum(p["source"] == "mine" for p in puzzles)
     rated = [p["rating"] for p in puzzles if p["rating"]]
     rationale = _where_from(mine, len(puzzles) - mine, rated)
     back = comeback.schedule(state.attempts())
     if not asked.again and (again := sum(p["id"] in back for p in puzzles)):
         rationale += f" {again} of them went wrong before and {'comes' if again == 1 else 'come'} back."
-    summary = state.create_set(free_title(title or _subject(asked)), rationale, puzzles, session_id)
+    waiting = _untouched(name, puzzles) if asked.first else None
+    summary = waiting or state.create_set(free_title(name), rationale, puzzles, session_id)
     return summary | {"from_your_games": mine, "asked_for": count}
+
+
+def _untouched(name: str, puzzles: list[dict]) -> dict | None:
+    """The set from the last time the same thing was asked for, when none of its puzzles has been done."""
+    return next(
+        (s for s in state.list_sets() if s["attempted"] == 0 and s["title"].split(" (")[0] == name
+         and (s["count"], s["first_fen"]) == (len(puzzles), puzzles[0]["fen"])),
+        None,
+    )  # fmt: skip
 
 
 def _where_from(mine: int, others: int, rated: list[int]) -> str:
