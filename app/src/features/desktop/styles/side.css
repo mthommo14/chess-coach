@@ -261,6 +261,9 @@ dialog.drawer[data-leaving]::backdrop {
 .side.drawer .go {
   height: 44px;
 }
+.side.drawer > .toaster {
+  padding: 0;
+}
 .boards-of {
   padding: 0 4px 4px;
 }
@@ -290,6 +293,11 @@ dialog.drawer[data-leaving]::backdrop {
     flex: none;
     overflow: visible;
     mask-image: none;
+  }
+  .side.drawer > .toaster {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
   }
 }
 

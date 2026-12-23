@@ -8,6 +8,7 @@ import type { ThreadColor } from '../threads';
 import { IconBtn, Menu, useStops, type MenuHandle, type MenuItem } from '../ui';
 import { Rename } from './Rename';
 import { useRowMotion } from './rowMotion';
+import { Toaster } from './Toaster';
 
 /** What is waiting in a thread. "Your move" is the only wording for it, here and everywhere. */
 export type ThreadState = 'Not sent' | 'Thinking' | 'New answer' | 'Your move' | 'Paused' | 'Live';
@@ -73,6 +74,8 @@ export function Side<View extends string>(props: SideProps<View>) {
         <IconBtn icon="square-pen" label="New thread" hotkey="Alt N" onClick={props.onNew} />
       </header>
       <Threads {...props} />
+      {/* The one over the text box is behind the drawer, and "Undo" cannot be pressed there. */}
+      {kind === 'drawer' ? <Toaster /> : null}
       <footer {...stops.list}>
         {places.map((one, index) => (
           <button
