@@ -37,6 +37,9 @@ MOST_THROWN = 1000
 CHANCE = 1.96  # standard errors: more than chance would do nineteen times in twenty
 
 
+PIECES = ("pawn", "rook", "bishop-queen", "knight", "king-check")  # the steps on how a piece moves
+
+
 class UnknownStepError(LookupError):
     """No step has that id."""
 
@@ -253,8 +256,11 @@ def _from_tries(tries: list[Try], need: int, count: int, record: Record, kind_of
                 says=says, last=tries[-1].on if tries else None, **kind_of)  # fmt: skip
 
 
-def _puzzles(one: dict, level: str, record: Record) -> Task:
-    """Puzzles on a theme. The player's own mistakes count and are mixed in where the puzzles are of their level."""
+def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = False) -> Task:
+    """Puzzles on a theme. The player's own mistakes count and are mixed in where the puzzles are of their level.
+
+    With `unsaid` in the table neither the button nor the set says what to look for, because finding that is the work.
+    The set then goes by the name of the `step`. `more` says that it is not the first one there."""
     theme, low, high = one["theme"], *training.LEVELS[one["level"]]
     own = one["level"] == level and theme is not None
     tries = [
@@ -266,6 +272,8 @@ def _puzzles(one: dict, level: str, record: Record) -> Task:
     start = {"count": one["count"], "theme": theme, "level": one["level"], "source": "mix" if own else "library"}
     named = f": {training.theme_name(theme)}" if theme else " without a theme"
     kind_of = {"label": f"{one['count']} {easier}puzzles{named}", "start": start}
+    if one.get("unsaid"):
+        kind_of = {"label": f"{one['count']} {'more ' if more else ''}puzzles", "start": start | {"title": step}}
     return _from_tries(tries, one.get("right", OF), one["count"], record, kind_of)
 
 
@@ -422,7 +430,7 @@ def _tasks(data: dict, level: str, record: Record) -> list[Task]:
         out.append(_boards(data, record))
     if "openings" in data:
         out += _openings(data["openings"], record)
-    out += [_puzzles(one, level, record) for one in data.get("puzzles", ())]
+    out += [_puzzles(one, level, record, data["title"], i > 0) for i, one in enumerate(data.get("puzzles", ()))]
     if "own" in data and record.own_puzzles >= data["own"]["count"]:
         out.append(_own(data["own"], record))
     out += [_play(one, record) for one in data.get("play", ())]
@@ -512,6 +520,8 @@ def _why(one: Step, steps: list[Step], record: Record) -> str:
     if "why" in one.data:
         return one.data["why"]
     at = steps.index(one)
+    if at and steps[at - 1].id == PIECES[-1] and _moves_the_pieces(steps):
+        return "You play whole games already, so how the pieces move can be left out."
     return f'It comes after "{steps[at - 1].data["title"]}".' if at else "It is the first step."
 
 
@@ -552,6 +562,13 @@ def _shown(one: Step, steps: list[Step], record: Record, *, offered: int | None,
 
 
 # ---------- the path ----------
+
+
+def _moves_the_pieces(steps: list[Step]) -> bool:
+    """Whether they came knowing how the pieces move: a whole game played, and no lesson on a piece done."""
+    lessons = [t for one in steps if one.id in PIECES for t in one.tasks if t.kind == "walk"]
+    played = any(one.id == "whole-game" and one.state == "known" for one in steps)
+    return played and not any(t.known or t.begun for t in lessons)
 
 
 def _through(one: Step, record: Record) -> bool:
@@ -601,7 +618,8 @@ def _warm_up(one: Step) -> int:
 def _choose(steps: list[Step], record: Record) -> tuple[Step | None, str | None, int]:
     """The step to do now, why when that is not the step's own reason, and the days since they last practised."""
     away = (record.today - record.last_practice).days if record.last_practice else 0
-    wanted = [one for one in steps if one.id not in record.skipped]
+    left_out = PIECES if _moves_the_pieces(steps) else ()
+    wanted = [one for one in steps if one.id not in record.skipped and one.id not in left_out]
     knew = [one for one in wanted if one.state == "known" and one.last]
     if away >= AWAY and knew:
         newest = max(knew, key=lambda one: one.last)

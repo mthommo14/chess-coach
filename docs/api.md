@@ -2120,6 +2120,7 @@ A `PathStep`:
   | `play` | Start a game against Stockfish: `{ "title", "fen", "color", "level", "goal" }`, as in `PlayStart`. A `goal` of `queen` is only here: the first to promote a pawn has won, and the game is over |
   | `ask` | `POST /api/chat` with its `message`, as if the player had typed it. Only on a `desk` |
 
+  Where finding the idea is the work, as in "Calculate to the end", the `label` is only "8 puzzles", and `start` has a `title` for the set that does not name it either.
 - `notes` are notes of the encyclopedia to read beside it.
 - `board` is a position that stands for the step: the newest of the player's own mistakes that belongs to it, or one the step shows.
   It is `null` where there is neither, as for a step of puzzles before the player has games.

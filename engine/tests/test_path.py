@@ -202,6 +202,16 @@ def test_somebody_who_has_done_nothing_starts_at_the_first_step(life):
     assert first["why"] == "It is the first step." and first["board"]["fen"]
 
 
+def test_who_has_played_a_whole_game_is_not_sent_to_the_pawn(life):
+    found = life("new").play("whole-game").path()
+    step = next(s for s in found["steps"] if s["id"] == "mate")
+    assert found["now"] == "mate" and step["why"].startswith("You play whole games already")
+    assert life("new").play("whole-game").play("pawn", result=None).path()["now"] == "mate"  # with a child, say
+    # Who began with the pieces goes on with them, whatever else they played.
+    alex = life("new").lesson(note="first-steps/1-pawn").play("whole-game")
+    assert alex.path()["now"] in ("pawn", "rook")
+
+
 def test_puzzles_are_known_after_enough_right_on_two_days(life):
     alex = life()
     assert alex.solve("fork", "rr").step("fork")["state"] == "open"
@@ -503,6 +513,21 @@ def test_the_coach_says_what_the_screen_shows(built, name):
 )
 def test_the_question_is_answered_without_a_model(built, text):
     assert direct.find(text, None, "s1") == direct.Do("whats_next", {})
+
+
+def test_puzzles_to_calculate_do_not_say_what_to_find(client, monkeypatch):
+    """ "Quiet move, 8 puzzles" stood over them, and a strong player then looks for quiet moves only."""
+    level.say("strong")
+    step = next(s for s in path.current()["steps"] if s["id"] == "calculate")
+    first, second = (t for t in step["do"] if t["kind"] == "puzzles")
+    assert (first["label"], second["label"]) == ("8 puzzles", "8 more puzzles")
+    assert first["start"]["title"] == second["start"]["title"] == "Calculate to the end"
+    defend = next(s["do"] for s in path.current()["steps"] if s["id"] == "defend")
+    assert "8 puzzles: Defensive move" in [t["label"] for t in defend]  # where the step itself says so
+    asked = []
+    monkeypatch.setattr(tools, "build_training_set", lambda args, _: asked.append(args) or {"set": {"count": 8}})
+    assert tools.whats_next({"start": "calculate", "task": 0}, "s1")["says"] == "Here are 8 puzzles for it."
+    assert asked[0]["title"] == "Calculate to the end"
 
 
 def test_a_press_begins_what_the_step_opens(client):

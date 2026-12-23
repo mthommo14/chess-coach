@@ -1768,7 +1768,11 @@ SPECS: list[Spec] = [
                 },
                 "brilliant": {"type": "string", "enum": ["any", *brilliant.KINDS], "description": "kind of sacrifice"},
                 "again": {"type": "boolean", "description": "only puzzles that went wrong some days ago"},
-                "title": {"type": "string", "description": "a few words"},
+                "title": {
+                    "type": "string",
+                    "description": "a few words, which stand over the puzzles. Never the idea they have to find by "
+                    "themselves, such as a quiet move, when it is for calculating",
+                },
             },
         },
         annotations=WRITES,
