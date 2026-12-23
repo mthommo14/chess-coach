@@ -50,6 +50,18 @@ test('the better move of my own slip is told when I ask for it', () => {
   expect(labels(at(2), [], known)).not.toContain('What was better?');
 });
 
+test('after the last puzzle of a set there are more of them, and a set that waits already is the first thing to press', () => {
+  const set = (id: string, puzzle: object | null, results: object = {}) => newBoard(id, { kind: 'puzzles', id, title: null, count: 3, done: 0, resume: null, waits: null, session: { set: { id, puzzles: [], endless: false }, index: 3, puzzle, progress: { version: 1, results } } } as unknown as Subject);
+  const over = set('one', null, { a: { result: 'solved' } });
+  expect(labels(over)).toEqual([null, 'Three more like these', 'Put a set together']);
+  const waiting = set('two', { phase: 'solving' });
+  const offers = offersOf(over, KNOWN, inThread(over, [], waiting))!;
+  expect(offers.options.map(({ label }) => label)).toEqual(['Start them', 'Put a set together']);
+  expect(offers.options[0]!.act).toEqual({ kind: 'board', id: 'two' });
+  // Once it was begun, it is a board like any other.
+  expect(labels(over, [], KNOWN, set('two', { phase: 'solving' }, { b: { result: 'failed' } }))).toContain('Three more like these');
+});
+
 test('a pasted game has one thing to do with it, where there is a computer that can look at it', () => {
   const pasted = positionBoard('b', START_FEN, { subject: { ...PLAY, label: 'Alex against Sam', pasted: '1. e4 c6' }, line: LINE });
   expect(offersOf(pasted, KNOWN, inThread(pasted))).toMatchObject({ prompt: null, options: [{ label: 'Keep it and look at it', act: { kind: 'keep' } }] });
