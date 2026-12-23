@@ -2,14 +2,15 @@
 import type { EncyclopediaFound, GameSummary, LessonSummary, PuzzleSetSummary, WalkSummary } from '@/api/types';
 
 import { dayText, outcomeText } from '../format';
+import type { LibraryView } from '../store/model';
 import type { ThreadColor } from '../threads';
 
 type Opening = EncyclopediaFound['openings'][number];
 
-/** Where a row leads. The search only says it, and shell/leadTo.ts goes there. */
+/** Where a row leads. The search only says it, and shell/lead.ts goes there. */
 export type Goal =
   | { readonly do: 'new' | 'turn' | 'paste' | 'refresh' }
-  | { readonly do: 'visit'; readonly view: string }
+  | { readonly do: 'visit'; readonly view: LibraryView }
   | { readonly do: 'thread'; readonly id: string }
   | { readonly do: 'teach' | 'play'; readonly opening: Opening }
   | { readonly do: 'ask'; readonly words: string }
@@ -35,7 +36,7 @@ export interface Found {
 
 export interface Known {
   readonly threads: readonly { readonly id: string; readonly title: string; readonly about: string; readonly fen: string; readonly flip: boolean; readonly color: ThreadColor }[];
-  readonly places: readonly { readonly view: string; readonly label: string }[];
+  readonly places: readonly { readonly view: LibraryView; readonly label: string }[];
   readonly sets: readonly PuzzleSetSummary[];
   readonly lessons: readonly LessonSummary[];
   readonly walks: readonly WalkSummary[];

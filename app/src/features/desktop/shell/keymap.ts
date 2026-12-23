@@ -1,0 +1,69 @@
+// What a key means for the whole page. Pure; shell/keys.ts listens and does it.
+// A part that uses the arrow keys itself, such as the board or a list, keeps them.
+
+export type KeyAct =
+  | 'search'
+  | 'new'
+  | 'threadBefore'
+  | 'threadAfter'
+  | 'back'
+  | 'on'
+  | 'start'
+  | 'end'
+  | 'pause'
+  | 'press'
+  | 'type'
+  | 'turn'
+  | 'leave'
+  | 'blur';
+
+export interface Key {
+  readonly key: string;
+  /** The place of the key, for Alt N: with Alt a Mac writes another letter. */
+  readonly code: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+  readonly repeat: boolean;
+}
+
+export interface Where {
+  /** A menu or a dialog is open, and closes itself. */
+  readonly over: boolean;
+  readonly typing: boolean;
+  /** The focus is on something that Enter and Space press or use. */
+  readonly onButton: boolean;
+  /** The focus is on nothing. */
+  readonly onNothing: boolean;
+  /** Something plays, or was playing and can go on. */
+  readonly plays: boolean;
+}
+
+const PLAIN: Readonly<Record<string, KeyAct>> = {
+  ArrowLeft: 'back',
+  ArrowRight: 'on',
+  Home: 'start',
+  End: 'end',
+  '/': 'type',
+  f: 'turn',
+  F: 'turn',
+};
+/** These go on while the key is held down. */
+const HELD: readonly KeyAct[] = ['back', 'on', 'threadBefore', 'threadAfter'];
+
+export function actOf(key: Key, where: Where): KeyAct | null {
+  const act = meaning(key, where);
+  return act && key.repeat && !HELD.includes(act) ? null : act;
+}
+
+function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, onButton, onNothing, plays }: Where): KeyAct | null {
+  // The Alt Gr key is Ctrl and Alt together, and writes a letter.
+  if (ctrlKey || metaKey) return !altKey && key.toLowerCase() === 'k' ? 'search' : null;
+  if (over) return null;
+  if (altKey) return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
+  if (key === 'Escape') return typing ? 'blur' : 'leave';
+  if (typing) return null;
+  if (key === 'Enter') return onNothing ? 'press' : null;
+  if (key === ' ') return plays && !onButton ? 'pause' : null;
+  return PLAIN[key] ?? null;
+}

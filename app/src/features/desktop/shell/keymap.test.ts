@@ -1,0 +1,49 @@
+import { actOf, type Key, type Where } from './keymap';
+
+const NOWHERE: Where = { over: false, typing: false, onButton: false, onNothing: true, plays: false };
+const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {}) =>
+  actOf({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...held }, { ...NOWHERE, ...where });
+
+test('the keys of the page', () => {
+  expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', '/', 'f', 'F', 'Enter', 'Escape'].map((key) => press(key))).toEqual(['back', 'on', 'start', 'end', 'type', 'turn', 'turn', 'press', 'leave']);
+  expect(['g', 'Tab', 'Shift', 'ArrowUp'].map((key) => press(key))).toEqual([null, null, null, null]);
+});
+
+test('search opens from everywhere, with Ctrl or Cmd', () => {
+  expect(press('k', { ctrlKey: true }, { typing: true })).toBe('search');
+  expect(press('K', { metaKey: true }, { over: true })).toBe('search');
+  expect(press('ArrowLeft', { ctrlKey: true })).toBeNull();
+});
+
+test('with Alt it goes from thread to thread, while typing too', () => {
+  expect(press('ArrowUp', { altKey: true }, { typing: true })).toBe('threadBefore');
+  expect(press('ArrowDown', { altKey: true })).toBe('threadAfter');
+  // A Mac writes a letter of its own with Alt.
+  expect(press('˜', { altKey: true, code: 'KeyN' })).toBe('new');
+  expect(press('ArrowLeft', { altKey: true })).toBeNull();
+  // Alt Gr is Ctrl and Alt.
+  expect(press('n', { altKey: true, ctrlKey: true, code: 'KeyN' })).toBeNull();
+});
+
+test('while typing, every letter is a letter', () => {
+  expect(['f', '/', ' ', 'Enter', 'ArrowLeft', 'Home'].map((key) => press(key, {}, { typing: true, onNothing: false, plays: true }))).toEqual([null, null, null, null, null, null]);
+  expect(press('Escape', {}, { typing: true, onNothing: false })).toBe('blur');
+});
+
+test('Space pauses what plays, and presses the button that has the focus', () => {
+  expect(press(' ')).toBeNull();
+  expect(press(' ', {}, { plays: true })).toBe('pause');
+  expect(press(' ', {}, { plays: true, onButton: true, onNothing: false })).toBeNull();
+});
+
+test('Enter goes on only when the focus is on nothing', () => {
+  expect(press('Enter', {}, { onNothing: false })).toBeNull();
+  expect(press('Enter', { repeat: true })).toBeNull();
+});
+
+test('a menu and a dialog close themselves, and a held key only steps', () => {
+  expect(press('Escape', {}, { over: true })).toBeNull();
+  expect(press('ArrowRight', {}, { over: true })).toBeNull();
+  expect(press('ArrowRight', { repeat: true })).toBe('on');
+  expect(press('f', { repeat: true })).toBeNull();
+});
