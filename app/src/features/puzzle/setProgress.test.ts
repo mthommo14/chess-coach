@@ -7,6 +7,7 @@ import {
   EMPTY_PROGRESS,
   puzzlePrompt,
   puzzleSourceLabel,
+  furthestIndex,
   mergeProgress,
   restartedProgress,
   resumeIndex,
@@ -38,6 +39,16 @@ describe('set progress', () => {
     };
     expect(resumeIndex(SET, progress)).toBe(1);
     expect(resumeIndex({ ...SET, attempted: 2 }, EMPTY_PROGRESS)).toBe(2);
+  });
+
+  it('goes on after the puzzles that were played on another device', () => {
+    const third: SetProgress = {
+      version: 1,
+      results: { [PUZZLES[1]!.id]: { result: 'failed', firstTry: false, mistakes: 1, hints: 0 } },
+    };
+    expect(resumeIndex({ ...SET, attempted: 2 }, third)).toBe(2);
+    expect(furthestIndex({ ...SET, attempted: 2 }, third)).toBe(2);
+    expect(furthestIndex(SET, EMPTY_PROGRESS)).toBe(0);
   });
 
   it('resumes a set that is being played again from this device only', () => {

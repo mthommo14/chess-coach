@@ -1,4 +1,5 @@
 import type { PuzzleSet, Puzzle } from '@/api/types';
+import { chatReducer } from '@/features/chat/chatReducer';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
@@ -47,6 +48,12 @@ describe('after a reload', () => {
 
   test('an answer that was cut off can be asked for again', () => {
     expect(again(asking(play()))!.chat).toMatchObject({ turn: { status: 'idle' }, error: { kind: 'dropped', retryOf: 'u' } });
+  });
+
+  test('so can one whose stream the browser ended just before the page went', () => {
+    const tab = asking(play());
+    const cut = { ...tab, chat: chatReducer(tab.chat, { type: 'stream_closed_early' }) };
+    expect(again(cut)!.chat).toEqual(cut.chat);
   });
 });
 

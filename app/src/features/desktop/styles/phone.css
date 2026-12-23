@@ -14,7 +14,7 @@
   gap: 12px;
   padding: 0 13px;
 }
-.cc[data-layout='phone'] :is(.top nav, .tools, .flip, .heading, .meta, .context, .mode > .icon:last-child) {
+.cc[data-layout='phone'] :is(.top nav, .tools, .flip, .heading, .meta, .context, .coach .mode > .icon:last-child) {
   display: none;
 }
 .cc[data-layout='phone'] .lockup {
@@ -118,10 +118,7 @@
   height: 11px;
 }
 .cc[data-layout='phone'] .turn .color {
-  font-size: 13px;
-}
-.cc[data-layout='phone'] .turn .color::before {
-  margin-right: 6px;
+  display: none;
 }
 .cc[data-layout='phone'] .ctrls {
   gap: 7px;
@@ -274,7 +271,7 @@
   margin: 0;
 }
 
-/* The review fits under the board whole: the move, the graph beside nothing, and Next on the row of its buttons. */
+/* The review fits under the board whole: the move, its buttons with Next on the same row, and the graph. */
 .cc[data-layout='phone'] .review {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -305,7 +302,7 @@
 }
 .cc[data-layout='phone'] .review > .graph {
   grid-row: 4;
-  margin-top: 8px;
+  margin-top: 12px;
   padding: 0;
   border: 0;
 }
@@ -339,7 +336,7 @@
 /* A very small phone. */
 @media (max-width: 359px) {
   .cc[data-layout='phone'] .ctrls .btn .icon,
-  .cc[data-layout='phone'] .turn .color {
+  .cc[data-layout='phone'] .mode > .icon:last-child {
     display: none;
   }
   .cc[data-layout='phone'] .profile .clip {

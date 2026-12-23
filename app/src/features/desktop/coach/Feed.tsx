@@ -130,13 +130,14 @@ function Problem({ chat, id }: { readonly chat: ChatState; readonly id: string }
 /** What the move on the board does. One caption, replaced with every move. */
 function Caption({ show }: { readonly show: Show }) {
   const step = show.steps[show.at - 1];
+  const title = showName(show) ?? show.title;
   const says = step ? step.says : show.opening;
   return (
     <>
       {show.ask ? <div className="bubble">{show.ask}</div> : null}
       <div className="caption" aria-live="polite">
-        <strong>{showName(show) ?? show.title}</strong>
-        {says ? <p>{says}</p> : null}
+        <strong>{title}</strong>
+        {says && says !== title ? <p>{says}</p> : null}
       </div>
       {show.steps.length > 0 ? (
         <div className="mobilepause">

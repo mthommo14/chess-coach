@@ -2,7 +2,7 @@ import { api } from '@/api/client';
 import type { WrongMove } from '@/api/types';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import type { PuzzleSession } from '@/features/puzzle/session';
-import { coachSummaryMessage, resumeIndex, summarise } from '@/features/puzzle/setProgress';
+import { coachSummaryMessage, furthestIndex, summarise } from '@/features/puzzle/setProgress';
 
 import { ask } from '../coach/turns';
 import { hint, plays, reveal, show, skip } from '../drive/actions';
@@ -35,7 +35,7 @@ export function PuzzleTool({ tab }: { readonly tab: Tab }) {
   const miss = missOf(tab);
   return (
     <>
-      {isFinished(puzzle) ? <Finished session={session} /> : miss ? <Miss key={`${miss.fen}${miss.uci}`} miss={miss} /> : <Solving tab={tab} session={session} />}
+      {isFinished(puzzle) ? <Finished session={session} /> : miss ? <Miss key={`${miss.fen}${miss.uci}`} miss={miss} hintSquare={puzzle.hintSquare} /> : <Solving tab={tab} session={session} />}
       <Places session={session} />
     </>
   );
@@ -65,7 +65,7 @@ function Solving({ tab, session }: { readonly tab: Tab; readonly session: Puzzle
 }
 
 /** A wrong move stays in the puzzle: what it runs into, and another try. */
-function Miss({ miss }: { readonly miss: WrongMove }) {
+function Miss({ miss, hintSquare }: { readonly miss: WrongMove; readonly hintSquare: string | null }) {
   const { data } = useResource(`miss:${miss.fen} ${miss.uci}`, () => api.wrongMove(miss.fen, miss.uci));
   const grade = data ? (data.label.toLowerCase() as Grade) : null;
   return (
@@ -74,15 +74,18 @@ function Miss({ miss }: { readonly miss: WrongMove }) {
         {moveName(miss.fen, miss.san)} {grade ? <em className={grade}>{gradeName(grade)}</em> : null}
       </h1>
       <p>{data ? firstSentences(data.comment, 1) : 'Not the one.'}</p>
+      {hintSquare ? <p>Look at your piece on {hintSquare}.</p> : null}
       <div className="actions">
         {data && data.line.length > 1 ? (
           <Btn look="primary" icon="play" onClick={() => show(missShow(miss.fen, data, plays()))}>
             Why is this bad?
           </Btn>
         ) : null}
-        <Btn icon="lightbulb" onClick={hint}>
-          Hint
-        </Btn>
+        {hintSquare ? null : (
+          <Btn icon="lightbulb" onClick={hint}>
+            Hint
+          </Btn>
+        )}
         <Btn icon="eye" onClick={reveal}>
           Solution
         </Btn>
@@ -145,20 +148,19 @@ const MARK = { solved: 'check', failed: 'x', skipped: 'chevron-right' } as const
 /** Where the player is in the set. Finished ones can be looked at again. */
 function Places({ session }: { readonly session: PuzzleSession }) {
   const { set, progress, index: here } = session;
-  const next = resumeIndex(set, progress);
+  const furthest = furthestIndex(set, progress);
   return (
     <div className="progress" role="group" aria-label="Puzzles in this set">
       {set.puzzles.map((puzzle, index) => {
         const result = progress.results[puzzle.id]?.result;
-        const closed = !result && index !== next;
-        return (
+                return (
           <button
             key={puzzle.id}
             type="button"
             className={result}
             aria-current={index === here ? 'step' : undefined}
             aria-label={`Puzzle ${index + 1}${result ? `, ${SAID[result]}` : ''}`}
-            disabled={closed}
+            disabled={index > furthest}
             onClick={() => go(index)}
           >
             {result && index !== here ? <Icon name={MARK[result]} /> : index + 1}

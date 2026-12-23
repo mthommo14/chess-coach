@@ -99,7 +99,13 @@
 }
 .cc[data-layout='compact'] .steps {
   gap: 9px;
-  padding: 0 8px;
+  padding: 0 0 0 8px;
+  border-right: 0;
+}
+/* Pause makes this the fullest it gets. */
+.cc[data-layout='compact'] .game.coach .steps {
+  padding-left: 0;
+  border-left: 0;
 }
 .cc[data-layout='compact'] .mode {
   padding-right: 8px;
@@ -108,7 +114,7 @@
   margin-left: 8px;
   font-size: 13px;
 }
-.cc[data-layout='compact'] :is(.flip, .color) {
+.cc[data-layout='compact'] :is(.flip, .color, .coach .mode > .icon:last-child, .coach .take .icon) {
   display: none;
 }
 

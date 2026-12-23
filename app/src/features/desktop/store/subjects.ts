@@ -2,7 +2,7 @@
 import type { GameReview, GameSummary, Lesson, LessonLine, PuzzleSet } from '@/api/types';
 import { isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
-import { restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
+import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
 import { lineFrom } from './line';
@@ -49,14 +49,12 @@ export function setLoaded(tab: Tab, set: PuzzleSet, progress: SetProgress, now: 
   return withPuzzle(tab, sessionAt({ set, progress }, resumeIndex(set, progress), now));
 }
 
-/** Another puzzle of the set. The one being solved is the furthest that can be opened. */
+/** Another puzzle of the set: any up to the one after the last that was finished. */
 export function openPuzzle(tab: Tab, index: number, now: number): Tab {
   const session = sessionOf(tab);
   if (!session) return tab;
   const next = Math.min(index, session.set.puzzles.length);
-  const wanted = session.set.puzzles[next];
-  const allowed = !wanted || session.progress.results[wanted.id] !== undefined || next === resumeIndex(session.set, session.progress);
-  return allowed ? withPuzzle(tab, sessionAt(session, next, now)) : tab;
+  return next <= furthestIndex(session.set, session.progress) ? withPuzzle(tab, sessionAt(session, next, now)) : tab;
 }
 
 export function playSetAgain(tab: Tab, now: number): Tab {

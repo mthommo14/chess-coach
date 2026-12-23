@@ -92,14 +92,20 @@ export function useSetProgress(setId: string): SetProgress | null {
 }
 
 /**
- * Where to resume: the first puzzle with no result on this device. If this device has no
- * record but the server counts attempts (played elsewhere), skip that many in order.
+ * Where to resume: the first puzzle with no result on this device, after the first that has one: those before it were
+ * played elsewhere. If this device has no record but the server counts attempts, skip that many in order.
  */
 export function resumeIndex(set: PuzzleSet, progress: SetProgress): number {
   const known = Object.keys(progress.results).length;
   if (known === 0 && !progress.restarted) return Math.min(set.attempted, set.puzzles.length);
-  const index = set.puzzles.findIndex((puzzle) => !progress.results[puzzle.id]);
+  const first = set.puzzles.findIndex((puzzle) => progress.results[puzzle.id]);
+  const index = set.puzzles.findIndex((puzzle, at) => at > first && !progress.results[puzzle.id]);
   return index === -1 ? set.puzzles.length : index;
+}
+
+/** The furthest puzzle that can be opened: where the set goes on, or the one after the last that was finished. */
+export function furthestIndex(set: PuzzleSet, progress: SetProgress): number {
+  return Math.max(resumeIndex(set, progress), set.puzzles.findLastIndex((puzzle) => progress.results[puzzle.id]) + 1);
 }
 
 export type SetStatus =

@@ -11,7 +11,7 @@ import { canMove, move } from './moves';
 import { engineMove, playFen, playFrom, share } from './play';
 import { conceals, contextOf, controllerOf, turnText, wayBack } from './status';
 import {
-  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameLoaded, gameTab, isUnsolved, lessonLoaded, lessonTab, missOf, openPuzzle, setLoaded, setTab, sharedMoves,
+  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameLoaded, gameTab, isUnsolved, lessonLoaded, lessonTab, missOf, openPuzzle, sessionOf, setLoaded, setTab, sharedMoves,
 } from './subjects';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
@@ -161,4 +161,14 @@ test('an answer to the coach carries the coach\'s own event', () => {
   const event = { id: 'e1', kind: 'find_move', fen: START_FEN, orientation: 'white', caption: '', arrows: [], highlights: [], prompt: '', answers: [], answer_kind: 'best', moves: [] } as const;
   const asked = move(showEvent(reviewed(), event, false), 'e2e4', 0);
   expect(boardForCoach(asked, { event_id: 'e1', uci: 'e2e4', san: 'e4' })).toMatchObject({ mode: 'find_move', event_id: 'e1', start_fen: START_FEN, moves: [{ uci: 'e2e4' }], answer: { uci: 'e2e4' } });
+});
+
+test('a set that was begun on another device goes on after the puzzle that is finished here', () => {
+  const later = { ...SET, attempted: 1 };
+  const begun = actOnPuzzle(setLoaded(setTab('p', 's1'), later, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+  const second = actOnPuzzle(begun, { type: 'skip', now: 0 });
+  expect(sessionOf(second)!.index).toBe(1);
+  // Past the last one is the summary, and the ones played elsewhere can be looked at.
+  expect(sessionOf(openPuzzle(second, 2, 0))!.puzzle).toBeNull();
+  expect(sessionOf(openPuzzle(second, 0, 0))!.index).toBe(0);
 });

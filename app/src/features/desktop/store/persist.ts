@@ -4,7 +4,7 @@
 import { Chess } from 'chess.js';
 
 import type { BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TimeClass, TriedMove } from '@/api/types';
-import { INITIAL_CHAT_STATE, chatReducer, type ChatState, type TranscriptItem } from '@/features/chat/chatReducer';
+import { INITIAL_CHAT_STATE, chatReducer, type ChatState, type TranscriptItem, type TurnError } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 import { sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import type { SetProgress } from '@/features/puzzle/setProgress';
@@ -158,13 +158,25 @@ function readItem(value: unknown): TranscriptItem | null {
   return whole ? (value as TranscriptItem) : null;
 }
 
+const FAILURES = ['failed', 'signed_out', 'conflict', 'unreachable', 'dropped'] as const;
+
+/** Why the last message has no whole answer. The browser can end the stream before the page has gone, so this is kept. */
+function readFailure(value: unknown, items: readonly TranscriptItem[]): TurnError | null {
+  const error = fields(value);
+  const message = text(error.message);
+  const last = items.at(-1);
+  if (!message || last?.kind !== 'assistant' || last.status !== 'failed' || !items.some((item) => item.kind === 'user' && item.id === error.retryOf)) return null;
+  return { kind: oneOf(error.kind, FAILURES, 'failed'), message, retryOf: text(error.retryOf) };
+}
+
 /** A chat that was being answered when the page closed can be asked again. In another window it may still be going. */
 function readChat(value: unknown, elsewhere: boolean): ChatState {
   const stored = fields(value);
   const chat = { sessionId: text(stored.sessionId), items: known(list(stored.items).map(readItem)) };
   const turn = fields(stored.turn);
   if (elsewhere && turn.status !== 'idle' && text(turn.assistantId)) return { ...INITIAL_CHAT_STATE, ...chat, turn: stored.turn as ChatState['turn'] };
-  return chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', ...chat });
+  const settled = chatReducer(INITIAL_CHAT_STATE, { type: 'hydrate', ...chat });
+  return settled.error ? settled : { ...settled, error: readFailure(stored.error, chat.items) };
 }
 
 /** A board as it was, or null when it cannot be read. `elsewhere` when another window of the browser has just saved it. */
