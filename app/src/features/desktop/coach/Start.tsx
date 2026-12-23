@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { api } from '@/api/client';
 
-import { openGame, openWalk, playStockfish } from '../drive/actions';
+import { openGame, openWalk, playStockfish, write } from '../drive/actions';
 import { useBrilliant, usePath, useStrength, useTraining, useWalks } from '../drive/data';
 import { begin } from '../drive/path';
 import { useGames } from '../games';
@@ -63,19 +63,20 @@ export function Start({ color }: { readonly color: ThreadColor }) {
       case 'play': return playStockfish();
     }
   };
-  const press = (index: number) => {
+  const press = (index: number, typed = false) => {
     const way = ways[index];
     if (!way || making !== null) return;
+    if (typed) write('');
     go(way);
     backToText();
   };
-  useNumberKeys(ways.length, press);
+  const aimed = useNumberKeys(ways.map((way) => way?.title ?? ''), press);
   return (
     <Page lead="Where shall we start?" about={<span className="why">{ways[0]?.says}</span>}>
       <div className="rows ways" role="group" aria-label="Ways to begin" data-waits {...list}>
         {ways.map((way, index) =>
           way ? (
-            <button key={index} type="button" className="row" data-thread={color} aria-busy={making === way.title || undefined} onClick={() => press(index)} {...stop(index)}>
+            <button key={index} type="button" className={`row${aimed === index ? ' on' : ''}`} data-thread={color} aria-busy={making === way.title || undefined} onClick={() => press(index)} {...stop(index)}>
               {way.fen ? <Mini fen={way.fen} flip={way.flip} /> : <Icon name="puzzle" size={18} />}
               <span className="grow">
                 <b className="clip">{way.title}</b>

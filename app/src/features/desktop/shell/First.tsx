@@ -24,6 +24,7 @@ import { useBoard, useWorkspace, workspace } from '../store/workspace';
 import { Btn, Dots, Field, Figurine, Segment } from '../ui';
 import { Alone } from './first/Alone';
 import { arrive, type Arrival } from './first/arrive';
+import { hasKeys, useFocusBack } from './first/focusBack';
 import { useAnswer } from './first/useAnswer';
 import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, otherSite, questionOf, remedyLabel, SITE_NAME, startsFor, troubleOf, typedAnswer, wayOf, type Remedy, type Visit } from './first/visit';
 import { Paste } from './Paste';
@@ -32,8 +33,6 @@ import { Paste } from './Paste';
 const AGAIN_MS = 5000;
 /** The pawn that is in the hand already, with its two dots, to show what the board does. */
 const OFFERED = 'e2';
-
-const hasKeys = () => window.matchMedia('(hover: hover)').matches;
 
 /** `others` are the players who are here already, for one more on the same computer. */
 export function First({ others }: { readonly others: readonly Player[] }) {
@@ -96,6 +95,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
     if (trouble) ways.current?.scrollIntoView({ block: 'nearest' });
   }, [trouble]);
 
+  const press = useFocusBack(trouble, field);
   /** Counts what was begun, so that an answer which somebody did not wait for changes nothing. */
   const run = useRef(0);
   const again = useRef<() => void>(() => undefined);
@@ -104,6 +104,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
     const mine = ++run.current;
     again.current = () => go(what, work, true);
     if (!quietly) {
+      press();
       setBusy(what);
       setVisit((now) => ({ ...now, trouble: null }));
     }
@@ -147,7 +148,10 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
           run: () => enter(level, { kind: 'rules', name: visit.name, level, sought: visit.way === 'account' ? { site: visit.site, username: visit.username } : null }),
         }))
       : starts.map(({ way, ...start }) => ({ ...start, id: way, run: () => (way === 'play' ? enter('play', { kind: 'play' }) : turn(wayOf(visit, way))) }));
-  useNumberKeys(answers.length, (index) => answers[index]!.run());
+  const aimed = useNumberKeys(answers.map(({ label }) => label), (index, typed) => {
+    if (typed) setWords('');
+    answers[index]!.run();
+  });
 
   const lookUp = (from: Visit) => {
     const username = from.username.trim();
@@ -224,7 +228,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
         {answers.length > 0 ? (
           <div className="starts" role="group" aria-label={lead}>
             {answers.map((answer, index) => (
-              <button key={answer.id} type="button" className={`opt${busy === answer.id ? ' pressed' : ''}`} aria-busy={busy === answer.id || undefined} onClick={answer.run}>
+              <button key={answer.id} type="button" className={`opt${busy === answer.id || aimed === index ? ' pressed' : ''}`} aria-busy={busy === answer.id || undefined} onClick={answer.run}>
                 <Figurine piece={answer.piece} />
                 <span>
                   {answer.label}

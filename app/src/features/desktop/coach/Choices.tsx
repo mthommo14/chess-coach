@@ -10,7 +10,8 @@ export function Choices<One extends Offer>({ choices, question = null, waits = f
   readonly question?: string | null;
   /** Nothing goes on before one of them is chosen. On a phone other things then make room for the coach's words. */
   readonly waits?: boolean;
-  readonly onChoose: (choice: One['options'][number]) => void;
+  /** `typed` when it was chosen by its number in the text box, which has to go from there. */
+  readonly onChoose: (choice: One['options'][number], typed: boolean) => void;
 }) {
   // What was on show stays while it goes away.
   const [kept, setKept] = useState(choices);
@@ -19,13 +20,13 @@ export function Choices<One extends Offer>({ choices, question = null, waits = f
     setKept(choices);
     setPressed(null);
   }
-  const press = (index: number) => {
+  const press = (index: number, typed = false) => {
     const option = choices?.options[index];
     if (!option) return;
     setPressed(index);
-    onChoose(option);
+    onChoose(option, typed);
   };
-  useNumberKeys(choices?.options.length ?? 0, press);
+  const aimed = useNumberKeys(choices?.options.map(({ label }) => label) ?? [], press);
   if (!kept) return null;
   return (
     <div className={`answers${choices ? '' : ' gone'}`} data-waits={(waits && choices !== null) || undefined} inert={!choices} onTransitionEnd={() => choices || setKept(null)}>
@@ -33,7 +34,7 @@ export function Choices<One extends Offer>({ choices, question = null, waits = f
         <div className="ask" role="group" aria-label={kept.prompt ?? question ?? 'Answers'}>
           {kept.prompt ? <h3>{kept.prompt}</h3> : question ? <h3 className="again" aria-hidden>{question}</h3> : null}
           {kept.options.map((option, index) => (
-            <button key={index} type="button" className={`opt${pressed === index ? ' pressed' : ''}`} onClick={() => press(index)}>
+            <button key={index} type="button" className={`opt${pressed === index || aimed === index ? ' pressed' : ''}`} onClick={() => press(index)}>
               <kbd aria-hidden>{index + 1}</kbd>
               <span>
                 {option.label}

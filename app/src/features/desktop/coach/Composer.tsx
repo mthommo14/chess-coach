@@ -36,7 +36,8 @@ export function Composer() {
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const asked = library === null ? choicesNow(thread) : null;
   const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? asked ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
-  const choose = (offer: Offer) => {
+  const choose = (offer: Offer, typed: boolean) => {
+    if (typed) write('');
     press(offer);
     backToText();
   };
