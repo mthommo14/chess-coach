@@ -433,20 +433,20 @@ dialog.drawer[data-leaving]::backdrop {
 .ask-for .ib {
   display: none;
 }
-.found {
+.finds {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.found h2 {
+.finds h2 {
   padding: 12px 10px 4px;
   color: var(--ink-3);
   font: var(--t-small);
 }
-.found .row {
+.finds .row {
   min-height: 48px;
 }
-.found kbd,
+.finds kbd,
 .ask-for kbd {
   color: var(--ink-2);
 }

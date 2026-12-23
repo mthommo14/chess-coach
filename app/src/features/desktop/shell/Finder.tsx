@@ -66,7 +66,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
         </button>
       </div>
       {nothing ? <p className="nothing" role="status">Nothing by that name.</p> : null}
-      <div id="found" className="found" role="listbox" aria-label="Found" aria-busy={searching}>
+      <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching}>
         {(['Do', 'Threads and library'] as const).map((group) => {
           const rows = found.map((row, index) => ({ row, index })).filter(({ row }) => row.group === group);
           return rows.length === 0 ? null : (
