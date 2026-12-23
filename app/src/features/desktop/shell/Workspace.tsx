@@ -15,6 +15,7 @@ import { Stage } from '../board/Stage';
 import { Coach } from '../coach/Coach';
 import { Drivers } from '../drive/Drivers';
 import { layoutOf } from '../geometry';
+import { readAnswersBack } from '../coach/turns';
 import { resumeJobs } from '../jobs';
 import { LeftPane } from '../left/LeftPane';
 import { cssVariables } from '../palette';
@@ -66,6 +67,7 @@ function Rooms({ size }: { readonly size: number }) {
   const search = () => setSearching(true);
   useKeys(search);
   useEffect(resumeJobs, []);
+  useEffect(readAnswersBack, []);
   const name = tabNames(space.tabs)[space.tabs.indexOf(tab)]!;
   useEffect(() => {
     document.title = `${name} | ChessBrain`;

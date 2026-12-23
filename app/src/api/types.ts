@@ -259,6 +259,15 @@ export type ChatEvent =
     }
   | { readonly event: 'done'; readonly data: Record<string, never> };
 
+/** One question and its answer as the server kept them. `events` is empty while the turn is running. */
+export interface ChatTurn {
+  readonly message: string;
+  readonly board: BoardState | null;
+  readonly status: 'running' | 'done' | 'stopped' | 'failed';
+  readonly events: readonly ChatEvent[];
+  readonly created_at: IsoTimestamp;
+}
+
 export type ChatEventName = ChatEvent['event'];
 
 export type AttemptResult = 'solved' | 'failed' | 'skipped';
@@ -279,7 +288,7 @@ export interface OkResponse {
   readonly ok: true;
 }
 
-// ---------- games, reviews and progress (the desktop screens) ----------
+// ---------- games, reviews and progress (the web workspace) ----------
 
 export type GameOutcome = 'won' | 'lost' | 'drew';
 export type TimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily';
@@ -455,56 +464,6 @@ export interface TrainingPattern {
   readonly meaning: string;
 }
 
-export interface PracticeGame {
-  readonly id: string;
-  readonly game_id: string | null;
-  readonly ply: number | null;
-  readonly color: Color;
-  readonly level: number;
-  readonly start_fen: string;
-  readonly fen: string;
-  readonly moves: readonly Move[];
-  readonly line: string;
-  readonly your_turn: boolean;
-  readonly stockfish_played: string | null;
-  readonly result: string | null;
-}
-
-export type PracticeGameRequest =
-  | { readonly game_id: string; readonly ply: number; readonly level: number }
-  | { readonly fen: string; readonly color?: Color; readonly level: number };
-
-/** The player's move that cost the most in a practice game. */
-export interface CostliestMove extends Move {
-  /** Its place in the practice game's moves. */
-  readonly index: number;
-  readonly move: string;
-  readonly fen: string;
-  readonly label: MoveLabel;
-  readonly win_before: number;
-  readonly win_after: number;
-  readonly comment: string;
-  /** The move and what it runs into, from `fen`. */
-  readonly line: readonly ToldMove[];
-  readonly best_line: readonly ToldMove[];
-}
-
-export interface PracticeComparison {
-  readonly id: string;
-  readonly color: Color;
-  readonly result: string | null;
-  readonly moves_played: number;
-  readonly win_at_start: number;
-  readonly win_now: number;
-  readonly depth: number;
-  readonly costliest: CostliestMove | null;
-  readonly game: {
-    readonly outcome: GameOutcome;
-    readonly opponent: string;
-    readonly win_at_same_move: number | null;
-  } | null;
-}
-
 export interface ProgressMistake extends TrainingPattern {
   readonly count: number;
   readonly games: number;
@@ -558,47 +517,6 @@ export interface Strength {
   /** Analysed rapid games of the player's it rests on, and how many it takes. */
   readonly games: number;
   readonly games_needed: number;
-}
-
-// ---------- games between two models ----------
-
-export interface AiPlayer {
-  readonly model: string;
-  readonly name: string;
-  readonly accuracy: number | null;
-  readonly labels: Readonly<Partial<Record<MoveLabel, number>>>;
-}
-
-/** What the model said and what Stockfish says. Stockfish's part is null until the game has been analysed. */
-export interface AiMove extends Move {
-  readonly ply: number;
-  /** The model's own reason, written before Stockfish saw the move. */
-  readonly said: string;
-  readonly seconds: number;
-  /** The illegal moves it tried first. */
-  readonly refused: readonly string[];
-  readonly label?: MoveLabel | null;
-  /** White's evaluation after the move. */
-  readonly eval_cp?: number | null;
-  readonly best?: string | null;
-  readonly comment?: string | null;
-}
-
-export interface AiGameSummary {
-  readonly id: string;
-  readonly white: AiPlayer;
-  readonly black: AiPlayer;
-  readonly effort: string;
-  readonly started_at: IsoTimestamp;
-  readonly result: string;
-  readonly ended_by: string;
-  /** The loser's costliest move; null in a draw. */
-  readonly turning_ply: number | null;
-  readonly plies?: number;
-}
-
-export interface AiGame extends AiGameSummary {
-  readonly moves: readonly AiMove[];
 }
 
 // ---------- opening lessons ----------

@@ -23,6 +23,9 @@ import { splitTurn } from './work';
 
 /** The server is given this long to end a turn it was asked to stop. */
 const STOP_GRACE_MS = 4000;
+/** How often an answer that goes on without this page is asked after, and for how long. */
+const READ_MS = 3000;
+const LONGEST_TURN_MS = 6 * 60_000;
 
 interface Turn {
   /** The board whose conversation it is in. */
@@ -55,9 +58,72 @@ function start(id: string, user: UserItem, retry: boolean) {
     user,
     retry,
   ).finally(() => {
-    turns.delete(turn);
-    if (answered.delete(turn.home)) answerCoach(turn.home);
+    end(turn);
+    void readBack(turn.home);
   });
+}
+
+function end(turn: Turn) {
+  turns.delete(turn);
+  if (answered.delete(turn.home)) answerCoach(turn.home);
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The server finishes an answer even when the page that asked has gone or lost its connection. This looks there for the
+ * answer that was cut off here. When there is none, the message keeps its Retry.
+ */
+async function readBack(id: string) {
+  const chat = workspace.tab(id)?.chat;
+  if (chat?.error?.kind !== 'dropped' || !chat.sessionId || turnOn(id)) return;
+  const { sessionId } = chat;
+  const user = chat.items.find((item): item is UserItem => item.kind === 'user' && item.id === chat.error?.retryOf);
+  if (!user) return;
+  const turn: Turn = { home: id, controller: new AbortController() };
+  const { signal } = turn.controller!;
+  const until = Date.now() + LONGEST_TURN_MS;
+  turns.add(turn);
+  try {
+    for (let first = true; ; first = false) {
+      const last = (await api.chat(sessionId, signal)).at(-1);
+      if (last?.message !== user.text || last.board?.answer?.event_id !== user.board?.answer?.event_id) return;
+      if (first) {
+        if (workspace.tab(id)?.chat !== chat) return;
+        reduce(id, { type: 'turn_started', user, assistantId: localId('a'), now: new Date().toISOString(), retry: true });
+      }
+      if (last.status !== 'running') {
+        if (last.status === 'stopped') reduce(id, { type: 'stop_requested' });
+        const events: ChatEvent[] = last.status === 'failed' ? [...last.events] : [...last.events, { event: 'done', data: {} }];
+        for (const event of events) {
+          reduce(turn.home, { type: 'event', event, partId: localId('p') });
+          onEvent(turn, event);
+        }
+        return;
+      }
+      if (Date.now() > until) return;
+      await wait(READ_MS);
+    }
+  } catch {
+    // Not reachable, or a server that keeps no answers.
+  } finally {
+    reduce(turn.home, { type: 'stream_closed_early' });
+    end(turn);
+  }
+}
+
+/** Looks for every answer that was cut off: when the page opens, when it is seen again and when the connection is back. */
+export function readAnswersBack() {
+  const look = () => {
+    if (document.visibilityState === 'visible') for (const tab of workspace.get().tabs) void readBack(tab.id);
+  };
+  look();
+  window.addEventListener('online', look);
+  document.addEventListener('visibilitychange', look);
+  return () => {
+    window.removeEventListener('online', look);
+    document.removeEventListener('visibilitychange', look);
+  };
 }
 
 function onEvent(turn: Turn, event: ChatEvent) {
