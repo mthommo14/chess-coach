@@ -225,7 +225,21 @@ def _clue(args: dict, parsed: practice.BoardState, _: str) -> dict:
 def _mistake_puzzles(args: dict, session_id: str) -> dict:
     """The work on a mistake they repeat, for the button under what they get wrong."""
     made = tools.build_training_set({"count": 8, "pattern": args["pattern"]}, session_id)
-    return made | {"says": f"Here are {made['set']['count']} puzzles on it. {made['set']['rationale']}"}
+    return made | {"says": f"Here are {made['set']['count']} puzzles on it."}  # the app says the rationale of a set
+
+
+def _theme_puzzles(args: dict, session_id: str) -> dict:
+    """Puzzles on the idea of a lesson, for the button at its end."""
+    made = tools.build_training_set({"count": 8, "themes": [knowledge.notes()[args["note"]].themes[0]]}, session_id)
+    return made | {"says": f"Here are {made['set']['count']} puzzles on it."}
+
+
+def _opening_lines(args: dict, _: str) -> dict:
+    """The lines of an opening that are kept to be played from memory, the newest of them."""
+    found = next(x for x in state.list_lessons()
+                 if x["opening"]["name"] == args["opening"] and x["side"] == args["side"])  # fmt: skip
+    says = "Here are its lines. Play each of them from memory, and it comes back to you after some days."
+    return {"lesson": found, "says": says, "summary": f'Opened "{found["title"]}"'}
 
 
 # What only the app does. Everything else is one of the coach's own tools.

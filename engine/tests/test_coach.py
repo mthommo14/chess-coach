@@ -541,7 +541,8 @@ def test_the_costliest_kind_goes_first_and_what_one_habit_stops_is_added_up(buil
     monkeypatch.setattr(tools.training, "build", lambda **wish: asked.append(wish) or dict(built_set))
     do = direct.Do("mistake_puzzles", {"pattern": "lost_material"})
     made, ok = direct.run(do, None, "s1")
-    assert ok and made["says"] == "Here are 8 puzzles on it. All 8 are from your own games."
+    assert ok and made["says"] == "Here are 8 puzzles on it."
+    assert made["set"]["rationale"] == "All 8 are from your own games."  # said by the app when the set opens
     assert (asked[0]["pattern"], asked[0]["count"], made["set"]["count"]) == ("lost_material", 8, 8)
 
 
