@@ -14,7 +14,19 @@ from datetime import UTC, datetime
 import duckdb
 
 from chess_coach import catalog, db, published, state
-from chess_coach.config import coaching, hosted, library_db, player_name, raw_dir, time_zone, username
+from chess_coach.config import (
+    TIME_CLASSES,
+    coaching,
+    hosted,
+    level,
+    library_db,
+    player_name,
+    raw_dir,
+    site,
+    time_class,
+    time_zone,
+    username,
+)
 
 fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
@@ -104,16 +116,31 @@ def clusters() -> list[dict]:
     return out
 
 
-def rapid_rating() -> int | None:
+def rating_of(kind: str) -> int | None:
+    """The player's newest rating at one kind of game, as their site gives it."""
+    if not username():
+        return None
     path = raw_dir() / "stats.json"
     if path.exists():
         with contextlib.suppress(KeyError, ValueError, TypeError):
-            return int(json.loads(path.read_text(encoding="utf-8"))["chess_rapid"]["last"]["rating"])
+            return int(json.loads(path.read_text(encoding="utf-8"))[f"chess_{kind}"]["last"]["rating"])
     with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
         row = con.execute(
-            "SELECT my_rating FROM games WHERE time_class = 'rapid' ORDER BY end_time DESC LIMIT 1"
+            "SELECT my_rating FROM games WHERE time_class = ? ORDER BY end_time DESC LIMIT 1", [kind]
         ).fetchone()
         return row[0] if row else None
+    return None
+
+
+def rapid_rating() -> int | None:
+    return rating_of("rapid")
+
+
+def rating() -> dict | None:
+    """The rating that says most about the player: at what they play most, or at the slowest kind they have one in."""
+    for kind in dict.fromkeys((time_class(), *TIME_CLASSES)):
+        if value := rating_of(kind):
+            return {"site": site(), "time_class": kind, "value": value}
     return None
 
 
@@ -127,6 +154,7 @@ def player() -> dict:
         "username": username(),
         "name": player_name(),
         "rapid_rating": rapid_rating(),
+        "level": level().as_dict(),
         "analysed_games": n,
         "analysed_from": iso(first),
         "analysed_to": iso(last),

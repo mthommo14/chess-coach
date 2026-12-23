@@ -41,6 +41,10 @@ def _use_everything() -> dict:
     same, again = state.add_job("game", {"game_id": "1"})
     state.update_job(job["id"], status="running", done=2, result={"a": 1})
     sim = state.add_simulation("fen", "white", 3, "1", 4)
+    for said in ("club", "strong"):
+        state.set_setting("level", said)
+    state.set_setting("gone", "x")
+    state.set_setting("gone", None)
     moved = [state.save_simulation(sim["id"], ["e2e4"], None, []), state.save_simulation(sim["id"], ["x"], None, [])]
     found = {
         "set": state.get_set_summary(made["id"]), "sets": state.list_sets(), "items": state.get_set_items(made["id"]),
@@ -51,6 +55,7 @@ def _use_everything() -> dict:
         "lessons": state.list_lessons(), "lesson": state.get_lesson("les_1"), "drills": state.lesson_drills(),
         "memory": state.list_memory(include_closed=True), "open": state.list_memory(),
         "job": state.get_job(job["id"]), "jobs": state.list_jobs(active_only=True), "one_job": (new, again),
+        "settings": [state.get_setting("level"), state.get_setting("gone")],
         "sim": state.get_simulation(sim["id"]), "moved": moved, "counts": state.counts(),
     }  # fmt: skip
     assert same["id"] == job["id"]

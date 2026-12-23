@@ -251,4 +251,15 @@ CREATE TABLE model_spend_by (             -- unless it was the usual one
 );
 """,
     ),
+    Migration(
+        6,
+        "what the player has set for themselves",
+        """
+CREATE TABLE player_settings (
+    key         TEXT PRIMARY KEY,         -- level: how well they say they play
+    value       TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+""",
+    ),
 )

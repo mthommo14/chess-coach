@@ -12,16 +12,22 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+if TYPE_CHECKING:
+    from chess_coach.level import Level
 
 ENGINE_ROOT = Path(__file__).resolve().parents[2]  # the engine/ folder: code, package.json, node_modules
 USER_AGENT = "chess-coach (personal use)"
 
 DEFAULT_TIME_ZONE = ZoneInfo("Australia/Perth")
+CHESS_COM, LICHESS = "chess.com", "lichess"  # where a player's games come from
+TIME_CLASSES = ("rapid", "blitz", "bullet", "daily")
 
 
 class PlayerNotSetError(RuntimeError):
-    """No Chess.com username is configured."""
+    """Nobody is configured as the usual player."""
 
 
 class NobodyChosenError(RuntimeError):
@@ -35,10 +41,12 @@ class Coaching:
     start: datetime | None = None  # when it began: the games of the 30 days before it are their benchmark
     focus: str | None = None  # what they agreed to work on
     time_zone: ZoneInfo = DEFAULT_TIME_ZONE  # the days and times they are shown
+    time_class: str = TIME_CLASSES[0]  # the kind of game their numbers are about
 
     @classmethod
     def read(cls, given: dict) -> "Coaching":
-        """From the settings `coaching_start`, `coaching_focus` and `time_zone`. Raises ValueError for a wrong one."""
+        """From the settings `coaching_start`, `coaching_focus`, `time_zone` and `time_class`. Raises ValueError for a
+        wrong one."""
         name = str(given.get("time_zone") or "").strip() or DEFAULT_TIME_ZONE.key
         try:
             zone = ZoneInfo(name)
@@ -51,7 +59,10 @@ class Coaching:
             raise ValueError("coaching_start must be a date and time such as 2026-11-01T11:45.") from err
         if start:
             start = (start if start.tzinfo else start.replace(tzinfo=zone)).astimezone(UTC)
-        return cls(start, str(given.get("coaching_focus") or "").strip() or None, zone)
+        kind = str(given.get("time_class") or "").strip() or TIME_CLASSES[0]
+        if kind not in TIME_CLASSES:
+            raise ValueError(f"time_class must be one of {', '.join(TIME_CLASSES)}.")
+        return cls(start, str(given.get("coaching_focus") or "").strip() or None, zone, kind)
 
     def settings(self) -> dict:
         """The same as `read` takes, for the published manifest."""
@@ -59,6 +70,7 @@ class Coaching:
             "coaching_start": self.start.isoformat() if self.start else None,
             "coaching_focus": self.focus,
             "time_zone": self.time_zone.key,
+            "time_class": self.time_class,
         }
 
 
@@ -67,10 +79,12 @@ class Player:
     """Someone whose games are here besides the usual player's (see `players.py`)."""
 
     id: str
-    username: str
+    username: str  # empty for someone who plays without an account
     name: str | None
     data: Path
     coaching: Coaching = Coaching()
+    site: str | None = CHESS_COM  # None goes with an empty username
+    added_here: bool = False  # in the app, and not in a settings file
 
 
 _UNDECIDED = object()
@@ -105,6 +119,21 @@ def player_file() -> Path:
     return ENGINE_ROOT.parent / ".local" / "player.json"
 
 
+def app_file() -> Path:
+    """What was set for the chosen player in the app, in their own data directory. For one who was added there it is
+    all that is known of them; for one from a settings file it is what was changed since, and used instead."""
+    return data_dir() / "player.json"
+
+
+def set_in_app() -> dict:
+    if hosted():
+        return {}
+    try:
+        return json.loads(app_file().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
 def _player_setting(variable: str, key: str) -> str:
     return os.environ.get(variable, "").strip() or str(_from_file().get(key) or "").strip()
 
@@ -119,7 +148,7 @@ def _from_file() -> dict:
 
 
 def username() -> str:
-    """The player's Chess.com username, in lower case as the public API writes it in URLs."""
+    """The player's username on `site()`, in lower case as the public APIs take it, or "" without an account."""
     if chosen := player():
         return chosen.username
     value = _player_setting("CHESS_COACH_USERNAME", "username").lower()
@@ -133,13 +162,40 @@ def username() -> str:
 
 def player_name() -> str | None:
     """What the coach calls the player, or None to use no name."""
+    changed = set_in_app()
+    if "name" in changed:
+        return changed["name"]
     if chosen := player():
         return chosen.name
     return _player_setting("CHESS_COACH_PLAYER_NAME", "name") or None
 
 
+def site() -> str | None:
+    """Where the player's games are fetched from: CHESS_COM, LICHESS, or None for a player without an account."""
+    chosen = player()
+    return chosen.site if chosen else CHESS_COM
+
+
+def time_class() -> str:
+    """The kind of game the player's numbers are about: what they play most, and rapid for the usual player."""
+    return coaching().time_class
+
+
+def level() -> "Level":
+    """How well the player plays, from what they said or their rating. Everything that has to suit them asks this."""
+    from chess_coach import level
+
+    return level.current()
+
+
 def coaching() -> Coaching:
     """What the player's coaching goes by. The hosted copy has it from what was published."""
+    found, changed = _coaching(), set_in_app()
+    named = {key: changed[key] for key in ("time_zone", "time_class") if changed.get(key)}
+    return Coaching.read(found.settings() | named) if named else found
+
+
+def _coaching() -> Coaching:
     chosen = player()
     if hosted():
         from chess_coach import published
@@ -154,6 +210,7 @@ COACHING_VARIABLES = {
     "coaching_start": "CHESS_COACH_COACHING_START",
     "coaching_focus": "CHESS_COACH_COACHING_FOCUS",
     "time_zone": "CHESS_COACH_TIME_ZONE",
+    "time_class": "CHESS_COACH_TIME_CLASS",
 }
 
 

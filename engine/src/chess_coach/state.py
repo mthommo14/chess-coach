@@ -497,6 +497,28 @@ def update_memory(memory_id: str, text: str | None, status: str | None, outcome:
     return get_memory(memory_id)
 
 
+# ---------- the player's own settings ----------
+
+
+def get_setting(key: str) -> str | None:
+    with connect() as con:
+        row = con.execute("SELECT value FROM player_settings WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_setting(key: str, value: str | None) -> None:
+    """Keep a value, or forget it with None."""
+    with connect() as con:
+        if value is None:
+            con.execute("DELETE FROM player_settings WHERE key = ?", (key,))
+        else:
+            con.execute(
+                "INSERT INTO player_settings (key, value, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                (key, value, now_iso()),
+            )
+
+
 # ---------- jobs ----------
 
 
@@ -602,7 +624,7 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
 
 STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "chat_history",
                 "model_spend", "model_spend_by", "board_events", "lessons", "lesson_drills", "coach_memory", "jobs",
-                "simulations", "puzzle_mistakes")  # fmt: skip
+                "simulations", "puzzle_mistakes", "player_settings")  # fmt: skip
 
 
 NOT_SHOWN = ("chat_messages", "chat_history", "model_spend", "model_spend_by")  # what was said, and what it cost
@@ -670,7 +692,7 @@ def reset() -> dict[str, int]:
         # Children before their parents.
         order = ("puzzle_set_items", "attempts", "lesson_drills", "lessons", "puzzle_sets", "chat_sessions",
                  "chat_messages", "board_events", "coach_memory", "jobs", "simulations",
-                 "puzzle_mistakes")  # fmt: skip
+                 "puzzle_mistakes", "player_settings")  # fmt: skip
         for table in order:
             con.execute(f"DELETE FROM {table}")
         con.execute("DELETE FROM sqlite_sequence WHERE name IN ('attempts', 'lesson_drills')")
