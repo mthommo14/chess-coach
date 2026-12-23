@@ -14,4 +14,4 @@ Reads: `list_games` for what there is and what is waiting, then `review_game` fo
 
 The answer holds: how the game went in one sentence, the move that turned it with its number and the win chance before and after, what was better, and one thing to take from it.
 
-Before you send: is this the game they asked about? Does every move and number stand in the review? If a reason needs more than the review says, check it with `explain_move` or leave it out.
+Before you send: is this the game they asked about? Does every move and number stand in the review? `answer` says why the move that turned it was bad: use that reason and no other. For another move, ask `explain_move` or leave the reason out.

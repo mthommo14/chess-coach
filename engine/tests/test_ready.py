@@ -19,6 +19,7 @@ TOLD = {
     "better": {"move": "9.c3", "in_short": "9.c3 was better: it protects your pawn on d4.",
                "why": "Protects your pawn on d4.",
                "what_follows": ["9.c3: your pawn goes to c3 and protects your pawn on d4"]},
+    "next_time": "Before you move, ask what their next move could attack.",
 }  # fmt: skip
 TAKEN = TOLD | {
     "answer": "9.Bh6 lets them win a bishop.", "in_short": "9.Bh6 lets them win a bishop.", "move": "9.Bh6",
@@ -30,10 +31,9 @@ TAKEN = TOLD | {
 @pytest.mark.parametrize(
     "asked, said",
     [
-        ("Why is 9.Bg5 not good here?", TOLD["answer"]),
-        ("what should i have played instead of Bg5", TOLD["answer"]),
-        ("why was that bad, what should i have looked for?",
-         TOLD["answer"] + " Before you move, ask what their next move could attack."),
+        ("Why is 9.Bg5 not good here?", f"{TOLD['answer']} {TOLD['next_time']}"),
+        ("what should i have played instead of Bg5", f"{TOLD['answer']} {TOLD['next_time']}"),
+        ("why was that bad, what should i have looked for?", f"{TOLD['answer']} {TOLD['next_time']}"),
         ("why cant i just take back after that", "You can take back, but it costs you: after fxg5 and Nxg5, they win a "
          "bishop for a pawn."),
         ("who is better after 9.Bg5", "After 9.Bg5, they are a little better, though the points are level."),
@@ -72,6 +72,47 @@ def test_a_question_that_follows(asked, said):
 def test_everything_else_is_for_the_model(asked):
     assert ready.answer(asked, [TOLD]) is None and ready.answer(asked, [], [TOLD]) is None
     assert ready.answer(asked, []) is None
+
+
+def test_what_to_look_at_next_time_is_said_once():
+    assert ready.answer("Why is 9.Bg5 not good here?", [TOLD], [TAKEN]) == TOLD["answer"]
+
+
+@pytest.mark.parametrize(
+    "asked", ["I moved my bishop out and the computer screams??", "what went wrong in the london vs example_friend",
+              "i developed my bishop and lost, what happened"]
+)  # fmt: skip
+def test_a_move_that_the_model_looked_up_is_told_as_it_was_found(asked):
+    assert ready.verdict(asked, [TOLD | {"by": "Black, the opponent", "move": "8...d6"}, TOLD]) == (
+        f"{TOLD['answer']} {TOLD['next_time']}"
+    )
+
+
+def test_a_move_they_think_of_playing_gets_a_no_first():
+    lost = TAKEN | {"answer": "9.Bh6 lets them win a bishop. You were a little better before it; now it is -3.1, and "
+                    "they are winning. 9.c3 was better: it protects your pawn on d4."}  # fmt: skip
+    assert ready.verdict("is Bh6 a serious idea", [lost]) == (
+        "No. 9.Bh6 lets them win a bishop. Then it is -3.1, and they are winning. 9.c3 is better: it protects your "
+        f"pawn on d4. {TOLD['next_time']}"
+    )
+
+
+@pytest.mark.parametrize(
+    "asked, told",
+    [
+        ("should i go Bg5 or castle", [TOLD]),
+        ("why do i keep doing this", [TOLD]),
+        ("find me something better, that was bad", [TOLD]),
+        ("where do my rooks go", [TOLD]),
+        ("why was that bad", [TOLD, TAKEN]),
+        ("why was that bad", [TOLD | {"label": "Good"}]),
+        ("why was that bad", [TOLD | {"by": "White, the opponent"}]),
+        ("why was that bad", [TOLD | {"why": None}]),
+        ("why was that bad", [TOLD | {"better": "Kept back: they are still solving this."}]),
+    ],
+)
+def test_what_is_not_about_one_bad_move_of_theirs_is_for_the_model(asked, told):
+    assert ready.verdict(asked, told) is None
 
 
 def test_how_it_could_have_been_seen():
@@ -205,7 +246,8 @@ def test_a_sacrifice_is_answered_with_what_follows_when_it_is_taken():
 
 
 def test_that_a_move_is_the_best_does_not_say_why():
-    best = TOLD | {"answer": "4.h4 is the best move.", "why": "Keeps the game level.", "label": "Best"}
+    best = TOLD | {"answer": "4.h4 is the best move.", "why": "Keeps the game level.", "label": "Best",
+                   "next_time": None}  # fmt: skip
     assert ready.answer("why does 4.h4 make sense?", [best]) is None
     assert ready.answer("is 4.h4 good?", [best]) == "4.h4 is the best move."
 

@@ -490,6 +490,25 @@ def test_one_large_kind_of_mistake_is_still_named_first(built, monkeypatch):
     assert out["answer"].startswith("Slipped in the endgame: 10 times") and "checks_and_captures" not in out
 
 
+def test_a_review_says_why_the_move_that_turned_it_was_bad(monkeypatch):
+    asked = []
+    told = {"move": "13.Qa4+", "in_short": "13.Qa4+ lets them win a rook, starting with 13...Nc2+.", "answer": "No.",
+            "better": {"in_short": "13.Bxd4 was better: it stays about level."}, "summary": "No."}  # fmt: skip
+    monkeypatch.setattr(tools.explain, "explain_move", lambda args, session, show: asked.append(args) or told)
+    found = {"id": "7", "yours": True, "report": {"turning_ply": 25}, "verdict": "One blunder decided it.",
+             "moments": [{"ply": 25, "move": "13.Qa4+", "by": "you", "label": "Blunder"}]}  # fmt: skip
+    said = tools._what_turned_it(found, "s1")
+    assert asked == [{"game_id": "7", "ply": 25, "move": "Qa4+"}]
+    assert said["answer"] == (
+        "One blunder decided it. It lets them win a rook, starting with 13...Nc2+. 13.Bxd4 was better: it stays about "
+        "level."
+    )
+    assert "answer" not in said["why_it_was_so_bad"] and "summary" not in said["why_it_was_so_bad"]
+    theirs = [found["moments"][0] | {"by": "opponent"}]
+    for other in ({"yours": False}, {"report": None}, {"report": {"turning_ply": None}}, {"moments": theirs}):
+        assert tools._what_turned_it(found | other, "s1") == {}
+
+
 def test_mistakes_and_thrown_games_are_of_the_kind_the_player_plays(built, monkeypatch):
     spec = {s.name: s for s in tools.specs("mcp")}
     asked = []

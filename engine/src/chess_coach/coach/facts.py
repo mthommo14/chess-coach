@@ -339,6 +339,12 @@ def by_the_count(said: str | None, won: str | None) -> str | None:
                   lambda m: f"{m[1]} win {won}", said, count=1)  # fmt: skip
 
 
+def lets_win(said: str | None, won: str | None) -> bool:
+    """Whether what is wrong with a move is what it lets the other side win, and not what it missed."""
+    said = said or ""
+    return bool(re.match(r"(?:Lets \w+ win|Allows|Loses|Leaves)\b", said)) or bool(won and not wins_or_loses(said))
+
+
 def wins_or_loses(said: str | None) -> bool:
     """Whether the review's sentence is about material or mate, so that the end of the line is what matters."""
     return bool(said and _SAYS_HOW.search(said))
@@ -437,6 +443,8 @@ class Told:
     scores: tuple[str, str] = ("", "")  # before the move and after it, as `score` gives them
     mated: str = ""  # why the king is mated, when the line ends in mate (`mated.how`)
     better_mated: str = ""  # the same for the better move
+    better_takes: str | None = None  # how it wins what was missed, move by move (`then_takes`)
+    gave_up: str = ""  # what the piece did where it stood, that the reply makes use of (`undid.py`)
 
 
 _DOES = re.compile(r"\b(?:takes|attacks|threatens) .*?(?=, check|$)")
@@ -519,9 +527,12 @@ def answer(t: Told, voice: Voice) -> str:
         stands = after.replace(" are ", " are still ", 1).replace(" is ", " is still ", 1)
     else:
         stands = f"{before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)} before it; now {after}"
-    out = [reason(t, voice), f"{capital(stands)}{_at_the_end(t, voice)}."]
+    said = reason(t, voice)
+    out = [said, t.gave_up, f"{capital(stands)}{_at_the_end(t, voice)}."]
     if t.mated:  # who is better, and the count, say nothing any more
-        out = [f"{t.move} is checkmate." if len(t.follows) == 1 else _to_the_mate(out[0], t.follows), t.mated]
+        out = [f"{t.move} is checkmate." if len(t.follows) == 1 else _to_the_mate(said, t.follows), t.gave_up, t.mated]
+    elif t.gave_up and _WINS_THAT.search(said) and not t.scores[0]:  # what it loses says how the game stands
+        out.pop()
     if t.better and not t.fine:
         out += [better(t), t.better_mated]
     return " ".join(x for x in out if x)
@@ -535,9 +546,20 @@ def _to_the_mate(said: str, follows: list[str]) -> str:
     return f"{said[: whole.end()]}: {line}." if whole else f"{said} It ends in mate: {line}."
 
 
+def then_takes(follows: list[str]) -> str | None:
+    """`after 33.Rxf1, 33...Qxe4 takes their queen on e4`: the capture that a better move leads to, from its line."""
+    takes = [(i, m[0]) for i in range(2, len(follows), 2) if (m := re.search(r"\btakes .*?(?=,|$)", follows[i]))]
+    if not takes:
+        return None
+    at, does = max(takes, key=lambda x: (_WORTH.index(x[1].split()[2]), -x[0]))
+    moves = [step.partition(":")[0] for step in follows[1 : at + 1]]
+    first = " ".join(m.partition("...")[2] if i and "..." in m else m for i, m in enumerate(moves[:-1]))
+    return f"after {first}, {moves[-1]} {does}"
+
+
 def better(t: Told) -> str:
     """`22.Qh5 was better: 22...f6 then runs into 23.Ng6, mate.`"""
-    if said := t.refutes or (None if says_something(t.better_why) else t.better_wins):
+    if said := t.refutes or t.better_takes or (None if says_something(t.better_why) else t.better_wins):
         return f"{t.better} was better: {said}."
     return f"{t.better} was better: {_reason(t.better_why, t.before)}."
 
@@ -554,6 +576,7 @@ def now(t: Told, voice: Voice) -> str:
     return f"{capital(scored(t.scores[1], t.after))}{_at_the_end(t, voice)}."
 
 
+_WINS_THAT = re.compile(r"\blets \w+ win\b")
 _LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) win\b")
 
 
@@ -582,3 +605,17 @@ def who_is_better(t: Told, voice: Voice) -> str:
         ahead = t.after.split()[0] in ("you", "White")
         said = f"{'though' if level or ahead != (lead > 0) else 'and'} {_lead(lead, voice)}"
     return f"{stands}, {said}{' at the end of the line' if t.lead[0] != lead else ''}."
+
+
+def look_for(told: dict) -> str:
+    """The one check that would have found it, from what the reply to an explained move is."""
+    if (told["why"] or "").startswith("Misses"):
+        return "Before you move, look at every check and capture you have."
+    if len(told["what_follows"]) < 2:
+        return ""
+    reply = told["what_follows"][1].partition(":")[0]
+    if "+" in reply or "#" in reply:
+        return "Before you move, look at every check they have."
+    if "x" in reply:
+        return "Before you move, look at everything they can take."
+    return "Before you move, ask what their next move could attack."

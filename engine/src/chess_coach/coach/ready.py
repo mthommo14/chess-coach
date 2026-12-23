@@ -12,6 +12,7 @@ import chess
 
 from chess_coach import events, exchange
 from chess_coach.coach import facts
+from chess_coach.coach.facts import look_for
 from chess_coach.coach.first import CLUE, LINE, in_trouble
 
 LONGEST = 30  # words: a longer question asks for more than one thing
@@ -50,6 +51,22 @@ _LOOKED_FOR = re.compile(
     r"|\bhow (?:was|am) i (?:meant|supposed) to (?:see|spot|know|find)\b",
     re.I,
 )
+
+# A move they have played and lost by, and a move they think of playing. Each has one answer when the move is bad.
+_WENT_WRONG = re.compile(
+    r"\bwhy\b|\bwhat (?:just )?happened\b|\bwhat did i do\b|\b(?:go|went|gone|did i do|what'?s|is|was) wrong\b"
+    r"|\bblunder\b|\bmistake\b|\bbad\b|\blos(?:e|t|ing)\b|\bonly drew\b|\?\?", re.I
+)  # fmt: skip
+_SHALL_I = re.compile(
+    r"\b(?:should|shall|can|could|do) i\b|\bi (?:just )?(?:take|play|go|push|castle)\b.*\bright\b"
+    r"|\bstill (?:take|play)\b|\b(?:serious|good|ok|okay|sound|playable|possible|worth)\b", re.I
+)  # fmt: skip
+_WANTS_MORE = re.compile(
+    r"\b(?:clue|hint|explain|teach|plan|lesson|puzzles?|find me|show me|in general|always|usually|never|which)\b"
+    r"|\bhow (?:do|can|would|does|should) i\b|\bstop\b|\bresign\b|\boffer\b|\bgames\b|\bkeep\b", re.I
+)  # fmt: skip
+_TWO = re.compile(r"\b(?:better|worse) than\b|\bor\b|\bcompare", re.I)
+_STOOD = re.compile(r"\b(?:It|You|They|White|Black) (?:was|were) [^.]*(?:\.\d[^.]*)* before it; now ")
 
 _WORST = re.compile(r"\b(?:worst|mistakes?|wrong|cost|bad)\b", re.I)
 _BACK = re.compile(r"\b(?:take|capture|win) (?:it |that )?back\b|\brecapture\b", re.I)
@@ -94,8 +111,35 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
         told = _with_a_reason(told, earlier)
         return _why_again(question, told) or _how_to_see_it(question, told) or _field(question, told)
     if _BEST.search(question):
-        return _one(question, told)  # why the one was bad belongs to it
-    return _they_can(question, told) or _field(question, told) or _one(question, told)
+        return _one(question, told, _checks_told(earlier))  # why the one was bad belongs to it
+    return (
+        _they_can(question, told) or _field(question, told) or _one(question, told, _checks_told(earlier))
+        or verdict(question, fresh, earlier)
+    )  # fmt: skip
+
+
+def verdict(question: str, fresh: Sequence[dict], earlier: Sequence[dict] = ()) -> str | None:
+    """What is wrong with the one bad move of theirs that was explained for this question, whoever asked for that: a
+    model that looked the move up itself has nothing true to add to it."""
+    bad = [t for t in fresh if t["label"] in ("Inaccuracy", "Mistake", "Blunder") and "opponent" not in t["by"]]
+    if len({t["move"] for t in bad}) != 1 or not isinstance(bad[-1].get("better"), dict):
+        return None
+    told, question = bad[-1], LINE.sub(" ", question)
+    if len(question.split()) > LONGEST or _WANTS_MORE.search(question) or _TWO.search(question):
+        return None
+    if not facts.says_something(told["why"]):
+        return None
+    check = told.get("next_time") or ""
+    check = f" {check}" if check and check not in _checks_told(earlier) else ""
+    if _WENT_WRONG.search(question):
+        return told["answer"] + check
+    if _SHALL_I.search(question):
+        return f"No. {_STOOD.sub('Then ', told['answer']).replace(' was better: ', ' is better: ')}{check}"
+    return None
+
+
+def _checks_told(earlier: Sequence[dict]) -> str:
+    return " ".join(told.get("next_time") or "" for told in earlier)
 
 
 def about_a_sacrifice(question: str, results: Sequence[dict], fresh: list[dict]) -> str | None:
@@ -166,26 +210,28 @@ def _still(told: dict) -> str:
     return f"{same[1]}, and {same[2].replace(' are ', ' are still ', 1)}" if same else ""
 
 
-def _one(question: str, told: dict) -> str | None:
+def _one(question: str, told: dict, said: str = "") -> str | None:
+    """The whole of it, with what to look at next time, unless `said` before this has that already."""
     if not (_WHY.search(question) or _BEST.search(question)):
         return None
     if _REASON.search(question) and not facts.says_something(told["why"]):
         return None  # that it is the best move does not say why
-    return f"{told['answer']} {_look_for(told)}" if _LOOKED_FOR.search(question) else told["answer"]
+    check = told.get("next_time")
+    return told["answer"] if check is None or check in said else f"{told['answer']} {check}"
 
 
 def _why_again(question: str, told: dict) -> str | None:
     """They were told what was wrong and ask again, so this time move by move."""
     if not _STILL_WHY.search(question) or told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
         return None
-    return " ".join(x for x in (*_captures(told), told["count"], _look_for(told)) if x)
+    return " ".join(x for x in (*_captures(told), told["count"], look_for(told)) if x)
 
 
 def _how_to_see_it(question: str, told: dict) -> str | None:
     """The check that finds it, and what it finds, for a player who has been told already what was wrong."""
     if not _LOOKED_FOR.search(question) or told["label"] not in ("Inaccuracy", "Mistake", "Blunder"):
         return None
-    check = _look_for(told)
+    check = look_for(told)
     if not check or (told["why"] or "").startswith("Misses"):
         return check or None
     return f"{check} Here that finds {told['what_follows'][1].partition(':')[0]}."
@@ -339,18 +385,4 @@ def _played_on(question: str, fresh: list[dict], opening: str) -> str:
     told = fresh[-1]
     said = re.sub(rf"^{re.escape(told['move'])} is an? \w+\. ", "", told["answer"])  # that it was bad is said
     said = re.sub(rf"^{re.escape(told['move'])} ", "It ", said)
-    return f"{opening} {said} {_look_for(told)}" if looked else f"{opening} {said}"
-
-
-def _look_for(told: dict) -> str:
-    """The one check that would have found it, from what the reply is."""
-    if (told["why"] or "").startswith("Misses"):
-        return "Before you move, look at every check and capture you have."
-    if len(told["what_follows"]) < 2:
-        return ""
-    reply = told["what_follows"][1].partition(":")[0]
-    if "+" in reply or "#" in reply:
-        return "Before you move, look at every check they have."
-    if "x" in reply:
-        return "Before you move, look at everything they can take."
-    return "Before you move, ask what their next move could attack."
+    return f"{opening} {said} {look_for(told)}" if looked else f"{opening} {said}"

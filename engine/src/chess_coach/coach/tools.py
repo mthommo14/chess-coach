@@ -541,7 +541,27 @@ def _compact_review(found: dict) -> dict:
     return kept | {"course": _course(found["moves"]), "game": _game_text(found["moves"])}
 
 
-def review_game(args: dict) -> dict:
+def _so_bad(args: dict, session_id: str | None, opening: str, *, show: bool = False) -> tuple[dict, dict | None]:
+    """The move that cost a game, explained with it: `opening`, why it was bad and what was better, and the board."""
+    why = explain.explain_move(args, session_id, show=show)
+    told = {k: v for k, v in why.items() if k not in ("answer", "board", "summary")}
+    said = re.sub(rf"^{re.escape(told['move'])} ", "It ", told["in_short"])
+    better = told["better"]["in_short"] if isinstance(told.get("better"), dict) else ""
+    text = " ".join(x for x in (opening, said, told.get("what_it_gave_up"), better) if x)
+    return {"answer": text, "why_it_was_so_bad": told}, why.get("board")
+
+
+def _what_turned_it(found: dict, session_id: str | None) -> dict:
+    """Why the player's own move that turned the game was bad. Without it the model makes the reason up."""
+    ply = (found["report"] or {}).get("turning_ply")
+    turn = next((m for m in found["moments"] if m["ply"] == ply), None)
+    if not found["yours"] or turn is None or turn["by"] != "you" or turn["label"] not in commentary.BAD:
+        return {}
+    args = {"game_id": found["id"], "ply": ply, "move": turn["move"].rpartition(".")[2]}
+    return _so_bad(args, session_id, found["verdict"])[0]
+
+
+def review_game(args: dict, session_id: str | None = None) -> dict:
     others: list[str] = []
     try:
         if args.get("game"):
@@ -570,7 +590,8 @@ def review_game(args: dict) -> dict:
         }  # fmt: skip
     more = {"older_games_against_them": others[:5]} if others else {}
     return (
-        _compact_review(found)
+        _what_turned_it(found, session_id)
+        | _compact_review(found)
         | more
         | {
             "freshness": review.freshness(),
@@ -597,16 +618,13 @@ def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False)
 
     worst = found[0]
     args = {"game_id": worst["game_id"], "ply": worst["ply"], "move": worst["san"]}
-    why = explain.explain_move(args, session_id, show=show)
-    out = {"worst": said(worst), "why_it_was_so_bad": {k: v for k, v in why.items() if k not in ("board", "summary")},
-           "others": [said(r) for r in found[1:]],
-           "summary": f"Found your costliest slip, against {worst['opp_username']}"}  # fmt: skip
-    at, told = out["worst"], out["why_it_was_so_bad"]
-    told.pop("answer")
-    said = re.sub(rf"^{re.escape(told['move'])} ", "It ", told["in_short"])
-    better = f" {told['better']['in_short']}" if isinstance(told.get("better"), dict) else ""
-    out = {"answer": f"Against {at['against']} on {at['date']}, {at['the_move']}. {said}{better}"} | out
-    return out | ({"board": why["board"]} if show else {})
+    at = said(worst)
+    out, board = _so_bad(args, session_id, f"Against {at['against']} on {at['date']}, {at['the_move']}.", show=show)
+    out |= {
+        "worst": at, "others": [said(r) for r in found[1:]],
+        "summary": f"Found your costliest slip, against {worst['opp_username']}",
+    }  # fmt: skip
+    return out | ({"board": board} if show else {})
 
 
 def _pattern_text(p: dict, analysed: int) -> dict:
@@ -1497,7 +1515,7 @@ SPECS: list[Spec] = [
             },
         },
         annotations=READ_ONLY,
-        run=lambda args, _: review_game(args),
+        run=review_game,
     ),
     Spec(
         "get_mistakes",

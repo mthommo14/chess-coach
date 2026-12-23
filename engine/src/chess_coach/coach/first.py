@@ -53,7 +53,8 @@ _WEAK = re.compile(
     r"|\bwork on (?:this week|next|first)"
     r"|\bkeep (?:getting wrong|losing|making|doing wrong)|\bmy (?:biggest )?weak(?:ness|nesses|est)"
     r"|\bone thing i should"
-    r"|\bwhy (?:do|am) i (?:keep )?los(?:e|ing)\b", re.I
+    r"|\bwhy (?:do|am) i (?:keep )?los(?:e|ing)\b"
+    r"|\bmistakes? (?:do )?i (?:always |usually |keep |mostly )?mak(?:e|ing)\b", re.I
 )  # fmt: skip
 _HOW_MANY = re.compile(r"\bhow (?:many|much|long|often)\b", re.I)  # "how many games before you know my weaknesses"
 _PLAYED_ON = re.compile(
@@ -91,6 +92,8 @@ _NOT_GENERAL = re.compile(
     r"|\bi (?:have|got) no games\b|\bover and over\b|\bam i \w+ with\b|\bwho(?:'?s| is) (?:better|winning|ahead)\b"
     r"|\b(?:best|right|next|good|better) move\b", re.I
 )  # fmt: skip
+# "how often do i run out of time" is counted in their games, and no note knows it.
+_OWN_NUMBERS = re.compile(r"\bhow (?:often|many \w+) (?:do|did|have|am|was) i\b|\bhow many of my\b", re.I)
 # Asks about what a move gives up, so that has to be in the answer.
 _SACRIFICE = re.compile(
     r"\b(?:sacrific\w*|sacs?|greek gift|brilliant\w*|giv(?:e|es|ing) (?:up|away)"
@@ -327,6 +330,8 @@ def _may_be_known(message: str, parsed: practice.BoardState | None, found: Seque
     if told or in_trouble(message) or any(f.tool != "search_knowledge" for f in found):
         return False
     if parsed and (parsed.mode == "lesson" or (parsed.puzzle and parsed.puzzle.get("status") == "solving")):
+        return False
+    if _OWN_NUMBERS.search(message):
         return False
     if len(notesearch.moves_in(message)[0]) > 1:  # "1.e4 c5 2.b4, any good?" is about that line
         return False

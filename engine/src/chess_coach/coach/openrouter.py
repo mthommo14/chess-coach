@@ -206,9 +206,10 @@ class OpenRouterClient:
                     if self._stop.is_set():
                         failed = "error_during_execution"
                         break
-                    if len(self._ready) < len(calls):
+                    text = " ".join(self._ready) if len(self._ready) == len(calls) else None
+                    text = text or ready.verdict(self._question, proof.explained(self._new), earlier)
+                    if not text:
                         continue
-                    text = " ".join(self._ready)
                     self._new.append({"role": "assistant", "content": text})
                     yield AssistantMessage(content=[TextBlock(text=text)], model=model())
                     break

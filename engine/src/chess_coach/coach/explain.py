@@ -16,7 +16,7 @@ import chess.engine
 from chess_coach import commentary, db, events, exchange, level, queries, words
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
-from chess_coach.coach import engine, facts, mated
+from chess_coach.coach import engine, facts, mated, undid
 from chess_coach.config import coach_db
 from chess_coach.stockfish import MATE_CP, win_pct
 
@@ -98,6 +98,23 @@ def _told(start: chess.Board, ucis: list[str], *, asked: bool, quiet: bool = Fal
         return abs(won) >= abs(whole.sure) if whole.sure else won == whole.last
 
     return ucis[: next((ply for ply, b in stops if ply >= SHORTEST and made(b)), stops[-1][0])]
+
+
+def _costs(start: chess.Board, line: list[str]) -> bool:
+    """Whether the move loses something by the end of the line, however quiet the reply looks."""
+    stops = exchange.settled(start, line)
+    if not stops:
+        return False
+    end = stops[-1][1]
+    return exchange.balance(end, start.turn) < exchange.balance(start, start.turn) or _a_piece_for_pawns(start, end)
+
+
+def _a_piece_for_pawns(start: chess.Board, end: chess.Board) -> bool:
+    """A bishop for three pawns is a level count and a lost bishop."""
+    return (
+        re.fullmatch(r"a (?:knight|bishop|rook|queen) for .*pawns?", exchange.haul(start, end, not start.turn))
+        is not None
+    )
 
 
 def _in_a_trade(b: chess.Board) -> bool:
@@ -207,7 +224,9 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     free = facts.free_piece(start, best, voice)
     because = facts.missed_free_piece(facts.why(rows, voice, solving=solving), free)
     asked = bool(args.get("ahead"))
-    played = _told(start, [move.uci(), *reply], asked=asked, quiet=not facts.wins_or_loses(because))
+    whole = [move.uci(), *reply]
+    costs = label in commentary.BAD and _costs(start, whole)  # though perhaps not at once
+    played = _told(start, whole, asked=asked, quiet=not costs and not facts.wins_or_loses(because))
     line_boards = _boards(start, played)
     result = exchange.swing(start, played, mover)
     scores = facts.score(sign * cp_before, voice), facts.score(sign * cp_after, voice)
@@ -229,8 +248,16 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         out["why_it_is_mate"] = why
     first = chess.WHITE if voice.player is None else voice.player
     lost = exchange.balance(start, mover) - exchange.balance(line_boards[-1], mover)
-    won = exchange.haul(start, line_boards[-1], not mover) if lost > 0 and not _in_a_trade(line_boards[-1]) else None
+    counts = (lost > 0 or _a_piece_for_pawns(start, line_boards[-1])) and not _in_a_trade(line_boards[-1])
+    won = exchange.haul(start, line_boards[-1], not mover) if counts else None
     out["why"] = because = facts.by_the_count(because, won)
+    if label in commentary.BAD and len(played) > 1 and (line_boards[-1].is_checkmate() or facts.lets_win(because, won)):
+        gave_up = (
+            undid.sentence(start, move, chess.Move.from_uci(played[1]), voice),
+            undid.opens(after, played[1:], voice),
+        )
+        if any(gave_up):
+            out["what_it_gave_up"] = " ".join(x for x in gave_up if x)
     about = facts.Told(
         move=san, label=label, mover=mover, fine=label not in commentary.BAD, why=because,
         before=facts.standing(win_before, voice, mover), after=facts.standing(win_after, voice, mover),
@@ -239,6 +266,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         again=bool(because) and bool(re.search(rf"attacks .*\bon {chess.square_name(move.to_square)}\b", because))
         and played[2:3] != [] and played[2].startswith(chess.square_name(move.to_square)),
         mate=abs(cp_after) >= MATE_FROM, scores=scores, mated=_mated(line_boards[-1], voice),
+        gave_up=out.get("what_it_gave_up", ""),
     )  # fmt: skip
     practice.remember(session_id, line_boards)
     if solving:
@@ -259,6 +287,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
             better_wins=soon, better_mated=_mated(_boards(start, line)[-1], voice),
             refutes=_refutes(start, after, best, reply, loses=lost > 0 and not said) if cp_before < MATE_FROM else None,
         )  # fmt: skip
+        if (because or "").startswith("Misses a way to win") and not said:
+            about = replace(about, better_takes=facts.then_takes(facts.line(start, line, voice)))
         out["better"] = _better(about, start, line, sign * cp_before, voice, session_id)
         out["better"]["win_chance"] = f"stays at {round(win_before)}% with {about.better}"
         if scores[0]:
@@ -267,6 +297,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     out["now"] = facts.now(about, voice)
     out["who_is_better"] = out["how_it_ends"] if after.is_game_over() else facts.who_is_better(about, voice)
     out["answer"] = facts.answer(about, voice)
+    if label in commentary.BAD and voice.player == mover and (check := facts.look_for(out)):
+        out["next_time"] = check
     out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
             "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:
