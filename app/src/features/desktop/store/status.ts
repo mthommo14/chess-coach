@@ -155,7 +155,7 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
       return strip(review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
       const { session, waits } = subject;
-      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null, board.side);
+      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null);
       if (session?.set.endless && !session.puzzle) return strip('The next one is on its way', null);
       if (!session?.puzzle) return strip(session ? `${subject.done} of ${subject.count} done` : LOADING.puzzles, null);
       return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null) };

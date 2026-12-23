@@ -307,7 +307,7 @@ def test_the_section_shows_kinds_levels_and_the_move_of_the_day(client):
 
     first = client.post("/api/brilliant/today").json()
     assert first == client.post("/api/brilliant/today").json() and first["count"] == 1
-    assert first["title"].startswith("Brilliant move of ") and first["first_fen"] == out["today"]["fen"]
+    assert first["title"].startswith("Brilliant move, ") and first["first_fen"] == out["today"]["fen"]
     puzzle = state.get_set_items(first["id"])[0]
     assert puzzle["id"].removeprefix("lichess:") in CLUB
 
@@ -489,7 +489,16 @@ def test_the_day_is_the_players_own(listed, monkeypatch):
     monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Australia/Perth")
     date, title = brilliant_section._day()
     year, month, day = date.split("-")
-    assert title.startswith(f"Brilliant move of {int(day)} ") and title.endswith(year) and len(month) == 2
+    assert title.startswith(f"Brilliant move, {int(day)} ") and len(year) == 4 and len(month) == 2
+
+
+def test_the_move_of_the_same_day_last_year_is_not_todays(client, monkeypatch):
+    with monkeypatch.context() as then:
+        then.setattr(state, "now_iso", lambda: "2025-06-01T03:00:00Z")
+        old = client.post("/api/brilliant/today").json()
+    new = client.post("/api/brilliant/today").json()
+    assert old["title"] == new["title"] and old["id"] != new["id"]
+    assert client.get("/api/brilliant").json()["today"]["set_id"] == new["id"]
 
 
 def test_a_run_of_stockfish_that_gave_no_answer_is_left_for_the_next(data_dir, monkeypatch):

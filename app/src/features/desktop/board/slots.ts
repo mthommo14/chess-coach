@@ -18,7 +18,8 @@ export function slotOf({ subject }: Pick<Board, 'subject'>): SlotKind {
     case 'ai':
       return 'graph';
     case 'puzzles':
-      return 'pips';
+      // One by itself has nothing to count.
+      return subject.count === 1 ? null : 'pips';
     case 'play':
     case 'lesson':
     case 'note':
@@ -141,13 +142,14 @@ export interface Pips {
   readonly count: string;
 }
 
+/** Those of a set that has yet to be made. */
+export const pipsToCome = (count: number): Pips => ({ pips: Array.from({ length: count }, () => 'open' as const), now: 0, count: `Puzzle 1 of ${count}` });
+
 /** A practice without an end shows the last of them. */
 const LATELY = 12;
 
 export function pipsOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress' | 'puzzle'>): Pips {
   const { set, index, progress, puzzle } = session;
-  // One by itself has nothing to count.
-  if (set.puzzles.length === 1 && !set.endless) return { pips: [], now: -1, count: '' };
   const results = set.puzzles.map((one) => progress.results[one.id]);
   const pips = results.map((result): Pip => (!result ? 'open' : result.firstTry ? 'yes' : 'no'));
   const done = pips.filter((pip) => pip !== 'open').length;

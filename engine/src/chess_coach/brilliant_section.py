@@ -61,13 +61,18 @@ def _result(attempt: dict) -> str:
 
 
 def _day() -> tuple[str, str]:
-    """The player's date, and what the set of that day is called. It is found again by its name."""
+    """The player's date, and what the set of that day is called."""
     day = datetime.now(config.time_zone())
-    return day.strftime("%Y-%m-%d"), f"Brilliant move of {day.day} {day.strftime('%B %Y')}"
+    return day.strftime("%Y-%m-%d"), f"Brilliant move, {day.day} {day.strftime('%b')}"
 
 
-def _started(title: str) -> dict | None:
-    return next((s for s in state.list_sets() if s["title"] == title), None)
+def _started(date: str, title: str) -> dict | None:
+    """The set of that day, by its name. A year later there is another one with the same name."""
+
+    def made_on(s: dict) -> str:
+        return datetime.fromisoformat(s["created_at"]).astimezone(config.time_zone()).strftime("%Y-%m-%d")
+
+    return next((s for s in state.list_sets() if s["title"] == title and made_on(s) == date), None)
 
 
 def _puzzle_of(date: str) -> dict | None:
@@ -78,7 +83,7 @@ def _puzzle_of(date: str) -> dict | None:
 
 def _today() -> dict | None:
     date, title = _day()
-    kept = _started(title)
+    kept = _started(date, title)
     puzzle = state.get_set_items(kept["id"])[0] if kept else _puzzle_of(date)
     if puzzle is None:
         return None
@@ -93,7 +98,7 @@ def _today() -> dict | None:
 def start_today() -> dict:
     """The set with today's puzzle, made the first time it is asked for."""
     date, title = _day()
-    if kept := _started(title):
+    if kept := _started(date, title):
         return kept
     puzzle = _puzzle_of(date)
     if puzzle is None:

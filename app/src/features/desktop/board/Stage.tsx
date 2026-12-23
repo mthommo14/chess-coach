@@ -30,7 +30,7 @@ import { useRefusal } from './play/useRefusal';
 import { usePen } from './pen';
 import { gradesFor, pliesOf, sentenceFor } from './plies';
 import { Chapters, Graph, Pips, Slot } from './Slot';
-import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, slotOf } from './slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, pipsToCome, slotOf } from './slots';
 import { listenForTouch } from './sound';
 import { Strip } from './Strip';
 
@@ -149,7 +149,7 @@ function About({ board, review, ai }: { readonly board: Board; readonly review: 
     case 'chapters':
       return <Slot>{subject.kind === 'walk' && subject.walk ? <Chapters chapters={chaptersOf(subject.walk)} onGo={goPart} /> : null}</Slot>;
     case 'pips':
-      return <Slot>{subject.kind === 'puzzles' && subject.session ? <Pips {...pipsOf(subject.session)} /> : null}</Slot>;
+      return <Slot>{subject.kind !== 'puzzles' ? null : subject.session ? <Pips {...pipsOf(subject.session)} /> : subject.waits ? <Pips {...pipsToCome(subject.count)} /> : null}</Slot>;
     case 'graph':
       if (subject.kind === 'ai') return <Slot>{ai ? <AiGraph board={board} ai={ai} /> : null}</Slot>;
       return <Slot>{review?.analysed ? <Graph course={courseOfGame(review)} ply={line.cursor} onSeek={goTo} /> : null}</Slot>;

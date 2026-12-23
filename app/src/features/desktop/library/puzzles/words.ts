@@ -30,7 +30,7 @@ export type Lead = { readonly lead: string; readonly about: string } & (
 /** One true sentence about today: the brilliant move of the day, then what is due, then a question. */
 export function leadOf({ today }: Pick<BrilliantPage, 'today'>, { due }: TrainingOptions['again']): Lead {
   if (today) {
-    const about = `Today’s brilliant move, from a real game.${today.rating === null ? '' : ` Puzzle rating ${today.rating}.`}`;
+    const about = `Today’s brilliant move, from a real game.${today.rating === null ? '' : ` Rated ${today.rating}.`}`;
     if (today.set_id === null) return { does: 'solve', lead: `${colorName(today.orientation)} gives something away here, and it works.`, about };
     const set = today.set_id;
     if (today.result === 'solved') return { does: 'another', set, lead: 'You found today’s brilliant move.', about: 'There is another one tomorrow, and as many as you like now.' };

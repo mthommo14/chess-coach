@@ -17,10 +17,12 @@ export function waitingBoard(id: string, title: string, start: Start, makes: Tra
   const side = start.orientation ?? turnOf(start.fen);
   const last = start.last_move;
   const waits: Waiting = { puzzle: start.puzzle_id, last: last ? { from: last.slice(0, 2), to: last.slice(2, 4) } : null, makes, tried: null, failed: false };
+  // How many there are to be is known before they are here. The brilliant move of the day is one by itself.
+  const count = makes && 'count' in makes ? (makes.count ?? 1) : 1;
   return newBoard(
     id,
     // The set gets its own name for it, so the same position another day is another thread.
-    { kind: 'puzzles', id: `new:${start.puzzle_id}`, title, count: 0, done: 0, session: null, resume: null, waits },
+    { kind: 'puzzles', id: `new:${start.puzzle_id}`, title, count, done: 0, session: null, resume: null, waits },
     { side, orientation: side, line: { start: start.fen, moves: [], cursor: 0 } },
   );
 }

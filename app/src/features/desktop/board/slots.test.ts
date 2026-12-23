@@ -1,6 +1,6 @@
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
 import { pliesOf, sentenceFor } from './plies';
-import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, plyAt, plyByKey, slotOf } from './slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, pipsToCome, plyAt, plyByKey, slotOf } from './slots';
 
 const review = {
   moves: [
@@ -16,6 +16,7 @@ const review = {
 test('which row a board has follows from what it is about, before anything is loaded', () => {
   const kinds: Subject['kind'][] = ['walk', 'game', 'ai', 'puzzles', 'play', 'lesson', 'note'];
   expect(kinds.map((kind) => slotOf({ subject: { kind } as Subject }))).toEqual(['chapters', 'graph', 'graph', 'pips', null, null, null]);
+  expect(slotOf({ subject: { kind: 'puzzles', count: 1 } as Subject })).toBeNull();
 });
 
 test('the parts of a lesson are as full as the player has come', () => {
@@ -84,6 +85,13 @@ describe('the puzzles of a set', () => {
 
   test('while one is being solved it says which', () => expect(pipsOf(session('solving', 2))).toEqual({ pips: ['yes', 'no', 'open'], now: 2, count: 'Puzzle 3 of 3' }));
   test('and after it how many went right', () => expect(pipsOf(session('solved', 1)).count).toBe('1 of 2 solved first time'));
+  test('a set that is still being made shows what is to come', () => expect(pipsToCome(3)).toEqual({ pips: ['open', 'open', 'open'], now: 0, count: 'Puzzle 1 of 3' }));
+  test('a practice without an end shows the last ones and counts on', () => {
+    const ids = Array.from({ length: 15 }, (_, index) => `p${index}`);
+    const results = Object.fromEntries(ids.slice(0, 14).map((id, index) => [id, { firstTry: index !== 13 }]));
+    const endless = { set: { endless: true, puzzles: ids.map((id) => ({ id })) }, index: 14, puzzle: { phase: 'solving' }, progress: { results } } as unknown as Parameters<typeof pipsOf>[0];
+    expect(pipsOf(endless)).toEqual({ pips: [...Array(10).fill('yes'), 'no', 'open'], now: 11, count: 'Puzzle 15' });
+  });
   test('the set is over', () => expect(pipsOf(session(null, 3))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
 });
 

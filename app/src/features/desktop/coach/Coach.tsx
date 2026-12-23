@@ -146,7 +146,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   // What is being typed takes nothing away.
   if (isUntouched({ ...thread, name: null, draft: '' })) return <div className="scroll" tabIndex={-1}><Start color={color} /></div>;
   if (words === 'failed') return <Failed onRetry={() => void readWords(thread.id)}>The words of this thread did not come.</Failed>;
-  if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <Skeleton label="Reading the talk" lines={4} />;
+  if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <div className="scroll"><Skeleton label="Reading the talk" lines={4} /></div>;
   const hands: Hands = {
     show: (spot) => put(thread, about, spot),
     play: ({ start, moves }) => showMoves(start, moves, moves.length),
@@ -157,7 +157,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   // The board on show first: a move without a number is most likely one of its own.
   const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), standsOf(about, known));
-  if (entries.length === 0 && waits) return <Skeleton label="Looking at it" />;
+  if (entries.length === 0 && waits) return <div className="scroll"><Skeleton label="Looking at it" /></div>;
   return <Talk key={thread.id} chat={chat} entries={entries} choices={choicesNow(thread)} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }
 
