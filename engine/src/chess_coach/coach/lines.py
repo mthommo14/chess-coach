@@ -20,6 +20,7 @@ from typing import Any
 import chess
 
 from chess_coach.coach import proof
+from chess_coach.coach.halves import Halves
 
 log = logging.getLogger("chess_coach.lines")
 
@@ -46,6 +47,7 @@ class Reader:
         self._held = ""  # what was not passed on yet
         self._at: list[chess.Board] = []  # where the line that is being written may stand, none outside a line
         self._cut = ""  # what was left out of it so far
+        self.halves: Halves | None = None  # reads what is passed on for whose half something is in
         self.stood([chess.Board()])
 
     # ---------- what is known ----------
@@ -87,11 +89,13 @@ class Reader:
 
     def feed(self, text: str) -> str:
         self._held += text
-        return self._pass(last=False)
+        said = self._pass(last=False)
+        return self.halves.feed(said) if self.halves else said
 
     def end(self) -> str:
         """What is left when nothing more comes."""
-        return self._pass(last=True)
+        said = self._pass(last=True)
+        return self.halves.feed(said) + self.halves.end() if self.halves else said
 
     def _pass(self, *, last: bool) -> str:
         out = ""

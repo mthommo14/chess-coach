@@ -2,9 +2,11 @@
 
 import json
 
+import chess
 import pytest
 
 from chess_coach.coach import lines
+from chess_coach.coach.halves import Halves
 
 FEN = "8/5kpp/4p3/r2b1pP1/5p2/3B2P1/5P1K/R7 w - - 0 38"
 TOLD = json.dumps({"lines": [{"line": "38.Rxa5 fxg3+ 39.Kxg3 e5 40.Bxf5 g6 41.Bc2"}], "fen": FEN})
@@ -29,6 +31,13 @@ def test_a_line_that_can_be_played_is_not_touched(size):
         "First 1.e4 c5 (1...e5 2.Nf3) 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 6.Be2 e6 7.O-O",
     ):
         assert read(answer, TOLD, size=size) == answer
+
+
+def test_whose_half_a_square_is_in_is_read_too():
+    reader = lines.Reader()
+    reader.halves = Halves(chess.WHITE, chess.Board(FEN))
+    said = "The rook on a5 is deep in your half. After 1.e4 e5 the pawn on e5 is in their half"
+    assert "".join(map(reader.feed, said)) + reader.end() == said.replace("deep in your half", "in their half", 1)
 
 
 @pytest.mark.parametrize("size", [1, 4, 500])

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from chess_coach import level, state, turns
 from chess_coach.coach import board, direct, first, lines, messages, offers, openrouter, recap, tools, typed, unsolved
+from chess_coach.coach.halves import Halves
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -130,6 +131,7 @@ def _reader(prompt: str, parsed: board.BoardState | None, session_id: str) -> li
     """What plays the lines of the answer through, with every position this conversation has been about so far. More
     come with the results of the tools."""
     reader = lines.Reader()
+    reader.halves = Halves(board.player_side(session_id), parsed and parsed.screen)
     if parsed is not None:
         reader.stood([*parsed.path(), parsed.screen, *(b for b, _ in parsed.wrong)])
     for turn in state.chat_turns(session_id)[-EARLIER:]:
