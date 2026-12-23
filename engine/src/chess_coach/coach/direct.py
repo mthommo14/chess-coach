@@ -222,7 +222,8 @@ def new_id() -> str:
 def run(do: Do, parsed: practice.BoardState | None, session_id: str) -> tuple[dict, bool]:
     """(what the tool returns, whether it worked). When it did not, the message is for the coach after all."""
     if own := _OWN.get(do.tool):
-        spec = tools.Spec(do.tool, "", {"type": "object"}, {}, lambda args, session: own(args, parsed, session))
+        takes = {"type": "object", "properties": dict.fromkeys(do.args, True)}  # they were written here, so all are right
+        spec = tools.Spec(do.tool, "", takes, {}, lambda args, session: own(args, parsed, session))
     else:
         spec = next(s for s in tools.specs("app") if s.name == do.tool)
     payload, ok = tools.run(spec, do.args, session_id, board=True)
