@@ -67,6 +67,12 @@ def _tables() -> list[Table]:
         ),
         Table("puzzles", "puzzles.parquet", lambda: schemas.PUZZLES, "Verified puzzles from the player's games."),
         Table(
+            "brilliants",
+            "brilliants.parquet",
+            lambda: schemas.BRILLIANTS,
+            "Brilliant moves in the analysed games: played by either side, or missed by the player.",
+        ),
+        Table(
             "opening_moves",
             "opening_moves.parquet",
             lambda: schemas.OPENING_MOVES,

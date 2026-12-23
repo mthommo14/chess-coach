@@ -201,3 +201,19 @@ PUZZLES = {
     "legal_moves": pl.Int32,  # safe_move puzzles: how many legal moves the position has
     "explanation": pl.String,
 }
+
+BRILLIANTS = {
+    "game_id": pl.String,
+    "ply": pl.Int32,
+    "mine": pl.Boolean,  # whether it was the player's turn
+    "found": pl.Boolean,  # played, or missed
+    "lead_fen": pl.String,  # the position before the move that led to it, and that move; null at the start of a game
+    "lead_uci": pl.String,
+    "fen": pl.String,
+    "uci": pl.String,  # the brilliant move
+    "san": pl.String,
+    "kind": pl.String,  # one of brilliant.KINDS
+    "score": pl.Int32,  # how hard it is to see, 0-100
+    "win_after": pl.Float64,  # the mover's win chance 0-100 after it, and after the best other move
+    "win_otherwise": pl.Float64,
+}

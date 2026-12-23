@@ -3,16 +3,25 @@
 The download goes to <data>/lichess/ and is imported into its own DuckDB file, <data>/lichess/library.duckdb, so
 rebuilding the analytics database never repeats the import. The command skips the download when the file is
 already present, and skips the import when the database already holds that file's rows (use --force to redo it).
+
+After the import, the puzzles whose answer is a brilliant move are listed in a file of their own,
+<data>/lichess/brilliant.duckdb. That takes some minutes, and is only done again for a new import or a new rule.
 """
 
+import contextlib
 import os
 import time
 import urllib.request
+from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
+from pathlib import Path
 
+import chess
 import duckdb
 
-from chess_coach.config import USER_AGENT, library_db, lichess_dir
+from chess_coach import brilliant, db
+from chess_coach.config import USER_AGENT, hosted, library_db, lichess_dir
 
 URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 FILE_NAME = "lichess_db_puzzle.csv.zst"
@@ -144,11 +153,101 @@ def _count_up(con: duckdb.DuckDBPyConnection, about: dict[str, str]) -> dict[str
     return meta
 
 
+# ---------- brilliant moves ----------
+
+# Only puzzles that many people have solved and liked. This leaves about 2.1 million of the 6.2 million.
+WELL_LIKED = "popularity >= 90 AND nb_plays >= 300 AND rating_deviation <= 90 AND len(moves) > 2"
+BATCH = 5_000  # puzzles handed to a process at a time: a few seconds of work
+
+
+def brilliant_db() -> Path:
+    return library_db().with_name("brilliant.duckdb")
+
+
+def _brilliant_ones(puzzles: list[tuple]) -> list[tuple]:
+    """(id, rating, kind, score) of the puzzles whose answer is brilliant, from (id, rating, fen, lead-in, answer)."""
+    out = []
+    for puzzle_id, rating, fen, lead_in, answer in puzzles:
+        board = chess.Board(fen)
+        board.push_uci(lead_in)
+        if found := brilliant.look(board, chess.Move.from_uci(answer)):
+            out.append((puzzle_id, rating, *found))
+    return out
+
+
+def index_brilliant(force: bool = False, workers: int | None = None) -> dict[str, str]:
+    """List the library's brilliant moves with their kind and score. Skipped when it is done for this import."""
+    source = imported_meta()
+    if source is None:
+        raise SystemExit("There is no puzzle library to look through yet.")
+    about = {"rule": str(brilliant.VERSION), "library_imported_at": source["imported_at"], "looked_at": WELL_LIKED}
+    target = brilliant_db()
+    if target.exists() and not force:
+        with contextlib.closing(duckdb.connect(str(target), read_only=True)) as con:
+            meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+        if about.items() <= meta.items():
+            return meta
+    tmp = target.with_name(f"{target.name}.build-{os.getpid()}")
+    tmp.unlink(missing_ok=True)
+    t0 = time.time()
+    try:
+        meta = _index_into(tmp, about, workers or max(1, (os.cpu_count() or 2) - 1))
+        os.replace(tmp, target)
+    except PermissionError as err:
+        raise SystemExit(f"Could not replace {target}: it is open in another process (the API?). Run again.") from err
+    finally:
+        tmp.unlink(missing_ok=True)
+    print(f"Looked for brilliant moves in {time.time() - t0:.0f} s")
+    return meta
+
+
+def _index_into(target: Path, about: dict[str, str], workers: int) -> dict[str, str]:
+    with (
+        contextlib.closing(duckdb.connect(str(library_db()), read_only=True)) as lib,
+        contextlib.closing(duckdb.connect(str(target))) as out,
+    ):
+        total = lib.execute(f"SELECT count(*) FROM puzzles WHERE {WELL_LIKED}").fetchone()[0]
+        out.execute("CREATE TABLE brilliant (puzzle_id VARCHAR, rating INTEGER, kind VARCHAR, score INTEGER)")
+        rows = lib.execute(f"SELECT puzzle_id, rating, fen, moves[1], moves[2] FROM puzzles WHERE {WELL_LIKED}")
+        done, last = 0, time.time()
+        # Starting processes takes a second or two, which a small library is not worth.
+        with ProcessPoolExecutor(workers) if total > BATCH else contextlib.nullcontext() as pool:
+            while batches := [batch for _ in range(4 * workers) if (batch := rows.fetchmany(BATCH))]:
+                for found in (pool.map if pool else map)(_brilliant_ones, batches):
+                    if found:
+                        columns = [list(column) for column in zip(*found, strict=True)]
+                        out.execute("INSERT INTO brilliant SELECT unnest(?), unnest(?), unnest(?), unnest(?)", columns)
+                done += sum(map(len, batches))
+                if time.time() - last > 10:
+                    last = time.time()
+                    print(f"  looked for brilliant moves in {done:,} of {total:,} puzzles", flush=True)
+        out.execute("CREATE OR REPLACE TABLE brilliant AS SELECT * FROM brilliant ORDER BY rating, puzzle_id")
+        count = out.execute("SELECT count(*) FROM brilliant").fetchone()[0]
+        meta = about | {"puzzles": str(total), "row_count": str(count)}
+        out.execute("CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
+        out.executemany("INSERT INTO meta VALUES (?, ?)", list(meta.items()))
+    return meta
+
+
+@contextlib.contextmanager
+def brilliant_moves() -> Iterator[duckdb.DuckDBPyConnection | None]:
+    """A connection with the table `brilliant`, or None when nobody has looked for them yet. A hosted copy has the table
+    in its part of the library."""
+    path = library_db() if hosted() else brilliant_db()
+    if not db.library_ready() or not path.exists():
+        yield None
+        return
+    with contextlib.closing(duckdb.connect(str(path), read_only=True)) as con:
+        there = con.execute("SELECT count(*) FROM duckdb_tables() WHERE table_name = 'brilliant'").fetchone()[0]
+        yield con if there else None
+
+
 # ---------- the part a hosted copy gets ----------
 
 BELOW, ABOVE = 500, 800  # around the player's rating; training asks for 450 under it to 750 over it
 PER_THEME = 300  # for each theme, in each 100 points of rating
 PER_OPENING = 20  # for each opening tag and side to move, in each 200 points
+PER_KIND = 150  # for each kind of brilliant move, in each 100 points
 LIKED, LIKED_ENOUGH = 80, 50  # Lichess popularity: what training asks for first, and the least a lesson accepts
 DEFAULT_RATING = 1100
 
@@ -159,17 +258,28 @@ def part_for(*ratings: int | None) -> dict:
     around = [round((rating or DEFAULT_RATING) / 100) * 100 for rating in ratings]
     source = (imported_meta() or {}).get("imported_at")
     return {"low": min(around) - BELOW, "high": max(around) + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
+            "per_kind": PER_KIND if brilliant_db().exists() else 0, "rule": brilliant.VERSION,
             "source": source}  # fmt: skip
 
 
 def write_part(target, part: dict) -> dict:
-    """Write a smaller library to `target`: the ratings the player trains at, with a fair share of every theme and
-    every opening. Returns how many puzzles it has and what was left out."""
+    """Write a smaller library to `target`: the ratings the player trains at, with a fair share of every theme, every
+    opening and every kind of brilliant move. Returns how many puzzles it has and what was left out."""
     target.unlink(missing_ok=True)
     con = duckdb.connect(str(target))
     try:
         con.execute(f"SET memory_limit = '{import_memory_mb()}MB'")
         con.execute(f"ATTACH '{str(library_db()).replace(chr(39), chr(39) * 2)}' AS whole (READ_ONLY)")
+        con.execute("CREATE TABLE brilliant (puzzle_id VARCHAR, rating INTEGER, kind VARCHAR, score INTEGER)")
+        if part["per_kind"]:
+            con.execute(f"ATTACH '{str(brilliant_db()).replace(chr(39), chr(39) * 2)}' AS found (READ_ONLY)")
+            con.execute(
+                "INSERT INTO brilliant SELECT puzzle_id, rating, kind, score FROM found.brilliant "
+                "WHERE rating BETWEEN ? AND ? QUALIFY row_number() OVER "
+                "(PARTITION BY kind, rating // 100 ORDER BY hash(puzzle_id)) <= ? ORDER BY rating, puzzle_id",
+                [part["low"], part["high"], part["per_kind"]],
+            )
+            con.execute("DETACH found")
         con.execute(
             "CREATE TEMP TABLE pool AS SELECT puzzle_id, rating, popularity, themes, opening_tags, "
             "split_part(fen, ' ', 2) AS side, hash(puzzle_id) AS h FROM whole.puzzles "
@@ -188,6 +298,8 @@ def write_part(target, part: dict) -> dict:
                        row_number() OVER (PARTITION BY tag, side, rating // 200 ORDER BY popularity < $liked, h) AS n
                 FROM (SELECT puzzle_id, rating, popularity, side, h, unnest(opening_tags) AS tag FROM pool)
             ) WHERE n <= $per_opening
+            UNION
+            SELECT puzzle_id FROM brilliant
             """,
             {"liked": LIKED, "per_theme": part["per_theme"], "per_opening": part["per_opening"]},
         )
@@ -200,8 +312,8 @@ def write_part(target, part: dict) -> dict:
         con.execute("DROP TABLE pool; DROP TABLE keep; DETACH whole")
         left_out = (
             f"Left out: ratings under {part['low']} and over {part['high']}, puzzles less popular than {LIKED_ENOUGH}, "
-            f"and all but {part['per_theme']} for each theme in each 100 points of rating and {part['per_opening']} "
-            "for each opening and side in each 200 points."
+            f"and all but {part['per_theme']} for each theme and {part['per_kind']} for each kind of brilliant move in "
+            f"each 100 points of rating and {part['per_opening']} for each opening and side in each 200 points."
         )
         meta = _count_up(con, about | {"left_out": left_out})
     finally:
@@ -213,3 +325,5 @@ def run(force: bool = False) -> None:
     download()
     meta = import_csv(force)
     print(f"Lichess library: {meta['row_count']} puzzles, imported {meta['imported_at']} from {meta['source_url']}")
+    found = index_brilliant(force)
+    print(f"Brilliant moves: {found['row_count']} in the {found['puzzles']} puzzles people liked best")

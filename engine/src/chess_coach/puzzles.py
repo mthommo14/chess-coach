@@ -29,20 +29,14 @@ parquet/puzzle_refine.parquet, so re-runs only verify new candidates. Puzzle ids
 
 from __future__ import annotations
 
-import contextlib
-import json
 import os
-import queue
-import threading
-import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import chess
 import chess.engine
 
-from chess_coach import commentary, db, exchange, stockfish, tagger
+from chess_coach import brilliant_games, checks, commentary, db, exchange, stockfish, tagger
 from chess_coach.analyse import Progress, write_parquet
 from chess_coach.config import games_parquet, parquet_dir
 from chess_coach.events import EVAL_TAGS, line_ucis
@@ -231,140 +225,40 @@ def refine_tactic(engine: stockfish.Engine, fen: str, first: dict) -> dict:
     return {"ok": True, "reason": "", "continuation": [m.uci() for m in info.get("pv", [])[:LINE_PLIES]]}
 
 
-def run_refine(
-    cands: list[Candidate], first: dict[str, dict], workers: int, on_progress: Progress | None = None
-) -> dict[str, dict]:
-    """The second look for every candidate that passed the first checks, cached in puzzle_refine.parquet."""
-    path = parquet_dir() / "puzzle_refine.parquet"
-    cache: dict[str, dict] = {}
-    if path.exists():
-        for r in pl.read_parquet(path).iter_rows(named=True):
-            if r["version"] == REFINE_VERSION:
-                cache[r["key"]] = json.loads(r["result"])
-    results: dict[str, dict] = {}
-    todo = []
-    for c in cands:
-        key = f"{c.id}|{c.fen}"
-        if key in cache:
-            results[c.id] = cache[key]
-        else:
-            todo.append(c)
-    print(f"{len(cands)} puzzles for the depth-{REFINE_DEPTH} look: {len(results)} from cache, {len(todo)} to search")
-    if not todo:
-        return results
-
-    lock = threading.Lock()
-
-    def save() -> None:
-        with lock:
-            rows = [{"key": k, "version": REFINE_VERSION, "result": json.dumps(v)} for k, v in cache.items()]
-        write_parquet(pl.DataFrame(rows, schema={"key": pl.String, "version": pl.Int64, "result": pl.String}), path)
-
-    engines: queue.Queue = queue.Queue()
-    started = [stockfish.Engine() for _ in range(min(workers, len(todo)))]
-    for e in started:
-        engines.put(e)
-
-    def task(c: Candidate) -> tuple[Candidate, dict]:
-        e = engines.get()
-        try:
-            if c.flavour == "safe_move":
-                return c, refine_safe(e, c.fen, c.event["uci"], first[c.id])
-            return c, refine_tactic(e, c.fen, first[c.id])
-        finally:
-            engines.put(e)
-
-    t0 = time.time()
-    pool = ThreadPoolExecutor(len(started))
-    try:
-        futures = [pool.submit(task, c) for c in todo]
-        for n, (c, res) in enumerate(stockfish.finished(futures), 1):
-            with lock:
-                cache[f"{c.id}|{c.fen}"] = res
-                results[c.id] = res
-            if on_progress:
-                on_progress(n, len(todo))
-            if n % 25 == 0 or n == len(todo):
-                eta = (time.time() - t0) / n * (len(todo) - n) / 60
-                print(f"[{n}/{len(todo)}] refined, ~{eta:.0f} min left", flush=True)
-                save()
-    finally:
-        save()
-        pool.shutdown(wait=False, cancel_futures=True)
-        for e in started:
-            with contextlib.suppress(Exception):
-                e.quit()
-    return results
+def _key(c: Candidate) -> str:
+    return f"{c.id}|{c.fen}"
 
 
 def run_checks(cands: list[Candidate], workers: int, on_progress: Progress | None = None) -> dict[str, dict]:
-    """Engine checks for every candidate, reusing cached results; returns id -> result."""
-    path = parquet_dir() / "puzzle_checks.parquet"
-    cache: dict[str, dict] = {}
-    if path.exists():
-        for r in pl.read_parquet(path).iter_rows(named=True):
-            if r["version"] == CHECKS_VERSION:
-                cache[r["key"]] = json.loads(r["result"])
-    results: dict[str, dict] = {}
-    todo = []
-    for c in cands:
-        key = f"{c.id}|{c.fen}"
-        if key in cache:
-            results[c.id] = cache[key]
-        elif c.flavour != "safe_move" and c.stored_cp is not None and c.stored_cp < PREFILTER_CP:
-            results[c.id] = {"ok": False, "reason": "not_winning_at_depth_18", "cp": c.stored_cp}
-        else:
-            todo.append(c)
-    print(
-        f"{len(cands)} candidates: {len(results)} settled from cache or the depth-18 prefilter, {len(todo)} to search"
-    )
-    if not todo:
-        return results
+    """Engine checks for every candidate, reusing kept results; returns id -> result."""
 
-    lock = threading.Lock()
-    new: dict[str, dict] = {}
+    def check(c: Candidate) -> checks.Check:
+        if c.flavour == "safe_move":
+            return lambda engine: check_safe(engine, c.fen, c.event["uci"])
+        return lambda engine: check_tactic(engine, c.fen)
 
-    def save() -> None:
-        with lock:
-            rows = [{"key": k, "version": CHECKS_VERSION, "result": json.dumps(v)} for k, v in cache.items()]
-        write_parquet(pl.DataFrame(rows, schema={"key": pl.String, "version": pl.Int64, "result": pl.String}), path)
+    settled = {
+        c.id: {"ok": False, "reason": "not_winning_at_depth_18", "cp": c.stored_cp}
+        for c in cands
+        if c.flavour != "safe_move" and c.stored_cp is not None and c.stored_cp < PREFILTER_CP
+    }
+    left = [c for c in cands if c.id not in settled]
+    found = checks.run("puzzle_checks", CHECKS_VERSION, {_key(c): check(c) for c in left}, workers, on_progress)
+    return settled | {c.id: found[_key(c)] for c in left if _key(c) in found}
 
-    engines: queue.Queue = queue.Queue()
-    started = [stockfish.Engine() for _ in range(min(workers, len(todo)))]
-    for e in started:
-        engines.put(e)
 
-    def task(c: Candidate) -> tuple[Candidate, dict]:
-        e = engines.get()
-        try:
-            if c.flavour == "safe_move":
-                return c, check_safe(e, c.fen, c.event["uci"])
-            return c, check_tactic(e, c.fen)
-        finally:
-            engines.put(e)
+def run_refine(
+    cands: list[Candidate], first: dict[str, dict], workers: int, on_progress: Progress | None = None
+) -> dict[str, dict]:
+    """The second look for every candidate that passed the first checks; returns id -> result."""
 
-    t0 = time.time()
-    pool = ThreadPoolExecutor(len(started))
-    try:
-        futures = [pool.submit(task, c) for c in todo]
-        for n, (c, res) in enumerate(stockfish.finished(futures), 1):
-            with lock:
-                cache[f"{c.id}|{c.fen}"] = res
-                new[c.id] = res
-            if on_progress:
-                on_progress(n, len(todo))
-            if n % 25 == 0 or n == len(todo):
-                eta = (time.time() - t0) / n * (len(todo) - n) / 60
-                print(f"[{n}/{len(todo)}] checked, ~{eta:.0f} min left", flush=True)
-                save()
-    finally:
-        save()
-        pool.shutdown(wait=False, cancel_futures=True)
-        for e in started:
-            with contextlib.suppress(Exception):
-                e.quit()
-    results.update(new)
-    return results
+    def check(c: Candidate) -> checks.Check:
+        if c.flavour == "safe_move":
+            return lambda engine: refine_safe(engine, c.fen, c.event["uci"], first[c.id])
+        return lambda engine: refine_tactic(engine, c.fen, first[c.id])
+
+    found = checks.run("puzzle_refine", REFINE_VERSION, {_key(c): check(c) for c in cands}, workers, on_progress)
+    return {c.id: found[_key(c)] for c in cands if _key(c) in found}
 
 
 # ---------- building puzzles ----------
@@ -679,6 +573,7 @@ def run(workers: int | None = None, on_progress: Progress | None = None) -> pl.D
     n = workers or max(1, (os.cpu_count() or 2) - 1)
     df, kept, rejected = compute(n, on_progress)
     write_parquet(df, parquet_dir() / "puzzles.parquet")
+    brilliant_games.run(n, on_progress)
     db.build()
     report(df, kept, rejected)
     return df

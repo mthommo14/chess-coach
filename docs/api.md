@@ -230,18 +230,19 @@ It is a rule of this app: no other site's exact rule is public, so never say tha
   "title": "Queen sacrifice",
   "gives": "queen",
   "square": "d1",
-  "cost": 5,
-  "score": 64,
-  "reasons": ["The piece that can be taken is not the one that moves.", "The knight was pinned to the queen."]
+  "cost": 7,
+  "score": 28,
+  "reasons": ["It gives no check.", "The piece that can be taken is not the one that moves.", "At first sight it just loses the queen."]
 }
 ```
 
 A move is brilliant when all of this is true:
 
-1. It gives something up: if the other side takes, they are at least 2 points of material ahead on the exchange, after everything that can be taken straight back.
+1. It gives something up: if the other side takes, they come out at least 2 points of material ahead, after everything that can be taken in return.
    A pawn is 1 point, a knight or bishop 3, a rook 5 and a queen 9.
-2. It is a choice: another legal move would have cost at least 2 points less.
-3. It is clearly the best move: it is within 2 points of win chance of Stockfish's choice, and the best other move is at least 10 points worse.
+   A piece they have just taken, and that can be taken back, counts as taken back: half a trade is not a loss.
+2. It is a choice: not the answer to a check, and another legal move would have cost no more than a pawn, or at least 2 points less.
+3. It is clearly the best move: it is within 2 points of win chance of Stockfish's choice, and the best other move is at least 5 points worse, which makes every other move an inaccuracy or worse.
 4. It is sound: the side that plays it has a win chance of 50 or more against the best defence.
 5. The game was not won anyway: the best other move leaves a win chance under 85.
 
@@ -280,6 +281,8 @@ A brilliant move from one of the player's own games: one that they played, or on
   },
   "ply": 9,
   "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+  "lead_in": { "uci": "g7g6", "san": "g6" },
+  "fen_before_lead_in": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 3 4",
   "uci": "f3e5",
   "san": "Nxe5",
   "found": true,
@@ -292,6 +295,7 @@ A brilliant move from one of the player's own games: one that they played, or on
 ```
 
 - `uci` and `san` are the brilliant move, `fen` is the position before it, and `played` is what the player played there.
+- `lead_in` and `fen_before_lead_in` are the move before it and the position before that, as on a `Puzzle`.
 - `win_after` is their win chance after the brilliant move, and `win_otherwise` after the best other move, both at depth 18.
 - `puzzle_id` is their own puzzle that asks for this move, or `null`.
 
@@ -1660,7 +1664,8 @@ Without the puzzle library the answer is `503` with `unavailable`.
 ### POST /api/brilliant/why
 
 Whether a move is brilliant, why it works, and what happens when the piece is taken and when it is not.
-Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5", "move": "Nxe5" }`, with the move in UCI or SAN.
+Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5", "move": "Nxe5", "lead_in": "g7g6", "fen_before_lead_in": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 3 4" }`, with `move` in UCI or SAN.
+`lead_in` (UCI) and `fen_before_lead_in` are optional and go together: send them when a `Puzzle` or a `BrilliantMove` has them, because a piece that has just been taken counts as one to take back.
 
 ```json
 {

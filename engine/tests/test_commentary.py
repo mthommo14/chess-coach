@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from chess_coach import commentary, exchange
+from chess_coach import brilliant, commentary, exchange
 from chess_coach.stockfish import MATE_CP, win_pct
 
 
@@ -81,14 +81,29 @@ def test_the_words_follow_the_side(mine, who):
     assert say(r, None, after(r, "Kd7 Kd3"))["comment"].startswith(f"Misses mate in 3. {who} win chance")
 
 
-def test_a_quiet_queen_move_that_lets_a_rook_go_is_brilliant():
+def test_a_brilliant_move_says_what_can_be_taken():
     # 25...Qg3: the knight can take the rook on d8, and Black is still well ahead.
     fen = "2kr1r2/p1p2p2/1pNp4/7p/4Pp1q/2QP4/P5P1/5RK1 b - - 1 25"
     r = row(fen, "h4g3", 390, 375, "Qg5 d4 Rg8", ply=50)
-    out = say(r, None, after(r, "Rc1 Qe3+ Kf1"))
-    assert out["mark"] == "brilliant" and out["stop"]
+    found = brilliant.describe(fen, "h4g3")
+    out = say(r | {"brilliant": found}, None, after(r, "Rc1 Qe3+ Kf1"))
+    assert out["mark"] == "brilliant" and out["stop"] and out["brilliant"] == found
     assert out["comment"] == "You leave the rook to be taken, and taking it does not help."
-    assert say(row(fen, "h4g3", 390, 150, "Qg5 d4 Rg8", ply=50), None, None)["mark"] is None  # not a sound one
+    # Giving something up is not enough: whether it is the best move and a sound one takes a search.
+    assert say(r)["mark"] is say(r)["brilliant"] is None
+
+
+def test_a_brilliant_move_that_mates_and_one_that_was_missed_say_so():
+    # Edward Lasker against Thomas, London 1912: 11.Qxh7+ and mate.
+    fen = "rn3rk1/pbppq1pp/1p2pb2/4N2Q/3PN3/3B4/PPP2PPP/R3K2R w KQ - 4 11"
+    found = brilliant.describe(fen, "h5h7")
+    r = row(fen, "h5h7", MATE_CP - 7, MATE_CP - 7, "Qxh7+ Kxh7 Nxf6+", ply=21) | {"brilliant": found}
+    assert say(r, None, after(r, "Kxh7 Nxf6+ Kh6"))["comment"] == "You leave the queen to be taken, and it still works."
+    near = r | {"eval_after_cp": MATE_CP - 3}
+    assert say(near, None, after(r, "Kxh7"))["comment"] == "You leave the queen to be taken, and it is mate in 3."
+    missed = row(fen, "e1g1", MATE_CP - 7, 50, "Qxh7+ Kxh7 Nxf6+", ply=21) | {"missed_brilliant": found}
+    text = commentary.best_comment([missed], 0)
+    assert text == "A brilliant move: you leave the queen to be taken, and it still works."
 
 
 def test_checkmate_ends_it():
