@@ -8,6 +8,7 @@ import pytest
 
 from chess_coach import state
 from chess_coach.coach import chat, openrouter, proof, tools
+from tests import world
 from tests.chat_fakes import parse_stream
 
 
@@ -62,6 +63,20 @@ def test_a_turn_runs_the_tool_and_the_next_one_remembers_it(server):
     ask(client, "Sure?", events[0][1]["session_id"])
     assert [m["role"] for m in sent[2]["messages"]][-3:] == ["tool", "assistant", "user"]
     assert state.spent_today() == pytest.approx(0.0012)
+
+
+def test_the_question_is_read_whole_whatever_is_in_it(server, monkeypatch):
+    """Squares in brackets and the headings of a pasted game are part of it."""
+    from chess_coach.coach import ready
+
+    client, replies, _ = server
+    asked = []
+    monkeypatch.setattr(ready, "answer", lambda question, *rest: asked.append(question))
+    sent = {"mode": "free", "start_fen": world.START, "fen": world.START}
+    for message in ("Is [a4] a good move, or [h4]?", '[White "Alex"]\n\n1. e4 e5 *'):
+        replies.append(stream({"content": "Yes."}))
+        client.post("/api/chat", json={"session_id": None, "message": message, "board": sent})
+    assert asked == ["Is [a4] a good move, or [h4]?", '[White "Alex"]\n\n1. e4 e5 *']
 
 
 def test_a_plain_question_has_its_answer_before_the_model_is_asked(server):

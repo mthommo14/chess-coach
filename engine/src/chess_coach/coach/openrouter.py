@@ -104,15 +104,16 @@ class OpenRouterClient:
         if self._http is not None:
             await self._http.aclose()
 
-    async def query(self, prompt: str, first: Sequence[First] = (), opening: str = "") -> None:
-        """`first` are the tools the question plainly needs (`first.py`): they run before the model is asked. When
-        they answer it, with `opening` before them, the model is not asked at all (`ready.py`)."""
+    async def query(self, prompt: str, question: str = "", first: Sequence[First] = (), opening: str = "") -> None:
+        """`prompt` is the player's `question` with the board described before it. `first` are the tools the question
+        plainly needs (`first.py`): they run before the model is asked. When they answer it, with `opening` before
+        them, the model is not asked at all (`ready.py`)."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt}]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
         self._aside = []
         self._first = list(first)
-        self._question, self._opening = prompt.rsplit("]", 1)[-1], opening
+        self._question, self._opening = question or prompt, opening
         self._detail = bool(MORE.search(self._question))
 
     async def interrupt(self) -> None:

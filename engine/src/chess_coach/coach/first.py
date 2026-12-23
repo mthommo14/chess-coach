@@ -235,9 +235,9 @@ def opening(message: str, parsed: practice.BoardState | None) -> str:
     return "You played it as well as Stockfish would have: none of your moves gave anything away."
 
 
-def ready_for(message: str, parsed: practice.BoardState | None) -> tuple[list[First], str]:
+def ready_for(message: str, parsed: practice.BoardState | None) -> tuple[str, list[First], str]:
     """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
-    return calls(message, parsed), opening(message, parsed)
+    return message, calls(message, parsed), opening(message, parsed)
 
 
 def asked_for(first: First) -> str:
