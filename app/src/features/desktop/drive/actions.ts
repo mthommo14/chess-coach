@@ -12,6 +12,7 @@ import { setAppearance } from '../appearance';
 import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
 import { focusBoard } from '../board/play/open';
 import { lineIn } from '../coach/moves';
+import { isAboutShown } from '../coach/typed';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
@@ -557,7 +558,7 @@ export function ask(words: string): boolean {
   if (!words.trim()) return false;
   const space = workspace.get();
   if (space.library === 'ai' && pairUp(words)) return true;
-  if (threads.isLooking(space)) settle();
+  if (threads.isLooking(space) && isAboutShown(space, words)) settle();
   else if (space.library !== null) update((before) => ({ ...threads.newThread(before, { thread: newThreadId(), board: newId() }, now()), draft: '' }));
   // The moves a question names are on the board before the answer is there, and the coach sees them too.
   const line = threads.isBlank(workspace.onShow()) ? lineIn(words) : null;

@@ -3,7 +3,7 @@ import { Chess, type PieceSymbol, type Square } from 'chess.js';
 
 import { reaches, whyNot } from '../board/play/refused';
 import { shownFen } from '../store/line';
-import type { Board } from '../store/model';
+import type { Board, Workspace } from '../store/model';
 import { isMyMove } from '../store/names';
 import { isAgainst, isGame, mayPlay } from '../store/play';
 import type { Offer } from './offers';
@@ -79,6 +79,14 @@ export function whyNotTyped(board: Board, text: string): string | null {
   const one = from.find((from) => reaches(chess, from, square)) ?? from[0];
   return one ? whyNot(fen, one, to) : 'That is not a move here.';
 }
+
+const POINTS = /\bhere\b|\bthis\b(?! (?:week|month|year|time|way|app)\b)|\bthe board\b/i;
+
+/**
+ * Whether words typed on a page of the library are about what the page shows on the board. The text box there asks what
+ * somebody wants, and what is on show is often only the first thing of the page.
+ */
+export const isAboutShown = (space: Pick<Workspace, 'library' | 'at'>, text: string): boolean => (space.library === 'encyclopedia' && space.at !== null) || POINTS.test(text);
 
 const plain = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, '');
 

@@ -1,7 +1,7 @@
 import { freeBoard, START_FEN } from '../store/model';
 import { engineMove, playFen, playMove, positionBoard } from '../store/play';
 import type { Offer } from './offers';
-import { moveTyped, offerTyped, playTyped, whyNotTyped } from './typed';
+import { isAboutShown, moveTyped, offerTyped, playTyped, whyNotTyped } from './typed';
 
 test('a move is a move however it is written', () => {
   for (const text of ['e4', ' 1. e4 ', '1.e4', 'e2e4', 'e2-e4', 'E4', 'e4!']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
@@ -76,6 +76,14 @@ test('it is only played where the board waits for a move', () => {
   expect(playTyped(positionBoard('b', START_FEN), 'e4')).toBe('e2e4');
   const theirs = freeBoard('b', { side: 'black' });
   expect(playTyped(theirs, 'e4')).toBeNull();
+});
+
+test('words on a page of the library are about the board only when they say so', () => {
+  const about = (text: string, at: string | null = null) => isAboutShown({ library: at ? 'encyclopedia' : 'lessons', at }, text);
+  for (const text of ['Why is this bad?', 'What happened here?', 'Go through this game with me', 'What is the plan on the board?']) expect(about(text)).toBe(true);
+  for (const text of ['teach me the Alien Gambit', 'What should I practise this week?', 'games I lost with Black']) expect(about(text)).toBe(false);
+  // A note that is open is what a question there is about.
+  expect(about('Does it work against strong players?', 'opening/alien-gambit')).toBe(true);
 });
 
 test('an answer can be typed, when the app does something for it', () => {
