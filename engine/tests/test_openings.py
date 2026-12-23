@@ -4,7 +4,7 @@ import urllib.error
 
 import pytest
 
-from chess_coach import commentary, openings
+from chess_coach import commentary, openings, pasted
 from tests.test_lessons import opening
 from tests.walk_fakes import ucis
 
@@ -42,6 +42,15 @@ def test_a_review_calls_a_move_a_book_move_by_where_it_leads(monkeypatch):
     names = commentary.book_names(ucis("1. d4 Nf6 2. c4 e6 3. Nf3 d5 4. g3 Be7 5. Bg2 a6 6. O-O"))
     assert names[4] == "Indian Defense: Anti-Nimzo-Indian" and names[8] == "Catalan Opening: Closed"
     assert None not in names[:9] and names[9:] == [None, None]
+
+
+def test_a_game_kept_before_is_named_again(monkeypatch):
+    monkeypatch.setattr(openings, "book", lambda: BOOK)
+    moves = "1. d4 Nf6 2. c4 e6 3. Nf3 d5 4. g3 Be7 5. Bg2 O-O 1-0"
+    kept = {"pgn": f'[White "Alex"]\n[Black "Sam"]\n\n{moves}', "eco": "/Indian-Defense"}
+    assert pasted.named_again(kept)["eco"] == "/Catalan-Opening-Closed"
+    said = kept | {"pgn": f'[Opening "Our own system"]\n\n{moves}'}  # whoever wrote the PGN knows it by another name
+    assert pasted.named_again(said) == said and pasted.named_again(kept | {"pgn": "1. a3 *"})["eco"] == kept["eco"]
 
 
 @pytest.fixture

@@ -295,6 +295,19 @@ def _when(headers: chess.pgn.Headers) -> datetime:
         return now
 
 
+def named_again(entry: dict) -> dict:
+    """A kept game with the name that the book has for its opening now, unless its PGN says one. The book went by the
+    order of the moves before, and games from then have no name or the name of another opening."""
+    game = chess.pgn.read_game(io.StringIO(entry["pgn"]))
+    if game is None or _header(game.headers, "Opening") or game.board().fen() != chess.STARTING_FEN:
+        return entry
+    try:
+        found = openings.book().deepest_name([move.uci() for move in game.mainline_moves()])
+    except openings.BookMissingError:
+        return entry
+    return entry | {"eco": f"/{lichess.plain(found.name)}"} if found else entry
+
+
 def _named(moves: list[str]) -> str | None:
     try:
         found = openings.fetched_book().deepest_name(moves)

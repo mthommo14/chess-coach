@@ -105,7 +105,7 @@ def build_games() -> pl.DataFrame:
     rows = [game_row(g) for g in found if played_in(g)]
     if n := len(found) - len(rows):  # without the player in it there is no "my colour" and no result
         print(f"{n} game{'s' * (n > 1)} on disk {'are' if n > 1 else 'is'} not {username()}'s and left out.")
-    rows += [game_row(g) for g in pasted.stored()]
+    rows += [game_row(pasted.named_again(g)) for g in pasted.stored()]
     df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df
