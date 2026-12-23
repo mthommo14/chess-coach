@@ -99,7 +99,10 @@ def _set_done(set_id: str) -> dict:
     missed = missed_ideas(set_id)
     if not missed:
         return _silence()
-    return _say("set_done", f"The ones that got away were mostly about {_called(missed[0])}.", LIKE_THEM)
+    text = f"The ones that got away were mostly about {_called(missed[0])}."
+    if all(missed[0] in ideas_of(p) for p in state.get_set_items(set_id)):  # it was a set of that: no news
+        text = "Shall we do a few more like the ones that got away?"
+    return _say("set_done", text, LIKE_THEM)
 
 
 def ideas_of(puzzle: dict) -> list[str]:

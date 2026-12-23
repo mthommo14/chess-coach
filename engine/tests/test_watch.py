@@ -92,11 +92,20 @@ def test_after_two_remarks_in_a_row_the_next_puzzle_passes_in_silence(solving):
     assert remark(solving(SAFE, "failed"), said=said[1:])["say"]
 
 
-def test_the_end_of_a_set_says_what_the_missed_ones_shared(solving):
+@pytest.mark.parametrize(
+    ("solved_one", "text"),
+    [
+        ("pin", "The ones that got away were mostly about a fork."),
+        ("fork", "Shall we do a few more like the ones that got away?"),  # a set of forks: that it was forks is no news
+    ],
+)
+def test_the_end_of_a_set_says_what_the_missed_ones_shared(solving, monkeypatch, solved_one, text):
     for puzzle_id, first in ((MISSED, False), (OTHER, False), (SAFE, True)):
         state.record_attempt(puzzle_id, "solved" if first else "failed", first, 0, 0, 9000, solving.set_id)
+    items = [p | {"themes": [solved_one if p["id"] == SAFE else "fork"]} for p in state.get_set_items(solving.set_id)]
+    monkeypatch.setattr(state, "get_set_items", lambda set_id: items)
     out = remark(solving(None, "summary"))["say"]
-    assert out["reason"] == "set_done" and out["text"] == "The ones that got away were mostly about mate in 1."
+    assert out["reason"] == "set_done" and out["text"] == text
     assert labels(out) == ["More like the ones I missed"]
     assert remark(solving(None, "summary"), said=[(None, "set_done")])["say"] is None
 
