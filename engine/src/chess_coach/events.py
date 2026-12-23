@@ -11,7 +11,7 @@ import re
 
 import chess
 
-from chess_coach import db, tagger
+from chess_coach import db, exchange, tagger
 from chess_coach.analyse import write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.lazy import pl, schemas
@@ -31,7 +31,9 @@ MATE_THRESHOLD = MATE_CP - 1000  # centipawn scores at or beyond this are forced
 THEME_PLIES = 3  # plies of a non-mating engine line given to the tagger: move, reply, follow-up
 PIECE_NAMES = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop", chess.ROOK: "rook",
                chess.QUEEN: "queen", chess.KING: "king"}  # fmt: skip
-VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 99}
+EXCHANGE_VALUES = exchange.VALUES
+_exchange_gain = exchange.gain  # the coach's modules still ask for it by this name
+VALUES = EXCHANGE_VALUES | {chess.KING: 99}  # where the king counts as worth more than anything
 _FAMILY_END = re.compile(r"^(.*?\b(?:Opening|Defense|Game|Gambit|Countergambit|Attack|System))\b")
 EVAL_TAGS = frozenset({"equality", "advantage", "crushing"})  # restate the size of the swing, not a pattern
 
@@ -95,31 +97,6 @@ def move_traits(board: chess.Board, move: chess.Move) -> dict:
     return {"capture": capture, "check": check, "quiet": not capture and not check and move.promotion is None}
 
 
-EXCHANGE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
-
-
-def _attacker_order(board: chess.Board, move: chess.Move) -> int:
-    """Least valuable attacker first; the king captures last."""
-    piece = board.piece_at(move.from_square)
-    return 100 if piece is None or piece.piece_type == chess.KING else EXCHANGE_VALUES[piece.piece_type]
-
-
-def _exchange_gain(board: chess.Board, square: chess.Square) -> int:
-    """Material the side to move can win by capturing on `square`, each side free to stop (static exchange)."""
-    captures = [m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square]) if board.is_capture(m)]
-    if not captures:
-        return 0
-    move = min(captures, key=lambda m: (_attacker_order(board, m), m.uci()))
-    target = board.piece_at(square)
-    taken = EXCHANGE_VALUES[target.piece_type] if target else 0
-    promoted = EXCHANGE_VALUES[move.promotion] - 1 if move.promotion else 0
-    board.push(move)
-    try:
-        return max(0, taken + promoted - _exchange_gain(board, square))
-    finally:
-        board.pop()
-
-
 def exchange_balance(board_before: chess.Board, my_move: chess.Move, reply: chess.Move) -> int:
     """His material balance on the destination square: what his move captured (plus any promotion gain) minus what
     the opponent wins there, starting with the engine's capturing reply and then trading optimally."""
@@ -136,7 +113,7 @@ def exchange_balance(board_before: chess.Board, my_move: chess.Move, reply: ches
     target = after.piece_at(square)
     lost = EXCHANGE_VALUES[target.piece_type] if target else 0
     after.push(reply)
-    opponent_gain = lost - _exchange_gain(after, square)
+    opponent_gain = lost - exchange.gain(after, square)
     return gained - opponent_gain
 
 

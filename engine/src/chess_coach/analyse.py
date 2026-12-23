@@ -26,14 +26,13 @@ import chess
 import chess.engine
 import chess.pgn
 
-from chess_coach import stockfish
+from chess_coach import exchange, stockfish
 from chess_coach.collect import played_in
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
 from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
 
 DRAWS = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
-PIECE_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -199,9 +198,9 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
         mat = {chess.WHITE: 0, chess.BLACK: 0}
         non_pawn = 0
         for piece in before.piece_map().values():
-            mat[piece.color] += PIECE_VALUE[piece.piece_type]
+            mat[piece.color] += exchange.VALUES[piece.piece_type]
             if piece.piece_type not in (chess.PAWN, chess.KING):
-                non_pawn += PIECE_VALUE[piece.piece_type]
+                non_pawn += exchange.VALUES[piece.piece_type]
         rows.append(
             {
                 "game_id": game["game_id"],

@@ -24,6 +24,7 @@ from dataclasses import dataclass
 import chess
 import chess.engine
 
+from chess_coach import exchange
 from chess_coach.coach import engine
 
 REPLY_SECONDS = 5.0  # a slow computer answers a little weaker rather than late
@@ -56,7 +57,7 @@ LEVELS: dict[int, Beginner | Skill] = {
     10: Skill(depth=16, skill=20),
 }
 
-VALUE = {chess.PAWN: 100, chess.KNIGHT: 300, chess.BISHOP: 300, chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0}
+VALUE = {piece: 100 * pawns for piece, pawns in exchange.VALUES.items()}  # in centipawns
 MATE = 5000  # centipawns for a mate, which nothing else is worth
 SOONER = 200  # and for each move it comes earlier, which is more than any taste
 NOTICEABLE = 100  # a move that turns out this much better or worse than it looks has something to see

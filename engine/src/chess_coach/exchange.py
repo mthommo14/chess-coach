@@ -11,13 +11,35 @@ from functools import lru_cache
 
 import chess
 
-from chess_coach import events
+VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 
 
 def balance(board: chess.Board, color: chess.Color) -> int:
     """`color`'s material less the other side's, in pawns."""
     return sum(v * (len(board.pieces(p, color)) - len(board.pieces(p, not color)))
-               for p, v in events.EXCHANGE_VALUES.items())  # fmt: skip
+               for p, v in VALUES.items())  # fmt: skip
+
+
+def _attacker_order(board: chess.Board, move: chess.Move) -> int:
+    """Least valuable attacker first; the king captures last."""
+    piece = board.piece_at(move.from_square)
+    return 100 if piece is None or piece.piece_type == chess.KING else VALUES[piece.piece_type]
+
+
+def gain(board: chess.Board, square: chess.Square) -> int:
+    """Material the side to move can win by capturing on `square`, each side free to stop (static exchange)."""
+    captures = [m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square]) if board.is_capture(m)]
+    if not captures:
+        return 0
+    move = min(captures, key=lambda m: (_attacker_order(board, m), m.uci()))
+    target = board.piece_at(square)
+    taken = VALUES[target.piece_type] if target else 0
+    promoted = VALUES[move.promotion] - 1 if move.promotion else 0
+    board.push(move)
+    try:
+        return max(0, taken + promoted - gain(board, square))
+    finally:
+        board.pop()
 
 
 def offered(board: chess.Board) -> int:
@@ -30,7 +52,7 @@ def offered(board: chess.Board) -> int:
 def _offered(fen: str) -> int:
     board = chess.Board(fen)
     squares = {m.to_square for m in board.generate_legal_captures()}
-    return max((events._exchange_gain(board.copy(stack=False), s) for s in squares), default=0)
+    return max((gain(board.copy(stack=False), s) for s in squares), default=0)
 
 
 COUNT = {2: "two", 3: "three", 4: "four"}
@@ -138,7 +160,7 @@ def forks(board: chess.Board, move: chess.Move) -> list[chess.PieceType]:
     after = board.copy(stack=False)
     me = board.turn
     after.push(move)
-    if events._exchange_gain(after.copy(stack=False), move.to_square) > 0:
+    if gain(after.copy(stack=False), move.to_square) > 0:
         return []
     mover = after.piece_type_at(move.to_square)
     assert mover is not None
@@ -150,8 +172,8 @@ def forks(board: chess.Board, move: chess.Move) -> list[chess.PieceType]:
         if target.piece_type == chess.KING:
             out.append(chess.KING)
             continue
-        value = events.EXCHANGE_VALUES[target.piece_type]
-        worth = value > events.EXCHANGE_VALUES[mover] or not after.attackers(not me, square)
+        value = VALUES[target.piece_type]
+        worth = value > VALUES[mover] or not after.attackers(not me, square)
         if value >= 3 and worth and not after.is_pinned(me, move.to_square):
             out.append(target.piece_type)
     return sorted(out, reverse=True) if len(out) >= 2 else []
@@ -188,16 +210,15 @@ def threats(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     Empty when the moved piece can itself be won, or gives check: then the other side is not free to choose."""
     after = board.copy(stack=False)
     after.push(move)
-    if after.is_check() or events._exchange_gain(after.copy(stack=False), move.to_square) > 0:
+    if after.is_check() or gain(after.copy(stack=False), move.to_square) > 0:
         return []
     again = _other_to_move(after)
     out = [
         square
         for square in again.attacks(move.to_square) & again.occupied_co[not board.turn]
-        if events._exchange_gain(again, square) > events._exchange_gain(board.copy(stack=False), square)
-        and again.piece_type_at(square) != chess.KING
+        if gain(again, square) > gain(board.copy(stack=False), square) and again.piece_type_at(square) != chess.KING
     ]
-    return sorted(out, key=lambda s: (-events.EXCHANGE_VALUES[again.piece_type_at(s)], s))
+    return sorted(out, key=lambda s: (-VALUES[again.piece_type_at(s)], s))
 
 
 def saves(board: chess.Board, move: chess.Move) -> chess.Square | None:
@@ -213,10 +234,6 @@ def saves(board: chess.Board, move: chess.Move) -> chess.Square | None:
     for square in chess.SquareSet(board.occupied_co[board.turn]):
         piece = board.piece_type_at(square)
         now = move.to_square if square == move.from_square else square
-        if (
-            piece not in (chess.PAWN, chess.KING)
-            and events._exchange_gain(before, square) > 0
-            and events._exchange_gain(after, now) == 0
-        ):
+        if piece not in (chess.PAWN, chess.KING) and gain(before, square) > 0 and gain(after, now) == 0:
             out.append(square)
-    return max(out, key=lambda s: events.EXCHANGE_VALUES[board.piece_type_at(s)], default=None)
+    return max(out, key=lambda s: VALUES[board.piece_type_at(s)], default=None)

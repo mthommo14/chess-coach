@@ -119,10 +119,7 @@ def library_to_api(row: dict) -> dict:
     themes = list(row["themes"] or [])
     phase = next((t for t in themes if t in PHASES), None)
     if phase is None:
-        non_pawn = sum(
-            {chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}.get(p.piece_type, 0)
-            for p in board.piece_map().values()
-        )
+        non_pawn = sum(exchange.VALUES[p.piece_type] for p in board.piece_map().values() if p.piece_type != chess.PAWN)
         phase = phase_of(board.fullmove_number, non_pawn)
     tags = list(row["opening_tags"] or [])
     explanation = library_explanation(before, moves[0], fen, moves[1:], themes)
