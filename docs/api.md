@@ -287,8 +287,8 @@ A brilliant move from one of the player's own games: one that they played, or on
   "san": "Nxe5",
   "found": true,
   "played": { "uci": "f3e5", "san": "Nxe5" },
-  "win_after": 68.6,
-  "win_otherwise": 58.4,
+  "win_after": 69.1,
+  "win_otherwise": 59.5,
   "brilliant": Brilliant,
   "puzzle_id": null
 }
@@ -1782,21 +1782,21 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     {
       "uci": "g4d1",
       "san": "Bxd1",
-      "comment": "If the bishop takes the queen, you mate in 2.",
+      "comment": "If their bishop takes the queen, you mate in 2.",
       "line": [
-        { "uci": "g4d1", "san": "Bxd1", "says": "Their bishop takes your queen on d1.", "attacks": [] },
+        { "uci": "g4d1", "san": "Bxd1", "says": "The bishop takes your queen on d1.", "attacks": [] },
         { "uci": "c4f7", "san": "Bxf7+", "says": "Your bishop takes their pawn on f7, with check.", "attacks": [] },
-        { "uci": "e8e7", "san": "Ke7", "says": "Their king gets out of check.", "attacks": [] },
-        { "uci": "c3d5", "san": "Nd5#", "says": "Checkmate.", "attacks": [] }
+        { "uci": "e8e7", "san": "Ke7", "says": "They have to answer the check first.", "attacks": [] },
+        { "uci": "c3d5", "san": "Nd5#", "says": "Checkmate. You win.", "attacks": [] }
       ]
     }
   ],
   "if_refused": {
     "uci": "d6e5",
     "san": "dxe5",
-    "comment": "If they leave the queen, you win a pawn.",
+    "comment": "If they leave the queen alone, you win a bishop and a pawn for a knight.",
     "line": [
-      { "uci": "d6e5", "san": "dxe5", "says": "Their pawn takes your knight on e5.", "attacks": [] },
+      { "uci": "d6e5", "san": "dxe5", "says": "The pawn takes your knight on e5.", "attacks": [] },
       { "uci": "d1g4", "san": "Qxg4", "says": "Your queen takes their bishop on g4.", "attacks": [] }
     ]
   }
@@ -1908,7 +1908,6 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
     "recent": null,
     "previous": null
   },
-
   "time_class": "rapid",
   "over_time": {
     "games_each": 20,
@@ -1944,7 +1943,6 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
   `affected` is how many of the games have the mistake named in `trend`.
   `change` is `better`, `worse` or `unclear`, from the accuracy of the last two groups, and `null` with fewer than two.
   It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
-
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
   `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is or where it comes from.
@@ -2012,6 +2010,29 @@ A `NoteSummary` is one note without its text:
 - `level` says who the note is mostly for: `beginner` (first games), `improver` (about 800 to 1200), `club` (about 1200 to 1800), `expert` (above that) or `everyone`.
 - The notes are the same for every player.
 
+#### The first lessons
+
+The first topic, `first-steps` ("From the very beginning"), holds eight short lessons for somebody who has never played.
+Its `notes` are in the order to take them, and a screen that shows them as a row uses that order:
+
+| `id` | `title` |
+|---|---|
+| `first-steps/1-pawn` | The pawn |
+| `first-steps/2-rook` | The rook |
+| `first-steps/3-bishop` | The bishop |
+| `first-steps/4-queen` | The queen |
+| `first-steps/5-knight` | The knight |
+| `first-steps/6-king` | The king |
+| `first-steps/7-check-and-mate` | Check, checkmate and stalemate |
+| `first-steps/8-first-game` | Your first game |
+
+- "I have never played" sets the level (`PATCH /api/player` with `{ "level": "new" }`) and starts the first: `POST /api/walks` with `{ "note": "first-steps/1-pawn", "how": "together" }`.
+- Every part of such a lesson is one small board with one move to make, and the first step asks for one.
+  Its words come from the note, name no square and use no notation.
+- The first six are the pieces.
+  A lesson is done when `GET /api/walks` has a walk with its id as `note` and `status` `done`, and the next to take is the first that is not.
+- At the end of a part the only choice is the next part, at the end of a lesson the next lesson, and at the end of the last a game that goes on from its board.
+
 ### GET /api/encyclopedia/search
 
 `q` is a question or a few words, as a person would type them, up to 300 characters.
@@ -2065,6 +2086,8 @@ A `NoteBoard` is a position, or a line of moves to play through:
   "orientation": "white",
   "verdict": "White wins",
   "answer": null,
+  "name": null,
+  "question": null,
   "text": "White plays the rook to the fourth rank and hides the king behind it."
 }
 ```
@@ -2074,6 +2097,7 @@ A `NoteBoard` is a position, or a line of moves to play through:
   It is `null` for a game, for an opening's own moves, and for a board with an `answer`.
 - `answer` is the best move from `start_fen` as a `Move`, when the board is one to solve, and otherwise `null`.
   Ask before showing it or the `text`.
+- `name` and `question` are set in the first lessons (below) and `null` elsewhere: what the board is about ("How it takes"), and the words that ask for the move.
 
 ## Running the backend
 

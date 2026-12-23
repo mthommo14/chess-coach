@@ -387,7 +387,7 @@ def test_the_explanation_says_what_happens_when_it_is_taken_and_when_it_is_not(c
     assert out["brilliant"]["kind"] == "queen" and out["uci"] == "f3e5"
     assert out["comment"] == "Nxe5 leaves the queen on d1 to be taken, and it works whether they take it or not."
     [taken] = out["if_taken"]
-    assert (taken["san"], taken["comment"]) == ("Bxd1", "If the bishop takes the queen, you mate in 2.")
+    assert (taken["san"], taken["comment"]) == ("Bxd1", "If their bishop takes the queen, you mate in 2.")
     assert [m["san"] for m in taken["line"]] == ["Bxd1", "Bxf7+", "Ke7", "Nd5#"]
     assert out["if_refused"]["comment"] == "If they leave the queen alone, you win a bishop and a pawn for a knight."
     assert client.post("/api/brilliant/why", json={"fen": legal.fen(), "move": "f3e5"}).json()["uci"] == "f3e5"

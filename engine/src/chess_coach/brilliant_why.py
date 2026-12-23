@@ -99,7 +99,7 @@ def _answer(board: chess.Board, move: chess.Move, found: dict, info: chess.engin
     reply = info["pv"][0]
     if found["gives"] and chess.square_name(reply.to_square) == found["square"]:
         taker = chess.piece_name(after.piece_type_at(reply.from_square))
-        when = f"If the {taker} takes the {found['gives']}"
+        when = f"If their {taker} takes {'yours' if taker == found['gives'] else 'the ' + found['gives']}"
     elif found["gives"]:
         when = f"If they leave the {found['gives']} alone"
     else:

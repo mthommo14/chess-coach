@@ -286,7 +286,7 @@ def build(count: int = 10, *, title: str | None = None, session_id: str | None =
     text = " and ".join(parts)
     rationale = f"{text[0].upper()}{text[1:]}."
     back = comeback.schedule(state.attempts())
-    if again := sum(p["id"] in back for p in puzzles):
+    if not asked.again and (again := sum(p["id"] in back for p in puzzles)):
         rationale += f" {again} of them went wrong before and {'comes' if again == 1 else 'come'} back."
     summary = state.create_set(_unused(title or _subject(asked)), rationale, puzzles, session_id)
     return summary | {"from_your_games": mine, "asked_for": count}
