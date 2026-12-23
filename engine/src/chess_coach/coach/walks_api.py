@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from chess_coach import knowledge, path
+from chess_coach import knowledge, openings, path
 from chess_coach.api import ApiError
 from chess_coach.coach import plan, walks
 
@@ -89,6 +89,8 @@ def _plan(body: WalkIn) -> dict:
         return plan.of_note(note, body.side)
     except plan.PlanError as err:
         raise ApiError(*((400, "bad_request") if body.line else (404, "not_found")), str(err)) from err
+    except openings.BookMissingError as err:
+        raise ApiError(503, "unavailable", str(err)) from err
 
 
 def _doing(what, *args) -> dict:

@@ -866,7 +866,8 @@ A `GameSummary` plus everything the review screen shows.
   A moment can still drop out when costlier ones follow it, because there are never more than five.
 - `start_fen` is where the game began.
   After a set-up position the number and the side of a move come from its `fen_before` and not from its `ply`, no opening is named, and the phases go by the pieces that are left.
-- `opening_played` is the longest opening of the book that the game's moves are, by the name that `POST /api/walks` takes, or `null`.
+- `opening_played` is the opening of the book that the game became, by the name that `POST /api/walks` takes, or `null`.
+  It goes by the positions, so a game that came to the Catalan by another order of moves is a Catalan.
   `opening` is the site's own name, which the book may not have.
 
 ### Job
@@ -1309,6 +1310,7 @@ Send exactly one of `opening` (its name), `note` (the id of a teaching note), `l
 - `session_id` is the conversation it belongs to, or `null`.
 
 Returns `200` with the `Walk` at its first step, `404` with `not_found` for an opening or a note that does not exist or has nothing to show on a board, or `400` for a line that cannot be played.
+The first opening on a new installation waits some seconds for the opening book to be fetched, and `503` with `unavailable` means that it could not be.
 It waits for no long search, because later parts are worked out afterwards.
 
 ### GET /api/walks

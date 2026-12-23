@@ -7,15 +7,17 @@
   parquet/opening_moves.parquet and so in the `opening_moves` table of coach.duckdb. The same command builds it from
   games.parquet, and so does `refresh` after new games arrive.
 
-Positions in his games are compared by `key`: the piece placement and the side to move, as the shared board does, so
-a position reached in another move order is the same position. The book is compared by move sequence, as the
-dataset defines its lines.
+Positions are compared by `key`: the piece placement and the side to move, as the shared board does, so a position
+reached in another move order is the same position. That goes for his games and for the name of an opening. Only what a
+lesson is drafted from follows the moves of a line in the order the dataset has them.
 """
 
 import difflib
+import itertools
 import json
 import os
 import re
+import threading
 import time
 import unicodedata
 import urllib.request
@@ -28,7 +30,7 @@ from pathlib import Path
 import chess
 import duckdb
 
-from chess_coach import db
+from chess_coach import config, db
 from chess_coach.config import USER_AGENT, coach_db, games_parquet, parquet_dir, shared_dir
 from chess_coach.lazy import pl, schemas
 
@@ -191,14 +193,42 @@ class Book:
     def named(self, moves) -> list[Opening]:
         return self.names_at.get(tuple(moves), [])
 
+    @cached_property
+    def _positions(self) -> dict[str, Opening | None]:
+        """Every position the named lines go through, with the opening whose line ends there."""
+        out: dict[str, Opening | None] = {}
+        board, had = chess.Board(), ()
+        for o in sorted(self.openings, key=lambda o: (o.uci, o.name)):
+            same = sum(1 for _ in itertools.takewhile(lambda p: p[0] == p[1], zip(had, o.uci, strict=False)))
+            while len(board.move_stack) > same:
+                board.pop()
+            for uci in o.uci[same:]:
+                board.push_uci(uci)
+                out.setdefault(key(board), None)
+            out[key(board)] = out[key(board)] or o
+            had = o.uci
+        return out
+
+    @cached_property
+    def _longest(self) -> int:
+        return max((len(o.uci) for o in self.openings), default=0)
+
+    def along(self, moves) -> list[tuple[bool, Opening | None]]:
+        """After each of these moves (UCI): whether the position is in the book, and the opening the game is by then,
+        which is the last of its positions that has a name. The order of the moves does not matter: a Catalan that began
+        as an Indian is a Catalan. It ends where no line of the book is that long."""
+        moves, board, now, out = tuple(moves)[: self._longest], chess.Board(), None, []
+        for i, uci in enumerate(moves, start=1):
+            board.push_uci(uci)
+            at = key(board)
+            # Two openings can meet in one position, and then the moves say which it was.
+            now = next(iter(self.named(moves[:i])), None) or self._positions.get(at) or now
+            out.append((at in self._positions, now))
+        return out
+
     def deepest_name(self, moves) -> Opening | None:
-        """The named line that ends deepest along this sequence of moves."""
-        moves = tuple(moves)
-        for i in range(len(moves), 0, -1):
-            found = self.named(moves[:i])
-            if found:
-                return min(found, key=lambda o: o.name)
-        return None
+        """The opening that these moves are."""
+        return next((now for _, now in reversed(self.along(moves))), None)
 
     def by_name(self, name: str) -> Opening | None:
         """The opening with this name (case and punctuation ignored): its shortest line, as the dataset defines it."""
@@ -278,7 +308,7 @@ def strip_accents(text: str) -> str:
 def book() -> Book:
     path = book_parquet()
     if not path.exists():
-        raise BookMissingError("The opening book has not been imported yet: run `chess-coach openings`.")
+        raise BookMissingError("The opening book is not here yet.")
     con = duckdb.connect(":memory:")
     try:
         rows = con.execute("SELECT eco, name, uci, san FROM read_parquet(?)", [str(path)]).fetchall()
@@ -289,6 +319,29 @@ def book() -> Book:
 
 class BookMissingError(RuntimeError):
     """The opening book has not been imported."""
+
+
+_fetching = threading.Lock()
+
+
+def fetched_book() -> Book:
+    """The book for something that cannot do without it: fetched first when it is not here, which takes some seconds
+    and happens once."""
+    try:
+        return book()
+    except BookMissingError:
+        if config.offline() or config.hosted():
+            raise
+    with _fetching:
+        if not book_parquet().exists():
+            try:
+                download()
+                import_book()
+            except OSError as err:
+                raise BookMissingError(
+                    "The opening book is not here yet, and it could not be fetched just now. Try again in a minute."
+                ) from err
+    return book()
 
 
 def lichess_url(name: str) -> str:

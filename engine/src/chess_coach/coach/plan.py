@@ -92,7 +92,7 @@ def _asks(fen: str, moves: list[str], side: str, slip: int | None = None) -> lis
 
 def find_opening(name: str) -> openings.Opening:
     """The opening a player means: by its full name, or the shortest line with all of their words in its name."""
-    book = openings.book()
+    book = openings.fetched_book()
     if found := book.by_name(name):
         return found
     close, exact = book.search(name, limit=5)
@@ -109,7 +109,7 @@ def named(text: str) -> openings.Opening | knowledge.Note | None:
     if len(notes) == 1:  # "the bishop" is a piece before it is a part of the names of openings
         return _taught(notes[0])
     asked, family = _telling(text), {}
-    found, exact = openings.book().search(text, limit=50)
+    found, exact = openings.fetched_book().search(text, limit=50)
     for o in found if asked and exact else []:
         if asked == _telling(o.name) or asked in map(_telling, re.split("[:,]", o.name)):
             family.setdefault(_telling(o.name.split(":")[0]), o)

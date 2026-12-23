@@ -297,7 +297,7 @@ def _when(headers: chess.pgn.Headers) -> datetime:
 
 def _named(moves: list[str]) -> str | None:
     try:
-        found = openings.book().deepest_name(moves)
+        found = openings.fetched_book().deepest_name(moves)
     except openings.BookMissingError:
         return None
     return found.name if found else None

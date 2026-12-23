@@ -478,15 +478,10 @@ def book_names(ucis: list[str]) -> list[str | None]:
     from chess_coach import openings
 
     try:
-        book = openings.book()
+        along = openings.book().along(ucis)
     except openings.BookMissingError:
-        return [None] * len(ucis)
-    out: list[str | None] = []
-    for i in range(1, len(ucis) + 1):
-        if not book.is_book(ucis[:i]):
-            break
-        named = book.deepest_name(ucis[:i])
-        out.append(named.name if named else None)
+        along = []
+    out = [named.name if known and named else None for known, named in along]
     return out + [None] * (len(ucis) - len(out))
 
 

@@ -44,7 +44,7 @@ def look_at(site: str, who: str, color: str, after: tuple[str, ...]) -> dict:
     games = [g for g in _newest(site, name) if g["rules"] == "chess" and g[color]["username"].lower() == name]
     start = lessons.board_after(after)
     at, found, kinds = openings.key(start), _Branch(), Counter()
-    book = openings.book()
+    book = openings.fetched_book()
     for game in games:
         rows = openings.game_rows(game["url"], game["pgn"], color)
         first = next((i for i, row in enumerate(rows) if row["key_before"] == at), None)

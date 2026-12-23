@@ -264,7 +264,7 @@ def find_openings(args: dict) -> dict:
         raise ToolError("Give at least two characters of the opening's name.")
     after = _san_moves(args.get("after") or [])
     try:
-        found, exact = openings.book().search(query, after, limit=max(1, min(int(args.get("limit", 8)), 20)))
+        found, exact = openings.fetched_book().search(query, after, limit=max(1, min(int(args.get("limit", 8)), 20)))
     except openings.BookMissingError as err:
         raise ToolError(str(err)) from err
     white, black = openings.game_index("white"), openings.game_index("black")

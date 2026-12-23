@@ -444,7 +444,7 @@ def links(opening: Opening) -> list[dict]:
 
 def find_opening(name: str) -> Opening:
     """The opening with exactly this name in the dataset, or a LessonError naming the closest ones."""
-    book = openings.book()
+    book = openings.fetched_book()
     found = book.by_name(name)
     if found is not None:
         return found
