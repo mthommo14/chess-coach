@@ -4,7 +4,7 @@ import type { AppPlace, BoardEvent, BrilliantLine, BrilliantWhy, Color, Training
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
-import { newGame, setUp } from '../board/play/open';
+import { newGame, newGameForTwo, setUp } from '../board/play/open';
 import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBest, showBoard, showLine, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
 import { messageOf, tell } from '../drive/walks';
@@ -120,6 +120,7 @@ function act(one: Act, words: string) {
 
 function goThere(place: AppPlace) {
   if (place === 'new_game') newGame();
+  else if (place === 'game_for_two') newGameForTwo();
   else if (place === 'set_up') setUp();
   else visit(place);
 }

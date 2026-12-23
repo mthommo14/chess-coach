@@ -264,7 +264,7 @@ export interface BoardEvent {
 
 /** Answers to press in place of typing them. */
 /** A place of the app that an answer opens: one of its pages, or the window for a new game or for a position. */
-export type AppPlace = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you' | 'new_game' | 'set_up';
+export type AppPlace = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you' | 'new_game' | 'game_for_two' | 'set_up';
 
 export interface ApiChoices {
   readonly prompt: string | null;

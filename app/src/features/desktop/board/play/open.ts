@@ -8,8 +8,8 @@ import { closeOver } from '../../shell/Over';
 import { toBoard } from '../../shell/Skips';
 
 export type Open =
-  /** `fen` is where the game begins, when that is known already. */
-  | { readonly what: 'game'; readonly fen: string | null }
+  /** `fen` is where the game begins, when that is known already. `two` when two people here want to play. */
+  | { readonly what: 'game'; readonly fen: string | null; readonly two: boolean }
   | { readonly what: 'setup' }
   /** What has to be known of a pasted game that is on a board. */
   | { readonly what: 'keep'; readonly read: ReadGame; readonly board: string };
@@ -22,7 +22,8 @@ function set(next: Open | null) {
   for (const listener of listeners) listener();
 }
 
-export const newGame = (fen: string | null = null) => set({ what: 'game', fen });
+export const newGame = (fen: string | null = null) => set({ what: 'game', fen, two: false });
+export const newGameForTwo = () => set({ what: 'game', fen: null, two: true });
 export const setUp = () => set({ what: 'setup' });
 export const askAbout = (read: ReadGame, board: string) => set({ what: 'keep', read, board });
 export const closeWindow = () => set(null);

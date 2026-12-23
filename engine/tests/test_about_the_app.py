@@ -29,7 +29,7 @@ def test_one_button_can_open_a_place_of_the_app():
 def test_every_page_of_the_app_can_be_opened_and_has_its_name_on_the_page_about_it():
     kinds = re.search(r"export type LibraryView = ([^;]+);", (APP / "store" / "model.ts").read_text("utf-8"))
     pages = re.findall(r"'(\w+)'", kinds[1])
-    assert sorted(doing.PLACES) == sorted([*pages, "new_game", "set_up"])
+    assert sorted(doing.PLACES) == sorted([*pages, "new_game", "game_for_two", "set_up"])
     names = re.findall(r"view: '\w+', label: '([^']+)'", (APP / "shell" / "places.ts").read_text("utf-8"))
     text = knowledge.notes()["computers/find-your-way"].text
     assert len(names) == len(pages) - 1 and [n for n in names if f'"{n}"' not in text] == []

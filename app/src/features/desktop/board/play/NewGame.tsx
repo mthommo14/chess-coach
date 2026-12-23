@@ -10,7 +10,7 @@ import { newId, useBoard } from '../../store/workspace';
 import { Btn, pickByKey, Segment, SideSquare } from '../../ui';
 import { CLOCKS } from './clock';
 import { closeForBoard } from './open';
-import { againstWhom, boardFor, FIRST_WISHES, type Wishes } from './wishes';
+import { againstWhom, boardFor, FIRST_WISHES, isSetUp, type Wishes } from './wishes';
 
 const SIDES = [
   { value: 'white', label: <><SideSquare color="white" />White</> },
@@ -18,14 +18,14 @@ const SIDES = [
   { value: 'either', label: 'Either' },
 ] as const;
 
-/** `fen` is a position that was set up for this game. */
-export function NewGame({ fen, onClose }: { readonly fen: string | null; readonly onClose: () => void }) {
+/** `fen` is a position that was set up for this game. `two` when two people here want to play. */
+export function NewGame({ fen, two: forTwo, onClose }: { readonly fen: string | null; readonly two: boolean; readonly onClose: () => void }) {
   const board = useBoard();
-  const [wishes, setWishes] = useState(FIRST_WISHES);
+  const [wishes, setWishes] = useState<Wishes>(forTwo ? { ...FIRST_WISHES, against: 'person' } : FIRST_WISHES);
   // The position on the board is offered where a game can begin from it.
   const shown = shownFen(board);
   const here = fen ?? (shown.split(' ')[0] === START_FEN.split(' ')[0] || isOver(shown) ? null : shown);
-  const [from, setFrom] = useState<'start' | 'here'>(fen ? 'here' : 'start');
+  const [from, setFrom] = useState<'start' | 'here'>(fen || (here && isSetUp(board)) ? 'here' : 'start');
   const opponents = againstWhom(useStrength().data?.level ?? null);
   const at = opponents.findIndex(({ value }) => value === wishes.against);
   const two = wishes.against === 'person';

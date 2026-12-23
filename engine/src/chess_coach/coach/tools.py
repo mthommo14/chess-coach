@@ -2023,7 +2023,8 @@ SPECS: list[Spec] = [
                                 "type": "string",
                                 "enum": list(doing.PLACES),
                                 "description": "opens this place in the app, and sends nothing. you: account, name, "
-                                "level, other players, colours, sounds, engine",
+                                "level, other players, colours, sounds, engine. "
+                                "game_for_two: a game between two people here",
                             },
                         },
                         "required": ["label"],

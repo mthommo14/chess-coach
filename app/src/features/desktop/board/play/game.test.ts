@@ -19,6 +19,7 @@ import {
   playAgain,
   playEnding,
   playFen,
+  positionBoard,
   resign,
   resultOf,
   takeBack,
@@ -32,7 +33,7 @@ import { canLookThrough, keepGame, lookedAt, playedGame } from './kept';
 import { riskOf } from './risk';
 import { beginningOf, saidInGame } from './said';
 import { warningOffers, warns } from './warning';
-import { againstWhom, boardFor, FIRST_WISHES } from './wishes';
+import { againstWhom, boardFor, FIRST_WISHES, isSetUp } from './wishes';
 
 /** The player's moves and Stockfish's in turn, a second apart. */
 function plays(board: Board, moves: string, from = 0): Board {
@@ -240,3 +241,13 @@ describe('what somebody wants of a new game', () => {
     expect(boardFor('b', { ...FIRST_WISHES, against: 'person', turns: true, clock: '10' }, null, 0)).toMatchObject({ opponent: null, subject: { people: { turns: true }, clock: clockFor('10') } });
   });
 });
+
+  test('begins from a position that was set up for it, and not from the end of the game before', () => {
+    const fen = '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1';
+    const pawns = gameFrom('b', { fen, color: 'white', level: 1 });
+    expect(isSetUp(pawns)).toBe(true);
+    expect(isSetUp(positionBoard('b', fen))).toBe(true);
+    expect(isSetUp(positionBoard('b', START_FEN))).toBe(false);
+    expect(isSetUp(positionBoard('b', fen, { caption: { left: '', right: null, under: '' } }))).toBe(false);
+    expect(isSetUp(plays(pawns, 'e2e4 e7e5'))).toBe(false);
+  });

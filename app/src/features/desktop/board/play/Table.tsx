@@ -29,7 +29,7 @@ export function Table() {
   return (
     <>
       <span className="sr-only" role="status">{said ? beginningOf(board) : ''}</span>
-      {open?.what === 'game' ? <NewGame fen={open.fen} onClose={close} /> : null}
+      {open?.what === 'game' ? <NewGame fen={open.fen} two={open.two} onClose={close} /> : null}
       {open?.what === 'setup' ? <SetUpWindow onClose={close} /> : null}
       {open?.what === 'keep' ? <AddGame known={open} onClose={close} /> : null}
     </>
