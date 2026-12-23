@@ -6,7 +6,7 @@ import type { AssistantItem, TranscriptItem } from '@/features/chat/chatReducer'
 
 import { plural } from '../format';
 import type { Choices } from '../store/model';
-import { answerOf } from './messages';
+import { answerOf, type Told } from './messages';
 import { sayMoves } from './moves';
 
 const ENDS = /[.!?:,;]$/;
@@ -35,11 +35,26 @@ export function questionIn(items: readonly TranscriptItem[]): string | null {
   return part?.kind === 'text' ? (plainWords(part.text).split(/(?<=[.!?]) /).at(-1)!.match(/.*\?$/)?.[0] ?? null) : null;
 }
 
-export function spokenAnswer(item: AssistantItem, choices: Choices | null): string {
+export function spokenAnswer(item: AssistantItem): string {
   const said = answerOf(item).rows.flatMap((row) =>
     row.parts.map((part) => (typeof part === 'string' ? sayMoves(plainWords(part)) : part.kind === 'set' ? `${part.set.title}, ${plural(part.set.count, 'puzzle')}.` : `${part.lesson.title}, a lesson.`)),
   );
   if (item.status === 'stopped') said.push('Stopped.');
-  if (choices) said.push(...(choices.prompt ? [ended(choices.prompt)] : []), ...choices.options.map((option, index) => `${index + 1}: ${ended(option.label)}`));
   return said.join(' ');
+}
+
+/** "What next? 1: Show me a trap. 2: Play it." */
+export const spokenChoices = ({ prompt, options }: Choices): string => [...(prompt ? [ended(prompt)] : []), ...options.map((option, index) => `${index + 1}: ${ended(option.label)}`)].join(' ');
+
+/** What the app says by itself about the board, as it is read out. */
+export const spokenTold = ({ speaker, parts, note }: Told): string =>
+  [speaker ? `${speaker.name}:` : '', ...parts.map((part) => (typeof part === 'string' ? sayMoves(plainWords(part)) : '')), note ? sayMoves(ended(note)) : ''].filter(Boolean).join(' ');
+
+/** What makes a row another one: a count that goes on, "6 of 43", is not news each time. */
+const newsOf = (row: Told): string => `${row.id} ${spokenTold(row).replace(/\d+ of \d+/g, '')}`;
+
+/** What was told since `before`, for reading out. When a whole game or set comes at once, that is only how it went. */
+export function toldSince(before: readonly string[], rows: readonly Told[]): { readonly news: readonly string[]; readonly says: string } {
+  const fresh = rows.filter((row) => !before.includes(newsOf(row)));
+  return { news: rows.map(newsOf), says: (fresh.length > 2 ? fresh.slice(0, 1) : fresh).map(spokenTold).join(' ') };
 }

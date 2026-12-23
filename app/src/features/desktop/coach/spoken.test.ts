@@ -1,19 +1,39 @@
 import type { AssistantItem } from '@/features/chat/chatReducer';
 
-import { plainWords, questionIn, spokenAnswer } from './spoken';
+import type { Told } from './messages';
+import { plainWords, questionIn, spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { serverText, troubleText } from './trouble';
 
 const answer = (text: string, status: AssistantItem['status'] = 'done'): AssistantItem => ({ kind: 'assistant', id: 'a', createdAt: '', status, parts: [{ kind: 'text', id: 't', text }] });
 
 test('an answer is read without its signs, with its moves in words', () => {
-  expect(spokenAnswer(answer('**Yes.** After 7.Nxf7 the king takes.\n\n- one\n- *two*'), null)).toBe('Yes. After 7, knight takes f7 the king takes. one. two.');
+  expect(spokenAnswer(answer('**Yes.** After 7.Nxf7 the king takes.\n\n- one\n- *two*'))).toBe('Yes. After 7, knight takes f7 the king takes. one. two.');
   expect(plainWords('# The plan\n\nSee [the note](https://example.org).\n\n| a | b |\n|---|---|\n| 1 | 2 |')).toBe('The plan. See the note. a, b. 1, 2.');
 });
 
 test('the answers to press come after it, and a stopped answer says so', () => {
   const choices = { prompt: 'What next?', options: [{ label: 'Show me a trap', message: '', detail: null, start: null }, { label: 'Play it', message: '', detail: null, start: null }] };
-  expect(spokenAnswer(answer('That is it.'), choices)).toBe('That is it. What next? 1: Show me a trap. 2: Play it.');
-  expect(spokenAnswer(answer('That', 'stopped'), null)).toBe('That. Stopped.');
+  expect(spokenChoices(choices)).toBe('What next? 1: Show me a trap. 2: Play it.');
+  expect(spokenAnswer(answer('That', 'stopped'))).toBe('That. Stopped.');
+});
+
+describe('what the app says by itself is read when it is new', () => {
+  const row = (id: string, ...parts: string[]): Told => ({ id, spot: null, parts });
+  const why = row('why', 'All 10 are from real games.');
+  const { news } = toldSince([], [why]);
+  test('why a try was wrong, with its moves in words', () => {
+    expect(toldSince(news, [why, row('stands', '**21.Kh1** loses the rook.')]).says).toBe('21, king h1 loses the rook.');
+    expect(toldSince(news, [why]).says).toBe('');
+  });
+  test('a count that goes on is read once', () => {
+    const looking = (at: number) => [row('verdict', `Stockfish is looking at the moves, ${at} of 43.`)];
+    const first = toldSince(news, looking(1));
+    expect(first.says).toBe('Stockfish is looking at the moves, 1 of 43.');
+    expect(toldSince(first.news, looking(2)).says).toBe('');
+    expect(toldSince(first.news, [row('verdict', 'White won.'), row('move 3', 'a'), row('move 9', 'b')]).says).toBe('White won.');
+  });
+  test('who moved in a game between AIs, and what is noted under it', () =>
+    expect(toldSince([], [{ ...row('move 1', '1.e4 The centre.'), speaker: { color: 'white', name: 'Opus', seconds: 3 }, note: 'Not a legal move' }]).says).toBe('Opus: 1, pawn e4 The centre. Not a legal move.'));
 });
 
 test('what the newest words ask is their last sentence', () => {

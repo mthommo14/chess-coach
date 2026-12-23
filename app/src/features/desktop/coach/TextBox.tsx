@@ -63,6 +63,7 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
             ref={field}
             rows={1}
             aria-label="Ask the coach"
+            aria-description={placeholder}
             aria-keyshortcuts="/"
             placeholder={placeholder}
             enterKeyHint="send"

@@ -14,7 +14,7 @@ import { Btn, Dots, IconBtn, Mini, Row as MadeRow, San, SideSquare, Sign } from 
 import { Markdown } from './Markdown';
 import { answerOf, linesOf, pictureOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
 import type { KnownLine } from './moves';
-import { spokenAnswer } from './spoken';
+import { spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { troubleText } from './trouble';
 
 /** What pressing something in the talk does. */
@@ -47,7 +47,8 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
 }) {
   const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null);
   const keys = useTalkKeys(list);
-  const said = useSaid(chat, choices);
+  const said = useSaid(chat);
+  const told = useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : [])));
   const now = nowOf(entries, around.onBoard);
   return (
     <>
@@ -66,16 +67,30 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
         </ol>
       </div>
       {away ? <IconBtn icon="arrow-down" label="To the newest words" className="newest" onClick={toEnd} /> : null}
-      <p className="sr-only" aria-live="polite">{said}</p>
+      <p className="sr-only" aria-live="polite">
+        {said}
+        {/* Of its own, so that the words are not read once more when the answers go. */}
+        <span>{said && choices ? ` ${spokenChoices(choices)}` : ''}</span>
+      </p>
+      <p className="sr-only" aria-live="polite">{told}</p>
     </>
   );
 }
 
 /** What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened. */
-function useSaid(chat: ChatState, choices: Choices | null): string {
+function useSaid(chat: ChatState): string {
   const done = chat.items.findLast((item): item is AssistantItem => item.kind === 'assistant' && item.status !== 'streaming');
   const [before] = useState(done?.id);
-  return done && done.id !== before ? spokenAnswer(done, choices) : '';
+  return done && done.id !== before ? spokenAnswer(done) : '';
+}
+
+/** The same for what the app says by itself: why a try was wrong, how a puzzle or a game went. */
+function useTold(rows: readonly Told[]): string {
+  const [heard, setHeard] = useState(() => ({ news: toldSince([], rows).news, says: '', count: 0 }));
+  const { news, says } = toldSince(heard.news, rows);
+  if (news.join('\n') !== heard.news.join('\n')) setHeard({ news, says: says || heard.says, count: heard.count + (says ? 1 : 0) });
+  // The same words about another try are read again.
+  return `${heard.says}${heard.count % 2 === 1 ? '\u00a0' : ''}`;
 }
 
 /** Where the newest part starts: at the question, or at its answer where the question would take the room of the answer. */
@@ -217,6 +232,7 @@ function Mine({ item }: { readonly item: UserItem }) {
   const cut = isLong(text) && !all;
   return (
     <li className="me" data-starts>
+      <span className="sr-only">You: </span>
       {san ? <San number={number} san={san} /> : cut ? <span className="long">{text}</span> : (answer?.move ?? text)}
       {cut ? <button type="button" onClick={() => setAll(true)}>Show all of it</button> : null}
     </li>
