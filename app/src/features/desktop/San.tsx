@@ -32,7 +32,7 @@ export function Notation({ san }: { readonly san: string }) {
 }
 
 /** A move. With `onPress` it is a button that shows the position after it. */
-export function San({ san, number = '', className = 'move', current = false, onPress, children }: {
+export function San({ san, number = '', className = 'move', current = false, onPress, stop, children }: {
   readonly san: string;
   /** "5." or "5..." before it. */
   readonly number?: string;
@@ -41,6 +41,8 @@ export function San({ san, number = '', className = 'move', current = false, onP
   /** The move on the board. */
   readonly current?: boolean;
   readonly onPress?: () => void;
+  /** Its place in a list that is one stop of the Tab key, from `useStops`. */
+  readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number };
   /** After the move: a grade. */
   readonly children?: ReactNode;
 }) {
@@ -54,7 +56,7 @@ export function San({ san, number = '', className = 'move', current = false, onP
   const said = `${number ? `${number} ` : ''}${sayMove(san)}`;
   if (onPress) {
     return (
-      <button type="button" className={className} aria-label={said} aria-current={current || undefined} onClick={onPress}>
+      <button type="button" className={className} aria-label={said} aria-current={current || undefined} onClick={onPress} {...stop}>
         {signs}
       </button>
     );
