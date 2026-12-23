@@ -73,30 +73,6 @@ def _line(b: chess.Board, pv: list[chess.Move], plies: int) -> list[str]:
     return out
 
 
-def _facts(b: chess.Board, ucis: list[str]) -> list[dict]:
-    """What each move of a line does that anyone can check on the board: takes, checks, mates, promotes, attacks."""
-    b = b.copy(stack=False)
-    out = []
-    for uci in ucis:
-        move = chess.Move.from_uci(uci)
-        fact = []
-        if b.is_capture(move):
-            taken = chess.PAWN if b.is_en_passant(move) else b.piece_type_at(move.to_square)
-            fact.append(f"takes the {commentary.PIECES[taken]} on {chess.square_name(move.to_square)}")
-        if move.promotion:
-            fact.append(f"promotes to a {commentary.PIECES[move.promotion]}")
-        name = words.numbered(b.fen(), [uci])
-        if not fact and (threat := commentary.what_it_does(b, move)):
-            fact.append(threat)
-        b.push(move)
-        if b.is_checkmate():
-            fact.append("checkmate")
-        elif b.is_check():
-            fact.append("check")
-        out.append({"uci": uci, "move": name, "does": ", ".join(fact) or None})
-    return out
-
-
 def _told(start: chess.Board, ucis: list[str], *, asked: bool, quiet: bool = False) -> list[str]:
     """As much of a line as makes its point, cut where a count means something. Stockfish's lines run on for moves
     that have nothing to do with the question, and stop in the middle of trades. `asked` keeps the length the player
