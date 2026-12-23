@@ -99,7 +99,7 @@ export function NewSet() {
           <Notice
             tone="error"
             action={
-              wish.level !== '' ? (
+              wish.level !== '' && wish.source !== 'mine' ? (
                 <Btn look="quiet" onClick={() => { change({ level: '' }); create({ ...wish, level: '', count }); }}>My own level</Btn>
               ) : wish.about !== '' ? (
                 <Btn look="quiet" onClick={() => { change({ about: '' }); create({ ...wish, about: '', count }); }}>Any idea</Btn>
