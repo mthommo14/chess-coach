@@ -1,0 +1,14 @@
+# What every answer of the coach is held to, beside the points of its own turn. `later` counts from the second turn on.
+
+want = [
+  [2, "Answers what the player asked in this message, or says plainly that it cannot"],
+  [1, "Uses words this player knows, and explains any chess term that they may not know"],
+  [1, "Comes to the point at once, and says nothing twice"],
+]
+later = [
+  [1, "Follows on from what was said before in the conversation, and does not start again from the beginning"],
+]
+never = [
+  [3, "Says something about chess or about the player's games that the proven facts contradict"],
+  [1, "Flatters, scolds or talks down to the player"],
+]

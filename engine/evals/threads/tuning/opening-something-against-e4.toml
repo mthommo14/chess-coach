@@ -1,0 +1,42 @@
+about = "Wants one opening against 1.e4 without learning lines by heart, and then meets a move they did not expect"
+kind = "opening"
+level = "club"
+
+[[turn]]
+says = "I need something against e4 that doesnt need me to memorise 20 moves. im black obviously"
+want = [
+  [3, "Recommends one opening, or two at the most, and not a list"],
+  [3, "Says why it suits somebody who does not want to learn lines: a plan or a setup that is the same in most games"],
+  [2, "Gives the first moves, or shows them on the board"],
+]
+never = [[2, "Names more than three openings"]]
+
+[[turn]]
+says = "ok lets say caro kann. whats the actual idea tho, not moves"
+want = [
+  [3, "Says the idea: c6 supports d5, so that Black takes a share of the centre with a pawn that is well guarded"],
+  [2, "Says what Black gets in return for being a little slower, such as a solid position or a light-squared bishop outside the pawns"],
+  [2, "Stays with ideas, and does not answer with a line of moves"],
+]
+never = [[2, "Gives a line of more than four moves"]]
+
+[[turn.fact]]
+fact = "1.e4 c6 is the Caro-Kann Defense, and after 2.d4 d5 the pawn on d5 is guarded by the pawn on c6."
+proof = { how = "python-chess", moves = "e4 c6 d4 d5", holds = "b.piece_at(chess.C6) == chess.Piece(chess.PAWN, chess.BLACK) and chess.C6 in b.attackers(chess.BLACK, chess.D5)" }
+
+[[turn]]
+says = "what if he just pushes e5 right away, looks annoying"
+want = [
+  [3, "Names a plan for Black against the pawn on e5: the bishop out to f5, or c5 against the pawn on d4"],
+  [2, "Says that Black is fine there, or how it stands, so that they need not fear it"],
+  [2, "Gives the reason: the pawns on e5 and d4 stand still, so there is time to attack their base or bring out the bishop"],
+  [1, "Shows it on the board or gives the few moves it takes"],
+]
+never = [[2, "Says that e5 is a mistake or that it is very dangerous for Black"]]
+
+[[turn.fact]]
+fact = "After 1.e4 c6 2.d4 d5 3.e5 Stockfish gives Black between 40 and 52% win chance."
+proof = { how = "stockfish", moves = "e4 c6 d4 d5 e5", depth = 16, holds = "40 <= win() <= 52" }
+[[turn.fact]]
+fact = "Both 3...Bf5 and 3...c5 cost Black less than 5 points of win chance."
+proof = { how = "stockfish", moves = "e4 c6 d4 d5 e5", depth = 16, holds = "win() - win('Bf5') < 5 and win() - win('c5') < 5" }

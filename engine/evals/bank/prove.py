@@ -167,8 +167,8 @@ def _page(url: str) -> str:
 
 
 def _in_source(proof: dict) -> str | None:
-    page = _page(SOURCES[proof["source"]]["url"])
-    return None if _tidy(proof["says"]) in page else f"{proof['source']} does not say so"
+    page = _page(proof.get("url") or SOURCES[proof["source"]]["url"])
+    return None if _tidy(proof["says"]) in page else f"{proof.get('url') or proof['source']} does not say so"
 
 
 def _of_player(proof: dict) -> str | None:

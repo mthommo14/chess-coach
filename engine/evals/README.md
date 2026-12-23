@@ -47,6 +47,45 @@ Twenty-four are analysed and the newest is not, as after a real evening of chess
 Every case starts from a fresh copy, so nothing carries over from one to the next.
 A run never reads the real player's data and never calls Chess.com (`CHESS_COACH_OFFLINE=1`).
 
+## Conversations, marked in shades
+
+"I put in this, I want to see this, then I put in this follow-up."
+A conversation in `threads/tuning/` is one file: what the player types, two to five times, and for each time what a good answer does.
+It never gives the exact words, and an answer that does most of it gets most of the marks.
+
+```toml
+about = "Believes that an attack on the rook forbids castling"   # one line for the report
+kind = "rule"          # one of KINDS in threads.py
+level = "beginner"     # new, beginner, club, strong or master
+
+[[turn]]
+says = "why cant i castle when the rook is attacked"             # as a person types it
+board = { moves = "e4 e5 Nf3 Nc6", side = "white" }              # only if they have one before them; or fen = "..."
+want = [                                                         # two to six, each with its weight from 1 to 3
+  [3, "Says that they can castle when the rook is attacked"],
+  [1, "Gives them a way to check it in their own game, or shows it on the board"],
+]
+never = [[3, "Agrees that an attack on the rook forbids castling"]]   # may be left out
+
+[[turn.fact]]          # what makes the answer right, for the one who marks; the coach never sees it
+fact = "Castling is legal while the rook is attacked."
+proof = { how = "python-chess", fen = "4k3/1b6/8/8/8/8/5P1P/4K2R w K - 0 1", holds = "legal('O-O') and b.is_attacked_by(chess.BLACK, chess.H1)" }
+```
+
+To add one:
+
+1. Copy a file in `threads/tuning/`. Its name is the name of the conversation, in small letters with dashes.
+2. Write what a person would really type, spelling and all, and write it before you see what the coach answers.
+3. Write each point as one thing that an answer does: "Says that...", "Gives...", "Asks...". One point, one thing.
+4. Give 3 to what the answer is worth nothing without, 2 to what makes it good, 1 to what is nice to have.
+5. Leave out what holds for every answer, such as plain words: that is in `threads/always.toml`.
+6. A chess fact needs a proof, in the ways of [the bank](bank/README.md#how-a-fact-is-proven). `{ how = "source", url = "...", says = "..." }` quotes a public page.
+7. The board stays as it is until a turn brings another or the coach shows one.
+8. Run `uv run python -m evals.threads check`, and for one file `--only <its name>`.
+9. Do not change a point because the coach failed it. If the point itself was unfair, change it and say so in the file, with the date.
+
+`threads/held_out/` has the same kind of files, by somebody else. Nobody reads them while changing the coach.
+
 ## What code checks
 
 On every case:

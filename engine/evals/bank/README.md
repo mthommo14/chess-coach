@@ -75,7 +75,7 @@ quick = [row for row in rows if row["quick"]]
 | `stockfish` | `fen`, `moves`, `depth`, `holds` | The same, with Stockfish's searches at that depth. |
 | `book` | `name`, `moves` | The Lichess opening book gives these moves that name. |
 | `file` | `path`, `says` | A file of this repository, such as a coaching note, says this. |
-| `source` | `source`, `says` | The page of that name in `sources.json` says this. |
+| `source` | `source` or `url`, `says` | The page of that name in `sources.json`, or at that address, says this. |
 | `player` | `sql`, `is` | The data of the made-up player of `evals/make_player.py` gives this. |
 
 `fen` is the starting position when it is left out.
