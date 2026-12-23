@@ -34,7 +34,7 @@ export function Btn({ look = 'bare', icon, busy = false, hotkey, className = '',
       {busy && !icon ? <Dots /> : null}
       {icon ? busy ? <span className="in-place"><Dots /></span> : <Icon name={icon} /> : null}
       <span>{children}</span>
-      {hotkey ? <kbd>{hotkey}</kbd> : null}
+      {hotkey ? <kbd aria-hidden>{hotkey}</kbd> : null}
     </button>
   );
 }

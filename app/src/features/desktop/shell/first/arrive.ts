@@ -9,6 +9,8 @@ import { choiceOf } from '@/features/players/usePlayers';
 import { localId } from '@/lib/ids';
 import { setTimeZone } from '@/lib/time';
 
+import { focusBoard } from '../../board/play/open';
+import { backToText } from '../../coach/TextBox';
 import { askIn } from '../../coach/turns';
 import { isVacant } from '../../drive/begins';
 import { startWalk, tell, tellWords } from '../../drive/walks';
@@ -63,7 +65,7 @@ export async function arrive(arrival: Arrival): Promise<void> {
   provide('player', player);
   if (player.job) followJob(player.job);
   await begin(arrival, player);
-  show(player);
+  show(player, arrival.kind === 'rules' || arrival.kind === 'account' || arrival.kind === 'ask' ? backToText : focusBoard);
 }
 
 /** An empty board in an empty thread. What was begun before the answer keeps a thread of its own. */
@@ -121,11 +123,15 @@ async function meanwhile(id: string) {
   }
 }
 
-/** The app takes the page's place. The board goes to where it stands there, so it is seen to be the same one. */
-function show(player: PlayerDetails) {
+/**
+ * The app takes the page's place. The board goes to where it stands there, so it is seen to be the same one. What was
+ * pressed is gone with the page, so the keyboard goes to what comes next: a move, or an answer.
+ */
+function show(player: PlayerDetails, goOn: () => void) {
   const open = () => {
     setTimeZone(player.time_zone);
     setPlayer(player);
+    requestAnimationFrame(goOn);
   };
   window.history.replaceState(null, '', '/');
   if (typeof document.startViewTransition !== 'function' || reducedMotion()) return open();

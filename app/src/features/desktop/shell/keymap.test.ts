@@ -33,7 +33,9 @@ test('while typing, every letter is a letter', () => {
 test('in an empty text box the keys along the moves still go along the moves', () => {
   const empty = { typing: true, empty: true, onNothing: false, plays: true };
   expect(['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].map((key) => press(key, {}, empty))).toEqual(['back', 'on', 'start', 'end', 'pause']);
-  expect(['f', '/', '1'].map((key) => press(key, {}, empty))).toEqual([null, null, null]);
+  expect(['f', '1'].map((key) => press(key, {}, empty))).toEqual([null, null]);
+  // The key that leads there writes nothing for whoever is there already.
+  expect(press('/', {}, empty)).toBe('type');
   expect(press('ArrowLeft', {}, { ...empty, empty: false })).toBeNull();
 });
 

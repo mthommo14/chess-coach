@@ -20,12 +20,13 @@ export function usePageKeys(acts: KeyActs) {
       over: document.querySelector(':popover-open, dialog[open]') !== null,
       typing: at.matches('input:not([type=checkbox], [type=range]), textarea, select'),
       empty: at.matches('textarea') && (at as HTMLTextAreaElement).value === '',
-      onButton: at.closest('button, a, input, summary, [role=slider], [role=gridcell]') !== null,
-      onNothing: at === document.body || at === document.documentElement || at.matches('main, section'),
+      onButton: at.closest('button, a, input, summary, [role=slider]') !== null,
+      onNothing: at === document.body || at === document.documentElement || at.matches('main, section, [role=gridcell]'),
       plays: theRoundButton() !== null,
     });
     if (act === null) return;
-    if (act === 'press') theInkButton()?.click();
+    // A lesson that waits has only the round one to go on with.
+    if (act === 'press') (theInkButton() ?? theRoundButton())?.click();
     else if (act === 'pause') theRoundButton()?.click();
     else if (act === 'blur') (at as HTMLElement).blur();
     else acts[act]();

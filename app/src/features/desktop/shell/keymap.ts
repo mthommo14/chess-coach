@@ -35,7 +35,7 @@ export interface Where {
   readonly empty: boolean;
   /** The focus is on something that Enter and Space press or use. */
   readonly onButton: boolean;
-  /** The focus is on nothing. */
+  /** The focus is on nothing, or on a square that had no use for the key. */
   readonly onNothing: boolean;
   /** Something plays, or was playing and can go on. */
   readonly plays: boolean;
@@ -67,6 +67,8 @@ function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, e
   if (over) return null;
   if (altKey) return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
   if (key === 'Escape') return typing ? 'blur' : 'leave';
+  // Whoever was told that this key leads to the text box may be there already.
+  if (key === '/' && empty) return 'type';
   if (typing && !(empty && (STEPS.includes(key) || key === ' ' || key === 'Enter'))) return null;
   if (key === 'Enter') return onNothing || empty ? 'press' : null;
   if (key === ' ') return plays && !onButton ? 'pause' : null;
