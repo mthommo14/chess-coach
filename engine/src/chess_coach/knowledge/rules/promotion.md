@@ -12,6 +12,19 @@ Almost always a queen is right, because she is the strongest.
 The new piece works straight away, so promoting can give check or mate.
 At a tournament, put the new piece on the board before you press the clock, and ask the arbiter if no spare queen is there.
 
+## Asked
+
+- My pawn reached the other side. What can it become? Can I have two queens?
+  It becomes a queen, rook, bishop or knight at once, whichever you like.
+  It does not matter what has been captured, so you can have two queens or more.
+  Take a queen unless she would leave the enemy king without a move.
+- Does the new queen work straight away? Can promoting be checkmate?
+  The new piece works at once, so promoting can give check or even mate.
+  Before you push, check that the new queen cannot simply be taken.
+- Can a pawn stay a pawn on the last row?
+  It has to become something: a queen, rook, bishop or knight of its own colour.
+  It cannot stay a pawn or become a king.
+
 ## Boards
 
 - `7k/P7/8/8/8/8/8/K7 w - - 0 1` | best a8=Q+ | The new queen gives check at once.

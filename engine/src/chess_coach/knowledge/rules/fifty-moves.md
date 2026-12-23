@@ -10,3 +10,13 @@ Any capture and any pawn move starts the count again from zero.
 At seventy-five moves by each side the game is drawn without a claim.
 In practice it matters when one side is trying to mate a lone king and does not know how.
 King and rook need at most sixteen moves with best play, so there is time, but not for wandering.
+
+## Asked
+
+- Do I have only 16 moves to mate a lone king? How many moves until it is a draw?
+  There is no sixteen-move rule.
+  A player can claim a draw after fifty moves by each side with no capture and no pawn move.
+  A rook needs at most sixteen moves with best play, which may be where the number comes from.
+- What is the fifty-move rule?
+  After fifty moves by each side with no capture and no pawn move, a player can claim a draw.
+  Every capture and every pawn move starts the count again.

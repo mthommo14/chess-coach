@@ -12,3 +12,10 @@ If both sides want the same file, double the rooks, and look for a safe square o
 The aim is to get in on the seventh or eighth row.
 If there is no open file, a rook on the third row can swing across to the attack: that is a rook lift.
 A file with nothing to attack at the end of it is worth little.
+
+## Asked
+
+- Where do rooks go when there are open files?
+  Onto the open column, before theirs do, and doubled if they fight for it.
+  The aim is to get in on the seventh or eighth row.
+  A column with nothing to attack at its end is worth little.

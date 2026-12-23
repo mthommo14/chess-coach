@@ -12,3 +12,10 @@ It is safe when your own king is on the other side, or when the centre is closed
 If the centre is open, the opponent answers with a blow there, and your king feels it first.
 Aim at a pawn that has already moved: a pawn on g6 is a hook for h4-h5.
 When you defend, do not move the pawns in front of your king, and open the centre.
+
+## Asked
+
+- When can I push the pawns at his king?
+  When your own king is on the other side, or the centre is closed.
+  Otherwise he hits back in the centre and your king feels it first.
+  Aim at a pawn that has already moved.

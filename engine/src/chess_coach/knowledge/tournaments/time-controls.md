@@ -11,3 +11,10 @@ To compare two of them, add sixty times the second number: 15+10 is worth about 
 By that count over-the-board chess calls ten minutes or less blitz, more than ten and less than sixty rapid, and an hour or more standard or classical.
 Websites draw the lines a little differently, and call the very shortest games bullet.
 With an increment you can always finish a won game; without one the clock is a weapon.
+
+## Asked
+
+- What does 15+10 mean? What are blitz, rapid and bullet?
+  The first number is the minutes each player gets, the second the seconds added for every move.
+  Over the board, ten minutes or less is blitz, up to an hour rapid, and longer is classical.
+  Websites draw the lines a little differently, and the shortest is bullet.

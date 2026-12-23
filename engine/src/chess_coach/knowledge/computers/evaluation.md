@@ -11,3 +11,19 @@ Engines count in centipawns, which are hundredths of a pawn.
 An M or # with a number is a forced mate in that many moves.
 As a rough guide, up to half a pawn is a normal game, more than a pawn is a clear advantage, and three or more is usually winning.
 The number assumes perfect play from both sides, so a small plus means little in a game between people.
+
+## Asked
+
+- What does the evaluation number mean, such as +1.5?
+  How much better one side stands, counted in pawns: plus for White, minus for Black.
+  Up to half a pawn is a normal game, more than one a clear advantage, three or more usually winning.
+  It assumes perfect play by both.
+- What does M5 or #5 mean?
+  A forced checkmate in five moves: whatever the other side does, it is mate by then.
+  The side that is ahead has to find every move of it, so look at the line once to see how it ends.
+- I am ahead in material, but the engine says it is equal. Why?
+  The number judges how the game would end with perfect play, and not what is on the board.
+  Extra pawns can be impossible to use, as with bishops of opposite colours, or the other side has an attack for them.
+- What is the bar beside the board?
+  It shows who is more likely to win by Stockfish's judgement: the more of it is White's, the better White stands.
+  A big jump after a move is where the game changed, so go back to those.

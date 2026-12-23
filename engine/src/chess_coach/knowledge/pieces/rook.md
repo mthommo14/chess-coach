@@ -11,3 +11,12 @@ Some people call it the castle, but the word castling is for the move with the k
 It starts shut in behind its own pawns, so it joins the game last: clear the back row, castle, and the two rooks protect each other.
 Then put them on columns without your own pawns, or behind a pawn you mean to push.
 Its great moments are the enemy's second row, and the endgame.
+
+## Asked
+
+- How does the rook move? Is it called a castle?
+  It goes any distance in a straight line, ahead, back or sideways.
+  Some people call it the castle, but players say rook, because castling is the move with the king.
+- Where should my rooks go? When do I use them?
+  Put them on columns with no pawns, or with only enemy pawns, because a rook needs a free line.
+  Castle and clear the back row first, so that they protect each other.

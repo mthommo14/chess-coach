@@ -12,6 +12,12 @@ If the defending king reaches the corner in front of it, it cannot be driven out
 Even with your own king in front of the pawn it is a draw, when the enemy king holds the two squares beside it.
 So when you trade down, avoid being left with an edge pawn, and when you defend, run for that corner.
 
+## Asked
+
+- Why can I not win with a pawn on the edge?
+  When their king reaches the corner in front of it, you cannot drive him out: the end is stalemate.
+  So keep a pawn further in when you trade down.
+
 ## Boards
 
 - `k7/8/1K6/P7/8/8/8/8 w - - 0 1` | draw | The king sits in the corner and cannot be forced out.

@@ -12,6 +12,12 @@ The moving piece is then free to do damage of its own, because the opponent has 
 A discovered check is stronger still, and against a double check the king has to move.
 When an enemy rook, bishop or queen is lined up with your king or queen, treat the piece in between as if it could jump anywhere.
 
+## Asked
+
+- He moved one piece and another one attacked my queen. What is that?
+  A discovered attack: a piece steps aside and opens the line of the one behind it.
+  Look along the lines at your queen and king, and when one of their pieces stands in between, treat it as able to jump away with a threat.
+
 ## Boards
 
 - `4k3/8/8/2q5/4N3/8/8/4R1K1 w - - 0 1` | best Nxc5+ | The knight takes the queen and opens the e-file for a check at the same time.

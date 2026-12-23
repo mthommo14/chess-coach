@@ -13,6 +13,16 @@ Do not trade into an endgame you have not checked, because some extra-pawn endin
 Slow down: most won games are lost to one careless move and not to good defence.
 Before every move, look at what the opponent threatens, even when you are a rook up.
 
+## Asked
+
+- I am winning. How do I not throw it away?
+  Trade pieces and keep pawns, and before every move look at what they threaten, however far ahead you are.
+  Most won games are lost to one careless move.
+  Slow down when it looks easy.
+- What do I do when I am ahead in material?
+  Trade pieces, not pawns: each piece that leaves makes your extra one count for more.
+  Look at the ending before you go into it, because a few with one extra pawn are drawn.
+
 ## Practise
 
 Take a won position from one of your own games and play it out against Stockfish.

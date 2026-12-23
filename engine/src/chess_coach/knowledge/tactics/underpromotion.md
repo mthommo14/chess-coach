@@ -13,6 +13,12 @@ A rook can avoid a stalemate that a queen would cause.
 A bishop almost never matters, except against stalemate.
 Look before you push: does the queen leave the king without a move?
 
+## Asked
+
+- When should I promote to something other than a queen?
+  When a knight gives a check or a fork that a queen cannot, or when a queen would leave the king without a move and a rook would not.
+  Otherwise take the queen.
+
 ## Boards
 
 - `8/5P1k/5K2/8/8/8/8/8 w - - 0 1` | best f8=R | A queen on f8 would be stalemate. With a rook White wins.

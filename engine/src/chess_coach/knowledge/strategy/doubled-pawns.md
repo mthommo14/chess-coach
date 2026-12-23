@@ -12,3 +12,10 @@ That matters most in the endgame, when they make it hard to create a passed pawn
 In the middlegame they can be good: the capture that doubled them opened a file for a rook, and may have added a guard in the centre.
 So taking back towards the centre is the usual rule.
 Before you worry, ask whether anything can attack them.
+
+## Asked
+
+- Are doubled pawns bad?
+  They cannot protect each other, which hurts most in the endgame.
+  In the middlegame they can be good, because the capture opened a column for your rook.
+  Ask whether anything can really attack them.

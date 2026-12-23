@@ -11,3 +11,10 @@ If you come out of it with your pieces developed, your king safe and no pawn mis
 So spend no more than a fifth of your study time on it.
 The best way to learn one is after a game: look up the first move where you were on your own.
 Typical plans and endings of your opening are worth more than the tenth move of a side line.
+
+## Asked
+
+- How much time should I spend on openings?
+  Below about 1600, no more than a fifth of your study time, because the opening seldom decides those games.
+  After a game, look up the first move where you were on your own.
+  That is enough.

@@ -12,3 +12,11 @@ Its value grows with every step and with every piece that is traded.
 Push it when it is supported, and put a rook behind it.
 Two connected passed pawns are very strong, because they protect each other's next square.
 Against one, put a piece right in front of it, best of all a knight or the king.
+
+## Asked
+
+- What is a passed pawn, and what do I do with it?
+  A pawn that no enemy pawn can stop or take any more.
+  It gains value with every step and every trade.
+  Support it, put a rook behind it, and push.
+  Against one, put a piece right in front of it.

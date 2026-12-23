@@ -11,3 +11,13 @@ Work out the whole line, with the opponent's best replies, before you touch a pi
 When you fail one, find what you overlooked and solve it again a few days later.
 Ten careful puzzles on one theme teach more than fifty quick mixed ones.
 Mix the themes again once a pattern feels easy, because games do not tell you which one is there.
+
+## Asked
+
+- Why is my puzzle rating so much higher than my game rating?
+  In a puzzle you know that something is there; in a game nobody tells you.
+  The ratings are also separate scales, and puzzle ones usually run higher.
+  So in games look at every check and capture on each move, as if it were a puzzle.
+- How should I solve puzzles? How many a day?
+  Ten careful ones teach more than fifty quick ones.
+  Work out the whole line with their best replies before you touch a piece, and solve the ones you missed again a few days later.

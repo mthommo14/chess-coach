@@ -11,6 +11,13 @@ A skewer is a pin turned round: the more valuable piece is in front, and when it
 Only queens, rooks and bishops can do it, because it needs a line.
 Kings and queens standing on the same rank, file or diagonal as a loose piece are the warning sign.
 
+## Asked
+
+- What is a skewer?
+  An attack along a line on two pieces, with the more valuable one in front.
+  It has to move, and the one behind falls.
+  Watch for it when your king and rook stand on one line.
+
 ## Boards
 
 - `4k2r/8/8/8/8/8/6K1/R7 w - - 0 1` | best Ra8+ | The king must leave the back rank or step aside, and the rook on h8 is lost.

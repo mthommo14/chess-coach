@@ -11,6 +11,17 @@ Then look at the engine for the two or three moments that changed the result, an
 For each one, put the reason in words: did not see it, saw it and misjudged it, or had no time.
 The reason is what you can train, and the move itself rarely comes back.
 
+## Asked
+
+- How do I go over my own games? Should I only look at the losses?
+  First without an engine: write down where you were unsure.
+  Then look only at the two or three moments that changed the result, and say why each happened.
+  Wins are worth it too, because they hide mistakes nobody punished.
+- Should I look at my game before or after switching the engine on?
+  Before.
+  Your own thoughts show what to train, and they are gone once you have seen the answer.
+  Write down where you were unsure, then compare only the few moments where the number jumps.
+
 ## Practise
 
 End every review with one sentence starting "Next time I will check".

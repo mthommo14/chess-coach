@@ -14,3 +14,9 @@ Split your study time in about three:
 
 Play games long enough to think in, and play people a bit stronger than you.
 Judge the result over months and not over days.
+
+## Asked
+
+- How do I get from 1200 to 1800?
+  Split your time in three: harder puzzles worked out to the end, your own games looking for the moments where you did not know what to do, and knowledge such as rook endings and the pawn structures you get.
+  Play long games against people a bit stronger.

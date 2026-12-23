@@ -13,6 +13,16 @@ The order matters too: take first with your cheapest piece.
 A pawn that defends is the best defender, because taking next costs the most against it.
 Either side may stop when going on would lose, so work out the best place to stop.
 
+## Asked
+
+- How do I know if I can take something that is protected?
+  Count your attackers and their defenders on that square.
+  With pieces of equal value you need one more attacker than they have defenders, and you take with the cheapest first.
+  A pawn defending it usually means no.
+- I counted the captures right and still lost a piece in the middle. What went wrong?
+  Most often one side did not have to take back.
+  At every step ask whether either of you has a check, a bigger capture or a threat in between, and only then count on.
+
 ## Practise
 
 In your next game, count one contested square every five moves, before anything happens on it.

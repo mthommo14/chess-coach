@@ -13,6 +13,14 @@ Doubled pawns are weak when they can be attacked, and useful when they open a fi
 A backward pawn on a half-open file ties pieces to its defence.
 A passed pawn gains value as pieces come off.
 
+## Asked
+
+- Is an isolated pawn good or bad?
+  Both.
+  It has no neighbour to protect it, so it can be attacked, and an enemy piece sits well in front of it.
+  In the middle it also gives open lines and active pieces.
+  Keep pieces on with it, and trade them when you play against it.
+
 ## Practise
 
 After the opening, name one weak pawn on each side and plan around them.

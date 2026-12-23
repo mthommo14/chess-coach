@@ -13,6 +13,13 @@ Look for active counterplay, because passive defence usually loses slowly.
 Trade attackers when your king is in danger, and trade pawns when you are down material.
 Many games at club level are won from lost positions, so keep setting problems while you have time on the clock.
 
+## Asked
+
+- How do I defend a bad position?
+  Deal with the biggest threat first and leave the rest.
+  Then look for something active, because waiting usually loses slowly.
+  When your king is in danger trade off the attackers, and when you are behind trade pawns.
+
 ## Practise
 
 In a lost position, look for the move that gives the opponent the most ways to go wrong.

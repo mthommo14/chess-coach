@@ -12,3 +12,36 @@ About 20 analysed games are needed before a weakness is more than a first guess.
 You can play Stockfish from any position, at levels 1 to 10; the levels are steps in strength, and none of them has a rating.
 It keeps your goals, notes, puzzle results and conversations, and forgets what you ask it to forget.
 Players are added and removed on your own page: it says what goes before it removes one, and offers to undo it.
+
+## Asked
+
+- Do you really know chess, or do you make things up?
+  The moves and numbers come from Stockfish and are checked.
+  The words around them are mine, and those can be wrong.
+  If something looks wrong, ask me to show it on the board.
+- Which engine do you use, and how deep does it look?
+  Reviews of your games use Stockfish 19 at depth 18.
+- How many games do you need before you know my weaknesses?
+  About 20 analysed games.
+  With fewer it is a first guess, because one bad evening can look like a habit.
+- Which rating does a Stockfish level here have?
+  The levels from 1 to 10 are steps in strength and have no rating.
+  Start at one you beat about half the time, and go up when you win three in a row.
+- Can I play against you here?
+  You can play Stockfish here at ten levels, from the start or from any position.
+  Press the plus beside the text box, and I will talk about the game with you afterwards.
+- Why is my newest game not here? Why do you show no games?
+  Games have to be fetched and analysed first, and only rapid games are looked at unless you ask for others.
+  Go to "Games" and fetch the new ones.
+- Do you remember what we talked about before?
+  Your conversations, goals, notes and puzzle results are kept, and I can look them up.
+  You can ask me to forget something as well.
+- How do I delete my data?
+  Remove yourself as a player on your own page, the last one in the list.
+  It says first what goes, and offers to undo it.
+- Can somebody else use this too?
+  Another player can be added on your own page, with an account on Chess.com or Lichess or only a name.
+  Everybody keeps their own games and puzzles.
+- What are the AI games for?
+  Two AIs play each other, and Stockfish judges every move.
+  It is fun to watch, and you see how a game goes wrong when somebody plays from memory and does not look.

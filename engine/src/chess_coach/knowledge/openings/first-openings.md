@@ -13,6 +13,16 @@ Against 1.d4, answer 1...d5 and develop.
 Stay with your choice for at least twenty games before you judge it.
 Leave tricky gambits and heavy theory for later.
 
+## Asked
+
+- Which opening should I play as a beginner?
+  With White the Italian: 1.e4, then the knight to f3 and the bishop to c4.
+  It brings your pieces out fast, and it is played at every level.
+  Keep it for at least twenty games before you judge it.
+- London or Queen's Gambit, which one for a beginner?
+  Take the London if you want one set-up against almost everything with little to learn, and the Queen's Gambit if you want to learn more kinds of positions.
+  Pick one today, and stay with it for twenty games.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.O-O Nf6 5.d3 O-O | The Italian Game with natural moves on both sides.

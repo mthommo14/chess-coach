@@ -12,6 +12,16 @@ From the middle of the board it reaches eight squares and from a corner only two
 Its best home is a square in the enemy half that no enemy pawn can attack.
 It is slow over long distances, and strong in blocked positions where bishops and rooks have no lines.
 
+## Asked
+
+- How does the knight move? Can other pieces jump?
+  Two squares straight and one to the side, like an L.
+  It is the only piece that jumps over others.
+  It always lands on a square of the other colour.
+- Where do knights belong?
+  Near the centre: from the middle a knight reaches eight squares and from a corner only two.
+  Its best home is a square in their half that no pawn can chase it from.
+
 ## Boards
 
 - `4k3/8/8/8/4N3/8/8/4K3 w - - 0 1` | legal Nf6+ | In the middle of the board the knight has eight squares to choose from.

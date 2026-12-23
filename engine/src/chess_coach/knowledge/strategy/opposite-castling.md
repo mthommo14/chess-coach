@@ -13,6 +13,12 @@ Push to open lines, and not to win pawns.
 Do not move the pawns in front of your own king without need, because each push gives the enemy something to hit.
 Before you castle, count who gets there first.
 
+## Asked
+
+- We castled on opposite sides. What is my plan?
+  It is a race: push the pawns in front of their king to open lines, and do not count pawns.
+  Leave the ones in front of your own king alone, and answer slow moves with speed.
+
 ## Boards
 
 - `start` | equal | 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 g6 6.Be3 Bg7 7.f3 O-O 8.Qd2 Nc6 9.O-O-O d5 | A Dragon: White wants the h-file, and Black hits back in the centre before that comes.

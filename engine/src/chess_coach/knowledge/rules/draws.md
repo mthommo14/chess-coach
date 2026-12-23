@@ -15,3 +15,13 @@ A draw gives each player half a point, and there are six ways to get one:
 - A player runs out of time, but the other could never give mate.
 
 A perpetual check is not a rule of its own: it ends in a draw because the position repeats.
+
+## Asked
+
+- In what ways can a game be a draw?
+  By stalemate, by agreement, when neither side can ever mate, when the same position comes up three times, and after fifty moves each without a capture or a pawn move.
+  Running out of time against a lone king is one too.
+- Is perpetual check a draw?
+  It ends as a draw because the same position comes up three times, and then either player can claim it.
+  There is no separate rule for it.
+  It is the best rescue when you are losing and their king has no shelter.

@@ -12,3 +12,14 @@ You must move a piece you touch, and in slow games you write down the moves.
 Switch your phone off completely and leave it in your bag or outside, because a phone can cost you the game.
 If anything is unclear, stop the clock and ask the arbiter: that is what they are there for.
 Bring a pen, water and something to eat, and do not look at the ratings.
+
+## Asked
+
+- What do I need to know for my first tournament?
+  Touch a piece and you must move it, press the clock with the hand that moved, and write the moves down in slow games.
+  Leave your phone switched off and away from you.
+  If anything is unclear, stop the clock and ask the arbiter.
+- What should I do right before a game?
+  Decide where your clock should be at moves 10, 20 and 30, and go over your three questions for every move.
+  Then drink something and sit down early.
+  No new openings and no blitz now.

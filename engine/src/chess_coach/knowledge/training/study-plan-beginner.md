@@ -15,3 +15,22 @@ So put your time there, in this order:
 
 After each game look for one moment where a piece was free, yours or theirs.
 Expect to lose a lot at first, because everybody does.
+
+## Asked
+
+- I know how the pieces move. What do I do now?
+  Play slow games of ten minutes or more, and before each move look for a piece that can be taken, yours or theirs.
+  That decides nearly every early game.
+  Add a few easy puzzles a day.
+- How do I start teaching chess to a child?
+  Start with only the pawns and kings on the board: the first to bring a pawn across wins.
+  Add one kind of piece at a time once that is fun.
+  Keep it to ten or fifteen minutes and stop while they still want more.
+- I lose every game as a beginner. Is that normal?
+  It is normal: at first everybody leaves pieces where they can be taken.
+  After each game find one moment where a piece was free, yours or theirs.
+  That number goes down quickly, and then the results follow.
+- Do I need to be clever, or good at maths, to play chess?
+  You do not.
+  Below master level it is mostly habits: looking at what they threaten, and seeing patterns you have met before.
+  Both come with practice.

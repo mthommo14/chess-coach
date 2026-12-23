@@ -17,6 +17,24 @@ The rest is small signs:
 - Nbd2 means the knight from the b-file, when two could go there.
 - ! is a good move and ? a bad one, added by whoever comments on the game.
 
+## Asked
+
+- What does Nf3 mean? What do the letters in chess moves mean?
+  The capital letter is the piece and the rest is the square it goes to, so Nf3 is a knight to f3.
+  K is king, Q queen, R rook, B bishop, N knight.
+  A pawn has no capital: e4 is a pawn to e4.
+- What do x, +, #, O-O and = mean in a list of moves?
+  x is a capture, + is check and # is checkmate.
+  O-O is castling on the short side and O-O-O on the long one. =Q is a pawn that becomes a queen.
+- How do the squares get their names?
+  The letter is the column, a to h from White's left, and the number is the row, 1 to 8 from White's side.
+  So White's king starts on e1 and Black's on e8.
+- What do the three dots mean, as in 1...e5?
+  The dots stand for White's move, so 1...e5 is Black's first move.
+  1.e4 is White's first move.
+- What do !, ?, !! and ?? mean after a move?
+  They are a comment: ! is good and !! brilliant, ? is a mistake and ?? a blunder. !? is worth a look and ?! is doubtful.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nc6 | Four moves to read along with: a pawn, a pawn, a knight, a knight.

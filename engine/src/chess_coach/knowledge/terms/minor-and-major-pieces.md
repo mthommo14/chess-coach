@@ -9,3 +9,10 @@ Knights and bishops are the minor pieces, rooks and queens the major or heavy on
 Material is everything on the board that can be counted, so "up a piece" means one minor piece more than the opponent.
 Pawns are normally not called pieces.
 Kings are not counted, because they cannot be traded.
+
+## Asked
+
+- Which are the minor and the major pieces?
+  Bishops and knights are the minor pieces, rooks and queens the major ones.
+  "Up a piece" means one bishop or knight more.
+  Pawns and the king belong to neither.

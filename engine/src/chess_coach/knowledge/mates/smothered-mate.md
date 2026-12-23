@@ -12,6 +12,13 @@ The classic way starts with a queen and a knight against a king in the corner: a
 It works because nothing can block a knight's check.
 Whenever the enemy king sits on h8 behind its pawns and your knight can reach f7, look for it.
 
+## Asked
+
+- What is a smothered mate?
+  A knight mates a king that his own pieces shut in.
+  It works because a knight's check cannot be blocked.
+  Think of it when the king sits on h8 behind his pawns and your knight can reach f7.
+
 ## Boards
 
 - `5r1k/6pp/7N/8/8/1Q6/8/6K1 w - - 0 1` | mate in 2 | Qg8+ Rxg8 Nf7# | The queen forces the rook on to g8, and the king has no air.

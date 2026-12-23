@@ -11,3 +11,10 @@ Do not repeat it unless something has changed, because pestering is against the 
 You need not explain a refusal: just make your next move.
 Some tournaments do not allow agreed draws before a certain move.
 When someone offers you one, look at the position first and at the rating of the opponent never.
+
+## Asked
+
+- How do I offer a draw?
+  Make your move, say "I offer a draw", and then press the clock.
+  They may say no or just move.
+  Do not ask again unless something has changed.

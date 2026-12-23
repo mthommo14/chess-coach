@@ -13,6 +13,13 @@ Stop when the king is on the edge with two squares to shuffle between, because o
 Then walk your king up until it stands two squares in front of the enemy king, and give mate next to it.
 Checks are not needed before the end.
 
+## Asked
+
+- How do I checkmate with a queen and king without stalemate?
+  Put the queen a knight's move from the king and copy his steps until he is at the edge.
+  Then leave her there and walk your own king up, because one step more could be stalemate.
+  Mate him with the queen next to him, protected by your king.
+
 ## Boards
 
 - `8/8/8/3k4/8/8/8/KQ6 w - - 0 1` | win | White wins in at most ten moves from anywhere.

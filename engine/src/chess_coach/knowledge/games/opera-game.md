@@ -15,6 +15,13 @@ Every white move brings a new piece out or makes a threat, and Black never gets 
 Look at the last position: White's two remaining pieces mate, while Black's rook and bishop on the kingside have not moved.
 If you study one game as a beginner, take this one, and ask at every move what the new piece does.
 
+## Asked
+
+- What is the Opera Game, and why does every coach show it?
+  Paul Morphy won it at the Paris opera in 1858 against two noblemen playing together.
+  Every move brings out a piece or makes a threat, and it ends with a queen sacrifice and mate.
+  No game shows better what quick development does.
+
 ## Boards
 
 - `rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10` | best Nxb5 | 10.Nxb5 cxb5 11.Bxb5+ | Black's king is still in the middle, so White opens lines at once.

@@ -13,6 +13,13 @@ Find yours by looking at where the pawns point: a chain that points to the kings
 Prepare it first, so that your pieces are better placed than theirs once the lines are open.
 Find your opponent's break as well, and make it cost something.
 
+## Asked
+
+- What is a pawn break?
+  A pawn move that attacks an enemy pawn and so opens a line.
+  When the pawns are locked, nothing else changes the position.
+  Get your pieces ready first, and look for theirs as well.
+
 ## Boards
 
 - `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5 | In the French Defence Black hits the bottom of the white chain at once.

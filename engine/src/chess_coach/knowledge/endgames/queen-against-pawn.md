@@ -13,6 +13,12 @@ Repeat until your king arrives.
 Against an a, c, f or h pawn it is normally a draw, if your king is far away.
 With the edge pawn the king in the corner would be stalemated, and with the c or f pawn it simply lets the pawn go and is stalemated too.
 
+## Asked
+
+- Can a queen stop a pawn that is one step from promoting?
+  Against a centre pawn, or one on the b or g file, she wins: check, force the king in front of his own pawn, and bring your king a step nearer each time.
+  On the a, c, f or h file it is normally a draw when your king is far away.
+
 ## Boards
 
 - `7K/8/8/8/8/8/3pk3/1Q6 w - - 0 1` | win | Against a centre pawn White wins, even with the king in the far corner.

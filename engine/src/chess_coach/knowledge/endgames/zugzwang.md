@@ -13,6 +13,17 @@ It decides many pawn endgames, because kings and pawns have few moves to spare.
 Keep a harmless pawn move in reserve for the moment when both sides run out.
 In the middlegame it is rare, because there is nearly always something to do.
 
+## Asked
+
+- What is zugzwang?
+  It is your turn, and every move makes things worse.
+  If you could pass, you would be fine, but in chess you may not.
+  It decides many endings with only kings and pawns.
+- What are spare moves in a pawn ending, and how do I use them?
+  Pawn moves that change nothing, kept for the moment when neither king wants to give way.
+  Whoever still has one makes the other king move.
+  So count both sides' spare moves, and do not waste yours early.
+
 ## Boards
 
 - `8/8/8/3Kp3/4Pk2/8/8/8 w - - 0 1` | loss | Whoever has to move loses the pawn and the game. Here it is White.

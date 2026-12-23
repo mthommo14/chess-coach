@@ -12,3 +12,17 @@ Over the board you must claim it from the arbiter, before you touch a piece.
 After five times the game is drawn without a claim.
 Chess websites usually stop the game by themselves at the third.
 If you are winning, watch for it: a repetition is the easiest way to give away half a point.
+
+## Asked
+
+- Does threefold repetition have to be three times in a row?
+  The three times need not follow each other.
+  It is the position that counts: the same pieces on the same squares, the same side to move, and the same castling and en passant chances.
+  If you are winning, watch out for it.
+- Is it the same position if en passant or castling was possible the first time?
+  It is not the same position then.
+  The first one had a right that the later ones lack, so it does not count.
+  You need two more of the later kind before you can claim.
+- How do I claim a draw by repetition?
+  Over the board, call the arbiter when it is your turn and before you touch a piece, and say which move makes it three times.
+  Websites usually stop the game by themselves at the third time.

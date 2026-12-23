@@ -10,3 +10,10 @@ He won the first American congress in 1857, went to Europe, and beat almost ever
 Then he gave up serious chess.
 His games are the best school for beginners: quick development, open lines, and an attack only when all the pieces are ready.
 Start with the Opera Game.
+
+## Asked
+
+- Who was Paul Morphy?
+  The best player in the world for a few years before he was twenty-five, from New Orleans.
+  He then gave up serious chess.
+  His games are the best school for beginners: quick development, open lines, then the attack.

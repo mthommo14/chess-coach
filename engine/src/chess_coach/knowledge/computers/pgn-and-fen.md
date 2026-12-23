@@ -11,3 +11,9 @@ FEN is one line of text for a single position.
 It lists the rows from the eighth to the first, with letters for the pieces and numbers for empty squares, capitals for White.
 After that it says whose turn it is, who may still castle, and whether an en passant capture is possible.
 Give a FEN when you ask about one position, and a PGN when you ask about a game.
+
+## Asked
+
+- What are PGN and FEN?
+  A PGN is a whole game as text, and a FEN is one position in a single line.
+  You can copy both from any chess site and paste them to me.

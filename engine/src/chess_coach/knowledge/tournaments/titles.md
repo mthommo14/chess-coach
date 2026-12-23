@@ -11,3 +11,9 @@ A grandmaster needs a rating of 2500 at some point, and results of grandmaster s
 An international master needs 2400 and norms, and a FIDE master 2300.
 There are also titles for women only, such as woman grandmaster, with lower limits; women can earn all the open titles too.
 Most grandmasters started as children and needed about ten years or more.
+
+## Asked
+
+- What is a grandmaster, and how do you become one?
+  It is the highest title, given by FIDE for life.
+  You need a rating of 2500 at some point, and results of that strength in several strong tournaments, called norms.

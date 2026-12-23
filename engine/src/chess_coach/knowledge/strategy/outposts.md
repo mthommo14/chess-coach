@@ -12,3 +12,10 @@ A knight there is often worth as much as a rook.
 Such squares appear when pawns move past them, so look at which squares the last pawn move left behind.
 If the square is not free yet, trade the enemy pieces that guard it.
 To avoid giving them away, think twice before pushing the pawns beside your centre.
+
+## Asked
+
+- What is an outpost?
+  A square in or near their half that no enemy pawn can attack and your own pawn protects.
+  A knight there is often worth as much as a rook.
+  Look at which squares their last pawn move left behind.

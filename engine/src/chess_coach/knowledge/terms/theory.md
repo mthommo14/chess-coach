@@ -10,3 +10,12 @@ A book move is one that belongs to it, and you are "out of book" when the game l
 A novelty is a new move in a known position.
 A move is not bad because it is not in a book, and not good because it is.
 Most games between club players leave the book within ten moves.
+
+## Asked
+
+- What does theory or a book move mean?
+  Theory is what is known about openings from earlier games and study, and a book move is one that belongs to it.
+  Most club games leave the book within ten moves, and a move is not bad because it is not in there.
+- When does a move count as a novelty?
+  A novelty is a move that nobody is known to have played before in that position, so it depends on the database you check against.
+  If weaker players have tried it before, people say it is new at top level and not a novelty.

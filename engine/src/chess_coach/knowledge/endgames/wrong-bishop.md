@@ -12,6 +12,13 @@ If it is the other bishop, the defending king sits in the corner and nothing can
 So being a whole bishop and a pawn ahead can be a dead draw.
 Learn it from both sides: before you trade into it, check the colour of the last square, and when you are lost, look for a way to reach it.
 
+## Asked
+
+- I have a bishop and a pawn more and cannot win. Why?
+  With a pawn on the edge you need the bishop that covers the corner where it promotes.
+  With the other one the king sits in that corner and nothing can move him.
+  Check that before you trade down.
+
 ## Boards
 
 - `k7/8/1K6/P7/8/8/3B4/8 w - - 0 1` | draw | The corner a8 is light and the bishop is dark.

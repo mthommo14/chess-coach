@@ -12,6 +12,12 @@ A piece is loose when nothing defends it, and loose pieces are what most tactics
 Count attackers and defenders on the square you are moving to, and include the piece that defends through another one.
 Then check what the moving piece was defending, because leaving a job is as costly as landing on a bad square.
 
+## Asked
+
+- What does "loose pieces drop off" mean? What is a loose piece?
+  A loose piece is one that nothing protects, and most tactics end by winning one.
+  Before each move, look for your loose pieces and theirs, and give yours a guard or a safer square.
+
 ## Practise
 
 After choosing a move, ask two questions: is the square safe, and what did this piece stop defending?

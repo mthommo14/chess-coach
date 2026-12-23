@@ -12,6 +12,20 @@ The king has no number, because losing it is losing the game.
 Use the numbers to judge trades: a knight for a rook is a good deal, a rook for a bishop is not.
 They are a guide and not the score of the game, because a piece that does nothing is worth less than its number.
 
+## Asked
+
+- What are the pieces worth?
+  Count a pawn as 1, a knight or a bishop as 3, a rook as 5 and a queen as 9.
+  The king has no number.
+  Before you trade, add up what each side loses.
+- Is a rook for a bishop or a knight a good trade?
+  Giving a rook for a bishop or a knight costs you about two points, so it needs a good reason.
+  The other way round it is a good deal for you.
+- Is the player with more points winning?
+  Usually, but the points are a guide and not the score.
+  A piece that does nothing is worth less than its number, and an unsafe king can cost the game with more material.
+  Only checkmate counts in the end.
+
 ## Practise
 
 Before every capture, add up what each side loses if all the captures on that square are played out.

@@ -29,3 +29,12 @@ The title has been official since 1886, and Javokhir Sindarov of Uzbekistan has 
 
 From 1993 to 2006 there were two titles, because Kasparov and his challenger had left the world federation.
 The list follows the older of the two lines.
+
+## Asked
+
+- Who is the world champion now?
+  Javokhir Sindarov of Uzbekistan, since 10 December 2026.
+  He took the title from Gukesh Dommaraju.
+- Who was the first world champion?
+  Wilhelm Steinitz, who won the first official match in 1886 and held the title until 1894.
+  He was also the first to explain that an attack has to be earned with small advantages.

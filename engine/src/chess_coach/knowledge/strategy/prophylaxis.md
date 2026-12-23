@@ -13,6 +13,17 @@ It is the calm way to win: a side without a plan starts to make weaknesses.
 Do not overdo it, though.
 If their idea is harmless, go on with your own.
 
+## Asked
+
+- What is prophylaxis?
+  Asking what they would like to do next and stopping it before it happens.
+  The best of these moves improve your own position too.
+  Before a quiet move, finish the sentence "if I pass, they play ...".
+- How do I stop getting surprised by my opponent's plans?
+  Before every quiet move, finish the sentence "if I pass, they play ...", and answer it with a real move.
+  If their idea hurts, stop it; if it is harmless, go on with yours.
+  Practise it in positions from your own games, playing the other side.
+
 ## Practise
 
 Before every quiet move, finish the sentence "If I pass, they play ...".

@@ -10,3 +10,11 @@ Two things go wrong most: making everything complicated at once, and trading eve
 Stronger players win by waiting for a mistake, so every solid move is a small success.
 Take their threats seriously, and do not believe every move they make.
 You learn more from such a loss than from three easy wins, if you look at it afterwards.
+
+## Asked
+
+- I freeze against higher-rated players. How do I play them?
+  Play your normal game, because it is your best one.
+  Do not make it wild on purpose, and do not trade everything for a draw.
+  They win by waiting for a mistake, so every solid move is a small success.
+  Cover their rating if you can.

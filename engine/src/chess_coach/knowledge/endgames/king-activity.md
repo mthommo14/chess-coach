@@ -12,6 +12,12 @@ Head for the centre first, then for the weak pawns.
 In many equal-looking endgames the side whose king arrives first is the side that wins.
 Before you push pawns, ask whether a king move improves your position more.
 
+## Asked
+
+- When should my king come out?
+  When the queens and most pieces are gone.
+  Then he is safe and strong: walk him to the centre first, and then towards the weak pawns.
+
 ## Practise
 
 At the first move after the queens come off, find the shortest route for your king to the centre.

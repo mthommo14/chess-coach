@@ -15,6 +15,8 @@ What a claim can be is in `_CLAIM`, and `check()` proves every one with the rule
 A lesson for somebody who has never played says everything in its own words, without the names of squares. Its boards
 have `name: ...` and `ask: ...` before the text. The last sentence of `ask` is what to do, and it asks for one move.
 A `## Practise` section says what to do with the idea.
+An `## Asked` section holds what people ask about it: `- ` and the question, then the whole answer below it, in the
+coach's voice and right for whoever asks. `coach/known.py` gives these answers word for word.
 
 The notes are original writing, listed in NOTICE.md. `notesearch.py` finds them.
 """
@@ -63,7 +65,8 @@ _MOVES = re.compile(r"^Moves: (.+)$", re.M)
 _NUMBER = re.compile(r"^\d+\.+")
 _SENTENCE = re.compile(r".+?[.!?](?=\s|$)")
 _FIELDS = {"title", "level", "keywords", "patterns", "themes", "related", "opening", "side", "game", "source"}
-_SECTIONS = {"Boards", "Practise"}
+_SECTIONS = {"Asked", "Boards", "Practise"}
+_MOST_WORDS = 60  # in an answer: the most the coach says without being asked for more
 
 # What a board can claim. `win`, `draw` and `loss` are for the side to move at the start, and must still be true after
 # the moves. `best` and `mate in` are about the start, `legal` and `illegal` name a move there, and the rest is about
@@ -198,6 +201,12 @@ class Note:
     def practise(self) -> str | None:
         return self._sections.get("Practise")
 
+    @cached_property
+    def asked(self) -> list[tuple[str, str]]:
+        """The questions people ask about it, each with its answer."""
+        found = re.split(r"^- ", self._sections.get("Asked", ""), flags=re.M)[1:]
+        return [(q.strip(), " ".join(a.split())) for q, _, a in (part.partition("\n") for part in found)]
+
     @property
     def about(self) -> str:
         """The first sentence."""
@@ -280,6 +289,9 @@ def problems(note: Note) -> list[str]:
     out += [f"unknown section {s}" for s in note._sections if s and s not in _SECTIONS]
     if not note.text:
         out.append("no text")
+    for question, answer in note.asked:
+        if not question.rstrip().endswith((".", "?")) or not 0 < len(answer.split()) <= _MOST_WORDS:
+            out.append(f"asked without a whole answer: {question}")
     if note.orientation not in ("white", "black"):
         out.append(f"unknown side {note.orientation}")
     if (note.topic == "games") != (note.game is not None and bool(note.header.get("source")) and bool(note.moves)):

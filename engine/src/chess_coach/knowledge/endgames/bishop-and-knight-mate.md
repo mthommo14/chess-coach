@@ -13,6 +13,13 @@ There are three stages: drive the king to the edge, move it along the edge to th
 In the middle stage the knight walks a W, for example f7, e5, d7, c5, b7, while the king and the bishop close the gaps.
 It comes up rarely, but learning it teaches you how the pieces work together.
 
+## Asked
+
+- How do I learn the mate with bishop and knight?
+  Learn it in three parts: drive the king to the edge, move him along it to a corner of the bishop's colour, mate him there.
+  The second part is the hard one: the knight walks a W, such as f7, e5, d7, c5, b7.
+  Repeat it on several days, on a clock.
+
 ## Boards
 
 - `8/8/8/3k4/8/8/8/K1B2N2 w - - 0 1` | win | A win, if you know the way.

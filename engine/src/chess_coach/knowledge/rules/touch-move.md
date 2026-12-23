@@ -11,6 +11,16 @@ To straighten a piece, wait until it is your turn and say "I adjust" first, or t
 Knocking a piece by accident does not count.
 At home you can agree on kinder rules, but agree before the game.
 
+## Asked
+
+- If I touch a piece, do I really have to move it?
+  Over the board you do, if you touched it on purpose and it has a legal move.
+  To straighten a piece, say "I adjust" first, on your own turn.
+  So decide first, then reach out.
+- Can I take a move back?
+  In a tournament you cannot: once you let go of a piece, the move stands.
+  In a friendly game you may agree on it before you start.
+
 ## Practise
 
 Decide first, then reach out. It is a good habit at the screen as well.

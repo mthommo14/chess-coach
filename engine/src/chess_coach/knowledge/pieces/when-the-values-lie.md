@@ -16,3 +16,10 @@ Four things change them most:
 - What is left: rooks and queens gain as the board empties, and a pair of bishops likes open lines.
 
 When the count and the feeling disagree, ask which of your pieces are taking part.
+
+## Asked
+
+- When are the piece values wrong?
+  They describe an average piece.
+  A knight deep in their half can be worth a rook, a pawn close to promotion a piece, and near an open king the attackers count for more than pawns far away.
+  Ask which pieces are taking part.

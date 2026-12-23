@@ -14,6 +14,13 @@ Then a check along the row pushes the enemy king back one row, and you start aga
 If the kings do not face each other yet, make a quiet waiting move with the rook.
 On the last row the same check is mate.
 
+## Asked
+
+- How do I checkmate with one rook and king?
+  Cut the king off with the rook, and bring your own king up.
+  When the two kings face each other with one square between them, a check from the side pushes him back a row.
+  If they do not face each other yet, make a waiting move with the rook.
+
 ## Boards
 
 - `8/8/8/3k4/8/8/8/KR6 w - - 0 1` | win | With best play it takes sixteen moves at most.

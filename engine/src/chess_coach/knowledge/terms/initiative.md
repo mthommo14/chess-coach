@@ -11,3 +11,9 @@ It is an advantage in time, so it fades unless you use it.
 Keep it by finding moves that threaten something and improve your position too.
 Turn it into something lasting, such as a pawn, a better structure or an attack on the king, before it runs out.
 When you are on the other end, give something back to break the chain of threats.
+
+## Asked
+
+- What is the initiative?
+  You have it when you make the threats and they have to answer.
+  It fades, so turn it into something that lasts, such as a pawn or an attack on the king.

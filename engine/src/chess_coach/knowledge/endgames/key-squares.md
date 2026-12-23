@@ -13,6 +13,13 @@ Once the pawn is on the fifth row, the three squares right in front of it count 
 So move the king first and the pawn later.
 A pawn on the edge is different, and often only draws.
 
+## Asked
+
+- What are key squares?
+  Squares that decide a pawn ending: if your king reaches one, the pawn gets through.
+  For a pawn on its second, third or fourth row they are the three squares two rows ahead of it.
+  So move the king first.
+
 ## Boards
 
 - `4k3/8/4K3/8/4P3/8/8/8 b - - 0 1` | loss | White's king is on a key square, so White wins whoever is to move.

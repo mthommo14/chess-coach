@@ -15,6 +15,12 @@ Black took everything and never developed: look at the queenside in the final po
 What to learn: pieces that take part count for more than pieces that stand at home.
 It was a friendly game, and both sides could have played better, which takes nothing from its beauty.
 
+## Asked
+
+- Why is it called the Immortal Game?
+  Because of its ending: Adolf Anderssen gave up a bishop, both rooks and his queen in 1851, and mated with the three small pieces he had left.
+  Black had taken everything and developed nothing.
+
 ## Boards
 
 - `r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22` | mate in 2 | 22.Qf6+ Nxf6 23.Be7# | Three moves of material behind, and it is White who mates.

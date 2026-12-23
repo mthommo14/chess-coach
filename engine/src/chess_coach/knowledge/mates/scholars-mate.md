@@ -13,6 +13,17 @@ When the bishop comes to c4, block the queen with ...g6, and then bring the othe
 After that White's queen has wasted time and Black stands well.
 As an attack it only works on people who do not know it, so learn to stop it and then play something better.
 
+## Asked
+
+- How do I stop the four-move checkmate?
+  Protect e5 with a knight on c6, and when the bishop comes to c4, push the g-pawn to g6 against the queen on h5.
+  Then your other knight comes to f6.
+  The target is always f7, so count who attacks it.
+- Should I use the four-move checkmate?
+  It works only against people who do not know it.
+  Against the others your queen gets chased and you fall behind.
+  Learn to stop it, and bring out knights and bishops instead.
+
 ## Boards
 
 - `start` | mate | 1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6 4.Qxf7# | Black missed the threat to f7.

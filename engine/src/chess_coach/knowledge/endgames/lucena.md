@@ -11,6 +11,12 @@ With your pawn on the seventh rank, your king in front of it and the enemy king 
 Put the rook on your fourth rank, step the king out, and block the checks with the rook.
 This position is the goal of most rook endgames with an extra pawn, so knowing it tells you what to aim for.
 
+## Asked
+
+- What is the Lucena position? How do I win with a rook and a pawn on the seventh?
+  Your king stands in front of his pawn on the seventh row and their king is cut off: it is won.
+  Drive their king one column further off with a check, put your rook on the fourth row, walk your king out, and block the last check with the rook.
+
 ## Boards
 
 - `3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1` | win | White plays the rook to the fourth rank and hides the king behind it.

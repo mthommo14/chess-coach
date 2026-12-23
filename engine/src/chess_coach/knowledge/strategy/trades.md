@@ -11,6 +11,13 @@ Trade when you are ahead in material, when you are cramped, or when it removes t
 Avoid trades when you have the attack, more space, or the more active pieces.
 A trade that brings an enemy piece to a better square is often a small gift.
 
+## Asked
+
+- When should I trade pieces? Is trading everything good?
+  Trade when you are ahead, when you are cramped, or when it takes off their best piece.
+  Avoid it when you are behind or attacking.
+  Before each trade, look at what is left on the board afterwards.
+
 ## Practise
 
 Before each capture, picture the board after the recapture and say who likes it more.

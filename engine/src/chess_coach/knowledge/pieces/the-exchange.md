@@ -10,3 +10,10 @@ related: strategy/exchange-sacrifice, pieces/piece-values, strategy/trades
 Whoever has the rook has won the exchange, or is "the exchange up", which is worth about two pawns.
 Do not mix it up with "an exchange", which is any even trade.
 The side with the rook wants open lines and fewer pieces; the side with the minor piece wants a safe strong square for it and a closed position.
+
+## Asked
+
+- What does winning or losing the exchange mean?
+  "The exchange" is a rook for a bishop or a knight.
+  Whoever has the rook has won it, which is worth about two pawns.
+  An exchange, without "the", is just any even trade.

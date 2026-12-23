@@ -12,6 +12,20 @@ Bring the pieces first and give checks second, because a check that only moves t
 Before a sacrifice, find the forced line: every check, every capture, and what happens if the opponent declines.
 If you cannot see the win or a safe way back, bring another piece instead.
 
+## Asked
+
+- How do I attack the king? Why do my attacks run out?
+  Bring more pieces near the king than he has defenders, and only then start giving checks.
+  An attack runs out when you have thrown the first pieces in and nothing else comes.
+  So before you go on, add the piece that is not taking part.
+- When should I sacrifice against the king?
+  When you have followed every check and capture to a mate or a clear gain, and know what happens if they do not take.
+  If you cannot see that, bring another piece first.
+- They threaten mate next to my king. Do I have to move him?
+  Moving the king is only one way.
+  You can also protect the square, block the line, often with a pawn move, or take one of the attackers.
+  Pick the one that leaves the fewest new holes.
+
 ## Practise
 
 Solve mates in two by finding the defender's replies before you settle on the first move.

@@ -12,3 +12,9 @@ The bishop is better in open positions, with pawns on both sides of the board, a
 The knight is better when the centre is locked, when all the pawns are on one side, or when it has a square no pawn can attack.
 So choose the pawn moves to fit the piece you have.
 Do not swap one for the other early without a reason, such as damaging the enemy pawns.
+
+## Asked
+
+- Are bishops better than knights?
+  They are worth about the same, and the pawns decide.
+  A bishop is better in open positions with pawns on both sides; a knight is better when the centre is locked or all the pawns are on one side.

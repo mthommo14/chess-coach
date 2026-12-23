@@ -12,6 +12,12 @@ It is the best way out of a lost position, and the queen is the best piece for i
 It works when the enemy king has lost its pawns and has nowhere to hide.
 If you are the one who is ahead, bring your king to shelter before you go hunting for more.
 
+## Asked
+
+- How do I save a lost game with perpetual check?
+  Keep giving check so that the king never gets away, and the position comes back three times: a draw.
+  The queen does it best, against a king that has lost its pawns.
+
 ## Boards
 
 - `6k1/6p1/8/7Q/8/8/qr4PP/7K w - - 0 1` | draw | Qe8+ Kh7 Qh5+ Kg8 Qe8+ | White is a rook down and facing mate, but the queen checks from e8 and h5 for ever.

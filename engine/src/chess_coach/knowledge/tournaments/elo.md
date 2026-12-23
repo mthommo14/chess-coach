@@ -12,3 +12,14 @@ With 100 points more you are expected to score about 64 percent, with 200 more a
 After each game you gain if you scored more than expected and lose if you scored less.
 So a win against a much weaker player brings next to nothing.
 A single day can move a rating a long way, so look at the trend over many games.
+
+## Asked
+
+- What is Elo, and how do ratings work?
+  A number that compares you with other players: equal ratings mean an even chance, and 200 points more means you score about 76 percent.
+  You gain by scoring better than expected and lose by scoring worse.
+  It is named after Arpad Elo.
+- Is my rating good? Is 400, 1000 or 1500 good?
+  It only says how you score against the others on that site.
+  Up to about 1000 is a beginner, 1000 to 1600 a club player, and above that a strong one.
+  What counts is whether yours is higher than a few months ago.

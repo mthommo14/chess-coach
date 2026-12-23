@@ -11,3 +11,10 @@ A sacrifice gives up material on purpose.
 Some can be worked out to the end and win everything back, and some are a gamble on attack and open lines.
 Know which of the two you are playing.
 For the first kind you need the whole line, and for the second at least a way to keep the pressure up.
+
+## Asked
+
+- What is a combination, and what is a sacrifice?
+  A sacrifice gives up material on purpose.
+  A combination is a forced row of moves that wins something, usually with a sacrifice in it.
+  Know which you are playing: one you can count to the end, or a gamble on attack.

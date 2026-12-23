@@ -11,6 +11,24 @@ Go in the same order every time: checks, then captures, then threats.
 Do it for both sides: first what you can do, then what the opponent could do after the move you want to play.
 A forcing move is not automatically a good one, but you cannot reject a move you never looked at.
 
+## Asked
+
+- What is a tactic? What does "learn tactics" mean?
+  A tactic is a short run of moves that wins something, because the other side cannot answer everything at once.
+  A fork is the plainest: one piece attacks two.
+  Learn them by looking at checks, captures and threats on every move.
+- Is it always good to give check?
+  A check is worth looking at every time, but not always worth playing.
+  If the king just steps away, you may have helped him, or lost the piece that gave the check.
+  Ask what you win after his best answer.
+- What should I look at first in a position?
+  Checks first, then captures, then threats, for you and then for them.
+  They leave the fewest replies, so they are the easiest to work out and the most dangerous to miss.
+- I see the combination but miss the quiet move in it. How do I train that?
+  Look at the forcing moves first.
+  When they run out, stop and ask what the other side can do if you simply add a piece or take away a square.
+  Solve puzzles whose key move is no check and no capture, and write the whole line down first.
+
 ## Practise
 
 Before each puzzle move, name every check and capture on the board out loud, then choose.

@@ -12,6 +12,12 @@ The danger starts when the last rook leaves the back rank, or when it is tied to
 One quiet pawn move that makes an escape square often solves the problem for the rest of the game.
 Make it when nothing urgent is happening, and check that it does not weaken the squares around the king.
 
+## Asked
+
+- What is a back-rank mate, and how do I stop it?
+  A rook or queen reaches the last row while the king is shut in by his own pawns.
+  Move one of those pawns a step when nothing is urgent, and check who guards the row before your last rook leaves it.
+
 ## Boards
 
 - `6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1` | best Rd8# | The pawns on f7, g7 and h7 take every escape square.

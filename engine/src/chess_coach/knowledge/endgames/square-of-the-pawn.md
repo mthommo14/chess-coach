@@ -12,6 +12,13 @@ If the king can step into that square on its move, it catches the pawn.
 A pawn on its starting square can go two squares, so count from one square further up.
 Pieces and pawns in the king's way can break the rule, so check the path.
 
+## Asked
+
+- How do I know if my king catches a pawn?
+  Draw a square from the pawn to the last row, as wide as it is long.
+  If your king can step into it on his move, he catches the pawn.
+  For a pawn that has not moved yet, start one square further up, because it can go two.
+
 ## Boards
 
 - `7k/8/8/P7/8/8/8/K7 w - - 0 1` | win | Black's king is outside the square and never catches the a-pawn.

@@ -18,6 +18,12 @@ It works when four things are true:
 If the king goes back to g8, Qh5 usually wins.
 If it goes to g6, look for Qg4, h4 or Qd3 with check, and calculate before you sacrifice and not after.
 
+## Asked
+
+- When does the bishop sacrifice on h7 work?
+  When your knight can come to g5 and your queen to h5 at once, no black knight stands on f6, and nothing can guard h7.
+  Work out the king's walk to g6 before you play it, because that is the best defence.
+
 ## Boards
 
 - `rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1` | best Bxh7+ | Bxh7+ Kxh7 Ng5+ Kg8 Qh5 | No knight on f6, and White's bishop, knight and queen are all ready.
