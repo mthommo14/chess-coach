@@ -293,6 +293,8 @@ export const api = {
   steps: async (signal?: AbortSignal) => (await requestJson<{ steps: StockfishStep[] }>('/steps', { signal })).steps,
   progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
   path: (signal?: AbortSignal) => requestJson<Path>('/path', { signal }),
+  /** Skips a step of the path, or takes it up again. The answer is the whole path. */
+  skipStep: (id: string, skipped: boolean) => requestJson<Path>(`/path/${encodeURIComponent(id)}`, { method: 'PATCH', body: { skipped } }),
   trainingOptions: (signal?: AbortSignal) => requestJson<TrainingOptions>('/training-options', { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,

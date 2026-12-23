@@ -1,7 +1,7 @@
 import type { NoteSummary, Path, PathStep, WalkSummary } from '@/api/types';
 
 import { rankOf } from '../encyclopedia/shelf';
-import { beginWords, firstLessons, howFar, leadOf, lessonWords, lineToDrill, lineWord, metIn, offersFrom, shelfOf, stepsShown, stepWord, todoTitle, walksOn, walkWords, whereStopped } from './shelf';
+import { beginWords, firstLessons, howFar, leadOf, lessonWords, lineToDrill, lineWord, metIn, offersFrom, shelfOf, stepsShown, stepWord, walksOn, walkWords, whereStopped } from './shelf';
 
 const PARTS = [
   { id: 'moves', name: 'The moves', steps: 7, done: false },
@@ -47,8 +47,6 @@ test('a step where enough was done for today is not offered', () => {
 test('what a step begins with is on its button', () => {
   expect(beginWords(step().do[0]!)).toBe('Start the lesson');
   expect(beginWords({ kind: 'walk', label: '3 boards without help', done: false, start: { step: 'rook', how: 'you_play' } })).toBe('Try it without help');
-  expect(todoTitle({ label: 'The lesson: Forks' })).toBe('Forks');
-  expect(todoTitle({ label: '8 puzzles: Fork' })).toBe('8 puzzles: Fork');
 });
 
 test('a step has one word', () => {

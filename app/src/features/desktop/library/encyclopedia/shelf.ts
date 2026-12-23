@@ -1,5 +1,5 @@
 // How the notes of the encyclopedia are told apart, and what one of them leads to. Pure.
-import type { Color, LevelName, Note, NoteSummary } from '@/api/types';
+import type { Color, EncyclopediaFound, LevelName, Note, NoteSummary } from '@/api/types';
 
 import { plural } from '../../format';
 import { fenAt, lineFrom } from '../../store/line';
@@ -26,6 +26,11 @@ const FOR = { improver: 'Written for players who know the basics', club: 'Writte
 
 /** Said beside the title, and only when the note is above how well the player plays. */
 export const writtenFor = (level: NoteSummary['level'], rank: PlayerRank): string | null => (NOTE_RANK[level] > rank && level in FOR ? FOR[level as keyof typeof FOR] : null);
+
+const LEVEL_WORDS = { improver: 'Basics', club: 'Club', expert: 'Strong' } as const;
+
+/** The same in a list, in one word. */
+export const levelWord = (level: NoteSummary['level'], rank: PlayerRank): string | undefined => (writtenFor(level, rank) ? LEVEL_WORDS[level as keyof typeof LEVEL_WORDS] : undefined);
 
 // ---------- one note ----------
 
@@ -87,4 +92,4 @@ export const puzzleCount = (count: number) => count.toLocaleString('en-US');
 /** Ways to say it for somebody who does not know the word. Each of them finds the right note first. */
 export const EXAMPLES = ['horse attacks two pieces', 'king and rook move together', 'no legal moves', 'four move checkmate'] as const;
 
-export const foundWords = (notes: number, openings: number): string => (notes + openings === 0 ? 'Nothing found' : plural(notes + openings, 'result'));
+export const foundWords = ({ notes, openings }: EncyclopediaFound): string => (notes.length + openings.length === 0 ? 'Nothing found' : `${plural(notes.length + openings.length, 'thing')} found`);

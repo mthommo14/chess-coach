@@ -65,9 +65,6 @@ const BEGIN = { walk: 'Start the lesson', puzzles: 'Start the puzzles', play: 'P
 /** What the button says that begins it. */
 export const beginWords = (todo: PathDo): string => (todo.kind === 'walk' && todo.start.step ? 'Try it without help' : BEGIN[todo.kind]);
 
-/** What it is called where the lessons are listed: "The lesson: Forks" is "Forks". */
-export const todoTitle = ({ label }: Pick<PathDo, 'label'>) => label.replace(/^The lesson: /, '');
-
 const KINDS = { walk: 'A lesson on the board', puzzles: 'A set of puzzles', play: 'A game against Stockfish', ask: 'With the coach' } as const;
 export const todoKind = (todo: PathDo): string => (todo.kind === 'walk' && todo.start.step ? 'You play, and nobody tells you' : KINDS[todo.kind]);
 

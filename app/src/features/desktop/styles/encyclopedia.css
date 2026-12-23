@@ -1,0 +1,82 @@
+/* The encyclopedia: looking something up, its topics, and one note. */
+
+.finder {
+  max-width: 640px;
+  margin-top: 20px;
+}
+.finder .glass {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  color: var(--ink-3);
+}
+.examples {
+  margin-top: 10px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.examples button {
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+.found {
+  margin-top: 12px;
+}
+.found > .section > header {
+  margin-top: 20px;
+}
+.page > .notes {
+  margin-top: 20px;
+}
+/* A topic can have many. Those out of sight are not drawn. */
+.notes .row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 54px;
+}
+
+/* ---------- one note ---------- */
+
+.page > .words {
+  max-width: 640px;
+  margin-top: 6px;
+}
+.page > .words + .about {
+  margin-top: 10px;
+}
+/* With tabs over the board, only what has no room under it is said here. */
+.boards-of .thumbs {
+  display: none;
+}
+.boards-of.said {
+  display: none;
+}
+.advice {
+  margin-bottom: 8px;
+}
+
+@media (hover: hover) {
+  .examples button:hover {
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 900px) {
+  .boards-of.said {
+    display: block;
+  }
+  .boards-of .thumbs {
+    display: grid;
+  }
+  .thumbs + p {
+    margin-top: 12px;
+  }
+  .examples {
+    line-height: 32px;
+  }
+  .examples button {
+    padding-block: 6px;
+  }
+}

@@ -3,7 +3,7 @@
 import { Chess } from 'chess.js';
 
 import { api } from '@/api/client';
-import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, LessonLine, LineMove, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
+import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameReview, GameSummary, Lesson, LessonLine, LineMove, WalkHow, WalkRequest, WrongMoveAnswer } from '@/api/types';
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
@@ -19,7 +19,7 @@ import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type 
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, isPlaying, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
-import { actOnPuzzle, aiBoard, aiTitle, beginDrill, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, missOf, noteTry, openPuzzle, playSetAgain, puzzleAgain, sessionOf, setBoard } from '../store/subjects';
+import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playSetAgain, puzzleAgain, sessionOf, setBoard } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
@@ -364,6 +364,12 @@ function sendDrill(lesson: string, drill: Drill) {
 }
 
 export const drillLine = (line: LessonLine) => change((board) => beginDrill(board, line));
+
+/** A line of a lesson that has been read, from memory, in the lesson's own thread. */
+export function drillLesson(lesson: Lesson, line: LessonLine) {
+  openLesson(lesson);
+  change((board) => beginDrill(chooseBranch(lessonLoaded(board, lesson, line), lesson, line), line));
+}
 
 // ---------- against Stockfish ----------
 

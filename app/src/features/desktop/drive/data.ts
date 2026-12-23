@@ -18,11 +18,12 @@ const useOne = <T>(kind: string, id: string | null, load: (id: string) => Promis
 
 export const useGame = (id: string | null) => useOne('game', id, api.game);
 export const useReview = (board: Board) => useGame(idOf(board, 'game'));
-export const useLesson = (board: Board) => useOne('lesson', idOf(board, 'lesson'), api.lesson);
+export const useLesson = (board: Board) => useLessonOf(idOf(board, 'lesson'));
 export const useSet = (board: Board) => useOne('set', idOf(board, 'puzzles'), api.puzzleSet);
 export const useWalk = (board: Board) => useOne('walk', idOf(board, 'walk'), api.walk);
 export const useAiGame = (board: Board) => useOne('ai-game', idOf(board, 'ai'), api.aiGame);
 export const useNote = (id: string | null) => useOne('note', id, api.note);
+export const useLessonOf = (id: string | null) => useOne('lesson', id, api.lesson);
 
 export const missKey = ({ fen, uci }: Pick<WrongMove, 'fen' | 'uci'>) => `miss:${fen} ${uci}`;
 /** What is wrong with the last try at the puzzle on the board. */

@@ -4,7 +4,7 @@ import type { PathDo, TrainingSetRequest } from '@/api/types';
 import { ask, playStockfish, teach } from './actions';
 
 /** What a lesson is called, without the words that say it is one. */
-const lessonName = (label: string) => label.replace(/^The lesson: /, '');
+export const lessonName = (label: string) => label.replace(/^The lesson: /, '');
 
 /** Puzzles take a moment to be made, and the page that asks for them shows that: `make` is its own. */
 export function begin(what: PathDo, make: (request: TrainingSetRequest) => void) {

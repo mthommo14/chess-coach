@@ -716,6 +716,8 @@ export type TrainingSetRequest =
       readonly count: number;
       readonly pattern?: string;
       readonly theme?: string;
+      /** An opening of the puzzle library, as a note of the encyclopedia names it. */
+      readonly opening?: string;
       readonly source?: TrainingSource;
       readonly harder?: number;
       /** That level's ratings in place of the player's own. */

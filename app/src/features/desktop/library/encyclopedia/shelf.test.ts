@@ -1,4 +1,4 @@
-import { gameWords, paragraphs, playOut, rankOf, sideOf, suits, writtenFor } from './shelf';
+import { foundWords, gameWords, levelWord, paragraphs, playOut, rankOf, sideOf, suits, writtenFor } from './shelf';
 
 test('a note says who it is for only when that is above the player', () => {
   expect(writtenFor('club', rankOf('beginner'))).toBe('Written for club players');
@@ -6,6 +6,8 @@ test('a note says who it is for only when that is above the player', () => {
   expect(writtenFor('improver', rankOf('new'))).toBe('Written for players who know the basics');
   expect(writtenFor('everyone', rankOf('new'))).toBeNull();
   expect(writtenFor('expert', rankOf(null))).toBe('Written for strong players');
+  expect(levelWord('club', rankOf('beginner'))).toBe('Club');
+  expect(levelWord('club', rankOf('club'))).toBeUndefined();
 });
 
 test('what is too hard suits less than what is too easy', () => {
@@ -43,4 +45,10 @@ test('an ending is won by the side that wins it, or held by the side with less',
   expect(playOut(note('endgames', [board('4k3/8/8/8/8/8/8/4K3 w - - 0 1', { verdict: 'Draw' })]))).toBeNull();
   expect(playOut(note('endgames', [board(START, { answer: { uci: 'e2e4', san: 'e4' } })]))).toBeNull();
   expect(playOut(note('tactics', [board(START)]))).toBeNull();
+});
+
+test('how much was found is said to those who cannot see it', () => {
+  expect(foundWords({ notes: [], openings: [] })).toBe('Nothing found');
+  expect(foundWords({ notes: [{} as never], openings: [] })).toBe('1 thing found');
+  expect(foundWords({ notes: [{} as never], openings: [{} as never] })).toBe('2 things found');
 });
