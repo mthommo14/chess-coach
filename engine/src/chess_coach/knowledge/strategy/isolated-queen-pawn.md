@@ -8,8 +8,8 @@ related: strategy/pawn-structure, strategy/blockade, openings/queens-gambit-acce
 ---
 
 A pawn on d4 or d5 with no pawn on the files beside it gives both sides something.
-Its owner has open lines, a strong square in front for a knight, and chances for an attack.
-The other side has a target, and a perfect square right in front of the pawn.
+Its owner has open lines, chances for an attack, and a knight's square on each side of the pawn: a pawn on d4 supports e5 and c5.
+The other side has a target, and the square right in front of the pawn, d5, where no pawn can drive a knight away.
 So the owner keeps pieces on and plays actively, and dreams of pushing the pawn at the right moment.
 The opponent trades pieces, puts a knight in front of the pawn, and wins it in the endgame.
 
