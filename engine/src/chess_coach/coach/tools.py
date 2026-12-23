@@ -1122,7 +1122,8 @@ def _begin(step_id: str, task: int | None, session_id: str | None) -> dict:
 def read_ai_game(args: dict) -> dict:
     if not args.get("id"):
         games = [{k: v for k, v in aigame.told(g).items() if k not in ("line", "mistakes")} for g in aigame.every()]
-        return {"games": games[:20], "summary": "Looked at the AI games"}
+        start = "The player starts a new one, with any two sides, on the page AI games: a button with `open` ai is it."
+        return {"games": games[:20], "to_start_one": start, "summary": "Looked at the AI games"}
     game = aigame.find(args["id"])
     if game is None:
         raise ToolError(f"There is no AI game {args['id']}. Call this without an id for the list.")
@@ -2039,7 +2040,7 @@ SPECS: list[Spec] = [
                                 "enum": list(doing.PLACES),
                                 "description": "opens this place in the app, and sends nothing. you: account, name, "
                                 "level, other players, colours, sounds, engine. "
-                                "game_for_two: a game between two people here",
+                                "game_for_two: a game between two people here. ai: a game between two AIs",
                             },
                         },
                         "required": ["label"],
@@ -2131,7 +2132,8 @@ SPECS: list[Spec] = [
         "read_ai_game",
         "Read a game between two AIs: its moves, result and mistakes, or with ply what each side said about the moves "
         "around it. `said` is that side's own opinion and can be wrong; label, best and comment are Stockfish's. "
-        "Without an id it lists the games. A few games do not show which side is stronger.",
+        "Without an id it lists the games, and says how one is started. A few games do not show which side is "
+        "stronger.",
         {
             "type": "object",
             "properties": {"id": {"type": "string"}, "ply": {"type": "integer", "minimum": 0}},

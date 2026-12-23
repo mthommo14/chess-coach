@@ -179,7 +179,9 @@ def test_an_id_is_never_a_path(data_dir):
 
 
 def test_the_coach_reads_a_game_and_the_moves_around_the_question():
-    games = tools.read_ai_game({})["games"]
+    listed = tools.read_ai_game({})
+    games = listed["games"]
+    assert "`open` ai" in listed["to_start_one"]  # "Set up a game between Opus and Sonnet" got only "I can't"
     assert SAVED in [g["id"] for g in games] and all("line" not in g for g in games)
     whole = tools.read_ai_game({"id": SAVED})
     assert whole["result"] == "0-1" and whole["accuracy"]["white"] == 95.6
