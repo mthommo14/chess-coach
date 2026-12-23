@@ -19,7 +19,7 @@ from chess_coach.coach import proof
 
 MOST_BOARDS = 3  # positions told to the reader: the one asked about, and those the answer goes on to
 MAX_TOKENS = 2000  # with its thinking. One that needs more is going round in circles
-PATIENCE = 12.0  # seconds: after that the answer goes out as it is
+PATIENCE = 20.0  # seconds, twice what the slowest twentieth takes: after that the answer goes out as it is
 
 # ruff: noqa: E501 - the instructions are prose, one item per line
 SYSTEM = """You check what a chess coach is about to say to a player. You are given the question, what the coach's tools returned, the board worked out by a program, and the coach's answer with its sentences numbered.

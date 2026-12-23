@@ -57,8 +57,9 @@ class Terms:
 # The ones named here say in their own public terms that they neither keep nor train on what they are sent.
 MODELS = {
     # Right more often than the one below: 74 of 100 held-out answers without a false statement, against 60. With the
-    # answers from the notes and the second reading it is 88 (`evals/README.md`).
-    DEFAULT_MODEL: Terms("fireworks/spot/flex,relace/prime,cloudflare", 0.08, 0.35),
+    # answers from the notes and the second reading it is 88 (`evals/README.md`). Relace writes twice as fast as
+    # Fireworks for nearly the same money, and one morning Fireworks was too slow for 48 second readings in 178 questions.
+    DEFAULT_MODEL: Terms("relace/prime,fireworks/spot/flex,cloudflare", 0.08, 0.35),
     "qwen/qwen4-35b-a3b": Terms("primeintellect/flex,primeintellect/fp8"),
 }
 # What every provider must agree to, also one that OpenRouter picks itself: a player's games and questions are not kept

@@ -394,7 +394,7 @@ def test_the_route_and_the_price_are_fixed(server):
     ask(client, "Hi")
     assert sent[0]["model"] == "deepseek/deepseek-v4.1-flash-1214" and sent[0]["reasoning"] == {"effort": "medium"}
     assert sent[0]["provider"] == {
-        "order": ["fireworks/spot/flex", "relace/prime", "cloudflare"], "allow_fallbacks": True,
+        "order": ["relace/prime", "fireworks/spot/flex", "cloudflare"], "allow_fallbacks": True,
         "max_price": {"prompt": 0.08, "completion": 0.35}, "zdr": True, "data_collection": "deny",
     }  # fmt: skip
 
