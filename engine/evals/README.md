@@ -27,7 +27,7 @@ uv run python -m evals.compare <before> <after>                 # two runs of th
 | `--part` | How many | What for |
 |---|---|---|
 | `cases` | 45 | Each job of the coach on the made-up player's games, with checks on tools and on what was stored |
-| `teaching` | 24 | Every level from never played to master, lessons with choices, questions in the middle, being watched, people in trouble, silly requests, long talks |
+| `teaching` | 26 | Every level from never played to master, lessons with choices, questions in the middle, being watched, people in trouble, silly requests, long talks |
 | `quick` | 40 | The bank's questions for a cheap look; they are part of `tuning` |
 | `tuning` | 264 | The bank's questions to improve the coach on |
 | `held_out` | 178 | The bank's questions that nothing may be tuned on. Run them once, at the end |
@@ -94,33 +94,53 @@ A model does not answer the same way twice.
 
 ### The held-out questions of the bank, once each
 
-| | Before, Qwen4 35B | After, Qwen4 35B | After, DeepSeek V4.1 Flash |
-|---|---|---|---|
-| Every check by code held | 123 of 178 (69%, 62 to 75) | 136 (76%, 70 to 82) | 143 (80%, 74 to 86) |
-| All five marks of the judge | 43 (24%, 18 to 31) | 53 (30%, 24 to 37) | 71 (40%, 33 to 47) |
-| True | 56% | 60% | 74% |
-| Answers what was asked | 80% | 86% | 90% |
-| The real reason | 50% | 57% | 66% |
-| Right for the level | 78% | 83% | 89% |
-| Teaches | 44% | 49% | 57% |
-| Seconds, median | 4.8 | 5.2 | 5.3 |
-| Words, median | 36 | 37 | 34 |
-| Dollars for 1,000 answers | 0.23 | 0.23 | 0.48, and 0.20 to 0.22 with the providers it has now |
-| Who answered | not recorded | PrimeIntellect | Relace and PrimaLabs |
+| | Before, Qwen4 35B | Better tools, Qwen4 35B | Better tools, DeepSeek V4.1 Flash | Answers from the notes and a second reading, DeepSeek |
+|---|---|---|---|---|
+| Commit | `d0618b8` | `cfaf2ad` | `cfaf2ad` | `f319e65`, see below |
+| Every check by code held | 123 of 178 (69%, 62 to 75) | 136 (76%, 70 to 82) | 143 (80%, 74 to 86) | 129 (72%, 65 to 79) |
+| All five marks of the judge | 43 (24%, 18 to 31) | 53 (30%, 24 to 37) | 71 (40%, 33 to 47) | 62 (35%, 28 to 42) |
+| True | 56% | 60% | 74% | **88%** |
+| Answers what was asked | 80% | 86% | 90% | **77%** |
+| The real reason | 50% | 57% | 66% | 61% |
+| Right for the level | 78% | 83% | 89% | 84% |
+| Teaches | 44% | 49% | 57% | 54% |
+| Seconds, median | 4.8 | 5.2 | 5.3 | 5.3 |
+| Seconds, the slowest tenth from | 17 | 14 | 16 | 19 |
+| Words, median | 36 | 37 | 34 | 36 |
+| Dollars for 1,000 answers | 0.23 | 0.23 | 0.48 | 0.27 |
+| Who answered | not recorded | PrimeIntellect | Relace and PrimaLabs | Fireworks, 481 of 482 calls |
 
-- Before is commit `d0618b8`, after is `cfaf2ad`.
-- **With the same model the gain could be luck** (0.10 by code, 0.22 for the judge), though every mark moved the same way.
-- **With the other model it is not** (0.01 by code, under 0.005 for every mark of the judge).
-  Against the same tools with Qwen, DeepSeek is right more often (74% and 60%, under 0.005); by code the two are level.
-- The coach was asked about DeepSeek's cheaper providers only on the 40 quick questions, where they did as well by code (33 to 35 of 40).
+- **Better tools with the same model: the gain could be luck** (0.10 by code, 0.22 for the judge), though every mark moved the same way.
+- **The other model: it is not** (0.01 by code, under 0.005 for every mark of the judge).
+- **The last column: false answers went from 26 in 100 to 12, and that is not luck** (under 0.005).
+  **It also answered what was asked less often, and that is not luck either** (under 0.005).
+
+| The last column by who answered, with the same questions one column earlier | Questions | True | Answers | All five |
+|---|---|---|---|---|
+| The notes, word for word (`known.py`) | 75 | 95%, from 81% | **59%, from 91%** | 39%, from 53% |
+| The model, read a second time (`reread.py`) | 94 | 84%, from 68% | 95%, from 93% | 34%, from 32% |
+| Code (`ready.py`) | 9 | 78%, from 78% | 44%, from 56% | 11%, from 11% |
+
+- The answers in the notes were written with the tuning questions in view.
+  There they fitted, and on new questions four in ten were true and left open what was asked.
+- So a checked answer is now held to the question first (`known.COVERS`), and when it leaves something open the model words its own.
+  On 139 answers of the tuning part it kept 121 of the 130 that answered and caught 5 of the 9 that did not.
+  **The held-out part was not run again after this change**, so what it gains there is not known.
+- `f319e65` was built beside the branch, because the branch did not start at that moment; on the branch the same change is `a035c30`.
+  A first run on a broken build was stopped after about 100 questions and is not counted.
+- **The held-out part is worn.**
+  It has now been run at least five times, and names of questions with the checks they failed were on the screen after the last one.
+  Nothing was changed for one of them, but write new questions before the next big decision.
 
 ### Six models on the 40 quick questions
 
 These questions belong to the tuning part, and 40 is few: about 15 points either way are luck.
+The first line has the answers from the notes, which were written with these questions in view, so it is not fair to the others.
 
 | Model | By code | All five | True | Reason | Teaches | Seconds | Dollars for 1,000 |
 |---|---|---|---|---|---|---|---|
-| DeepSeek V4.1 Flash | 35 | 48% | 90% | 85% | 65% | 4.2 | 0.47, now 0.20 to 0.22 |
+| DeepSeek V4.1 Flash, at `a0a7e9f` | 37 | 60% | 95% | 82% | 72% | 5.2 | 0.27 |
+| DeepSeek V4.1 Flash | 35 | 48% | 90% | 85% | 65% | 4.2 | 0.47 |
 | Mistral 5 Flash | 33 | 52% | 95% | 75% | 68% | 6.5 | 1.10 |
 | Muse Ember 1.1 | 32 | 45% | 95% | 60% | 52% | 4.6 | 0.50 |
 | Claude Haiku 5.5 | 32 | 40% | 85% | 65% | 58% | 4.4 | 2.86, without a cache |

@@ -56,8 +56,8 @@ class Terms:
 # itself, OpenRouter took two providers that are cheap for fresh text and take hardly anything off for cached.
 # The ones named here say in their own public terms that they neither keep nor train on what they are sent.
 MODELS = {
-    # Right more often than the one below: 74 of 100 held-out answers without a false statement, against 60, before the
-    # notes answered what they know (`evals/README.md`).
+    # Right more often than the one below: 74 of 100 held-out answers without a false statement, against 60. With the
+    # answers from the notes and the second reading it is 88 (`evals/README.md`).
     DEFAULT_MODEL: Terms("fireworks/spot/flex,relace/prime,cloudflare", 0.08, 0.35),
     "qwen/qwen4-35b-a3b": Terms("primeintellect/flex,primeintellect/fp8"),
 }
