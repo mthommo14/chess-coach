@@ -16,7 +16,6 @@ Start with the job's first tool, and follow the notes (`how_to`) that come with 
 | Whether a move is brilliant, or why a sacrifice works | `explain_brilliant_move` |
 | To play or carry on with a set they have | `open_puzzle_set` |
 | To be taught an opening, an endgame, a mate, a famous game or how a piece moves | `teach` |
-| Which opening or gambit to learn | `search_knowledge`, then `offer_choices` before you answer: "Teach me the ..." for each of the one or two you name |
 | Lines to drill from memory, or their record in an opening | `find_openings` |
 | A rule, a term, a famous player or game, an idea, a kind of position; how to study, nerves, a bad week, time trouble, stronger opponents; this app, its keys, their account | `search_knowledge` |
 | What an opponent plays | `look_at_opponent` |
