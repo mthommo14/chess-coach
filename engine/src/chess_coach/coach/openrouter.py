@@ -21,7 +21,7 @@ import httpx
 
 from chess_coach import state
 from chess_coach.coach import board as practice
-from chess_coach.coach import proof, tools
+from chess_coach.coach import proof, ready, tools
 from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
     AssistantMessage,
@@ -42,6 +42,7 @@ MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, 
 MAX_TOKENS = 6000
 MOST_PROOFS = 1  # times an answer goes back to be put right
 # The player asks for more than the short answer: it may then be longer.
+NO_ANSWER = "I have no good answer to that. Ask it another way."
 MORE = re.compile(
     r"\b(in detail|more detail|explain (?:it |that )?(?:fully|properly)|teach me|walk me through|lesson)\b", re.I
 )
@@ -82,6 +83,7 @@ class OpenRouterClient:
         self._new: list[dict] = []
         self._first: list[First] = []
         self._aside: list[dict] = []  # an answer that was sent back and why; it is never stored
+        self._question = self._opening = ""
         self._detail = False
         self._stop = asyncio.Event()
 
@@ -98,13 +100,15 @@ class OpenRouterClient:
         if self._http is not None:
             await self._http.aclose()
 
-    async def query(self, prompt: str, first: Sequence[First] = ()) -> None:
-        """`first` are the tools the question plainly needs (`first.py`): they run before the model is asked."""
+    async def query(self, prompt: str, first: Sequence[First] = (), opening: str = "") -> None:
+        """`first` are the tools the question plainly needs (`first.py`): they run before the model is asked. When
+        they answer it, with `opening` before them, the model is not asked at all (`ready.py`)."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt}]
         self._aside = []
         self._first = list(first)
-        self._detail = bool(MORE.search(prompt.rsplit("]", 1)[-1]))
+        self._question, self._opening = prompt.rsplit("]", 1)[-1], opening
+        self._detail = bool(MORE.search(self._question))
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -121,7 +125,12 @@ class OpenRouterClient:
                 async for piece in self._use([call]):
                     yield piece
             proofs = 0
-            for round_no in range(MAX_ROUNDS + 1):
+            before = next(reversed(proof.explained(self._messages)), None)
+            text = ready.answer(self._question, proof.explained(self._new), before, self._opening)
+            if text and not self._stop.is_set():
+                self._new.append({"role": "assistant", "content": text})
+                yield AssistantMessage(content=[TextBlock(text=text)], model=model())
+            for round_no in range(0 if text else MAX_ROUNDS + 1):
                 reply = await self._complete(use_tools=round_no < MAX_ROUNDS and not proofs)
                 if self._stop.is_set():
                     failed = "error_during_execution"
@@ -136,16 +145,15 @@ class OpenRouterClient:
                         failed = "error_during_execution"
                         break
                     continue
-                text, problem = self._proof(reply["content"] or "", last=proofs == MOST_PROOFS or not reply["content"])
+                said = reply["content"] or ""
+                text, problem = self._proof(said, last=proofs == MOST_PROOFS)
                 if problem:
                     proofs += 1
-                    self._aside = [
-                        {"role": "assistant", "content": reply["content"]}, {"role": "user", "content": problem},
-                    ]  # fmt: skip
+                    self._aside = [{"role": "assistant", "content": said}] if said else []
+                    self._aside.append({"role": "user", "content": problem})
                     continue
-                self._new.append({"role": "assistant", "content": text or None})
-                if text:
-                    yield AssistantMessage(content=[TextBlock(text=text)], model=model())
+                self._new.append({"role": "assistant", "content": text})
+                yield AssistantMessage(content=[TextBlock(text=text)], model=model())
                 break
         except httpx.HTTPStatusError as err:
             status, failed = err.response.status_code, "error_during_execution"
@@ -184,6 +192,8 @@ class OpenRouterClient:
 
     def _proof(self, text: str, *, last: bool) -> tuple[str, str | None]:
         """The answer as the player may read it, or what the model has to put right first."""
+        if not text.strip():
+            return (proof.plainly(self._new) or NO_ANSWER, None) if last else ("", proof.EMPTY)
         text = proof.without_offer(text)
         seen = proof.Seen(side=practice.player_side(self.session_id))
         for m in [*self._messages, *self._new]:
@@ -194,7 +204,7 @@ class OpenRouterClient:
         bad = proof.wrong(text, seen)
         words, most = len(text.split()), proof.MOST_WORDS * (3 if self._detail else 1)
         if last:
-            return proof.cut(text, bad) or proof.plainly(self._new) or text, None
+            return proof.cut(text, bad) or proof.plainly(self._new) or NO_ANSWER, None
         return (text, proof.note(bad, words, most)) if bad or words > most else (text, None)
 
     async def _complete(self, use_tools: bool) -> dict:

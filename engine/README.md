@@ -262,18 +262,23 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 ### Keeping a small model right
 
 The hosted copy talks through a small, cheap model, which words an answer well and works out a chess position badly.
-So it is asked only for the words, and three things around it are code.
+So everything that can be worked out is worked out by code, and the model is asked only what code cannot answer.
 
 - `coach/facts.py` says what happens on a board from the player's side: "your queen takes their knight on d5", who has what, who is ahead and by how much.
+  From that it writes the whole answer to "why is this move bad": what the move gives up, what comes next, who is better before and after, and what was better and why.
   The board block and `explain_move` use it, so no model has to work out who "Black" is or add up pieces.
 - `coach/first.py` runs the tool that a question plainly needs before the model is asked: the move that is named, the last wrong try, the costliest move of a game played on, the mistakes that repeat, the games thrown away.
   It goes by fixed rules, and a question that no rule knows runs nothing: the model then picks its tools itself.
-- `coach/proof.py` reads the answer before the player does.
-  A move, a percentage or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
+- `coach/ready.py` answers a plain question from that result, and the model is not asked at all.
+  Plain means one of a few kinds: why a move is bad, which of two is better, whether they can just take, who is better, what is left, what comes next, how a game played on went.
+  A small model asked to repeat those answers often added a wrong reason of its own.
+  Anything longer or more open, such as a clue, a plan or "how do I stop doing this", goes to the model with the same facts.
+- `coach/proof.py` reads the model's answer before the player does.
+  A move, a percentage, a count, a claim about who is better or a piece on a square that no tool returned sends the answer back to the model once, with what is wrong.
   A sentence that is still wrong after that is cut, and when nothing is left the player gets the tool's own words.
   An answer over 60 words goes back once to be made shorter, unless the player asked for detail.
 
-The last two apply to OpenRouter models only (`coach/openrouter.py`).
+The last three apply to OpenRouter models only (`coach/openrouter.py`).
 Claude gets the same facts and picks its own tools.
 
 ### The shared board

@@ -21,7 +21,7 @@ _MOVE = re.compile(
     r"(?<![A-Za-z0-9])(?P<san>O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?"
     r"|[a-h][18]=[QRBN]|[a-h][1-8])[+#]?(?![A-Za-z0-9])"
 )
-_LINE = re.compile(r"\d{1,3}\.(?:\.\.)?\s?\S+(?:\s+(?:\d{1,3}\.(?:\.\.)?\s?)?[KQRBNOa-h][^\s,?]{1,6}){4,}")
+LINE = re.compile(r"\d{1,3}\.(?:\.\.)?\s?\S+(?:\s+(?:\d{1,3}\.(?:\.\.)?\s?)?[KQRBNOa-h][^\s,?]{1,6}){4,}")
 _WHY = re.compile(
     r"\b(why|wrong|bad|better|worse|instead|mistake|blunder|inaccuracy|lose|losing|lost|happens?|follows?|next|show"
     r"|good|best|works?|just|can'?t|cannot|what if|should)\b",
@@ -37,6 +37,10 @@ _WEAK = re.compile(
     r"|\bkeep (?:getting wrong|losing|making|doing wrong)|\bmy (?:biggest )?weak(?:ness|nesses|est)"
     r"|\bone thing i should"
     r"|\bwhy (?:do|am) i (?:keep )?los(?:e|ing)\b", re.I
+)  # fmt: skip
+_PLAYED_ON = re.compile(
+    r"\bhow (?:did|was|am) (?:i|it|that)\b|\blook(?:ed)? for\b"
+    r"|\b(?:worst|best|better|wrong|mistakes?|bad|cost)\b", re.I
 )  # fmt: skip
 
 
@@ -122,12 +126,10 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return [First("get_mistakes", {})]
     if parsed is None or parsed.mode == "lesson":
         return []
-    if practice._took_part(parsed):
+    if _asks_how_it_went(message, parsed):
         worst = practice.costliest_move(parsed)
-        if worst is None:
-            return []
-        return [First("explain_move", {"fen": worst["fen"], "move": worst["san"]})]
-    named = _named(_LINE.sub(" ", message), _places(parsed))
+        return [First("explain_move", {"fen": worst["fen"], "move": worst["san"]})] if worst else []
+    named = _named(LINE.sub(" ", message), _places(parsed))
     if named:
         # Asked about two, the board ends with the one the question is about, which is the first one named.
         return [_explain(place, move) for place, move in reversed(named[:MOST])]
@@ -136,6 +138,27 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     if parsed.wrong and parsed.puzzle and parsed.puzzle.get("status") == "solving":
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in parsed.wrong[-1:]]
     return []
+
+
+def _asks_how_it_went(message: str, parsed: practice.BoardState) -> bool:
+    return practice._took_part(parsed) and bool(_PLAYED_ON.search(LINE.sub(" ", message)))
+
+
+def opening(message: str, parsed: practice.BoardState | None) -> str:
+    """How a game went that the player played on against Stockfish, when that is what they ask. Empty otherwise."""
+    if parsed is None or parsed.mode == "lesson" or not _asks_how_it_went(message, parsed):
+        return ""
+    if worst := practice.costliest_move(parsed):
+        return f"{worst['move']} cost you the most."
+    if slip := practice.smallest_slip(parsed):
+        return (f"You did well: none of your moves lost much. {slip['move']} gave the most away, about {slip['cost']}% "
+                "of your win chance, which is too little to matter.")  # fmt: skip
+    return "You played it as well as Stockfish would have: none of your moves gave anything away."
+
+
+def ready_for(message: str, parsed: practice.BoardState | None) -> tuple[list[First], str]:
+    """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
+    return calls(message, parsed), opening(message, parsed)
 
 
 def asked_for(first: First) -> str:

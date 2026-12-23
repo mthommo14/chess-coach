@@ -96,6 +96,35 @@ def test_what_is_still_wrong_the_second_time_is_cut(server):
     assert "".join(d["text"] for n, d in events if n == "text_delta") == "Look at every capture first."
 
 
+def test_an_empty_answer_is_asked_for_again_and_never_shown(server):
+    client, replies, sent = server
+    replies += [stream({"content": ""}), stream({"content": "That is from 44 games."})]
+    events = ask(client, "how many games is that from")
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == "That is from 44 games."
+    assert "came back empty" in sent[1]["messages"][-1]["content"]
+
+    replies += [stream({"content": ""}), stream({"content": ""})]
+    events = ask(client, "how many games is that from")
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == openrouter.NO_ANSWER
+
+
+def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
+    client, _, sent = server
+    fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
+    board = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+             "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
+    body = {"session_id": None, "message": "why is 3.Qxe5+ bad?", "board": board}
+    events = parse_stream(client.post("/api/chat", json=body).text)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert said.startswith("3.Qxe5+ lets them win a queen for a pawn: their knight on c6 guarded e5. ")
+    assert sent == [] and state.spent_today() == 0
+
+    follow_up = body | {"session_id": events[0][1]["session_id"], "message": "so whos better?"}
+    events = parse_stream(client.post("/api/chat", json=follow_up).text)
+    said = "".join(d["text"] for n, d in events if n == "text_delta")
+    assert said.startswith("After 3.Qxe5+, they are ") and "a queen for a pawn" in said and sent == []
+
+
 def test_a_long_answer_is_made_short_once(server):
     client, replies, sent = server
     replies += [stream({"content": "word " * 80}), stream({"content": "Short."})]
@@ -109,7 +138,7 @@ def test_the_model_never_gets_the_board_meant_for_the_app(server, built):
     fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3"
     shown = {"mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
              "start_fen": fen, "moves": [], "fen": fen, "answer": None}  # fmt: skip
-    body = {"session_id": None, "message": "why is Qxe5+ bad?", "board": shown}
+    body = {"session_id": None, "message": "explain why Qxe5+ is bad", "board": shown}
     events = parse_stream(client.post("/api/chat", json=body).text)
     assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
     told = json.loads(sent[0]["messages"][-1]["content"])

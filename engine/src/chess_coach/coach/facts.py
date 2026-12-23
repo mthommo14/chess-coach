@@ -6,6 +6,7 @@ sentences name White and Black.
 """
 
 import re
+from dataclasses import dataclass
 
 import chess
 import chess.pgn
@@ -128,25 +129,19 @@ def count(board: chess.Board, voice: Voice) -> str:
 
 
 def change(start: chess.Board, end: chess.Board, voice: Voice) -> str:
-    """What came off the board between two positions, and what that did to the count."""
+    """What was won between two positions once even trades are taken off, and what that did to the count."""
     first = chess.WHITE if voice.player is None else voice.player
-
-    def lost(color: chess.Color) -> str:
-        gone = []
-        for piece in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN):
-            n = len(start.pieces(piece, color)) - len(end.pieces(piece, color))
-            if n > 0:
-                name = chess.piece_name(piece)
-                gone.append(f"a {name}" if n == 1 else f"{n} {name}s")
-        return " and ".join(", ".join(gone).rsplit(", ", 1)) or "nothing"
-
     before, after = exchange.balance(start, first), exchange.balance(end, first)
     if before == after:
-        ends = f"The count does not change: {_lead(after, voice)}"
-    else:
-        ends = f"Before it, {_lead(before, voice)}; at the end, {_lead(after, voice)}"
-    verb = "loses" if voice.player is None else "lose"
-    return f"{capital(voice.who(first))} {verb} {lost(first)}, {voice.who(not first)} {verb} {lost(not first)}. {ends}."
+        gone = len(start.piece_map()) - len(end.piece_map())
+        said = "What comes off is an even trade" if gone else "Nothing is taken"
+        return f"{said}. The count does not change: {_lead(after, voice)}."
+    winner = first if after > before else not first
+    won = exchange.haul(start, end, winner)
+    won = f"{points(after - before)} of material" if won == "material" else won
+    verb = "wins" if voice.player is None else "win"
+    return (f"In all, {voice.who(winner)} {verb} {won}. Before it, {_lead(before, voice)}; "
+            f"at the end, {_lead(after, voice)}.")  # fmt: skip
 
 
 def standing(win: float, voice: Voice, color: chess.Color) -> str:
@@ -254,56 +249,142 @@ def sentence(said: str) -> str:
     return f"It {said[0].lower()}{said[1:]}" if _VERB.match(said) else said
 
 
+def says_something(said: str | None) -> str | None:
+    """The review's sentence, unless it only says that a move is good or that another was better."""
+    return None if said is None or _SAYS_NOTHING.match(said) else said
+
+
+def wins_or_loses(said: str | None) -> bool:
+    """Whether the review's sentence is about material or mate, so that the end of the line is what matters."""
+    return bool(said and _SAYS_HOW.search(said))
+
+
+def _stay(stands: str) -> str:
+    return stands.replace(" are ", " stay ", 1).replace(" is ", " stays ", 1)
+
+
 def _reason(said: str | None, stands: str) -> str:
     """Why the better move was better, as the end of a sentence: what it does, or else how the game then stands."""
-    if said is None or _SAYS_NOTHING.match(said):
-        return stands.replace(" are ", " stay ", 1).replace(" is ", " stays ", 1)
+    if not (said := says_something(said)):
+        return _stay(stands)
     text = sentence(said).rstrip(".")
     return text[0].lower() + text[1:]
 
 
-def answer(
-    move: str, fine: bool, before: str, after: str, why: str | None, reply: str | None, lead: tuple[int, int],
-    better: tuple[str, str | None] | None, voice: Voice,
-) -> str:  # fmt: skip
-    """Why a move is good or bad, whole and right as it stands. The coach only has to put it in its own voice.
+def _about(move: str, said: str) -> str:
+    """`22.Qf3 gives your advantage away.` from the review's `Gives your advantage away.`"""
+    return f"{move} {said[0].lower()}{said[1:]}" if _VERB.match(said) else said
 
-    `before` and `after` are how the game stood, `lead` is the count before the line and at its end, `reply` is what
-    the other side plays and what that does, and `better` is the better move with what it does."""
-    why = None if why and _SAYS_NOTHING.match(why) else why
-    out = [f"{move} is fine."] if fine else []
-    if why:
-        out.append(sentence(why))
-    if not fine and reply and not (why and _SAYS_HOW.search(why)):
-        san, _, does = reply.partition(": ")
-        does = _ONLY_GOES.sub("", does)
-        if len(does.split()) > 2:  # "their pawn" alone: it goes somewhere, and nothing can be seen to happen
-            out.append(f"Next comes {san}: {does}.")
-    if after == before:
-        stands = after.replace(" are ", " are still ", 1).replace(" is ", " is still ", 1)
+
+@dataclass(frozen=True)
+class Told:
+    """What there is to say about one move. The scores are in words (`standing`), the leads the player's or White's."""
+
+    move: str
+    label: str
+    mover: chess.Color
+    fine: bool
+    why: str | None
+    before: str
+    after: str
+    lead: tuple[int, int]  # before the line, and at its end
+    follows: list[str]  # the line as `line` tells it, the move itself first
+    won: str | None = None  # what the other side has at the end of the line, when it won something
+    better: str | None = None
+    better_why: str | None = None
+    refutes: str | None = None  # what the better move has against the same reply
+    better_wins: str | None = None  # what it soon wins, when the review has no word for it
+    again: bool = False  # the piece that moved is attacked, and moves again in the line
+    mate: bool = False  # Stockfish sees a mate, and the line is on the way to it
+
+
+def reason(t: Told, voice: Voice) -> str:
+    """What is wrong or right with the move, without who is better for it."""
+    theirs = voice.player is not None and t.mover != voice.player
+    why = says_something(t.why)
+    if t.fine:
+        if t.won and not why:  # it gives something up, and there was nothing much better to do
+            still = (f"and it is still {'their' if theirs else 'the'} best move" if t.label == "Best"
+                     else f"but nothing else was much better{' for them' if theirs else ''}")  # fmt: skip
+            return f"{t.move} lets {_object(voice, not t.mover)} win {t.won}, {still}."
+        if t.label == "Best":
+            out = f"{t.move} is {'their' if theirs else 'the'} best move."
+        else:
+            out = f"{t.move} is a good move for them." if theirs else f"{t.move} is fine."
+        return f"{out} {sentence(why)}" if why else out
+    if t.won and not wins_or_loses(why):
+        winner = _object(voice, not t.mover)
+        starting = f", starting with {t.follows[1].partition(':')[0]}" if len(t.follows) > 1 else ""
+        return f"{t.move} lets {winner} win {t.won}{starting}."
+    out = _about(t.move, why) if why else f"{t.move} is {'an' if t.label[0] in 'AEIOU' else 'a'} {t.label.lower()}."
+    if t.again:
+        return f"{out.rstrip('.')}, so it has to move again."
+    if len(t.follows) < 2 or wins_or_loses(why):
+        return out
+    replied, _, does = t.follows[1].partition(": ")
+    if len(t.follows) > 2 and "x" in replied and "x" in t.follows[2].partition(":")[0] and t.lead[0] == t.lead[1]:
+        return f"{out} Next come {replied} and {t.follows[2].partition(':')[0]}, an even trade."
+    does = _ONLY_GOES.sub("", does)
+    # "their pawn" alone: it goes somewhere, and nothing can be seen to happen
+    return f"{out} Next comes {replied}: {does}." if len(does.split()) > 2 else out
+
+
+def answer(t: Told, voice: Voice) -> str:
+    """Why a move is good or bad, whole and right as it stands."""
+    if t.after == t.before:
+        stands = t.after.replace(" are ", " are still ", 1).replace(" is ", " is still ", 1)
     else:
-        stands = f"before it, {before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)}; after it, {after}"
-    if lead[0] != lead[1] and not fine:
-        stands += f", and {_lead(lead[1], voice) if lead[1] else 'the points are level'}"
-    out.append(f"{capital(stands)}.")
-    if better:
-        out.append(f"{better[0]} was better: {_reason(better[1], before)}.")
+        stands = f"{t.before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)} before it; now {t.after}"
+    out = [reason(t, voice), f"{capital(stands)}{_at_the_end(t, voice)}."]
+    if t.better and not t.fine:
+        out.append(better(t))
     return " ".join(out)
 
 
-def who_is_better(stands: str, lead: int, voice: Voice, *, mate: bool = False, settled: bool = True) -> str:
-    """The answer to "so who is better, and why?": Stockfish's word for it, and whether the count is the reason.
+def better(t: Told) -> str:
+    """`22.Qh5 was better: 22...f6 then runs into 23.Ng6, mate.`"""
+    if said := t.refutes or (None if says_something(t.better_why) else t.better_wins):
+        return f"{t.better} was better: {said}."
+    return f"{t.better} was better: {_reason(t.better_why, t.before)}."
 
-    `lead` is the player's, or White's. When the points say something else than Stockfish does, this says so, because
-    a coach left to explain it makes a reason up. `settled` is False when the line stops in the middle of a trade."""
-    level = stands == "it is about level"
-    ahead = stands.split()[0] in ("you", "White")
-    agree = lead == 0 if level else lead != 0 and ahead == (lead > 0)
-    if mate:
-        return f"{capital(stands)}: there is a mate coming."
-    said = _lead(lead, voice) if lead else "the points are level"
-    if agree:
-        return f"{capital(stands)}, and {said}."
-    if not settled:
-        return f"{capital(stands)}. The line stops in the middle of a trade, so the points there are not final."
-    return f"{capital(stands)}, though {said}: it is about where the pieces stand, not about what has been won."
+
+def _at_the_end(t: Told, voice: Voice) -> str:
+    """The count, when the line changes it. It is only true once the line has been played, so this says so."""
+    if t.lead[0] == t.lead[1]:
+        return ""
+    return f", and at the end of the line {_lead(t.lead[1], voice) if t.lead[1] else 'the points are level'}"
+
+
+def now(t: Told, voice: Voice) -> str:
+    """How the game stands after the move: `You are winning, and at the end of the line you are 4 points ahead.`"""
+    return f"{capital(t.after)}{_at_the_end(t, voice)}."
+
+
+_LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) win\b")
+
+
+def who_is_better(t: Told, voice: Voice) -> str:
+    """The answer to "so who is better, and why?": Stockfish's word for it, and what it comes from. A coach left to
+    explain it makes a reason up."""
+    stands = capital(t.after)
+    why = says_something(t.why)
+    if t.mate:
+        return f"{stands}: there is a mate coming."
+    if t.won and not wins_or_loses(why):
+        why = f"Lets {_object(voice, not t.mover)} win {t.won}"
+    if why and (m := _LETS.match(why)):
+        who = {"them": "they win", "you": "you win"}.get(m[1], f"{m[1]} wins")
+        return f"{stands}: {who}{why[m.end() :].rstrip('.')}{_at_the_end(t, voice)}."
+    if not t.fine and len(t.follows) > 1:
+        replied, _, does = t.follows[1].partition(": ")
+        does = _ONLY_GOES.sub("", does)
+        if " attacks " in does or " threatens " in does or does.startswith("attacks"):
+            return f"{stands}: {replied} comes, and {does}."
+    lead = t.lead[1]
+    level = t.after == "it is about level"
+    if lead == 0:
+        said = "and the points are level" if level else "though the points are level"
+    else:
+        ahead = t.after.split()[0] in ("you", "White")
+        said = f"{'though' if level or ahead != (lead > 0) else 'and'} {_lead(lead, voice)}"
+    return f"{stands}, {said}{' at the end of the line' if t.lead[0] != lead else ''}."

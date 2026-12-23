@@ -449,10 +449,20 @@ def costliest_move(parsed: BoardState) -> dict | None:
     """The player's own move that lost the most in what they played on, by the same rules as the app's own verdict."""
     from chess_coach import verdict
 
+    return verdict.costliest(_played_out(parsed), parsed.orientation)
+
+
+def smallest_slip(parsed: BoardState) -> dict | None:
+    from chess_coach import verdict
+
+    return verdict.smallest_slip(_played_out(parsed), parsed.orientation)
+
+
+def _played_out(parsed: BoardState) -> chess.Board:
     b = parsed.start.copy(stack=False)
     for move, _ in parsed.moves:
         b.push(move)
-    return verdict.costliest(b, parsed.orientation)
+    return b
 
 
 def _played_on(parsed: BoardState, voice: facts.Voice) -> list[str]:
@@ -464,15 +474,15 @@ def _played_on(parsed: BoardState, voice: facts.Voice) -> list[str]:
     out = [f"The player played on against Stockfish from {parsed.start.fen()}. "
            f"The player's own moves were {', '.join(own)}; every other move was Stockfish's."]  # fmt: skip
     worst = costliest_move(parsed)
-    if worst is None:
-        from chess_coach import verdict
-
-        out.append("None of the player's own moves lost much: each was Good or better.")
-        if slip := verdict.smallest_slip(b, parsed.orientation):
-            out.append(f"The one that gave the most away was {slip[0]}, only {slip[1]}% of win chance.")
-    else:
+    if worst is not None:
         out.append(f"The player's move that cost the most: {worst['move']}, a {worst['label'].lower()}, from "
                    f"{worst['win_before']:.0f}% to {worst['win_after']:.0f}%. {worst['comment']}")  # fmt: skip
+    elif slip := smallest_slip(parsed):
+        out.append(f"How the player did: well. No move of theirs lost much, so there was nothing they had to see. The "
+                   f"one that gave the most away was {slip['move']}, about {slip['cost']}% of win chance, which is too "
+                   "little to matter.")  # fmt: skip
+    else:
+        out.append("How the player did: as well as Stockfish would have. None of their moves gave anything away.")
     out.append(f"At the end: {facts.count(b, voice)}.")
     return out
 

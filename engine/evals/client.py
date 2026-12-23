@@ -144,7 +144,7 @@ async def talk(turns: list, door: str, model: str, effort: str | None = None, sh
             if "/" in model:
                 from chess_coach.coach import board, first
 
-                await client.query(now.sent, first.calls(asked, board.parse_state(shown) if shown else None))
+                await client.query(now.sent, *first.ready_for(asked, board.parse_state(shown) if shown else None))
             else:
                 await client.query(now.sent)
             async for msg in client.receive_response():

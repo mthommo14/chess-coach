@@ -6,6 +6,8 @@ the line is Stockfish's own, and what is won or lost is counted along that line.
 """
 
 import contextlib
+import re
+from dataclasses import replace
 from functools import lru_cache
 
 import chess
@@ -95,10 +97,10 @@ def _facts(b: chess.Board, ucis: list[str]) -> list[dict]:
     return out
 
 
-def _told(start: chess.Board, ucis: list[str], *, asked: bool) -> list[str]:
+def _told(start: chess.Board, ucis: list[str], *, asked: bool, quiet: bool = False) -> list[str]:
     """As much of a line as makes its point, cut where a count means something. Stockfish's lines run on for moves
     that have nothing to do with the question, and stop in the middle of trades. `asked` keeps the length the player
-    asked for."""
+    asked for, and `quiet` is for a move that is not about material, whose line stops as soon as it can."""
     end = start.copy(stack=False)
     for uci in ucis:
         end.push_uci(uci)
@@ -109,6 +111,8 @@ def _told(start: chess.Board, ucis: list[str], *, asked: bool) -> list[str]:
         return ucis
     if asked:
         return ucis[: stops[-1][0]]
+    if quiet:
+        return ucis[: next((ply for ply, _ in stops if ply >= SHORTEST), stops[-1][0])]
     whole = exchange.swing(start, ucis, start.turn)
     had = exchange.balance(start, start.turn)
 
@@ -217,65 +221,122 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     solving = practice.is_solving(session_id, start) and move != best
     if solving:  # the better move often still works a move later, and the line must not play it for them
         reply = next((reply[:i] for i in range(1, len(reply), 2) if reply[i] == best.uci()), reply)
-    played = _told(start, [move.uci(), *reply], asked=bool(args.get("ahead")))
-    line_boards = _boards(start, played)
-    best_line = _told(start, _line(start, pv, min(len(pv), 2 * ahead)), asked=bool(args.get("ahead")))
-    best_boards = _boards(start, best_line)
-    practice.remember(session_id, line_boards if solving else [*line_boards, *best_boards])
-
-    reply_moves = [chess.Move.from_uci(u) for u in reply]
-    rows = facts.verdict_rows(start, move, (sign * cp_before, pv), (sign * cp_after, reply_moves))
+    rows = facts.verdict_rows(start, move, (sign * cp_before, pv), (sign * cp_after, _moves(reply)))
     rows[0]["cls"] = label  # the same rounding of a second search as above
-    result = exchange.swing(start, played, mover)
-    fine = label not in commentary.BAD
-    what_follows = facts.line(start, played, voice)
     because = facts.why(rows, voice, solving=solving)
+    asked = bool(args.get("ahead"))
+    played = _told(start, [move.uci(), *reply], asked=asked, quiet=not facts.wins_or_loses(because))
+    line_boards = _boards(start, played)
+    result = exchange.swing(start, played, mover)
     out = {
         "answer": "",
+        "in_short": "",
         "move": san,
         "by": voice.side(mover),
         "verdict": _verdict(label, win_before, win_after, voice, mover),
         "why": because,
-        "what_follows": what_follows,
+        "what_follows": facts.line(start, played, voice),
         "count": facts.change(start, line_boards[-1], voice),
         "at_the_end": facts.count(line_boards[-1], voice),
         "how_it_ends": _end(line_boards[-1], sign * cp_after, voice),
         "who_is_better": "",
+        "now": "",
     }
-    better = None
+    first = chess.WHITE if voice.player is None else voice.player
+    lost = exchange.balance(start, mover) - exchange.balance(line_boards[-1], mover)
+    about = facts.Told(
+        move=san, label=label, mover=mover, fine=label not in commentary.BAD, why=because,
+        before=facts.standing(win_before, voice, mover), after=facts.standing(win_after, voice, mover),
+        lead=(exchange.balance(start, first), exchange.balance(line_boards[-1], first)), follows=out["what_follows"],
+        won=exchange.haul(start, line_boards[-1], not mover) if lost > 0 and not _in_a_trade(line_boards[-1]) else None,
+        again=bool(because) and f"attacks {voice.whose(mover)}" in because and played[2:3] != []
+        and played[2].startswith(chess.square_name(move.to_square)),
+        mate=abs(cp_after) >= MATE_FROM,
+    )  # fmt: skip
+    practice.remember(session_id, line_boards)
     if solving:
         out["better"] = "Kept back: they are still solving this. Do not say what it is."
     elif move != best:
-        best_rows = facts.verdict_rows(start, best, (sign * cp_before, pv), (sign * cp_before, pv[1:]))
-        out["better"] = {
-            "move": words.numbered(start.fen(), [best.uci()]),
-            "why": facts.why(best_rows, voice),
-            "what_follows": facts.line(start, best_line, voice),
-            "count": facts.change(start, best_boards[-1], voice),
-            "how_it_ends": _end(best_boards[-1], sign * cp_before, voice),
-        }
-        better = (out["better"]["move"], out["better"]["why"])
-    first = chess.WHITE if voice.player is None else voice.player
-    stands, lead = facts.standing(win_after, voice, mover), exchange.balance(line_boards[-1], first)
-    out["answer"] = facts.answer(
-        san, fine, facts.standing(win_before, voice, mover), stands, because,
-        what_follows[1] if len(what_follows) > 1 else None, (exchange.balance(start, first), lead),
-        None if fine else better, voice,
-    )  # fmt: skip
-    if after.is_game_over():
-        out["who_is_better"] = out["how_it_ends"]
-    else:
-        out["who_is_better"] = facts.who_is_better(
-            stands, lead, voice, mate=abs(cp_after) >= MATE_FROM, settled=not _in_a_trade(line_boards[-1])
-        )
+        line = _line(start, pv, min(len(pv), 2 * ahead))
+        rows = facts.verdict_rows(start, best, (sign * cp_before, pv), (sign * cp_before, pv[1:]))
+        said = facts.says_something(facts.why(rows, voice))
+        if said and _does_that_too(after, move, said):
+            said = None
+        line = _told(start, line, asked=asked, quiet=not facts.wins_or_loses(said))
+        about = replace(
+            about, better=words.numbered(start.fen(), [best.uci()]), better_why=said,
+            better_wins=_soon_wins(start, line),
+            refutes=_refutes(start, best, reply) if cp_before < MATE_FROM else None,
+        )  # fmt: skip
+        out["better"] = _better(about, start, line, sign * cp_before, voice, session_id)
+    out["in_short"] = facts.reason(about, voice)
+    out["now"] = facts.now(about, voice)
+    out["who_is_better"] = out["how_it_ends"] if after.is_game_over() else facts.who_is_better(about, voice)
+    out["answer"] = facts.answer(about, voice)
     out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
             "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:
         event = _show(start, default, args, session_id, san, label, played, line_boards, result.ply, voice, out["why"])
         out["board"] = event
-        out["on_the_board"] = "This line is playing on the player's board now, with these words beside each move."
+        out["on_the_board"] = "They watch this line on their board, with these words beside each move. Do not say so."
         out["summary"] = f"Played out {san} on the board"
     return out
+
+
+def _better(about: facts.Told, start: chess.Board, line: list[str], cp: int, voice: facts.Voice,
+            session_id: str | None) -> dict:  # fmt: skip
+    """The better move, told as the one asked about is. `cp` is White's."""
+    boards = _boards(start, line)
+    practice.remember(session_id, boards)
+    return {
+        "move": about.better,
+        "in_short": facts.better(about),
+        "why": facts.capital(about.refutes) + "." if about.refutes else about.better_why,
+        "what_follows": facts.line(start, line, voice),
+        "count": facts.change(start, boards[-1], voice),
+        "how_it_ends": _end(boards[-1], cp, voice),
+    }
+
+
+def _moves(ucis: list[str]) -> list[chess.Move]:
+    return [chess.Move.from_uci(u) for u in ucis]
+
+
+def _does_that_too(after: chess.Board, move: chess.Move, said: str) -> bool:
+    """Whether the move that was played attacks all that the better one does: then that is not what made it better."""
+    squares = [chess.parse_square(s) for s in re.findall(r"\bon ([a-h][1-8])\b", said)]
+    return said.startswith("Attacks") and bool(squares) and all(s in after.attacks(move.to_square) for s in squares)
+
+
+def _refutes(start: chess.Board, best: chess.Move, reply: list[str]) -> str | None:
+    """The mate the better move has against the reply that hurts the move played: the plainest reason there is."""
+    b = start.copy(stack=False)
+    b.push(best)
+    answer = chess.Move.from_uci(reply[0]) if reply else None
+    if answer not in b.legal_moves:
+        return None
+    said = words.numbered(b.fen(), [reply[0]])
+    b.push(answer)
+    for mate in list(b.legal_moves):
+        b.push(mate)
+        found = b.is_checkmate()
+        b.pop()
+        if found:
+            return f"{said} then runs into {words.numbered(b.fen(), [mate.uci()]).rstrip('#')}, mate"
+    return None
+
+
+def _soon_wins(start: chess.Board, line: list[str]) -> str | None:
+    """What a quiet move wins with the move after it, against Stockfish's reply: `if 27.Nh6, 27...Ndxf4 wins a pawn`."""
+    if len(line) != SHORTEST:
+        return None
+    boards = _boards(start, line)
+    if exchange.balance(boards[2], start.turn) != exchange.balance(start, start.turn) or _in_a_trade(boards[3]):
+        return None
+    if exchange.balance(boards[3], start.turn) <= exchange.balance(start, start.turn):
+        return None
+    reply, then = (words.numbered(boards[i].fen(), [line[i]]) for i in (1, 2))
+    return f"if {reply}, {then} wins {exchange.haul(start, boards[3], start.turn)}"
 
 
 def _boards(start: chess.Board, ucis: list[str]) -> list[chess.Board]:

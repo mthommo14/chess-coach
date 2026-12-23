@@ -45,7 +45,7 @@ def test_a_bad_move_comes_with_what_it_loses(built):
         "3.Qxe5+: your queen takes their pawn on e5, check", "3...Nxe5: their knight takes your queen on e5"
     ]  # fmt: skip
     assert out["count"].startswith(
-        "You lose a queen, they lose a pawn. Before it, level in points; at the end, you are 8"
+        "In all, they win a queen for a pawn. Before it, level in points; at the end, you are 8"
     )
     assert "you are 8 points behind" in out["at_the_end"]
     assert out["how_it_ends"].startswith("The line stops here, ")
@@ -58,7 +58,7 @@ def test_the_same_move_is_told_the_other_way_round_to_the_other_side(built):
     out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1")
     assert out["by"] == "White, the opponent" and "Their win chance" in out["verdict"]
     assert out["what_follows"][1] == "3...Nxe5: your knight takes their queen on e5"
-    assert out["count"].startswith("You lose a pawn, they lose a queen.")
+    assert out["count"].startswith("In all, you win a queen for a pawn.")
     assert "your knight" in out["why"].lower() or "you win" in out["why"].lower() or "you " in out["why"].lower()
 
 

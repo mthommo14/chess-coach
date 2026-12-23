@@ -267,8 +267,7 @@ class ChatManager:
                 if turn.interrupt_requested:
                     return
                 if openrouter.enabled():
-                    needed = await asyncio.to_thread(first.calls, message, parsed)
-                    await client.query(prompt, needed)
+                    await client.query(prompt, *await asyncio.to_thread(first.ready_for, message, parsed))
                 else:
                     await client.query(prompt)
                 async for msg in client.receive_response():

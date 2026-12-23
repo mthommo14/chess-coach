@@ -108,7 +108,7 @@ STANDS = "Before it, you were a little better; after it, they are clearly better
         ("They're clearly better now, a point ahead.", []),
         ("You were slightly better before it.", []),
         ("You are clearly better.", ["You are clearly better"]),
-        ("They are winning, two points ahead.", ["They are winning", "two points ahead"]),
+        ("They are winning, two points ahead.", ["They are winning", "two points"]),
     ],
 )
 def test_who_is_better_and_by_how_much_has_to_be_what_a_tool_said(said, wrong):
@@ -121,3 +121,48 @@ def test_who_is_better_is_not_checked_when_no_tool_said_it():
     seen = proof.Seen()
     seen.add("Your next lesson is the Alien Gambit.")
     assert proof.wrong("You are winning, two points ahead.", seen) == []
+
+
+# White is a knight and a pawn up here, 4 points.
+UP_FOUR = "It is about 4k3/8/8/8/8/8/4PN2/4K3 w - - 0 1. You are 4 points ahead."
+
+
+@pytest.mark.parametrize(
+    "said, wrong",
+    [
+        ("You are a knight and a pawn up, 4 points ahead.", []),
+        ("You gave up a rook for it.", []),
+        ("You are a rook up.", ["a rook up"]),
+        ("They are down two pawns.", ["down two pawns"]),
+        ("Neither side has more material.", ["Neither side has more"]),
+        ("It slipped by about 3 points.", ["3 points"]),
+    ],
+)
+def test_who_has_more_has_to_be_the_count_at_the_end_of_a_line(said, wrong):
+    seen = proof.Seen(side=chess.WHITE)
+    seen.add(UP_FOUR)
+    assert [words for words, _ in proof.wrong(said, seen)] == wrong
+
+
+@pytest.mark.parametrize(
+    "said, shown",
+    [
+        ("They take your knight. The line is on the board now.", "They take your knight."),
+        ("That line is now playing on the board.\n\nLook at their captures first.", "Look at their captures first."),
+        ("The board shows how Rf3 went wrong. Try again.", "Try again."),
+        ("Try move 39 again on the board.", "Try move 39 again on the board."),
+        ("The line stops, with a rook on an open board.", "The line stops, with a rook on an open board."),
+        ("The line is on the board.", "The line is on the board."),
+    ],
+)  # fmt: skip
+def test_talk_about_the_board_they_are_looking_at_goes(said, shown):
+    assert proof.without_offer(said) == shown
+
+
+def test_a_trade_has_to_be_the_one_a_tool_told_of():
+    seen = proof.Seen()
+    seen.add("Lets them win a rook for a bishop, starting with 19.Bxh8.")
+    assert proof.wrong("They get a rook for just one bishop.", seen) == []
+    assert [words for words, _ in proof.wrong("They get a rook and a pawn for a bishop.", seen)] == [
+        "a rook and a pawn for a bishop"
+    ]
