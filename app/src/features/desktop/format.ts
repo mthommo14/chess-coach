@@ -90,6 +90,10 @@ export function firstSentences(text: string, count: number): string {
   return text.split(/(?<=[.!?]) (?=[A-Z])/).slice(0, count).join(' ');
 }
 
+const COUNTS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** "three", and 14 where a word would be long. */
+export const countWord = (count: number): string => COUNTS[count] ?? String(count);
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString('en')} ${count === 1 ? one : many}`;
 }

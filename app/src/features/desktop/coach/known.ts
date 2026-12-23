@@ -15,6 +15,7 @@ export function useWaits(board: Board): boolean {
 }
 
 export function useKnown(board: Board): Known {
+  const training = useTraining().data;
   const { subject } = board;
   const game = subject.kind === 'game' ? subject.id : null;
   return {
@@ -27,6 +28,7 @@ export function useKnown(board: Board): Known {
     job: useJobs().find((job) => game !== null && job.game_id === game) ?? null,
     // The hosted copy has no computer for it.
     analyses: !useSite().hosted,
-    ideas: useTraining().data?.patterns ?? NONE,
+    ideas: training?.patterns ?? NONE,
+    backAfter: training?.again.after_days ?? null,
   };
 }

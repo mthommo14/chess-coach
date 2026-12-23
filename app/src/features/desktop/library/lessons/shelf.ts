@@ -2,14 +2,13 @@
 // words. Pure.
 import type { GameSummary, LessonLine, LessonSummary, NoteSummary, Path, PathDo, PathStep, ProgressReport, WalkSummary } from '@/api/types';
 
-import { plural } from '../../format';
+import { countWord, plural } from '../../format';
 import { colorName } from '../../store/model';
 import { shortOpening } from '../../store/names';
 import { suits, type PlayerRank } from '../encyclopedia/shelf';
 
 type Due = ProgressReport['lessons']['due'][number];
 
-const COUNTS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 
 /** "The Alien Gambit" in the middle of a sentence. */
@@ -27,7 +26,7 @@ export const leftHalfWay = (walks: readonly WalkSummary[]): WalkSummary | null =
 export function whereStopped({ parts, part, step, steps, status }: Pick<WalkSummary, 'parts' | 'part' | 'step' | 'steps' | 'status'>): string {
   const at = parts.findIndex((one) => one.id === part);
   if (parts.length < 2 || at < 0) return steps > 1 ? `You stopped at step ${step} of ${steps}.` : 'You stopped at its first step.';
-  const which = parts.length === 2 ? `the ${PLACES[at]} of its two parts` : `the ${PLACES[at] ?? `${at + 1}th`} of its ${COUNTS[parts.length] ?? parts.length} parts`;
+  const which = parts.length === 2 ? `the ${PLACES[at]} of its two parts` : `the ${PLACES[at] ?? `${at + 1}th`} of its ${countWord(parts.length)} parts`;
   return `${status === 'part_done' ? 'You finished' : 'You stopped in'} ${which}, ${lowerFirst(parts[at]!.name)}.`;
 }
 

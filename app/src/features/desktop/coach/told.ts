@@ -15,6 +15,7 @@ import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } f
 import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
 import type { Told } from './messages';
+import { scoreWords } from './setEnd';
 
 /** What the server knows about the board, as far as it is here. */
 export interface Known {
