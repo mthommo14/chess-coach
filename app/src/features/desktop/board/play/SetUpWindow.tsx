@@ -262,7 +262,7 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
               </button>
             ))}
           </div>
-          <p className="wrong" role="status">{blank ? (width < NARROW ? 'Take pieces from the trays.' : 'Take pieces from the trays, or type their letters on a square.') : (problem ?? ended)}</p>
+          <p className="wrong" role="status">{blank ? (width < NARROW ? 'Take pieces from the trays.' : 'Take pieces from the trays, or type their letters on a square, twice for Black.') : (problem ?? ended)}</p>
           <div className="acts">
             <Btn look="ink" disabled={problem !== null} onClick={() => pasteBoard(fenOf(setup)) && closeForBoard()}>Put it on the board</Btn>
             <Btn look="quiet" disabled={problem !== null || ended !== null} onClick={() => newGame(fenOf(setup))}>Play from here</Btn>

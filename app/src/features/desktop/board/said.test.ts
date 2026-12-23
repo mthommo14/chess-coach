@@ -52,6 +52,7 @@ test('that a move mates is said once', () => {
 
 test('what the coach shows is not taken for a move of the game', () => {
   const show = makeShow({ kind: 'line', title: 'Knight out', start: START_FEN, steps: [{ uci: 'g1f3', san: 'Nf3', cp: null, says: null, attacks: [] }] }, false);
+  expect(said(startShow(freeBoard('b'), { ...show, at: 0 }))).toBe('The coach is showing you.');
   expect(said(startShow(freeBoard('b'), { ...show, at: 1 }))).toBe('The coach is showing you: White, knight f3.');
 });
 

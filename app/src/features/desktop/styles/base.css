@@ -135,8 +135,10 @@ html[data-still] .cc *::after {
   white-space: nowrap;
   user-select: none;
 }
-/* An area that scrolls fades out at its ends instead of ending at a line. */
+/* An area that scrolls fades out at its ends instead of ending at a line. What is placed in it scrolls with it: words for
+   a screen reader would else reach below the page, which then moved up when the keyboard went somewhere. */
 .scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

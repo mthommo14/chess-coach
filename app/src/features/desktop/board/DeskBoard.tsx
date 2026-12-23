@@ -467,6 +467,7 @@ export function DeskBoard(props: DeskBoardProps) {
         <Arrows arrows={props.arrows ?? []} orientation={orientation} />
         <Strokes strokes={strokes} live={live} orientation={orientation} />
         <SquareGrid
+          about="P says where the pieces are"
           orientation={orientation}
           label={fen ? `Chessboard, ${turn} to move` : 'Chessboard, still empty'}
           readOnly={!mover}

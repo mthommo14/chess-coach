@@ -61,8 +61,9 @@ export interface Said {
 export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   const game = saidInGame(board);
   if (game !== null) return { news: game, asks: '' };
-  const move = saidOf(lineOn(board));
-  if (board.show) return { news: sentences([`${strip.left}${move ? `: ${move}` : ''}`]), asks: '' };
+  const line = lineOn(board);
+  const move = saidOf(line);
+  if (board.show) return { news: sentences([`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
   if (!isSaidOver(board)) return { news: sentences([move]), asks: '' };
   const session = sessionOf(board);
   const missed = missOf(board) !== null;

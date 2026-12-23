@@ -87,9 +87,11 @@ export function SquareGrid(props: {
   readonly check: string | null;
   /** The one square the Tab key stops at. */
   readonly stop: string;
+  /** What else can be done on it. */
+  readonly about?: string;
 }) {
   return (
-    <div className="grid" role="grid" aria-label={props.label} aria-readonly={props.readOnly} aria-description="P says where the pieces are">
+    <div className="grid" role="grid" aria-label={props.label} aria-readonly={props.readOnly} aria-description={props.about}>
       {INDEXES.map((row) => (
         <div key={row} role="row">
           {INDEXES.map((col) => {
