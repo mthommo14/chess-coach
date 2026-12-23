@@ -41,6 +41,10 @@
 .hello > .problem {
   margin-top: 16px;
 }
+/* Clear of the fade over the text box when it is brought into view. */
+.hello > .acts {
+  scroll-margin-bottom: 28px;
+}
 .hello > .back {
   margin: 16px -10px 0;
 }
@@ -79,6 +83,24 @@
 .found > b {
   color: var(--ink);
   font: var(--t-head);
+}
+
+/* ---------- the name, asked after a first game ---------- */
+
+.ask-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.ask-name > input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+.ask-name > input:focus-visible {
+  outline: 0;
 }
 
 /* ---------- the app takes its place ---------- */

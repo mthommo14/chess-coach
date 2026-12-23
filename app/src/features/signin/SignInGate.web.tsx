@@ -1,6 +1,6 @@
 // What a browser sees first: the app for whoever is here already, the first visit for somebody new, and on the hosted copy
 // the way in. It asks the server once who is here, and again only while that does not answer.
-import { Fragment, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { api, ApiError } from '@/api/client';
 import { choosePlayer, chosenPlayer, isNewcomer, NOBODY } from '@/api/player';
@@ -8,6 +8,7 @@ import { setSite, useSite } from '@/api/site';
 import type { Health } from '@/api/types';
 import { KEY as APPEARANCE_KEY } from '@/features/desktop/appearance';
 import { serverText } from '@/features/desktop/coach/trouble';
+import { useOnline } from '@/features/desktop/online';
 import { Reading } from '@/features/desktop/shell/first/Reading';
 import { First } from '@/features/desktop/shell/First';
 import { workspace } from '@/features/desktop/store/workspace';
@@ -93,19 +94,10 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   return failed ? <Away onAgain={() => void check()} /> : null;
 }
 
-function followNetwork(listener: () => void) {
-  window.addEventListener('online', listener);
-  window.addEventListener('offline', listener);
-  return () => {
-    window.removeEventListener('online', listener);
-    window.removeEventListener('offline', listener);
-  };
-}
-
 /** Nothing of the player's is here to show, and the server does not answer. An app that is open says so itself. */
 function Away({ onAgain }: { readonly onAgain: () => void }) {
   const { hosted } = useSite();
-  const online = useSyncExternalStore(followNetwork, () => navigator.onLine, () => true);
+  const online = useOnline();
   const [first, ...rest] = serverText({ away: true, newer: false, coach: 'unknown' }, { hosted, online: online || !hosted, said: null })!.text.split(/(?<=\.) /);
   return (
     <Door title="Not running">

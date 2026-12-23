@@ -264,6 +264,8 @@ kbd {
 
 .entry {
   display: grid;
+  /* A field is as wide as its place, however long its button is. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .entry > label {

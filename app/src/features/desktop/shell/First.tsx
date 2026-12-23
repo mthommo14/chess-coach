@@ -90,6 +90,12 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
     next?.focus();
   }, [step]);
 
+  // On a phone the ways on would be below the edge of the sheet.
+  const ways = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (trouble) ways.current?.scrollIntoView({ block: 'nearest' });
+  }, [trouble]);
+
   /** Counts what was begun, so that an answer which somebody did not wait for changes nothing. */
   const run = useRef(0);
   const again = useRef<() => void>(() => undefined);
@@ -264,7 +270,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
           </>
         ) : null}
         {trouble && !typed ? <p className="problem" role="alert">{trouble.says}</p> : null}
-        {way?.length ? <div className="acts">{way}</div> : null}
+        {way?.length ? <div ref={ways} className="acts">{way}</div> : null}
         {before && step !== 'confirm' ? <Btn className="back" icon="chevron-left" onClick={() => turn(before)}>Back</Btn> : null}
         {step === 'start' && others.length > 0 ? (
           <Btn className="back" icon="chevron-left" onClick={() => choosePlayer(choiceOf(others[0]!.id))}>{`Back to ${calledOf(others[0]!)}`}</Btn>

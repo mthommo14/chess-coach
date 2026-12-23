@@ -5,6 +5,7 @@ import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
 import { ask, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
+import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
 import { activeThread, boardOf } from '../store/threads';
 import { choicesNow } from '../store/walk';
@@ -58,6 +59,7 @@ export function Composer() {
     <>
       <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onStop={stop} onPaste={pasteBoard}>
         <ServerLine said={library === null ? (thread.chat.error?.kind ?? null) : null} />
+        {library === null ? <AskName board={board} /> : null}
         <Choices key={library ?? thread.id} choices={offers} onChoose={choose} />
       </TextBox>
       {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}
