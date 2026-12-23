@@ -2,6 +2,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { ApiError } from '@/api/client';
+import { onServerBack } from '@/api/server';
 
 export interface Resource<T> {
   readonly data: T | null;
@@ -67,6 +68,15 @@ export function invalidate(prefix: string) {
     else entry.value = { ...entry.value, loading: true };
   }
 }
+
+// What failed while the server was away is read as soon as it is back.
+onServerBack(() => {
+  for (const entry of entries.values()) {
+    if (entry.value.error === null || entry.value.missing) continue;
+    entry.stale = true;
+    if (entry.listeners.size > 0) fetchEntry(entry);
+  }
+});
 
 /** Puts something newer under its key that came another way, such as the answer to a change. */
 export function provide<T>(key: string, data: T) {

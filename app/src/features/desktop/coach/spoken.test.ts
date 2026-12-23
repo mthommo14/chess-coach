@@ -1,7 +1,7 @@
 import type { AssistantItem } from '@/features/chat/chatReducer';
 
 import { plainWords, spokenAnswer } from './spoken';
-import { troubleText } from './trouble';
+import { serverText, troubleText } from './trouble';
 
 const answer = (text: string, status: AssistantItem['status'] = 'done'): AssistantItem => ({ kind: 'assistant', id: 'a', createdAt: '', status, parts: [{ kind: 'text', id: 't', text }] });
 
@@ -21,4 +21,22 @@ test('trouble is said with what to do about it', () => {
   expect(troubleText(error('failed'), false, true)).toBe('From the server.');
   expect(troubleText(error('unreachable'), false, true)).toBe('ChessBrain is not running. Start it again and this page carries on.');
   expect(troubleText(error('unreachable'), true, false)).toBe('You are offline. The board and Stockfish still work.');
+});
+
+test('what stands in the way of an answer is said before the question, one thing at a time', () => {
+  const here = { away: false, newer: false, coach: 'ready' } as const;
+  const local = { hosted: false, online: true, said: null } as const;
+  expect(serverText(here, local)).toBeNull();
+  expect(serverText({ ...here, coach: 'unknown' }, local)).toBeNull();
+  expect(serverText({ ...here, away: true, newer: true }, local)?.text).toBe('ChessBrain is not running. Start it again and this page carries on.');
+  expect(serverText({ ...here, away: true }, { ...local, online: false })?.text).toBe('You are offline. The board and Stockfish still work.');
+  expect(serverText({ ...here, newer: true }, local)).toEqual({ text: 'ChessBrain was updated.', reload: true });
+  expect(serverText({ ...here, coach: 'unavailable' }, local)?.text).toMatch(/not signed in on this computer. Open a terminal/);
+  expect(serverText({ ...here, coach: 'unavailable' }, { ...local, hosted: true })?.text).not.toMatch(/terminal/);
+});
+
+test('what the talk has just said is not said twice', () => {
+  const away = { away: true, newer: false, coach: 'unavailable' } as const;
+  expect(serverText(away, { hosted: false, online: true, said: 'unreachable' })).toBeNull();
+  expect(serverText({ ...away, away: false }, { hosted: false, online: true, said: 'signed_out' })).toBeNull();
 });

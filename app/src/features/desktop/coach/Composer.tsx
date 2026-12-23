@@ -13,6 +13,7 @@ import { press } from './doing';
 import { useKnown } from './known';
 import { offersOf, type Offer, type Offers } from './offers';
 import { placeholderOf } from './placeholder';
+import { ServerLine } from './ServerLine';
 import { focusComposer, TextBox } from './TextBox';
 import { offerTyped, playTyped } from './typed';
 
@@ -49,6 +50,7 @@ export function Composer() {
   return (
     <>
       <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onStop={stop} onPaste={pasteBoard}>
+        <ServerLine said={library === null ? (thread.chat.error?.kind ?? null) : null} />
         <Choices key={library ?? thread.id} choices={offers} onChoose={choose} />
       </TextBox>
       {pasting ? <Paste onPaste={pasteBoard} onClose={() => setPasting(false)} /> : null}

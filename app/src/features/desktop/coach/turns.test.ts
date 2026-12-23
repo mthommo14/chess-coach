@@ -1,6 +1,7 @@
 /** Asking the coach from a thread, when the answer comes whole, is cut off, or never came. */
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
+import type * as ClientModule from '@/api/client';
 import type { BoardEvent, ChatEvent, ChatTurn } from '@/api/types';
 
 import type * as ToastModule from '../toast';
@@ -26,6 +27,7 @@ const load = () => ({
   ...jest.requireActual<typeof TurnsModule>('./turns'),
   threads: jest.requireActual<typeof ThreadsModule>('../store/threads'),
   move: jest.requireActual<typeof MovesModule>('../store/moves').move,
+  ApiError: jest.requireMock<typeof ClientModule>('@/api/client').ApiError,
   toast: jest.requireActual<typeof ToastModule>('../toast').toastNow,
 });
 type Page = FakeWindow<ReturnType<typeof load>>;
@@ -128,6 +130,21 @@ test('a question that the server never got, or cannot say anything about, can be
   await wait();
   expect(words().slice(-2)).toEqual(['Why not?', 'Because.']);
   expect(thread().chat.error).toBeNull();
+});
+
+test('a question that reached nobody goes out once when the server is back, from the window it was asked in', async () => {
+  const other = browser.open(load);
+  mockStream.mockRejectedValue(page.run(({ ApiError }) => new ApiError('unavailable', 'Nobody there.', null)));
+  asks();
+  await wait(1000);
+  expect(thread().chat).toMatchObject({ error: { kind: 'unreachable' }, items: [{ text: 'Why?' }] });
+  mockStream.mockReset().mockImplementation(answers([text('Because.'), DONE]));
+  for (const window of [other, page]) window.run(({ sendUnsent }) => sendUnsent());
+  await wait();
+  page.run(({ sendUnsent }) => sendUnsent());
+  await wait();
+  expect(mockStream).toHaveBeenCalledTimes(1);
+  expect(words()).toEqual(['Why?', 'Because.']);
 });
 
 describe('two windows', () => {

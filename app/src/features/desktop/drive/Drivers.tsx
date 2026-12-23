@@ -1,13 +1,15 @@
 // What happens without a press: Stockfish looks at the board on show, a demonstration and a lesson play on, a puzzle and
 // a drill answer, the opponent moves, and what belongs to a board or a thread is read from the server. Each is one effect
 // over the store. Only the board on show plays or thinks, and nothing does while the page is hidden.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { onServerBack } from '@/api/server';
+import type { Strength } from '@/api/types';
 import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
 import { useAppearance } from '../appearance';
-import { readAll, readKnown, readWords } from '../coach/turns';
+import { readAll, readKnown, readWords, sendUnsent } from '../coach/turns';
 import { useWatching } from '../coach/watching';
 import { drillTurn } from '../drill';
 import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
@@ -26,6 +28,7 @@ import { changeDrill } from './actions';
 import { useAiFollowing } from './aiGames';
 import { useLesson, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
+import { useServerWatch } from './serverWatch';
 import { goWalk, showWalk } from './walks';
 
 const { change } = workspace;
@@ -40,6 +43,7 @@ export function Drivers() {
   useDrill(board);
   useOpponent(board);
   useAiFollowing();
+  useServerWatch();
   useWords();
   useComingBack();
   return null;
@@ -94,13 +98,27 @@ function useLooking(board: Board) {
 }
 
 const REPLY_LEAST_MS = 450;
+/** So long the page waits to hear which step is nearest the player's own level. */
+const LEVEL_WAIT_MS = 3000;
+
+/** The player's level, or no level at all when it does not come in time. */
+function useLevel(): Pick<Strength, 'level'> | null {
+  const { data, error } = useStrength();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (data) return undefined;
+    const timer = setTimeout(() => setLate(true), LEVEL_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [data]);
+  return data ?? (late || error ? { level: null } : null);
+}
 
 function useOpponent(board: Board) {
   // They are read before a game begins, so that one goes on when the server does not.
   const steps = useSteps().data;
-  const { data, error } = useStrength();
   // Near the player's level has to be known before the first move is made at it.
-  const step = board.opponent === null ? null : stepOf(board.opponent, steps, data ?? (error ? { level: null } : null));
+  const level = useLevel();
+  const step = board.opponent === null ? null : stepOf(board.opponent, steps, level);
   const { status } = useEngine();
   const fen = owesMove(board) && step && status !== 'failed' ? playFen(board) : null;
   const last = board.line.moves.at(-1)?.uci.slice(2, 4) ?? null;
@@ -194,7 +212,7 @@ function useWords() {
   }, [id, words]);
 }
 
-/** Whatever went on without this page is read when it is opened, looked at again or online again. */
+/** Whatever went on without this page is read when it is opened, looked at again or online again, and when the server is back. */
 function useComingBack() {
   useEffect(() => {
     const read = () => {
@@ -212,7 +230,12 @@ function useComingBack() {
     watch();
     document.addEventListener('visibilitychange', watch);
     window.addEventListener('online', read);
+    const leave = onServerBack(() => {
+      read();
+      sendUnsent();
+    });
     return () => {
+      leave();
       document.removeEventListener('visibilitychange', watch);
       window.removeEventListener('online', read);
     };

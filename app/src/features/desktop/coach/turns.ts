@@ -2,6 +2,7 @@
 // the board it was asked about. The words live on the server and are read from there. Whatever the coach shows never takes
 // the board on show away from a player who has gone somewhere else.
 import { api, ApiError } from '@/api/client';
+import { coachIs } from '@/api/server';
 import type { BoardEvent, ChatEvent, ChatTurn, PlayStart } from '@/api/types';
 import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type ChatAction, type UserItem } from '@/features/chat/chatReducer';
 import { runTurn } from '@/features/chat/runTurn';
@@ -46,6 +47,8 @@ interface Turn {
 const turns = new Set<Turn>();
 /** Boards where a move the coach asked for was played before it had finished speaking, by their thread. */
 const answered = new Map<string, string>();
+/** Threads whose question reached nobody. This window asked it, so it alone sends it again when the server is back. */
+const unsent = new Set<string>();
 /** Threads whose words are being read. */
 const reading = new Map<string, Promise<void>>();
 
@@ -56,6 +59,7 @@ const isOnShow = (id: string, space: Workspace = workspace.get()) => space.activ
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function start(id: string, board: string, user: UserItem) {
+  unsent.delete(id);
   const turn: Turn = { thread: id, board, second: null, controller: null };
   turns.add(turn);
   void runTurn(
@@ -71,6 +75,9 @@ function start(id: string, board: string, user: UserItem) {
     false,
   ).finally(() => {
     turns.delete(turn);
+    const failed = workspace.thread(id)?.chat.error?.kind;
+    if (failed === 'unreachable') unsent.add(id);
+    if (failed === 'signed_out') coachIs('unavailable');
     const waiting = answered.get(id);
     if (answered.delete(id)) answerCoach(waiting!);
     // The server finishes an answer even when the page that asked has lost its connection.
@@ -244,6 +251,7 @@ function onEvent(turn: Turn, event: ChatEvent) {
 }
 
 function onDone({ thread: id }: Turn) {
+  coachIs('ready');
   // It can have made sets and lessons, saved a note or started an analysis on the way.
   for (const kind of ['sets', 'lesson', 'progress', 'walks', 'path']) invalidate(kind);
   resumeJobs();
@@ -354,6 +362,14 @@ export function retryIn(id: string) {
   const items = chat.items.filter((item, index) => index !== at && !(index === at + 1 && item.kind === 'assistant' && item.local === undefined));
   workspace.changeThread((now) => ({ ...now, chat: { ...chat, items, error: null }, choices: null }), id);
   start(id, thread.active, user);
+}
+
+/** The server is back: what could not be sent goes out now. */
+export function sendUnsent() {
+  for (const id of [...unsent]) {
+    unsent.delete(id);
+    if (workspace.thread(id)?.chat.error?.kind === 'unreachable') retryIn(id);
+  }
 }
 
 export function stopIn(id: string) {

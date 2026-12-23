@@ -306,6 +306,19 @@
   flex: none;
   padding: 0 12px 12px;
 }
+/* What stands between the player and an answer. */
+.heed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font: var(--t-ui);
+}
+.heed > span {
+  flex: 1;
+}
 .answers {
   display: grid;
   grid-template-rows: 1fr;

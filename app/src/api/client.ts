@@ -5,6 +5,7 @@ import { fetch as streamingFetch } from 'expo/fetch';
 
 import { apiOrigin } from './origin';
 import { playerHeaders } from './player';
+import { coachIs, heard, missed } from './server';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
@@ -147,10 +148,48 @@ function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
+/** Longer than anything takes that is only read, and longer than Stockfish or another site needs for what is done. */
+const READ_MS = 30_000;
+const DO_MS = 90_000;
+/** Whether the server is there at all is known sooner. */
+const HEALTH_MS = 8000;
+
+/** Notes that somebody answered, or that only something in between did, such as a proxy. */
+function noteAnswer({ status, headers }: { readonly status: number; readonly headers: Pick<Headers, 'get'> }) {
+  const build = headers.get('X-Chess-Build');
+  if (build === null && (status === 502 || status === 503 || status === 504)) missed();
+  else heard(build);
+}
+
+/** A request that is given up when it takes too long. */
 async function requestJson<T>(
   path: string,
-  init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
+  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number } = {},
 ): Promise<T> {
+  const own = new AbortController();
+  const stop = () => own.abort();
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    stop();
+  }, limit ?? (init.method === undefined ? READ_MS : DO_MS));
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop);
+  try {
+    return await answerTo<T>(path, { ...init, signal: own.signal });
+  } catch (error) {
+    if (!late) throw error;
+    // It can be slow with one thing and still be there. When it does not even say that it is there, it is away.
+    if (path === '/health') missed();
+    else void api.health().catch(() => undefined);
+    throw new ApiError('unavailable', 'This is taking too long.', null);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+}
+
+async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal }): Promise<T> {
   let response: Response;
   try {
     response = await fetch(apiUrl(path), {
@@ -165,8 +204,10 @@ async function requestJson<T>(
     });
   } catch (error) {
     if (isAbort(error)) throw error;
+    missed();
     throw new ApiError('unavailable', unreachableMessage(), null);
   }
+  noteAnswer(response);
   if (!response.ok) throw await errorFromResponse(response);
   return (await response.json()) as T;
 }
@@ -177,7 +218,11 @@ const walkPath = (id: string) => `/walks/${encodeURIComponent(id)}`;
 const aiGamePath = (id: string) => `/ai-games/${encodeURIComponent(id)}`;
 
 export const api = {
-  health: (signal?: AbortSignal) => requestJson<Health>('/health', { signal }),
+  health: async (signal?: AbortSignal) => {
+    const health = await requestJson<Health>('/health', { signal, limit: HEALTH_MS });
+    coachIs(health.claude);
+    return health;
+  },
   /** The hosted copy's sign-in. The session is a cookie the browser keeps, so nothing comes back to hold on to. */
   askForCode: (email: string) => requestJson<OkResponse>('/sign-in/code', { method: 'POST', body: { email } }),
   signIn: (email: string, code: string) => requestJson<OkResponse>('/sign-in', { method: 'POST', body: { email, code } }),
@@ -287,8 +332,10 @@ export async function streamChat(
     });
   } catch (error) {
     if (isAbort(error)) throw error;
+    missed();
     throw new ApiError('unavailable', unreachableMessage(), null);
   }
+  noteAnswer(response);
   if (!response.ok) throw await errorFromResponse(response);
   if (!response.body) {
     throw new ApiError('internal', 'The coach sent an empty reply.', response.status);
