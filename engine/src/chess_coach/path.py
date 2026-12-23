@@ -269,8 +269,7 @@ def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = Fals
         and (own if t.mine or t.rating is None else low <= t.rating and (t.rating <= high or t.right))
     ]  # fmt: skip
     easier = "" if one["level"] == level else "easier "
-    start = {"count": one["count"], "theme": theme, "level": one["level"], "source": "mix" if own else "library",
-             "go_on": True}  # fmt: skip
+    start = {"count": one["count"], "theme": theme, "level": one["level"], "source": "mix" if own else "library"}
     named = f": {training.theme_name(theme)}" if theme else " without a theme"
     kind_of = {"label": f"{one['count']} {easier}puzzles{named}", "start": start}
     if one.get("unsaid"):
@@ -281,10 +280,7 @@ def _puzzles(one: dict, level: str, record: Record, step: str, more: bool = Fals
 def _own(one: dict, record: Record) -> Task:
     tries = [t for t in record.tries if t.mine]
     count = one["count"]
-    kind_of = {
-        "label": f"{count} puzzles from your own games",
-        "start": {"count": count, "source": "mine", "go_on": True},
-    }
+    kind_of = {"label": f"{count} puzzles from your own games", "start": {"count": count, "source": "mine"}}
     return _from_tries(tries, one.get("right", OF), count, record, kind_of)
 
 
