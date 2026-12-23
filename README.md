@@ -19,7 +19,7 @@ If you want it from anywhere, you can also put a private copy online for one per
 | Path | What it holds |
 |---|---|
 | `engine/` | The Python backend: data pipeline, puzzles, HTTP API and the coach. See [engine/README.md](engine/README.md). |
-| `app/` | The Expo app: the desktop web app and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
+| `app/` | The Expo app: the web workspace and the phone app. See [app/README.md](app/README.md) and [app/THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md). |
 | `scripts/` | `start.sh` and `stop.sh` for a browser on Linux or macOS, `start.ps1` and `stop.ps1` for Windows and the phone. |
 | `hosting/` | What the private copy on Vercel needs besides the code. `scripts/deploy.sh` puts it there. |
 | `docs/api.md` | The contract between the backend and the app. |
@@ -79,8 +79,7 @@ If it runs on another machine, forward the port and open the same address on you
 ssh -L 8000:localhost:8000 <that machine>
 ```
 
-The desktop layout shows from a window 900 pixels wide.
-A narrower window gets the phone layout.
+It works at any width, on a phone's browser too.
 
 ## Use it from Claude, with no app
 

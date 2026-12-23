@@ -67,10 +67,9 @@ These come from the original analysis the project grew out of and must stay the 
 - Expo changes its APIs every SDK release.
   Read the docs for the installed version (`https://docs.expo.dev/versions/v58.0.0/`) before using an Expo or React Native API.
 - Add an app package with `npx expo install <package>`, which picks the version that fits the SDK.
-- Every screen must also work on the web target, because that is how it is tested on this PC.
-  Drive it with `puppeteer-core` and the installed Chrome at 390 by 844 and 320 by 568, in light and dark.
-- The desktop workspace in `src/features/desktop/` is web only: plain DOM, one stylesheet, no React Native views of its own.
-  Test it at 960, 1280, 1440 and 1920 wide, in light and dark; `docs/desktop-ux.md` is the design.
+- A browser shows the workspace in `src/features/desktop/` at every width: plain DOM, its own stylesheets, no React Native views.
+  Drive the built site with `puppeteer-core` and the installed Chrome at 1440 by 900, 1280 by 720, 1920 by 1080, 960 wide, 390 by 844 and 320 by 568, in light and dark; `app/docs/desktop-ux.md` is the design.
+- The phone app (`index.tsx`, `sets.tsx` and the `chat`, `practice`, `puzzle` and `workspace` features) runs in Expo Go only.
 - React Compiler is on.
   A hook that reads an outside store must return what `useSyncExternalStore` gives it, or the compiler memoises a stale value.
 - The look and behaviour of the chat follow T3 Code's mobile app; `app/docs/t3-port-notes.md` maps what was taken from where.
