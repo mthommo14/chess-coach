@@ -21,6 +21,10 @@ It is slow over long distances, and strong in blocked positions where bishops an
 - Where do knights belong?
   Near the centre: from the middle a knight reaches eight squares and from a corner only two.
   Its best home is a square in their half that no pawn can chase it from.
+- Why is a knight on the edge bad?
+  On the edge it reaches four squares or fewer, and in the middle it reaches eight.
+  So it does half the work there.
+  Bring it towards the centre, unless on the edge it has a clear job.
 
 ## Boards
 

@@ -13,6 +13,14 @@ It blocks the queen and the bishop, gives up castling, and puts the king in the 
 Strong players have used it in fast online games to tease each other.
 Black needs nothing special: develop, open the centre, and enjoy it.
 
+## Asked
+
+- What is the Bongcloud?
+  It is a joke: White moves the king on the second move.
+  That gives up castling and blocks the queen and the bishop.
+  Strong players have used it in fast online games to tease each other.
+  Against it, develop and open the centre.
+
 ## Boards
 
 - `start` | black better | 1.e4 e5 2.Ke2 Nf6 3.d3 d5 | Black opens the centre while the king is standing in it.

@@ -23,3 +23,7 @@ Bring a pen, water and something to eat, and do not look at the ratings.
   Decide where your clock should be at moves 10, 20 and 30, and go over your three questions for every move.
   Then drink something and sit down early.
   No new openings and no blitz now.
+- How do I stop being nervous before or during a game?
+  Being nervous is normal, and it mostly fades after the first moves.
+  Give yourself a small job on every move: look at the whole board once before you play.
+  Afterwards count what you learnt, not only the result.

@@ -19,3 +19,6 @@ Study him for endgames, and for the habit of playing on when others would agree 
 - Who is the best player in the world, or ever?
   By rating it is Magnus Carlsen: number one since July 2011, with the highest peak ever, 2882.
   Whether he is the best of all time is a matter of taste, and Kasparov and Fischer are the other names you will hear.
+- What is the highest rating ever?
+  Magnus Carlsen reached 2882 in 2014, the highest classical rating a person has had.
+  Engines are rated far higher, on lists of their own.

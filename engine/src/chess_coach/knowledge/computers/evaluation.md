@@ -18,7 +18,7 @@ The number assumes perfect play from both sides, so a small plus means little in
   How much better one side stands, counted in pawns: plus for White, minus for Black.
   Up to half a pawn is a normal game, more than one a clear advantage, three or more usually winning.
   It assumes perfect play by both.
-- What does M5 or #5 mean?
+- What does M5, #4 or "mate in 5" mean?
   A forced checkmate in five moves: whatever the other side does, it is mate by then.
   The side that is ahead has to find every move of it, so look at the line once to see how it ends.
 - I am ahead in material, but the engine says it is equal. Why?
@@ -27,3 +27,7 @@ The number assumes perfect play from both sides, so a small plus means little in
 - What is the bar beside the board?
   It shows who is more likely to win by Stockfish's judgement: the more of it is White's, the better White stands.
   A big jump after a move is where the game changed, so go back to those.
+- What does 0.00 mean?
+  The engine sees an equal position with best play from both sides.
+  It need not be quiet: often one side has a single way to hold.
+  So look whose moves are easier to find, not only at the number.

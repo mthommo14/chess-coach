@@ -16,6 +16,13 @@ In the Semi-Slav Black plays ...e6 as well, shuts the bishop in for now, and get
 Both are very sound.
 The Slav suits calm players, and the Semi-Slav those who like complications.
 
+## Asked
+
+- Is the Slav good? What is the difference from the Semi-Slav?
+  Both are very sound.
+  In the Slav Black guards d5 with the c-pawn and brings the light-squared bishop out.
+  In the Semi-Slav ...e6 comes too, which shuts that bishop in and leads to sharper play.
+
 ## Boards
 
 - `start` | equal | 1.d4 d5 2.c4 c6 3.Nf3 Nf6 4.Nc3 dxc4 5.a4 Bf5 6.e3 e6 7.Bxc4 Bb4 | The main line of the Slav.

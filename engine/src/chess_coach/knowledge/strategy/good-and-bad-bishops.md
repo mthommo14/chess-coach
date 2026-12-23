@@ -14,6 +14,6 @@ The best thing to have against a bad bishop is a knight that cannot be chased aw
 
 ## Asked
 
-- What is a bad bishop, and what do I do about it?
+- My bishop is stuck behind my own pawns. What is a bad bishop, and what do I do about it?
   One that its own centre pawns block, because they stand on its colour.
   Move the pawns to the other colour, bring the bishop outside them, or trade it.

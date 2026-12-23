@@ -17,3 +17,7 @@ You do not need a sharp picture; most strong players describe a feeling for wher
   It grows with use, and nobody starts with it.
   Name the colour of a square without looking, then walk a knight across an empty board in your head.
   In puzzles, do not move the pieces while you think.
+- Can I learn to play blindfold?
+  You can train it in small steps.
+  First name the colour of a square without looking, then follow a short game from the moves and say where the pieces stand.
+  Begin with positions of a few pieces.

@@ -17,6 +17,10 @@ When an enemy rook, bishop or queen is lined up with your king or queen, treat t
 - He moved one piece and another one attacked my queen. What is that?
   A discovered attack: a piece steps aside and opens the line of the one behind it.
   Look along the lines at your queen and king, and when one of their pieces stands in between, treat it as able to jump away with a threat.
+- What is a discovered attack or a discovered check?
+  One piece moves away and opens the line of another piece behind it, which now attacks.
+  With a check it is called a discovered check.
+  The piece that moved often gets to take something, because the attack behind it has to be answered.
 
 ## Boards
 

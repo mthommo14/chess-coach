@@ -24,3 +24,11 @@ If you have less time, drop the opening work first and the games last.
 - I have a tournament in a few weeks. What do I practise?
   No new openings now.
   Play slow games at the tournament's speed and look for threats before every move, solve puzzles to the end each day, and go over each loss for the one move that changed it.
+- How should I divide my study time?
+  About half on slow games and going over them, a third on puzzles, and the rest on endings and openings.
+  At club level the opening deserves the least.
+  A little every day beats a long evening once a week.
+- How long does it take to get good at chess?
+  It takes months to stop giving pieces away and years to get strong, and it differs a lot from one person to another.
+  Steady short practice counts for more than long evenings.
+  Play slow games, go over them, and solve a few puzzles most days.

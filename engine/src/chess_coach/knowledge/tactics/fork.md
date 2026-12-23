@@ -22,6 +22,9 @@ To find knight forks, look for two targets on squares of the same colour, one kn
   Look for two of your pieces on squares of the same colour, because a knight attacks only one colour at a time.
   Then ask whether their knight can reach a square that hits both.
   King and queen, or king and rook, matter most.
+- Which pieces can fork?
+  Every piece can fork, even a pawn or the king.
+  Knights are the most famous for it, because nothing can block them, and a queen, rook or bishop they attack does not attack them back.
 
 ## Boards
 

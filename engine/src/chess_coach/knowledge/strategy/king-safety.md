@@ -17,6 +17,14 @@ When both sides castle on opposite sides, speed matters more than material, and 
 - When should I castle, and must I?
   Castle early, usually in the first ten moves, unless you have a clear reason not to.
   If the centre is about to open and your king is still there, it is the most urgent move of all.
+- Should I push the pawns in front of my castled king?
+  Leave them at home unless you have a reason.
+  Each push leaves squares behind that no pawn can guard any more.
+  One small step with the h-pawn against a back-rank mate is often fine.
+- Should I play h3 to stop the pin on my knight?
+  It is fine when the pin really bothers you, and a waste of time when it does not.
+  In the opening, first bring out your pieces.
+  Once you have castled, moving the pawns there loosens the king a little.
 
 ## Practise
 

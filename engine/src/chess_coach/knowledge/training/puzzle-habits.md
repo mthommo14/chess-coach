@@ -21,3 +21,11 @@ Mix the themes again once a pattern feels easy, because games do not tell you wh
 - How should I solve puzzles? How many a day?
   Ten careful ones teach more than fifty quick ones.
   Work out the whole line with their best replies before you touch a piece, and solve the ones you missed again a few days later.
+- Are puzzles enough to get better?
+  They help a lot, but not alone.
+  A puzzle tells you that something is there, and in a game nobody does.
+  So also play slow games, and after each one find the first moment where you missed something.
+- Should I guess in puzzles or calculate to the end?
+  Calculate to the end before you touch a piece.
+  Guessing trains the hand and not the eye.
+  If you do not see it after about five minutes, look at the answer and find out what you did not notice.

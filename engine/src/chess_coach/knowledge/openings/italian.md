@@ -15,6 +15,17 @@ Black's main answers are 3...Bc5 and 3...Nf6, and in both Black fights for the c
 It is completely sound, played at every level, and the best first opening for White.
 Two things to know: after 3...Nf6 the knight can jump to g5, and after the odd 3...Nd4 White should not grab on e5.
 
+## Asked
+
+- What is the idea of the Italian Game, and is it good for me?
+  It is completely sound and a fine first opening for White.
+  The bishop on c4 looks at f7, the square only the king guards, and you castle early.
+  Then choose c3 and d4 in the centre, or the slower d3.
+- Why does the bishop go to c4 in the Italian?
+  From c4 it aims at f7, the one square at the start that only the king protects.
+  It also clears the way to castle.
+  Do not rush to take on f7: a bishop and a knight for a rook and a pawn is a bad trade early on.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.c3 Nf6 5.d3 d6 6.O-O O-O | The modern main line: both sides build up slowly.

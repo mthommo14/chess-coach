@@ -18,6 +18,10 @@ Oddly, a pawn for the defender can lose for him: he has a spare move, and that t
   They cannot force it against a lone king.
   A mate exists on the board, but only if the defender walks into it.
   So keep a pawn when you trade down.
+- Can I win with two knights against a lone king?
+  You cannot force it.
+  A mate with two knights exists, but only if the other side walks into it.
+  When the defender still has a pawn it can sometimes be done, because then there is no stalemate.
 
 ## Boards
 

@@ -11,3 +11,10 @@ Nona Gaprindashvili of Georgia, champion from 1962 to 1978, was the first woman 
 Hou Yifan of China won it four times, the first time at sixteen.
 Ju Wenjun, also of China, has held it since 2018.
 Judit Polgar, the strongest woman so far, never played for it.
+
+## Asked
+
+- Who is the best woman chess player ever?
+  Judit Polgar, by a clear distance.
+  She was among the ten best players of the world and beat several world champions.
+  She never played for the women's title.

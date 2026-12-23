@@ -20,3 +20,7 @@ Its great moments are the enemy's second row, and the endgame.
 - Where should my rooks go? When do I use them?
   Put them on columns with no pawns, or with only enemy pawns, because a rook needs a free line.
   Castle and clear the back row first, so that they protect each other.
+- What is a rook lift?
+  You move a rook up a few rows and then sideways, so that it joins the attack in front of its own pawns.
+  A common one is rook to e3 and then to g3 or h3.
+  Do it when the centre is quiet, so that it cannot be chased.

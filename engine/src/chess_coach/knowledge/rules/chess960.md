@@ -14,7 +14,7 @@ It is also played as Fischer Random or Freestyle chess.
 
 ## Asked
 
-- What is Chess960, and what is the point of it?
+- What is Chess960 or freestyle chess, and what is the point of it?
   The pieces on the back row start in a shuffled order, the same for both sides, in one of 960 ways.
   Bobby Fischer presented it in 1996, so that games are decided by thinking and not by learned openings.
 - How does castling work in Chess960?

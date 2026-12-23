@@ -20,3 +20,7 @@ Against one, put a piece right in front of it, best of all a knight or the king.
   It gains value with every step and every trade.
   Support it, put a rook behind it, and push.
   Against one, put a piece right in front of it.
+- How do I stop a passed pawn?
+  Put a piece right in front of it, best a knight, or later the king.
+  The pawn cannot go on, and it cannot attack the piece that stops it.
+  Do it early, since every step makes the pawn stronger.

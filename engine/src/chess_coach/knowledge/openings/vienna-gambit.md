@@ -16,6 +16,12 @@ So it is sound, and dangerous for anyone who does not know that move.
 It suits players who want a King's Gambit with less risk.
 White has to remember one thing: the f-pawn no longer covers the diagonal from h4 to e1.
 
+## Asked
+
+- How do I answer the Vienna Gambit?
+  Answer 3.f4 with 3...d5, hitting the centre, and the game is about level.
+  Taking the pawn is what White hopes for: then e5 sends your knight home.
+
 ## Boards
 
 - `start` | white better | 1.e4 e5 2.Nc3 Nf6 3.f4 exf4 4.e5 Ng8 5.Nf3 d6 6.d4 | Black took the pawn, and all the pieces are at home.

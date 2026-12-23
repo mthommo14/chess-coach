@@ -17,6 +17,17 @@ In the main lines Black is a little behind in development and very hard to beat.
 It suits players who like to be safe first and to win later.
 There is one accident to avoid: with the knight on d7, look at the square d6 before you move the other knight.
 
+## Asked
+
+- Is the Caro-Kann good? What is the idea?
+  It is sound and hard to beat.
+  Black supports ...d5 with the c-pawn, so the light-squared bishop can still come out.
+  Against the push e5, put that bishop on f5 and break with ...c5.
+- What do I play against the Caro-Kann as White?
+  Take the centre with d4 and choose how sharp you want it.
+  Pushing e5 gains space and is today's main battleground; taking on d5 is simpler.
+  Learn one of the two and its plan, not both.
+
 ## Boards
 
 - `start` | equal | 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Bf5 5.Ng3 Bg6 6.h4 h6 7.Nf3 Nd7 | The classical line.

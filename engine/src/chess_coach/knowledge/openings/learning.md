@@ -28,6 +28,18 @@ Most games below master level leave known theory early, so the first ten moves n
   There is none: from the start no first move wins.
   Traps work once, against people who do not know them.
   An opening you understand wins more games than one full of tricks.
+- What do I do when my opponent leaves the opening I know?
+  Ask what the strange move does, and what it no longer guards.
+  Then go on with the usual aims: centre, pieces out, castle.
+  A strange move is seldom refuted at once, so do not rush to punish it.
+- How do I learn an opening?
+  Learn the first five to eight moves with the reason for each, and the plan after them.
+  Then play it, and after every game look up where you first left the known moves.
+  A few whole games by strong players teach the plans.
+- Do I have to study opening theory?
+  Not much below about 1500.
+  Learn the first moves of one opening, the reason for each, and the plan after them.
+  Most games at that level are decided later, by pieces left where they can be taken.
 
 ## Practise
 

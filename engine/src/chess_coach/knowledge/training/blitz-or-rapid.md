@@ -25,3 +25,7 @@ If your slow games start to look like your fast ones, take a break from the fast
   Bots are good for slow practice without pressure, and for playing out one position again and again.
   People are better for learning what really happens in games, because weak bots play well and then blunder at random.
   Play both, slowly, and check every move.
+- Does playing a lot make me better by itself?
+  Only slowly, because you repeat the same mistakes.
+  One slow game that you go over afterwards teaches more than a row of quick ones.
+  Write down one thing after each game and look for it in the next.

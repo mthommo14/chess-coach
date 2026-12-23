@@ -16,6 +16,13 @@ That is why it is called the Berlin Wall: Vladimir Kramnik used it to take the t
 It suits players who like endgames and do not mind a slightly passive position.
 White can keep the queens on with 4.d3.
 
+## Asked
+
+- Is the Berlin boring? Is it a draw?
+  It is solid and it is not a dead draw.
+  The queens often come off early, but pieces and pawns stay on and there is plenty to play for.
+  White can keep the queens on with 4.d3.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bb5 Nf6 4.O-O Nxe4 5.d4 Nd6 6.Bxc6 dxc6 7.dxe5 Nf5 8.Qxd8+ Kxd8 | The Berlin endgame.

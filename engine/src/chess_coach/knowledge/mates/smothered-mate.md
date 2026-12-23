@@ -18,6 +18,9 @@ Whenever the enemy king sits on h8 behind its pawns and your knight can reach f7
   A knight mates a king that his own pieces shut in.
   It works because a knight's check cannot be blocked.
   Think of it when the king sits on h8 behind his pawns and your knight can reach f7.
+- How does the smothered mate work?
+  A knight gives mate to a king that is shut in by his own pieces.
+  The usual way: the queen sacrifices herself beside the king so that a rook must take her, and then the knight gives check from f7 or f2.
 
 ## Boards
 

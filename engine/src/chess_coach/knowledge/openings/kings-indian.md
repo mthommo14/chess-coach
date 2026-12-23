@@ -17,6 +17,13 @@ It is sound, though engines like White's space.
 It suits attackers who do not mind being cramped for a while.
 Beginners often fear the queen trade on move eight, but the pawn on e5 is not really hanging.
 
+## Asked
+
+- Is the King's Indian good? What is the idea?
+  It is sound, though engines like White's space.
+  Black lets White build a big centre and then hits it with ...e5 or ...c5.
+  When the centre is locked, throw the f-pawn forward at the white king while White attacks on the other side.
+
 ## Boards
 
 - `start` | equal | 1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 7.O-O Nc6 8.d5 Ne7 | The classical main line, with play on opposite wings.

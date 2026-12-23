@@ -15,6 +15,13 @@ White protects d4 and later attacks on the kingside, where Black's knight cannot
 It is sound, and the easiest way to play against the French.
 There is one trap that everybody should know, for both sides.
 
+## Asked
+
+- How do I play against the French as White?
+  The easiest way is 3.e5, which takes space and points your pawns at the kingside.
+  Black will attack d4 with ...c5 and ...Qb6, so guard it with c3 and Nf3.
+  You can also trade on d5 for a quiet game.
+
 ## Boards
 
 - `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5 4.c3 Nc6 5.Nf3 Qb6 6.a3 | The main line: White gets ready for b4.

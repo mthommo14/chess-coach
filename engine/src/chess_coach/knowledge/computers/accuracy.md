@@ -18,3 +18,7 @@ To see whether you improve, count serious mistakes over many games.
   It says how close your moves came to the engine's, from 0 to 100.
   It depends on the game as well: an easy win gives a high number and a wild fight a low one.
   So look at your serious mistakes over many games.
+- Why is my accuracy high in a game that I lost?
+  Accuracy is an average over all moves, and one blunder is enough to lose.
+  Easy positions also give high numbers to both sides.
+  Look at the one move that turned the game, not at the percentage.

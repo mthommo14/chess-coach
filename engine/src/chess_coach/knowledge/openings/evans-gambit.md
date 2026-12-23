@@ -15,6 +15,13 @@ Black can take and give the pawn back at the right moment, or decline with 4...B
 It is sound enough at every level below the very top, and good for learning how to use a lead in development.
 White needs to act quickly, because the pawn is really gone.
 
+## Asked
+
+- Is the Evans Gambit good?
+  It is sound enough at every level below the very top.
+  White gives the b-pawn to win time and builds a big centre with c3 and d4.
+  Act quickly afterwards, because the pawn is really gone.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4 Bxb4 5.c3 Ba5 6.d4 exd4 7.O-O Nge7 | Black gets ready to castle instead of taking more pawns.

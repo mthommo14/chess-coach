@@ -15,6 +15,13 @@ Black should develop solidly with ...d6 and ...e6 and finish castling, or declin
 Below master level it is a good practical weapon; with best play Black is comfortable.
 Each side has a trap to know.
 
+## Asked
+
+- Is the Smith-Morra Gambit good?
+  Below master level it is a good practical weapon; with best play Black is comfortable.
+  White gives a pawn for quick development and open c- and d-files.
+  The plan is simple: knights out, bishop to c4, queen to e2, rook to d1.
+
 ## Boards
 
 - `start` | equal | 1.e4 c5 2.d4 cxd4 3.c3 dxc3 4.Nxc3 Nc6 5.Nf3 d6 6.Bc4 e6 7.O-O Nf6 8.Qe2 Be7 9.Rd1 | The usual set-up.

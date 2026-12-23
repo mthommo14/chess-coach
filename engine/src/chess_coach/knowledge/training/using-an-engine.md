@@ -22,3 +22,7 @@ Never use an engine during a game against another person: that is cheating.
   Look at the game yourself first.
   Then switch it on and stop only where the number jumps, and find the reply that punishes the move.
   Ignore differences under half a pawn.
+- Is the engine's best move any use to me if no human would play it?
+  Often a simpler move that loses next to nothing is better for you.
+  If two moves are less than about half a pawn apart, take the one whose plan you understand.
+  Use the engine to check your idea, not to replace it.

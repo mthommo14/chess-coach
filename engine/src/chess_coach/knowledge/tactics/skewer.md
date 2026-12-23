@@ -17,6 +17,9 @@ Kings and queens standing on the same rank, file or diagonal as a loose piece ar
   An attack along a line on two pieces, with the more valuable one in front.
   It has to move, and the one behind falls.
   Watch for it when your king and rook stand on one line.
+- What is the difference between a skewer and a fork?
+  A fork attacks two pieces at once, in different directions.
+  A skewer attacks two pieces on one line: the front one has to move, and the one behind it falls.
 
 ## Boards
 

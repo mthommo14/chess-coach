@@ -38,3 +38,6 @@ The list follows the older of the two lines.
 - Who was the first world champion?
   Wilhelm Steinitz, who won the first official match in 1886 and held the title until 1894.
   He was also the first to explain that an attack has to be earned with small advantages.
+- How many world champions have there been?
+  Nineteen in the classical line, from Wilhelm Steinitz in 1886 to Javokhir Sindarov, who won the title in December 2026.
+  Between 1993 and 2006 two titles existed side by side, so some lists count more names.

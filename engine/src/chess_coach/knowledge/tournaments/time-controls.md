@@ -18,3 +18,7 @@ With an increment you can always finish a won game; without one the clock is a w
   The first number is the minutes each player gets, the second the seconds added for every move.
   Over the board, ten minutes or less is blitz, up to an hour rapid, and longer is classical.
   Websites draw the lines a little differently, and the shortest is bullet.
+- What is the difference between blitz, rapid and classical?
+  It is the time each player gets for the whole game.
+  Bullet is under three minutes, blitz about three to ten, rapid about ten to sixty, and classical an hour or more.
+  To learn, choose rapid or longer.

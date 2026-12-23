@@ -19,6 +19,10 @@ Many games at club level are won from lost positions, so keep setting problems w
   Deal with the biggest threat first and leave the rest.
   Then look for something active, because waiting usually loses slowly.
   When your king is in danger trade off the attackers, and when you are behind trade pawns.
+- How do I come back from a lost position?
+  Make it hard: keep pieces on, look for counterplay, and set one problem after another.
+  Winning positions are thrown away all the time below master level.
+  Check what your opponent threatens first, and do not hurry.
 
 ## Practise
 

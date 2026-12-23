@@ -16,6 +16,10 @@ This position is the goal of most rook endgames with an extra pawn, so knowing i
 - What is the Lucena position? How do I win with a rook and a pawn on the seventh?
   Your king stands in front of his pawn on the seventh row and their king is cut off: it is won.
   Drive their king one column further off with a check, put your rook on the fourth row, walk your king out, and block the last check with the rook.
+- What is building a bridge?
+  It is how you win with a rook and a pawn on the seventh when your king stands in front of the pawn.
+  Your rook goes to the fourth row, the king steps out, and the rook then blocks the checks.
+  The pawn promotes behind that shelter.
 
 ## Boards
 

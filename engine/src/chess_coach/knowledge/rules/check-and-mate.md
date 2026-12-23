@@ -50,6 +50,10 @@ You do not have to say "check", and in tournaments players usually do not.
 - Can a king give check to the other king?
   A king can never give check himself, because he would be standing next to the other king.
   He can step aside, though, so that the piece behind him gives check.
+- Can the king get out of check by taking the piece?
+  He may take the checking piece if no other enemy piece guards that square.
+  A guarded piece he may not take, because he would step into check.
+  You can also block the check, or take with another piece.
 
 ## Boards
 

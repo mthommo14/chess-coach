@@ -17,6 +17,10 @@ A trade that brings an enemy piece to a better square is often a small gift.
   Trade when you are ahead, when you are cramped, or when it takes off their best piece.
   Avoid it when you are behind or attacking.
   Before each trade, look at what is left on the board afterwards.
+- Should I trade when I am behind?
+  Avoid trading pieces when you are behind, and trade pawns instead.
+  Every piece less makes the other side's extra one count more.
+  Fewer pawns bring you closer to a draw.
 
 ## Practise
 

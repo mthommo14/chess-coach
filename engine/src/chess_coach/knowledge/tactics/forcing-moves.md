@@ -28,6 +28,14 @@ A forcing move is not automatically a good one, but you cannot reject a move you
   Look at the forcing moves first.
   When they run out, stop and ask what the other side can do if you simply add a piece or take away a square.
   Solve puzzles whose key move is no check and no capture, and write the whole line down first.
+- What are forcing moves, or checks, captures and threats?
+  They are the moves that leave the other side little choice.
+  Look at them first on every move, yours and theirs.
+  The fewer answers there are, the further ahead you can calculate.
+- What is a quiet move?
+  It is a move without a check or a capture that still carries a strong threat.
+  It is easy to miss, because we look for noise.
+  When your checks run out, ask which quiet move would threaten something they cannot stop.
 
 ## Practise
 

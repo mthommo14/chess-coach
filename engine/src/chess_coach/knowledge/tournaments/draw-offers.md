@@ -18,3 +18,7 @@ When someone offers you one, look at the position first and at the rating of the
   Make your move, say "I offer a draw", and then press the clock.
   They may say no or just move.
   Do not ask again unless something has changed.
+- Should I accept a draw?
+  Accept when you are worse or see no way to go on, and play on when you have a plan and time.
+  A stronger player who offers one is often worried.
+  Look at the position and your clock, not at the rating.

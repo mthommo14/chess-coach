@@ -14,3 +14,10 @@ Against 1.d4 you either meet the pawn in the middle or attack the centre from a 
 - 1...Nf6 with 2...e6 leads to the Nimzo-Indian, the choice of many champions.
 
 Many opponents play the London instead of 2.c4, so have a plan for that first.
+
+## Asked
+
+- What do I play against 1.d4?
+  The Queen's Gambit Declined, 1...d5 and then ...e6, is solid and easy to understand.
+  If you like to attack the king, take the King's Indian.
+  Many people play the London, so have a plan for that first.

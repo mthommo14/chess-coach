@@ -25,6 +25,10 @@ If you cannot see the win or a safe way back, bring another piece instead.
   Moving the king is only one way.
   You can also protect the square, block the line, often with a pawn move, or take one of the attackers.
   Pick the one that leaves the fewest new holes.
+- How many pieces do I need for an attack on the king?
+  Bring more attackers than there are defenders near the king, as a rule at least three pieces.
+  One or two alone are usually traded or chased.
+  If a piece is still at home, bring it first.
 
 ## Practise
 

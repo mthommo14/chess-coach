@@ -23,6 +23,10 @@ As an attack it only works on people who do not know it, so learn to stop it and
   It works only against people who do not know it.
   Against the others your queen gets chased and you fall behind.
   Learn to stop it, and bring out knights and bishops instead.
+- What is the Scholar's Mate?
+  It is mate on f7 on move four, by the queen with the help of the bishop on c4.
+  Only the king guards f7 at the start.
+  Black stops it by guarding e5 with ...Nc6 and then chasing the queen with ...g6, so do not build your game on it.
 
 ## Boards
 

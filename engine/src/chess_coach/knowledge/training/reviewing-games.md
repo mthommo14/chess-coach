@@ -21,6 +21,10 @@ The reason is what you can train, and the move itself rarely comes back.
   Before.
   Your own thoughts show what to train, and they are gone once you have seen the answer.
   Write down where you were unsure, then compare only the few moments where the number jumps.
+- What should I look for when I go over a game?
+  Find the first moment where the game changed, and say what you thought there.
+  Ask what you missed: a threat, a loose piece, a better plan.
+  One lesson per game is enough, and write it down.
 
 ## Practise
 

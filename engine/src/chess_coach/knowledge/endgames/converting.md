@@ -22,6 +22,14 @@ Before every move, look at what the opponent threatens, even when you are a rook
 - What do I do when I am ahead in material?
   Trade pieces, not pawns: each piece that leaves makes your extra one count for more.
   Look at the ending before you go into it, because a few with one extra pawn are drawn.
+- Should I trade pieces when I am ahead?
+  Trade pieces, and keep pawns.
+  With fewer pieces the extra one counts for more and there is less to attack you with.
+  Do not trade the last pawns, because without a pawn you may have nothing left to win with.
+- Which endgames should I learn first?
+  Mate with the queen, then mate with the rook, then king and pawn against king.
+  Beginners need those most often.
+  After that learn the two rook endings everybody meets, Lucena and Philidor.
 
 ## Practise
 

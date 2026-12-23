@@ -17,6 +17,10 @@ Before you push pawns, ask whether a king move improves your position more.
 - When should my king come out?
   When the queens and most pieces are gone.
   Then he is safe and strong: walk him to the centre first, and then towards the weak pawns.
+- Is the king useful in the endgame?
+  He is a strong piece then, about as useful as a knight or a bishop.
+  With the queens gone he is safe enough to come out.
+  Walk him to the centre first, and then to the weak pawns.
 
 ## Practise
 

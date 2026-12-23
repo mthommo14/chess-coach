@@ -25,6 +25,10 @@ It is an ordinary legal move, not a trick: the name is French for "in passing".
 - Is en passant forced? What if it is my only legal move?
   You may ignore it like any other capture.
   If it is the only legal move you have, you must play it, and the game is not stalemate, because stalemate means no legal move at all.
+- Is en passant a real rule? My friend says I made it up.
+  It is a real rule and hundreds of years old.
+  When a pawn goes two squares and lands beside your pawn, you may take it as if it had gone one.
+  You must do it on the very next move.
 
 ## Boards
 

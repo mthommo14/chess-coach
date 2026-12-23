@@ -17,6 +17,10 @@ If you have more, avoid trades and keep the breaks under control.
 - Why is the centre important?
   A piece in the centre reaches both sides of the board and attacks more squares, so whoever holds it can act faster.
   Take it with a pawn or two, and aim your pieces at it.
+- What is the centre, and which squares are it?
+  The centre is the squares e4, d4, e5 and d5.
+  A piece there reaches both sides of the board, and pawns there take squares from the other side.
+  Put a pawn on one of them early and aim your pieces at the rest.
 
 ## Practise
 

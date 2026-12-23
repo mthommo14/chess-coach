@@ -25,3 +25,7 @@ Judge progress over about 20 games, and by the habit you are working on and not 
   A hundred points up or down can be luck alone, so it does not mean that you got worse.
   Playing on while annoyed makes it bigger.
   Stop after two losses in a row, and judge yourself over about twenty games.
+- Should I keep playing after a loss?
+  Stop after two losses in a row.
+  Angry games are played fast, and they often cost more points than they win back.
+  Go over one of the two, find one moment you would play differently, and come back later.

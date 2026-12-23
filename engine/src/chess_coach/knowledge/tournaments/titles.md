@@ -17,3 +17,7 @@ Most grandmasters started as children and needed about ten years or more.
 - What is a grandmaster, and how do you become one?
   It is the highest title, given by FIDE for life.
   You need a rating of 2500 at some point, and results of that strength in several strong tournaments, called norms.
+- What do GM, IM and FM mean?
+  They are titles for life: grandmaster, international master and FIDE master, from the highest down.
+  They need ratings of 2500, 2400 and 2300.
+  The first two also need strong results in tournaments, called norms.

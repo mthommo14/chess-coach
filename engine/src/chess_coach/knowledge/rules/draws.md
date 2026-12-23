@@ -25,3 +25,7 @@ A perpetual check is not a rule of its own: it ends in a draw because the positi
   It ends as a draw because the same position comes up three times, and then either player can claim it.
   There is no separate rule for it.
   It is the best rescue when you are losing and their king has no shelter.
+- Can a game be a draw when one side has far more pieces?
+  It can, by stalemate, by repeating the position three times, by perpetual check or by agreement.
+  Extra pieces do not count by themselves, only checkmate does.
+  So when you are far ahead, leave the king a square to move to.

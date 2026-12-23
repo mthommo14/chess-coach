@@ -23,6 +23,9 @@ Save it on forced recaptures and on opening moves you already know.
   The added seconds never run out while you move within them, so a won ending can still be played out.
   You can still lose on time by thinking longer than that.
   Keep a small reserve, and before a hard decision make sure you have more than the added seconds.
+- How much time should I spend on each move?
+  Divide the whole time by about 40 moves, and take that as the middle: in a 15 minute game some 20 seconds.
+  Spend less on moves you know, and much more when captures or a pawn break change the position.
 
 ## Practise
 

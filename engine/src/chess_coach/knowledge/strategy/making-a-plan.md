@@ -28,6 +28,14 @@ When nothing works, improve the worst piece.
 - I never know what to do in the middlegame.
   Go through the same questions: is something hanging, is a king unsafe, which of my pieces does the least, which pawn push opens a line?
   Stop at the first that gives you a job, make one useful move, and ask again.
+- How do I find weaknesses in my opponent's position?
+  Look for three things: pawns that no other pawn can guard, squares that no pawn can cover, and a king with open lines.
+  Pick one, and bring your pieces towards it.
+  One target that stays is better than three that go away.
+- What is the difference between strategy and tactics?
+  Tactics are short, forced sequences that win something now.
+  Strategy is the slower part: better squares, better pawns, a safer king.
+  Good strategy makes tactics possible, but below master level tactics decide most games.
 
 ## Practise
 

@@ -23,3 +23,7 @@ A single day can move a rating a long way, so look at the trend over many games.
   It only says how you score against the others on that site.
   Up to about 1000 is a beginner, 1000 to 1600 a club player, and above that a strong one.
   What counts is whether yours is higher than a few months ago.
+- How many points do I win or lose in a game?
+  It depends on who you play.
+  Beating somebody stronger gives more, losing to somebody weaker costs more, and against an equal both are the same size.
+  New accounts move in bigger steps until the number settles.

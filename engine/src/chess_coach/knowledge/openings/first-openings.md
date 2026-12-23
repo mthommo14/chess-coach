@@ -22,6 +22,18 @@ Leave tricky gambits and heavy theory for later.
 - London or Queen's Gambit, which one for a beginner?
   Take the London if you want one set-up against almost everything with little to learn, and the Queen's Gambit if you want to learn more kinds of positions.
   Pick one today, and stay with it for twenty games.
+- Should I start with e4 or d4?
+  Both are equally good, so take the kind of game you like.
+  1.e4 opens lines at once and leads to early tactics, which teaches beginners a lot.
+  1.d4 is more often a slow fight for the centre.
+- Should I learn one opening or many?
+  Learn one for White and one answer each to 1.e4 and 1.d4.
+  The same positions come back, so you understand them better each time.
+  Add a second one only when you know the plans of the first.
+- What is the best opening in chess?
+  There is no best one: all the main openings give both sides a fair game.
+  What decides below master level is what comes after.
+  Choose one whose positions you enjoy, and stay with it for some months.
 
 ## Boards
 

@@ -16,6 +16,13 @@ The f-pawn leaves Black's king a little open, and White gets a small plus with g
 It is playable at all levels and suits players who want to win with Black.
 Be careful in the first moves, because the diagonal to e8 is open.
 
+## Asked
+
+- Is the Dutch Defence good?
+  It is playable at every level and suits players who want to win with Black.
+  The f-pawn takes the square e4, but leaves your king a little open.
+  Take care in the first moves, because the diagonal to e8 is open.
+
 ## Boards
 
 - `start` | equal | 1.d4 f5 2.g3 Nf6 3.Bg2 g6 4.Nf3 Bg7 5.O-O O-O 6.c4 d6 | The Leningrad.

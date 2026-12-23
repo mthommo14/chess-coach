@@ -34,3 +34,7 @@ Expect to lose a lot at first, because everybody does.
   You do not.
   Below master level it is mostly habits: looking at what they threaten, and seeing patterns you have met before.
   Both come with practice.
+- What are the most common beginner mistakes?
+  Leaving pieces where they can be taken, bringing the queen out early, and forgetting what the other side threatens.
+  The first costs the most games.
+  Before each move, look what your opponent attacks now.

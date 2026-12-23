@@ -16,6 +16,13 @@ Taking back at once is the classic mistake, as the second board shows.
 The defence is very solid and even a little dry, and top players use it to draw with Black.
 It suits players who want a safe answer to 2.Nf3 with little to learn.
 
+## Asked
+
+- Is the Petrov good? What is the trap in it?
+  It is very solid and a little dry.
+  After White takes on e5, first chase the knight with 3...d6 and only then take on e4.
+  Take at once, and after 4.Qe2 a careless knight move loses your queen to a discovered check.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nf6 3.Nxe5 d6 4.Nf3 Nxe4 5.d4 d5 6.Bd3 Bd6 7.O-O O-O | The main line, nearly symmetrical.

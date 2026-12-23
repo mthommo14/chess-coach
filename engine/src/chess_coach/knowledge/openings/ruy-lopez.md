@@ -15,6 +15,17 @@ Black usually asks the bishop with 3...a6, develops, castles, and gains space on
 It is the most deeply studied answer to 1...e5 and suits patient players who like to improve their pieces.
 Beware as White of letting the bishop on b3 be trapped by Black's pawns.
 
+## Asked
+
+- What is the idea of the Ruy Lopez or Spanish?
+  The bishop on b5 puts pressure on the knight that guards e5.
+  White does not win the pawn yet, but keeps a small, lasting pull and plays for c3 and d4.
+  It suits patient players; beware of Black's pawns trapping the bishop on b3.
+- What do I do as Black against the Ruy Lopez?
+  Ask the bishop with 3...a6, then develop with ...Nf6 and ...Be7 and castle.
+  After that ...b5 gains space on the queenside.
+  If you like endings, 3...Nf6, the Berlin, is a solid choice.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 d6 8.c3 O-O 9.h3 | The main line, reached in countless games.

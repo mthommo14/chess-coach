@@ -25,3 +25,15 @@ They are nearly always right about tactics, and can be too hopeful or too gloomy
   In tactics it is almost never wrong.
   In blocked positions and fortresses its number can be too high or too low, because no line shows how to get through.
   It is far stronger than any person all the same.
+- What is the strongest chess engine? What is Stockfish?
+  Stockfish is a free chess program and one of the strongest there is, far above any human.
+  It looks at a huge number of positions and gives each a number.
+  It finds the move, and you have to find the reason.
+- Can a human beat a computer at chess?
+  Not a strong engine any more.
+  Deep Blue beat the world champion in 1997, and today's programs are far stronger, even on a phone.
+  Against a computer set to a weaker level you can win.
+- Is chess solved?
+  It is not solved: there are far too many positions to work out.
+  Only endings with seven pieces or fewer are known perfectly, in tables.
+  Most experts believe that perfect play from both sides is a draw.

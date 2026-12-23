@@ -20,6 +20,10 @@ A passed pawn gains value as pieces come off.
   It has no neighbour to protect it, so it can be attacked, and an enemy piece sits well in front of it.
   In the middle it also gives open lines and active pieces.
   Keep pieces on with it, and trade them when you play against it.
+- What is a pawn island? Are isolated and doubled pawns weak?
+  A pawn island is a group of pawns with no pawn of its own side on the files next to it.
+  Fewer islands are easier to defend.
+  An isolated or doubled pawn is only weak when a piece can attack it, so ask whether anything can.
 
 ## Practise
 

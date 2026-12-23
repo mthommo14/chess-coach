@@ -15,3 +15,9 @@ There are four main answers to 1.e4, and all are good enough for a lifetime.
 
 The Scandinavian, 1...d5, is the quickest to learn, because White has few ways to avoid it.
 Choose the kind of game you enjoy, because that is what will keep you studying it.
+
+## Asked
+
+- What do I play against 1.e4?
+  Play 1...e5 if you want to learn the most: it takes an equal share of the centre.
+  The Caro-Kann, 1...c6, is solid with clear plans, and the Sicilian, 1...c5, is the fighting choice with the most to learn.

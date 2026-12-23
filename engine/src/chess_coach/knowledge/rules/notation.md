@@ -34,6 +34,13 @@ The rest is small signs:
   1.e4 is White's first move.
 - What do !, ?, !! and ?? mean after a move?
   They are a comment: ! is good and !! brilliant, ? is a mistake and ?? a blunder. !? is worth a look and ?! is doubtful.
+- How do I write down castling or a pawn move?
+  Castling on the king's side is O-O and on the queen's side O-O-O.
+  A pawn move is just the square, such as e4, and a pawn capture begins with its file, such as exd5.
+- What is the difference between e4 and Ne4?
+  Without a capital letter it is a pawn: e4 means a pawn goes to e4.
+  Ne4 means a knight goes there.
+  K, Q, R, B and N are the king, queen, rook, bishop and knight.
 
 ## Boards
 

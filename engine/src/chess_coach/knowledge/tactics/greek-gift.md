@@ -23,6 +23,10 @@ If it goes to g6, look for Qg4, h4 or Qd3 with check, and calculate before you s
 - When does the bishop sacrifice on h7 work?
   When your knight can come to g5 and your queen to h5 at once, no black knight stands on f6, and nothing can guard h7.
   Work out the king's walk to g6 before you play it, because that is the best defence.
+- What is the Greek gift?
+  It is a bishop sacrifice on h7 against a castled king, followed by a knight check on g5 and the queen coming to h5.
+  It works when the king finds no shelter and no black piece can come to guard h7.
+  Look for those defenders first.
 
 ## Boards
 

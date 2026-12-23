@@ -25,6 +25,14 @@ They are a guide and not the score of the game, because a piece that does nothin
   Usually, but the points are a guide and not the score.
   A piece that does nothing is worth less than its number, and an unsafe king can cost the game with more material.
   Only checkmate counts in the end.
+- Is the king worth points?
+  The king has no number, because losing him loses the game.
+  As a fighter in the endgame he is about as useful as a knight or a bishop.
+  For counting trades leave him out.
+- Is a queen better than two rooks?
+  Two rooks are worth slightly more, about ten points against nine.
+  They need open lines and must work together.
+  When your own king is unsafe, the queen is often better, because she gives checks.
 
 ## Practise
 

@@ -15,6 +15,6 @@ Do not swap one for the other early without a reason, such as damaging the enemy
 
 ## Asked
 
-- Are bishops better than knights?
+- Are bishops better than knights? Should I give a bishop for a knight?
   They are worth about the same, and the pawns decide.
   A bishop is better in open positions with pawns on both sides; a knight is better when the centre is locked or all the pawns are on one side.

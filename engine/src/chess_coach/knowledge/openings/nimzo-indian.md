@@ -16,6 +16,13 @@ White's quiet move is 4.e3, and with 4.Qc2 White avoids the doubled pawns.
 It is among the most respected defences to 1.d4, and almost every world champion has played it.
 It suits players who like positions with a clear plus and minus on each side.
 
+## Asked
+
+- What is the idea of the Nimzo-Indian?
+  Black pins the knight that supports e4 and is ready to give the bishop for it.
+  White often gets doubled c-pawns and two bishops, and Black a sound structure.
+  It is among the most respected answers to 1.d4.
+
 ## Boards
 
 - `start` | equal | 1.d4 Nf6 2.c4 e6 3.Nc3 Bb4 4.e3 O-O 5.Bd3 d5 6.Nf3 c5 7.O-O Nc6 | The main line with 4.e3.

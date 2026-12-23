@@ -17,6 +17,10 @@ When you are a pawn down, look for a way to swap a passive defence for activity.
 - Where does the rook belong in a rook ending?
   Behind the passed pawn, yours or theirs, because it gains room as the pawn moves on.
   An active rook is often worth more than a pawn, so do not tie it to guarding one.
+- Are rook endings always a draw?
+  They are not, though many with one extra pawn are hard to win.
+  What counts most is whose rook is active.
+  Put yours behind a passed pawn and bring your king, before you count pawns.
 
 ## Practise
 

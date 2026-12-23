@@ -18,6 +18,9 @@ Improving one piece at a time is a complete plan in many positions.
 - What do I do when nothing is happening?
   Find the piece of yours that does the least and improve it.
   A knight wants a safe square further up, a bishop an open diagonal, a rook an open column.
+- Which of my pieces should I improve?
+  Find the one that does the least, and move it to a square where it attacks something or guards something that matters.
+  A rook behind its own pawns and a bishop behind a wall of them are the usual ones.
 
 ## Practise
 

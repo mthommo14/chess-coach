@@ -16,6 +16,17 @@ It is unsound: White stays a pawn ahead with an easy game after correct moves.
 The cure is short to remember: when the queen takes on b2, answer with the knight, 6.Nc3.
 Black should play it only in very fast games, because there is nothing left once the trap is known.
 
+## Asked
+
+- How do I beat the Englund Gambit?
+  Take the pawn, develop, and know one move: when the black queen takes on b2, answer 6.Nc3.
+  The natural bishop to c3 loses at once.
+  After the right moves you are a pawn ahead with an easy game.
+- He plays 1...e5 against d4 and his queen takes my b2 pawn. What do I do?
+  That is the Englund Gambit, and the answer is 6.Nc3.
+  The queen is in trouble then, and you stand clearly better.
+  The natural bishop to c3 loses at once.
+
 ## Boards
 
 - `start` | mate | 1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Bc3 Bb4 7.Qd2 Bxc3 8.Qxc3 Qc1# | The trap: 6.Bc3 looks natural and loses.

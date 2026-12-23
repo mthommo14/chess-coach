@@ -32,6 +32,10 @@ The third question has to be asked with the piece on its new square in your mind
 - I only lose because of silly mistakes. Am I better than my rating?
   Everybody at your level can say that, and giving away less is most of what the next level is.
   So treat the silly mistakes as the thing to train: look at their checks and captures before every move.
+- What does blunder mean, and why do I blunder?
+  A blunder is a move that throws away a piece or the game.
+  Most come from looking only at your own plan.
+  After you have chosen a move, ask what they can check or take next, and only then play it.
 
 ## Practise
 

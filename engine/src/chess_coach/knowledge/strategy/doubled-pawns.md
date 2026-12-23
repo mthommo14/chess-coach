@@ -19,3 +19,7 @@ Before you worry, ask whether anything can attack them.
   They cannot protect each other, which hurts most in the endgame.
   In the middlegame they can be good, because the capture opened a column for your rook.
   Ask whether anything can really attack them.
+- Should I take back with the pawn towards the centre?
+  Usually take towards the centre: it gives you more centre pawns.
+  Take the other way when you need the open line, or when it keeps your king safer.
+  Look what each capture opens before you choose.

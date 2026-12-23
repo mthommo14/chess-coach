@@ -15,6 +15,13 @@ Very often it turns into openings that begin with 1.d4, so it helps to know thos
 It is entirely sound, flexible, and more about plans than about long lines.
 It suits patient players who like to choose the structure late.
 
+## Asked
+
+- Is the English Opening good?
+  It is entirely sound and more about plans than long lines.
+  White fights for d5 from the side with 1.c4 and keeps the centre pawns back.
+  It often turns into openings that begin with 1.d4, so it helps to know those.
+
 ## Boards
 
 - `start` | equal | 1.c4 e5 2.Nc3 Nf6 3.Nf3 Nc6 4.g3 d5 5.cxd5 Nxd5 6.Bg2 Nb6 | The reversed Sicilian.

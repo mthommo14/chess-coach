@@ -16,6 +16,17 @@ Against best play it gives White nothing more than equality, and often less, but
 It suits attackers who are not afraid of a loose king.
 If Black declines with 2...Bc5, White must not take on e5.
 
+## Asked
+
+- Is the King's Gambit refuted? Is it any good?
+  It is not refuted.
+  With best play White gets no more than an equal game, and often a bit less, but few club players know it well.
+  Your own king gets loose too, so play it if you like to attack.
+- How do I answer the King's Gambit as Black?
+  Take the pawn, and then give it back with ...d5 for easy play.
+  That opens lines for your pieces and leaves White's king a little loose.
+  Holding the pawn with ...g5 is possible too, but asks for more knowledge.
+
 ## Boards
 
 - `start` | equal | 1.e4 e5 2.f4 exf4 3.Nf3 d5 4.exd5 Nf6 | Black gives the pawn back and develops freely.

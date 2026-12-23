@@ -16,6 +16,17 @@ It leads to sharp games in which one tempo counts, so king safety comes before p
 It is the most popular answer to 1.e4 among strong players and fully sound.
 It suits fighters who will spend time on it, because White has many different ways to play.
 
+## Asked
+
+- Is the Sicilian good for me? What is the idea?
+  It is fully sound and the most popular answer to 1.e4 among strong players.
+  Black fights for d4 with a side pawn and keeps both centre pawns.
+  It asks for more study than 1...e5, so take it if you enjoy sharp games.
+- What do I play against the Sicilian as White?
+  With little time to study, take the Alapin, 2.c3, or the closed way with 2.Nc3.
+  Both are sound and avoid most of the theory.
+  The open way, 2.Nf3 and 3.d4, is the most ambitious and asks for the most work.
+
 ## Boards
 
 - `start` | equal | 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 | The open Sicilian. Black now chooses a system: 5...a6, 5...g6 or 5...Nc6.

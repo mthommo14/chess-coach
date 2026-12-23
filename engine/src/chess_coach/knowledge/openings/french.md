@@ -16,6 +16,17 @@ White has more space and looks towards the kingside, so Black should not delay t
 It is sound at all levels and suits players who like clear plans and do not mind a cramped start.
 White can trade on d5 for a quiet game, push to e5, or protect e4 with a knight.
 
+## Asked
+
+- Is the French Defence good? What is the idea?
+  It is sound at every level.
+  Black builds a firm centre with ...e6 and ...d5 and accepts a blocked bishop on c8.
+  The main break is ...c5 against White's d-pawn, so do not delay it.
+- My light-squared bishop does nothing in the French. What do I do with it?
+  Accept it for a while and trade it when you can.
+  A usual way is ...b6 and ...Ba6, against White's good bishop.
+  When White trades on d5, the bishop is free at once.
+
 ## Boards
 
 - `start` | equal | 1.e4 e6 2.d4 d5 3.Nc3 Nf6 4.Bg5 Be7 5.e5 Nfd7 6.Bxe7 Qxe7 7.f4 O-O 8.Nf3 c5 | The classical line.
