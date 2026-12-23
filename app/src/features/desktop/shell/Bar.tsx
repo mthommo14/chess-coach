@@ -13,7 +13,7 @@ export interface BarProps {
   readonly onMenu: () => void;
   /** The moves in place of the talk. Left out where there are none. */
   readonly moves?: { readonly on: boolean; readonly onToggle: () => void };
-  /** On a phone that lies on its side the controls stand here in place of the title. */
+  /** On a phone that lies on its side the controls stand here, in place of the title or under it. */
   readonly controls?: ReactNode;
 }
 
@@ -21,17 +21,16 @@ export function Bar({ thread, title, onMenu, moves, controls }: BarProps) {
   return (
     <header className="phonebar">
       <IconBtn icon="menu" label="Threads and library" onClick={onMenu} />
-      {controls ?? (
-        <button type="button" className="which" aria-label={`${title}. Threads and library`} onClick={onMenu}>
-          {thread ? (
-            <span data-thread={thread.color}>
-              <Mini fen={thread.fen} flip={thread.flip} size={24} />
-            </span>
-          ) : null}
-          <b className="clip">{title}</b>
-          <Icon name="chevron-down" />
-        </button>
-      )}
+      <button type="button" className="which" aria-label={`${title}. Threads and library`} onClick={onMenu}>
+        {thread ? (
+          <span data-thread={thread.color}>
+            <Mini fen={thread.fen} flip={thread.flip} size={24} />
+          </span>
+        ) : null}
+        <b className="clip">{title}</b>
+        <Icon name="chevron-down" />
+      </button>
+      {controls}
       {moves ? <IconBtn icon="list" label="Moves" on={moves.on} onClick={moves.onToggle} /> : <span className="ib" aria-hidden />}
     </header>
   );

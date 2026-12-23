@@ -833,6 +833,18 @@
   .stage .track {
     display: none;
   }
+  .phonebar .drive {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .phonebar .drive .btn {
+    margin-left: 4px;
+    padding: 0 10px;
+  }
+  .phonebar:has(.drive) .which {
+    display: none;
+  }
 }
 /* A finger has no right button, so there is a pencil where there is room for it. */
 @media (pointer: coarse) and (min-width: 375px) {
@@ -841,7 +853,7 @@
   }
 }
 /* Beside the long button that leads back there is room for one of the two, and a pencil in use has to be put away again. */
-@media (max-width: 429px) {
+@media (max-width: 429px), (max-height: 480px) and (orientation: landscape) {
   .drive:has(.grow ~ .ink) .pencil:not([aria-pressed='true']),
   .drive:has(.grow ~ .ink):has(.pencil[aria-pressed='true']) .turn {
     display: none;
@@ -849,6 +861,27 @@
 }
 @media (max-width: 359px) {
   .drive .turn {
+    display: none;
+  }
+}
+/* A shorter phone on its side has no room for them beside the menu, so they stand under it. */
+@media (max-width: 843px) and (max-height: 480px) and (orientation: landscape) {
+  .phonebar:has(.drive) {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .phonebar:has(.drive) .which {
+    display: flex;
+  }
+  .phonebar .drive {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .phonebar .drive .ib {
+    width: 40px;
+  }
+  .phonebar .drive .pencil:not([aria-pressed='true']),
+  .phonebar .drive:has(.grow ~ .ink) .turn {
     display: none;
   }
 }

@@ -30,7 +30,7 @@
   .app,
   .app.first {
     display: grid;
-    grid-template: 48px minmax(0, 1fr) / calc(var(--b) + 20px) minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / calc(var(--b) + 20px) minmax(0, 1fr);
   }
   .app > .phonebar {
     grid-area: 1 / 2;
