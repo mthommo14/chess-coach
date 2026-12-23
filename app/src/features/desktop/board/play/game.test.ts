@@ -185,6 +185,12 @@ describe('in words', () => {
     expect(saidInGame(plays(against(), 'e2e4 f7f6 d1h5'))).toBe('You: queen h5. Check.');
     expect(saidInGame(plays(against(), MATE))).toBe('Stockfish: queen h4. Checkmate. Stockfish won.');
     expect(saidInGame(plays(two(), 'd2d4 e7e6 c2c4 f8b4'))).toBe('Black: bishop b4. White is in check. White to move.');
+    // Not as if the move before had just been played, and each time in other words.
+    const four = plays(against(), 'e2e4 e7e5 g1f3 b8c6');
+    expect(saidInGame(takeBack(four))).toBe('Taken back. The move before: pawn e5. Your move.');
+    expect(beginningOf(takeBack(takeBack(four)))).toBe('Taken back to the beginning. Your move.');
+    expect(saidInGame(plays(takeBack(four), 'f1c4 g8f6'))).toBe('Stockfish: knight f6. Your move.');
+    expect(beginningOf(playAgain(takeBack(takeBack(four)), 'next'))).toMatch(/^A game against Stockfish/);
     expect(saidInGame(warned())).toBe('You: rook a3. Your rook on a3 can be taken by the bishop on f8. Take it back?');
   });
 });
@@ -240,7 +246,6 @@ describe('what somebody wants of a new game', () => {
     expect([0.2, 0.8].map((chance) => boardFor('b', { ...FIRST_WISHES, side: 'either' }, null, chance).side)).toEqual(['white', 'black']);
     expect(boardFor('b', { ...FIRST_WISHES, against: 'person', turns: true, clock: '10' }, null, 0)).toMatchObject({ opponent: null, subject: { people: { turns: true }, clock: clockFor('10') } });
   });
-});
 
   test('begins from a position that was set up for it, and not from the end of the game before', () => {
     const fen = '4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1';
@@ -251,3 +256,4 @@ describe('what somebody wants of a new game', () => {
     expect(isSetUp(positionBoard('b', fen, { caption: { left: '', right: null, under: '' } }))).toBe(false);
     expect(isSetUp(plays(pawns, 'e2e4 e7e5'))).toBe(false);
   });
+});

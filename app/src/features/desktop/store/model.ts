@@ -68,6 +68,8 @@ export interface PlaySubject {
   readonly warning: Risk | null;
   /** How many moves there were at the last warning. */
   readonly warned: number | null;
+  /** How many moves the last taking back left. No other move was made while there are still as many. */
+  readonly takenTo: number | null;
   /** The text of the game that was pasted on this board, until it is kept. */
   readonly pasted: string | null;
 }
@@ -285,10 +287,10 @@ export interface Board {
   readonly runs: boolean;
   /** Only while a page shows it: in a thread the board speaks for itself. */
   readonly caption?: Caption;
-}
-
   /** The page that showed it, when there is more to do there than with this one thing. */
   readonly from?: 'progress';
+}
+
 // ---------- threads ----------
 
 /** What the app begins by itself, without the coach. */
@@ -405,7 +407,7 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
   };
 }
 
-export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, pasted: null };
+export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false, game: null, people: null, clock: null, warning: null, warned: null, takenTo: null, pasted: null };
 
 /** A board with every piece at home, for whatever the player does with it. */
 export const freeBoard = (id: string, set: Partial<Board> = {}): Board => newBoard(id, PLAY, set);

@@ -7,7 +7,7 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { sayMove } from '../../format';
 import { colorName, other, turnOf, type Board } from '../../store/model';
-import { isAgainst, isGame, isTwo, opponentStep, owesMove, playFen, warningOf } from '../../store/play';
+import { isAgainst, isGame, isTakenBack, isTwo, opponentStep, owesMove, playFen, warningOf } from '../../store/play';
 import { howItEnded } from '../../store/status';
 import { pieceName } from '../pieces';
 import { riskWords } from './risk';
@@ -30,6 +30,7 @@ export function beginningOf(board: Board): string {
   const hint = hintOf(board, playFen(board));
   if (hint) return sentences([hint]);
   const turn = turnOf(playFen(board));
+  if (isTakenBack(board)) return sentences(['Taken back to the beginning', isTwo(board) ? `${colorName(turn)} to move` : 'Your move']);
   if (isTwo(board)) return sentences(['A game for two people', `${colorName(turn)} to move`]);
   return sentences([`A game against Stockfish${opponentStep(board)}`, `You are ${colorName(board.side)}`, turn === board.side ? 'Your move' : 'Stockfish begins']);
 }
@@ -42,7 +43,8 @@ export function saidInGame(board: Board): string | null {
   const turn = turnOf(playFen(board));
   const who = isTwo(board) ? colorName(other(turn)) : last.by === 'engine' ? 'Stockfish' : 'You';
   // That it is check or mate is said in the next sentence.
-  const move = `${who}: ${sayMove(last.san.replace(/[+#]$/, ''))}`;
+  const played = sayMove(last.san.replace(/[+#]$/, ''));
+  const move = isTakenBack(board) ? `Taken back. The move before: ${played}` : `${who}: ${played}`;
   const ended = howItEnded(board);
   if (ended) return sentences([move, ended]);
   const risk = warningOf(board);
