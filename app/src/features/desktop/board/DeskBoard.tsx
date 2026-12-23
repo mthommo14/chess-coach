@@ -233,7 +233,7 @@ export function DeskBoard(props: DeskBoardProps) {
       if (square === inHand) say(`${pieceName(at.get(square)!)} put down`);
       else refuse(inHand, square);
     } else {
-      if (at.has(square)) say(`${colorName(mover)} to move`);
+      if (at.has(square) && reach.size > 0) say(`${colorName(mover)} to move`);
       return false;
     }
     return true;

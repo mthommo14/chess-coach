@@ -5,8 +5,9 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import { makeShow, startShow } from '../store/layers';
 import { freeBoard, START_FEN, type Board } from '../store/model';
+import { move } from '../store/moves';
 import { stripOf } from '../store/status';
-import { actOnPuzzle, setBoard, setLoaded } from '../store/subjects';
+import { actOnPuzzle, noteBoards, setBoard, setLoaded } from '../store/subjects';
 import { piecesOf, saidOn } from './said';
 
 const FORK = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
@@ -27,6 +28,11 @@ describe('a puzzle', () => {
     expect(said(second)).toMatch(/^Black, king h8\. White to play/);
     expect(said(actOnPuzzle(second, { type: 'move', uci: FORK.solution[2]!.uci, now: 3 }))).toBe('White, knight takes c8. Solved.');
   });
+});
+
+test('that a move mates is said once', () => {
+  const [asks] = noteBoards(() => 'b1', { id: 'n', title: 'Back-rank mates', boards: [{ start_fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: [], orientation: 'white', verdict: null, answer: { uci: 'a1a8', san: 'Ra8#' }, name: null, question: null, text: '' }] });
+  expect(said(move(asks!, 'a1a8', 0))).toBe('White, rook a8, checkmate.');
 });
 
 test('what the coach shows is not taken for a move of the game', () => {

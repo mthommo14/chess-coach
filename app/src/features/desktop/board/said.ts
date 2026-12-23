@@ -62,8 +62,9 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): string {
   const session = sessionOf(board);
   const missed = missOf(board) !== null;
   const begins = session?.puzzle?.phase === 'solving' && board.line.moves.length <= 1 && !missed;
-  // After a wrong try the move before it is not news.
-  return sentences([begins ? `Puzzle ${session.index + 1}` : '', missed ? '' : move, sayMoves(strip.left), clueOf(board)]);
+  const over = sayMoves(strip.left);
+  // After a wrong try the move before it is not news, and a move that is said to be checkmate has said it.
+  return sentences([begins ? `Puzzle ${session.index + 1}` : '', missed ? '' : move, move.endsWith(over.toLowerCase()) ? '' : over, clueOf(board)]);
 }
 
 const ORDER = 'KQRBNP';
