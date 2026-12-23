@@ -24,16 +24,21 @@ const LATE_MS = 6000;
 
 const known = <T, Part>({ data, loading }: Resource<T>, part: (data: T) => Part): Maybe<Part> => (loading ? undefined : data === null ? null : part(data));
 
-/** The ways to begin. Once all of them are known they stay as they are for as long as the page is on show. */
+/**
+ * The ways to begin. Once all of them are known they stay as they are for as long as the page is on show. What could not be
+ * read is asked for again when the server is back, and has its place then.
+ */
 function useWays(): readonly (Way | undefined)[] {
   const space = useWorkspace();
+  const read = { walks: useWalks(), games: useGames(), due: useTraining(), path: usePath(), today: useBrilliant(), strength: useStrength() };
+  const failed = Object.values(read).some(({ error, missing }) => error !== null && !missing);
   const facts = {
-    walks: known(useWalks(), (walks) => walks),
-    games: known(useGames(), ({ games }) => games),
-    due: known(useTraining(), ({ again }) => again.due),
-    path: known(usePath(), (path) => path),
-    today: known(useBrilliant(), ({ today }) => today),
-    strength: known(useStrength(), (strength) => strength),
+    walks: known(read.walks, (walks) => walks),
+    games: known(read.games, ({ games }) => games),
+    due: known(read.due, ({ again }) => again.due),
+    path: known(read.path, (path) => path),
+    today: known(read.today, ({ today }) => today),
+    strength: known(read.strength, (strength) => strength),
   };
   const [late, setLate] = useState(false);
   const [kept, setKept] = useState<readonly Way[] | null>(null);
@@ -45,7 +50,7 @@ function useWays(): readonly (Way | undefined)[] {
   const { walks, games, due, path, today, strength } = facts;
   const ways = waysOf(late ? { walks: walks ?? null, games: games ?? null, due: due ?? null, path: path ?? null, today: today ?? null, strength: strength ?? null } : facts, seenGames(space));
   const all = ways.filter((way) => way !== undefined);
-  if (all.length === ways.length) setKept(all);
+  if (all.length === ways.length && !failed) setKept(all);
   return ways;
 }
 
