@@ -15,4 +15,9 @@ With locked chains the two sides usually attack on opposite wings, and speed mat
 
 ## Boards
 
-- `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5 4.c3 Nc6 5.Nf3 Qb6 | White's chain goes from d4 to e5, and all of Black's moves aim at d4.
+- `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5! 4.c3 Nc6 5.Nf3 Qb6! | White's chain goes from d4 to e5, and all of Black's moves aim at d4.
+
+## Remember
+
+Look for the last pawn of their chain, and attack that one.
+It fails when that pawn is safe or out of reach, and then the front of the chain is the next target.

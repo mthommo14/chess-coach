@@ -11,7 +11,7 @@ import pytest
 
 from chess_coach import knowledge, level, state
 from chess_coach.coach import board as practice
-from chess_coach.coach import first, plan, walks
+from chess_coach.coach import direct, first, plan, walks
 from tests.walk_fakes import ucis
 
 
@@ -426,6 +426,49 @@ def test_the_end_of_a_part_offers_what_comes_next(stockfish):
                          "Play it against Stockfish"]  # fmt: skip
     assert labels[1][0] == "Show me a trap"
     assert all(len(label) <= 40 for one in labels for label in one)
+
+
+def test_an_opening_that_is_done_leads_to_its_lines_from_memory(stockfish):
+    """The lesson and the lines stood on the page as two rows, and the first never said that the second is there."""
+    end = through(start("Italian Game: Shilling Trick"))[-1]
+    lines = next(o for o in end["choices"]["options"] if o["label"] == "Practise its lines from memory")
+    assert (
+        lines["do"] is None and lines["message"] == "Make me lines of the Shilling Trick as Black to play from memory."
+    )
+    lines = [{"id": "l1", "name": "Main line", "moves": []}]
+    opening = {"name": "Italian Game: Shilling Trick", "eco": "C50"}
+    found = {"title": "The Shilling Trick", "intro": "", "opening": opening, "side": "black", "lines": lines,
+             "links": []}  # fmt: skip
+    state.create_lesson("lesson-1", found, None, None)
+    lines = next(
+        o for o in walks.view(end["id"])["choices"]["options"] if o["label"] == "Practise its lines from memory"
+    )
+    done, ok = direct.run(direct.Do(**lines["do"]), None, "s1")
+    assert ok and done["lesson"]["id"] == "lesson-1"
+
+
+def test_a_lesson_on_an_idea_says_what_it_is_and_when_it_fails(stockfish):
+    """The lesson on pins was one move, and never said what a pin is."""
+    steps = through(walks.start(plan.of_note(knowledge.notes()["tactics/pin"]), "together", "s1"))
+    assert steps[0]["says"].startswith("A pinned piece cannot move without exposing something more valuable behind it.")
+    assert "It fails when" in steps[-1]["says"] and not any("It fails when" in s["says"] for s in steps[:-1])
+    # The board that shows what goes wrong asks for nothing, and offers nobody to play it.
+    assert not any(s["board"]["kind"] == "find_move" for s in steps if s["part"] == "b2")
+    assert "Let me play the moves" not in [o["label"] for o in steps[-1]["choices"]["options"]]
+
+
+def test_a_line_from_the_first_move_begins_where_the_idea_does(stockfish):
+    walk = walks.start(plan.of_note(knowledge.notes()["strategy/pawn-chains"]), "together", "s1")
+    assert walk["side"] == "black" and played(walk) == ["e4", "e6", "d4", "d5", "e5"]
+    assert walk["board"]["kind"] == "find_move"
+
+
+def test_a_lesson_of_the_path_leads_on_to_the_next_thing_of_its_step(stockfish):
+    level.say("club")
+    end = through(walks.start(plan.of_note(knowledge.notes()["tactics/greek-gift"]), "watch", "s1"))[-1]
+    first = end["choices"]["options"][0]
+    assert first["label"] == "Next: 8 puzzles, Sacrifice"
+    assert first["do"] == {"tool": "whats_next", "args": {"start": "sacrifice"}}
 
 
 def test_a_lesson_gone_through_by_its_choices_is_done_at_its_end(stockfish):

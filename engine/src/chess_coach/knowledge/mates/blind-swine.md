@@ -15,3 +15,8 @@ The odd name is from David Janowski, a Polish master, who called rooks there tha
 ## Boards
 
 - `5rk1/1R2R1pp/8/8/8/8/8/6K1 w - - 0 1` | mate in 3 | Rxg7+ Kh8 Rxh7+ Kg8 Rbg7# | The rooks take both pawns with check and mate on the last one.
+
+## Remember
+
+Look for it when both your rooks can reach the seventh rank.
+It is no mate when f8 is empty, because the king gets out that way.

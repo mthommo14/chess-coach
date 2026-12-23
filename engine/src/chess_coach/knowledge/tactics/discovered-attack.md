@@ -29,3 +29,8 @@ When an enemy rook, bishop or queen is lined up with your king or queen, treat t
 ## Practise
 
 List the lines your own pieces are blocking, and what the blocker could hit if it left.
+
+## Remember
+
+Look for a piece of yours that stands in front of your own rook, bishop or queen.
+It fails when one move of theirs answers both threats.

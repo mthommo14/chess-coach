@@ -28,8 +28,14 @@ The usual way to profit is to attack the pinned piece again with something cheap
 
 ## Boards
 
-- `4k3/8/8/4n3/8/8/3P4/R5K1 w - - 0 1` | best Re1 | The rook pins the knight to its king, and d2-d4 comes next to win it.
+- `4k3/8/8/4n3/8/8/3P4/R5K1 w - - 0 1` | best Re1 | Re1! {The knight is pinned to its king and may not move.} Ke7 {The king comes to protect it.} d4! {The cheapest piece attacks it once more, and it still cannot run.} Ke6 dxe5 | name: Pin it first | The pawn has won the knight.
+- `4k3/8/8/4n3/8/8/3P4/R5K1 w - - 0 1` | legal d4 | {Now the pawn goes first, and nothing holds the knight.} d4 Nf3+ {It runs away with check, and has its eye on the pawn.} Kf2 Nxd4 | name: Without the pin | So pin the piece first, and attack it after that.
 
 ## Practise
 
 When you see a pin, count how many more attackers you can add before the opponent breaks it.
+
+## Remember
+
+Look for a piece in line with its own king or queen, and for something cheap that can attack it.
+It fails when a piece can come between, or when only the queen stands behind and the pinned piece can move with a bigger threat.

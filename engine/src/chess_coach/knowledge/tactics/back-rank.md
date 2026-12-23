@@ -21,7 +21,13 @@ Make it when nothing urgent is happening, and check that it does not weaken the 
 ## Boards
 
 - `6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1` | best Rd8# | The pawns on f7, g7 and h7 take every escape square.
+- `6k1/5pp1/7p/8/8/8/5PPP/3R2K1 w - - 0 1` | legal Rd8+ | {Here the h-pawn has made one small step.} Rd8+ Kh7 | It is only a check, because the king has a square.
 
 ## Practise
 
 Before a rook leaves your first rank, check who guards that rank afterwards.
+
+## Remember
+
+Look for it when only pawns stand in front of their king and no rook or queen guards its last row.
+It fails when one of those pawns has moved and left the king a square, or when a piece can come between.

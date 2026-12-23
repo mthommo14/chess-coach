@@ -12,12 +12,14 @@ A note starts with a small header:
 The text may have a `Moves:` line: an opening's own moves, or a whole game. A `## Boards` section holds lines of the
 form `- FEN | claim | moves | text`, with the FEN (or `start`) in backquotes and the moves left out when there are none.
 What a claim can be is in `_CLAIM`, and `check()` proves every one with the rules, an endgame tablebase or Stockfish.
-The moves of an ending can carry what a lesson says and asks: `{...}` after a move is said with it, before the first one
-it opens the lesson, and `!` marks a move to find. They are for the side that wins or holds. Which other moves do as
-well is in `knowledge/endings.json`, which `chess-coach knowledge --endings` writes from the tablebase.
+The moves can carry what a lesson says and asks: `{...}` after a move is said with it, before the first one it opens the
+board, and `!` marks a move to find. They are for the side that wins or holds an ending, and else for the side that has
+the first move to find. Which other moves do as well in an ending is in `knowledge/endings.json`, which
+`chess-coach knowledge --endings` writes from the tablebase. A board that claims `legal` or `illegal` only shows.
 A lesson for somebody who has never played says everything in its own words, without the names of squares. Its boards
 have `name: ...` and `ask: ...` before the text. The last sentence of `ask` is what to do, and it asks for one move.
 A `## Practise` section says what to do with the idea.
+A `## Remember` section is what a lesson on the idea ends with: what to look for, and when it fails.
 An `## Asked` section holds what people ask about it: `- ` and the question, then the whole answer below it, in the
 coach's voice and right for whoever asks. `coach/known.py` gives these answers word for word.
 
@@ -71,7 +73,7 @@ _NUMBER = re.compile(r"^\d+\.+")
 _TOKEN = re.compile(r"\{([^}]*)\}|(\S+)")
 _SENTENCE = re.compile(r".+?[.!?](?=\s|$)")
 _FIELDS = {"title", "level", "keywords", "patterns", "themes", "related", "opening", "side", "game", "source"}
-_SECTIONS = {"Asked", "Boards", "Practise"}
+_SECTIONS = {"Asked", "Boards", "Practise", "Remember"}
 _MOST_WORDS = 60  # in an answer: the most the coach says without being asked for more
 
 # What a board can claim. `win`, `draw` and `loss` are for the side to move at the start, and must still be true after
@@ -119,13 +121,16 @@ class Board:
 
     @property
     def learner(self) -> chess.Color:
-        """Who has something to do here: who wins, or in a draw who has less and must hold, or else who is to move.
+        """Who has something to do here: who wins, or in a draw who has less and must hold, or who has a move to find,
+        or else who is to move.
 
         On a board where nobody can move any more it is who made the last move.
         """
         first = self.positions[0]
         if not any(first.legal_moves):
             return not first.turn
+        if self.finds and not self.result:
+            return self.positions[self.finds[0]].turn
         if self.claim == "draw" and (more := exchange.balance(first, first.turn)):
             return first.turn if more < 0 else not first.turn
         return first.turn != (self.claim == "loss")
@@ -226,6 +231,10 @@ class Note:
     @property
     def practise(self) -> str | None:
         return self._sections.get("Practise")
+
+    @property
+    def remember(self) -> str:
+        return " ".join(self._sections.get("Remember", "").split())
 
     @cached_property
     def asked(self) -> list[tuple[str, str]]:
@@ -385,8 +394,6 @@ def _wrong(board: Board) -> list[str]:
         first.parse_san(board._named)
     if board.claim.startswith("best ") and board.moves and board.line[0] != board.answer:
         ok = False
-    if (board.finds or board.says) and not board.result:
-        return [f"{board.start} says something with its moves, and is no ending"]
     for at in board.finds:
         if board.positions[at].turn != board.learner:
             return [f"{board.start} asks for {board.moves[at]}, which is not the learner's move"]

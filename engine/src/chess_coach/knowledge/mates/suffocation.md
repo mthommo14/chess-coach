@@ -13,3 +13,8 @@ Look for it when the enemy bishop has left g7, because the dark squares around t
 ## Boards
 
 - `5rk1/4Np1p/8/8/8/2B5/8/6K1 b - - 0 1` | mate | The knight gives check from e7, and the bishop covers g7 and h8.
+
+## Remember
+
+Look for it when the bishop that guarded their king is gone and yours holds the long diagonal.
+It is no mate when a pawn in front of the king has moved and left it a square.

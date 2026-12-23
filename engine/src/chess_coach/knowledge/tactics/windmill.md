@@ -15,3 +15,8 @@ The most famous one is in Carlos Torre's win against Emanuel Lasker, in Moscow i
 ## Boards
 
 - `r4n1k/pb3pR1/5B1p/8/8/8/5PPP/6K1 w - - 0 1` | win | Rxf7+ Kg8 Rg7+ Kh8 Rxb7+ Kg8 Rg7+ Kh8 Rxa7+ Kg8 Rxa8 | A made-up example, not a game: the rook takes something each time, and comes back to g7 each time.
+
+## Remember
+
+Look for a rook right next to their king with your bishop behind it on the same diagonal.
+It fails when the king has a second square to go to, or when they can take the rook or the bishop.

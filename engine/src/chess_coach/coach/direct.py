@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import level, openings, state, training_plan
+from chess_coach import knowledge, level, openings, state, training_plan
 from chess_coach.coach import board as practice
 from chess_coach.coach import doing, first, plan, tools, walks, watch
 
@@ -228,6 +228,20 @@ def _mistake_puzzles(args: dict, session_id: str) -> dict:
     return made | {"says": f"Here are {made['set']['count']} puzzles on it."}  # the app says the rationale of a set
 
 
+def _theme_puzzles(args: dict, session_id: str) -> dict:
+    """Puzzles on the idea of a lesson, for the button at its end."""
+    made = tools.build_training_set({"count": 8, "themes": [knowledge.notes()[args["note"]].themes[0]]}, session_id)
+    return made | {"says": f"Here are {made['set']['count']} puzzles on it."}
+
+
+def _opening_lines(args: dict, _: str) -> dict:
+    """The lines of an opening that are kept to be played from memory, the newest of them."""
+    found = next(x for x in state.list_lessons()
+                 if x["opening"]["name"] == args["opening"] and x["side"] == args["side"])  # fmt: skip
+    says = "Here are its lines. Play each of them from memory, and it comes back to you after some days."
+    return {"lesson": found, "says": says, "summary": f'Opened "{found["title"]}"'}
+
+
 # What only the app does. Everything else is one of the coach's own tools.
 _OWN = {
     "puzzle_clue": _clue,
@@ -236,6 +250,8 @@ _OWN = {
     "keep_looking": lambda args, parsed, session: {"says": "Take your time.", "summary": "Waiting"},
     "opening_puzzles": lambda args, parsed, session: doing.opening_puzzles(args, session),
     "mistake_puzzles": lambda args, parsed, session: _mistake_puzzles(args, session),
+    "theme_puzzles": lambda args, parsed, session: _theme_puzzles(args, session),
+    "opening_lines": lambda args, parsed, session: _opening_lines(args, session),
 }
 
 

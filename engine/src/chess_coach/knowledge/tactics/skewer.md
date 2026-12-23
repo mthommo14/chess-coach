@@ -23,8 +23,13 @@ Kings and queens standing on the same rank, file or diagonal as a loose piece ar
 
 ## Boards
 
-- `4k2r/8/8/8/8/8/6K1/R7 w - - 0 1` | best Ra8+ | The king must leave the back rank or step aside, and the rook on h8 is lost.
+- `4k2r/8/8/8/8/8/6K1/R7 w - - 0 1` | best Ra8+ | Ra8+! {The king is in front, the rook is behind it on the same row.} Kd7 Rxh8 | The king had to step off the row, and the rook on h8 is lost.
 
 ## Practise
 
 In endgames, check whether your king and rook share a line with an enemy rook before you move either.
+
+## Remember
+
+Look for their king or queen on one line with a loose piece behind it.
+It fails when the piece in front can take yours, or can step aside and still guard the one behind.

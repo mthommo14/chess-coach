@@ -17,3 +17,8 @@ A pin to the queen is only a strong suggestion, not a law.
 
 - `start` | mate | 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6 5.Nxe5 Bxd1 6.Bxf7+ Ke7 7.Nd5# | Black took the queen, and three small pieces give mate.
 - `start` | white better | 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6 5.Nxe5 dxe5 6.Qxg4 | If Black does not take the queen, White has won a pawn.
+
+## Remember
+
+Look for it when their bishop on g4 is not protected, their king is still in the middle and your bishop can take on f7.
+It fails when a knight on c6 can take on e5.

@@ -21,4 +21,9 @@ Before you castle, count who gets there first.
 
 ## Boards
 
-- `start` | equal | 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 g6 6.Be3 Bg7 7.f3 O-O 8.Qd2 Nc6 9.O-O-O d5 | A Dragon: White wants the h-file, and Black hits back in the centre before that comes.
+- `start` | equal | 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 g6 6.Be3 Bg7 7.f3 O-O 8.Qd2 Nc6 9.O-O-O! d5 | A Dragon: White wants the h-file, and Black hits back in the centre before that comes.
+
+## Remember
+
+Count the moves each side needs to open a line at the other king.
+It fails when you stop to win pawns, or push the ones in front of your own king.

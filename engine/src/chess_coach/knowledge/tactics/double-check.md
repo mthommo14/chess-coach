@@ -21,3 +21,8 @@ It is so strong that both checking pieces may stand where they could be taken.
 ## Boards
 
 - `3qkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1` | best Nf6# | The knight gives check from f6, the rook gives check down the file, and the king has no square.
+
+## Remember
+
+Look for it when you have a discovered check and the piece that moves away can give check too.
+It is only mate when the king has no safe square, so look at those squares first.

@@ -36,3 +36,8 @@ As an attack it only works on people who do not know it, so learn to stop it and
 ## Practise
 
 Set up the second line and carry on as Black against Stockfish.
+
+## Remember
+
+When you see a queen and a bishop aim at f7, protect e5 first and then block the queen.
+It fails against anybody who knows it, and then the early queen has only lost time.

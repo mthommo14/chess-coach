@@ -23,3 +23,8 @@ Look before you push: does the queen leave the king without a move?
 
 - `8/5P1k/5K2/8/8/8/8/8 w - - 0 1` | best f8=R | A queen on f8 would be stalemate. With a rook White wins.
 - `8/2P1k3/1q6/8/8/6P1/6PK/8 w - - 0 1` | best c8=N+ | c8=N+ Kd7 Nxb6+ | The new knight forks king and queen. A new queen would only be level.
+
+## Remember
+
+Look for it when a queen would leave their king without a move, or when a knight would give check at once.
+If neither is so, take the queen.

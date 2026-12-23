@@ -1,5 +1,5 @@
 ---
-title: The Greek gift: bishop takes h7
+title: The Greek gift
 level: club
 keywords: Bxh7 sacrifice, greek gift sacrifice, sacrifice my bishop on h7, bishop sac on h7 check, Ng5 Qh5, classical bishop sacrifice, Bxh2, bishop takes h7, bishop sacrifice on h7
 patterns: missed_tactic, missed_mate, walked_into_mate
@@ -30,8 +30,15 @@ If it goes to g6, look for Qg4, h4 or Qd3 with check, and calculate before you s
 
 ## Boards
 
-- `rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1` | best Bxh7+ | Bxh7+ Kxh7 Ng5+ Kg8 Qh5 | No knight on f6, and White's bishop, knight and queen are all ready.
+- `rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1` | best Bxh7+ | {No knight stands on f6, and the bishop, the knight and the queen can all reach the king.} Bxh7+! Kxh7 Ng5+! Kg8 Qh5! Qxg5 Bxg5 | name: The king goes back | Black had to give the queen to stop mate on h7.
+- `rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1` | best Bxh7+ | {The king can also walk out to g6, so have your answer ready before you give the bishop.} Bxh7+ Kxh7 Ng5+ Kg6 h4! {The pawn wants to come to h5 with check.} f5 h5+! Kh6 Nf7+! Kh7 Nxd8 | name: The king walks out | The queen is lost all the same.
+- `rnbq1rk1/ppp1bppp/4pn2/3p4/3P4/2NBPN2/PPP2PPP/R1BQK2R w KQ - 0 1` | legal Bxh7+ | {Here a black knight stands on f6.} Bxh7+ Nxh7 | name: When it does not work | The knight guards h7, and White has given a bishop for a pawn.
 
 ## Practise
 
 Before you play it, say the answer to ...Kg6 out loud. If you have none, keep building.
+
+## Remember
+
+Look for it when your bishop, knight and queen can all reach the king at once and no knight stands on f6.
+It fails when a black piece can guard h7, or when you have no answer to the king's walk to g6.

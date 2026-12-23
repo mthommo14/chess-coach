@@ -22,3 +22,8 @@ Its sister is the decoy, which pulls a piece on to a bad square; deflection pull
 ## Boards
 
 - `3rr1k1/5ppp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1` | best Qxd8 | Qxd8 Rxd8 Rxd8# | The queen gives herself for one rook. If the other takes back, nothing guards the last row.
+
+## Remember
+
+Look for the one piece that stops you, and for something it has to take or a check it has to answer.
+It fails when they can leave your sacrifice alone, or when a second piece does the same job.

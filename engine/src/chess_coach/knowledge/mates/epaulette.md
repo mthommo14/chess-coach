@@ -15,3 +15,8 @@ It shows that your own pieces can be in the way just when you need the squares.
 
 - `3rkr2/8/8/8/8/4Q3/8/6K1 b - - 0 1` | legal Kf7 | From far away it is only a check, and the king walks out.
 - `3rkr2/8/4Q3/8/8/8/8/6K1 b - - 0 1` | mate | From two squares away the queen covers d7, e7 and f7.
+
+## Remember
+
+Look for a king with its own pieces on both sides, and give the check from two squares away.
+It is no mate when something can come between, or when they can take your queen.

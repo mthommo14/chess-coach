@@ -14,3 +14,8 @@ It turns up after sacrifices have stripped the pawns in front of a castled king.
 ## Boards
 
 - `7k/7p/8/3B4/8/2B5/8/6K1 b - - 0 1` | mate | The bishop on c3 gives check, the one on d5 covers g8, and the king's own pawn stands on h7.
+
+## Remember
+
+Look for it when the pawns in front of a castled king are gone and both your bishops point there.
+It is no mate when a piece of theirs can come between on the long diagonal.

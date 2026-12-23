@@ -14,3 +14,8 @@ So trade or attack that pawn before the queen arrives.
 ## Boards
 
 - `6k1/5p1p/5PpQ/8/8/8/8/6K1 w - - 0 1` | best Qg7# | The pawn on f6 protects the queen.
+
+## Remember
+
+Look for it when you have a pawn on f6 and your queen can reach h6.
+It is no mate when a piece of theirs guards g7.

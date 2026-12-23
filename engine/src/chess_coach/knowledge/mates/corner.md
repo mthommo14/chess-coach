@@ -14,3 +14,8 @@ It is a cousin of the smothered mate, with a rook doing the work the king's own 
 ## Boards
 
 - `7k/7p/8/6N1/8/8/8/5KR1 w - - 0 1` | best Nf7# | The rook covers g7 and g8 along the open file.
+
+## Remember
+
+Look for it when a rook or queen holds the g-file, the king is in the corner and your knight can reach f7.
+It is no mate when the pawn on h7 has moved, or when something can take the knight.

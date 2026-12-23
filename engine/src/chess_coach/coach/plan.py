@@ -28,7 +28,7 @@ MOST_MOVES = 40  # in a line somebody sends
 LONG = 30  # a line this long is a game: it stops only where something is given up, and at mate
 SLIP = 15.0  # points of win chance a slip gives away
 WINNING = 65.0  # the player's win chance after it, at the least
-MOST_LOST = 2  # a piece put where it is simply taken is no trap
+LEAST_WON = 2  # by the answer to a slip, or it is no trap
 MOST_LINES = 6  # of the notes that are looked at, for a position that many of them go through
 USUAL = 3  # named lines of the book that go through a move: with fewer nobody can say that it is usual
 LEAD = 3  # moves of a trap before the slip
@@ -52,7 +52,8 @@ class Step:
 
 def steps(part: dict, how: str, quick: bool = False) -> list[Step]:
     """A part cut into single ideas: their move and the player's answer to it. `how` decides what is asked, and
-    `quick` begins an opening at the move it is about, for a player who knows the ones before it."""
+    `quick` begins an opening at the move it is about, for a player who knows the ones before it. So does a part that
+    `leads` there: its first moves are only the way to what it shows."""
     moves, first = part["moves"], chess.Board(part["fen"]).turn
     mine = [i for i in range(len(moves)) if (first == (i % 2 == 0)) == (part["side"] == "white")]
     asked = {"watch": [], "you_play": mine, "together": part["asks"]}[how]
@@ -60,7 +61,7 @@ def steps(part: dict, how: str, quick: bool = False) -> list[Step]:
     for i in [*(i + 1 for i in mine), len(moves)]:
         if i - 1 not in ends or i == len(moves):  # an answer goes with what comes after it
             ends.setdefault(i, False)
-    if quick and part["asks"] and part["id"] == "moves":
+    if ((quick and part["id"] == "moves") or part.get("leads")) and part["asks"]:
         ends = {i: asks for i, asks in ends.items() if i >= part["asks"][0]}
     out, start = [], 0
     for end in sorted(ends):
@@ -74,7 +75,8 @@ def steps(part: dict, how: str, quick: bool = False) -> list[Step]:
 
 def _part(id: str, name: str, fen: str, moves: list[str] | None, side: str, **more) -> dict:
     out = {"id": id, "name": name, "fen": fen, "moves": moves, "side": side, "asks": [], "slip": None, "opens": None,
-           "remarks": [], "says": [], "closes": None, "goal": None, "asked": None, "usual": False}  # fmt: skip
+           "remarks": [], "says": [], "closes": None, "goal": None, "asked": None, "usual": False,
+           "leads": False}  # fmt: skip
     return out | more
 
 
@@ -219,8 +221,13 @@ def _of_board(note: knowledge.Note, shown: knowledge.Board, n: int, side: str | 
     more = {"goal": shown.result, "says": [list(s) for s in shown.says]} if side == learner else {}
     if shown.finds and side == learner:
         asks = list(shown.finds)
+        more["leads"] = shown.start == chess.STARTING_FEN
+    elif shown.ask:
+        asks = [0]
+    elif moves and not (shown.claim or "").startswith(("legal ", "illegal ")):
+        asks = _asks(shown.start, moves, side)
     else:
-        asks = [0] if shown.ask else _asks(shown.start, moves, side) if moves else []
+        asks = []
     return _part(f"b{n}", shown.name or f"Position {n}", chess.Board(shown.start).fen(), moves, side, closes=shown.text,
                  asks=asks, asked=shown.ask, **more)  # fmt: skip
 
@@ -385,7 +392,7 @@ def _natural_slips(board: chess.Board, me: chess.Color, before: float) -> list[c
     def simply_lost(move: chess.Move) -> bool:
         after = board.copy(stack=False)
         after.push(move)
-        return events._exchange_gain(after, move.to_square) - _taken(board, move) >= MOST_LOST
+        return events._exchange_gain(after, move.to_square) > _taken(board, move)
 
     captures = [m for m in board.legal_moves if board.is_capture(m) and not simply_lost(m)]
     if not captures:
@@ -415,6 +422,6 @@ def _punished(board: chess.Board, slip: chess.Move, me: chess.Color) -> list[str
             return line[:n]
     had = exchange.balance(board, me)
     for ply, at in exchange.settled(after, line):
-        if exchange.balance(at, me) - had >= MOST_LOST:
+        if exchange.balance(at, me) - had >= LEAST_WON:
             return line[: ply if ply % 2 else ply - 1]
     return []

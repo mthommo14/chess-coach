@@ -21,3 +21,8 @@ If you are the one who is ahead, bring your king to shelter before you go huntin
 ## Boards
 
 - `6k1/6p1/8/7Q/8/8/qr4PP/7K w - - 0 1` | draw | Qe8+ Kh7 Qh5+ Kg8 Qe8+ | White is a rook down and facing mate, but the queen checks from e8 and h5 for ever.
+
+## Remember
+
+Look for it when you are losing, their king has no pawns around it and your queen can get close.
+It fails when the king finds a shelter or a piece can come between.

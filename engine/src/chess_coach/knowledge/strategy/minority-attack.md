@@ -22,4 +22,9 @@ It takes time, so Black looks for play on the kingside or a knight on the square
 
 ## Boards
 
-- `start` | equal | 1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.cxd5 exd5 5.Bg5 c6 6.e3 Be7 7.Bd3 Nbd7 8.Qc2 O-O 9.Nf3 Re8 10.O-O Nf8 | The usual starting point. White prepares b2-b4-b5.
+- `start` | equal | 1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.cxd5 exd5 5.Bg5 c6 6.e3 Be7 7.Bd3 Nbd7 8.Qc2 O-O 9.Nf3 Re8 10.O-O Nf8 11.Rab1! a5 12.a3 Ng6 13.b4! axb4 14.axb4 | The pawn goes on to b5 next, against the pawns on c6 and b7.
+
+## Remember
+
+Look for it when you have two pawns against three on one side of the board.
+It fails when the pawn runs ahead before a rook supports it, or when their attack on your king is faster.

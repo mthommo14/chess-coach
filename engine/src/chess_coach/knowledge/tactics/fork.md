@@ -28,8 +28,14 @@ To find knight forks, look for two targets on squares of the same colour, one kn
 
 ## Boards
 
-- `r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1` | best Nc7+ | The knight checks the king on e8 and attacks the rook on a8.
+- `r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1` | best Nc7+ | Nc7+! {The knight checks the king on e8 and attacks the rook on a8.} Kd7 Nxa8 | The king had to move, and the rook is gone.
+- `r2qk3/8/8/3N4/8/8/8/3QK3 w - - 0 1` | legal Nc7+ | {The same fork, but now the queen guards c7.} Nc7+ Qxc7 | The knight is simply taken, so look at the square before you jump.
 
 ## Practise
 
 Look for enemy king and queen, or king and rook, on the same colour squares.
+
+## Remember
+
+Look for two targets that one piece can attack in one move, best of all the king and something else.
+It fails when your piece can simply be taken, or when one of the two gets away with a check of its own.

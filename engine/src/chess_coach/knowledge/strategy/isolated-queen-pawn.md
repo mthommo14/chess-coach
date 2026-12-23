@@ -21,4 +21,9 @@ The opponent trades pieces, puts a knight in front of the pawn, and wins it in t
 
 ## Boards
 
-- `start` | equal | 1.e4 c6 2.d4 d5 3.exd5 cxd5 4.c4 Nf6 5.Nc3 e6 6.Nf3 Be7 7.cxd5 Nxd5 | White has the isolated pawn and freer pieces, and Black has the square d5.
+- `start` | equal | 1.e4 c6 2.d4 d5 3.exd5 cxd5 4.c4 Nf6 5.Nc3 e6 6.Nf3 Be7 7.cxd5 Nxd5! | White has the isolated pawn and freer pieces, and Black has the square d5.
+
+## Remember
+
+With the pawn, keep the pieces on and attack.
+Against it, put a knight in front of it and trade pieces, because it is weakest in the endgame.

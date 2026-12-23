@@ -15,4 +15,9 @@ It is easy to learn, because the plan hardly changes from game to game.
 
 ## Boards
 
-- `start` | equal | 1.d4 f5 2.g3 Nf6 3.Bg2 e6 4.Nf3 d5 5.O-O Bd6 6.c4 c6 | Black's wall is up, and e5 is the square to watch.
+- `start` | equal | 1.d4 f5 2.g3 Nf6 3.Bg2 e6 4.Nf3 d5! 5.O-O Bd6 6.c4 c6! | Black's wall is up, and e5 is the square to watch.
+
+## Remember
+
+With it, bring a knight to e4 and play on the kingside.
+It goes wrong when their knight sits on e5 for good and your bishop never gets out from behind the pawns.

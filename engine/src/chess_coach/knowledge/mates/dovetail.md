@@ -16,3 +16,8 @@ It often comes from a queen check in the open, when the king's own pieces have b
 
 - `8/8/8/8/6p1/5qk1/7Q/6K1 b - - 0 1` | mate | The white queen stands diagonally next to the king. The black queen and pawn fill the two squares she does not cover.
 - `3r1r2/4k3/R3Q3/8/8/8/8/6K1 b - - 0 1` | mate | The swallow's tail: the queen is right in front of the king, and its own rooks stand behind it.
+
+## Remember
+
+Look for it when two of their own pieces stand beside the king.
+It is no mate when one of those squares is free, or when they can take your queen.

@@ -25,3 +25,8 @@ A queen and a rook do it the same way.
 ## Practise
 
 Do it from any starting position in under thirty seconds.
+
+## Remember
+
+Use it whenever you have two rooks, or a queen and a rook, against a king alone.
+It goes wrong when the rook that should hold its row gives the check, or when you leave a rook next to the king.

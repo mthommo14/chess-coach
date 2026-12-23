@@ -14,3 +14,8 @@ Look for it when your knight can check on e7 and a rook can swing across to h3 o
 ## Boards
 
 - `5r2/4Nppk/8/3R4/8/8/5PPP/6K1 w - - 0 1` | best Rh5# | The knight on e7 holds g8 and g6, and the pawn on g7 blocks the king.
+
+## Remember
+
+Look for it when your knight can reach e7 and a rook or queen can come to the h-file.
+It is no mate when g7 is empty, or when something can come between on the h-file.

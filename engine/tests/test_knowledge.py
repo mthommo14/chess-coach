@@ -116,15 +116,26 @@ def test_a_wrong_lesson_in_an_ending_is_noticed(line, wrong):
     assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0]), found
 
 
-def test_words_with_moves_are_for_endings_only():
-    line = "- `start` | equal | 1.e4 {The middle.} e5 | Fine."
-    assert len(knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n{line}\n"))) == 1
+@pytest.mark.parametrize(("moves", "wrong"), [
+    ("1.e4 {The middle.} e5", None), ("1.e4! e5 2.Nf3!", None), ("1.e4 e5! 2.Nf3 Nc6!", None),
+    ("1.e4! e5!", "asks for e5, which is not the learner's move"),
+])  # fmt: skip
+def test_who_has_the_first_move_to_find_has_all_of_them_outside_an_ending(moves, wrong):
+    line = f"- `start` | equal | {moves} | Fine."
+    found = knowledge.problems(_note(body=f"One idea.\n\n## Boards\n\n{line}\n"))
+    assert (found == []) if wrong is None else (len(found) == 1 and wrong in found[0]), found
 
 
 def test_the_moves_that_keep_an_ending_are_known_where_a_lesson_asks():
     keeps = knowledge.as_good(chess.Board(PHILIDOR))
     assert "a6b6" in keeps and "a6f6" not in keeps
     assert knowledge.as_good(chess.Board()) is None
+
+
+def test_every_lesson_on_an_idea_has_an_end_to_take_away():
+    """What to look for, and when it fails."""
+    ideas = [n for n in knowledge.notes().values() if n.topic in ("tactics", "mates", "strategy") and n.boards]
+    assert len(ideas) > 40 and [n.id for n in ideas if not n.remember or not n.about] == []
 
 
 def test_search_finds_the_note_a_player_would_mean():

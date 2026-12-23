@@ -14,4 +14,9 @@ Playing it well needs patience: Black shuffles usefully until White loosens some
 
 ## Boards
 
-- `start` | equal | 1.c4 c5 2.Nf3 Nf6 3.Nc3 e6 4.g3 b6 5.Bg2 Bb7 6.O-O Be7 7.d4 cxd4 8.Qxd4 d6 9.Rd1 a6 10.b3 Nbd7 | The four small pawn steps that give it its name.
+- `start` | equal | 1.c4 c5 2.Nf3 Nf6 3.Nc3 e6 4.g3 b6 5.Bg2 Bb7 6.O-O Be7 7.d4 cxd4 8.Qxd4 d6 9.Rd1 a6! 10.b3 Nbd7 | The four small pawn steps that give it its name.
+
+## Remember
+
+With it, look at every move for the moment when ...b5 or ...d5 works.
+It fails when White keeps both of those pushes under control.

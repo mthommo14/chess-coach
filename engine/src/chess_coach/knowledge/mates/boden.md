@@ -15,3 +15,8 @@ If you castle long, watch the two diagonals that meet at c8.
 ## Boards
 
 - `2kr4/3p4/8/8/5B2/8/4B3/6K1 w - - 0 1` | best Ba6# | One bishop holds b8 and c7, and the other gives mate from a6.
+
+## Remember
+
+Look for it when they have castled long and both your bishops look at the king.
+It is no mate when a pawn on b7 shuts the bishop out, or when d7 is empty and the king can go there.

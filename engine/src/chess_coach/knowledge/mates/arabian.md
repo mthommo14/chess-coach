@@ -14,3 +14,8 @@ The knight does two jobs: it guards the rook and takes g8 away.
 ## Boards
 
 - `7k/R7/5N2/8/8/8/8/6K1 w - - 0 1` | best Rh7# | The knight protects the rook and covers g8.
+
+## Remember
+
+Look for it when your knight stands on f6 and a rook can reach h7.
+It is no mate when something of theirs can take that rook.

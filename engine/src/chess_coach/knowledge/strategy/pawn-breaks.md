@@ -22,8 +22,13 @@ Find your opponent's break as well, and make it cost something.
 
 ## Boards
 
-- `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5 | In the French Defence Black hits the bottom of the white chain at once.
+- `start` | equal | 1.e4 e6 2.d4 d5 3.e5 c5! | In the French Defence Black hits the bottom of the white chain at once.
 
 ## Practise
 
 After each opening, name one break for each side.
+
+## Remember
+
+Look for a pawn of theirs that one of your pawns can attack.
+It fails when the lines open before your pieces are ready for them.

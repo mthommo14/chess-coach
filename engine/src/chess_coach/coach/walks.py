@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import commentary, exchange, knowledge, level, openings, pictures, state, words
+from chess_coach import commentary, exchange, knowledge, level, openings, path, pictures, state, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts, first_steps, ideas, plan
 from chess_coach.coach.plan import Step
@@ -24,6 +24,8 @@ HOW = ("together", "you_play", "watch")
 TO = ("next", "back", "again", "start", "pause")
 MOST_LISTED = 30
 QUICK = ("strong", "master")  # who gets the moves with few words, from the one that matters
+IDEAS = ("pieces", "tactics", "mates", "strategy")  # the topics whose lessons are on something to know when to use
+WITH_PUZZLES = ("tactics", "mates")  # and those with a puzzle theme that is the idea itself
 AS_GOOD = 5.0  # points of win chance below Stockfish's best: the band Chess.com calls Good
 SOUND, RISKY = 45.0, 30.0  # the player's win chance after an opening's moves
 
@@ -506,15 +508,24 @@ def _words(here: _Here) -> str:
     return " ".join(o for o in out if o) or "That is all of it."
 
 
+def _idea_of(plan: dict) -> knowledge.Note | None:
+    """The note of a lesson on an idea: what it is stands at the start, and when it works and fails at the end."""
+    note = knowledge.notes().get(plan["note"] or "")
+    return note if note and note.topic in IDEAS else None
+
+
 def _opens(here: _Here) -> str:
-    side = "White" if here.me else "Black"
+    side, own = "White" if here.me else "Black", _own(here.part).get(-1, "")
+    idea = _idea_of(here.plan) if here.part is here.plan["parts"][0] else None
+    about = idea.about if idea else ""
     if here.part["id"] == "moves" and here.place["how"] == "you_play":
         return f"You have {side}. Play your moves, and I answer them."
     if goal := here.part["goal"]:
         stands = "it is won" if goal == "win" else "it can be held"
-        return f"You have {side}, and {stands}. {_own(here.part).get(-1, '')}".strip()
-    if here.part["id"].startswith("b") and here.step.asks and not here.part["opens"]:
-        return f"You have {side} here."
+        return " ".join(filter(None, [about, f"You have {side}, and {stands}.", own]))
+    if here.part["id"].startswith("b") and not here.part["opens"]:
+        yours = f"You have {side} here." if any(s.asks for s in here.steps) else ""
+        return " ".join(filter(None, [about, yours, own]))
     usual = "Now what usually comes after it." if here.part.get("usual") else "Now one way it can go on."
     openers = {"next": usual, "other": "Now another answer that you will meet.",
                "trap": "Here is a trap worth knowing."}  # fmt: skip
@@ -563,7 +574,8 @@ def _closes(here: _Here) -> list[str]:
     if part["id"] == "next":
         return ["That is the main line." if part.get("usual") else "", "From here it is a normal game."]
     if part["closes"]:
-        return [part["closes"]]
+        idea = _idea_of(here.plan) if part is here.plan["parts"][-1] else None
+        return [part["closes"], idea.remember if idea else ""]
     start, end = here.board(part["slip"] or 0), here.board(len(part["moves"]))
     if part["slip"] is not None and exchange.balance(end, here.me) > exchange.balance(start, here.me):
         return [f"In all, it wins you {exchange.haul(start, end, here.me)}."]
@@ -623,8 +635,11 @@ def _choices(here: _Here) -> dict | None:
         options.append({"label": label, "message": f"{label}.", "do": {"tool": tool, "args": args}})
 
     ids = [p["id"] for p in here.plan["parts"]]
+    if here.status == "done" and not _is_first(here.plan) and (on := _onward(here.plan)):
+        offer(on[0], "whats_next", start=on[1])
     if here.plan.get("step") and part["id"] == ids[-1]:
-        offer("What comes next?", "whats_next")
+        if not options:
+            offer("What comes next?", "whats_next")
         return {"prompt": None, "options": options}
     if first_steps.is_one(here.plan):
         if part["id"] != ids[-1]:
@@ -640,18 +655,72 @@ def _choices(here: _Here) -> dict | None:
     for after in ids[ids.index(part["id"]) + 1 :][:1]:
         name = _part_of(here.walk, after)["name"]
         labels = {"next": "Show me what comes next", "other": "Show me another answer", "trap": "Show me a trap"}
-        label = labels.get(after, f"On to {name.lower()}")
+        label = labels.get(after, f"Next: {name[:1].lower()}{name[1:]}")
         offer(label, "lesson_step", walk_id=walk_id, part=after)
-    if part["moves"] and here.place["how"] != "you_play":
-        offer("Let me play the moves", "lesson_step", walk_id=walk_id, how="you_play", to="start")
+    if here.status == "done" and here.plan["opening"]:
+        options.append(_from_memory(here.plan, part["side"]))
+    if part["id"] == ids[-1] and not options and (idea := _idea_of(here.plan)) and idea.topic in WITH_PUZZLES:
+        offer("Give me puzzles on it", "theme_puzzles", note=idea.id)
+    shows = part["id"].startswith("b") and not part["asks"]  # what does not work is nothing to play
+    if part["moves"] and here.place["how"] != "you_play" and not shows:
+        mine = {"trap": "Let me play the trap", "other": "Let me play that answer"}.get(part["id"])
+        offer(mine or "Let me play the moves", "lesson_step", walk_id=walk_id, how="you_play", to="start")
     if here.plan["opening"]:
         offer("Give me puzzles on it", "opening_puzzles", opening=here.plan["opening"]["name"], side=part["side"])
+    if shows:
+        return {"prompt": "What next?", "options": options} if options else None
     end = here.board(len(part["moves"]))
     if part["goal"]:
         offer("Let me play it out", "start_practice_game", fen=part["fen"], color=part["side"], goal=part["goal"])
     elif not end.is_game_over():
         offer("Play it against Stockfish", "start_practice_game", fen=end.fen(), color=part["side"])
     return {"prompt": "What next?", "options": options} if options else None
+
+
+def _is_first(made: dict) -> bool:
+    """One of the eight first lessons, which have an order of their own."""
+    return first_steps.is_one(made) and not made.get("step")
+
+
+def _onward(made: dict) -> tuple[str, str] | None:
+    """What a lesson of the player's path leads on to, in words, and the step it is in: the next thing of its own step,
+    or else the next step. The path is read after the lesson is noted as done."""
+    now = path.current()
+    steps = {s["id"]: s for s in now["steps"]}
+
+    def begins(step: dict) -> bool:
+        starts = [t["start"] for t in step["do"] if t["kind"] == "walk"]
+        name = (made["opening"] or {}).get("name")
+        return any(
+            (made["note"] and s.get("note") == made["note"]) or (name and s.get("opening") == name) for s in starts
+        )
+
+    own = steps.get(made.get("step") or "") or next(filter(begins, steps.values()), None)
+    if own is None:
+        return None
+    if own["next"] is not None:
+        what = own["do"][own["next"]]["label"].removeprefix("The lesson: ").replace(": ", ", ")
+        return f"Next: {_the(what)}", own["id"]
+    if (after := steps.get(now["now"] or "")) and after is not own:
+        return f"Next step: {after['title'].rstrip('.?')}", after["id"]
+    return None
+
+
+def _from_memory(made: dict, side: str) -> dict:
+    """The lines of an opening come back after days, and that is what keeps it. The coach makes them where there are
+    none."""
+    name, label = made["opening"]["name"], "Practise its lines from memory"
+    if any(x["opening"]["name"] == name and x["side"] == side for x in state.list_lessons()):
+        return {
+            "label": label,
+            "message": f"{label}.",
+            "do": {"tool": "opening_lines", "args": {"opening": name, "side": side}},
+        }
+    return {
+        "label": label,
+        "message": f"Make me lines of {_the(made['title'])} as {side.title()} to play from memory.",
+        "do": None,
+    }
 
 
 @dataclass(frozen=True)

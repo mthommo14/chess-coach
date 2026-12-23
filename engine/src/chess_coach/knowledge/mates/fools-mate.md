@@ -20,3 +20,8 @@ Nobody plays this on purpose, but the lesson is real: do not open the diagonal f
 ## Boards
 
 - `start` | mate | 1.f3 e5 2.g4 Qh4# | The king has no square and nothing can come between.
+
+## Remember
+
+Before you push the f-pawn or the g-pawn, look at the diagonal that opens to your king.
+With only one of the two pushed there is no mate, because something can still come between or the diagonal is shut.

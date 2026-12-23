@@ -29,3 +29,8 @@ Whenever the enemy king sits on h8 behind its pawns and your knight can reach f7
 ## Practise
 
 Learn the last three moves by heart: check, queen sacrifice, knight.
+
+## Remember
+
+Look for it when their king sits in the corner behind its pawns and your knight can reach f7.
+It is no mate when one of those pawns has moved and left a square, or when something can take the knight.

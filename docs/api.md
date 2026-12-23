@@ -525,6 +525,8 @@ The steps, their moves and their words are worked out by the server from the ope
   In the chat stream the same words come as text, and the app does not add them again.
 - `board` is the step on the board: a `line` that plays itself, a `find_move` to answer or a `position`, always with `place` `over` or `second` and with its `walk`.
 - `choices` is what can come next at the end of a part (the next part, puzzles on it, a game from here), and `null` before that.
+  Once the whole lesson is done they begin with what the player's [path](#get-apipath) goes on with when a step of it has this lesson: "Next: 8 puzzles, Sacrifice" for the same step, else "Next step: ...".
+  An opening then offers "Practise its lines from memory", which opens the lines that were made for it, or asks the coach to make them, and a tactic or a mate offers puzzles on it.
 - The place is kept by the server.
   Whatever the coach shows in between (an answer to "what if they play d5?") goes over the step, and the app keeps the way back to the lesson on show; `GET /api/walks/{id}` gives the step again.
 
