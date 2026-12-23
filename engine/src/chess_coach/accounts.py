@@ -54,7 +54,7 @@ def username_from(text: str) -> str:
     found = _ADDRESS.match(text)
     name = (found.group(1) if found else text.removeprefix("@")).lower()
     if not _USERNAME.fullmatch(name):
-        raise AccountError("That cannot be a username. It has letters, digits, - and _ only.")
+        raise AccountError("That cannot be a username. It has 2 to 30 letters, digits, - and _ only.")
     return name
 
 
