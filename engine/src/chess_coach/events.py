@@ -52,8 +52,14 @@ def event_kind(prev_loss: float | None, loss: float, win_before: float, win_afte
     return None
 
 
-def phase(move_no: int, non_pawn: int) -> str:
-    if move_no <= OPENING_MOVES:
+def is_set_up(rows: list[dict]) -> bool:
+    """Whether the game with these moves began from another position than the usual one."""
+    return rows[0]["fen_before"].split()[:3] != chess.STARTING_FEN.split()[:3]
+
+
+def phase(move_no: int, non_pawn: int, set_up: bool = False) -> str:
+    """The part of the game. One from a set-up position has no opening, whatever the number of its moves."""
+    if move_no <= OPENING_MOVES and not set_up:
         return "opening"
     if non_pawn <= ENDGAME_NON_PAWN:
         return "endgame"
@@ -199,7 +205,7 @@ def features(row: dict) -> list[str]:
 # ---------- the step ----------
 
 
-def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None) -> dict | None:
+def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None, set_up: bool = False) -> dict | None:
     kind = event_kind(prev["loss"] if prev else None, row["loss"], row["mover_win_before"], row["mover_win_after"])
     if kind is None:
         return None
@@ -262,7 +268,7 @@ def build_event(game: dict, prev: dict | None, row: dict, nxt: dict | None) -> d
         "prev_loss": prev["loss"] if prev else None,
         "clock_s": row["clock_s"],
         "spent_s": row["spent_s"],
-        "phase": phase(row["move_no"], row["non_pawn"]),
+        "phase": phase(row["move_no"], row["non_pawn"], set_up),
         "clock_band": clock_band(row["clock_s"]),
         "spent_band": spent_band(row["spent_s"]),
         "standing": standing(row["mover_win_before"]),
@@ -296,12 +302,13 @@ def compute(moves: pl.DataFrame, games: pl.DataFrame) -> pl.DataFrame:
         if game is None:
             continue
         rs = rows.to_dicts()
+        set_up = is_set_up(rs)
         for i, row in enumerate(rs):
             if not row["mine"]:
                 continue
             prev = rs[i - 1] if i > 0 and rs[i - 1]["ply"] == row["ply"] - 1 else None
             nxt = rs[i + 1] if i + 1 < len(rs) and rs[i + 1]["ply"] == row["ply"] + 1 else None
-            ev = build_event(game, prev, row, nxt)
+            ev = build_event(game, prev, row, nxt, set_up)
             if ev:
                 out.append(ev)
     return pl.DataFrame(out, schema=schemas.EVENTS).sort("end_time", "ply")

@@ -17,7 +17,7 @@ import chess
 import chess.pgn
 
 from chess_coach import accounts, collect, config, db, endpoints, lichess, openings, review
-from chess_coach.analyse import time_class_of
+from chess_coach.analyse import game_row, time_class_of
 from chess_coach.config import CHESS_COM, LICHESS, STUDY
 
 LONGEST = 200_000  # characters
@@ -209,8 +209,6 @@ def keep(pgn: str, side: str, yours: bool, result: str | None = None) -> str:
     if len(pgn) > LONGEST:
         raise PastedError("That is too long. Paste one game at a time.")
     game, _ = _parse(pgn.strip())
-    if game.board().fen() != chess.STARTING_FEN:
-        raise PastedError("Only a game from the usual starting position can be reviewed. This one starts elsewhere.")
     if own := _own_id(game.headers):
         return own
     board = game.end().board()
@@ -235,11 +233,19 @@ def stored() -> list[dict]:
         return []
 
 
+def find(game_id: str) -> dict | None:
+    """The row for games.parquet of a game that was kept, also before it is there."""
+    return next((game_row(entry) for entry in stored() if entry["id"] == game_id), None)
+
+
 def _entry(game: chess.pgn.Game, board: chess.Board, side: str, yours: bool, result: str) -> dict:
     headers = game.headers
     white, black = (_header(headers, name) or name for name in ("White", "Black"))
     moves = [move.uci() for move in game.mainline_moves()]
-    digest = hashlib.sha256("|".join([white, black, headers.get("Date", ""), *moves]).encode()).hexdigest()
+    start = game.board().fen()
+    usual = start == chess.STARTING_FEN
+    told_apart_by = [white, black, headers.get("Date", ""), *([] if usual else [start]), *moves]
+    digest = hashlib.sha256("|".join(told_apart_by).encode()).hexdigest()
     clock = _header(headers, "TimeControl") or "-"
     if not yours:
         kind = "other"  # no player's numbers are about these
@@ -253,7 +259,7 @@ def _entry(game: chess.pgn.Game, board: chess.Board, side: str, yours: bool, res
         ended = _ended(headers, board, result, color)
         sides[color] = {"username": name, "rating": int(elo) if elo.isdecimal() else None, "result": ended}
     link = headers.get("Link") or headers.get("Site", "")
-    opening = _header(headers, "Opening") or _named(moves)
+    opening = _header(headers, "Opening") or (_named(moves) if usual else None)
     return {
         "id": f"pgn{digest[:12]}", "url": link if link.startswith("https://") else None, "side": side,
         "end_time": int(_when(headers).timestamp()), "time_class": kind, "time_control": clock, "rated": False,

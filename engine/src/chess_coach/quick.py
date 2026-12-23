@@ -1,9 +1,9 @@
-"""A fast first look at a game: a shallow scan of every position, then depth 18 only where it can matter.
+"""A fast look at a game: a shallow scan of every position, then depth 18 only where it can matter.
 
 A full depth-18 analysis takes minutes per game on a small machine. The scan takes seconds, and `triage` picks the
 moves whose loss it cannot be trusted on, which are then searched at the game-analysis depth. The result has the same
 rows as `analyse`, with the depth each move was seen at, but it is never written to moves.parquet: the stored history
-stays at one depth, so weeks can be compared.
+stays at one depth, so weeks can be compared. `one_game` begins like this and goes on until every move was searched.
 """
 
 from collections.abc import Callable
@@ -11,16 +11,10 @@ from collections.abc import Callable
 import chess
 import chess.engine
 
-from chess_coach import analyse, stockfish, triage
+from chess_coach import analyse
 
 SCAN_DEPTH = 10
 DEEP_DEPTH = 18
-
-
-def analyse_game(engine: stockfish.Engine, game: dict, deep: bool = True) -> list[dict]:
-    """Move rows for one game. With `deep` False only the scan runs."""
-    return look(game, lambda b, depth: analyse.evaluate(engine, b, depth, game["game_id"]),
-                triage.flagged if deep else lambda rows: [])  # fmt: skip
 
 
 def look(

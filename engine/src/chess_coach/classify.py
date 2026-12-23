@@ -18,7 +18,7 @@ import chess
 from chess_coach import db, exchange
 from chess_coach.analyse import write_parquet
 from chess_coach.config import games_parquet, moves_parquet, parquet_dir
-from chess_coach.events import line_ucis, phase
+from chess_coach.events import is_set_up, line_ucis, phase
 from chess_coach.kpis import MIN_GAMES
 from chess_coach.lazy import pl, schemas
 
@@ -98,6 +98,7 @@ STORIES: dict[str, str] = {
     "early_blunder": "One early blunder decided it",
     "one_blunder": "One blunder decided it",
     "outplayed": "Slipped away over several moves",
+    "lost_from_the_start": "Began in a losing position",
     "comeback": "Came back from a losing position",
     "won_on_time": "Won on time without a winning position",
     "controlled_win": "Level or better all game",
@@ -181,6 +182,11 @@ def win_curve(moves: list[dict]) -> list[float]:
     return [m["mover_win_after"] if m["mine"] else 100 - m["mover_win_after"] for m in moves]
 
 
+def _win_at_start(moves: list[dict]) -> float:
+    first = moves[0]
+    return first["mover_win_before"] if first["mine"] else 100 - first["mover_win_before"]
+
+
 def held(curve: list[float], test) -> bool:
     """Whether `test` was true for HELD_PLIES plies in a row, so a one-ply spike the next move takes back is not it."""
     run = 0
@@ -191,7 +197,8 @@ def held(curve: list[float], test) -> bool:
     return False
 
 
-def story(outcome: str, my_result: str, opp_result: str, moves: list[dict]) -> str:
+def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_up: bool = False) -> str:
+    """How the game went. One from a set-up position had no opening to go wrong, and can be lost when it begins."""
     curve = win_curve(moves)
     # The final ply can be the mate itself, which says who won and not how the game went.
     body = curve[:-1] or curve
@@ -203,7 +210,9 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict]) -> s
             return "lost_on_time"
         if was_winning:
             return "lost_from_winning"
-        if early <= EARLY_BAD:
+        if set_up and _win_at_start(moves) <= LOSING:
+            return "lost_from_the_start"
+        if early <= EARLY_BAD and not set_up:
             # Fine until one move threw it away is not the same as drifting into a bad position.
             slips = [m for m in moves[:EARLY_PLY] if m["mine"] and m["loss"] >= 0.10]
             thrown = [m for m in slips if m["loss"] >= SWING and m["mover_win_before"] >= 40]
@@ -267,11 +276,12 @@ def _mean(values) -> float | None:
 
 
 def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
-    name = story(game["outcome"], game["my_result"], game["opp_result"], moves)
+    set_up = is_set_up(moves)
+    name = story(game["outcome"], game["my_result"], game["opp_result"], moves, set_up)
     turn = turning_point(game["outcome"], moves)
     mine = [m for m in moves if m["mine"]]
     theirs = [m for m in moves if not m["mine"]]
-    by_phase = {p: [m for m in mine if phase(m["move_no"], m["non_pawn"]) == p]
+    by_phase = {p: [m for m in mine if phase(m["move_no"], m["non_pawn"], set_up) == p]
                 for p in ("opening", "middlegame", "endgame")}  # fmt: skip
     lost = {p: round(sum(m["loss"] for m in ms), 3) for p, ms in by_phase.items()}
     chances = punished = 0
@@ -300,7 +310,8 @@ def game_report(game: dict, moves: list[dict], mistakes: list[dict]) -> dict:
         "chances_taken": punished,
         "best_win": round(max(win_curve(moves)), 1),
         "worst_win": round(min(win_curve(moves)), 1),
-        "clock_move_20": next((m["clock_s"] for m in mine if m["move_no"] >= 20), None),
+        # Its moves can be numbered from any number, so the twentieth says nothing about the time that was used.
+        "clock_move_20": None if set_up else next((m["clock_s"] for m in mine if m["move_no"] >= 20), None),
         "under_a_minute_from": low,
         "top_pattern": min(counts, key=lambda p: (-counts[p], p)) if counts else None,
         "patterns": sorted(counts, key=lambda p: (-counts[p], p)),

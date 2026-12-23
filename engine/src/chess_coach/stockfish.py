@@ -7,6 +7,7 @@ import concurrent.futures
 import contextlib
 import logging
 import math
+import queue
 import shutil
 import threading
 import time
@@ -94,6 +95,32 @@ def finished[T](searches: Iterable[concurrent.futures.Future[T]]) -> Iterator[T]
         yield found
     if failed and not any_found:
         raise last
+
+
+@contextlib.contextmanager
+def side_by_side(count: int) -> Iterator[Callable[[Callable[["Engine"], object]], concurrent.futures.Future]]:
+    """So many Stockfish processes, and a way to ask them: a question goes to the first that is free, in the order the
+    questions came."""
+    engines: queue.Queue[Engine] = queue.Queue()
+    started = [Engine() for _ in range(count)]
+    for engine in started:
+        engines.put(engine)
+
+    def work(question):
+        engine = engines.get()
+        try:
+            return question(engine)
+        finally:
+            engines.put(engine)
+
+    pool = concurrent.futures.ThreadPoolExecutor(count)
+    try:
+        yield lambda question: pool.submit(work, question)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+        for engine in started:
+            with contextlib.suppress(Exception):
+                engine.quit()
 
 
 TOO_SLOW = "Stockfish was too slow to answer, twice. This computer may be busy with something else."

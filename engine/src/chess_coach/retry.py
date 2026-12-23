@@ -6,7 +6,7 @@ Only a move the game did not see needs a search. The move that was played and St
 import chess
 import chess.engine
 
-from chess_coach import brilliant, brilliant_games, commentary, db, events, queries, review
+from chess_coach import brilliant, brilliant_games, commentary, events, review
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine
@@ -22,11 +22,7 @@ class RetryError(ValueError):
 
 def try_move(game_id: str, ply: int, text: str) -> dict:
     """What the review would have said had `text` been played at `ply`. Blocking for a second or so."""
-    review.find_game(game_id)
-    with db.connect() as con:
-        around = "SELECT * FROM moves WHERE game_id = ? AND ply BETWEEN ? AND ? ORDER BY ply"
-        rows = queries.fetch_dicts(con.execute(around, [game_id, ply - 1, ply + 1]))
-    by_ply = {r["ply"]: r for r in rows}
+    by_ply = {r["ply"]: r for r in review.rows_around(game_id, ply)}
     row = by_ply.get(ply)
     if row is None:
         raise RetryError("That game has no analysed move there.")

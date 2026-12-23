@@ -92,17 +92,16 @@ def test_a_failed_job_says_why_in_plain_words(data_dir, monkeypatch):
     assert jobs.get(job["id"])["error"] == "That game is a variant."
 
 
-def test_the_quick_look_searches_only_what_the_triage_flags(monkeypatch):
+def test_the_quick_look_searches_only_what_the_triage_flags():
     g = games.game()
     seen = []
 
-    def evaluate(engine, board, depth, game_id):
+    def evaluate(board, depth):
         ply = board.ply()
         seen.append((depth, ply))
         return games.EVALS[ply], None, []
 
-    monkeypatch.setattr(quick.analyse, "evaluate", evaluate)
-    rows = quick.analyse_game(None, g)
+    rows = quick.look(g, evaluate, triage.flagged)
     deep = [ply for depth, ply in seen if depth == quick.DEEP_DEPTH]
     assert deep == quick.positions_of(triage.flagged(rows)) and 0 < len(deep) < len(games.EVALS)
     assert rows[6]["depth"] == quick.DEEP_DEPTH and rows[0]["depth"] == quick.SCAN_DEPTH

@@ -4,6 +4,7 @@ Every route is a thin layer over the module the MCP tools use too, so the app an
 same thing about the same game. The shapes are in docs/api.md.
 """
 
+import contextlib
 from typing import Annotated, Literal
 
 import chess
@@ -124,7 +125,8 @@ class KeptGameIn(Body):
 
 
 def _puzzles_by_ply(game_id: str) -> dict[int, list[str]]:
-    with db.connect() as con:
+    ids = []
+    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
         ids = [r[0] for r in con.execute("SELECT id FROM puzzles WHERE game_id = ? ORDER BY id", [game_id]).fetchall()]
     out: dict[int, list[str]] = {}
     for puzzle_id in ids:
@@ -224,14 +226,15 @@ def router() -> APIRouter:
         outcome: Literal["won", "lost", "drew"] | None = None,
         time_class: Literal["rapid", "blitz", "bullet", "daily", "all"] | None = None,
         q: Annotated[str, Query(max_length=100)] = "",
+        yours: bool = True,
         limit: int = 20,
         offset: int = 0,
     ) -> dict:
         if not (1 <= limit <= 100 and 0 <= offset <= 1_000_000):
             raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 to 1,000,000.")
-        kind = time_class or ("all" if q.strip() else config.time_class())
+        kind = time_class or ("all" if q.strip() or not yours else config.time_class())
         with db.connect():  # opening the file is most of the work, and while it is open the others share it
-            found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome, q)
+            found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome, q, yours)
             fresh, boards = review.freshness(), pictures.of_games([g["id"] for g in found])
         found = [g | {"board": boards[g["id"]]} for g in found]
         return {"games": found, "total": total, "player": player_name(), "newest_game": fresh["newest_game"],
@@ -263,9 +266,11 @@ def router() -> APIRouter:
             }
             for m in found["moves"]
         ]
-        line = [] if moves else review.played(game_id)
-        return found | {"moves": moves, "line": line, "opening_played": review.opening_played(moves or line),
-                        "board": pictures.of_games([game_id])[game_id], "player": player_name()}  # fmt: skip
+        played = found["line"] or moves
+        turned = found["report"] and found["report"]["turning_ply"]
+        board = pictures.after(found["start_fen"], [m["uci"] for m in played[:turned]], found["color"])
+        return found | {"moves": moves, "opening_played": review.opening_played(found["start_fen"], played),
+                        "board": board, "player": player_name()}  # fmt: skip
 
     @r.post("/games/{game_id}/try")
     def try_move(game_id: str, body: TryIn) -> dict:

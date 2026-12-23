@@ -234,8 +234,7 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
     return rows
 
 
-def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None,
-            on_move: Progress | None = None) -> None:  # fmt: skip
+def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None) -> None:
     path = moves_parquet()
     done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=schemas.MOVES)
     pending: list[dict] = []
@@ -255,7 +254,7 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
     def task(game: dict) -> tuple[dict, list[dict]]:
         e = engines.get()
         try:
-            return game, analyse_game(e, game, depth, on_move)
+            return game, analyse_game(e, game, depth)
         finally:
             engines.put(e)
 
@@ -324,7 +323,6 @@ def run(
     workers: int | None = None,
     game_ids: list[str] | None = None,
     on_progress: Progress | None = None,
-    on_move: Progress | None = None,
 ) -> int:
     """Analyse the selected games that are not analysed yet. `game_ids` picks exact games and ignores the dates and
     the time class. Returns how many games were new."""
@@ -354,6 +352,6 @@ def run(
             print(f"{none} Choose others with --time-class, or look further back with --days.")
     if todo:
         n_workers = workers if workers else max(1, (os.cpu_count() or 2) - 1)
-        analyse(todo, depth, min(n_workers, len(todo)), on_progress, on_move)
+        analyse(todo, depth, min(n_workers, len(todo)), on_progress)
     print(f"moves.parquet: {pl.read_parquet(path, columns=['game_id']).height} moves")
     return len(todo)

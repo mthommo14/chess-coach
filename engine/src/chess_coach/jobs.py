@@ -1,8 +1,9 @@
 """Long work in the background: fetching and analysing games, with a status anyone can read.
 
 A job is a row in state.sqlite and a separate process (`chess-coach job <id>`), so a tool call returns at once and the
-work carries on when the app, the chat or the MCP client goes away. One player's jobs run one at a time under their
-pipeline lock. Those of different players run side by side, so that nobody waits for somebody else's hundred games.
+work carries on when the app, the chat or the MCP client goes away. One player's jobs change their tables one at a
+time, under their pipeline lock. Those of different players run side by side, so that nobody waits for somebody else's
+hundred games.
 
 No job asks Claude for anything: cluster titles written by a model stay a separate, explicit step (`label`).
 """
@@ -199,8 +200,6 @@ def _end(pid: int) -> None:
 
 def run(job_id: str) -> None:
     """The body of a job's process."""
-    from chess_coach import lock
-
     job = state.get_job(job_id)
     if job is None:
         raise SystemExit(f"There is no job {job_id}.")
@@ -208,18 +207,29 @@ def run(job_id: str) -> None:
         os.nice(10)  # the player may be using the machine
     try:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for Stockfish to be free")
-        with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
-            state.update_job(job_id, status="running", step=_fetching())
-            if job["kind"] == "first":
-                from chess_coach import newcomer
+        if job["kind"] == "game":
+            state.update_job(job_id, status="running", step="Reading the game")
+            result = _game(job_id, job["args"])
+        else:
+            with _alone():
+                state.update_job(job_id, status="running", step=_fetching())
+                if job["kind"] == "first":
+                    from chess_coach import newcomer
 
-                result = newcomer.run(job_id)
-            else:
-                result = _refresh(job_id, job["args"]) if job["kind"] == "refresh" else _game(job_id, job["args"])
+                    result = newcomer.run(job_id)
+                else:
+                    result = _refresh(job_id, job["args"])
         state.update_job(job_id, result=result, status="done", step=result.get("note") or "Finished")
     except BaseException as err:
         state.update_job(job_id, status="failed", error=_plain(err))
         raise
+
+
+def _alone():
+    """Held while the player's tables change."""
+    from chess_coach import lock
+
+    return lock.pipeline(wait_seconds=WAIT_FOR_LOCK)
 
 
 def _fetching() -> str:
@@ -297,37 +307,81 @@ def _refresh(job_id: str, args: dict) -> dict:
 
 def _find(game_id: str) -> dict:
     """The game, which is fetched only when it is not here yet."""
-    from chess_coach import analyse, collect
+    from chess_coach import analyse, collect, pasted
     from chess_coach.review import UnknownGameError
 
-    config.parquet_dir().mkdir(parents=True, exist_ok=True)
-    found = analyse.build_games().filter(pl.col("game_id") == game_id).to_dicts()
+    def among(games: "pl.DataFrame") -> dict | None:
+        return next(iter(games.filter(pl.col("game_id") == game_id).to_dicts()), None)
+
+    path = config.games_parquet()
+    found = pasted.find(game_id) or (among(pl.read_parquet(path)) if path.exists() else None)
     if not found and config.username():
-        collect.run()
-        found = analyse.build_games().filter(pl.col("game_id") == game_id).to_dicts()
+        with _alone():
+            config.parquet_dir().mkdir(parents=True, exist_ok=True)
+            collect.run()
+            found = among(analyse.build_games())
     if not found:
         raise UnknownGameError(
             f"Game {game_id} is not among your games. A new game can take a few minutes to appear, and somebody "
             "else's can be pasted as a PGN."
         )
-    if found[0]["rules"] not in ("chess", analyse.STUDY):
+    if found["rules"] not in ("chess", analyse.STUDY):
         raise UnknownGameError("Only standard chess can be reviewed, and that game is a variant.")
-    return found[0]
+    return found
 
 
 def _game(job_id: str, args: dict) -> dict:
-    """A quick review within a minute or so, stored on the job, then the full analysis."""
-    from chess_coach import analyse, quick, review, stockfish
+    """One game. Somebody waits for it, so it is looked at while another job goes on, its review can be read as it
+    grows, and only then does it wait for its turn to be put among the others."""
+    from chess_coach import brilliant_games, classify, db, one_game, openings
 
     game_id = args["game_id"]
     game = _find(game_id)
-    state.update_job(job_id, step="Taking a first quick look")
-    engine = stockfish.Engine()
-    try:
-        first = review.quick_review(game, quick.analyse_game(engine, game))
-    finally:
-        engine.quit()
-    state.update_job(job_id, result={"game_id": game_id, "quick_review": first}, step="Analysing it in full")
-    new = analyse.run(game_ids=[game_id], workers=1, on_move=progress(job_id, "Analysing it in full"))
-    _after_analysis(job_id)
-    return {"game_id": game_id, "new_games": new}
+    step = "Stockfish is looking at the moves"
+    state.update_job(job_id, step=step)
+    rows = one_game.stored(game)
+    new = not rows
+    if new:
+        shown: list[int] | None = None
+
+        def tell(so_far: list[dict], settled: int) -> None:
+            nonlocal shown
+            moments = [ply for ply in classify.key_moments(so_far) if ply <= settled]
+            whole = settled == len(so_far)
+            if moments != shown or whole:
+                shown = moments
+                _show(job_id, game, so_far, None if whole else settled)
+
+        rows = one_game.look(game, _workers(), tell, progress(job_id, step))
+        if not rows:
+            raise JobError("There are no moves in that game.")
+        _show(job_id, game, rows, None)
+    with _alone():
+        one_game.add(game, rows)
+        result = {"game_id": game_id, "new_games": int(new), "ready": 1}
+        state.update_job(job_id, result=result, step="Looking for brilliant moves", done=0, total=0)
+        if not openings.book_parquet().exists():
+            show_games()
+        if game["rules"] == config.STUDY:  # it makes no puzzles, and changes nothing about the player's mistakes
+            brilliant_games.run(_workers())
+            db.build()
+        else:
+            from chess_coach import cluster  # only now: loading it takes seconds
+
+            state.update_job(job_id, step="Working out what went wrong")
+            cluster.run()
+            check_puzzles(job_id)
+    return result
+
+
+def _show(job_id: str, game: dict, rows: list[dict], settled: int | None) -> None:
+    """Have the review read as far as it is (`review.review`). `settled` is left out when no move is in doubt."""
+    from chess_coach import review
+
+    found = {"game_id": game["game_id"], "quick_review": review.quick_review(game, rows), "rows": rows}
+    state.update_job(job_id, result=found | ({} if settled is None else {"settled": settled}))
+
+
+def _workers() -> int:
+    """All cores but one, and no more than there is memory for: each Stockfish takes 128 MB and more."""
+    return min(8, max(1, (os.cpu_count() or 2) - 1))

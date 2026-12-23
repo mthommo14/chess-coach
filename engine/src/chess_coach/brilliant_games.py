@@ -78,12 +78,12 @@ def run(workers: int, on_progress: Progress | None = None) -> pl.DataFrame:
 
 
 def _query(sql: str, params: list) -> list[dict]:
-    """Nothing while the database is from before there was such a table."""
-    with db.connect() as con:
-        try:
+    """Nothing while there is no database, or it is from before there was such a table."""
+    try:
+        with db.connect() as con:
             return db.fetch_dicts(con.execute(sql, params))
-        except duckdb.CatalogException:
-            return []
+    except (db.DatabaseMissingError, duckdb.CatalogException):
+        return []
 
 
 def in_game(game_id: str) -> dict[int, dict]:

@@ -207,7 +207,7 @@ def test_a_game_without_an_end_needs_one(client):
 
 
 @pytest.mark.parametrize("text", [
-    '[SetUp "1"]\n[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 1/2-1/2', "1. e4 e5 2. Nf6 1-0", "hello",
+    '[SetUp "1"]\n[FEN "8/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 1/2-1/2', "1. e4 e5 2. Nf6 1-0", "hello",
 ])  # fmt: skip
 def test_what_cannot_be_reviewed_is_not_kept(client, text):
     refused(client.post("/api/games", json={"pgn": text, "side": "white", "yours": True}))

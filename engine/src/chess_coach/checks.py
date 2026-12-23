@@ -3,12 +3,9 @@ what is new."""
 
 from __future__ import annotations
 
-import contextlib
 import json
-import queue
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 
 from chess_coach import stockfish
 from chess_coach.analyse import Progress, write_parquet
@@ -44,32 +41,20 @@ def _save(path, version: int, kept: dict[str, dict]) -> None:
 
 def _search(checks: dict[str, Check], todo: list[str], kept: dict[str, dict], workers: int,
             on_progress: Progress | None, save: Callable[[], None]) -> None:  # fmt: skip
-    engines: queue.Queue[stockfish.Engine] = queue.Queue()
-    started = [stockfish.Engine() for _ in range(workers)]
-    for engine in started:
-        engines.put(engine)
-
-    def work(key: str) -> tuple[str, dict]:
-        engine = engines.get()
-        try:
-            return key, checks[key](engine)
-        finally:
-            engines.put(engine)
-
     t0 = time.time()
-    pool = ThreadPoolExecutor(workers)
-    try:
-        for n, (key, answer) in enumerate(stockfish.finished([pool.submit(work, key) for key in todo]), 1):
-            kept[key] = answer
-            if on_progress:
-                on_progress(n, len(todo))
-            if n % SAVE_EVERY == 0 or n == len(todo):
-                left = (time.time() - t0) / n * (len(todo) - n) / 60
-                print(f"[{n}/{len(todo)}] searched, ~{left:.0f} min left", flush=True)
-                save()
-    finally:
-        save()
-        pool.shutdown(wait=False, cancel_futures=True)
-        for engine in started:
-            with contextlib.suppress(Exception):
-                engine.quit()
+    with stockfish.side_by_side(workers) as ask:
+
+        def answer(key: str) -> Callable[[stockfish.Engine], tuple[str, dict]]:
+            return lambda engine: (key, checks[key](engine))
+
+        try:
+            for n, (key, found) in enumerate(stockfish.finished([ask(answer(key)) for key in todo]), 1):
+                kept[key] = found
+                if on_progress:
+                    on_progress(n, len(todo))
+                if n % SAVE_EVERY == 0 or n == len(todo):
+                    left = (time.time() - t0) / n * (len(todo) - n) / 60
+                    print(f"[{n}/{len(todo)}] searched, ~{left:.0f} min left", flush=True)
+                    save()
+        finally:
+            save()

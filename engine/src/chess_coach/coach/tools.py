@@ -491,12 +491,19 @@ def list_games(args: dict) -> dict:
             "summary": f"Looked at {len(found)} of your games"}  # fmt: skip
 
 
+def _numbered(m: dict) -> tuple[str, bool]:
+    """The number of a review's move, "12." or "12...", and whether it is White's."""
+    at = chess.Board(m["fen_before"])
+    return f"{at.fullmove_number}{'.' if at.turn else '...'}", at.turn
+
+
 def _game_text(moves: list[dict]) -> str:
     """The whole game on one line with ?!, ? and ?? where Chess.com would put them."""
     out = []
     for m in moves:
-        number = f"{(m['ply'] + 1) // 2}." if m["ply"] % 2 else ""
-        out.append(f"{number}{m['san']}{SYMBOLS.get(m['label'], '')}")
+        number, whites = _numbered(m)
+        # Black's moves have a number only when the game begins with one.
+        out.append(f"{number if whites or not out else ''}{m['san']}{SYMBOLS.get(m['label'], '')}")
     return " ".join(out)
 
 
@@ -509,7 +516,7 @@ def _course(moves: list[dict]) -> dict:
     if not moves:
         return {}
     mine = [m for m in moves if m["by"] == "you"]
-    marks = [m for m in mine if ((m["ply"] + 1) // 2) % 10 == 0]
+    marks = [m for m in mine if chess.Board(m["fen_before"]).fullmove_number % 10 == 0]
     if mine and mine[-1] not in marks:
         marks.append(mine[-1])
     slow = sorted((m for m in mine if m["spent_s"] is not None), key=lambda m: -m["spent_s"])[:3]
@@ -517,7 +524,7 @@ def _course(moves: list[dict]) -> dict:
     last.push_uci(moves[-1]["uci"])
 
     def name(m: dict) -> str:
-        return openings.move_number(m["ply"] - 1, m["san"])
+        return f"{_numbered(m)[0]}{m['san']}"
 
     return {
         "after_your_move": [
@@ -659,13 +666,19 @@ def _job_text(job: dict) -> dict:
     if job["total"]:
         out["progress"] = f"{job['done']} of {job['total']}"
     result = dict(job["result"] or {})
-    if quick := result.pop("quick_review", None):
+    quick, settled = result.pop("quick_review", None), result.pop("settled", None)
+    result.pop("rows", None)
+    if quick and settled is not None:  # only the first moves so far
+        quick = None
+    if quick:
         result["first_look"] = _compact_review(quick) | {
             "caution": "From a fast scan with depth 18 only at the critical moves. The full analysis replaces it."
         }
     if result:
         out["result"] = result
-    if job["status"] in ("queued", "running") and quick:
+    if job["status"] in ("queued", "running") and result.get("game_id") and result.get("ready"):
+        out["next"] = "The full analysis is there: call review_game. Only its puzzles are still being checked."
+    elif job["status"] in ("queued", "running") and quick:
         out["next"] = (
             "Answer the player now, from the first look, and say it is one. Do not wait for the full analysis: "
             "`review_game` has it in a few minutes, for when they ask more."
@@ -703,7 +716,8 @@ def _wait_for_news(job_id: str) -> None:
     """Hold the call until the job ends or its first look arrives, or until the wait is up."""
 
     def looked(job: dict) -> bool:
-        return "quick_review" in (job["result"] or {})
+        found = job["result"] or {}
+        return "ready" in found or ("quick_review" in found and "settled" not in found)
 
     job = jobs.get(job_id)
     before = looked(job)

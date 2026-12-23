@@ -753,6 +753,7 @@ One of the player's games in a list.
   "blunders": 2,
   "patterns": ["missed_mate"],
   "yours": true,
+  "players": null,
   "board": Picture
 }
 ```
@@ -760,8 +761,9 @@ One of the player's games in a list.
 - `url` is `null` for a game that was pasted without an address.
 - `board` is the position after the move that turned the game (`turning_ply` in the review), and the last position when no move did or the game is not analysed.
   `last_move` can be `null` in a game that is not analysed.
-- `yours` is `false` for a game of others that was pasted for a review, which is only ever read by its `id`.
-  Its `time_class` is `other`, and `color` is the side the review is written for.
+- `yours` is `false` for a game of others that was pasted for a review, which counts in nothing that is said about the player.
+  Its `time_class` is `other`, `color` is the side the review is written for, and `players` names both, such as "Morphy against Duke Karl".
+  `players` is `null` for the player's own games.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
 - `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` or `win` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
@@ -831,6 +833,7 @@ A `GameSummary` plus everything the review screen shows.
   "depth": 18,
   "note": "One game is noise: use it to learn, not to judge progress.",
   "line": [],
+  "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
   "opening_played": "Philidor Defense",
   "player": "Alex"
 }
@@ -857,6 +860,11 @@ A `GameSummary` plus everything the review screen shows.
   `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
   `line` then has its moves as `{ "uci", "san" }`, so that it can be played through; it is empty for an analysed game.
+- While the job `game` looks at it, the review grows: `moves` has the first moves of the game as far as what is said about them will stay, and `moments` the moments among those.
+  `analysed` is still `false`, `line` still has every move, and what is about the whole game (`report`, `verdict`, `story`, the accuracies) is `null`.
+  A moment can still drop out when costlier ones follow it, because there are never more than five.
+- `start_fen` is where the game began.
+  After a set-up position the number and the side of a move come from its `fen_before` and not from its `ply`, no opening is named, and the phases go by the pieces that are left.
 - `opening_played` is the longest opening of the book that the game's moves are, by the name that `POST /api/walks` takes, or `null`.
   `opening` is the site's own name, which the book may not have.
 
@@ -870,9 +878,9 @@ Long work in the background.
   "kind": "game",
   "game_id": "143211223344",
   "status": "running",
-  "step": "Analysing it in full",
-  "done": 0,
-  "total": 0,
+  "step": "Stockfish is looking at the moves",
+  "done": 12,
+  "total": 61,
   "error": null,
   "ready": null,
   "created_at": "2026-12-20T03:15:00Z",
@@ -883,7 +891,12 @@ Long work in the background.
 - `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
   `first` starts by itself when a player with an account is added.
   It fetches their newest games, then analyses the newest few in full, which takes a minute or two, and works out their mistakes and puzzles, so every screen has something on it; then it does the same for the rest of their newest 40, ten at a time.
-  After each part the screens can be read again: `ready` on the job counts the analysed games that are on them, and is `null` for other jobs.
+  After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
+- A `game` has its first moments after some seconds, and `GET /api/games/{id}` shows them as they come.
+  `ready` turns from `null` to 1 when the whole review is there and the game is among the others.
+  What is left then is the player's kinds of mistakes and the puzzles from the game.
+  It does not wait for a `refresh` or a `first` that is going on, except to be put among the others.
+- `ready` is `null` for a `refresh`.
 - `status` is `queued`, `running`, `done` or `failed`.
 - `step` says what is happening in words for the player.
   A finished refresh that had no games to look at says so there, such as "There are no rapid games in the last 7 days, only 2 blitz."
@@ -1602,7 +1615,7 @@ Returns the `AiGame` with the other side thinking.
 
 ### GET /api/games
 
-Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `limit` (1 to 100, default 20) and `offset`.
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `yours` (default `true`), `limit` (1 to 100, default 20) and `offset`.
 Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
 `q` is what somebody types to find a game, up to 100 characters, such as `sicilian lost december`.
 
@@ -1613,11 +1626,14 @@ Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_
 - It cannot find what is not here: of a player who was added in the app, only the newest games are fetched.
 - It does not look inside games, so a move or a mistake finds nothing.
 
+With `yours=false` it is the games of others that were pasted and kept, and none of the player's own.
+
 `waiting` is how many rapid games are not analysed and are either newer than the newest analysed rapid game or from the last 7 days, and `fetched_at` is when the player's site was last asked.
 
 ### GET /api/games/{id}
 
-Returns the `GameReview`, or `404` when it is not one of the player's games.
+Returns the `GameReview`, or `404` when it is neither one of the player's games nor one that they pasted.
+A game that was kept by `POST /api/games` is there at once, not analysed yet.
 
 ### POST /api/games/read
 
@@ -1663,12 +1679,13 @@ Returns `{ "id": "pgn3f9a1c22b7d0", "job": Job }`.
 
 - `side` is whose eyes the review is written for.
 - `yours` says whether the player played it.
-  Only then is it in the list of games and counts for their mistakes, puzzles and progress; any other game can be reviewed by its `id` and changes nothing else.
+  Only then is it among their games and counts for their mistakes, puzzles and progress; any other is listed with `yours=false` and changes nothing else.
 - `result` is `1-0`, `0-1` or `1/2-1/2`, and is only looked at when `read` gave `null`: then the app asks how the game ended, because without it the answer is `400`.
 - A game from the player's own account is not kept a second time: `id` is then the one it has with their other games.
 - The same game kept again is the same `id`, with the newest `side` and `yours`.
   When `side` or `yours` changed, it is analysed again.
-- Only standard chess from the usual starting position can be kept, or the answer is `400`.
+- Only standard chess can be kept, or the answer is `400`.
+  It can begin from a set-up position.
 - The hosted copy answers `503` with `unavailable`.
 
 ### POST /api/games/{id}/try

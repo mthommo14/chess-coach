@@ -1,5 +1,6 @@
 """The player's games as the app and the coach read them: a list with one-line verdicts, and one game in full."""
 
+import contextlib
 import io
 import re
 import unicodedata
@@ -8,7 +9,7 @@ from functools import lru_cache
 
 import chess.pgn
 
-from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries
+from chess_coach import brilliant_games, classify, commentary, config, db, jobs, openings, queries, quick, state
 from chess_coach.config import STUDY, coach_db
 from chess_coach.lazy import pl
 
@@ -54,7 +55,19 @@ def games_against(opponent: str) -> list[str]:
     return [r[0] for r in found]
 
 
+_WHITE, _BLACK = (re.compile(rf'\[{side} "([^"]*)"') for side in ("White", "Black"))
+# What is not known of a game before it is analysed.
+_OPEN = dict.fromkeys(("story", "verdict", "accuracy", "opponent_accuracy", "mistakes", "blunders", "report", "depth"))
+
+
+def _players(pgn: str) -> str:
+    """ "Morphy against Duke Karl", for a game that the player had no part in."""
+    white, black = (found.group(1) if (found := side.search(pgn)) else "?" for side in (_WHITE, _BLACK))
+    return f"{white} against {black}"
+
+
 def _summary(r: dict) -> dict:
+    yours = r["rules"] != STUDY
     return {
         "id": r["game_id"], "url": r["url"], "ended_at": queries.iso(r["end_time"]), "time_class": r["time_class"],
         "time_control": r["time_control"], "color": "white" if r["my_color"] == "w" else "black",
@@ -63,15 +76,15 @@ def _summary(r: dict) -> dict:
         "opening": queries.readable_opening(r["opening"]), "analysed": r["story"] is not None,
         "story": r["story"], "verdict": r["verdict"],
         "accuracy": r["accuracy"], "opponent_accuracy": r["opp_accuracy"], "mistakes": r["mistakes"],
-        "blunders": r["blunders"], "patterns": r["patterns"] or [], "yours": r["rules"] != STUDY,
+        "blunders": r["blunders"], "patterns": r["patterns"] or [], "yours": yours,
+        "players": None if yours else _players(r["pgn"]),
     }  # fmt: skip
 
 
 _LIST_SQL = """
-    SELECT g.* EXCLUDE (pgn), r.* EXCLUDE (game_id, end_time, time_class)
+    SELECT g.*, r.* EXCLUDE (game_id, end_time, time_class)
     FROM games g LEFT JOIN game_reports r USING (game_id) WHERE
 """
-_THEIRS = f"{_LIST_SQL} g.rules = 'chess'"
 
 
 _DATE = re.compile(r"\d{4}-\d\d(-\d\d)?")
@@ -101,13 +114,13 @@ def _fits(words: list[str], game: dict, opening: str, played: datetime) -> bool:
     return all(fits(word) for word in words)
 
 
-def _found(con, q: str, where: str, params: list) -> list[str]:
+def _found(con, q: str, chosen: str, params: list) -> list[str]:
     """The ids of the games that `q` finds."""
     words = [word for word in q.casefold().split() if _plain(word)]
     if not words:
         return []
     games = queries.fetch_dicts(con.execute(
-        f"SELECT g.game_id, g.opp_username, g.opening, g.outcome, g.time_class, g.end_time FROM ({_THEIRS}{where}) g",
+        f"SELECT g.game_id, g.opp_username, g.opening, g.outcome, g.time_class, g.end_time FROM ({chosen}) g",
         params,
     ))  # fmt: skip
     openings = {name: _plain(queries.readable_opening(name) or "") for name in {g["opening"] for g in games}}
@@ -116,8 +129,10 @@ def _found(con, q: str, where: str, params: list) -> list[str]:
 
 
 def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, analysed: bool | None = None,
-               outcome: str | None = None, q: str = "") -> tuple[list[dict], int]:  # fmt: skip
-    """Newest first. `q` is words to find a game by. Returns (games, how many match)."""
+               outcome: str | None = None, q: str = "", yours: bool = True) -> tuple[list[dict], int]:  # fmt: skip
+    """Newest first. `q` is words to find a game by, and `yours` false gives the games of others that were kept.
+    Returns (games, how many match)."""
+    mine = f"{_LIST_SQL} g.rules = '{'chess' if yours else STUDY}'"
     where, params = "", []
     if time_class:
         where += " AND g.time_class = ?"
@@ -129,9 +144,9 @@ def list_games(limit: int = 20, offset: int = 0, time_class: str | None = None, 
         params.append({v: k for k, v in OUTCOMES.items()}[outcome])
     with db.connect() as con:
         if q.strip():
-            where, params = " AND list_contains(?, g.game_id)", [_found(con, q, where, params)]
-        total = con.execute(f"SELECT count(*) FROM ({_THEIRS}{where})", params).fetchone()[0]
-        page = f"{_THEIRS}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
+            where, params = " AND list_contains(?, g.game_id)", [_found(con, q, mine + where, params)]
+        total = con.execute(f"SELECT count(*) FROM ({mine}{where})", params).fetchone()[0]
+        page = f"{mine}{where} ORDER BY g.end_time DESC, g.game_id LIMIT ? OFFSET ?"
         rows = queries.fetch_dicts(con.execute(page, [*params, limit, offset]))
     return [_summary(r) for r in rows], total
 
@@ -145,21 +160,27 @@ def titles(game_ids: list[str]) -> dict[str, str]:
         return {}
     with db.connect() as con:
         rows = con.execute(
-            "SELECT game_id, outcome, opp_username, rules, regexp_extract(pgn, '\\[White \"([^\"]*)\"', 1), "
-            "regexp_extract(pgn, '\\[Black \"([^\"]*)\"', 1) FROM games WHERE list_contains(?, game_id)", [game_ids],
-        ).fetchall()  # fmt: skip
+            "SELECT game_id, outcome, opp_username, rules, pgn FROM games WHERE list_contains(?, game_id)", [game_ids]
+        ).fetchall()
     return {
-        game_id: f"{white} against {black}" if rules == STUDY else f"{_TITLES[outcome]} {opponent}"
-        for game_id, outcome, opponent, rules, white, black in rows
+        game_id: _players(pgn) if rules == STUDY else f"{_TITLES[outcome]} {opponent}"
+        for game_id, outcome, opponent, rules, pgn in rows
     }
 
 
 def find_game(game_id: str) -> dict:
-    """One of the player's games, or a game of others that they pasted for a review."""
-    with db.connect() as con:
+    """One of the player's games, or a game of others that they pasted for a review. One that was kept a moment ago is
+    not in the database yet."""
+    from chess_coach import pasted  # which reads addresses with this module
+
+    found = []
+    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
         found = queries.fetch_dicts(
             con.execute(f"{_LIST_SQL} g.rules IN ('chess', '{STUDY}') AND g.game_id = ?", [game_id])
         )
+    if not found and (kept := pasted.find(game_id)):
+        unknown = ("story", "verdict", "accuracy", "opp_accuracy", "mistakes", "blunders", "patterns")
+        return kept | dict.fromkeys(unknown)
     if not found:
         raise UnknownGameError(
             f"Game {game_id} is not one of the player's games. Only the player's own standard games and the ones they "
@@ -168,16 +189,19 @@ def find_game(game_id: str) -> dict:
     return found[0]
 
 
-def played(game_id: str) -> list[dict]:
-    """The moves of a game from its PGN, so that one that is not analysed can be played through too."""
-    with db.connect() as con:
-        pgn = con.execute("SELECT pgn FROM games WHERE game_id = ?", [game_id]).fetchone()[0]
-    game = chess.pgn.read_game(io.StringIO(pgn or "")) or chess.pgn.Game()
-    return [{"uci": node.move.uci(), "san": node.san()} for node in game.mainline()]
+def not_looked_at(game: dict) -> dict:
+    """The review of a game that is not analysed: its moves from its PGN, so that it can be played through too."""
+    read = chess.pgn.read_game(io.StringIO(game["pgn"] or "")) or chess.pgn.Game()
+    line = [{"uci": node.move.uci(), "san": node.san()} for node in read.mainline()]
+    return _summary(game) | {
+        "moments": [], "moves": [], "report": None, "depth": None, "line": line, "start_fen": read.board().fen(),
+    }  # fmt: skip
 
 
-def opening_played(moves: list[dict]) -> str | None:
+def opening_played(start_fen: str, moves: list[dict]) -> str | None:
     """The longest opening of the book that these moves are, by the name a lesson can be started with."""
+    if start_fen != chess.STARTING_FEN:
+        return None
     try:
         found = openings.book().deepest_name([m["uci"] for m in moves])
     except openings.BookMissingError:
@@ -227,13 +251,17 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
             for m, w, c in zip(moves, curve, commentary.comments(moves, _ending(summary)), strict=True)
         ],
         "depth": min(m["depth"] for m in moves), "note": "One game is noise: use it to learn, not to judge progress.",
+        "line": [], "start_fen": moves[0]["fen_before"],
     }  # fmt: skip
 
 
 def review(game_id: str) -> dict:
-    """The review of one game, kept until the data is rebuilt: writing one takes about a second.
+    """The review of one game, kept until the data is rebuilt: writing one takes about a second. While a job looks at
+    the game it is as far as that has come.
 
     The caller gets the kept object, so it must not change it."""
+    if found := _going(game_id):
+        return _so_far(found["quick_review"], found.get("settled"))
     # Two players can have the same game, each from their own side, so the file is part of what is kept.
     return _review(game_id, str(coach_db()), coach_db().stat().st_mtime_ns if coach_db().exists() else 0)
 
@@ -243,7 +271,7 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
     """A stored, fully analysed game. Raises UnknownGameError; `analysed` is false when there is nothing to review."""
     game = find_game(game_id)
     if game["story"] is None:
-        return _summary(game) | {"moments": [], "moves": [], "report": None, "depth": None}
+        return not_looked_at(game)
     with db.connect() as con:
         moves = queries.fetch_dicts(con.execute("SELECT * FROM moves WHERE game_id = ? ORDER BY ply", [game_id]))
         labels = {
@@ -253,12 +281,46 @@ def _review(game_id: str, _file: str, _built: int) -> dict:
     return build(game, [m | brilliants.get(m["ply"], {}) for m in moves], labels, game)
 
 
+def _going(game_id: str) -> dict | None:
+    """What a job has found about this game that is not in the database yet (`jobs`)."""
+    for job in state.list_jobs(active_only=True):
+        if job["kind"] == "game" and job["args"]["game_id"] == game_id and "quick_review" in (job["result"] or {}):
+            return job["result"]
+    return None
+
+
+def _so_far(found: dict, settled: int | None) -> dict:
+    """As much of a review as will stay: the first moves, up to the first that is still in doubt, and nothing yet about
+    the game as a whole. `settled` is how many moves that are, or None for all of them."""
+    if found["depth"] == quick.DEEP_DEPTH:
+        return found
+    moves = found["moves"][:settled]
+    return found | _OPEN | {
+        "analysed": False, "patterns": [], "moves": moves,
+        "moments": [m for m in found["moments"] if m["ply"] <= len(moves)],
+        "line": [{"uci": m["uci"], "san": m["san"]} for m in found["moves"]],
+    }  # fmt: skip
+
+
+def rows_around(game_id: str, ply: int) -> list[dict]:
+    """The analysis of a move with that of the ones before and after it. Empty when there is none."""
+    if (found := _going(game_id)) and ply <= found.get("settled", ply):
+        return [r for r in found["rows"] if ply - 1 <= r["ply"] <= ply + 1]
+    find_game(game_id)
+    with contextlib.suppress(db.DatabaseMissingError), db.connect() as con:
+        return queries.fetch_dicts(con.execute(
+            "SELECT * FROM moves WHERE game_id = ? AND ply BETWEEN ? AND ? ORDER BY ply", [game_id, ply - 1, ply + 1]
+        ))  # fmt: skip
+    return []
+
+
 def quick_review(game: dict, moves: list[dict]) -> dict:
-    """The same review from rows that are not stored (`quick.analyse_game`)."""
+    """The same review from rows that are not stored (`one_game.look`)."""
     from chess_coach import events
 
     games = pl.DataFrame([game], schema_overrides={"end_time": pl.Datetime("us", "UTC")})
-    found = events.compute(pl.DataFrame(moves, infer_schema_length=None), games).to_dicts()
+    counted = games.filter(pl.col("rules") != STUDY)  # as in the stored review
+    found = events.compute(pl.DataFrame(moves, infer_schema_length=None), counted).to_dicts()
     labels = {
         e["ply"]: {"pattern": classify.pattern(e, *classify.gains(e)), "contexts": classify.contexts(e)} for e in found
     }
@@ -309,8 +371,8 @@ def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2)
     try:
         with db.connect() as con:
             rows = queries.fetch_dicts(con.execute(
-                "SELECT e.game_id, e.ply, e.move_no, e.san, e.best_san, e.win_before, e.win_after, "
-                "g.opp_username FROM events e LEFT JOIN mistakes m USING (event_id) "
+                "SELECT e.game_id, e.ply, e.move_no, left(e.my_color, 1) AS color, e.san, e.best_san, e.win_before, "
+                "e.win_after, g.opp_username FROM events e LEFT JOIN mistakes m USING (event_id) "
                 "JOIN games g ON g.game_id = e.game_id "
                 f"WHERE {fits} ORDER BY e.loss DESC, e.event_id", {"names": named or list(patterns)},
             ))  # fmt: skip
@@ -321,7 +383,7 @@ def examples(themes: tuple[str, ...], patterns: tuple[str, ...], limit: int = 2)
         "count": len(rows), "games": len({r["game_id"] for r in rows}), "of_analysed_games": analysed,
         "costliest": [
             {"game_id": r["game_id"], "ply": r["ply"], "opponent": r["opp_username"], "you_played":
-             f"{r['move_no']}{'.' if r['ply'] % 2 else '...'}{r['san']}", "better": r["best_san"],
+             classify.numbered(r), "better": r["best_san"],
              "win_chance": f"{r['win_before']:.0f} to {r['win_after']:.0f}"} for r in rows[:limit]
         ],
     }  # fmt: skip

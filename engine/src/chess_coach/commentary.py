@@ -493,7 +493,7 @@ def comments(rows: list[dict], ending: str | None = None) -> list[dict]:
     """For a whole game, in order. `ending` says how it ended when the last move does not show it.
 
     A game that did not start from the usual position has no book."""
-    usual = bool(rows) and rows[0]["ply"] == 1 and rows[0]["fen_before"].split(" ")[0] == chess.STARTING_BOARD_FEN
+    usual = bool(rows) and rows[0]["ply"] == 1 and not events.is_set_up(rows)
     names = book_names([r["uci"] for r in rows]) if usual else [None] * len(rows)
     out = [comment(rows, i, names[i] if r["cls"] not in BAD else None, ending) for i, r in enumerate(rows)]
     for i, o in enumerate(out):
