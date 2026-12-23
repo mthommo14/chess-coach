@@ -15,13 +15,11 @@ from chess_coach.events import EVAL_TAGS
 from chess_coach.tagger import LENGTH_TAGS
 
 MOST_BLOCKS = 6
-DOTS = 120
 ENOUGH = 10  # puzzles before a rate says anything
 MOST_THEMES = 12
 # How long a puzzle is, how big the swing was or where the game came from: nothing one could work on.
 NOT_A_THEME = LENGTH_TAGS | EVAL_TAGS | {"master", "masterVsMaster", "superGM"}
 AGAIN_AFTER = (1, 3, 7, 16, 35, 75)  # days, one step for each day a line went well since it last did not
-SHOWN_DAYS = 28
 # Two-sided 95% points of Student's t for one group of MIN_GAMES and for the difference of two.
 T_ONE, T_TWO = 2.093, 2.024
 
@@ -46,10 +44,6 @@ def over_time(pattern: str | None) -> dict:
         "blocks": [_block(group) for group in groups],
         "change": change,
         "says": says,
-        "games": [
-            {"id": r["game_id"], "ended_at": queries.iso(r["end_time"]), "accuracy": round(r["accuracy"], 1)}
-            for r in rows[-DOTS:]
-        ],
     }
 
 
@@ -159,22 +153,21 @@ def _when(text: str) -> datetime:
 # ---------- days ----------
 
 
-def days(now: datetime) -> dict:
-    """On which days the player did something here."""
+def days_in_a_row(now: datetime) -> int:
+    """How many days up to today, or up to yesterday while today is not over, the player did something here."""
     zone = config.time_zone()
     came = {_when(at).astimezone(zone).date() for at in state.active_at()}
     today = now.astimezone(zone).date()
-    last = [today - timedelta(days=n) in came for n in range(SHOWN_DAYS - 1, -1, -1)]
-    at = today if today in came else today - timedelta(days=1)  # today is not over yet
+    at = today if today in came else today - timedelta(days=1)
     in_a_row = 0
     while at in came:
         in_a_row, at = in_a_row + 1, at - timedelta(days=1)
-    return {"last_28": last, "this_week": sum(last[-7:]), "in_a_row": in_a_row}
+    return in_a_row
 
 
 def report(pattern: str | None, now: datetime | None = None) -> dict:
     now = now or datetime.now(UTC)
     return {
         "time_class": config.time_class(), "over_time": over_time(pattern), "puzzles": puzzles(),
-        "lessons": lessons(now), "days": days(now),
+        "lessons": lessons(now), "days_in_a_row": days_in_a_row(now),
     }  # fmt: skip

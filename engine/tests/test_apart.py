@@ -11,6 +11,7 @@ import pytest
 from fastapi.openapi.utils import get_openapi
 
 from chess_coach import config, openings, pasted, play, players, review, state
+from chess_coach.coach import plan, walks
 from tests import world
 
 # The same for everyone, and nothing in them is about a player.
@@ -24,6 +25,7 @@ OWN = {
     "/api/jobs": {}, "/api/jobs/{job_id}": {"job_id": "job"}, "/api/progress": {}, "/api/strength": {},
     "/api/practice-games/{sim_id}": {"sim_id": "sim"}, "/api/practice-games/{sim_id}/comparison": {"sim_id": "sim"},
     "/api/brilliant": {}, "/api/player": {}, "/api/chat/{session_id}": {"session_id": "chat"},
+    "/api/chats": {}, "/api/walks": {}, "/api/walks/{walk_id}": {"walk_id": "walk"},
 }  # fmt: skip
 WORDS = {"main": "Quokka", "friend": "Numbat", "added": "Bilby"}
 
@@ -39,15 +41,19 @@ def _fill(who: str) -> dict:
         "title": f"{word} lesson", "opening": {"name": "Italian Game", "eco": "C50"}, "side": "white", "intro": word,
         "lines": [{"id": "l1", "name": f"{word} line", "moves": []}], "links": [],
     }, None, None)  # fmt: skip
-    state.record_drill(lesson_id, "l1", 1, True)
+    with pytest.MonkeyPatch.context() as then:  # so long ago that it is due again, and progress names it
+        then.setattr(state, "now_iso", lambda: "2026-01-05T03:00:00Z")
+        state.record_drill(lesson_id, "l1", 1, True)
     state.save_chat_session(f"chat_{word}", None)
     turn = state.add_chat_turn(f"chat_{word}", f"{word} question", None)
     state.end_chat_turn(turn, "done", [])
     state.add_memory("goal", f"{word} goal")
     job, _ = state.add_job("game", {"game_id": word})
     game = pasted.keep(f'[White "{word}"]\n[Black "{word}s friend"]\n\n1. e4 e5 1-0', "white", True)
-    return {"set": made["id"], "lesson": lesson_id, "game": "1", "job": job["id"], "chat": f"chat_{word}",
-            "sim": play.start(world.START, None, None, "white", 1)["id"], "pasted": game}  # fmt: skip
+    walk = walks.start(plan.of_line(world.START, ["e2e4", "e7e5"], f"{word} walk", "white"), "together", None)
+    return {"walk": walk["id"], "set": made["id"], "lesson": lesson_id, "game": "1", "job": job["id"],
+            "chat": f"chat_{word}", "sim": play.start(world.START, None, None, "white", 1)["id"],
+            "pasted": game}  # fmt: skip
 
 
 @pytest.fixture
@@ -109,8 +115,9 @@ def test_no_address_tells_one_player_about_another(three):
         _nothing_of_others(who, answers)
         about = {path for path, text in answers.items() if WORDS[who].lower() in text.lower()}
         expected = {"/api/puzzle-sets", "/api/lessons", "/api/games", "/api/games/{game_id}", "/api/progress",
-                    "/api/player", "/api/jobs/{job_id}", "/api/chat/{session_id}"}  # fmt: skip
-        assert expected <= about, "or this would prove nothing"
+                    "/api/player", "/api/jobs/{job_id}", "/api/chat/{session_id}", "/api/chats", "/api/walks",
+                    "/api/walks/{walk_id}"}  # fmt: skip
+        assert expected & set(answers) <= about, "or this would prove nothing"
 
     review._review.cache_clear()
     openings._index_cache.clear()

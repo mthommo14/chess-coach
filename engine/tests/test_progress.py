@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from chess_coach import config, db, progress, schemas, state
+from chess_coach import config, db, progress, queries, schemas, state
 from chess_coach.lazy import pl
 
 START = datetime(2026, 1, 1, 12, tzinfo=UTC)
@@ -36,11 +36,10 @@ def test_only_whole_groups_are_told(data_dir, count, blocks):
     games(*[70.0 + i % 3 for i in range(count)])
     found = progress.over_time(None)
     assert len(found["blocks"]) == blocks and all(b["games"] == 20 for b in found["blocks"])
-    assert len(found["games"]) == min(count, 120)
     if blocks < 2:
         assert found["change"] is None and "It takes 40" in found["says"]
     if blocks:  # counted back from the newest
-        assert found["blocks"][-1]["to"] == found["games"][-1]["ended_at"]
+        assert found["blocks"][-1]["to"] == queries.iso(START + timedelta(days=count - 1))
 
 
 @pytest.mark.parametrize(("before", "last", "change", "says"), [
@@ -154,19 +153,17 @@ def test_a_drill_that_was_not_finished_teaches_nothing(lesson):
 # ---------- days ----------
 
 
-def came(monkeypatch, *at: str) -> dict:
+def came(monkeypatch, *at: str) -> int:
     monkeypatch.setattr(state, "active_at", lambda: list(at))
-    return progress.days(NOW)
+    return progress.days_in_a_row(NOW)
 
 
 def test_days_are_the_players_own_and_today_is_not_over(data_dir, monkeypatch):
     # 17:00 UTC is already the next day in Perth.
-    found = came(monkeypatch, "2026-12-18T17:00:00Z", "2026-12-17T17:00:00Z", "2026-12-14T17:00:00Z")
-    assert found["in_a_row"] == 2 and found["this_week"] == 3 and len(found["last_28"]) == 28
-    assert found["last_28"][-1] is False and found["last_28"][-2] is True
-    assert came(monkeypatch, "2026-12-20T01:00:00Z", "2026-12-18T17:00:00Z")["in_a_row"] == 2
-    assert came(monkeypatch, "2026-12-17T03:00:00Z")["in_a_row"] == 0
-    assert came(monkeypatch) == {"last_28": [False] * 28, "this_week": 0, "in_a_row": 0}
+    assert came(monkeypatch, "2026-12-18T17:00:00Z", "2026-12-17T17:00:00Z", "2026-12-14T17:00:00Z") == 2
+    assert came(monkeypatch, "2026-12-20T01:00:00Z", "2026-12-18T17:00:00Z") == 2
+    assert came(monkeypatch, "2026-12-17T03:00:00Z") == 0
+    assert came(monkeypatch) == 0
 
 
 def test_what_counts_as_a_day(lesson):

@@ -32,7 +32,6 @@ from chess_coach import (
 )
 from chess_coach.config import player_name
 
-CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
 GROUP = classify.MIN_GAMES  # games on each side of a comparison
 BrilliantKind = Literal["any", *brilliant.KINDS]
 
@@ -155,34 +154,15 @@ def _trend(pattern: str, title: str) -> dict:
             "previous": before}  # fmt: skip
 
 
-def _clock_goal() -> dict:
-    """10-minute games without increment that reached move 20 with a recorded clock, and how many had 6:00 left."""
-    with db.connect() as con:
-        reached, met = con.execute(
-            "SELECT count(*), count(*) FILTER (r.clock_move_20 >= ?) FROM game_reports r JOIN games g USING (game_id) "
-            "WHERE g.time_class = 'rapid' AND g.base_s = 600 AND coalesce(g.inc_s, 0) = 0 "
-            "AND r.clock_move_20 IS NOT NULL",
-            [CLOCK_GOAL_S],
-        ).fetchone()
-    return {"seconds": CLOCK_GOAL_S, "move": 20, "eligible": reached, "met": met}
-
-
 def _progress() -> dict:
     found = review.mistakes()
-    fresh = review.freshness()
     top = found["patterns"][0] if found["patterns"] else None
     return {
         "analysed_games": found["analysed_games"],
         "games_needed": GROUP,
-        "through": fresh["newest_analysed_game"],
-        "note": found["note"],
         "mistakes": [{k: r[k] for k in ("pattern", "title", "meaning", "count", "games", "points_lost", "share_of_loss",
                                         "often")} for r in found["patterns"]],
-        "stories": found["stories"],
         "trend": _trend(top["pattern"], top["title"]) if top else None,
-        "clock": _clock_goal(),
-        "goals": state.list_memory("goal", limit=5),
-        "checks": state.list_memory("check", limit=5),
     } | progress.report(top["pattern"] if top else None)  # fmt: skip
 
 

@@ -183,7 +183,7 @@ def test_progress_says_what_the_sample_can_support(client):
     out = client.get("/api/progress").json()
     assert out["analysed_games"] == 2 and out["games_needed"] == 20
     assert out["trend"]["recent"] is None and out["trend"]["previous"] is None
-    assert out["clock"]["eligible"] == 0
+    assert not {"clock", "goals", "checks"} & set(out)  # a goal is one player's, and never everybody's
     assert out["mistakes"][0]["games"] >= 1
 
 
