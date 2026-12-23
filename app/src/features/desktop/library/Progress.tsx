@@ -58,7 +58,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
   const [all, setAll] = useState(false);
   const colorOf = useThreadColors();
   const starts = useStarts(player?.level.name ?? null).data;
-  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0);
+  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0);
   const { shown, point } = useSight('progress', lead.mistake && newestSight(lead.mistake));
   const ideas = ideasOf(puzzles, starts);
   const days = daysWords(report.days_in_a_row);

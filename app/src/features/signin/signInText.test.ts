@@ -6,7 +6,7 @@ describe('the sign-in screen', () => {
   });
 
   it('offers another email only when the wait is over', () => {
-    expect([sendAgainText(60), sendAgainText(1), sendAgainText(0)]).toEqual(['Send again in 60 s', 'Send again in 1 s', 'Send again']);
+    expect([sendAgainText(60), sendAgainText(1), sendAgainText(0)]).toEqual(['Send it again in 60 s', 'Send it again in 1 s', 'Send it again']);
   });
 });
 

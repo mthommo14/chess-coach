@@ -17,7 +17,7 @@ import { offerThemBack } from '@/features/players/removed';
 import { playersOf, rightChoice } from '@/features/players/usePlayers';
 import { setTimeZone, timeZone } from '@/lib/time';
 
-import { Door, Join, SignIn } from './SignIn';
+import { Door, HalfALink, Join, SignIn } from './SignIn';
 import { inviteSecret } from './signInText';
 
 /** How often a server that did not answer is asked again. */
@@ -76,7 +76,10 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
     return () => clearInterval(again);
   }, [failed, check]);
 
-  if (access === 'out') return invite === null ? <SignIn /> : <Join secret={invite} />;
+  if (access === 'out') {
+    if (invite === null) return <SignIn />;
+    return invite === '' ? <HalfALink /> : <Join secret={invite} />;
+  }
   if (access === 'in' && players !== null) {
     if (hosted && players.length === 0) return <Empty />;
     // A first visit ends by adding somebody, and then this is about them.

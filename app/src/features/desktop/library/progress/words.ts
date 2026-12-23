@@ -38,14 +38,14 @@ function before({ recent, previous, games_needed: needed }: NonNullable<Progress
   return same || Math.abs(recent.affected - previous.affected) >= NOT_LUCK ? was : `${was} That can still be luck.`;
 }
 
-/** `here` is how many games of the kind that counts are here, looked at or not. */
-export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number): Lead {
+/** `here` is how many games of the kind that counts are here, looked at or not. `looked` is how many of any kind were. */
+export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number, looked: number): Lead {
   const { analysed_games: seen, games_needed: needed, mistakes, trend, time_class: kind } = report;
   const mistake = mistakes.find(({ pattern }) => pattern === trend?.pattern) ?? mistakes[0] ?? null;
   if (seen === 0) {
     if (all === 0) return { lead: 'No games yet.', about: 'Play one, or bring yours.', does: 'begin', mistake: null };
     if (here === 0) return { lead: `There are no ${kind} games here yet.`, about: 'This page counts one kind of game, and you can say which.', does: 'kind', mistake: null };
-    return { lead: here === 1 ? 'I have not looked at your game yet.' : 'I have not looked at your games yet.', about: `It takes ${needed} of them to see a pattern.`, does: 'look', mistake: null };
+    return { lead: `I have not looked at your ${looked > 0 ? `${kind} ` : ''}${here === 1 ? 'game' : 'games'} yet.`, about: `It takes ${needed} of them to see a pattern.`, does: 'look', mistake: null };
   }
   if (seen < needed) {
     const hint = mistake ? `A first hint: you ${didWhat(mistake)} in ${mistake.games} of them. That can still be luck.` : 'I have found no costly mistake in them so far.';

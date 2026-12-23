@@ -53,6 +53,19 @@ function useCountdown(): readonly [number, () => void] {
   return [left, start];
 }
 
+/** An invite link that lost its end on the way, as some mail programs cut it: there is nothing to come in with. */
+export const HalfALink = () => (
+  <Door title="Invited">
+    <div className="page hello" role="alert">
+      <h1 className="lead">This link is not complete.</h1>
+      <p className="about">Its end is missing. Copy the whole link and open it again, or ask for a new one.</p>
+      <div className="acts">
+        <Btn look="quiet" onClick={() => window.location.replace('/')}>Sign in with a code</Btn>
+      </div>
+    </div>
+  </Door>
+);
+
 /** One step for someone with an invite link: an address to be known by, and they are in. */
 export function Join({ secret }: { readonly secret: string }) {
   const [email, setEmail] = useState('');
@@ -91,7 +104,7 @@ export function Join({ secret }: { readonly secret: string }) {
           onChange={(event) => setEmail(event.target.value)}
           action={<Btn type="submit" look="ink" busy={busy}>Come in</Btn>}
         />
-        <p className="help">Keep the link. With the same address it opens ChessBrain in your other browsers too, until it is ended or 30 days old.</p>
+        {problem === null && <p className="help">Keep the link. With the same address it opens ChessBrain in your other browsers too, until it is ended or 30 days old.</p>}
       </form>
     </Door>
   );
