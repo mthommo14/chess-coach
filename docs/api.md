@@ -1974,7 +1974,7 @@ A `PathStep`:
   "next": 1,
   "do": [
     { "kind": "walk", "label": "The lesson: Fork", "done": true, "start": { "note": "tactics/fork", "how": "together" } },
-    { "kind": "puzzles", "label": "8 puzzles: Fork", "done": false,
+    { "kind": "puzzles", "label": "8 easier puzzles: Fork", "done": false,
       "start": { "count": 8, "theme": "fork", "level": "new", "source": "library" } }
   ],
   "notes": [{ "id": "tactics/fork", "title": "Fork" }],
@@ -1999,7 +1999,8 @@ A `PathStep`:
   | `ask` | `POST /api/chat` with its `message`, as if the player had typed it. Only on a `desk` |
 
 - `notes` are notes of the encyclopedia to read beside it.
-- `board` is a position that stands for the step.
+- `board` is a position that stands for the step: the newest of the player's own mistakes that belongs to it, or one the step shows.
+  It is `null` where there is neither, as for a step of puzzles before the player has games.
 - How the app sends what was done: puzzles with `POST /api/attempts`, lessons with `/api/walks`, and a game with `PUT /api/practice-games/{id}` below.
   There is nothing else to report, and nothing to mark as done.
   Load the path again after any of them.

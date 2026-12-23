@@ -2,7 +2,8 @@
 
 `walks.py` words every other lesson from the board, which needs a player who knows what e4 is. The notes of the topic
 `first-steps` say what to do before each move (`asked`, whose last sentence is the task) and what happened after it
-(`closes`, whose first sentence is said as soon as the move is found).
+(`closes`, whose first sentence is said as soon as the move is found). The boards of a step of the path (`path.json`)
+do the same.
 """
 
 import re
@@ -16,7 +17,7 @@ _NEXT_SENTENCE = re.compile(r"(?<=[.!?]) ")
 
 
 def is_one(plan: dict) -> bool:
-    return (plan["note"] or "").startswith(f"{knowledge.FIRST_STEPS}/")
+    return "step" in plan or (plan["note"] or "").startswith(f"{knowledge.FIRST_STEPS}/")
 
 
 def after(plan: dict) -> knowledge.Note | None:

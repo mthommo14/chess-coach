@@ -24,6 +24,9 @@ from chess_coach import (
     endpoints,
     lessons,
     pasted,
+    path,
+    path_api,
+    play,
     players,
     players_api,
     published,
@@ -46,6 +49,8 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
     players.PlayerError: (400, "bad_request"),
     pasted.NoSuchGameError: (404, "not_found"), pasted.NotHereError: (503, "unavailable"),
     pasted.PastedError: (400, "bad_request"),
+    path.UnknownStepError: (404, "not_found"),
+    play.PlayConflict: (409, "conflict"), play.PlayError: (400, "bad_request"),
 }  # fmt: skip
 
 
@@ -242,6 +247,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     api.include_router(desktop.router())
     api.include_router(players_api.router())
     api.include_router(encyclopedia.router())
+    api.include_router(path_api.router())
     if chat_router is not None:
         api.include_router(chat_router)
     app.include_router(api)

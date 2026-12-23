@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from chess_coach import knowledge
+from chess_coach import knowledge, path
 from chess_coach.api import ApiError
 from chess_coach.coach import plan, walks
 
@@ -23,6 +23,7 @@ class WalkIn(BaseModel):
     opening: str | None = Field(default=None, max_length=200)
     note: str | None = Field(default=None, max_length=120)
     line: LineIn | None = None
+    step: str | None = Field(default=None, max_length=60)
     how: How = "together"
     side: Literal["white", "black"] | None = None
     session_id: str | None = Field(default=None, max_length=100)
@@ -47,8 +48,8 @@ def router() -> APIRouter:
 
     @routes.post("/walks")
     def start(body: WalkIn) -> dict:
-        if sum(x is not None for x in (body.opening, body.note, body.line)) != 1:
-            raise ApiError(400, "bad_request", "Send exactly one of opening, note and line.")
+        if sum(x is not None for x in (body.opening, body.note, body.line, body.step)) != 1:
+            raise ApiError(400, "bad_request", "Send exactly one of opening, note, line and step.")
         return walks.start(_plan(body), body.how, body.session_id)
 
     @routes.get("/walks")
@@ -80,6 +81,8 @@ def _plan(body: WalkIn) -> dict:
             return plan.of_line(body.line.fen, body.line.moves, body.line.title, body.side)
         if body.opening is not None:
             return plan.of_opening(plan.find_opening(body.opening), body.side)
+        if body.step is not None:
+            return plan.of_boards(path.step(body.step))
         note = knowledge.notes().get(body.note or "")
         if note is None:
             raise plan.PlanError(f"There is no note {body.note}.")

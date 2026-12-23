@@ -407,7 +407,7 @@ Two sides play a whole game while the player watches: Claude models on this mach
 `POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
 
 - Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), `find_thrown_games` (games the player was winning and did not win, with the move that did it), and the three board tools described under "The shared board".
-  For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, `find_brilliant_moves` and `explain_brilliant_move`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
+  For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, `find_brilliant_moves` and `explain_brilliant_move`, the practice game tools, `whats_next`, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
 - What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
   The system prompt holds who the coach is, the rules that always hold and which tool each question starts with.
   How to do one job (review a game, build puzzles, teach an opening) comes with the first result of that job's tools, once in a conversation.
@@ -670,6 +670,17 @@ The scale is in [docs/api.md](../docs/api.md), under `Level`.
 - A puzzle counts once, by its first attempt, and a rate needs 10 of them.
 - A line of a lesson comes back after 1, 3, 7, 16, 35 and then every 75 days, one step for each day it went well.
 - Days in a row count back from yesterday when there is nothing today yet.
+
+## The path
+
+`path.py` works out what the player could learn next and where they stand, for `GET /api/path` and the coach's tool `whats_next`.
+
+- The steps of the five levels are in `path.json`: what each one teaches, and what it asks for.
+- Only what the player did without help counts, and only a skipped step is stored.
+  The rest is worked out from the attempts, the finished lessons, the games against Stockfish and the analysed games.
+- Each mistake in the player's games belongs to one step, by `shows`: its theme first, and then its pattern.
+  A new pattern in `classify.py` therefore needs a step at each level from `beginner` to `strong`, which `tests/test_path.py` checks.
+- How many right answers a step takes is a judgement and was not measured.
 
 ## The hosted copy
 

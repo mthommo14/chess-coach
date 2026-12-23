@@ -51,7 +51,7 @@ def start(made: dict, how: str, session_id: str | None) -> dict:
         raise WalkError(f"how is one of {', '.join(HOW)}.")
     first, quick = made["parts"][0], level.current().name in QUICK
     place = {"part": first["id"], "at": plan.steps(first, how, quick)[0].end, "how": how, "paused": False,
-             "found": None, "before": None, "tries": 0, "clues": 0, "done": []}  # fmt: skip
+             "found": None, "before": None, "tries": 0, "clues": 0, "done": [], "slips": []}  # fmt: skip
     walk_id = state.add_walk(session_id, made, place)
     if not plan.finished(made):
         _finish_in_the_background(walk_id)
@@ -226,8 +226,18 @@ def go(walk_id: str, to: str | None = None, part: str | None = None, how: str | 
         _back(walk)
     elif to or how:
         _arrive(place, _Here(walk).step.end, before=place["before"] and "chat")
+    here = _wait_if_last(walk)
+    if here.status == "done" and "finished" not in place:
+        place["finished"] = {"at": state.now_iso(), "how": place["how"], "slips": len(place.get("slips", []))}
     walk["updated_at"] = state.save_walk_place(walk_id, place)
-    return _view(_wait_if_last(walk))
+    return _view(here)
+
+
+def _slip(here: _Here) -> None:
+    """The player needed help with this move, or left it out. How many there were is kept when the lesson is done."""
+    slips, move = here.place.setdefault("slips", []), f"{here.part['id']}:{here.step.end}"
+    if move not in slips:
+        slips.append(move)
 
 
 def _arrive(place: dict, at: int, *, before: str | None = None) -> None:
@@ -243,6 +253,8 @@ def _enter(walk: dict, part_id: str) -> None:
 
 def _next(walk: dict) -> None:
     here, place = _wait_if_last(walk), walk["place"]
+    if here.step.asks and not place["found"]:
+        _slip(here)
     if not here.last:
         _arrive(place, here.steps[here.index + 1].end, before=place["found"])
         return
@@ -294,18 +306,27 @@ def attempt(walk_id: str, text: str) -> dict:
     state.save_walk_place(walk_id, place)
     piece = [chess.square_name(answer.from_square)] if place["tries"] > 1 else []
     if first_steps.is_one(here.plan):
+        if here.plan.get("step"):
+            _missed(here)
         says, line = first_steps.not_it(here.part, b, move)
         return _tried("wrong" if line else "good", says, place, line=line, highlights=piece)
     try:
         found = _runs_into(b, move)
     except EngineFailedError:
+        _missed(here)
         return _tried("wrong", f"{_san(b, move)} is not the move here. {_clue(here)}", place, highlights=piece)
     if found["win_before"] - found["win_after"] <= AS_GOOD:
         return _tried("good", _also_good(here, _san(b, move)), place, highlights=piece)
+    _missed(here)
     says = f"{_san(b, move)} is not it. {found['comment']}"
     if place["tries"] > 1:
         says += f" {_clue(here, more=True)}"
     return _tried("wrong", says, place, line=found["line"], highlights=piece)
+
+
+def _missed(here: _Here) -> None:
+    _slip(here)
+    state.save_walk_place(here.walk["id"], here.place)
 
 
 def in_words(walk_id: str, move: str | None = None) -> dict:
@@ -346,6 +367,7 @@ def help(walk_id: str, show: bool = False) -> dict:
     here, place = _Here(walk), walk["place"]
     b, answer = here.board(here.step.end), here.answer
     plainly = first_steps.is_one(here.plan)
+    _slip(here)
     if show:
         place["found"] = "board"
         state.save_walk_place(walk_id, place)
@@ -542,6 +564,9 @@ def _choices(here: _Here) -> dict | None:
         options.append({"label": label, "message": f"{label}.", "do": {"tool": tool, "args": args}})
 
     ids = [p["id"] for p in here.plan["parts"]]
+    if here.plan.get("step") and part["id"] == ids[-1]:
+        offer("What comes next?", "whats_next")
+        return {"prompt": None, "options": options}
     if first_steps.is_one(here.plan):
         if part["id"] != ids[-1]:
             follows = here.plan["parts"][ids.index(part["id"]) + 1]

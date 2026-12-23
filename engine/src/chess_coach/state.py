@@ -621,6 +621,13 @@ def get_setting(key: str) -> str | None:
     return row[0] if row else None
 
 
+def settings(prefix: str) -> dict[str, str]:
+    """The settings whose key begins so."""
+    with connect() as con:
+        rows = con.execute("SELECT key, value FROM player_settings").fetchall()
+    return {r["key"]: r["value"] for r in rows if r["key"].startswith(prefix)}
+
+
 def set_setting(key: str, value: str | None) -> None:
     """Keep a value, or forget it with None."""
     with connect() as con:
@@ -735,6 +742,24 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
     return cur.rowcount == 1
 
 
+def list_simulations() -> list[dict]:
+    """The oldest first."""
+    with connect() as con:
+        return [_simulation(r) for r in con.execute("SELECT * FROM simulations ORDER BY updated_at, id")]
+
+
+def keep_simulation(sim_id: str, start_fen: str, color: str, level: int, moves: list[str], result: str | None) -> None:
+    """A game that was played in the browser, or as far as it has come."""
+    ts = now_iso()
+    with connect() as con:
+        con.execute(
+            "INSERT INTO simulations (id, start_fen, color, level, moves_json, result, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET level = excluded.level, "
+            "moves_json = excluded.moves_json, result = excluded.result, updated_at = excluded.updated_at",
+            (sim_id, start_fen, color, level, json.dumps(moves), result, ts, ts),
+        )
+
+
 # ---------- lessons on the board ----------
 
 
@@ -760,10 +785,11 @@ def get_walk(walk_id: str) -> dict | None:
     return _walk(row) if row else None
 
 
-def list_walks(limit: int) -> list[dict]:
+def list_walks(limit: int | None = None) -> list[dict]:
     """The last one used first."""
+    sql, most = "SELECT * FROM walks ORDER BY updated_at DESC, id DESC", () if limit is None else (limit,)
     with connect() as con:
-        rows = con.execute("SELECT * FROM walks ORDER BY updated_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        rows = con.execute(f"{sql} LIMIT ?" if most else sql, most).fetchall()
     return [_walk(row) for row in rows]
 
 

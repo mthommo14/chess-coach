@@ -1,0 +1,455 @@
+"""The path: what its table names is there, and where a player stands follows from what they did."""
+
+import re
+from datetime import UTC, datetime, timedelta
+
+import chess
+import duckdb
+import polars as pl
+import pytest
+from fastapi.testclient import TestClient
+
+from chess_coach import classify, config, db, knowledge, level, openings, path, play, schemas, state, training
+from chess_coach.coach import plan, walks
+from tests import world
+
+LEVELS = path.table()
+STEPS = [(name, step) for name, p in LEVELS.items() for step in p["steps"]]
+BOARDS = [(step["id"], b) for _, step in STEPS for b in step.get("boards", ())]
+GAMES = [(step["id"], g) for _, step in STEPS for g in step.get("play", ())]
+PUZZLES = [(step["id"], p) for _, step in STEPS for p in step.get("puzzles", ())]
+MIDDLE = {"new": 600, "beginner": 1000, "club": 1450, "strong": 1950, "master": 2500}
+START = datetime(2026, 6, 1, 4, 0, tzinfo=UTC)
+
+
+# ---------- what the table names ----------
+
+
+def test_every_step_has_its_own_id_and_no_level_is_empty():
+    ids = [step["id"] for _, step in STEPS]
+    assert len(ids) == len(set(ids)) and list(LEVELS) == list(level.STEPS)
+    assert all(p["steps"] for p in LEVELS.values())
+
+
+def test_every_note_is_in_the_encyclopedia_and_every_lesson_can_be_walked():
+    for _, step in STEPS:
+        for note in (*step["teach"], *step["notes"]):
+            assert note in knowledge.notes(), f"{step['id']} names {note}"
+        for note in step["teach"]:
+            assert plan.of_note(knowledge.notes()[note])["parts"]
+
+
+def test_every_kind_of_mistake_has_a_step_that_shows_it():
+    for name, p in LEVELS.items():
+        shown = [s for step in p["steps"] for s in step.get("shows", {}).get("patterns", ())]
+        if name in ("beginner", "club", "strong"):
+            assert sorted(shown) == sorted(classify.PATTERNS), name
+        else:
+            assert not shown
+
+
+def test_every_puzzle_task_can_be_met():
+    for step_id, task in PUZZLES:
+        assert task["level"] in training.LEVELS, step_id
+        assert 1 <= task["count"] <= training.MAX_SET and task.get("right", 1) <= path.OF, step_id
+
+
+@pytest.mark.parametrize(("step_id", "board"), BOARDS)
+def test_a_board_is_a_legal_position_with_the_answer_in_it(step_id, board):
+    b = chess.Board(board["fen"])
+    assert b.is_valid(), step_id
+    move = b.parse_san(board["move"])
+    assert b.san(move) == board["move"]
+    if board["move"].endswith("#"):  # another mate would be told it is not the move
+        after = [(m, b.copy()) for m in b.legal_moves]
+        for m, then in after:
+            then.push(m)
+        assert [m for m, then in after if then.is_checkmate()] == [move]
+
+
+@pytest.mark.parametrize(("step_id", "game"), GAMES)
+def test_a_game_can_be_played_from_its_position(step_id, game):
+    assert chess.Board(game["fen"]).is_valid() and game["level"] in {None, *play.LEVELS}
+    assert game["goal"] in {None, "win", "draw"} and game["times"] >= 1 and game["color"] in ("white", "black")
+
+
+def test_what_is_read_out_is_short_and_plain():
+    text = path.TABLE.read_text(encoding="utf-8")
+    assert not re.search("[\u2013\u2014]", text)
+    for _, step in STEPS:
+        assert len(step["title"]) <= 40 and step["can"].endswith("."), step["id"]
+
+
+def _of_this_machine(file):
+    if not file.exists():
+        pytest.skip(f"{file.name} is not on this machine")
+    return file
+
+
+def test_the_library_has_puzzles_for_every_theme_and_level_named():
+    file = _of_this_machine(config.library_db())
+    con = duckdb.connect(str(file), read_only=True)
+    try:
+        for step_id, task in PUZZLES:
+            low, high = training.LEVELS[task["level"]]
+            there = con.execute(
+                "SELECT count(*) FROM puzzles WHERE rating BETWEEN ? AND ? AND (? IS NULL OR list_contains(themes, ?))",
+                [low, high, task["theme"], task["theme"]],
+            ).fetchone()[0]
+            assert there >= 500, f"{step_id}: {there} of {task['theme']} for {task['level']}"
+    finally:
+        con.close()
+
+
+def test_the_book_has_every_opening_named():
+    _of_this_machine(openings.book_parquet())
+    for _, step in STEPS:
+        for name in step.get("openings", {}).get("names", ()):
+            assert plan.of_opening(plan.find_opening(name), None)["opening"]["name"] == name
+
+
+# ---------- a player ----------
+
+
+class Life:
+    """Somebody who practises, one day after the other."""
+
+    def __init__(self, monkeypatch, name: str):
+        self.now, self.puzzles, self.n = START, {}, 0
+        monkeypatch.setattr(state, "now_iso", lambda: self.now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        monkeypatch.setattr(path.queries, "puzzles_of", lambda attempts: self.puzzles)
+        state.init()
+        level.say(name)
+
+    def later(self, days: int = 1) -> "Life":
+        self.now += timedelta(days=days)
+        return self
+
+    def solve(self, theme: str, tries: str, band: str = "beginner", source: str = "lichess") -> "Life":
+        """`tries` is a letter for each puzzle: r for right at the first try, w for wrong, s for skipped."""
+        for letter in tries:
+            self.n += 1
+            self.now += timedelta(seconds=1)
+            puzzle = {"themes": [theme], "rating": None if source == "mine" else MIDDLE[band], "source": source}
+            self.puzzles[f"p{self.n}"] = puzzle
+            result = {"r": "solved", "w": "failed", "s": "skipped"}[letter]
+            state.record_attempt(f"p{self.n}", result, letter == "r", int(letter == "w"), 0, 900, None)
+        return self
+
+    def lesson(self, slips: int = 0, how: str = "together", **what) -> "Life":
+        """A lesson gone through to the end: note=, step= or opening= and how many parts it has."""
+        made = {"title": "x", "note": what.get("note"), "opening": None, "parts": [{}] * what.get("parts", 3)}
+        if "opening" in what:
+            made["opening"] = {"name": what["opening"]}
+        if "step" in what:
+            made["step"] = what["step"]
+        state.add_walk("s", made, {"finished": {"at": state.now_iso(), "how": how, "slips": slips}})
+        return self
+
+    def play(self, step_id: str, n: int = 0, result: str | None = "1-0", moves: tuple = (), **over) -> "Life":
+        self.n += 1
+        g = path.step(step_id)["play"][n] | over
+        state.keep_simulation(f"g{self.n}", g["fen"], g["color"], g["level"] or 5, list(moves), result)
+        return self
+
+    def path(self) -> dict:
+        return path.current(self.now)
+
+    def step(self, step_id: str) -> dict:
+        return next(s for s in self.path()["steps"] if s["id"] == step_id)
+
+
+@pytest.fixture
+def life(data_dir, monkeypatch):
+    return lambda name="beginner": Life(monkeypatch, name)
+
+
+def of_games(data_dir, games: list[tuple[datetime, list[tuple[str, list[str]]]]], loss: float = 0.3) -> None:
+    """The player's analysed games: when each was, and the pattern and themes of its mistakes."""
+    world.build(data_dir)
+    reports, events, mistakes = [], [], []
+    for n, (end, slips) in enumerate(games):
+        game = f"own{n}"
+        report = {"game_id": game, "end_time": end, "time_class": "rapid"}
+        reports.append({c: None for c in schemas.GAME_REPORTS} | report)
+        for k, (pattern, themes) in enumerate(slips):
+            made = {"event_id": f"{game}:{k}", "game_id": game, "ply": k * 2 + 1, "end_time": end, "loss": loss}
+            events.append(world.event(**made, missed_themes=themes, allowed_themes=[]))
+            mistakes.append({c: None for c in schemas.MISTAKES} | made | {"pattern": pattern})
+    for rows, name, schema in ((reports, "game_reports", schemas.GAME_REPORTS), (events, "events", schemas.EVENTS),
+                               (mistakes, "mistakes", schemas.MISTAKES)):  # fmt: skip
+        pl.DataFrame(rows, schema=schema).write_parquet(config.parquet_dir() / f"{name}.parquet")
+    db.build()
+
+
+def ids(found: dict) -> list[str]:
+    return [s["id"] for s in found["steps"]]
+
+
+# ---------- where a step stands ----------
+
+
+def test_somebody_who_has_done_nothing_starts_at_the_first_step(life):
+    found = life("new").path()
+    assert (found["level"], found["kind"], found["now"]) == ("new", "path", "pawn")
+    assert ids(found) == [s["id"] for s in LEVELS["new"]["steps"]]
+    first = found["steps"][0]
+    assert (first["state"], first["skipped"], first["next"], first["progress"]) == ("open", False, 0, None)
+    assert first["do"][0] == {
+        "kind": "walk", "label": f"The lesson: {knowledge.notes()['first-steps/1-pawn'].title}", "done": False,
+        "start": {"note": "first-steps/1-pawn", "how": "together"},
+    }  # fmt: skip
+    assert first["why"] == "It is the first step." and first["board"]["fen"]
+
+
+def test_puzzles_are_known_after_enough_right_on_two_days(life):
+    alex = life()
+    assert alex.solve("fork", "rr").step("fork")["state"] == "open"
+    assert alex.solve("fork", "rrrrrrrr").step("fork")["state"] == "going"
+    alex.solve("fork", "rrrrrrrrrr", "new")
+    step = alex.step("fork")
+    assert step["state"] == "going" and "another day" in step["progress"]
+    alex.later().solve("fork", "r").solve("fork", "r", "new")
+    assert alex.step("fork")["state"] == "known" and alex.step("fork")["next"] is None
+
+
+def test_what_was_skipped_or_wrong_shows_nothing(life):
+    alex = life("club")
+    alex.solve("fork", "rrrrr", "club").solve("fork", "sssss", "club").later().solve("fork", "wwwww", "club")
+    said = "5 of your last 10 right at the first try. It takes 6, on two different days."
+    assert alex.step("forks")["progress"] == said
+
+
+def test_puzzles_that_are_too_easy_for_the_step_do_not_count(life):
+    alex = life("club")
+    alex.solve("fork", "rrrrrrrrrr", "beginner").later().solve("fork", "rrrrrrrrrr", "beginner")
+    assert alex.step("forks")["state"] == "open"
+
+
+def test_two_wrong_in_a_row_bring_a_known_step_back_and_two_right_settle_it(life):
+    alex = life("club")
+    alex.solve("fork", "rrrrrr", "club").later().solve("fork", "rrrr", "club")
+    assert alex.step("forks")["state"] == "known"
+    alex.later().solve("fork", "w", "club")
+    assert alex.step("forks")["state"] == "known"
+    alex.solve("fork", "w", "club")
+    found = alex.path()
+    assert found["now"] == "forks" and alex.step("forks")["state"] == "shaky"
+    assert alex.step("forks")["why"] == "You knew this, and the last two went wrong."
+    assert alex.solve("fork", "rr", "club").step("forks")["state"] == "known"
+
+
+def test_boards_count_on_another_day_than_the_lesson(life):
+    alex = life("new")
+    alex.lesson(note="first-steps/2-rook").lesson(step="rook", how="you_play")
+    assert alex.step("rook")["state"] == "going"
+    alex.later().lesson(step="rook", how="you_play", slips=1)
+    assert alex.step("rook")["progress"] == "2 of 3 boards right at the first try. It takes 3."
+    assert alex.later().lesson(step="rook", how="you_play").step("rook")["state"] == "known"
+
+
+def test_when_today_was_enough_the_path_goes_on_with_the_next_step(life):
+    alex = life("new")
+    alex.lesson(note="first-steps/1-pawn").play("pawn", moves=("e2e4", "e7e8q"), result=None)
+    pawn = alex.step("pawn")
+    assert (pawn["state"], pawn["next"], alex.path()["now"]) == ("going", None, "rook")
+    assert alex.later().path()["now"] == "pawn"
+
+
+def test_a_game_counts_when_it_was_what_the_step_asked_for(life):
+    alex = life("new")
+    alex.play("queen-mate", result="1/2-1/2").play("queen-mate", level=5).play("queen-mate")
+    assert alex.step("queen-mate")["progress"] == "Won once. It takes 2."
+    assert alex.play("queen-mate").step("queen-mate")["state"] == "known"
+
+
+def test_a_draw_is_enough_where_the_step_asks_to_hold(life):
+    alex = life("club")
+    alex.play("pawn-endings", 0, "1/2-1/2").play("pawn-endings", 1, "1/2-1/2")
+    assert [t["done"] for t in alex.step("pawn-endings")["do"] if t["kind"] == "play"] == [False, True]
+
+
+def test_the_first_ten_moves_count_without_the_rest_of_the_game(life):
+    alex = life()
+    for _ in range(5):
+        alex.play("opening-rules", result=None, moves=("e2e4",) * path.OPENING_PLIES).later()
+    alex.play("opening-rules", result=None, moves=("e2e4",) * (path.OPENING_PLIES - 1))
+    assert alex.step("opening-rules")["progress"] == "Played to the end 5 times. It takes 6."
+    alex.play("opening-rules", result=None, moves=("e2e4",) * path.OPENING_PLIES, color="black")
+    assert alex.step("opening-rules")["state"] == "known"
+
+
+def test_openings_are_known_when_played_through_without_a_slip(life):
+    alex = life()
+    alex.lesson(opening="Italian Game")
+    assert alex.later().step("first-openings")["do"][0]["start"] == {"opening": "Italian Game", "how": "you_play"}
+    for _ in range(2):
+        for name in ("Italian Game", "Four Knights Game"):
+            alex.lesson(opening=name, how="you_play")
+        alex.later()
+    assert alex.step("first-openings")["state"] == "known"
+
+
+def test_any_opening_of_their_own_will_do_at_a_club(life):
+    alex = life("club")
+    for _ in range(3):
+        alex.lesson(opening="French Defense", how="you_play").later()
+    step = alex.step("your-opening")
+    assert step["state"] == "known" and step["do"][0]["label"] == "Play: French Defense"
+
+
+# ---------- what the player's games say ----------
+
+
+def _days(n: int) -> datetime:
+    return START - timedelta(days=n)
+
+
+def test_a_club_player_who_loses_pieces_to_forks_gets_forks_first(life, data_dir):
+    forks, quiet = ("allowed_tactic", ["fork"]), ("quiet_mistake", [])
+    of_games(data_dir, [(_days(n), [forks] * 2 + [quiet] * (n % 3 == 0)) for n in range(1, 31)])
+    found = life("club").path()
+    assert found["now"] == "forks" and ids(found)[:2] == ["forks", "a-plan"]
+    assert found["steps"][0]["why"] == "30 of your last 30 analysed games had a fork you missed or allowed."
+
+
+def test_a_few_games_are_a_hint_and_change_no_order(life, data_dir):
+    of_games(data_dir, [(_days(n), [("allowed_tactic", ["fork"])]) for n in range(1, 6)])
+    found = life("club").path()
+    assert ids(found)[0] == "loose-pieces"
+    why = next(s for s in found["steps"] if s["id"] == "forks")["why"]
+    assert why.startswith("5 of your last 5 analysed games") and why.endswith("not a pattern yet.")
+
+
+def test_a_mistake_that_is_back_in_their_games_brings_the_step_back(life, data_dir):
+    fork = [("allowed_tactic", ["fork"])]
+    before = [(_days(n), []) for n in range(1, 25)]
+    since = [(START + timedelta(days=3 + n), fork if n % 2 else []) for n in range(24)]
+    of_games(data_dir, before + since)
+    alex = life("club")
+    alex.solve("fork", "rrrrrr", "club").later().solve("fork", "rrrr", "club")
+    assert alex.path()["steps"]  # the games since are in the data already, whatever day it is
+    step = alex.later(3).step("forks")
+    assert step["state"] == "shaky"
+    assert step["why"] == "It is back in your games: 10 of the last 20 had a fork you missed or allowed, and 0 of " \
+                          "the 20 before you practised it."  # fmt: skip
+
+
+# ---------- going on ----------
+
+
+def through(level_name: str, but: str | None = None) -> None:
+    for one in LEVELS[level_name]["steps"]:
+        if one["id"] != but:
+            path.skip(one["id"], True)
+
+
+def test_a_skipped_step_is_not_offered_and_can_be_taken_up(life):
+    alex = life("new")
+    path.skip("pawn", True)
+    found = alex.path()
+    assert found["now"] == "rook" and found["steps"][0]["skipped"]
+    path.skip("pawn", False)
+    assert alex.path()["now"] == "pawn"
+    with pytest.raises(path.UnknownStepError):
+        path.skip("nothing", True)
+
+
+def test_who_is_through_a_level_goes_on_with_the_next(life):
+    alex = life("new")
+    through("new")
+    found = alex.path()
+    assert (found["level"], found["now"]) == ("beginner", "free-pieces")
+    assert "through the steps before" in found["says"]
+
+
+def test_a_step_that_slips_comes_back_from_the_level_before(life):
+    alex = life("beginner")
+    through("beginner", but="pin-skewer")
+    for theme in ("pin", "skewer"):
+        alex.solve(theme, "rrrrr")
+    alex.later()
+    for theme in ("pin", "skewer"):
+        alex.solve(theme, "rrrrr")
+    assert alex.path()["level"] == "club"
+    found = alex.solve("pin", "ww").path()
+    assert (found["level"], found["now"], ids(found)[0]) == ("club", "pin-skewer", "pin-skewer")
+
+
+def test_who_comes_back_after_three_weeks_starts_with_what_they_knew(life):
+    alex = life("club")
+    alex.solve("fork", "rrrrrr", "club").later().solve("fork", "rrrr", "club").later(21)
+    found = alex.path()
+    step = alex.step("forks")
+    assert found["now"] == "forks" and found["says"].startswith("It has been 21 days.")
+    assert step["next"] is not None and step["why"].startswith("You knew this 21 days ago.")
+    assert alex.solve("fork", "rr", "club").path()["now"] == "loose-pieces"
+
+
+def test_who_comes_back_and_knew_nothing_yet_goes_on(life):
+    found = life("new").lesson(note="first-steps/1-pawn").later(21).path()
+    assert found["now"] == "pawn" and found["says"] == "It has been 21 days. You can go on where you were."
+
+
+def test_a_grandmaster_gets_a_desk_and_no_course(life):
+    found = life("master").path()
+    assert (found["kind"], found["now"]) == ("desk", None)
+    assert "no course" in found["says"] and "thin-lines" in ids(found)
+    assert {s["state"] for s in found["steps"]} == {"open"}
+
+
+# ---------- over HTTP ----------
+
+
+@pytest.fixture
+def client(built, monkeypatch):
+    monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
+    from chess_coach import server
+
+    with TestClient(server.create_app(probe=False), base_url="http://localhost") as c:
+        yield c
+
+
+def test_the_path_is_read_and_a_step_skipped(client):
+    level.say("new")
+    found = client.get("/api/path").json()
+    assert set(found) == {"level", "kind", "title", "says", "now", "steps"}
+    assert set(found["steps"][0]) == {
+        "id", "title", "can", "minutes", "state", "skipped", "why", "progress", "next", "do", "notes", "board",
+    }  # fmt: skip
+    assert client.patch("/api/path/pawn", json={"skipped": True}).json()["now"] == "rook"
+    assert client.patch("/api/path/pawn", json={"skipped": False}).json()["now"] == "pawn"
+    assert client.patch("/api/path/nothing", json={"skipped": True}).status_code == 404
+    assert client.patch("/api/path/pawn", json={"skipped": "yes"}).status_code == 400
+
+
+def test_a_game_the_app_played_is_kept_once(client):
+    game = path.step("queen-mate")["play"][0]
+    body = {"fen": game["fen"], "color": "white", "level": 10, "moves": ["b1b5"]}
+    where = "/api/practice-games/abc-1"
+    assert client.put(where, json=body).json() == {"id": "abc-1", "result": None}
+    assert client.put(where, json=body | {"resigned": True}).json()["result"] == "0-1"
+    assert len(state.list_simulations()) == 1
+    assert client.put(where, json=body | {"color": "black"}).status_code == 409
+    for wrong in ({"moves": ["b1b9"]}, {"moves": ["a1a8"]}, {"fen": "nonsense"}, {"level": 11}):
+        assert client.put("/api/practice-games/abc-2", json=body | wrong).status_code == 400
+    assert len(state.list_simulations()) == 1
+
+
+def test_the_boards_of_a_step_are_a_lesson_that_remembers_the_slips(client):
+    walk = client.post("/api/walks", json={"step": "rook", "how": "you_play"}).json()
+    for n, board in enumerate(path.step("rook")["boards"]):
+        assert walk["board"]["kind"] == "find_move" and walk["board"]["prompt"]
+        b = chess.Board(board["fen"])
+        if n == 1:
+            other = next(m for m in b.legal_moves if m != b.parse_san(board["move"]))
+            walks.attempt(walk["id"], other.uci())
+        assert walks.attempt(walk["id"], b.parse_san(board["move"]).uci())["result"] == "right"
+        walk = walks.go(walk["id"], "next")
+        if walk["status"] != "done" and walk["board"]["kind"] != "find_move":
+            walk = walks.go(walk["id"], "next")
+    assert walk["status"] == "done"
+    assert state.get_walk(walk["id"])["place"]["finished"]["slips"] == 1
+    assert walk["choices"]["options"][-1]["do"] == {"tool": "whats_next", "args": {}}
+    assert client.post("/api/walks", json={"step": "nothing"}).status_code == 404
+    assert client.post("/api/walks", json={"step": "fork"}).status_code == 404  # it has no boards of its own

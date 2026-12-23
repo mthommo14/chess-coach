@@ -109,6 +109,28 @@ def _advance(sim: dict, b: chess.Board, played: list[chess.Move]) -> dict:
     return _view(updated, b, reply)
 
 
+def keep(sim_id: str, fen: str, color: str, level: int, moves: list[str], resigned: bool = False) -> dict:
+    """A game the app played on its own board, or as far as it has come. The same id again replaces the moves."""
+    try:
+        b = chess.Board(fen)
+    except ValueError as err:
+        raise PlayError(f"Not a valid FEN: {err}.") from err
+    if not b.is_valid():
+        raise PlayError("That position is not legal.")
+    start, old = b.fen(), state.get_simulation(sim_id)
+    if old and (old["start_fen"], old["color"]) != (start, color):
+        raise PlayConflict("Another game has that id.")
+    for uci in moves:
+        try:
+            b.push(b.parse_uci(uci))
+        except ValueError as err:
+            raise PlayError(f"{uci} is not a legal move there.") from err
+    result = _result(b) or (("0-1" if color == "white" else "1-0") if resigned else None)
+    if old is None or (old["moves"], old["result"], old["level"]) != (moves, result, level):
+        state.keep_simulation(sim_id, start, color, level, moves, result)
+    return {"id": sim_id, "result": result}
+
+
 def move(sim_id: str, text: str) -> dict:
     """Play the player's move (SAN or UCI) and Stockfish's reply."""
     sim, b = _load(sim_id)

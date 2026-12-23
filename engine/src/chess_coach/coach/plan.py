@@ -220,6 +220,18 @@ def _of_board(note: knowledge.Note, shown: knowledge.Board, n: int, side: str | 
                  goal=goal, asks=asks, asked=shown.ask)  # fmt: skip
 
 
+def of_boards(step: dict) -> dict:
+    """The boards of a step of the path (`path.json`), each with one move to find."""
+    parts = [
+        _part(f"b{n}", f"Board {n}", b["fen"], [chess.Board(b["fen"]).parse_san(b["move"]).uci()],
+              "white" if chess.Board(b["fen"]).turn else "black", asks=[0], asked=b["ask"], closes=b["says"])
+        for n, b in enumerate(step.get("boards", ()), start=1)
+    ]  # fmt: skip
+    if not parts:
+        raise PlanError(f'The step "{step["title"]}" has no boards of its own.')
+    return {"title": step["title"], "opening": None, "note": None, "win": None, "step": step["id"], "parts": parts}
+
+
 def of_line(fen: str, moves: list[str], title: str, side: str | None = None) -> dict:
     """Any legal line, its moves written either way."""
     if not 1 <= len(moves) <= MOST_MOVES:

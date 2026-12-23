@@ -24,7 +24,7 @@ OWN = {
     "/api/lessons/{lesson_id}": {"lesson_id": "lesson"}, "/api/games": {}, "/api/games/{game_id}": {"game_id": "game"},
     "/api/jobs": {}, "/api/jobs/{job_id}": {"job_id": "job"}, "/api/progress": {}, "/api/strength": {},
     "/api/brilliant": {}, "/api/player": {}, "/api/chat/{session_id}": {"session_id": "chat"},
-    "/api/chats": {}, "/api/walks": {}, "/api/walks/{walk_id}": {"walk_id": "walk"},
+    "/api/chats": {}, "/api/walks": {}, "/api/walks/{walk_id}": {"walk_id": "walk"}, "/api/path": {},
 }  # fmt: skip
 WORDS = {"main": "Quokka", "friend": "Numbat", "added": "Bilby"}
 
