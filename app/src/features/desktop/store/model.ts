@@ -13,6 +13,7 @@ import type {
   GameOutcome,
   Move,
   PlayerSite,
+  PlayStart,
   TimeClass,
   TrainingSetRequest,
   TriedMove,
@@ -55,7 +56,7 @@ export interface PlaySubject {
   readonly kind: 'play';
   readonly label: string | null;
   /** What the position was chosen for, when the coach set it up. */
-  readonly goal: 'win' | 'draw' | null;
+  readonly goal: PlayStart['goal'];
   /** The player has given up, or in a game of two people the side to move has. */
   readonly resigned: boolean;
   /** What the server knows the game as. The board's own id until there is a second game on it. */

@@ -272,6 +272,12 @@ def test_a_game_counts_when_it_was_what_the_step_asked_for(life):
     assert alex.play("queen-mate").step("queen-mate")["state"] == "known"
 
 
+def test_the_game_with_pawns_is_won_by_the_first_queen_and_no_other_game_is(life):
+    goals = {t["start"]["title"]: t["start"]["goal"] for s in life("new").path()["steps"] for t in s["do"]
+             if t["kind"] == "play"}  # fmt: skip
+    assert [title for title, goal in goals.items() if goal == "queen"] == ["Pawns only: be the first to make a queen"]
+
+
 def test_a_draw_is_enough_where_the_step_asks_to_hold(life):
     alex = life("club")
     alex.play("pawn-endings", 0, "1/2-1/2").play("pawn-endings", 1, "1/2-1/2")

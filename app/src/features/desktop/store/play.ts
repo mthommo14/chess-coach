@@ -37,7 +37,7 @@ export const gameId = (board: Board): string => playOf(board)?.game ?? board.id;
 
 const atEnd = (board: Board) => board.line.cursor === board.line.moves.length;
 
-export type PlayEnding = Ending | 'resigned' | 'time';
+export type PlayEnding = Ending | 'resigned' | 'time' | 'queen';
 
 /** Whether a side has more than its king, so that it can still win when the other's time is up. */
 const canWin = (fen: string, side: Color): boolean => (side === 'white' ? /[QRBNP]/ : /[qrbnp]/).test(fen.split(' ')[0]!);
@@ -45,6 +45,7 @@ const canWin = (fen: string, side: Color): boolean => (side === 'white' ? /[QRBN
 export function playEnding(board: Board): PlayEnding | null {
   const play = playOf(board);
   if (play?.resigned) return 'resigned';
+  if (play?.goal === 'queen' && board.line.moves.at(-1)?.uci.length === 5) return 'queen';
   const ending = endingOf({ ...board.line, cursor: board.line.moves.length });
   if (ending) return ending;
   const late = play?.clock ? outOfTime(play.clock) : null;
@@ -58,6 +59,7 @@ export function winnerOf(board: Board): Color | 'nobody' | null {
     case null:
       return null;
     case 'checkmate':
+    case 'queen':
       return other(turn);
     case 'time':
       return other(outOfTime(playOf(board)!.clock!)!);

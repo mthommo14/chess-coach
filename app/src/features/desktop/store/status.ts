@@ -70,7 +70,7 @@ const GONE = { game: 'This game is no longer here', puzzles: 'These puzzles are 
 export const isGone = (board: Board, missing: boolean): boolean =>
   missing && board.subject.kind in GONE && (board.subject.kind !== 'game' || board.subject.moments !== null || isLoading(board));
 
-const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', time: 'Time is up', resigned: 'You gave up' } as const;
+const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', time: 'Time is up', resigned: 'You gave up', queen: 'The first queen' } as const;
 /** The themes that say that the answer wins. */
 const WINS = /^(crushing|advantage|mate)/;
 

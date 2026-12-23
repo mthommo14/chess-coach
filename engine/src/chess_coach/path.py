@@ -303,7 +303,8 @@ def _play(one: dict, record: Record) -> Task:
     says = _so_far(verb, len(done), times) if games and not known else None
     today = sum(g["on"] == record.today for g in games)
     against = one["level"] or record.level_to_play
-    return Task("play", one["title"], _game(one["title"], one["fen"], one["color"], against, goal), begun=bool(games),
+    aim = "queen" if one.get("until") == "queen" else goal  # the app ends that game there
+    return Task("play", one["title"], _game(one["title"], one["fen"], one["color"], against, aim), begun=bool(games),
                 known=known, says=says, last=max((g["on"] for g in games), default=None),
                 rests=any(g["on"] == record.today for g in done) or today >= TRIES_A_DAY)  # fmt: skip
 

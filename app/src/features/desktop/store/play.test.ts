@@ -4,8 +4,9 @@ import { freeBoard, START_FEN, type Board } from './model';
 import { move } from './moves';
 import { step } from './line';
 import { startTrial } from './layers';
-import { canTakeBack, engineMove, gameFrom, isGame, onOwnBoard, owesMove, playAgain, playEnding, playFen, positionBoard, resign, resultOf, takeBack } from './play';
+import { canTakeBack, engineMove, gameFrom, isGame, onOwnBoard, owesMove, playAgain, playEnding, playFen, playMove, positionBoard, resign, resultOf, takeBack } from './play';
 import { setBoard } from './subjects';
+import { howItEnded } from './status';
 
 const fresh = () => freeBoard('a');
 const black = () => gameFrom('a', { color: 'black', level: 3 });
@@ -134,4 +135,21 @@ test('alone on a board the player moves both sides', () => {
   expect(resultOf(two)).toBeNull();
   // The next move of a line that is being read is a step along it, not a try.
   expect(move(step(two, -2), 'e2e4', 0)).toMatchObject({ trial: null, line: { cursor: 1 } });
+});
+
+describe('the first queen', () => {
+  const PAWNS = '4k3/P6p/8/8/8/8/7p/K7 w - - 0 1';
+  const game = (goal: 'queen' | 'win') => gameFrom('q', { fen: PAWNS, color: 'white', level: 1, goal });
+
+  test('ends the game where that is what it is about, for whoever made it', () => {
+    const mine = playMove(game('queen'), 'a7a8q', 0);
+    expect([playEnding(mine), resultOf(mine), owesMove(mine), howItEnded(mine)]).toEqual(['queen', 'won', false, 'The first queen. You won']);
+    const theirs = playMove(game('queen'), 'a1b1', 0);
+    const lost = engineMove(theirs, playFen(theirs), 'h2h1q', 1);
+    expect([playEnding(lost), resultOf(lost), howItEnded(lost)]).toEqual(['queen', 'lost', 'The first queen. Stockfish won']);
+  });
+
+  test('is a move like any other in every other game', () => {
+    expect(playEnding(playMove(game('win'), 'a7a8q', 0))).toBeNull();
+  });
 });

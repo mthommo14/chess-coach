@@ -2082,7 +2082,7 @@ A `PathStep`:
   |---|---|
   | `walk` | `POST /api/walks` with it as the body |
   | `puzzles` | `POST /api/training-sets` with it as the body |
-  | `play` | Start a game against Stockfish: `{ "title", "fen", "color", "level", "goal" }`, as in `PlayStart` |
+  | `play` | Start a game against Stockfish: `{ "title", "fen", "color", "level", "goal" }`, as in `PlayStart`. A `goal` of `queen` is only here: the first to promote a pawn has won, and the game is over |
   | `ask` | `POST /api/chat` with its `message`, as if the player had typed it. Only on a `desk` |
 
 - `notes` are notes of the encyclopedia to read beside it.

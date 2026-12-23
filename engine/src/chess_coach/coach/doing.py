@@ -127,7 +127,8 @@ def play_on(args: dict) -> dict:
     game = play.start(level=args.get("level"), **where)
     side = game["color"].capitalize()
     aim = {"win": f"You have {side}, and it is won. Show me how you win it.",
-           "draw": f"You have {side}, and it is a draw if you hold it. Show me how."}  # fmt: skip
+           "draw": f"You have {side}, and it is a draw if you hold it. Show me how.",
+           "queen": f"You have {side}. Whoever first brings a pawn to the last row has won."}  # fmt: skip
     return {
         "game": game, "says": aim.get(goal or "", f"You have {side}. {begins}"), "summary": title,
         "app": {"play": {"id": game["id"], "title": title, "fen": game["start_fen"], "color": game["color"],

@@ -365,7 +365,8 @@ export interface PlayStart {
   readonly fen: string;
   readonly color: Color;
   readonly level: number;
-  readonly goal: 'win' | 'draw' | null;
+  /** With `queen` the first to promote a pawn has won. */
+  readonly goal: 'win' | 'draw' | 'queen' | null;
   readonly place: 'here' | 'second';
   /** What each side has, and what every move adds. */
   readonly clock: { readonly minutes: number; readonly seconds: number } | null;
