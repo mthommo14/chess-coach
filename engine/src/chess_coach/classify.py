@@ -88,6 +88,9 @@ HABITS: dict[str, str] = {
     "quiet_mistake": "When nothing is forced, ask what they want to do next before you move.",
 }
 
+# The kinds with no check, capture or tactic in them. One look at every check and capture would stop all the others.
+QUIET = ("opening_slip", "endgame_slip", "quiet_mistake")
+
 STORIES: dict[str, str] = {
     "lost_on_time": "Lost on time in a playable position",
     "lost_from_winning": "Winning, then lost it",

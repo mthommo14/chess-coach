@@ -13,7 +13,7 @@ from claude_agent_sdk import (
     UserMessage,
 )
 
-from chess_coach import state, stockfish, validate
+from chess_coach import classify, state, stockfish, validate
 from chess_coach.coach import board, chat, engine, messages, tools
 from chess_coach.coach.sse import PING, Translator, sse
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
@@ -457,6 +457,31 @@ def test_mostly_is_said_of_more_than_half_and_not_of_what_the_title_says():
                   {"context": "while_ahead", "count": 17}],
     }  # fmt: skip
     assert tools._pattern_text(pattern, 24)["mostly_when"] == ["after their mistake (21 of 37)"]
+
+
+def _patterns(**shares: float) -> dict:
+    kinds = [{"pattern": p, "title": classify.PATTERNS[p][0], "meaning": "", "count": 10, "games": 5, "often": [],
+              "share_of_loss": share, "examples": [], "train_themes": []} for p, share in shares.items()]  # fmt: skip
+    return {"analysed_games": 24, "mistakes": 10 * len(kinds), "enough_games": True, "patterns": kinds}
+
+
+def test_mistakes_that_one_habit_stops_are_added_up_before_the_worst_is_named(built, monkeypatch):
+    """Quiet slips were called the problem at 31%, while giving away and missing material came to more in two halves."""
+    found = _patterns(quiet_mistake=0.31, lost_material=0.2, missed_free_material=0.2, endgame_slip=0.1)
+    monkeypatch.setattr(tools.review, "mistakes", lambda *_: found)
+    out = tools.get_mistakes({"limit": 1})
+    assert out["answer"].startswith(
+        "Pieces, mates and tactics given away or missed: 20 mistakes; 40% of all the points"
+    )
+    assert "slipped in the middlegame: 10 times, in 5 of your 24 analysed games; 31%" in out["answer"]
+    assert out["checks_and_captures"]["kinds"] == ["Gave away material", "Missed a winning capture"]
+    assert len(out["patterns"]) == 1
+
+
+def test_one_large_kind_of_mistake_is_still_named_first(built, monkeypatch):
+    monkeypatch.setattr(tools.review, "mistakes", lambda *_: _patterns(endgame_slip=0.6, lost_material=0.2))
+    out = tools.get_mistakes({})
+    assert out["answer"].startswith("Slipped in the endgame: 10 times") and "checks_and_captures" not in out
 
 
 def test_mistakes_and_thrown_games_are_of_the_kind_the_player_plays(built, monkeypatch):

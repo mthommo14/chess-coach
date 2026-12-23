@@ -5,7 +5,7 @@ tools: get_mistakes, get_profile, find_thrown_games
 
 Reads: `get_mistakes` for the kinds of mistake that repeat, ranked by the points they cost; `get_profile` for rating, clock and how the last games compare with the ones before; `find_thrown_games` for the games they were winning and did not win.
 
-1. Lead with the costliest one and what share of the lost points it is.
+1. Lead with what `answer` leads with, and its share of the lost points. `checks_and_captures` is what several kinds cost together, because one habit stops them all: a single kind can be the largest and still cost less. "Most" means more than half.
 2. Say how many games it rests on. `note` says when that is too few: then it is a first hint, not a pattern.
 3. For a change over time, compare like with like, and only call it a change with about 20 games on each side. Otherwise say it is too early, and what you will watch.
 4. "Do I play too fast?": `by_time_spent` in `get_profile` has how often a move goes wrong by the time spent on it, and the share of such moves in wins and in losses. Fast moves only explain losses if they go wrong more often.

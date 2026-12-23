@@ -78,7 +78,7 @@ def test_the_notes_go_by_the_players_own_focus_and_time_zone(monkeypatch):
 
 def test_a_job_is_explained_once_in_a_conversation(built):
     first, ok = tools.call(spec("get_mistakes"), {}, "s1")
-    assert ok and "Lead with the costliest" in first["how_to"]
+    assert ok and "Lead with what `answer`" in first["how_to"]
     assert "how_to" not in tools.call(spec("get_profile"), {}, "s1")[0]  # the same job
     assert "how_to" in tools.call(spec("get_mistakes"), {}, "s2")[0]
     assert "how_to" not in tools.call(spec("get_mistakes"), {}, None)[0]

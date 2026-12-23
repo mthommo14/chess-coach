@@ -569,16 +569,35 @@ def _pattern_text(p: dict, analysed: int) -> dict:
     }  # fmt: skip
 
 
+def _seen_by_looking(patterns: list[dict]) -> dict | None:
+    """What the mistakes with a check, a capture or a tactic in them cost together, or None when there is one kind or
+    none. One habit stops them all, but each on its own can look smaller than the quiet moves."""
+    loud = [p for p in patterns if p["pattern"] not in classify.QUIET]
+    if len(loud) < 2:
+        return None
+    share = sum(p["share_of_loss"] for p in loud)
+    return {
+        "kinds": [p["title"] for p in loud], "costs_most": share > patterns[0]["share_of_loss"],
+        "in_numbers": f"{sum(p['count'] for p in loud)} mistakes; {100 * share:.0f}% of all the points you lost",
+        "habit": "Before you move, look at every check and every capture, yours and theirs.",
+    }  # fmt: skip
+
+
 def get_mistakes(args: dict) -> dict:
     found = review.mistakes(args.get("days"), args.get("time_class"))
     if found["patterns"]:
+        together = _seen_by_looking(found["patterns"])
         shown = found["patterns"][: args.get("limit", 5)]
         found["patterns"] = [_pattern_text(p, found["analysed_games"]) for p in shown]
         worst = found["patterns"][0]
         often = f" Mostly {worst['mostly_when'][0]}." if worst["mostly_when"] else ""
         few = "" if found["enough_games"] else f" That is from only {found['analysed_games']} games, so a first hint."
         said = f"{worst['title']}: {worst['in_numbers']}.{often}{few} {worst['habit']}"
-        found = {"answer": said} | found
+        if together and together["costs_most"] and worst["title"] not in together["kinds"]:
+            said = (f"Pieces, mates and tactics given away or missed: {together['in_numbers']}.{few} "
+                    f"{together['habit']} The largest single kind is another one, {worst['title'].lower()}: "
+                    f"{worst['in_numbers']}.")  # fmt: skip
+        found = {"answer": said} | ({"checks_and_captures": together} if together else {}) | found
         summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
     else:
         summary = "No mistakes on record yet"
@@ -770,7 +789,10 @@ def read_knowledge(args: dict, session_id: str | None) -> dict:
     out = _note_text(note, session_id)
     # An opening's own record comes with `find_openings`.
     if (note.themes or note.patterns) and note.topic != "openings":
-        out["in_your_games"] = review.examples(note.themes, note.patterns)
+        seen = out["in_your_games"] = review.examples(note.themes, note.patterns)
+        if seen["count"]:
+            where = f"{seen['games']} of your {seen['of_analysed_games']} analysed games"
+            seen["in_numbers"] = f"{seen['count']} mistakes of this kind in {where}: moves that cost you, not pieces"
     return out | {"summary": f"Read the note on {note.title}"}
 
 
