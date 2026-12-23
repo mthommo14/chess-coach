@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from chess_coach import aigame, review, state
 from chess_coach.api import ApiError
+from chess_coach.coach import typed
 from chess_coach.pictures import after, picture
 
 MOST_LISTED = 100
@@ -98,7 +99,8 @@ def _summaries(rows: list[dict]) -> list[dict]:
         said, subject = turns[r["session_id"]], first[r["session_id"]]
         out.append({
             "session_id": r["session_id"], "name": r["name"], "color": r["color"],
-            "message": said[0]["message"][:FIRST_WORDS], "about": _about(subject, titles) if subject else None,
+            "message": typed.in_words(said[0]["message"])[:FIRST_WORDS],
+            "about": _about(subject, titles) if subject else None,
             "board": _newest_board(said), "turns": len(said), "status": said[-1]["status"],
             "started_at": r["created_at"], "used_at": said[-1]["created_at"],
         })  # fmt: skip

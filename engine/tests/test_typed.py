@@ -86,3 +86,21 @@ def test_the_first_look_is_at_the_move_they_name_or_the_one_that_cost_the_most(b
     assert first.calls(f"Why is Qxe5 bad?\n{GAME}", None) == [worst]
     [asked] = first.calls(f"{GAME}\nWhat about 3.Nf3?", None)
     assert asked.args == {"fen": HANGS, "move": "Nf3"}
+
+
+@pytest.mark.parametrize(
+    ("message", "words", "fen"),
+    [
+        (f"{HANGS} candidate moves with lines, no hand-holding", "candidate moves with lines, no hand-holding", HANGS),
+        (f"Who is better? {HANGS}", "Who is better?", HANGS),
+        (HANGS, "A position, White to move", HANGS),
+        ("Is 4k3/8/8/8/8/8/4P3/4K3 b won?", "Is won?", "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1"),
+        ("4k3/8/8/8/8/8/4P3/4K3 b", "A position, Black to move", "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1"),
+        ("How do I win?", "How do I win?", None),
+        ("1/2/3/4/5/6/7/8 is a date", "1/2/3/4/5/6/7/8 is a date", None),
+    ],
+)
+def test_a_position_among_words_is_read_and_no_name_for_the_conversation(message, words, fen):
+    """The list of conversations had one that was called "r1bq1rk1/1p1nbppp/p3pn2/2p5/P1pP4/2N2..."."""
+    assert typed.in_words(message) == words
+    assert [b.fen() for b in typed.positions(message)] == ([fen] if fen else [])

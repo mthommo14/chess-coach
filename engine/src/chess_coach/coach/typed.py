@@ -18,7 +18,13 @@ from chess_coach.words import numbered
 WORTH_A_LOOK = 10  # moves by both sides together: a shorter line has no move that cost the most
 MOST_POSITIONS = 2  # told with what Stockfish says, because the player is waiting
 
-_FEN = re.compile(r"(?:[1-8pnbrqk]+/){7}[1-8pnbrqk]+ [wb] \S+ \S+(?: \d+ \d+)?", re.I)
+# The same as in the app (`store/fen.ts`): what comes after the pieces can be left out.
+_FEN = re.compile(
+    r"(?<![\w/])((?:[1-8pnbrqk]{1,8}/){7}[1-8pnbrqk]{1,8})(?![\w/])"
+    r"(?: ([wb])(?![\w-])(?: (-|[KQkq]{1,4})(?![\w-])(?: (-|[a-h][36])(?!\w)(?: (\d+) (\d+))?)?)?)?",
+    re.I,
+)
+_LEFT_OUT = ("", "w", "-", "-", "0", "1")
 _MOVE = r"(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)[+#!?]*\s*(?:\{[^}]*\}\s*)?"
 # A header, or at least two moves by White: "why is 1.e4 good" names a move and is no game.
 _BEGINS = re.compile(rf'^[ \t]*\[\w+ "|(?<![\w.])1\s?\.\s?{_MOVE}(?:1\s?\.\.\.\s?)?{_MOVE}2\s?\.', re.M)
@@ -45,10 +51,20 @@ class Game:
 def positions(message: str) -> list[chess.Board]:
     """The legal positions in a message."""
     out = []
-    for fen in _FEN.findall(message):
+    for parts in _FEN.findall(message):
         with contextlib.suppress(ValueError):
-            out.append(chess.Board(fen))
+            out.append(chess.Board(" ".join(part or other for part, other in zip(parts, _LEFT_OUT, strict=True))))
     return [b for b in out if b.is_valid()]
+
+
+def in_words(message: str) -> str:
+    """The message without the letters of a position in it, which say nothing to a reader. One that is nothing else is
+    "A position, White to move"."""
+    found = positions(message)
+    if not found:
+        return message
+    words = re.sub(r"\s+", " ", _FEN.sub(" ", message)).strip(" :,;-")
+    return words or f"A position, {'White' if found[0].turn else 'Black'} to move"
 
 
 def game(message: str) -> Game | None:

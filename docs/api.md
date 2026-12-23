@@ -1281,6 +1281,7 @@ Query: `limit` (1 to 100, default 50) and `before`, the `next` of the answer bef
   Otherwise there are older ones, and `GET /api/chats?before=<next>` gives them.
 - `name` and `color` are what `PATCH` kept, or `null`.
 - `message` is the first thing the player said, cut at 200 characters.
+  A position written in it (FEN) is left out, and one that is nothing else is "A position, White to move".
   It is empty when the conversation began with a move that answered the coach.
 - `about` is the first thing the conversation was about, from the boards that were sent and from what the coach opened, or `null` when it was about nothing in particular.
   `kind` is `game` (a reviewed or pasted game), `ai_game`, `puzzles` (a puzzle set), `lesson` (an opening lesson) or `walk` (a lesson on the board), and `id` is the one its own address takes.
