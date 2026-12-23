@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiError } from '@/api/client';
 import type { AttemptRequest } from '@/api/types';
 
-import { flushAttempts, submitAttempt, submitDrill } from './attemptQueue';
+import { flushAttempts, settleAttempts, submitAttempt, submitDrill } from './attemptQueue';
 
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
@@ -43,6 +43,14 @@ describe('attempt queue', () => {
     const [first, again, other] = postAttempt.mock.calls.map(([sent]) => sent.id);
     expect(again).toBe(first);
     expect(other).not.toBe(first);
+  });
+
+  it('has sent an attempt that was only just made before what hangs on it is asked', async () => {
+    postAttempt.mockResolvedValue({ ok: true });
+    const sent = submitAttempt(attempt('p1'));
+    await settleAttempts();
+    expect(postAttempt).toHaveBeenCalledTimes(1);
+    await sent;
   });
 
   it('sends an attempt the device could not keep', async () => {
