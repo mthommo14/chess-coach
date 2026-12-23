@@ -96,6 +96,17 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
     return _they_can(question, told) or _field(question, told) or _one(question, told)
 
 
+def about_a_sacrifice(question: str, results: Sequence[dict], fresh: list[dict]) -> str | None:
+    """Why it works to give something up: what follows when it is taken, and when it is not. When the move is not
+    brilliant, that comes first only for a player who asked for it by that name."""
+    found = next((r for r in reversed(results) if "why_it_is_hard_to_see" in r), None)
+    if found is None or len(question.split()) > LONGEST or _OPEN.search(question):
+        return None
+    if found["brilliant"]:
+        return found["answer"]
+    return f"{found['answer']} {fresh[-1]['answer']}" if fresh and "brilliant" in question.lower() else None
+
+
 def about_the_player(question: str, results: Sequence[dict], said: Sequence[str] = ()) -> str | None:
     """What to work on, or the game they threw away: the tool has worked it out and says it in `answer`. `said` is
     what they were told before, so that nobody reads the same numbers twice."""

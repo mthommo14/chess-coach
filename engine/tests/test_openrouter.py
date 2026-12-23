@@ -223,7 +223,8 @@ def test_the_route_and_the_price_are_fixed(server):
     ask(client, "Hi")
     assert sent[0]["model"] == "qwen/qwen4-35b-a3b" and sent[0]["reasoning"] == {"effort": "medium"}
     assert sent[0]["provider"] == {
-        "order": ["primeintellect/flex", "alibaba"], "allow_fallbacks": True, "max_price": openrouter.MAX_PRICE,
+        "order": ["primeintellect/flex", "alibaba", "primeintellect/fp8"], "allow_fallbacks": True,
+        "max_price": openrouter.MAX_PRICE,
     }  # fmt: skip
 
 

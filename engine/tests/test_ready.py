@@ -195,6 +195,15 @@ def test_what_the_other_side_can_play():
     assert ready.answer("what if they play Bh6", [fine]).startswith("They can. 9.Bh6 is their best move. You are ")
 
 
+def test_a_sacrifice_is_answered_with_what_follows_when_it_is_taken():
+    works = {"brilliant": True, "answer": "If they take the queen, you mate in 2.", "why_it_is_hard_to_see": ["Quiet."]}
+    fails = {"brilliant": False, "answer": "Bh6 is not brilliant: it loses.", "why_it_is_hard_to_see": []}
+    assert ready.about_a_sacrifice("why does this sacrifice work?", [works], [TOLD]) == works["answer"]
+    assert ready.about_a_sacrifice("is Bh6 brilliant?", [fails], [TAKEN]) == f"{fails['answer']} {TAKEN['answer']}"
+    assert ready.about_a_sacrifice("can I sacrifice on h6?", [fails], [TAKEN]) is None  # they did not ask for a title
+    assert ready.about_a_sacrifice("why is Bh6 bad?", [], [TAKEN]) is None
+
+
 def test_how_a_played_on_game_went():
     cost = "9.Bg5 cost you the most."
     said = ready.answer("How did I do, and what should I have looked for?", [TOLD], [], cost)

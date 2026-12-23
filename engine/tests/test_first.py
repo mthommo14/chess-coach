@@ -108,6 +108,29 @@ def test_a_move_in_a_pasted_position_is_explained_there():
         assert first.calls(live + asked, None) == []
 
 
+def on_the_board(moves: str) -> board.BoardState:
+    b = chess.Board()
+    ucis = [b.push_san(san).uci() for san in moves.split()]
+    return board.parse_state({
+        "mode": "free", "event_id": None, "puzzle": None, "lesson": None, "game": None, "orientation": "white",
+        "start_fen": chess.STARTING_FEN, "moves": [{"uci": u, "by": "me"} for u in ucis], "fen": b.fen(),
+        "answer": None,
+    })  # fmt: skip
+
+
+def test_a_question_about_giving_something_up_is_about_what_it_gives_up():
+    legal = on_the_board("e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6")
+    asked = [f.tool for f in first.calls("why does Nxe5 work? he can just take my queen", legal)]
+    assert asked == ["explain_brilliant_move", "explain_move"]
+    assert [f.tool for f in first.calls("is h3 a brilliant move?", legal)] == ["explain_move"]  # it gives nothing up
+    assert [f.tool for f in first.calls("why is Nxe5 good?", legal)] == ["explain_move"]
+
+
+def test_a_question_that_goes_on_from_the_last_answer_is_not_looked_up_by_itself():
+    assert first.calls("what is the trick to win the lucena position", None)
+    assert not first.calls("and what's the trick to win the lucena position?", None)
+
+
 def test_a_lesson_is_answered_from_its_own_line():
     at = board.BoardState(
         mode="lesson", event_id=None, puzzle=None, orientation="white", start=chess.Board(), moves=[],

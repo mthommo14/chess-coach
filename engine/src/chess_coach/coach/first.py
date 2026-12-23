@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import notesearch
+from chess_coach import brilliant, notesearch
 from chess_coach.coach import board as practice
 from chess_coach.coach import drawn
 from chess_coach.words import numbered
@@ -76,6 +76,12 @@ _NOT_GENERAL = re.compile(
     r"|\bi (?:have|got) no games\b|\bover and over\b|\bam i \w+ with\b|\bwho(?:'?s| is) (?:better|winning|ahead)\b"
     r"|\b(?:best|right|next|good|better) move\b", re.I
 )  # fmt: skip
+# Asks about what a move gives up, so that has to be in the answer.
+_SACRIFICE = re.compile(
+    r"\b(?:sacrific\w*|sacs?|brilliant\w*|giv(?:e|es|ing) (?:up|away)|takes? my (?:queen|rook|bishop|knight))\b", re.I
+)
+# Only means something after what was said before it, so the notes would be searched for the wrong thing.
+_GOES_ON = re.compile(r"^\W*(?:and|but|also|then|what about|how about|which one|why not)\b", re.I)
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
 
@@ -182,6 +188,10 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return [First("explain_move", {"fen": worst["fen"], "move": worst["san"]})] if worst else []
     named = _named(LINE.sub(" ", message), _places(parsed))
     if named:
+        place, move = named[0]
+        if _SACRIFICE.search(message) and brilliant.look(place.board, move):
+            told = _explain(place, move)
+            return [First("explain_brilliant_move", told.args), told]
         # Asked about two, the board ends with the one the question is about, which is the first one named.
         return [_explain(place, move) for place, move in reversed(named[:MOST])]
     if drawn.meant(message, parsed):
@@ -212,7 +222,7 @@ def _note(message: str) -> list[First]:
     with the player's own numbers, and both are wrong more often. It may still look elsewhere."""
     if len(message.split()) < 3 or _NOT_GENERAL.search(message) or _MOVE.search(message):  # a move is on the board
         return []
-    if notesearch.about(message) is None:
+    if _GOES_ON.search(message) or notesearch.about(message) is None:
         return []
     return [First("search_knowledge", {"query": message, "limit": 3})]
 

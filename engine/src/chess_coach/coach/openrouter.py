@@ -39,7 +39,9 @@ log = logging.getLogger("chess_coach.openrouter")
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen4-35b-a3b"
-DEFAULT_PROVIDERS = "primeintellect/flex,alibaba"  # the cheapest first, and one to fall back on
+# In the order to ask them. On 90 questions of the bank they answered equally well. 1,000 answers cost 0.21 dollars,
+# 0.28 (another company, and slower) and 0.57. After these OpenRouter takes any that is not dearer than MAX_PRICE.
+DEFAULT_PROVIDERS = "primeintellect/flex,alibaba,primeintellect/fp8"
 MAX_PRICE = {"prompt": 0.06, "completion": 0.36}  # dollars a million tokens: nothing dearer may answer
 DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
@@ -146,7 +148,8 @@ class OpenRouterClient:
             if habit and fresh:
                 text = f"Here is one from your games. {fresh[-1]['answer']} {habit}"
             else:
-                text = ready.answer(self._question, fresh, earlier, self._opening)
+                text = ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
+                text = text or ready.answer(self._question, fresh, earlier, self._opening)
             said = [m["content"] for m in self._messages if m["role"] == "assistant" and m.get("content")]
             text = text or ready.about_the_player(self._question, proof.results(self._new), said)
             if text and not self._stop.is_set():
