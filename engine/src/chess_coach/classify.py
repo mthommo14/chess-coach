@@ -72,6 +72,22 @@ DRILLS: dict[str, str] = {
     "quiet_mistake": "Better quiet moves",
 }
 
+# The one thing to do about each, before or while they move.
+HABITS: dict[str, str] = {
+    "missed_mate": "When you are winning, look at every check before anything else.",
+    "walked_into_mate": "Before you move, look at every check they will have.",
+    "hung_moved_piece": "Before you let go of a piece, ask what can take it on its new square.",
+    "left_piece_hanging": "Before you move, ask which of your pieces is no longer guarded.",
+    "missed_free_material": "Before you move, look at everything you can take.",
+    "missed_tactic": "Before you move, look at every check and capture you have.",
+    "allowed_tactic": "Before you move, look at every check and capture they will have.",
+    "lost_material": "Before you move, look at everything they can take after it.",
+    "missed_check": "Before you move, look at every check you have.",
+    "opening_slip": "In the first ten moves, ask what their last move attacks before you make yours.",
+    "endgame_slip": "In the endgame, work out what each pawn move does before you make it.",
+    "quiet_mistake": "When nothing is forced, ask what they want to do next before you move.",
+}
+
 STORIES: dict[str, str] = {
     "lost_on_time": "Lost on time in a playable position",
     "lost_from_winning": "Winning, then lost it",

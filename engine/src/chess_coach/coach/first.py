@@ -44,6 +44,10 @@ _PLAYED_ON = re.compile(
 )  # fmt: skip
 
 
+CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
+_MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
+
+
 @dataclass(frozen=True)
 class First:
     tool: str
@@ -145,8 +149,13 @@ def _asks_how_it_went(message: str, parsed: practice.BoardState) -> bool:
 
 
 def opening(message: str, parsed: practice.BoardState | None) -> str:
-    """How a game went that the player played on against Stockfish, when that is what they ask. Empty otherwise."""
-    if parsed is None or parsed.mode == "lesson" or not _asks_how_it_went(message, parsed):
+    """How a game went that the player played on against Stockfish, or a clue to the puzzle on the board, when that is
+    what they ask. Empty otherwise."""
+    if parsed is None or parsed.mode == "lesson":
+        return ""
+    if CLUE.search(message):
+        return practice.clue(parsed, more=bool(_MORE.search(message))) or ""
+    if not _asks_how_it_went(message, parsed):
         return ""
     if worst := practice.costliest_move(parsed):
         return f"{worst['move']} cost you the most."

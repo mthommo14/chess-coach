@@ -230,6 +230,39 @@ def _object(voice: Voice, color: chess.Color) -> str:
     return "you" if color == voice.player else "them"
 
 
+def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
+    """What kind of move a player who is solving should look for, and with `more` which piece it is. Never the move."""
+    after = board.copy(stack=False)
+    after.push(best)
+    if board.is_check():
+        said = "You are in check. Go through every way out of it before you choose."
+    elif after.is_checkmate():
+        said = "There is a mate here. Look at every check you have."
+    elif after.is_check():
+        said = "Look at every check you have. One of them works."
+    elif board.is_capture(best):
+        said = "Look at everything you can take. One of those captures works."
+    else:
+        attacked, saved = exchange.threats(board, best), exchange.saves(board, best)
+        said = "It is not a check or a capture. "
+        if exchange.threatens_mate(board, best):
+            said += "Look for a move that threatens mate."
+        elif len(attacked) > 1:
+            said += "Look for one move that attacks two things."
+        elif saved is not None:
+            guard = "a safe square for it" if saved == best.from_square else "a move that guards it"
+            said += f"One of your pieces is in danger. Find it, then {guard}."
+        elif attacked:
+            said += "Look for a move that attacks something of theirs."
+        else:
+            said += "Ask what they want to play next, and look for a move that is ready for it."
+    return (
+        f"{said} The piece to move is your {chess.piece_name(board.piece_type_at(best.from_square) or 1)}."
+        if more
+        else said
+    )
+
+
 # ---------- the whole answer ----------
 
 _VERB = re.compile(
@@ -261,6 +294,19 @@ def wins_or_loses(said: str | None) -> bool:
 
 def _stay(stands: str) -> str:
     return stands.replace(" are ", " stay ", 1).replace(" is ", " stays ", 1)
+
+
+def out_of_danger(said: str, board: chess.Board, played: chess.Move, voice: Voice) -> str:
+    """`Moves the knight out of danger.` with what it was in danger from: `Moves your knight away from their queen on
+    f6.`"""
+    if not re.fullmatch(r"Moves the \w+ out of danger\.", said):
+        return said
+    by = min(board.attackers(not board.turn, played.from_square),
+             key=lambda s: board.piece_type_at(s) or chess.KING, default=None)  # fmt: skip
+    if by is None:
+        return said
+    mine, theirs = (_named(board, s, voice) for s in (played.from_square, by))
+    return f"Moves {mine} away from {theirs} on {chess.square_name(by)}."
 
 
 def _reason(said: str | None, stands: str) -> str:
@@ -298,6 +344,29 @@ class Told:
     mate: bool = False  # Stockfish sees a mate, and the line is on the way to it
 
 
+_DOES = re.compile(r"\b(?:takes|attacks|threatens) .*?(?=, check|$)")
+_WORTH = ("pawn", "knight", "bishop", "rook", "queen")
+
+
+def _how(t: Told) -> str:
+    """How the reply wins it: `, which attacks your knight on g5`, or the capture it leads to."""
+    if does := _DOES.search(t.follows[1].partition(": ")[2]):
+        return f", which {does[0]}"
+    takes = [
+        (m[0], step.partition(":")[0]) for step in t.follows[3::2] if (m := re.search(r"\btakes .*?(?=,|$)", step))
+    ]
+    if not takes:
+        return ""
+    does, by = max(takes, key=lambda x: _WORTH.index(x[0].split()[2]))
+    return f", and then {by} {does}"
+
+
+def _said_how(out: str, t: Told) -> str:
+    """The sentence, going on to how it is won when it stops at the move that starts it."""
+    starting = f"starting with {t.follows[1].partition(':')[0]}." if len(t.follows) > 1 else None
+    return f"{out[:-1]}{_how(t)}." if starting and out.endswith(starting) else out
+
+
 def reason(t: Told, voice: Voice) -> str:
     """What is wrong or right with the move, without who is better for it."""
     theirs = voice.player is not None and t.mover != voice.player
@@ -315,12 +384,12 @@ def reason(t: Told, voice: Voice) -> str:
     if t.won and not wins_or_loses(why):
         winner = _object(voice, not t.mover)
         starting = f", starting with {t.follows[1].partition(':')[0]}" if len(t.follows) > 1 else ""
-        return f"{t.move} lets {winner} win {t.won}{starting}."
+        return _said_how(f"{t.move} lets {winner} win {t.won}{starting}.", t)
     out = _about(t.move, why) if why else f"{t.move} is {'an' if t.label[0] in 'AEIOU' else 'a'} {t.label.lower()}."
     if t.again:
         return f"{out.rstrip('.')}, so it has to move again."
     if len(t.follows) < 2 or wins_or_loses(why):
-        return out
+        return _said_how(out, t)
     replied, _, does = t.follows[1].partition(": ")
     if len(t.follows) > 2 and "x" in replied and "x" in t.follows[2].partition(":")[0] and t.lead[0] == t.lead[1]:
         return f"{out} Next come {replied} and {t.follows[2].partition(':')[0]}, an even trade."

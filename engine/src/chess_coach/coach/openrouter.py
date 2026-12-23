@@ -125,8 +125,9 @@ class OpenRouterClient:
                 async for piece in self._use([call]):
                     yield piece
             proofs = 0
-            before = next(reversed(proof.explained(self._messages)), None)
-            text = ready.answer(self._question, proof.explained(self._new), before, self._opening)
+            earlier = proof.explained(self._messages)
+            text = ready.answer(self._question, proof.explained(self._new), earlier, self._opening)
+            text = text or ready.about_the_player(self._question, proof.results(self._new))
             if text and not self._stop.is_set():
                 self._new.append({"role": "assistant", "content": text})
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())

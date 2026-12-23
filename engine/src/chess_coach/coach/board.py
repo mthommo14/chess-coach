@@ -311,6 +311,33 @@ def _game_line(at: dict | None) -> str | None:
     )
 
 
+def _stored(p: dict) -> dict | None:
+    """The puzzle on the board, in the same reading of its set as the app's, so the coach and the player have the same
+    words in front of them."""
+    shown = queries.puzzle_set(p["set_id"]) if p.get("set_id") else None
+    puzzle = next((x for x in (shown or {}).get("puzzles", []) if x["id"] == p["puzzle_id"]), None)
+    if puzzle is None:
+        with contextlib.suppress(Exception):
+            puzzle = queries.get_puzzles([p["puzzle_id"]]).get(p["puzzle_id"])
+    return puzzle
+
+
+def clue(parsed: BoardState, *, more: bool = False) -> str | None:
+    """What kind of move the puzzle on the board asks for now, while the player is still solving it."""
+    p = parsed.puzzle or {}
+    if parsed.mode != "puzzle" or not p.get("puzzle_id") or p.get("status", "solving") != "solving":
+        return None
+    puzzle = _stored(p)
+    if puzzle is None:
+        return None
+    b, at = chess.Board(puzzle["fen"]), key(parsed.wrong[-1][0] if parsed.wrong else parsed.screen)
+    for m in puzzle["solution"] or puzzle["acceptable"][:1]:
+        if key(b) == at:
+            return facts.clue(b, chess.Move.from_uci(m["uci"]), more=more)
+        b.push_uci(m["uci"])
+    return None
+
+
 def _puzzle_block(p: dict) -> list[str]:
     lines = []
     set_id, puzzle_id = p.get("set_id"), p.get("puzzle_id")
@@ -337,13 +364,7 @@ def _puzzle_block(p: dict) -> list[str]:
         + (f" ({', '.join(extra)})" if extra else "")
         + f". Its puzzle_id is {puzzle_id}."
     )
-    # The same reading of the set as the app's, so the coach and the player have the same words in front of them.
-    shown = queries.puzzle_set(set_id) if set_id else None
-    puzzle = next((x for x in (shown or {}).get("puzzles", []) if x["id"] == puzzle_id), None)
-    if puzzle is None:
-        with contextlib.suppress(Exception):
-            puzzle = queries.get_puzzles([puzzle_id]).get(puzzle_id)
-    if puzzle:
+    if puzzle := _stored(p):
         lines += _puzzle_text(puzzle, solving=status == "solving")
     return lines
 
