@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
 import { setPen } from '../board/pen';
-import { ask, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
+import { ask, askNext, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
@@ -75,6 +75,12 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     }
     backToText();
   };
+  const later = () => {
+    // On a page of the library a question begins a talk of its own, which cannot wait for this one.
+    if (library !== null) return showToast('The coach is still answering. What you wrote stays here.');
+    askNext();
+    backToText();
+  };
   const menu: MenuItem[] = [
     { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
     { id: 'setup', label: 'Set up a position', icon: 'board', run: setUp },
@@ -84,9 +90,10 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   ];
   return (
     <>
-      <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onStop={stop} onPaste={pasteBoard}>
+      <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onLater={later} onStop={stop} onPaste={pasteBoard}>
         <ServerLine said={library === null ? (thread.chat.error?.kind ?? null) : null} />
         {library === null ? <AskName board={board} /> : null}
+        <div role="status">{library === null && thread.later ? <div className="heed"><span>This goes to the coach after the answer.</span></div> : null}</div>
         <Choices
           key={library ?? thread.id}
           choices={offers}

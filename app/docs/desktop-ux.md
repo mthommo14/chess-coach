@@ -86,6 +86,7 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 ## The coach
 
 - A question belongs to the position it was asked about, whatever the player does next.
+- What is sent while the coach still answers stays in the text box, says that it waits, and goes out by itself after the answer.
 - What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
 - A message that could not be sent stays, and is sent by itself when the server is back.
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).

@@ -219,6 +219,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
           menu={[{ id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) }]}
           onWrite={setWords}
           onSend={send}
+          onLater={() => undefined}
           onStop={() => undefined}
           onPaste={paste}
         />

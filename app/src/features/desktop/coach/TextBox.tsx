@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Icon } from '../Icon';
-import { showToast } from '../toast';
+
 import { MenuBtn, type MenuItem } from '../ui';
 
 const MOST_HEIGHT = 144;
@@ -18,7 +18,7 @@ export function backToText() {
   else (document.activeElement as HTMLElement | null)?.blur();
 }
 
-export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onStop, onPaste, children }: {
+export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onLater, onStop, onPaste, children }: {
   readonly value: string;
   readonly placeholder: string;
   /** While the coach answers, sending gives way to stopping, and what is typed waits. */
@@ -27,6 +27,8 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
   readonly menu: readonly MenuItem[];
   readonly onWrite: (words: string) => void;
   readonly onSend: () => void;
+  /** Sent while the coach answers. */
+  readonly onLater: () => void;
   readonly onStop: () => void;
   /** True when what was pasted went somewhere else than into the text. */
   readonly onPaste: (text: string) => boolean;
@@ -37,7 +39,7 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
   const empty = value.trim() === '';
   const send = () => {
     if (state !== 'ready') {
-      if (!empty) showToast('The coach is still answering. What you wrote stays here.');
+      if (!empty) onLater();
       return;
     }
     if (empty) field.current!.focus();

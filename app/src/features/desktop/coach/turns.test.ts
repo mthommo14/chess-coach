@@ -87,6 +87,44 @@ test('a game that the coach sets up stands on the board, with the clock that was
   expect(board()).toMatchObject({ opponent: 4, subject: { clock: null } });
 });
 
+describe('a question that is sent while the coach answers', () => {
+  const later = (draft: string) =>
+    page.run(({ workspace, askLater }) => {
+      workspace.changeThread((now) => ({ ...now, draft }), workspace.active().id);
+      askLater(workspace.active().id);
+    });
+  const after = (events: readonly ChatEvent[], completed = true) => async (_: unknown, tell: Tell) => {
+    tell({ event: 'session', data: { session_id: 's1' } });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    events.forEach(tell);
+    return { completed };
+  };
+
+  test('goes out by itself after the answer', async () => {
+    mockApi.chat.mockResolvedValue([turn()]);
+    mockStream.mockImplementation(after([text('Take the knight.'), DONE]));
+    asks('Why?');
+    await wait();
+    later('And then?');
+    await wait();
+    expect(words()).not.toContain('And then?');
+    expect(thread().draft).toBe('And then?');
+    await wait(3000);
+    expect(words()).toEqual(['Why?', 'Take the knight.', 'And then?', 'Take the knight.']);
+    expect(thread()).toMatchObject({ draft: '', later: false });
+  });
+
+  test('stays in the box when the answer failed', async () => {
+    mockStream.mockImplementation(after([{ event: 'error', data: { message: 'It broke.' } } as ChatEvent]));
+    asks('Why?');
+    await wait();
+    later('And then?');
+    await wait(3000);
+    expect(thread()).toMatchObject({ draft: 'And then?', later: false });
+    expect(mockStream).toHaveBeenCalledTimes(1);
+  });
+});
+
 test('an answer stands under its question, with the thread named after it', async () => {
   mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
   expect(asks()).toBe(true);

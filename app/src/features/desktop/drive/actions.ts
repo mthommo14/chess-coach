@@ -15,7 +15,7 @@ import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
 import { gamesIn, gamesWords } from '../coach/pasted';
 import { isAboutShown } from '../coach/typed';
-import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
+import { answerCoach, askIn, askLater, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
@@ -615,9 +615,12 @@ export function ask(words: string): boolean {
 
 /** What is typed at this place. Whoever begins to write has stopped the coach. */
 export function write(draft: string) {
-  update((space) => (space.library ? { ...space, draft } : threads.changeThread(space, space.active, (thread) => (thread.draft === draft ? thread : { ...thread, draft }))));
+  update((space) => (space.library ? { ...space, draft } : threads.changeThread(space, space.active, (thread) => (thread.draft === draft ? thread : { ...thread, draft, later: false }))));
   if (draft !== '') change((board) => hold(pauseShow(board)));
 }
+
+/** What is written goes to the coach when the answer that is on its way is there. */
+export const askNext = () => askLater(workspace.active().id);
 
 /** An answer that was pressed. Some of them the app starts by itself. */
 export function choose(choice: Choice) {

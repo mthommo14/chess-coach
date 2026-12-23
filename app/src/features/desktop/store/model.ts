@@ -348,6 +348,8 @@ export interface Thread {
   /** The first thing the player said, for the title. */
   readonly asked: string | null;
   readonly draft: string;
+  /** The draft goes out by itself when the coach has finished. Whoever writes on in it takes that back. */
+  readonly later?: boolean;
   /** What can be pressed to answer the coach, until something is said. */
   readonly choices: Choices | null;
   readonly watch: Watch;

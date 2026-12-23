@@ -113,7 +113,7 @@ function start(id: string, board: string, user: UserItem) {
     const waiting = answered.get(id);
     if (answered.delete(id)) answerCoach(waiting!);
     // The server finishes an answer even when the page that asked has lost its connection.
-    else void readWords(id);
+    else if (!sendLater(id)) void readWords(id);
   });
 }
 
@@ -128,7 +128,10 @@ export function readWords(id: string): Promise<void> {
   if (!thread || !isShort(thread) || turnOn(id)) return Promise.resolve();
   const going = reading.get(id);
   if (going) return going;
-  const run = read(id).finally(() => reading.delete(id));
+  const run = read(id).finally(() => {
+    reading.delete(id);
+    sendLater(id);
+  });
   reading.set(id, run);
   return run;
 }
@@ -383,6 +386,17 @@ export function askIn(id: string, text: string): boolean {
   workspace.changeThread((now) => ({ ...now, draft: '' }), id);
   send(id, board.id, userItem(board, thread, { text: words }));
   return true;
+}
+
+/** What is in the box goes out when the coach has finished. */
+export const askLater = (id: string) => workspace.changeThread((thread) => ({ ...thread, later: true }), id);
+
+/** Sends what was written while the coach was answering. After an answer that failed it stays in the box. */
+function sendLater(id: string): boolean {
+  const thread = workspace.thread(id);
+  if (!thread?.later || isBusy(thread)) return false;
+  workspace.changeThread((now) => ({ ...now, later: false }), id);
+  return thread.chat.error === null && askIn(id, thread.draft);
 }
 
 /** Tells the coach the move that was played for it to judge. */
