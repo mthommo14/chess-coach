@@ -41,16 +41,29 @@ test('nothing is offered that is over or has a thread already', () => {
   expect(titles({ path: path(step({ next: null })) })).toEqual(['Play against Stockfish']);
 });
 
-test('what is not known yet keeps its place, and never pushes away what is', () => {
-  const waiting = { walks: null, games: undefined, due: 4, path: undefined, today: undefined, strength: undefined };
-  expect(titles(waiting)).toEqual(['...', 'The 4 puzzles that come back today', '...', '...']);
-  expect(titles({ ...waiting, games: [game()], strength: strength(4) })).toEqual(['Go through my loss to example_friend', 'The 4 puzzles that come back today', '...', 'Play against Stockfish']);
+test('what is on show never moves: each waits until everything before it is known', () => {
+  const steps: Partial<Facts>[] = [
+    { walks: undefined, games: undefined, due: undefined, path: undefined, today: undefined, strength: undefined },
+    { walks: null, due: 4 },
+    { games: [game()], strength: strength(4) },
+    { today: null },
+    { path: null },
+  ];
+  let facts: Partial<Facts> = {};
+  let before: readonly string[] = [];
+  for (const step of steps) {
+    facts = { ...facts, ...step };
+    const now = titles(facts);
+    before.forEach((title, index) => title === '...' || expect(now[index]).toBe(title));
+    before = now;
+  }
+  expect(before).toEqual(['Go through my loss to example_friend', 'The 4 puzzles that come back today', 'Play against Stockfish']);
 });
 
 test('the sentence and the second line say what is so', () => {
   const [begun, played, due, last] = waysOf({ ...NOTHING, walks: [walk()], games: [game()], due: 14, strength: strength(4) }, NOBODY, NOW);
   expect([begun!.detail, begun!.says]).toEqual(['Part 2 of 2, If they decline', 'We stopped in the middle of the Alien Gambit.']);
-  expect([played!.detail, played!.says]).toEqual(['22 December, Philidor', 'You lost to example_friend on 22 December. One early blunder decided it.']);
+  expect([played!.detail, played!.says]).toEqual(['22 December, Philidor Defense', 'You lost to example_friend on 22 December. One early blunder decided it.']);
   expect(due).toMatchObject({ title: 'The 14 puzzles that come back today', detail: 'The first 10 of them now', begin: { request: { count: 10, again: true } } });
   expect(last!.detail).toBe('Step 4 of 10, near your level');
   const [one] = waysOf({ ...NOTHING, due: 1 }, NOBODY, NOW);

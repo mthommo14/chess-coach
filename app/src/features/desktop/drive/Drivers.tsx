@@ -8,6 +8,7 @@ import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
 import { useAppearance } from '../appearance';
 import { readAll, readKnown, readWords } from '../coach/turns';
+import { useWatching } from '../coach/watching';
 import { drillTurn } from '../drill';
 import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
 import { stepOf } from '../engine/steps';
@@ -35,6 +36,7 @@ export function Drivers() {
   useLooking(board);
   useGoing(board);
   usePuzzle(board);
+  useWatching();
   useDrill(board);
   useOpponent(board);
   useAiFollowing();

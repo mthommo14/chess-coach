@@ -133,6 +133,7 @@ describe('chatReducer', () => {
       drilled_lines: 0,
       puzzle_set_id: null,
       created_at: NOW,
+      board: null,
     };
     const state = run(start(), [event({ event: 'lesson', data: { lesson } }), event({ event: 'done', data: {} })]);
     expect(assistant(state).parts).toEqual([expect.objectContaining({ kind: 'lesson', lesson })]);

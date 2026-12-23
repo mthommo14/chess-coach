@@ -5,7 +5,6 @@ import type { BrilliantPage, GameOutcome, GameSummary, Path, PathDo, Strength, T
 
 import { dayText, firstSentences, outcomeText, plural } from '../format';
 import { START_FEN, type Workspace } from '../store/model';
-import { shortOpening } from '../store/names';
 
 /** Undefined while it is not known yet, and null when there is none. */
 export type Maybe<T> = T | null | undefined;
@@ -80,7 +79,7 @@ function lastGame(games: readonly GameSummary[], seen: ReadonlySet<string>, now:
   const came = outcomeText(outcome, opponent);
   return {
     title: `Go through ${MY_GAME[outcome]} ${opponent}`,
-    detail: [dayText(ended_at, now), opening && shortOpening(opening)].filter(Boolean).join(', '),
+    detail: [dayText(ended_at, now), opening?.split(':')[0]].filter(Boolean).join(', '),
     fen: board?.fen ?? START_FEN,
     flip: color === 'black',
     says: [`You ${came[0]!.toLowerCase()}${came.slice(1)} ${when(ended_at, now)}.`, verdict && firstSentences(verdict, 1)].filter(Boolean).join(' '),
@@ -146,10 +145,12 @@ export const seenGames = ({ threads, known }: Pick<Workspace, 'threads' | 'known
 const from = <T>(fact: Maybe<T>, way: (known: T) => Way | null): Maybe<Way> => (fact === undefined ? undefined : fact === null ? null : way(fact));
 
 /**
- * The ways to begin: at most three that a fact speaks for, the most pressing first, and a game against Stockfish. One that
- * is not known yet is undefined and keeps its place, so that nothing moves when it comes.
+ * The ways to begin: at most three that a fact speaks for, the most pressing first, and a game against Stockfish. Undefined
+ * is one whose place is not certain yet: it waits until everything before it is known, so that nothing moves afterwards.
  */
 export function waysOf({ walks, games, due, path, today, strength }: Facts, seen: ReadonlySet<string>, now: Date = new Date()): readonly (Way | undefined)[] {
   const found = [from(walks, halfWay), from(games, (all) => lastGame(all, seen, now)), from(due, comingBack), from(path, nextStep), from(today, brilliantMove)];
-  return [...found.filter((way) => way !== null).slice(0, MOST), strength === undefined ? undefined : stockfish(strength?.level ?? null)];
+  const ways = [...found.filter((way) => way !== null).slice(0, MOST), strength === undefined ? undefined : stockfish(strength?.level ?? null)];
+  const waits = ways.indexOf(undefined);
+  return waits === -1 ? ways : ways.map((way, index) => (index < waits ? way : undefined));
 }

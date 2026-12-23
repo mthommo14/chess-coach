@@ -25,7 +25,7 @@ export function Scoresheet({ line, at, branch, grades, onGo, onTried }: {
   const shown = !branch ? `${at}` : at === 0 ? `${branch.from}` : `tried ${at}`;
   const { list: keys, stop } = useStops(buttons.length, buttons.indexOf(shown));
   useLayoutEffect(() => {
-    list.current!.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
+    list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
     opened.current = true;
   }, [shown]);
   const move = (cell: Cell | null, tried = false, number = ''): ReactNode => {
@@ -47,6 +47,7 @@ export function Scoresheet({ line, at, branch, grades, onGo, onTried }: {
       </San>
     );
   };
+  if (rows.length === 0) return <p className="moves aside">No moves yet.</p>;
   return (
     <ol ref={list} className="moves" aria-label="Moves" {...keys}>
       {rows.map((row) =>
