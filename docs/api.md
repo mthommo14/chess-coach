@@ -40,6 +40,7 @@ Every non-2xx response has this body:
 
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
+- When Stockfish hangs or stops it is started again and the search repeated; if that fails too, the answer is `503` with `unavailable`.
 - On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 

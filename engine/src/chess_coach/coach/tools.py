@@ -78,6 +78,7 @@ LABELS = {
     "start_practice_game": "Setting up a practice game",
     "play_practice_move": "Playing the move",
 }
+SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
 BOARD_TOOLS = ("show_position", "show_line", "set_find_move", "explain_move")
 
@@ -342,7 +343,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         return {"fen": pos.fen(), "result": pos.result(), "summary": f"Game over: {pos.result()}"}
     lines = max(1, min(int(args.get("lines", 3)), 5))
     depth = max(10, min(int(args.get("depth", 18)), 22))
-    infos = engine.analyse(pos, chess.engine.Limit(depth=depth), multipv=lines)
+    infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
     out = []
     for info in infos:
         cp = info["score"].white().score(mate_score=MATE_CP)
@@ -363,7 +364,7 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
     return {
         "fen": pos.fen(),
         "side_to_move": "white" if pos.turn else "black",
-        "depth": depth,
+        "depth": infos[0].get("depth", depth),
         "lines": out,
         "summary": f"Stockfish prefers {pos.san(infos[0]['pv'][0])}" if infos[0].get("pv") else "Stockfish has no line",
     }

@@ -1,0 +1,34 @@
+"""A chess program that behaves as badly as it is told to. Its first argument is a folder: every start adds a line to
+`starts` there with the process number, and `ways` has one line for each start: well, hang, die or deaf (it does not
+even answer when it is started). After the last one it goes on well."""
+
+import os
+import sys
+import time
+from pathlib import Path
+
+folder = Path(sys.argv[1])
+with (folder / "starts").open("a") as f:
+    f.write(f"{os.getpid()}\n")
+started = len((folder / "starts").read_text().split())
+ways = (folder / "ways").read_text().split()
+way = ways[started - 1] if started <= len(ways) else "well"
+if way == "deaf":
+    time.sleep(600)
+for line in sys.stdin:
+    word = line.split()[0]
+    if word == "uci":
+        print("id name Fake\noption name Hash type spin default 16 min 1 max 1024\n"
+              "option name Skill Level type spin default 20 min 0 max 20\n"
+              "option name MultiPV type spin default 1 min 1 max 256\nuciok", flush=True)  # fmt: skip
+    elif word == "isready":
+        print("readyok", flush=True)
+    elif word == "go" and way == "hang":
+        (folder / "searching").touch()
+        time.sleep(600)
+    elif word == "go" and way == "die":
+        sys.exit(1)
+    elif word == "go":
+        print("info depth 5 score cp 31 pv e2e4\nbestmove e2e4", flush=True)
+    elif word == "quit":
+        break

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, config, db, desktop, lessons, published, queries, state
+from chess_coach import __version__, config, db, desktop, lessons, published, queries, state, stockfish
 
 log = logging.getLogger("chess_coach.api")
 
@@ -102,6 +102,10 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
     async def busy_db(_: Request, err: duckdb.IOException) -> JSONResponse:
         log.warning("database busy: %s", err)
         return JSONResponse(error_body("unavailable", "The data is being refreshed. Try again in a moment."), 503)
+
+    @app.exception_handler(stockfish.EngineFailedError)
+    async def no_engine(_: Request, err: stockfish.EngineFailedError) -> JSONResponse:
+        return JSONResponse(error_body("unavailable", str(err)), 503)
 
     if config.shared_state():
         from chess_coach import postgres

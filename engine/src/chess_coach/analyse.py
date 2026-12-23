@@ -10,7 +10,6 @@ Speed: about 1 second per position per worker, so roughly 100 rapid games in 20 
 
 from __future__ import annotations
 
-import contextlib
 import io
 import json
 import math
@@ -220,7 +219,6 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
 
 def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | None = None,
             on_move: Progress | None = None) -> None:  # fmt: skip
-    cmd = stockfish.command()
     path = moves_parquet()
     done = pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=schemas.MOVES)
     pending: list[dict] = []
@@ -233,11 +231,8 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
             pending = []
 
     engines: queue.Queue = queue.Queue()
-    started = []
-    for _ in range(workers):
-        e = chess.engine.SimpleEngine.popen_uci(cmd)
-        e.configure({"Hash": stockfish.HASH_MB})
-        started.append(e)
+    started = [stockfish.Engine() for _ in range(workers)]
+    for e in started:
         engines.put(e)
 
     def task(game: dict) -> tuple[dict, list[dict]]:
@@ -267,8 +262,7 @@ def analyse(todo: list[dict], depth: int, workers: int, on_progress: Progress | 
         save()
         pool.shutdown(wait=False, cancel_futures=True)
         for e in started:
-            with contextlib.suppress(Exception):
-                e.quit()
+            e.quit()
 
 
 def _start(days: int | None, since: str | None) -> datetime:

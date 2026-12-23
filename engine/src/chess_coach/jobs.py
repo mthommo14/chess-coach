@@ -158,8 +158,9 @@ def run(job_id: str) -> None:
 
 def _plain(err: BaseException) -> str:
     from chess_coach.review import UnknownGameError
+    from chess_coach.stockfish import EngineFailedError
 
-    if isinstance(err, UnknownGameError | JobError):
+    if isinstance(err, UnknownGameError | JobError | EngineFailedError):
         return str(err)
     if isinstance(err, urllib.error.URLError | ConnectionError | TimeoutError):
         return "Chess.com could not be reached. Try again in a minute."
@@ -228,7 +229,7 @@ def _game(job_id: str, args: dict) -> dict:
     analyse.build_games()
     game = _find(game_id)
     state.update_job(job_id, step="Taking a first quick look")
-    engine = stockfish.open_engine()
+    engine = stockfish.Engine()
     try:
         first = review.quick_review(game, quick.analyse_game(engine, game))
     finally:

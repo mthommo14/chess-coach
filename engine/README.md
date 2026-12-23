@@ -267,6 +267,7 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 
 The app's Practice pane holds a board that he and the coach share (`BoardState` and `BoardEvent` in `docs/api.md`).
 The code is in `src/chess_coach/coach/board.py`; the tools share one Stockfish process (`coach/engine.py`).
+A search that takes over a minute, or whose process dies, is done again on a new process (`stockfish.Engine`, which the pipeline uses as well, with five minutes).
 
 From the app to the coach:
 

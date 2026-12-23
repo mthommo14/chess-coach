@@ -74,7 +74,7 @@ def play(engine, rng: random.Random, line: str) -> tuple[chess.pgn.Game, dict]:
 
 def games() -> None:
     rng = random.Random(SEED)
-    engine = stockfish.open_engine()
+    engine = stockfish.Engine()
     book = openings.book()
     out, rating = [], 1100
     try:
