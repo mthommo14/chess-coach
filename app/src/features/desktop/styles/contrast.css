@@ -57,6 +57,14 @@
     background: none;
     color: HighlightText;
   }
+  /* The piece in a move is a shape cut out of its background: without it "Nf3" would read "f3". */
+  .cc .fig {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .cc :is(.slot-of-thread.on, .ply.on, .row.on, .menu button:focus) .fig {
+    background: HighlightText;
+  }
   .cc .chapters button.on {
     text-decoration: underline;
   }
