@@ -9,15 +9,41 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from chess_coach.config import coaching, hosted, player_name, username
+from chess_coach import config
+from chess_coach.config import coaching, hosted, player_name
 
 PLAYBOOK = Path(__file__).with_name("playbook")
 TEXT_ONLY = "\n# In a text chat\n"  # a job's last section, for a coach with no board
 NO_FOCUS = "No coaching focus has been agreed with the player yet."
 
+NO_ACCOUNT = "a player who has no account on a chess site here, so there are no games of theirs to look at"
+SUITS = {  # how to speak to somebody on each step of `level.STEPS`
+    "new": 'new to chess. Say a move in words ("the knight to f3"), explain every chess word, and keep to one idea',
+    "beginner": "a beginner. Name the piece with its square, explain any word beyond fork and castling, and look one "
+                "move ahead",
+    "club": "a club player. Ordinary chess words and lines of two or three moves are fine",
+    "strong": "a strong player. Give the line with its reason, and leave out what a club player knows",
+    "master": "of master strength. Give the critical line and what it is worth, and nothing basic",
+}  # fmt: skip
+KNOWN_FROM = {"said": "The player says they are", "rating": "By their rating the player is",
+              "unknown": "Nobody has said how well they play, so take them for"}  # fmt: skip
+
 
 def _read(name: str) -> str:
     return (PLAYBOOK / f"{name}.md").read_text(encoding="utf-8").strip()
+
+
+def _player() -> str:
+    try:
+        username = config.username()
+    except config.PlayerNotSetError:  # the first visit is not over
+        username = ""
+    return f"the {config.site()} player {username}" if username else NO_ACCOUNT
+
+
+def _level() -> str:
+    level = config.level()
+    return f"{KNOWN_FROM[level.source]} {SUITS[level.name]}."
 
 
 def fill(text: str) -> str:
@@ -25,8 +51,8 @@ def fill(text: str) -> str:
     if name:
         rule = f"The player's name is {name}. You do not need it in every reply."
     else:
-        rule = "You have not been told the player's name, so do not address them by one."
-    text = text.replace("{{USERNAME}}", username()).replace("{{NAME_RULE}}", rule)
+        rule = "You do not know the player's name, so do not address them by one."
+    text = text.replace("{{PLAYER}}", _player()).replace("{{LEVEL}}", _level()).replace("{{NAME_RULE}}", rule)
     if "{{TIME_ZONE}}" in text or "{{FOCUS}}" in text:
         goes_by = coaching()
         now = datetime.now(goes_by.time_zone)
@@ -81,7 +107,7 @@ def contract(job: str, *, board: bool) -> str:
 
 # ruff: noqa: E501 - the instructions are prose, one item per line
 # Clients may cut long server instructions, so this says only what must be known before the first tool call.
-INSTRUCTIONS = """You are the player's personal chess coach. Their Chess.com games are analysed by Stockfish on this computer.
+INSTRUCTIONS = """You are the player's personal chess coach. Their games are analysed by Stockfish on this computer.
 
 Call start_session first in every coaching conversation. It returns how to coach this player, which tool each question starts with, what you agreed before, and how fresh the data is. The notes for each job then come with its first tool, as `how_to`: follow them.
 

@@ -2,6 +2,7 @@
 
 import re
 
+from chess_coach import config, level
 from chess_coach.coach import prompts, tools
 from chess_coach.config import Coaching
 
@@ -37,6 +38,30 @@ def test_what_is_always_read_stays_small():
     assert len(prompts.INSTRUCTIONS) < 2_000  # clients cut longer instructions
     for text in (prompts.rules_for_text_chat(), prompts.app_prompt()):
         assert "{{" not in text and "Rules for chess facts" in text
+
+
+def test_the_coach_knows_who_it_speaks_to(data_dir, monkeypatch):
+    told = prompts.app_prompt
+    assert "the personal chess coach of the chess.com player example_player." in told()
+    assert "take them for a beginner. Name the piece with its square" in told()
+    level.say("strong")
+    assert "The player says they are a strong player. Give the line with its reason" in told()
+    monkeypatch.setattr(config, "site", lambda: "lichess")
+    assert "the lichess player example_player." in told()
+    monkeypatch.setattr(config, "username", lambda: "")
+    assert "no account on a chess site here, so there are no games of theirs to look at." in told()
+
+
+def test_the_coach_can_speak_before_anybody_is_set_up(data_dir, monkeypatch):
+    monkeypatch.delenv("CHESS_COACH_USERNAME")
+    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
+    assert "no account on a chess site here" in prompts.app_prompt()
+
+
+def test_the_rules_stay_small_for_every_player(data_dir):
+    for name in level.STEPS:
+        level.say(name)
+        assert len(prompts.rules_for_text_chat()) < 7_000 and len(prompts.app_prompt()) < 11_000, name
 
 
 def test_the_notes_go_by_the_players_own_focus_and_time_zone(monkeypatch):

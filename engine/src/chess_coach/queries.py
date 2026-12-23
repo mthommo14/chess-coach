@@ -17,6 +17,7 @@ from chess_coach import catalog, db, published, state
 from chess_coach.config import (
     STUDY,
     TIME_CLASSES,
+    PlayerNotSetError,
     coaching,
     hosted,
     level,
@@ -127,8 +128,11 @@ def fetched_at() -> str | None:
 
 
 def rating_of(kind: str) -> int | None:
-    """The player's newest rating at one kind of game, as their site gives it."""
-    if not username():
+    """The player's newest rating at one kind of game, as their site gives it. None too before anybody is set up."""
+    try:
+        if not username():
+            return None
+    except PlayerNotSetError:
         return None
     path = raw_dir() / "stats.json"
     if path.exists():

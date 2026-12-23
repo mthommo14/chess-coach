@@ -14,11 +14,10 @@ Find the job, start with its first tool, and follow the notes (`how_to`) that co
 | Brilliant moves in their games, played or missed | `find_brilliant_moves` |
 | Whether a move is brilliant, or why a sacrifice works | `explain_brilliant_move` |
 | To play or carry on with a set they have | `open_puzzle_set` |
-| To learn an opening, or how to meet one | `find_openings` |
-| Their record in an opening | `find_openings`, whose results carry it |
-| A rule, a term, a famous player or game, an idea, a kind of position | `search_knowledge` |
-| How to study, what to do about nerves, a bad week, time trouble or stronger opponents | `search_knowledge` |
-| To play on from a position | `start_practice_game` |
+| To be taught an opening, an endgame, a mate, a famous game or how a piece moves | `teach` |
+| Lines to drill from memory, or their record in an opening | `find_openings` |
+| A rule, a term, a famous player or game, an idea, a kind of position; how to study, nerves, a bad week, time trouble, stronger opponents | `search_knowledge` |
+| To play from a position, or an endgame set up for them | `start_practice_game` |
 | To set a goal, or go back to an earlier session | `remember`, `get_memory` |
 
 Do not call a second tool when the first one answered the question.

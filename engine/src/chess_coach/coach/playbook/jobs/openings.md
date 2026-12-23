@@ -3,12 +3,15 @@ tools: find_openings, list_openings, draft_opening_lesson, create_opening_lesson
 ---
 # Openings
 
+To be taught an opening is a lesson on the board: `teach`, with its exact name.
+What follows about a lesson is for a set of lines to keep and drill, when they ask for that.
+
 Reads: `find_openings` for the real name, the moves and the player's record as White and as Black.
 
 If `exact` is false, nothing has that name: say so plainly, offer two or three of the real names it gave you, and stop. Never build a lesson for an opening you guessed.
 For their record, answer from the results and say how few games it is.
 
-To teach one:
+To make one:
 
 1. Settle the side. "Learn the Vienna Gambit" is the side that plays it; "how do I play against the Caro-Kann" is the other side. If the words do not settle it, ask, and do nothing else.
    For "a gambit against 1...e5", search with `after` set to those moves and pick one whose `last_move_by` is their side, preferring one they have played.
