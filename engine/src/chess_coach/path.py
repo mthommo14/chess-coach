@@ -554,7 +554,13 @@ def _through(one: Step, record: Record) -> bool:
 
 def current(now: datetime | None = None) -> dict:
     """The player's path as the API gives it."""
-    record = Record(now or datetime.now(UTC))
+    with contextlib.ExitStack() as held:
+        with contextlib.suppress(db.DatabaseMissingError):
+            held.enter_context(db.connect())  # DuckDB closes the file with its last connection, and that takes long
+        return _current(Record(now or datetime.now(UTC)))
+
+
+def _current(record: Record) -> dict:
     levels = list(table())
     own = levels.index(config.level().name)
     slipped: list[Step] = []  # of the levels they are through, which come back
