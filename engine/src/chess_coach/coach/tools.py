@@ -141,14 +141,12 @@ class ToolError(Exception):
 
 def get_profile() -> dict:
     profile = queries.profile()
-    clusters = [
-        {k: c[k] for k in ("id", "title", "summary", "advice", "events", "games", "share_of_loss", "puzzle_count")}
-        | {"top_features": c["top_features"]}
-        for c in profile["clusters"]
-    ]
+    # Without their numbers: what goes wrong is counted in one way only, the one of the page of progress.
+    clusters = [{k: c[k] for k in ("id", "title", "summary", "advice", "puzzle_count")} for c in profile["clusters"]]
     return {
         "player": profile["player"],
         "kpis": queries.kpi_summary(),
+        "costs_most": get_mistakes({}).get("answer"),
         "by_time_spent": queries.by_time_spent(),
         "clusters": clusters,
         "most_played_openings": queries.top_openings(5),
@@ -710,21 +708,30 @@ def _seen_by_looking(patterns: list[dict]) -> dict | None:
     }  # fmt: skip
 
 
+def _how_often(p: dict, analysed: int) -> str:
+    """The first sentence about a kind of mistake, with the games it was in, as the page of progress counts it."""
+    times = {1: "once", 2: "twice"}.get(p["count"], f"{p['count']} times")
+    return (f"You {p['title'][0].lower()}{p['title'][1:]} in {p['games']} of your {analysed} analysed games, {times} "
+            f"in all. That is {100 * p['share_of_loss']:.0f}% of what all your mistakes cost you.")  # fmt: skip
+
+
 def get_mistakes(args: dict) -> dict:
+    """The kind of mistake that costs the most goes first, the same one as on the page of progress."""
     found = review.mistakes(args.get("days"), args.get("time_class"))
+    if args.get("days") and not found["analysed_games"]:
+        found = review.mistakes(None, args.get("time_class"))
+        if found["patterns"]:
+            found["caution"] = f"No game of the last {args['days']} days is analysed. This is about all: say so."
     if found["patterns"]:
         together = _seen_by_looking(found["patterns"])
-        every, shown = found["patterns"], found["patterns"][: args.get("limit", 5)]
+        first, shown = found["patterns"][0], found["patterns"][: args.get("limit", 5)]
         found["patterns"] = [_pattern_text(p, found["analysed_games"]) for p in shown]
         worst = found["patterns"][0]
         often = f" Mostly {worst['mostly_when'][0]}." if worst["mostly_when"] else ""
         few = "" if found["enough_games"] else f" That is from only {found['analysed_games']} games, so a first hint."
-        said = f"{worst['title']}: {worst['in_numbers']}.{often}{few} {worst['habit']}"
+        said = f"{_how_often(first, found['analysed_games'])}{often}{few} {worst['habit']}"
         if together and together["costs_most"] and worst["title"] not in together["kinds"]:
-            said = (f"Pieces, mates and tactics given away or missed: {together['in_numbers']}.{few} "
-                    f"{together['habit']} The largest single kind is another one, {worst['title'].lower()}: "
-                    f"{worst['in_numbers']}.")  # fmt: skip
-            worst = next(p for p in every if p["pattern"] not in classify.QUIET)
+            said += f" Pieces, mates and tactics given away or missed cost more together: {together['in_numbers']}."
         found = {"answer": said, "work_on": worst["pattern"]} | (
             {"checks_and_captures": together} if together else {}) | found  # fmt: skip
         summary = f"Checked {found['mistakes']} mistakes in {found['analysed_games']} games"
@@ -1273,7 +1280,7 @@ _EXPLAIN_ARGS = {k: POSITION_SOURCE[k] for k in POSITION_NAMES} | {
 SPECS: list[Spec] = [
     Spec(
         "get_profile",
-        "The player's rating, KPI summary, coaching focus, analysed span, error clusters and most played openings.",
+        "The player's rating, KPI summary, coaching focus, analysed span, what costs them most and main openings.",
         {"type": "object", "properties": {}},
         annotations=READ_ONLY,
         run=lambda args, _: get_profile(),

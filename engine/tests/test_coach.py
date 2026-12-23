@@ -516,15 +516,16 @@ def _patterns(**shares: float) -> dict:
     return {"analysed_games": 24, "mistakes": 10 * len(kinds), "enough_games": True, "patterns": kinds}
 
 
-def test_mistakes_that_one_habit_stops_are_added_up_before_the_worst_is_named(built, monkeypatch):
-    """Quiet slips were called the problem at 31%, while giving away and missing material came to more in two halves."""
+def test_the_costliest_kind_goes_first_and_what_one_habit_stops_is_added_up(built, monkeypatch):
+    """Quiet slips were called the problem at 31%, while giving away and missing material came to more in two halves.
+    Both are said now, and the first is the one that the page of progress puts first."""
     found = _patterns(quiet_mistake=0.31, lost_material=0.2, missed_free_material=0.2, endgame_slip=0.1)
     monkeypatch.setattr(tools.review, "mistakes", lambda *_: found)
     out = tools.get_mistakes({"limit": 1})
     assert out["answer"].startswith(
-        "Pieces, mates and tactics given away or missed: 20 mistakes; 40% of what all your mistakes"
+        "You slipped in the middlegame in 5 of your 24 analysed games, 10 times in all. That is 31% of what all your"
     )
-    assert "slipped in the middlegame: 10 times, in 5 of your 24 analysed games; 31%" in out["answer"]
+    assert "Pieces, mates and tactics given away or missed cost more together: 20 mistakes; 40%" in out["answer"]
     assert out["checks_and_captures"]["kinds"] == ["Gave away material", "Missed a winning capture"]
     assert len(out["patterns"]) == 1
     # The one button under the answer starts the work on what it names first.
@@ -532,7 +533,7 @@ def test_mistakes_that_one_habit_stops_are_added_up_before_the_worst_is_named(bu
         "prompt": None,
         "options": [
             {"label": "Practise this", "message": "Practise this.",
-             "do": {"tool": "mistake_puzzles", "args": {"pattern": "lost_material"}}},
+             "do": {"tool": "mistake_puzzles", "args": {"pattern": "quiet_mistake"}}},
         ],
     }  # fmt: skip
     asked = []
@@ -547,8 +548,17 @@ def test_mistakes_that_one_habit_stops_are_added_up_before_the_worst_is_named(bu
 def test_one_large_kind_of_mistake_is_still_named_first(built, monkeypatch):
     monkeypatch.setattr(tools.review, "mistakes", lambda *_: _patterns(endgame_slip=0.6, lost_material=0.2))
     out = tools.get_mistakes({})
-    assert out["answer"].startswith("Slipped in the endgame: 10 times") and "checks_and_captures" not in out
+    assert out["answer"].startswith("You slipped in the endgame in 5 of your 24") and "checks_and_captures" not in out
     assert out["work_on"] == "endgame_slip"
+    assert tools.get_profile()["costs_most"] == out["answer"]  # one count, whichever tool is asked
+
+
+def test_old_games_are_counted_when_the_days_asked_for_have_none(built, monkeypatch):
+    """Somebody whose games were from 2021 heard "no mistakes on record", and then about a habit in 2 of 6 blunders."""
+    none = {"analysed_games": 0, "mistakes": 0, "enough_games": False, "patterns": []}
+    monkeypatch.setattr(tools.review, "mistakes", lambda days, _: none if days else _patterns(missed_tactic=0.5))
+    out = tools.get_mistakes({"days": 365})
+    assert out["answer"].startswith("You missed a tactic in 5 of your 24") and "last 365 days" in out["caution"]
 
 
 def test_a_review_says_why_the_move_that_turned_it_was_bad(monkeypatch):

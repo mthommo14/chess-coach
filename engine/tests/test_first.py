@@ -99,10 +99,19 @@ def test_a_game_played_on_starts_from_its_costliest_move(monkeypatch):
     [("show me one where i was winning and threw it", "find_thrown_games"),
      ("which game did I throw away from a winning position", "find_thrown_games"),
      ("What should I work on this week?", "get_mistakes"), ("why do I keep losing", "get_mistakes"),
-     ("whats my biggest weakness", "get_mistakes")],
+     ("whats my biggest weakness", "get_mistakes"), ("What am I doing wrong?", "get_mistakes")],
 )  # fmt: skip
 def test_questions_about_all_the_games_need_no_board(message, tool):
     assert [c.tool for c in first.calls(message, None)] == [tool]
+
+
+def test_who_is_stuck_asks_about_all_the_games_even_after_a_puzzle():
+    b = chess.Board(HANGS)
+    b.push_uci("h5e5")
+    at = shown(moves=[{"uci": "h5e5", "san": "Qxe5+", "by": "me"}], fen=b.fen())
+    stuck = "stuck at 700 rapid for a year lol. what am i doing wrong"
+    assert first.calls(stuck, at) == first.calls(stuck, None) == [first.First("get_mistakes", {})]
+    assert first.calls("what am i doing wrong", at) != [first.First("get_mistakes", {})]  # that is about the board
 
 
 def test_a_move_of_the_reviewed_game_is_named_by_the_game(built):

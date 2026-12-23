@@ -55,8 +55,11 @@ _WEAK = re.compile(
     r"|\bkeep (?:getting wrong|losing|making|doing wrong)|\bmy (?:biggest )?weak(?:ness|nesses|est)"
     r"|\bone thing i should"
     r"|\bwhy (?:do|am) i (?:keep )?los(?:e|ing)\b"
-    r"|\bmistakes? (?:do )?i (?:always |usually |keep |mostly )?mak(?:e|ing)\b", re.I
+    r"|\bmistakes? (?:do )?i (?:always |usually |keep |mostly )?mak(?:e|ing)\b"
+    r"|\bstuck (?:at|on|around|below|under) (?:about )?\d{3,4}\b", re.I
 )  # fmt: skip
+# On an empty board this is about all their games, and next to a move or a puzzle about that.
+_WRONG = re.compile(r"\bwhat (?:am i|i'?m) (?:always |still |even )?doing wrong\b", re.I)
 _HOW_MANY = re.compile(r"\bhow (?:many|much|long|often)\b", re.I)  # "how many games before you know my weaknesses"
 _PLAYED_ON = re.compile(
     r"\bhow (?:did|was|am) (?:i|it|that)\b|\blook(?:ed)? for\b"
@@ -269,7 +272,8 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return []  # "I keep losing" is not a question about their mistakes then; `ready.py` answers
     if _THROWN.search(message):
         return [First("find_thrown_games", {})]
-    if _WEAK.search(message) and not _HOW_MANY.search(message):
+    empty = parsed is None or not (parsed.moves or parsed.puzzle)
+    if (_WEAK.search(message) or (empty and _WRONG.search(message))) and not _HOW_MANY.search(message):
         return [First("get_mistakes", {})]
     if is_live(message):
         return []
