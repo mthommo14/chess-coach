@@ -31,8 +31,8 @@ export interface Facts {
   readonly phase: 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done' | null;
   /** "Back to the game", when something is laid over it. */
   readonly back: string | null;
-  /** Which steps there are from here. */
-  readonly can: { readonly back: boolean; readonly on: boolean };
+  /** Which steps there are from here. A lesson goes on past the moves on the board, and then `start` and `end` say where those moves end. */
+  readonly can: { readonly back: boolean; readonly on: boolean; readonly start?: boolean; readonly end?: boolean };
   /** A game against Stockfish is over. */
   readonly over: boolean;
   /** The move on the board is the player's own, and the review has a grade for it. */
@@ -52,12 +52,15 @@ const NOW: Control = { act: 'now', look: 'quiet', label: 'Go to now', icon: 'ski
 const off = (control: Control, yes: boolean): Control => (yes ? { ...control, off: true } : control);
 
 const steps = ({ can }: Facts, main: Control | null): Control[] => [
-  off({ act: 'start', look: 'step', label: 'To the start', icon: 'skip-back', hotkey: 'Home', far: true }, !can.back),
+  off({ act: 'start', look: 'step', label: 'To the start', icon: 'skip-back', hotkey: 'Home', far: true }, !(can.start ?? can.back)),
   off({ act: 'back', look: 'step', label: 'Back one move', icon: 'chevron-left', hotkey: '←' }, !can.back),
   ...(main ? [main] : []),
   off({ act: 'on', look: 'step', label: 'On one move', icon: 'chevron-right', hotkey: '→' }, !can.on),
-  off({ act: 'end', look: 'step', label: 'To the end', icon: 'skip-forward', hotkey: 'End', far: true }, !can.on),
+  off({ act: 'end', look: 'step', label: 'To the end', icon: 'skip-forward', hotkey: 'End', far: true }, !(can.end ?? can.on)),
 ];
+
+/** A game that is over is played through, from its start again when it stands at its end. */
+const runs = ({ line }: Board, { playing }: Facts): Control => (playing ? STOP : off(PLAY, line.moves.length === 0));
 
 export function controlsOf(board: Board, facts: Facts): ControlRow {
   const { subject, line, show } = board;
@@ -81,15 +84,16 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
 
     case 'game':
       return {
-        left: steps(facts, facts.playing ? STOP : off(PLAY, !facts.can.on)),
+        left: steps(facts, runs(board, facts)),
         right: facts.graded ? [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }] : [],
       };
 
     case 'puzzles': {
       const { session } = subject;
       const phase = session?.puzzle?.phase;
-      // The set is not here yet, or it has been played through.
-      if (!session || !phase) return { left: [], right: [] };
+      if (!session) return { left: [], right: [] };
+      // The set has been played through.
+      if (!phase) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
       if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
         const last = session.index >= session.set.puzzles.length - 1;
         return {
@@ -109,12 +113,20 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
     }
 
     case 'play': {
-      if (facts.over) return { left: [{ act: 'playAgain', look: 'ink', label: 'Play again', hotkey: 'Enter' }], right: [{ act: 'through', look: 'bare', label: 'Go through it' }] };
-      if (line.cursor < line.moves.length) return { left: steps(facts, null), right: [NOW] };
+      const looksBack = line.cursor < line.moves.length;
+      const back: Control = off({ act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' }, line.moves.length === 0);
+      // Nobody answers: a line to walk along.
+      if (board.opponent === null) return { left: steps(facts, null), right: [back] };
+      if (facts.over) {
+        const again: Control = { act: 'playAgain', look: 'ink', label: 'Play again', hotkey: 'Enter' };
+        // Who goes through it needs the steps, and gets them where they always are.
+        return looksBack ? { left: steps(facts, null), right: [again] } : { left: [again], right: [{ act: 'through', look: 'bare', label: 'Go through it' }] };
+      }
+      if (looksBack) return { left: steps(facts, null), right: [NOW] };
       // Nothing to take back or to resign before the first move.
       const fresh = line.moves.length === 0;
       return {
-        left: [HINT, off({ act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' }, fresh)],
+        left: [HINT, back],
         right: [off({ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }, fresh)],
       };
     }
@@ -125,7 +137,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const looksBack = line.cursor < line.moves.length;
       // The two are only drawn once it is known how the game stands.
       if (status === null) return { left: steps(facts, off(PLAY, true)), right: [] };
-      if (status === 'done' || status === 'reviewing') return { left: steps(facts, facts.playing ? STOP : off(PLAY, !facts.can.on)), right: [sides] };
+      if (status === 'done' || status === 'reviewing') return { left: steps(facts, runs(board, facts)), right: [sides] };
       const main: Control = status === 'paused' ? { ...GO_ON, label: 'Go on with the game' } : { ...PAUSE, label: 'Pause the game' };
       // Whoever plays in it themselves has a side already.
       return { left: steps(facts, main), right: looksBack ? [NOW] : status === 'your_move' ? [] : [sides] };
