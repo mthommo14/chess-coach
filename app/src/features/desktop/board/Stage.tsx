@@ -104,7 +104,7 @@ function Position({ board, review, ai, evaluation, gone, size, onRefuse }: {
   const fen = shownFen(board);
   const who = controllerOf(board);
   // The best moves as one word: Stockfish says something new many times a second, and seldom another move.
-  const best = arrows && !board.show && !conceals(board) ? evaluation.lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : '';
+  const best = arrows && !board.show && !isLoading(board) && !conceals(board) ? evaluation.lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : '';
   const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
   const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);

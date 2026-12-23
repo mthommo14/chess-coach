@@ -598,6 +598,14 @@ p.moves.aside {
     left: auto;
     width: 44px;
   }
+  /* The heading of the answers has room for it at its end, and there it covers no words at all. */
+  .sheet:has(.ask > h3:not(.again)) .newest {
+    right: 10px;
+    bottom: -40px;
+    z-index: 1;
+    background: none;
+    box-shadow: none;
+  }
 }
 @media (max-width: 900px) and (max-height: 640px) {
   .foot {
