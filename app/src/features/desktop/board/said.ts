@@ -6,13 +6,15 @@ import type { PieceCode } from '@/features/board/pieceSvgs';
 import { sayMoves } from '../coach/moves';
 import { drillTurn } from '../drill';
 import { isAsked } from '../store/layers';
+import { shownFen } from '../store/line';
 import { colorName, type Board } from '../store/model';
+import { isGame } from '../store/play';
 import type { Strip } from '../store/status';
 import { drillOf, missOf, sessionOf } from '../store/subjects';
 import { phaseOf } from '../store/walk';
 import { lineOn, saidOf } from './onShow';
 import { pieceName } from './pieces';
-import { saidInGame } from './play/said';
+import { hintOf, saidInGame } from './play/said';
 
 const sentences = (parts: readonly string[]) => parts.flatMap((part) => (part ? [/[.?!]$/.test(part) ? part : `${part}.`] : [])).join(' ');
 
@@ -64,7 +66,11 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   const line = lineOn(board);
   const move = saidOf(line);
   if (board.show) return { news: sentences([`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
-  if (!isSaidOver(board)) return { news: sentences([move]), asks: '' };
+  if (!isSaidOver(board)) {
+    // A game says its own hint, also before its first move.
+    const hint = board.subject.kind === 'play' && !isGame(board) ? hintOf(board, shownFen(board)) : null;
+    return { news: sentences([hint ?? move]), asks: '' };
+  }
   const session = sessionOf(board);
   const missed = missOf(board) !== null;
   const begins = session?.puzzle?.phase === 'solving' && board.line.moves.length <= 1 && !missed;

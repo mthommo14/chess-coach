@@ -15,7 +15,7 @@ import { riskWords } from './risk';
 const sentences = (parts: readonly (string | null)[]) => parts.flatMap((part) => (part ? [`${part}.`] : [])).join(' ');
 
 /** "Hint: the pawn on e2.", and "Hint: the pawn on e2 to e4." when it was asked for again. */
-function hintOf({ clue }: Board, fen: string): string | null {
+export function hintOf({ clue }: Board, fen: string): string | null {
   const square = clue?.fen === fen ? clue.squares[0] : undefined;
   const piece = square && new Chess(fen).get(square as Square);
   if (!clue || !piece) return null;

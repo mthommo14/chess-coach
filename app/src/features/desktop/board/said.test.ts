@@ -6,6 +6,7 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { makeShow, startShow } from '../store/layers';
 import { freeBoard, START_FEN, type Board } from '../store/model';
 import { move } from '../store/moves';
+import { hinted } from '../store/play';
 import { stripOf } from '../store/status';
 import { actOnPuzzle, noteBoards, setBoard, setLoaded } from '../store/subjects';
 import { walkBoard, walkStep, walkTried } from '../store/walk';
@@ -43,6 +44,10 @@ test('the right move of a lesson is said when it is made, and then that it goes 
   const right = { result: 'right', says: '', line: [], arrows: [], highlights: [], tries: 1, choices: null } as unknown as WalkReply;
   const answered = walkTried(looking, 'g1f3', right);
   expect(saidOn(answered, stripOf(answered))).toEqual({ news: 'White, knight f3.', asks: 'Go on when you like.' });
+});
+
+test('a hint on a board without a game names the piece as well', () => {
+  expect(said(hinted(freeBoard('b'), START_FEN, 'e2e4'))).toBe('Hint: the pawn on e2.');
 });
 
 test('that a move mates is said once', () => {
