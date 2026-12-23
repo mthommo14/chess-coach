@@ -69,7 +69,8 @@ def test_another_try_at_a_move_is_judged_like_the_review(client, monkeypatch):
     monkeypatch.setattr(retry.engine, "analyse", search)
     other = client.post(url, json={"ply": slip["ply"], "move": "d2d3"}).json()
     assert (other["label"], other["eval_cp"], other["played"]) == ("Excellent", 85, False)  # 85 for White
-    assert other["reply_line"] == [{"uci": "d4f3", "san": "Nxf3+", "does": "takes the knight on f3, check"}]
+    says = "The knight takes your knight on f3, with check."
+    assert other["reply_line"] == [{"uci": "d4f3", "san": "Nxf3+", "says": says, "attacks": []}]
     _error(client.post(url, json={"ply": slip["ply"], "move": "a1a8"}), 400, "bad_request")
     _error(client.post(url, json={"ply": 900, "move": "e2e4"}), 400, "bad_request")
     _error(client.post("/api/games/77/try", json={"ply": 1, "move": "e2e4"}), 404, "not_found")
@@ -114,10 +115,11 @@ def test_practise_this_opens_the_same_set_each_time(client):
 
 def test_a_wrong_move_and_the_lines_of_a_review_come_with_words(client, monkeypatch):
     lines = client.get("/api/games/900001").json()["moves"]
-    assert all("does" in m for row in lines for m in row["best_line"] + row["reply_line"])
+    assert all(m["says"] for row in lines for m in row["best_line"] + row["reply_line"])
     monkeypatch.setattr(verdict, "evaluate", lambda b, depth=18, game_id=None: (0, None, []))
     out = client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e2e4"}).json()
-    assert out["san"] == "e4" and out["line"] == [{"uci": "e2e4", "san": "e4", "does": None}]
+    told = {"uci": "e2e4", "san": "e4", "says": "You play your pawn to e4.", "attacks": []}
+    assert out["san"] == "e4" and out["line"] == [told]
     assert not {"best", "best_line", "solution"} & set(out)
     _error(client.post("/api/wrong-move", json={"fen": chess.STARTING_FEN, "move": "e5"}), 400, "bad_request")
     _error(client.post("/api/wrong-move", json={"fen": "x", "move": "e4"}), 400, "bad_request")

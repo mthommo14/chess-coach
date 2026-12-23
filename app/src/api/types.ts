@@ -264,6 +264,8 @@ export type ChatEventName = ChatEvent['event'];
 export type AttemptResult = 'solved' | 'failed' | 'skipped';
 
 export interface AttemptRequest {
+  /** The same each time this result is sent, so that a repeat counts once. */
+  readonly id?: string;
   readonly set_id: string | null;
   readonly puzzle_id: string;
   readonly result: AttemptResult;
@@ -349,9 +351,20 @@ export interface ReviewMoment {
   readonly contexts: readonly string[];
 }
 
-/** A move of a line, with what it does on the board in a few words, or null when there is nothing plain to say. */
+/** A move of a line, with one sentence for the player about what it does, and what the moved piece now attacks when that is its point. */
 export interface ToldMove extends Move {
-  readonly does: string | null;
+  readonly says: string;
+  readonly attacks: readonly string[];
+}
+
+/** What a wrong answer to a puzzle runs into: the move, then the reply until the damage is done. */
+export interface WrongMoveAnswer extends Move {
+  readonly fen: string;
+  readonly label: MoveLabel;
+  readonly win_before: number;
+  readonly win_after: number;
+  readonly comment: string;
+  readonly line: readonly ToldMove[];
 }
 
 /** What a move's label does not say: it is still in the opening book, a sound move that offers material, or a mate missed or allowed in a game already won or lost. */
@@ -630,6 +643,8 @@ export interface Lesson extends LessonSummary {
 }
 
 export interface LessonProgressRequest {
+  /** The same each time this result is sent, so that a repeat counts once. */
+  readonly id?: string;
   readonly lesson_id: string;
   readonly line_id: string;
   readonly mistakes: number;

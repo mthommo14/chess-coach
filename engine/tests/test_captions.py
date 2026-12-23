@@ -1,0 +1,56 @@
+import chess
+
+from chess_coach.captions import captions
+
+FORK = "r1b1r1k1/ppq2ppp/2p5/4n3/3p4/1B4P1/PPP1NP1P/R2QR1K1 w - - 0 19"
+
+
+def line(fen: str, *sans: str) -> list[str]:
+    b = chess.Board(fen)
+    return [b.push_san(san).uci() for san in sans]
+
+
+def says(fen: str, you: chess.Color, *sans: str) -> list[str]:
+    return [c["says"] for c in captions(fen, line(fen, *sans), you)]
+
+
+def test_a_blunder_is_told_step_by_step_from_the_players_side():
+    sans = ("Qxd4", "Nf3+", "Kg2", "Nxd4", "Nxd4", "Bd7")
+    assert says(FORK, chess.WHITE, *sans) == [
+        "Your queen takes their pawn on d4.",
+        "One knight attacks your king and queen.",
+        "You have to answer the check first.",
+        "The knight takes your queen on d4.",
+        "You get a knight for your queen.",
+        "They have won a queen for a knight.",
+    ]
+    fork = captions(FORK, line(FORK, *sans), chess.WHITE)[1]
+    assert sorted(fork["attacks"]) == ["d4", "g1"]
+
+
+def test_the_same_line_from_the_other_side():
+    assert says(FORK, chess.BLACK, "Qxd4", "Nf3+", "Kg2", "Nxd4") == [
+        "The queen takes your pawn on d4.",
+        "Your knight attacks their king and queen.",
+        "They have to answer the check first.",
+        "Your knight takes their queen on d4.",
+    ]
+
+
+def test_mates_trades_and_promotions():
+    assert says("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", chess.WHITE, "Ra8#") == ["Checkmate. You win."]
+    assert says("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", chess.BLACK, "Ra8#") == ["That is checkmate."]
+    start = chess.STARTING_FEN
+    trade = ("e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Bxc6", "dxc6")
+    assert says(start, chess.WHITE, *trade)[-2:] == ["Your bishop takes their knight on c6.", "They take back on c6."]
+    assert says("8/P6k/8/8/8/8/8/K7 w - - 0 1", chess.WHITE, "a8=Q") == ["Your pawn becomes a queen."]
+
+
+def test_every_move_has_a_sentence_and_none_is_long():
+    """A whole game with both kinds of castling, an en passant capture and quiet moves."""
+    opening = ["e4", "e6", "e5", "d5", "exd6", "Bxd6", "Nf3", "Nf6", "Be2", "O-O"]
+    sans = [*opening, "d4", "b6", "Bf4", "Bb7", "Nc3", "Nbd7", "Qd2", "Qe7", "O-O-O", "Rad8"]
+    for you in chess.COLORS:
+        out = says(chess.STARTING_FEN, you, *sans)
+        assert len(out) == len(sans) and all(text and text.endswith(".") and len(text) < 90 for text in out)
+        assert out[4].endswith("pawn on d6.")

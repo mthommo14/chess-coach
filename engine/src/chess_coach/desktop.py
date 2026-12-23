@@ -185,13 +185,17 @@ def router() -> APIRouter:
     @r.get("/games/{game_id}")
     def game(game_id: str) -> dict:
         found = attempt(review.review, game_id)
-        by_ply = _puzzles_by_ply(game_id)
+        by_ply, you = _puzzles_by_ply(game_id), found["color"] == "white"
+
+        def told(fen: str, line: list[dict], start: str) -> list[dict]:
+            return verdict.told(fen, [x["uci"] for x in line], you, start)
+
         moves = [
             m
             | {
                 "puzzles": by_ply.get(m["ply"], []),
-                "best_line": verdict.told(m["fen_before"], [x["uci"] for x in m["best_line"]]),
-                "reply_line": verdict.told(_after(m["fen_before"], m["uci"]), [x["uci"] for x in m["reply_line"]]),
+                "best_line": told(m["fen_before"], m["best_line"], m["fen_before"]),
+                "reply_line": told(_after(m["fen_before"], m["uci"]), m["reply_line"], m["fen_before"]),
             }
             for m in found["moves"]
         ]
@@ -200,7 +204,9 @@ def router() -> APIRouter:
     @r.post("/games/{game_id}/try")
     def try_move(game_id: str, body: TryIn) -> dict:
         found = attempt(retry.try_move, game_id, body.ply, body.move)
-        return found | {"reply_line": verdict.told(found["fen"], [m["uci"] for m in found["reply_line"]])}
+        # It is the other side's turn now: the player made the move.
+        you = found["fen"].split()[1] == "b"
+        return found | {"reply_line": verdict.told(found["fen"], [m["uci"] for m in found["reply_line"]], you)}
 
     @r.post("/wrong-move")
     def wrong_move(body: WrongMoveIn) -> dict:
