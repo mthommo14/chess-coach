@@ -72,7 +72,7 @@ export function Start({ color }: { readonly color: ThreadColor }) {
   useNumberKeys(ways.length, press);
   return (
     <Page lead="Where shall we start?" about={<span className="why">{ways[0]?.says}</span>}>
-      <div className="rows ways" role="group" aria-label="Ways to begin" {...list}>
+      <div className="rows ways" role="group" aria-label="Ways to begin" data-waits {...list}>
         {ways.map((way, index) =>
           way ? (
             <button key={index} type="button" className="row" data-thread={color} aria-busy={making === way.title || undefined} onClick={() => press(index)} {...stop(index)}>

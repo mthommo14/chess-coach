@@ -55,8 +55,8 @@
   max-height: 88px;
 }
 
-/* While the coach waits for an answer, its words matter more than the line of moves, and on a low phone more than the
-   steps. A button that leads back or on stays. */
+/* While the coach waits for an answer, and in a new thread, the words matter more than the line of moves, and on a low
+   phone more than the steps. A button that leads back or on stays. */
 @media (max-width: 900px) {
   .app:has([data-waits]) .line {
     display: none;

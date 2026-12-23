@@ -519,6 +519,9 @@
   .sheet > header {
     display: none;
   }
+  .ways {
+    margin-top: 0;
+  }
   .talk {
     gap: 16px;
     padding: 12px 16px 16px;
