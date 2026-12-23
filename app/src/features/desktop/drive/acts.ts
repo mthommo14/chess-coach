@@ -5,7 +5,7 @@ import type { Act, Facts } from '../board/controlTable';
 import { gradeOf, isBad } from '../reviewModel';
 import { canStep } from '../store/line';
 import type { Board } from '../store/model';
-import { isAgainst, playEnding } from '../store/play';
+import { isAgainst, isTwo, playEnding } from '../store/play';
 import { wayBack } from '../store/status';
 import { phaseOf } from '../store/walk';
 import {
@@ -79,7 +79,7 @@ export function factsOf(board: Board, review: GameReview | null): Facts {
     phase: phaseOf(board),
     back: wayBack(board),
     can: stepsOf(board),
-    over: isAgainst(board) && playEnding(board) !== null,
+    over: (isAgainst(board) || isTwo(board)) && playEnding(board) !== null,
     graded: move?.by === 'you' && isBad(gradeOf(move)),
     playing: board.runs,
   };

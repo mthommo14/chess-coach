@@ -1,6 +1,8 @@
 // Joins the one text box to the thread on show, or to the page of the library over it.
 import { useState } from 'react';
 
+import { newGame, setUp } from '../board/play/open';
+import { warningOffers } from '../board/play/warning';
 import { ask, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
 import { Paste } from '../shell/Paste';
@@ -32,7 +34,7 @@ export function Composer() {
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
-  const offers: Offers | null = library !== null ? null : (choicesNow(thread) ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
+  const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? choicesNow(thread) ?? (status === 'idle' && thread.choices === null ? offersOf(board, known, thread) : null));
   const choose = (offer: Offer) => {
     press(offer);
     // The answers go away, and the keyboard stays where the talk goes on.
@@ -46,7 +48,11 @@ export function Composer() {
     if (offer) press(offer);
     else playOnBoard(uci!);
   };
-  const menu: MenuItem[] = [{ id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) }];
+  const menu: MenuItem[] = [
+    { id: 'game', label: 'A new game', icon: 'swords', run: () => newGame() },
+    { id: 'setup', label: 'Set up a position', icon: 'board', run: setUp },
+    { id: 'paste', label: 'Paste a game or a position', icon: 'clipboard-paste', run: () => setPasting(true) },
+  ];
   return (
     <>
       <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onStop={stop} onPaste={pasteBoard}>

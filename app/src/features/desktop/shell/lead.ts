@@ -9,6 +9,8 @@ export interface Ways {
   readonly newThread: () => void;
   readonly flip: () => void;
   readonly paste: () => void;
+  readonly newGame: () => void;
+  readonly setUp: () => void;
   readonly refresh: () => void;
   readonly visit: (view: LibraryView, at?: string) => void;
   readonly openThread: (id: string) => void;
@@ -29,6 +31,10 @@ export function lead(goal: Goal, ways: Ways): void {
       return ways.flip();
     case 'paste':
       return ways.paste();
+    case 'begin':
+      return ways.newGame();
+    case 'setup':
+      return ways.setUp();
     case 'refresh':
       return ways.refresh();
     case 'visit':

@@ -4,6 +4,7 @@ import { useSite } from '@/api/site';
 import type { Move } from '@/api/types';
 
 import { useAppearance, wornColor } from '../appearance';
+import { newGame, setUp } from '../board/play/open';
 import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, teach, visit } from '../drive/actions';
 import { useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
 import { refreshGames } from '../games';
@@ -30,6 +31,8 @@ function playOpening(moves: readonly Move[], title: string) {
 
 const WAYS: Omit<Ways, 'paste'> = {
   newThread,
+  newGame: () => newGame(),
+  setUp,
   flip,
   refresh: () => void refreshGames(DAYS),
   visit,

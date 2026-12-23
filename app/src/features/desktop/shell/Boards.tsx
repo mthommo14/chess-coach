@@ -25,6 +25,9 @@ export interface BoardTabsProps {
     readonly onAdd: (which: 'same' | 'start') => void;
     /** False when it is neither a game nor a position. */
     readonly onPaste: (text: string) => boolean;
+    /** A game against somebody, and a position that is put together by hand. */
+    readonly onGame: () => void;
+    readonly onSetUp: () => void;
   };
 }
 
@@ -132,6 +135,8 @@ export function BoardTabs({ boards, active, onOpen, edit }: BoardTabsProps) {
               { id: 'same', label: 'Same position', run: () => edit.onAdd('same') },
               { id: 'start', label: 'From the start', run: () => edit.onAdd('start') },
               { id: 'paste', label: 'Paste a game or a position', run: () => setPasting(true) },
+              { id: 'setup', label: 'Set up a position', run: edit.onSetUp },
+              { id: 'game', label: 'A new game', run: edit.onGame },
             ]}
           >
             <Icon name="plus" />

@@ -9,8 +9,8 @@ import { firstSentences, plural, plyName } from '../format';
 import { startHere } from '../lessonModel';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
-import { turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
-import { hasBegun, isAgainst, playEnding, playFen, resultOf } from '../store/play';
+import { colorName, turnOf, type Board, type GameSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
+import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
 import { missOf } from '../store/subjects';
 import { endOf, noteOn } from './aiTalk';
 import type { Told } from './messages';
@@ -125,6 +125,7 @@ function strengthWords(opponent: Opponent, strength: Strength | null): string | 
 const GOALS = { win: 'You can win this.', draw: 'You can hold this.' } as const;
 
 function aboutPlay(board: Board, { goal, label }: PlaySubject, strength: Strength | null): string | null {
+  if (isTwo(board)) return 'White and Black take turns on this board. I say nothing unless you ask me.';
   if (!hasBegun(board) && label === null) return HELLO;
   if (board.opponent !== null) return [goal && GOALS[goal], strengthWords(board.opponent, strength), 'Ask me whenever you like.'].filter(Boolean).join(' ');
   return board.line.moves.length > 0 ? 'The moves are on the board. Go through them, and ask me about any of them.' : 'Here it is. Move the pieces as you like, and ask me anything about it.';
@@ -201,8 +202,10 @@ function missWords(board: Board, miss: WrongMoveAnswer | null): string | null {
 
 const ENDS = { won: 'You won this one.', lost: 'Stockfish won this one.', drew: 'Nobody won this one.' } as const;
 
-/** How a game against Stockfish came out. */
+/** How a game against Stockfish or between two people came out. */
 function endOfPlay(board: Board): string | null {
+  const winner = isTwo(board) ? winnerOf(board) : null;
+  if (winner) return winner === 'nobody' ? ENDS.drew : `${colorName(winner)} won this one.`;
   const result = isAgainst(board) ? resultOf(board) : null;
   if (!result) return null;
   if (playEnding(board) === 'resigned') return `You gave up at move ${playFen(board).split(' ')[5]}.`;

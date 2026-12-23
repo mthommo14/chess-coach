@@ -23,7 +23,7 @@ const known: Known = {
 const titles = (typed: string, more: Partial<Known> = {}) => find(typed, { ...known, ...more }, new Date('2026-12-23T04:00:00Z')).map((one) => one.title);
 
 test('with nothing typed it offers what can be done and the threads used last', () => {
-  expect(titles('')).toEqual(['New thread', 'Turn the board', 'Paste a game or a position', 'Look for new games', 'The Vienna Gambit']);
+  expect(titles('')).toEqual(['New thread', 'Turn the board', 'A new game', 'Set up a position', 'Paste a game or a position', 'Look for new games', 'The Vienna Gambit']);
   expect(titles('', { fetches: false })).not.toContain('Look for new games');
 });
 

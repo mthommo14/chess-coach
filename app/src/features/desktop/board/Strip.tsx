@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { Color } from '@/api/types';
 
 import type { Evaluation as Shown } from '../appearance';
@@ -16,13 +18,15 @@ export interface Who {
 }
 
 /** One line over the board: who or what it is about, and at the right Stockfish or a fact. */
-export function Strip({ who, fact, evaluation, shown }: {
+export function Strip({ who, fact, evaluation, shown, clocks = null }: {
   readonly who: Who | null;
   /** Said at the right in place of Stockfish. */
   readonly fact: string | null;
   /** Null where it is kept from the player, or has nothing to say. */
   readonly evaluation: Evaluation | null;
   readonly shown: Shown;
+  /** The time of both sides, in place of everything else at the right. */
+  readonly clocks?: ReactNode;
 }) {
   return (
     <div className="above">
@@ -32,7 +36,7 @@ export function Strip({ who, fact, evaluation, shown }: {
           <span className="clip">{who.text}</span>
         </span>
       ) : null}
-      {fact !== null ? <span className="engine fact">{fact}</span> : evaluation && shown !== 'off' ? <Engine evaluation={evaluation} shown={shown} /> : null}
+      {clocks ?? (fact !== null ? <span className="engine fact">{fact}</span> : evaluation && shown !== 'off' ? <Engine evaluation={evaluation} shown={shown} /> : null)}
     </div>
   );
 }

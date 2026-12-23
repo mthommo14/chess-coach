@@ -34,6 +34,8 @@ export type Act =
   /** Against Stockfish, from the position on the board. */
   | { readonly kind: 'play' }
   | { readonly kind: 'games' }
+  /** A move that loses a piece: taken back, left as it is, or left and nothing said of the next one. */
+  | { readonly kind: 'takeBack' | 'letStand' | 'noWarnings' }
   /** What the last try runs into, on the board. */
   | { readonly kind: 'happens' }
   /** What happens when the piece is taken, and when it is not. */

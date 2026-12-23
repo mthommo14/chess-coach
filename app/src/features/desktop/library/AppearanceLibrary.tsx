@@ -74,7 +74,7 @@ export function Looks() {
         </Setting>
       </Section>
       <Section title="The coach">
-        <Setting title="Speaks up" about="Without being asked">
+        <Setting title="Speaks up" about="With puzzles, and before you lose a piece">
           <Segment
             label="Speaks up"
             value={look.speaksUp}

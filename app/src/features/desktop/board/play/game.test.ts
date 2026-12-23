@@ -1,0 +1,211 @@
+/** A game at this board from its first move to its end: the rules of the store, and what is said, asked and kept of it. */
+import { DEFAULT_APPEARANCE } from '../../appearance';
+import { howItEnded, conceals, stripOf } from '../../store/status';
+import { START_FEN, type Board } from '../../store/model';
+import { move } from '../../store/moves';
+import {
+  clockOff,
+  clockOn,
+  engineMove,
+  gameForTwo,
+  gameFrom,
+  gameId,
+  isGame,
+  isTimed,
+  isToTurn,
+  letStand,
+  owesMove,
+  playAgain,
+  playEnding,
+  playFen,
+  resign,
+  resultOf,
+  takeBack,
+  toCheck,
+  warn,
+  warningOf,
+  winnerOf,
+} from '../../store/play';
+import { clockFor } from './clock';
+import { canLookThrough, keepGame, lookedAt, playedGame } from './kept';
+import { riskOf } from './risk';
+import { beginningOf, saidInGame } from './said';
+import { warningOffers, warns } from './warning';
+import { againstWhom, boardFor, FIRST_WISHES } from './wishes';
+
+/** The player's moves and Stockfish's in turn, a second apart. */
+function plays(board: Board, moves: string, from = 0): Board {
+  return moves.split(' ').reduce((now, uci, index) => {
+    const at = from + (index + 1) * 1000;
+    return owesMove(now) ? engineMove(now, playFen(now), uci, 3, at) : move(now, uci, at);
+  }, board);
+}
+const against = () => gameFrom('b1', { color: 'white', level: 3 });
+const two = (turns = false) => gameForTwo('b1', { turns });
+/** The rook goes to a3, where the bishop takes it. */
+const loses = () => plays(against(), 'a2a4 e7e5 a1a3');
+const warned = () => {
+  const board = loses();
+  const { fen, uci } = toCheck(board)!;
+  return warn(board, playFen(board), riskOf(fen, uci)!);
+};
+const MATE = 'f2f3 e7e5 g2g4 d8h4';
+
+describe('a word before a piece is lost', () => {
+  test('Stockfish waits, and the board shows what can be taken by what', () => {
+    const board = warned();
+    expect(warningOf(board)).toEqual({ piece: 'r', square: 'a3', by: { piece: 'b', square: 'f8' } });
+    expect(owesMove(board)).toBe(false);
+    expect(board.clue).toMatchObject({ arrows: [{ from: 'f8', to: 'a3', tone: 'bad' }], squares: ['a3'] });
+    expect(stripOf(board).left).toBe('Your rook on a3 can be taken');
+    expect(warningOffers(board)?.prompt).toBe('Your rook on a3 can be taken by the bishop on f8. Take it back?');
+    expect(warningOffers(board)?.options.map(({ label }) => label)).toEqual(['Take it back', 'Leave it', 'Stop warning me']);
+  });
+
+  test('taken back, it is the player\'s move again with nothing left on the board', () => {
+    const board = takeBack(warned());
+    expect(board.line.moves.map(({ san }) => san)).toEqual(['a4', 'e5']);
+    expect([warningOf(board), board.clue, warningOffers(board)]).toEqual([null, null, null]);
+  });
+
+  test('left as it is, Stockfish answers, and nothing is said again for a few moves', () => {
+    const left = letStand(warned());
+    expect(owesMove(left)).toBe(true);
+    expect(toCheck(left)).toBeNull();
+    const soon = plays(left, 'f8a3 b1a3 g8f6 g1f3');
+    expect(toCheck(soon)).toBeNull();
+    expect(toCheck(plays(soon, 'b8c6 e2e3 a7a6 d2d3'))).not.toBeNull();
+  });
+
+  test('one that comes late is dropped', () => {
+    const board = loses();
+    const { fen, uci } = toCheck(board)!;
+    const back = takeBack(board);
+    expect(warn(back, playFen(board), riskOf(fen, uci)!)).toBe(back);
+  });
+
+  test('is for who is new, for who asked, and for nobody who said no', () => {
+    const [quiet, asked] = [{ watch: null }, { watch: { said: [] } }];
+    expect([warns(DEFAULT_APPEARANCE, 'new', quiet), warns(DEFAULT_APPEARANCE, 'beginner', quiet), warns(DEFAULT_APPEARANCE, 'club', quiet), warns(DEFAULT_APPEARANCE, null, quiet)]).toEqual([true, true, false, false]);
+    expect(warns(DEFAULT_APPEARANCE, 'club', asked)).toBe(true);
+    expect([warns({ speaksUp: 'never' }, 'new', asked), warns({ speaksUp: 'often' }, 'strong', quiet)]).toEqual([false, true]);
+  });
+});
+
+describe('the clock', () => {
+  const timed = () => boardFor('b1', { ...FIRST_WISHES, against: 3, clock: '5' }, null, 0);
+  const left = (board: Board) => (board.subject.kind === 'play' && board.subject.clock ? [board.subject.clock.white, board.subject.clock.black] : null);
+
+  test('stands until the first move, and then each side uses its own time', () => {
+    expect(isTimed(timed())).toBe(false);
+    expect(clockOn(timed(), 0)).toEqual(timed());
+    const begun = clockOn(plays(timed(), 'e2e4'), 1000);
+    expect(left(plays(begun, 'e7e5', 3000))).toEqual([300_000, 297_000]);
+    expect(left(clockOff(plays(begun, 'e7e5', 3000), 10_000))).toEqual([294_000, 297_000]);
+  });
+
+  test('stands while something is laid over the board or waits for a word', () => {
+    expect(isTimed(warned())).toBe(false);
+    expect(isTimed({ ...plays(timed(), 'e2e4'), show: {} as Board['show'] })).toBe(false);
+  });
+
+  test('ends the game when nothing is left, for the other side if it can still win', () => {
+    const late = clockOff(clockOn(plays(timed(), 'e2e4 e7e5'), 2000), 400_000);
+    expect([playEnding(late), resultOf(late), howItEnded(late)]).toEqual(['time', 'lost', 'Time is up. Stockfish won']);
+    expect(owesMove(late) || isGame(late)).toBe(false);
+    const bare = { ...boardFor('b1', { ...FIRST_WISHES, against: 3, side: 'black', clock: '5' }, '8/8/8/8/4k3/8/4p3/4K3 b - - 0 1', 0) };
+    const kings = clockOff(clockOn(plays(bare, 'e4f3'), 1000), 400_000);
+    expect(playEnding(kings)).toBe('time');
+    expect(winnerOf(kings)).toBe('black');
+    const ours = clockOff(clockOn(plays(bare, 'e4f3 e1d2'), 2000), 400_000);
+    // White has only its king, so Black being late is a draw.
+    expect([playEnding(ours), resultOf(ours)]).toEqual(['draw', 'drew']);
+  });
+});
+
+describe('two people at one board', () => {
+  test('both sides move, Stockfish does not, and nothing is said of who is better', () => {
+    expect(conceals(two())).toBe(true);
+    const board = plays(two(), 'e2e4 e7e5 g1f3');
+    expect(board.line.moves.map(({ san, by }) => `${san} ${by}`)).toEqual(['e4 me', 'e5 me', 'Nf3 me']);
+    expect([owesMove(board), conceals(board), toCheck(board)]).toEqual([false, true, null]);
+    expect(stripOf(board)).toMatchObject({ side: 'black', left: 'Black to move', right: null });
+    expect(takeBack(board).line.moves).toHaveLength(2);
+  });
+
+  test('the board turns to whoever is to move, where they want that', () => {
+    const board = plays(two(true), 'e2e4');
+    expect([isToTurn(two(true)), isToTurn(board), isToTurn({ ...board, orientation: 'black' }), isToTurn(plays(two(), 'e2e4'))]).toEqual([false, true, false, false]);
+  });
+
+  test('it ends with a winner by colour, and then the evaluation is there', () => {
+    const mated = plays(two(), MATE);
+    expect([howItEnded(mated), conceals(mated)]).toEqual(['Checkmate. Black won', false]);
+    expect(howItEnded(resign(plays(two(), 'e2e4')))).toBe('Black gave up. White won');
+    expect(playAgain(mated, 'next')).toMatchObject({ line: { moves: [] }, opponent: null, subject: { people: { turns: false }, game: 'next' } });
+  });
+});
+
+describe('in words', () => {
+  test('how a game begins', () => {
+    expect(beginningOf(against())).toBe('A game against Stockfish, step 3. You are White. Your move.');
+    expect(beginningOf(gameFrom('b', { color: 'black', level: 1 }))).toBe('A game against Stockfish, step 1. You are Black. Stockfish begins.');
+    expect(beginningOf(two())).toBe('A game for two people. White to move.');
+    expect(beginningOf(plays(against(), 'e2e4'))).toBe('');
+  });
+
+  test('what each move was, and whose turn it is', () => {
+    const board = plays(against(), 'e2e4 g8f6');
+    expect(saidInGame(plays(against(), 'e2e4'))).toBe('You: pawn e4.');
+    expect(saidInGame(board)).toBe('Stockfish: knight f6. Your move.');
+    expect(saidInGame({ ...board, line: { ...board.line, cursor: 1 } })).toBeNull();
+    expect(saidInGame(plays(against(), 'd2d4 e7e6 c2c4 f8b4'))).toBe('Stockfish: bishop b4. You are in check. Your move.');
+    expect(saidInGame(plays(against(), MATE))).toBe('Stockfish: queen h4. Checkmate. Stockfish won.');
+    expect(saidInGame(plays(two(), 'd2d4 e7e6 c2c4 f8b4'))).toBe('Black: bishop b4. White is in check. White to move.');
+    expect(saidInGame(warned())).toBe('You: rook a3. Your rook on a3 can be taken by the bishop on f8. Take it back?');
+  });
+});
+
+describe('for the server', () => {
+  test('the moves of both sides at the step, once Stockfish has answered', () => {
+    const board = plays(against(), 'e2e4 e7e5');
+    expect(playedGame(board)).toEqual({ fen: START_FEN, color: 'white', level: 3, moves: ['e2e4', 'e7e5'], resigned: false });
+    expect(playedGame(resign(board))?.resigned).toBe(true);
+    expect(playedGame(plays(gameFrom('b', { color: 'white' }), 'e2e4'))).toBeNull();
+    expect(playedGame(plays(two(), 'e2e4 e7e5'))).toBeNull();
+    expect([gameId(board), gameId(playAgain(board, 'next')), gameId(gameFrom('b', { id: 'coach-7' }))]).toEqual(['b1', 'next', 'coach-7']);
+  });
+
+  test('a game that is over can be looked through, with its result and as none of the player\'s own', () => {
+    const at = new Date(2026, 11, 24);
+    const lost = plays(against(), MATE);
+    expect([canLookThrough(plays(against(), 'e2e4')), canLookThrough(lost)]).toEqual([false, true]);
+    expect(canLookThrough(resign(plays(gameFrom('b', { fen: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1', level: 3 }), 'e3e4')))).toBe(false);
+    expect(lookedAt(lost)).toEqual({ opponent: 'Stockfish, step 3', outcome: 'lost' });
+    const kept = keepGame(lost, at);
+    expect(kept).toMatchObject({ side: 'white', yours: false, result: '0-1' });
+    expect(kept.pgn).toContain('[White "You"]');
+    expect(kept.pgn).toContain('[Black "Stockfish, step 3"]');
+    expect(kept.pgn).toContain('[Date "2026.12.24"]');
+    expect(kept.pgn).toContain('1. f3 e5 2. g4 Qh4# 0-1');
+    const given = keepGame(resign(plays(two(), 'e2e4')), at);
+    expect(given.pgn).toContain('[Termination "Won by resignation"]');
+    expect(given).toMatchObject({ side: 'white', result: '1-0' });
+  });
+});
+
+describe('what somebody wants of a new game', () => {
+  test('any opponent, a person here among them', () => {
+    expect(againstWhom(4).map(({ label, detail }) => `${label}, ${detail}`)).toEqual([
+      'Near my level, Step 4', 'My first games, Step 1', 'Gentle, Step 3', 'Balanced, Step 5', 'Strong, Step 7', 'Full, Step 10', 'A person here, Same board',
+    ]);
+    expect(againstWhom(null)[0]!.detail).toBe('');
+  });
+
+  test('is on the board as it was asked for', () => {
+    const fen = '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1';
+    expect(boardFor('b', { ...FIRST_WISHES, against: 7, side: 'black' }, fen, 0)).toMatchObject({ opponent: 7, side: 'black', orientation: 'black', line: { start: fen } });
+    expect([0.2, 0.8].map((chance) => boardFor('b', { ...FIRST_WISHES, side: 'either' }, null, chance).side)).toEqual(['white', 'black']);
+    expect(boardFor('b', { ...FIRST_WISHES, against: 'person', turns: true, clock: '10' }, null, 0)).toMatchObject({ opponent: null, subject: { people: { turns: true }, clock: clockFor('10') } });
+  });
+});

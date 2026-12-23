@@ -4,7 +4,7 @@ import type { BoardEvent, BrilliantLine, BrilliantWhy, Color } from '@/api/types
 import type { AssistantItem, AssistantPart, UserItem } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
-import { choose, endAiGame, goOn, goTo, playStockfish, retry, showBoard, showMiss, showTried, showTry, teach, visit } from '../drive/actions';
+import { choose, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBoard, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { messageOf, tell } from '../drive/walks';
 import { invalidate } from '../resource';
 import { boardForCoach } from '../store/forCoach';
@@ -94,6 +94,9 @@ function act(one: Act, words: string) {
     case 'puzzles': return void puzzlesOf(thread.id, one.game);
     case 'play': return playStockfish({ fen: shownFen(board), color: board.side });
     case 'games': return visit('games');
+    case 'takeBack': return takeBack();
+    case 'letStand': return leaveIt();
+    case 'noWarnings': return noWarnings();
     case 'happens': return happens(board);
     case 'brilliant': return void whyBrilliant(thread, board, words, one.move);
     case 'board': return showBoard(one.id);

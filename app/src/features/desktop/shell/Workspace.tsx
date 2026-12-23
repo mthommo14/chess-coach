@@ -9,6 +9,8 @@ import '../styles/sheet.css';
 import { useEffect, useState, type CSSProperties } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
+import { newGame, setUp } from '../board/play/open';
+import { Table } from '../board/play/Table';
 import { Controls, Stage } from '../board/Stage';
 import { Coach } from '../coach/Coach';
 import { focusComposer } from '../coach/TextBox';
@@ -146,7 +148,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
             boards={boards}
             active={board.id}
             onOpen={showBoard}
-            edit={isLooking(space) ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, onPaste: pasteBoard }}
+            edit={isLooking(space) ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, onPaste: pasteBoard, onGame: () => newGame(), onSetUp: setUp }}
           />
         )}
         <ErrorBoundary key={board.id}>
@@ -157,6 +159,7 @@ function Rooms({ layout }: { readonly layout: Layout }) {
       {over === 'threads' && phone ? <Drawer onClose={close('threads')}>{side('drawer')}</Drawer> : null}
       {over === 'search' ? <Search places={places} onPaste={() => setOver('paste')} onClose={close('search')} /> : null}
       {over === 'paste' ? <Paste onPaste={pasteBoard} onClose={close('paste')} /> : null}
+      <Table />
       <Toaster />
       <Tip />
     </>

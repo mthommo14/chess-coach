@@ -7,6 +7,7 @@ import type { AiGameRequest, AiPlayers, BoardEvent, ChatSummary, Color, GameRevi
 import { submitDrill } from '@/features/puzzle/attemptQueue';
 import { localId } from '@/lib/ids';
 
+import { appearance, setAppearance } from '../appearance';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
@@ -18,7 +19,7 @@ import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { gameFrom, isAgainst, isPlaying, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { gameFrom, isAgainst, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
@@ -177,10 +178,11 @@ export const openAiGame = (id: string, title: string) => open(aiBoard(newId(), {
 export const openWalk = (id: string, title: string) => open(walkBoard(newId(), { id, title }));
 
 /** A game against Stockfish, from the start or from a position. */
-export function playStockfish({ fen, color, opponent = 'near', title, goal }: { readonly fen?: string; readonly color?: Color; readonly opponent?: Opponent; readonly title?: string; readonly goal?: 'win' | 'draw' | null } = {}) {
-  const board = { ...gameFrom(newId(), { fen, color, title, goal }), opponent };
-  update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now()));
-}
+export const playStockfish = ({ fen, color, opponent = 'near', title, goal }: { readonly fen?: string; readonly color?: Color; readonly opponent?: Opponent; readonly title?: string; readonly goal?: 'win' | 'draw' | null } = {}) =>
+  startGame({ ...gameFrom(newId(), { fen, color, title, goal }), opponent });
+
+/** Any game that begins now, in a thread of its own. */
+export const startGame = (board: Board) => update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now()));
 
 const HOW: readonly { readonly how: WalkHow; readonly label: string; readonly message: string }[] = [
   { how: 'together', label: 'Walk through it together', message: 'Walk me through it together.' },
@@ -381,7 +383,22 @@ export function drillLesson(lesson: Lesson, line: LessonLine) {
 // ---------- against Stockfish ----------
 
 export const takeBack = () => change(takenBack);
-export const resign = () => change(resigned);
+/** The move stays, though it loses a piece. */
+export const leaveIt = () => change(letStand);
+
+/** The same setting as "Speaks up" under You, so that it holds for the next game too. */
+export function noWarnings() {
+  const { speaksUp } = appearance();
+  setAppearance({ speaksUp: 'never' });
+  leaveIt();
+  showToast('The coach no longer speaks up by itself. You can change that under You.', { action: { label: 'Undo', run: () => setAppearance({ speaksUp }) } });
+}
+
+export function resign() {
+  const before = workspace.onShow();
+  change(resigned);
+  if (workspace.onShow() !== before) showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
+}
 
 /** The same position against Stockfish once more, or the same line of a drill. */
 export function playAgain() {

@@ -9,7 +9,7 @@ type Opening = EncyclopediaFound['openings'][number];
 
 /** Where a row leads. The search only says it, and shell/lead.ts goes there. */
 export type Goal =
-  | { readonly do: 'new' | 'turn' | 'paste' | 'refresh' }
+  | { readonly do: 'new' | 'turn' | 'paste' | 'refresh' | 'begin' | 'setup' }
   | { readonly do: 'visit'; readonly view: LibraryView }
   | { readonly do: 'thread'; readonly id: string }
   | { readonly do: 'teach' | 'play'; readonly opening: Opening }
@@ -80,6 +80,8 @@ export function openingName(whole: string): { readonly short: string; readonly f
 const COMMANDS: readonly { readonly title: string; readonly also: string; readonly hotkey?: string; readonly goal: Goal }[] = [
   { title: 'New thread', also: 'new chat board conversation', hotkey: 'Alt N', goal: { do: 'new' } },
   { title: 'Turn the board', also: 'flip rotate side', hotkey: 'F', goal: { do: 'turn' } },
+  { title: 'A new game', also: 'play against stockfish computer opponent person friend two players clock timer', goal: { do: 'begin' } },
+  { title: 'Set up a position', also: 'empty board place pieces editor', goal: { do: 'setup' } },
   { title: 'Paste a game or a position', also: 'pgn fen import add', goal: { do: 'paste' } },
 ];
 /** Other words for the places of the library. */

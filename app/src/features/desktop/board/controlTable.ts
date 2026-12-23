@@ -35,7 +35,7 @@ export interface Facts {
   readonly back: string | null;
   /** Which steps there are from here. A lesson goes on past the moves on the board, and then `start` and `end` say where those moves end. */
   readonly can: { readonly back: boolean; readonly on: boolean; readonly start?: boolean; readonly end?: boolean };
-  /** A game against Stockfish is over. */
+  /** A game against Stockfish or between two people is over. */
   readonly over: boolean;
   /** The move on the board is the player's own, and the review has a grade for it. */
   readonly graded: boolean;
@@ -121,7 +121,8 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const looksBack = line.cursor < line.moves.length;
       const back: Control = off({ act: 'takeBack', look: 'bare', label: 'Take back', icon: 'undo-2' }, line.moves.length === 0);
       // Nobody answers: a line to walk along.
-      if (board.opponent === null) return { left: steps(facts, null), right: [back] };
+      const two = subject.people !== null;
+      if (board.opponent === null && !two) return { left: steps(facts, null), right: [back] };
       if (facts.over) {
         const again: Control = { act: 'playAgain', look: 'ink', label: 'Play again', hotkey: 'Enter' };
         // Who goes through it needs the steps, and gets them where they always are.
@@ -131,7 +132,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       // Nothing to take back or to resign before the first move.
       const fresh = line.moves.length === 0;
       return {
-        left: [HINT, back],
+        left: two ? [back] : [off(HINT, subject.warning !== null), back],
         right: [off({ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }, fresh)],
       };
     }

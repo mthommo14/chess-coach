@@ -14,6 +14,7 @@ import { gradeOf, type Grade } from '../reviewModel';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
+import { isGame, playFen } from '../store/play';
 import { conceals, controllerOf, isLoading, stripOf, type Fact } from '../store/status';
 import { useBoard } from '../store/workspace';
 import { controlsOf } from './controlTable';
@@ -23,6 +24,9 @@ import { EvalBar } from './EvalBar';
 import { Line } from './Line';
 import { aheadOf, lasting, lineOn, refusedOf, saidOf } from './onShow';
 import { overlayOf } from './overlay';
+import { Clocks } from './play/Clocks';
+import { saidInGame } from './play/said';
+import { useRefusal } from './play/useRefusal';
 import { usePen } from './pen';
 import { gradesFor, pliesOf, sentenceFor } from './plies';
 import { Chapters, Graph, Pips, Slot } from './Slot';
@@ -48,17 +52,20 @@ export function Stage({ size }: { readonly size: number }) {
 
   const strip = stripOf(board, { review, ai });
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
+  const [refusal, refuse] = useRefusal(shownFen(board));
+  const clock = board.subject.kind === 'play' && isGame(board) ? board.subject.clock : null;
   return (
     <>
       <Strip
-        who={{ text: strip.left, side: strip.side, sign: strip.who === 'coach' }}
+        who={refusal === null ? { text: strip.left, side: strip.side, sign: strip.who === 'coach' } : { text: refusal }}
         fact={fact}
+        clocks={clock ? <Clocks clock={clock} fen={playFen(board)} /> : null}
         evaluation={strip.right === 'engine' && !hidden ? evaluation : null}
         shown={shown}
       />
       <div className="play">
         <EvalBar cp={evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
-        <Position board={board} review={review} ai={ai} evaluation={evaluation} size={size} />
+        <Position board={board} review={review} ai={ai} evaluation={evaluation} size={size} onRefuse={refuse} />
       </div>
       <Moves board={board} review={review} ai={ai} />
     </>
@@ -66,12 +73,13 @@ export function Stage({ size }: { readonly size: number }) {
 }
 
 /** The board itself, with what is drawn on it. */
-function Position({ board, review, ai, evaluation, size }: {
+function Position({ board, review, ai, evaluation, size, onRefuse }: {
   readonly board: Board;
   readonly review: GameReview | null;
   readonly ai: AiGame | null;
   readonly evaluation: Evaluation;
   readonly size: number;
+  readonly onRefuse: (says: string) => void;
 }) {
   const { arrows } = useAppearance();
   const pen = usePen();
@@ -98,6 +106,7 @@ function Position({ board, review, ai, evaluation, size }: {
       arrows={over.arrows}
       squares={over.squares}
       refused={refusedOf(board)}
+      onRefuse={onRefuse}
       drawing={board.drawn}
       onDraw={draw}
       pen={pen}
@@ -123,7 +132,7 @@ function Moves({ board, review, ai }: { readonly board: Board; readonly review: 
       </div>
       <Controls />
       <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
-        {isLoading(board) ? '' : saidOf(line)}
+        {isLoading(board) ? '' : (saidInGame(board) ?? saidOf(line))}
         {/* The same words for another move are said again. */}
         {line.cursor % 2 === 1 ? '\u00a0' : ''}
       </span>

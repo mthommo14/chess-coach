@@ -40,6 +40,7 @@ import type {
   NewPlayer,
   Note,
   OkResponse,
+  PlayedGame,
   Path,
   PlayerChange,
   PlayerDetails,
@@ -167,7 +168,7 @@ function noteAnswer({ status, headers }: { readonly status: number; readonly hea
 /** A request that is given up when it takes too long. */
 async function requestJson<T>(
   path: string,
-  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number } = {},
+  { limit, signal, ...init }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; limit?: number } = {},
 ): Promise<T> {
   const own = new AbortController();
   const stop = () => own.abort();
@@ -293,6 +294,8 @@ export const api = {
   jobs: async (signal?: AbortSignal) => (await requestJson<{ jobs: Job[] }>('/jobs', { signal })).jobs,
   job: (id: string, signal?: AbortSignal) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }),
   startJob: (job: JobRequest) => requestJson<Job>('/jobs', { method: 'POST', body: job }),
+  /** A game against Stockfish on the app's own board, so that the path and the coach know of it. */
+  keepPracticeGame: (id: string, game: PlayedGame) => requestJson<{ id: string; result: string | null }>(`/practice-games/${encodeURIComponent(id)}`, { method: 'PUT', body: game }),
   strength: (signal?: AbortSignal) => requestJson<Strength>('/strength', { signal }),
   /** The ten steps of Stockfish as an opponent, the same for every player. */
   steps: async (signal?: AbortSignal) => (await requestJson<{ steps: StockfishStep[] }>('/steps', { signal })).steps,

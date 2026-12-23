@@ -176,7 +176,7 @@ function withClock(board: Board, how: (clock: Clock) => Clock): Board {
   return !next || next === clock ? board : change(board, { clock: next });
 }
 
-export const clockOn = (board: Board, now: number): Board => withClock(board, (clock) => startClock(clock, now));
+export const clockOn = (board: Board, now: number): Board => (isTimed(board) ? withClock(board, (clock) => startClock(clock, now)) : board);
 /** What the side to move has used is taken off, and when nothing is left the game is over. */
 export const clockOff = (board: Board, now: number): Board => withClock(board, (clock) => stopClock(clock, turnOf(playFen(board)), now));
 

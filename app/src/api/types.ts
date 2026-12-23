@@ -551,6 +551,16 @@ export interface OkResponse {
 
 // ---------- games, reviews and progress (the web workspace) ----------
 
+/** A game against Stockfish that was played in the app, with the moves of both sides. */
+export interface PlayedGame {
+  readonly fen: string;
+  readonly color: Color;
+  /** The step of Stockfish's strength. */
+  readonly level: number;
+  readonly moves: readonly string[];
+  readonly resigned: boolean;
+}
+
 export type GameOutcome = 'won' | 'lost' | 'drew';
 export type TimeClass = 'rapid' | 'blitz' | 'bullet' | 'daily';
 /** Chess.com's bands of expected points lost. */

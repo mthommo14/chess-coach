@@ -20,6 +20,8 @@ test.each<[Goal, unknown[]]>([
   [{ do: 'new' }, ['newThread']],
   [{ do: 'turn' }, ['flip']],
   [{ do: 'paste' }, ['paste']],
+  [{ do: 'begin' }, ['newGame']],
+  [{ do: 'setup' }, ['setUp']],
   [{ do: 'refresh' }, ['refresh']],
   [{ do: 'visit', view: 'puzzles' }, ['visit', 'puzzles']],
   [{ do: 'thread', id: 't1' }, ['openThread', 't1']],

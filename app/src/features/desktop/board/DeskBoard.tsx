@@ -15,6 +15,7 @@ import { Arrows, Coordinates, SquareGrid, Strokes } from './BoardParts';
 import { GradeMark } from './GradeMark';
 import { addStroke, aheadDestinations, aheadNow, aimedAt, isNext, ownSquares, toneOf, type Ahead, type Destinations, type Drawing, type Stroke } from './hand';
 import { PieceImage, pieceName } from './pieces';
+import { whyNot } from './play/refused';
 import { Promotion } from './Promotion';
 import { playSound, soundOf } from './sound';
 
@@ -49,6 +50,8 @@ export interface DeskBoardProps {
   readonly onTouch?: () => void;
   /** Grows with every move that was not the answer: the piece goes back to where it was. */
   readonly refused?: number;
+  /** Why a piece does not go where it was put, in one line. */
+  readonly onRefuse?: (says: string) => void;
 }
 
 /** The pieces on the board and how they got there from the position before. */
@@ -199,9 +202,12 @@ export function DeskBoard(props: DeskBoardProps) {
     onMove(from + to);
   };
 
-  /** Says why a piece did not go there, without a word on the screen: the king that is in check, or the dots that are there already. */
-  const refuse = () => {
-    setStatus(check ? 'Your king is in check. This does not help it' : 'That piece cannot go there');
+  /** Says why a piece did not go there, and shows the king that is in check. */
+  const refuse = (from: string, to: string) => {
+    if (!fen) return;
+    const says = early ? 'That piece cannot go there.' : whyNot(fen, from, to);
+    setStatus(says);
+    props.onRefuse?.(says);
     if (check) root.current?.querySelector('.check')?.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 260, iterations: 2 });
   };
 
@@ -215,7 +221,7 @@ export function DeskBoard(props: DeskBoardProps) {
       setStatus(`${pieceName(at.get(square)!)} on ${square}, ${plural(reach.get(square)?.length ?? 0, 'move')}`);
     } else {
       setPicked(null);
-      if (inHand && square !== inHand) refuse();
+      if (inHand && square !== inHand) refuse(inHand, square);
     }
   };
 
@@ -324,7 +330,7 @@ export function DeskBoard(props: DeskBoardProps) {
       return;
     }
     if (lifted) bringBack(hand.square, lifted, 0);
-    if (square && square !== hand.square) refuse();
+    if (square && square !== hand.square) refuse(hand.square, square);
   };
 
   // ---------- keyboard ----------

@@ -9,6 +9,7 @@ import { flushAttempts, submitAttempt } from '@/features/puzzle/attemptQueue';
 import { loadProgress, saveProgress } from '@/features/puzzle/setProgress';
 
 import { useAppearance } from '../appearance';
+import { firstWarn, useWarned, usePlaying } from '../board/play/playing';
 import { readAll, readKnown, readWords, sendUnsent } from '../coach/turns';
 import { useWatching } from '../coach/watching';
 import { drillTurn } from '../drill';
@@ -48,6 +49,7 @@ export function Drivers() {
   useWatching();
   useDrill(board);
   useOpponent(board);
+  usePlaying(board);
   useAiFollowing();
   useServerWatch();
   useWords();
@@ -128,20 +130,23 @@ function useOpponent(board: Board) {
   const { status } = useEngine();
   const fen = owesMove(board) && step && status !== 'failed' ? playFen(board) : null;
   const last = board.line.moves.at(-1)?.uci.slice(2, 4) ?? null;
+  const warned = useWarned(board);
   const { id } = board;
   useEffect(() => {
     if (fen === null || !step) return undefined;
     const asked = performance.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const cancel = engine.play({ fen, last, step }, (uci) => {
-      // An answer in the same instant reads as one move, not two.
-      timer = setTimeout(() => change((now) => engineMove(now, fen, uci, step.step), id), Math.max(0, asked + REPLY_LEAST_MS - performance.now()));
-    });
+    const answer = () =>
+      engine.play({ fen, last, step }, (uci) => {
+        // An answer in the same instant reads as one move, not two.
+        timer = setTimeout(() => change((now) => engineMove(now, fen, uci, step.step, Date.now()), id), Math.max(0, asked + REPLY_LEAST_MS - performance.now()));
+      });
+    const cancel = firstWarn(warned, fen, id, answer);
     return () => {
       cancel();
       clearTimeout(timer);
     };
-  }, [fen, last, step, id]);
+  }, [fen, last, step, warned, id]);
 }
 
 // ---------- what goes on by itself ----------
