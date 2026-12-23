@@ -147,7 +147,9 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
               {lead.kind === 'walk' ? 'Carry on' : lead.kind === 'step' ? beginWords(lead.todo) : 'See the line'}
             </Btn>
           )}
-          <Btn onClick={() => visit('lessons', ANY)}>Teach me something else</Btn>
+          <Btn look={lead.kind === 'none' ? 'ink' : 'bare'} onClick={() => visit('lessons', ANY)}>
+            {lead.kind === 'none' ? 'Teach me something' : 'Teach me something else'}
+          </Btn>
         </>
       }
     >

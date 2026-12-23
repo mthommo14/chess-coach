@@ -290,6 +290,7 @@ kbd {
 }
 .entry input {
   flex: 1;
+  min-width: 0;
   height: 36px;
   padding: 0 8px;
 }

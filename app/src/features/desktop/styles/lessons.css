@@ -19,6 +19,9 @@
 :is(.lessons, .encyclopedia) .section > p:not(.about) {
   max-width: 640px;
 }
+:is(.lessons, .encyclopedia) .page > :is(.skeleton, .notice) {
+  margin-top: 24px;
+}
 .all-steps {
   margin-top: 8px;
 }
