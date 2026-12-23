@@ -107,7 +107,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
-| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs and practice games), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
+| `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs, practice games, settings and what the paid models have cost, so the ceiling of the day starts again), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
 ## What Stockfish has already found
 

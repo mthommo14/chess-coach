@@ -232,6 +232,29 @@ def test_reset_state_empties_every_table_and_backs_up_first(data_dir, tmp_path):
     assert [a["id"] for a in state.attempts()] == [1, 2]
 
 
+def test_reset_state_leaves_nothing_in_any_table_the_database_has(data_dir):
+    """The tables are asked of the database, so that one added later cannot be forgotten."""
+    state.init()
+    word = "said-to-the-coach"
+    with sqlite3.connect(config.state_db()) as con:  # without foreign keys and checks: only the rows matter here
+        con.execute("PRAGMA ignore_check_constraints = ON")
+        sql = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'migrations'"
+        tables = [name for (name,) in con.execute(sql)]
+        for table in tables:
+            columns = con.execute(f"PRAGMA table_info({table})").fetchall()
+            row = [word if kind == "TEXT" else 7 for _, _, kind, *_ in columns]
+            con.execute(f"INSERT INTO {table} VALUES ({', '.join('?' * len(row))})", row)
+    con.close()
+    assert word.encode() in config.state_db().read_bytes()
+
+    assert state.reset() == dict.fromkeys(tables, 1)
+    with state.connect() as con:
+        assert {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in tables} == dict.fromkeys(tables, 0)
+        assert con.execute("SELECT count(*) FROM migrations").fetchone()[0] > 0
+    kept = b"".join(f.read_bytes() for f in data_dir.glob(f"{config.state_db().name}*"))
+    assert word.encode() not in kept
+
+
 def test_reset_state_command_asks_first(data_dir, monkeypatch, capsys, tmp_path):
     from chess_coach import cli
 

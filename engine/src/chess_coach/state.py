@@ -779,8 +779,9 @@ def save_walk_place(walk_id: str, place: dict) -> str:
 
 # ---------- reset ----------
 
-STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "chat_history",
-                "model_spend", "model_spend_by", "board_events", "lessons", "lesson_drills", "coach_memory", "jobs",
+# Every table a player has, and the order `reset` empties them in: one that points at another comes before it.
+STATE_TABLES = ("puzzle_set_items", "puzzle_sets", "attempts", "chat_sessions", "chat_messages", "chat_history",
+                "model_spend_by", "model_spend", "board_events", "lesson_drills", "lessons", "coach_memory", "jobs",
                 "simulations", "puzzle_mistakes", "player_settings", "walks")  # fmt: skip
 
 
@@ -838,22 +839,15 @@ def backup(to_dir: Path | None = None) -> Path:
 
 
 def reset() -> dict[str, int]:
-    """Delete every puzzle set, set item, attempt, chat session, board event, lesson, lesson drill, memory, job and
-    practice game; returns how many rows each had.
+    """Delete every row of every table in STATE_TABLES; returns how many rows each had.
 
     The analytics and the library are untouched. Claude Code keeps its own copy of each conversation under
     ~/.claude/projects/, which nothing reaches once its chat session row is gone.
     """
     _only_here()
     with connect() as con:
-        before = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
-        # Children before their parents.
-        order = ("puzzle_set_items", "attempts", "lesson_drills", "lessons", "puzzle_sets", "chat_sessions",
-                 "chat_messages", "board_events", "coach_memory", "jobs", "simulations",
-                 "puzzle_mistakes", "player_settings")  # fmt: skip
-        for table in order:
-            con.execute(f"DELETE FROM {table}")
-        con.execute("DELETE FROM sqlite_sequence WHERE name IN ('attempts', 'lesson_drills')")
+        before = {t: con.execute(f"DELETE FROM {t}").rowcount for t in STATE_TABLES}
+        con.execute("DELETE FROM sqlite_sequence")  # the ids start at 1 again
     with connect() as con:
         con.isolation_level = None
         con.execute("VACUUM")
