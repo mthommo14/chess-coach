@@ -75,6 +75,16 @@ export function boardNames(boards: readonly Board[]): readonly string[] {
 /** The board a thread is named after: the first with something of its own on it. */
 const mainOf = (thread: Thread): Board => thread.boards.find((board) => nameOf(board) !== null) ?? boardOf(thread);
 
+const PLAINLY = { game: 'The game', ai: 'The game', puzzles: 'The puzzle', lesson: 'The lesson', walk: 'The lesson', note: 'The note' } as const;
+
+/** The same in a thread. Its title is right beside them, so the board it is named after does not say it again. */
+export function tabNames(thread: Thread): readonly string[] {
+  const { subject, id } = mainOf(thread);
+  const title = titleOf(thread);
+  const plain = subject.kind !== 'play' ? PLAINLY[subject.kind] : subject.label !== null || isAgainst(mainOf(thread)) ? 'The game' : null;
+  return boardNames(thread.boards).map((name, index) => (plain !== null && thread.boards[index]!.id === id && name === title ? plain : name));
+}
+
 export const NEW_THREAD = 'New thread';
 
 export function titleOf(thread: Thread): string {
@@ -115,7 +125,7 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
       if (isGame(main)) return `Move ${playFen(main).split(' ')[5]}`;
       if (thread.asked !== null) return 'Question';
       if (line.moves.length > 0) return plural(Math.ceil(line.moves.length / 2), 'move');
-      return hasBegun(main) ? 'Board' : 'Say something, or move a piece';
+      return hasBegun(main) ? 'Board' : 'Ask, or move a piece';
     }
   }
 }

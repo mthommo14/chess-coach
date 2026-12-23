@@ -21,7 +21,7 @@ import { layoutOf, type Layout } from '../geometry';
 import { usePage } from '../page';
 import { shownFen } from '../store/line';
 import type { LibraryView } from '../store/model';
-import { boardNames, titleOf } from '../store/names';
+import { boardNames, tabNames, titleOf } from '../store/names';
 import { wayBack } from '../store/status';
 import { isUnsolved } from '../store/subjects';
 import { activeThread, boardOf, isLooking, placeOf, tintOf } from '../store/threads';
@@ -78,7 +78,7 @@ function Rooms({ layout, worn }: { readonly layout: Layout; readonly worn: Threa
   const thread = activeThread(space);
   const place = placeOf(space);
   const board = boardOf(place);
-  const names = boardNames(place.boards);
+  const names = library ? boardNames(place.boards) : tabNames(thread);
   const boards = place.boards.map((one, index) => ({ id: one.id, name: names[index]!, fen: shownFen(one), flip: one.orientation === 'black' }));
   const places = sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
   const page = places.find((one) => one.view === library);

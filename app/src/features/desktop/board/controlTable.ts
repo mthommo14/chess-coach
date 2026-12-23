@@ -148,10 +148,10 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       }
       if (looksBack) return { left: steps(facts, null), right: [NOW] };
       // Nothing to take back or to resign before the first move.
-      const fresh = line.moves.length === 0;
+      if (line.moves.length === 0) return { left: two ? [] : [HINT], right: [] };
       return {
         left: two ? [back] : [off(HINT, subject.warning !== null), back],
-        right: [off({ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }, fresh)],
+        right: [{ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }],
       };
     }
 

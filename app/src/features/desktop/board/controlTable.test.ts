@@ -105,7 +105,10 @@ describe('at one board', () => {
 
 describe('against Stockfish', () => {
   test('while it goes on', () => expect(row(board(PLAY, { line: at(2) }))).toBe('Hint, Take back | Resign'));
-  test('before the first move', () => expect(row(board(PLAY))).toBe('Hint, Take back (off) | Resign (off)'));
+  test('before the first move there is nothing to take back or to resign', () => {
+    expect(row(board(PLAY))).toBe('Hint | ');
+    expect(row(board({ ...PLAY, people: { turns: true } }, { opponent: null }))).toBe(' | ');
+  });
   test('looking back', () => expect(row(board(PLAY, { line: at(1) }))).toBe(`${steps('')} | Go to now`));
   test('over', () => expect(row(board(PLAY, { line: at(2) }), { over: true })).toBe('Play again (ink) | Go through it'));
   test('and gone through', () => expect(row(board(PLAY, { line: at(0) }), { over: true })).toBe(`${steps('')} | Play again (ink)`));

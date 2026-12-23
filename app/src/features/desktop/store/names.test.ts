@@ -3,7 +3,7 @@ import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
 import { freeBoard, type Board, type Thread } from './model';
 import { move } from './moves';
-import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, shortOpening, stateOf, titleOf } from './names';
+import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, shortOpening, stateOf, tabNames, titleOf } from './names';
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
 import { gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
@@ -18,6 +18,17 @@ describe('names', () => {
     const lesson = lessonBoard('c', { id: 'l', opening: { name: 'Ponziani Opening' } });
     expect(boardNames([freeBoard('a'), freeBoard('b'), game(), lesson])).toEqual(['Board', 'Board 2', 'Lost to example_friend', 'Ponziani']);
     expect(shortOpening('Caro-Kann Defense: Advance Variation')).toBe('Caro-Kann');
+  });
+
+  test('of the board a thread is named after are not the title once more', () => {
+    const played = move(freeBoard('a'), 'e2e4', 0);
+    expect(tabNames(makeThread('t', 'blue', [game(), freeBoard('b')]))).toEqual(['The game', 'Board']);
+    expect(tabNames(thread(played))).toEqual(['The game']);
+    expect(tabNames(thread(setBoard('s', 'set', 'Forks')))).toEqual(['The puzzle']);
+    expect(tabNames(thread(freeBoard('a')))).toEqual(['Board']);
+    // A thread that was given a name says nothing of what is on the board.
+    expect(tabNames(thread(game(), { name: 'Sunday' }))).toEqual(['Lost to example_friend']);
+    expect(tabNames(thread({ ...game(), name: 'Round 4' }))).toEqual(['Round 4']);
   });
 
   test('of a thread are what it is about, then the first question, and the player has the last word', () => {
@@ -43,7 +54,7 @@ describe('names', () => {
 
 test('the second line says what kind of thing it is and how far it is', () => {
   const says = (board: Board, set: Partial<Thread> = {}) => aboutOf(thread(board, set), NOW);
-  expect(says(freeBoard('a'))).toBe('Say something, or move a piece');
+  expect(says(freeBoard('a'))).toBe('Ask, or move a piece');
   expect(says(freeBoard('a'), { asked: 'Why?' })).toBe('Question');
   expect(says(game())).toBe('Game, 20 December');
   expect(says(about<'game'>(game(), { toSee: [3, 9] }))).toBe('2 moments to look at');
@@ -86,7 +97,7 @@ describe('the list', () => {
     const later = chat('s2', { used_at: '2026-12-24T10:00:00Z', about: { kind: 'game', id: '1', title: 'Beat example_friend' } });
     expect(rowsOf({ ...space, known: [chat('s1'), later] }).map(({ id, title, about: is, away }) => [id, title, is, away])).toEqual([
       ['s2', 'Beat example_friend', 'Game', true],
-      ['a', NEW_THREAD, 'Say something, or move a piece', false],
+      ['a', NEW_THREAD, 'Ask, or move a piece', false],
       ['s1', 'What is a pin?', 'Question', true],
     ]);
   });

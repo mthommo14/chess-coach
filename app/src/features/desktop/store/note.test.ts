@@ -28,7 +28,7 @@ test('a board with an answer asks first, and says nothing that gives it away', (
   const wrong = move(asks!, 'a1a7', 0);
   expect(wrong.line.moves).toHaveLength(0);
   expect(stripOf(wrong)).toMatchObject({ left: 'Not that one. Your move', right: null });
-  expect(sentenceFor(boards({ answer: MATE, text: 'Checkmate, you win!' })[0]!)).toBeNull();
+  expect(sentenceFor(boards({ answer: MATE, text: 'Checkmate, you win!' })[0]!)).toBe('Find the best move.');
   expect(stripOf(move(asks!, 'a1a8', 0))).toMatchObject({ left: 'Checkmate' });
 });
 
