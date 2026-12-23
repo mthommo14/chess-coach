@@ -1,104 +1,158 @@
-import type { PuzzleSet, Puzzle } from '@/api/types';
-import { chatReducer } from '@/features/chat/chatReducer';
+import type { Puzzle, PuzzleSet, Walk } from '@/api/types';
+import { chatReducer, INITIAL_CHAT_STATE, type ChatState } from '@/features/chat/chatReducer';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import { makeShow, startShow, tryMove } from './layers';
 import { lineFrom } from './line';
-import { newTab, newWorkspace, START_FEN, type Tab } from './old';
+import { freeBoard, newBoard, START_FEN, type Board, type Thread, type Workspace } from './model';
 import { move } from './moves';
-import { adopt, follow, indexOf, keptTab, mergeOrder, readIndex, readTab, restore } from './persist';
-import { actOnPuzzle, setLoaded, setTab } from './subjects';
-import { openTab } from './tabs';
+import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
+import { gameFrom } from './play';
+import { actOnPuzzle, gameBoard, sessionOf, setBoard, setLoaded } from './subjects';
+import { makeThread, newWorkspace, startThread } from './threads';
+import { walkBoard, walkStep, walkTry } from './walk';
 
-const again = (tab: Tab, elsewhere = false) => readTab(JSON.parse(JSON.stringify(keptTab(tab))), 5, elsewhere);
-const play = (id = 'a') => newTab(id, { kind: 'play', label: null });
-const game = (): Tab => ({
-  ...newTab('g', { kind: 'game', id: '1', speed: 'rapid', outcome: 'lost', ready: true }),
+const written = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
+const again = (thread: Thread) => readThread(written(keptThread(thread)))!.thread;
+const holding = (board: Board, set: Partial<Thread> = {}) => makeThread('t', 'teal', [board], set);
+const boardAgain = (board: Board) => again(holding(board)).boards[0]!;
+
+const game = (): Board => ({
+  ...gameBoard('g', { id: '1', time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' }),
   line: { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'e7e5' }], 'me'), cursor: 1 },
 });
-const asking = (tab: Tab): Tab => ({
-  ...tab,
-  chat: {
-    sessionId: 's', error: null, turn: { status: 'running', startedAt: '2026-12-22T00:00:00Z', assistantId: 'x' },
-    items: [{ kind: 'user', id: 'u', text: 'Why?', createdAt: 'now' }, { kind: 'assistant', id: 'x', parts: [], createdAt: 'now', status: 'streaming' }],
-  },
-});
+/** A question on its way, with what has come of its answer. */
+const ASKING: ChatState = {
+  sessionId: 's',
+  error: null,
+  turn: { status: 'running', startedAt: '2026-12-22T00:00:00Z', assistantId: 'x' },
+  items: [
+    { kind: 'user', id: 'u', text: 'Why?', createdAt: '2026-12-22T00:00:00Z' },
+    { kind: 'assistant', id: 'x', parts: [], createdAt: '2026-12-22T00:00:00Z', status: 'streaming' },
+  ],
+};
 
 describe('after a reload', () => {
-  test('a game, a trial and a draft are where they were', () => {
-    const tab = { ...tryMove(game(), 'g8f6'), draft: 'why?', opponent: 5 as const };
-    expect(again(tab)).toEqual(tab);
+  test('a game, the moves tried in it, a name, a draft and the choices are where they were', () => {
+    const choices = { prompt: 'Which?', options: [{ label: 'This', message: 'This one', detail: null, start: null }] };
+    const thread = holding({ ...tryMove(game(), 'g8f6'), name: 'Mine' }, { name: 'Lost it', draft: 'why?', choices, used: 5, asked: 'Why?' });
+    expect(again(thread)).toEqual(thread);
+  });
+
+  test('a game against Stockfish keeps its step', () => {
+    const board = gameFrom('p', { level: 7, color: 'black' });
+    expect(boardAgain(board)).toEqual(board);
   });
 
   test('a demonstration waits at its step', () => {
     const show = makeShow({ kind: 'why', title: '1.e4', start: START_FEN, steps: [{ uci: 'e2e4', san: 'e4', says: 'x', attacks: [], cp: 20 }] }, true);
-    expect(again(startShow(game(), { ...show, at: 1 }))!.show).toEqual({ ...show, at: 1, playing: false });
+    expect(boardAgain(startShow(game(), { ...show, at: 1 })).show).toEqual({ ...show, at: 1, playing: false });
   });
 
   test('a half-solved puzzle starts again with what counts against it', () => {
     const puzzle = (fixtures as unknown as Puzzle[]).find((one) => one.id === 'mine:143211223344:21:missed_chance')!;
     const set = { id: 's1', title: '', count: 1, attempted: 0, puzzles: [puzzle] } as unknown as PuzzleSet;
-    const opened = actOnPuzzle(setLoaded(setTab('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
-    const half = again(move(opened, 'd5c7', 0))!;
+    const opened = actOnPuzzle(setLoaded(setBoard('p', 's1'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+    const tried = move(opened, 'd5c7', 0);
+    // What counts against it is kept with the results of the set.
+    const half = setLoaded(boardAgain(tried), set, sessionOf(tried)!.progress, 0);
     expect(half.line.moves).toEqual([]);
     expect(half.subject).toMatchObject({ session: { puzzle: { phase: 'intro', mistakes: 1 } } });
   });
 
-  test('an answer that was cut off can be asked for again', () => {
-    expect(again(asking(play()))!.chat).toMatchObject({ turn: { status: 'idle' }, error: { kind: 'dropped', retryOf: 'u' } });
+  test('a lesson waits at its step, without the move that was being looked at', () => {
+    const board = { id: 'w:1:0', title: '', kind: 'find_move', prompt: 'Which?', fen: START_FEN, moves: [], arrows: [], highlights: [], answers: [], orientation: 'white', caption: '', lead: null, place: null };
+    const walk = { id: 'w', title: 'Forks', side: 'white', how: 'together', parts: [], status: 'going', part: '1', step: 0, steps: 1, says: '', board } as unknown as Walk;
+    const asked = walkStep(walkBoard('b', walk), walk, { plays: true });
+    const back = boardAgain(walkTry(asked, 'e2e4'));
+    expect(back.line.moves).toEqual([]);
+    expect(back.subject).toMatchObject({ kind: 'walk', walk: { id: 'w' }, trying: null });
   });
 
-  test('so can one whose stream the browser ended just before the page went', () => {
-    const tab = asking(play());
-    const cut = { ...tab, chat: chatReducer(tab.chat, { type: 'stream_closed_early' }) };
-    expect(again(cut)!.chat).toEqual(cut.chat);
+  test('the words are read from the server, and only what it does not have is kept', () => {
+    const remark = { kind: 'notice', id: 'n', text: 'Now you try.', createdAt: '2026-12-22T00:00:00Z', local: 1 } as const;
+    const done = chatReducer(ASKING, { type: 'event', event: { event: 'done', data: {} }, partId: 'p' });
+    const thread = holding(freeBoard('a'), { chat: { ...done, items: [...done.items, remark] } });
+    expect(keptThread(thread)).toMatchObject({ session: 's', turns: 1, items: [remark], cut: null });
+    expect(again(thread)).toMatchObject({ words: 'kept', chat: { sessionId: 's', items: [remark] } });
+  });
+
+  test('a question without its whole answer is kept, to look for the answer or to ask again', () => {
+    expect(again(holding(freeBoard('a'), { chat: ASKING }))).toMatchObject({ cut: 'u', chat: { turn: { status: 'idle' }, items: [{ id: 'u', local: 0 }] } });
+    // The same when the browser ended the stream just before the page went.
+    const ended = chatReducer(ASKING, { type: 'stream_closed_early' });
+    expect(again(holding(freeBoard('a'), { chat: ended }))).toMatchObject({ cut: 'u', chat: { error: null, items: [{ id: 'u' }] } });
+    const refused: ChatState = { ...ASKING, turn: INITIAL_CHAT_STATE.turn, items: ASKING.items.slice(0, 1), error: { kind: 'unreachable', message: 'No server.', retryOf: 'u' } };
+    expect(again(holding(freeBoard('a'), { chat: refused })).chat.error).toEqual(refused.error);
   });
 });
 
 describe('what cannot be read', () => {
+  const board = (value: unknown) => readThread({ id: 't', boards: [value] })?.thread.boards[0] ?? null;
+
   test('is left out, and with nothing left the workspace is fresh', () => {
     for (const bad of [null, 'x', 4, [], {}, { id: 'a' }, { id: 'a', subject: { kind: 'chess960' }, line: game().line }, { ...game(), line: { start: 'nonsense', moves: [] } }]) {
-      expect(readTab(bad, 0)).toBeNull();
+      expect(board(bad)).toBeNull();
+      expect(readThread(bad)).toBeNull();
     }
     expect(readIndex({ version: 9, order: ['a'] })).toBeNull();
-    expect(restore(readIndex({ version: 1, order: ['a'] }), () => null, 'fresh').active).toBe('fresh');
+    expect(restore(readIndex({ version: 2, order: ['a'] }), [], { thread: 'fresh', board: 'b' }, 7).active).toBe('fresh');
   });
 
   test('is its fallback, field by field', () => {
-    const odd = readTab({ ...game(), side: 'green', pane: 7, opponent: 11, lines: 'many', chat: { items: [{ kind: 'user' }, 3] }, show: { steps: 'x' }, trial: 'yes', past: null }, 0)!;
-    expect(odd).toMatchObject({ side: 'white', pane: 'tool', opponent: 'near', lines: 1, chat: { items: [] }, show: null, trial: null, past: [] });
+    const odd = { ...game(), side: 'green', opponent: 11, show: { steps: 'x' }, trial: 'yes', drawn: 3 };
+    expect(board(odd)).toMatchObject({ side: 'white', opponent: 'near', show: null, trial: null, drawn: null });
+    const thread = readThread({ id: 't', boards: [odd], color: 'gold', draft: 4, choices: { options: [{}] }, items: [{ kind: 'user' }, 3], active: 'gone' })!.thread;
+    expect(thread).toMatchObject({ draft: '', choices: null, active: 'g', words: 'here', chat: { items: [] } });
   });
 
   test('moves that are not legal end the line, and the cursor stays inside it', () => {
-    const tab = readTab({ ...game(), line: { start: START_FEN, moves: [{ uci: 'e2e4' }, { uci: 'e2e4' }, { uci: '?' }], cursor: 40 } }, 0)!;
-    expect(tab.line).toMatchObject({ cursor: 1, moves: [{ san: 'e4' }] });
+    const line = { start: START_FEN, moves: [{ uci: 'e2e4' }, { uci: 'e2e4' }, { uci: '?' }], cursor: 40 };
+    expect(board({ ...game(), line })!.line).toMatchObject({ cursor: 1, moves: [{ san: 'e4' }] });
   });
 });
 
 describe('two windows', () => {
-  test('a window saves its row with the boards the other has opened', () => {
+  const FRESH = { thread: 'z', board: 'z-b' };
+  const plain = (id: string) => makeThread(id, 'teal', [gameBoard(`${id}-b`, { id, time_class: 'rapid', outcome: 'won', color: 'white', opponent: 'example_friend', ended_at: '' })]);
+  const row = (...ids: string[]): Workspace =>
+    ids.reduce((space, id, at) => startThread(space, id, { boards: plain(id).boards, active: `${id}-b` }, at), newWorkspace(ids[0]!, 'x', 0));
+
+  test('a window saves its order with the threads the other has opened', () => {
     expect(mergeOrder(['a', 'b'], ['a'], ['a', 'c'])).toEqual(['a', 'b', 'c']);
     expect(mergeOrder(['a'], ['a', 'b'], ['a', 'b'])).toEqual(['a']);
   });
 
-  test('a window follows what the other opens and closes, and keeps the board on show', () => {
-    const space = openTab(openTab(newWorkspace('a'), play('b')), play('c'));
-    const next = follow(space, ['a', 'b', 'c'], ['a', 'd'], play);
-    expect(next.tabs.map((tab) => tab.id)).toEqual(['a', 'c', 'd']);
-    expect(follow(space, ['a', 'b', 'c'], ['a', 'b', 'c'], play)).toBe(space);
+  test('a window follows what the other opens and deletes, and keeps the thread on show', () => {
+    const space = row('a', 'b', 'c');
+    const next = follow(space, ['a', 'b', 'c'], ['a', 'd'], plain);
+    expect(next.threads.map((thread) => thread.id)).toEqual(['a', 'c', 'd']);
+    expect(follow(space, ['a', 'b', 'c'], ['a', 'b', 'c'], plain)).toBe(space);
   });
 
-  test('an answer being read here is not written over, and one being read there is still going', () => {
-    const mine = asking(play());
-    expect(adopt(mine, { ...play(), draft: 'x' })).toEqual({ ...mine, draft: 'x' });
-    expect(again(asking(play()), true)!.chat.turn.status).toBe('running');
+  test('each window opens on its own thread, and a new one on the thread used last', () => {
+    const space = row('a', 'b');
+    const index = indexOf(space);
+    expect(restore(index, space.threads, FRESH, 9).active).toBe('b');
+    expect(restore(index, space.threads, FRESH, 9, 'a').active).toBe('a');
+    expect(restore({ ...index, active: 'gone' }, space.threads, FRESH, 9, 'gone too').active).toBe('b');
   });
 
-  test('each window opens on its own board', () => {
-    const space = openTab(newWorkspace('a'), play('b'));
-    expect(restore(indexOf(space), play, 'z').active).toBe('b');
-    expect(restore(indexOf(space), play, 'z', 'a').active).toBe('a');
+  test('an answer that is read here is not written over', () => {
+    const mine = holding(freeBoard('a'), { chat: ASKING });
+    const theirs = holding(freeBoard('a', { orientation: 'black' }), { draft: 'x' });
+    const next = adopt(mine, { thread: theirs, turns: 0 });
+    expect(next).toMatchObject({ draft: 'x', words: 'here', boards: [{ orientation: 'black' }] });
+    expect(next.chat).toBe(mine.chat);
+  });
+
+  test('a conversation that went on there is read again, and a lesson plays in one window only', () => {
+    const mine = holding(freeBoard('a'), { chat: { ...ASKING, turn: INITIAL_CHAT_STATE.turn } });
+    const further = readThread({ ...(written(keptThread(mine)) as object), turns: 2 })!;
+    expect(adopt(mine, further).words).toBe('kept');
+    const playing = newBoard('l', { kind: 'walk', id: 'w', title: 'Forks', walk: null, from: 0, going: true, trying: null, reply: null });
+    expect(adopt(holding(playing), { thread: holding(playing), turns: 0 }).boards[0]!.subject).toMatchObject({ going: false });
   });
 });

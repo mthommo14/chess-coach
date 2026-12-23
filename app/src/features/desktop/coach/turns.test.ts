@@ -1,56 +1,178 @@
-import { api, streamChat } from '@/api/client';
-import type { ChatEvent, ChatTurn } from '@/api/types';
+/** Asking the coach from a thread, when the answer comes whole, is cut off, or never came. */
+import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
-import { workspace } from '../store/workspace';
-import { ask } from './turns';
+import type { BoardEvent, ChatEvent, ChatTurn } from '@/api/types';
 
-jest.mock('@/api/client', () => ({
-  ...jest.requireActual('@/api/client'),
-  streamChat: jest.fn(),
-  api: { chat: jest.fn(), jobs: () => Promise.resolve([]) },
-}));
+import type * as ToastModule from '../toast';
+import type * as MovesModule from '../store/moves';
+import type * as ThreadsModule from '../store/threads';
+import type * as WorkspaceModule from '../store/workspace';
+import type * as TurnsModule from './turns';
 
-const stream = streamChat as jest.Mock;
-const kept = api.chat as jest.Mock;
-
-const said: ChatEvent = { event: 'text_delta', data: { text: 'Take the knight.' } };
-const turn = (changes: Partial<ChatTurn>): ChatTurn => ({ message: 'Why?', board: null, status: 'done', events: [said], created_at: '2026-01-01T00:00:00Z', ...changes });
-/** The server takes the question, and then the connection goes. */
-const cutOff = async (_request: unknown, onEvent: (event: ChatEvent) => void) => {
-  onEvent({ event: 'session', data: { session_id: 's1' } });
-  return { completed: false };
+type Tell = (event: ChatEvent) => void;
+const mockStream = jest.fn();
+const mockApi = {
+  chat: jest.fn(),
+  chats: jest.fn(),
+  changeChat: jest.fn(),
+  interrupt: jest.fn(),
+  jobs: jest.fn(),
+  walk: jest.fn(),
 };
-const chat = () => workspace.active().chat;
-const words = () => chat().items.flatMap((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)) : [item.text]));
+jest.mock('@/api/client', () => ({ ...jest.requireActual<object>('@/api/client'), streamChat: (...args: unknown[]) => mockStream(...args) as unknown, api: mockApi }));
 
-beforeEach(() => {
-  jest.useFakeTimers();
-  jest.resetAllMocks();
-  workspace.change((tab) => ({ ...tab, chat: { sessionId: null, items: [], turn: { status: 'idle', startedAt: null, assistantId: null }, error: null } }));
+const load = () => ({
+  ...jest.requireActual<typeof WorkspaceModule>('../store/workspace'),
+  ...jest.requireActual<typeof TurnsModule>('./turns'),
+  threads: jest.requireActual<typeof ThreadsModule>('../store/threads'),
+  move: jest.requireActual<typeof MovesModule>('../store/moves').move,
+  toast: jest.requireActual<typeof ToastModule>('../toast').toastNow,
 });
-afterEach(() => jest.useRealTimers());
+type Page = FakeWindow<ReturnType<typeof load>>;
+
+const text = (words: string): ChatEvent => ({ event: 'text_delta', data: { text: words } });
+const DONE: ChatEvent = { event: 'done', data: {} };
+const turn = (set: Partial<ChatTurn> = {}): ChatTurn => ({ message: 'Why?', board: null, status: 'done', events: [text('Take the knight.')], created_at: new Date().toISOString(), ...set });
+
+/** The server takes the question and says this much; then the answer is whole, or the connection goes. */
+const answers = (events: readonly ChatEvent[], completed = true) => async (_: unknown, tell: Tell) => {
+  tell({ event: 'session', data: { session_id: 's1' } });
+  events.forEach(tell);
+  return { completed };
+};
+
+let browser: FakeBrowser;
+let page: Page;
+beforeEach(() => {
+  jest.useFakeTimers({ now: Date.parse('2026-12-24T00:00:00Z') });
+  jest.resetAllMocks();
+  mockApi.changeChat.mockResolvedValue({});
+  mockApi.jobs.mockResolvedValue([]);
+  mockApi.chats.mockResolvedValue({ chats: [] });
+  browser = new FakeBrowser();
+  page = browser.open(load);
+});
+afterEach(() => {
+  browser.end();
+  jest.useRealTimers();
+});
+
+const wait = (ms = 100) => jest.advanceTimersByTimeAsync(ms);
+const thread = (on = page) => on.run(({ workspace }) => workspace.active());
+const asks = (words = 'Why?') => page.run(({ workspace, askIn }) => askIn(workspace.active().id, words));
+const words = (on = page) =>
+  thread(on).chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
+const starts = () => page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.newThread(space, { thread: newId(), board: newId() }, Date.now())));
+
+test('an answer stands under its question, with the thread named after it', async () => {
+  mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
+  expect(asks()).toBe(true);
+  await wait();
+  expect(words()).toEqual(['Why?', 'Take the knight.']);
+  expect(thread()).toMatchObject({ asked: 'Why?', unread: false, cut: null, chat: { sessionId: 's1', turn: { status: 'idle' } } });
+  expect(mockApi.chat).not.toHaveBeenCalled();
+});
+
+test('a second question waits until the first has its answer', async () => {
+  mockStream.mockImplementation(() => new Promise(() => undefined));
+  asks();
+  await wait();
+  expect(asks('And now?')).toBe(false);
+  expect(words()).toEqual(['Why?', '']);
+});
+
+test('an answer that comes while the player is elsewhere goes to its own thread', async () => {
+  let tell!: Tell;
+  let end!: (how: { completed: boolean }) => void;
+  mockStream.mockImplementation((_: unknown, to: Tell) => {
+    tell = to;
+    return new Promise((resolve) => (end = resolve));
+  });
+  page.run(({ workspace, move }) => workspace.change((board) => move(board, 'e2e4', 0)));
+  asks();
+  await wait();
+  const asked = thread().id;
+  starts();
+  const shown: BoardEvent = { id: 'e', kind: 'position', fen: '4k3/8/8/8/8/8/8/4K2R w K - 0 1', orientation: 'white', caption: 'A rook', arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null };
+  for (const event of [{ event: 'session', data: { session_id: 's1' } }, { event: 'board', data: shown }, text('Look.'), DONE] as const) tell(event);
+  end({ completed: true });
+  await wait();
+  expect(thread().id).not.toBe(asked);
+  expect(thread().boards[0]).toMatchObject({ show: null, trial: null });
+  expect(page.run(({ workspace }) => workspace.thread(asked))).toMatchObject({ unread: true, boards: [{ show: { event: 'e' } }] });
+  expect(page.run(({ toast }) => toast()?.text)).toBe('The coach has answered');
+});
 
 test('an answer that was cut off is read back once the server has finished it', async () => {
-  stream.mockImplementation(cutOff);
-  kept.mockResolvedValueOnce([turn({ status: 'running', events: [] })]).mockResolvedValueOnce([turn({})]);
-  ask(workspace.active().id, 'Why?');
-  await jest.advanceTimersByTimeAsync(100);
-  expect(chat().turn.status).toBe('running');
-  expect(chat().error).toBeNull();
-  await jest.advanceTimersByTimeAsync(3000);
-  expect(chat().turn.status).toBe('idle');
+  mockStream.mockImplementation(answers([], false));
+  mockApi.chat.mockResolvedValueOnce([turn({ status: 'running', events: [] })]).mockResolvedValueOnce([turn()]);
+  asks();
+  await wait();
+  expect(thread().chat).toMatchObject({ error: null, turn: { status: 'running' } });
+  await wait(3000);
+  expect(thread().chat.turn.status).toBe('idle');
   expect(words()).toEqual(['Why?', 'Take the knight.']);
-  expect(stream).toHaveBeenCalledTimes(1);
+  expect(mockStream).toHaveBeenCalledTimes(1);
 });
 
-test('a question the server never got, or cannot say anything about, keeps its Retry', async () => {
-  stream.mockImplementation(cutOff);
-  kept.mockResolvedValueOnce([turn({ message: 'Something before that' })]).mockRejectedValueOnce(new Error('down'));
+test('a question that the server never got, or cannot say anything about, can be sent again', async () => {
+  mockStream.mockImplementation(answers([], false));
+  mockApi.chat.mockResolvedValueOnce([turn({ message: 'Something before that' })]).mockRejectedValueOnce(new Error('down'));
   for (const question of ['Why?', 'Why not?']) {
-    ask(workspace.active().id, question);
-    await jest.advanceTimersByTimeAsync(100);
-    expect(chat().turn.status).toBe('idle');
-    expect(chat().error).toMatchObject({ kind: 'dropped', retryOf: expect.any(String) });
+    asks(question);
+    await wait();
+    expect(thread().chat).toMatchObject({ turn: { status: 'idle' }, error: { kind: 'dropped', retryOf: expect.any(String) } });
   }
-  expect(kept).toHaveBeenCalledTimes(2);
+  mockStream.mockImplementation(answers([text('Because.'), DONE]));
+  page.run(({ workspace, retryIn }) => retryIn(workspace.active().id));
+  await wait();
+  expect(words().slice(-2)).toEqual(['Why not?', 'Because.']);
+  expect(thread().chat.error).toBeNull();
+});
+
+describe('two windows', () => {
+  test('an answer asked for in one is in the other when it is whole, and does its work there once', async () => {
+    const other = browser.open(load);
+    page.run(({ workspace, move }) => workspace.change((board) => move(board, 'e2e4', 0)));
+    await wait(1000);
+    other.run(({ workspace, threads }) => workspace.update((space) => threads.openThread(space, thread().id)));
+    let end!: (how: { completed: boolean }) => void;
+    let tell!: Tell;
+    mockStream.mockImplementation((_: unknown, to: Tell) => {
+      tell = to;
+      to({ event: 'session', data: { session_id: 's1' } });
+      return new Promise((resolve) => (end = resolve));
+    });
+    asks();
+    await wait(1000);
+    // The other window knows of the question, and turns its board while the answer comes.
+    expect(thread(other)).toMatchObject({ cut: expect.any(String), words: 'kept' });
+    other.run(({ workspace }) => workspace.change((board) => ({ ...board, orientation: 'black' })));
+    await wait(1000);
+    expect(thread().chat.turn.status).toBe('running');
+    page.run(() => [text('Take the knight.'), DONE].forEach(tell));
+    end({ completed: true });
+    await wait(1000);
+    expect(words()).toEqual(['Why?', 'Take the knight.']);
+    expect(thread().boards[0]!.orientation).toBe('black');
+    mockApi.chat.mockResolvedValue([turn()]);
+    other.run(({ readAll }) => readAll());
+    await wait(3000);
+    expect(words(other)).toEqual(['Why?', 'Take the knight.']);
+    expect(thread(other)).toMatchObject({ words: 'here', cut: null });
+  });
+});
+
+test('a page that closed in the middle of an answer finds it again, also when it never heard the id', async () => {
+  mockStream.mockImplementation(() => new Promise(() => undefined));
+  asks();
+  await wait(1000);
+  page.close();
+  const again = browser.open(load);
+  mockApi.chats.mockResolvedValue({ chats: [{ session_id: 's9', message: 'Why?', started_at: new Date().toISOString(), used_at: new Date().toISOString() }] });
+  mockApi.chat.mockResolvedValue([turn()]);
+  again.run(({ readAll }) => readAll());
+  await wait(3000);
+  expect(words(again)).toEqual(['Why?', 'Take the knight.']);
+  expect(thread(again).chat).toMatchObject({ sessionId: 's9', error: null });
 });

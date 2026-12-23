@@ -5,6 +5,7 @@ import { actOnSession, sessionAt, type PuzzleSession } from '@/features/puzzle/s
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
+import { momentsOf } from '../reviewModel';
 import { extend, fenAt, lineFrom } from './line';
 import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type LessonSubject, type NoteSubject, type PuzzlesSubject } from './model';
 
@@ -17,17 +18,17 @@ export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'time_class
     { side: game.color, orientation: game.color },
   );
 
-/** Puts the game's moves on its board, at the first move worth stopping at, or at `ply`. A board that has them keeps its place. */
+/** Puts the game's moves on its board, at the first of its moments, or at `ply`. A board that has them keeps its place. */
 export function gameLoaded(board: Board, review: GameReview, ply?: number): Board {
   if (board.subject.kind !== 'game' || board.subject.id !== review.id) return board;
   const { subject } = board;
   const placed = subject.ready && board.line.moves.length === review.moves.length;
   if (placed && ply === undefined) return subject.opponent === null ? { ...board, subject: { ...subject, opponent: review.opponent, endedAt: review.ended_at } } : board;
   const line = lineFrom(review.moves[0]?.fen_before ?? START_FEN, review.moves, (index) => (review.moves[index]!.by === 'you' ? 'me' : 'engine'));
-  const stops = review.moves.filter((move) => move.stop);
-  const first = stops.find((move) => move.by === 'you') ?? stops[0];
-  const cursor = Math.min(line.moves.length, ply ?? first?.ply ?? 0);
-  const toSee = (placed ? subject.toSee : stops.map((move) => move.ply)).filter((at) => at !== cursor);
+  const moments = momentsOf(review);
+  const first = moments.find((at) => review.moves[at - 1]?.by === 'you') ?? moments[0];
+  const cursor = Math.min(line.moves.length, ply ?? first ?? 0);
+  const toSee = (placed ? subject.toSee : moments).filter((at) => at !== cursor);
   return {
     ...board,
     subject: { ...subject, speed: review.time_class, outcome: review.outcome, opponent: review.opponent, endedAt: review.ended_at, ready: true, toSee },

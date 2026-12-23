@@ -1,0 +1,266 @@
+/** The store as the page uses it: what it keeps, what another window sees of it, and what a full browser does to it. */
+import type * as ToastModule from '../toast';
+import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
+import version1 from '../../../../dev/fixtures/browser-version-1.json';
+
+import type { Thread } from './model';
+import type * as MovesModule from './moves';
+import type * as ThreadsModule from './threads';
+import type * as WorkspaceModule from './workspace';
+
+const load = () => ({
+  ...jest.requireActual<typeof WorkspaceModule>('./workspace'),
+  threads: jest.requireActual<typeof ThreadsModule>('./threads'),
+  move: jest.requireActual<typeof MovesModule>('./moves').move,
+  toast: jest.requireActual<typeof ToastModule>('../toast').toastNow,
+});
+type Page = FakeWindow<ReturnType<typeof load>>;
+
+let browser: FakeBrowser;
+beforeEach(() => {
+  jest.useFakeTimers({ now: Date.parse('2026-12-24T00:00:00Z') });
+  browser = new FakeBrowser();
+});
+afterEach(() => {
+  browser.end();
+  jest.useRealTimers();
+});
+
+const settle = () => jest.advanceTimersByTime(1000);
+/** The player moves both sides, so that nothing waits for Stockfish. */
+const plays = (page: Page, uci: string) => page.run(({ workspace, move }) => workspace.change((board) => move({ ...board, opponent: null }, uci, Date.now())));
+const starts = (page: Page) =>
+  page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.newThread(space, { thread: `t-${newId()}`, board: newId() }, Date.now())));
+const goes = (page: Page, id: string) => page.run(({ workspace, threads }) => workspace.update((space) => threads.openThread(space, id)));
+const deletes = (page: Page, at: number) =>
+  page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.closeThread(space, space.threads[at]!.id, { thread: 'fresh', board: newId() }, Date.now())));
+const says = (page: Page, how: (thread: Thread) => Thread) => page.run(({ workspace }) => workspace.changeThread(how));
+
+const sans = (thread: Thread) => thread.boards[0]!.line.moves.map((one) => one.san);
+const all = (page: Page) => page.run(({ workspace }) => workspace.get().threads);
+const lines = (page: Page) => all(page).map(sans);
+const active = (page: Page) => page.run(({ workspace }) => workspace.active());
+const told = (page: Page) => page.run(({ toast }) => toast()?.text ?? null);
+const keys = (start: string) => [...browser.kept.keys()].filter((key) => key.startsWith(start));
+
+/** A thread with a question that the server has, and what there is of its answer. */
+const talked = (thread: Thread, answer: string): Thread => ({
+  ...thread,
+  asked: 'Why?',
+  chat: {
+    ...thread.chat,
+    sessionId: `s-${thread.id}`,
+    items: [
+      { kind: 'user', id: 'u', text: 'Why?', createdAt: '2026-12-24T00:00:00Z' },
+      { kind: 'assistant', id: 'a', parts: [{ kind: 'text', id: 'p', text: answer }], createdAt: '2026-12-24T00:00:00Z', status: 'done' },
+    ],
+  },
+});
+
+describe('after a reload', () => {
+  test('the threads are there, with the one used last and what was typed in it', () => {
+    const page = browser.open(load);
+    plays(page, 'e2e4');
+    starts(page);
+    plays(page, 'd2d4');
+    says(page, (thread) => ({ ...thread, draft: 'a half-written question' }));
+    // It goes before the timer has saved anything.
+    page.close();
+    const again = browser.open(load);
+    expect(lines(again)).toEqual([['e4'], ['d4']]);
+    expect(active(again).draft).toBe('a half-written question');
+  });
+
+  test('a deleted thread is gone from the browser too', () => {
+    const page = browser.open(load);
+    plays(page, 'e2e4');
+    starts(page);
+    plays(page, 'd2d4');
+    settle();
+    expect(keys('chess-coach.thread.v2')).toHaveLength(2);
+    deletes(page, 0);
+    settle();
+    expect(keys('chess-coach.thread.v2')).toHaveLength(1);
+    expect(lines(browser.open(load))).toEqual([['d4']]);
+  });
+
+  test('what cannot be read starts afresh', () => {
+    browser.kept.set('chess-coach.threads.v2', '{"version":2,"order":["a"]');
+    expect(lines(browser.open(load))).toEqual([[]]);
+  });
+
+  test('somebody else has threads of their own, under their name', () => {
+    const page = browser.open(load);
+    plays(page, 'e2e4');
+    page.close();
+    browser.kept.set('chess-coach.player.v1', 'friend');
+    const friend = browser.open(load);
+    expect(lines(friend)).toEqual([[]]);
+    plays(friend, 'd2d4');
+    friend.close();
+    expect(keys('chess-coach.threads')).toEqual(['chess-coach.threads.v2', 'chess-coach.threads.v2@friend']);
+    browser.kept.delete('chess-coach.player.v1');
+    expect(lines(browser.open(load))).toEqual([['e4']]);
+  });
+});
+
+describe('two windows on the same threads', () => {
+  /** Each with a thread of its own on show. */
+  function two(): readonly [Page, Page] {
+    const first = browser.open(load);
+    plays(first, 'e2e4');
+    settle();
+    const second = browser.open(load);
+    starts(second);
+    plays(second, 'd2d4');
+    settle();
+    return [first, second];
+  }
+
+  test('keep the thread that each has on show, and both have both', () => {
+    const [first, second] = two();
+    expect([lines(first), lines(second)]).toEqual([[['e4'], ['d4']], [['e4'], ['d4']]]);
+    expect([sans(active(first)), sans(active(second))]).toEqual([['e4'], ['d4']]);
+  });
+
+  test('do not lose a move of the other when both play at the same time', () => {
+    const [first, second] = two();
+    plays(first, 'e7e5');
+    plays(second, 'd7d5');
+    settle();
+    const both = [['e4', 'e5'], ['d4', 'd5']];
+    expect([lines(first), lines(second), lines(browser.open(load))]).toEqual([both, both, both]);
+  });
+
+  test('a thread that one deletes goes from the other, unless it is on show there', () => {
+    const [first, second] = two();
+    starts(first);
+    plays(first, 'c2c4');
+    settle();
+    deletes(second, 0);
+    settle();
+    expect(lines(first)).toEqual([['d4'], ['c4']]);
+    deletes(first, 0);
+    settle();
+    expect(sans(active(second))).toEqual(['d4']);
+  });
+
+  test('an answer that is read in one goes on there while the other turns the board', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    says(first, (thread) => {
+      const { chat } = talked(thread, 'It takes');
+      return { ...thread, asked: 'Why?', chat: { ...chat, turn: { status: 'running', startedAt: '2026-12-24T00:00:00Z', assistantId: 'a' } } };
+    });
+    settle();
+    expect(active(second)).toMatchObject({ cut: 'u', words: 'kept' });
+    second.run(({ workspace }) => workspace.change((board) => ({ ...board, orientation: 'black' })));
+    settle();
+    expect(active(first)).toMatchObject({
+      words: 'here',
+      chat: { turn: { status: 'running' }, items: [{ id: 'u' }, { id: 'a' }] },
+      boards: [{ orientation: 'black' }],
+    });
+  });
+
+  test('the words that both have read stay when only the board changes', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    for (const page of [first, second]) {
+      says(page, (thread) => talked(thread, 'It takes the centre.'));
+      settle();
+    }
+    says(first, (thread) => ({ ...thread, words: 'here' }));
+    plays(second, 'e7e5');
+    settle();
+    expect(sans(active(first))).toEqual(['e4', 'e5']);
+    expect(active(first)).toMatchObject({ words: 'here', chat: { items: [{ id: 'u' }, { id: 'a' }] } });
+  });
+});
+
+describe('a browser that is full', () => {
+  const size = () => [...browser.kept].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+
+  test('keeps what is new by letting go of what the server has, from the thread used longest ago', () => {
+    const page = browser.open(load);
+    const remark = (at: number) => ({ kind: 'notice', id: `n${at}`, text: 'x'.repeat(300), createdAt: '2026-12-24T00:00:00Z', local: 0 }) as const;
+    for (const uci of ['e2e4', 'd2d4', 'c2c4']) {
+      starts(page);
+      plays(page, uci);
+      says(page, (thread) => ({ ...thread, chat: { ...thread.chat, sessionId: `s-${uci}`, items: [remark(1), remark(2)] } }));
+      settle();
+    }
+    browser.room = size();
+    plays(page, 'e7e5');
+    settle();
+    expect(told(page)).toBeNull();
+    const again = browser.open(load);
+    expect(lines(again)).toEqual([['e4'], ['d4'], ['c4', 'e5']]);
+    expect(all(again).map((thread) => thread.chat.items.length)).toEqual([0, 2, 2]);
+  });
+
+  test('says so once when nothing more can go, and keeps everything when there is room again', () => {
+    const page = browser.open(load);
+    plays(page, 'e2e4');
+    settle();
+    browser.room = 10;
+    plays(page, 'e7e5');
+    settle();
+    expect(told(page)).toMatch(/no room left/);
+    jest.advanceTimersByTime(20_000);
+    plays(page, 'g1f3');
+    settle();
+    expect(told(page)).toBeNull();
+    expect(lines(page)).toEqual([['e4', 'e5', 'Nf3']]);
+    browser.room = Number.POSITIVE_INFINITY;
+    plays(page, 'b8c6');
+    settle();
+    expect(lines(browser.open(load))).toEqual([['e4', 'e5', 'Nf3', 'Nc6']]);
+  });
+});
+
+// browser-version-1.json is what the version before kept: written by it, in a real browser.
+describe('the row of boards from before', () => {
+  const OLD = 'chess-coach.board';
+  const before = () => new FakeBrowser(Object.entries(version1).map(([key, value]) => [key, JSON.stringify(value)] as const));
+
+  test('is threads now, with every board, question and draft', () => {
+    browser = before();
+    const page = browser.open(load);
+    const threads = all(page);
+    expect(threads.map(({ boards: [board], asked, draft, chat }) => [board!.subject.kind, asked, draft, chat.sessionId])).toEqual([
+      ['play', 'Why is this a good first move?', '', 'example-session-1'],
+      ['play', 'And what does the pawn on e5 do?', '', 'example-session-2'],
+      ['game', expect.any(String), '', null],
+      ['puzzles', null, '', null],
+      ['lesson', null, 'A half-written question', null],
+    ]);
+    expect(new Set(threads.map((thread) => thread.color)).size).toBe(5);
+    expect(active(page).id).toBe(version1['chess-coach.boards.v1'].active);
+    expect(sans(threads[0]!)).toEqual(['e4', 'e6']);
+    // The moves that were tried in the game, and the question that never arrived.
+    const game = threads[2]!;
+    expect(game.boards[0]!.trial!.line.moves).toHaveLength(2);
+    expect(game.cut).toBe(game.chat.items.findLast((item) => item.kind === 'user')!.id);
+    expect(threads[4]!.boards[0]!.subject).toMatchObject({ drill: expect.objectContaining({}) });
+  });
+
+  test('goes once it is all kept as threads, which are the same after a reload', () => {
+    browser = before();
+    const page = browser.open(load);
+    const threads = all(page);
+    expect(keys(OLD)).toHaveLength(5);
+    settle();
+    expect(keys(OLD)).toEqual([]);
+    expect(all(browser.open(load))).toEqual(threads.map((thread) => ({ ...thread, words: thread.cut || thread.chat.sessionId ? 'kept' : 'here' })));
+  });
+
+  test('stays when there is no room for the threads', () => {
+    browser = before();
+    const page = browser.open(load);
+    expect(all(page)).toHaveLength(5);
+    browser.room = 10;
+    settle();
+    expect(keys(OLD)).toHaveLength(5);
+  });
+});

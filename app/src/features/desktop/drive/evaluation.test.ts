@@ -1,10 +1,10 @@
 import type { GameReview } from '@/api/types';
 
-import { marksOf } from '../board/marks';
+import { overlayOf } from '../board/overlay';
 import { FULL_DEPTH, STEP_DEPTH, type EngineState } from '../engine/engine';
 import { makeShow, startShow, tryMove } from '../store/layers';
-import { lineFrom } from '../store/line';
-import { newTab, START_FEN, type Tab } from '../store/old';
+import { lineFrom, shownFen } from '../store/line';
+import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
 import { evaluationOf, looksFor } from './evaluation';
 import { bestShow, whyShow } from './shows';
 
@@ -22,21 +22,23 @@ const REVIEW = {
   })),
 } as unknown as GameReview;
 
-const game = (cursor: number): Tab => ({ ...newTab('t', { kind: 'game', id: 'g1', speed: 'rapid', outcome: 'lost', ready: true }), line: { ...line, cursor } });
+const game = (cursor: number): Board => ({ ...newBoard('t', { kind: 'game', id: 'g1', speed: 'rapid', outcome: 'lost', opponent: null, endedAt: null, ready: true, toSee: [] }), line: { ...line, cursor } });
 /** The browser's engine, having looked at one position. */
 const found = (fen: string, cp: number, move: string): EngineState => ({ status: 'ready', found: new Map([[`1 ${fen}`, { fen, depth: 12, finished: 0, lines: [{ cp, moves: [move] }] }]]) });
+/** What is drawn on the board without the engine's arrows. */
+const drawn = (board: Board, review: GameReview | null = null) => overlayOf(board, { fen: shownFen(board), review, label: null, engine: [] });
 const NOTHING: EngineState = { status: 'ready', found: new Map() };
 
 test('an analysed game shows the numbers kept with it, and asks the engine for nothing', () => {
-  const tab = game(2);
-  expect(evaluationOf(tab, NOTHING, REVIEW)).toMatchObject({ cp: 40, status: 'ready' });
-  expect(looksFor(tab, REVIEW)).toEqual([]);
+  const board = game(2);
+  expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: 40, status: 'ready' });
+  expect(looksFor(board, REVIEW, 1)).toEqual([]);
 });
 
 test('a position the engine has not reached has no score, whatever it found for the one before', () => {
   const tried = tryMove(game(2), 'g1f3');
-  expect(evaluationOf(tried, found(fenAfter(2), 99, 'b8c6'), REVIEW)).toMatchObject({ cp: null, lines: [], status: 'thinking' });
-  expect(looksFor(tried, REVIEW)).toMatchObject([{ depth: FULL_DEPTH }]);
+  expect(evaluationOf(tried, found(fenAfter(2), 99, 'b8c6'), REVIEW, 1)).toMatchObject({ cp: null, lines: [], status: 'thinking' });
+  expect(looksFor(tried, REVIEW, 1)).toMatchObject([{ depth: FULL_DEPTH }]);
 });
 
 test('"why" starts before the move, with the scores the game already has', () => {
@@ -44,11 +46,11 @@ test('"why" starts before the move, with the scores the game already has', () =>
   expect(show.start).toBe(fenAfter(3));
   expect(show.startCp).toBe(-20);
   expect(show.steps.map((step) => step.says)).toEqual(['Loses the e5 pawn.', 'The queen takes the pawn.']);
-  const tab = startShow(game(4), show);
-  expect(evaluationOf(tab, NOTHING, REVIEW).cp).toBe(-20);
+  const board = startShow(game(4), show);
+  expect(evaluationOf(board, NOTHING, REVIEW, 1).cp).toBe(-20);
   // Only the reply has no number of its own yet.
-  expect(looksFor(tab, REVIEW)).toMatchObject([{ fen: show.steps[1]!.fen, depth: STEP_DEPTH }]);
-  expect(marksOf(tab, evaluationOf(tab, NOTHING, REVIEW), REVIEW, null).grade).toBeNull();
+  expect(looksFor(board, REVIEW, 1)).toMatchObject([{ fen: show.steps[1]!.fen, depth: STEP_DEPTH }]);
+  expect(drawn(board, REVIEW).grade).toBeNull();
 });
 
 test('the best move keeps the score the position had', () => {
@@ -57,24 +59,28 @@ test('the best move keeps the score the position had', () => {
 
 test('two attacks at once are drawn, from the square the piece landed on', () => {
   const show = makeShow({ kind: 'line', title: 'Fork', start: START_FEN, steps: [{ uci: 'g1f3', san: 'Nf3', says: null, attacks: ['g5', 'e5'], cp: 0 }] }, false);
-  const tab = startShow(game(4), { ...show, at: 1 });
-  expect(marksOf(tab, evaluationOf(tab, NOTHING, null), null, null).arrows).toEqual([
+  const board = startShow(game(4), { ...show, at: 1 });
+  expect(drawn(board).arrows).toEqual([
     { from: 'f3', to: 'g5', tone: 'neutral' },
     { from: 'f3', to: 'e5', tone: 'neutral' },
   ]);
 });
 
-test('the engine\'s arrow is drawn only when it is wanted', () => {
-  const tab = { ...tryMove(game(2), 'g1f3') };
-  const at = evaluationOf(tab, found(tab.trial!.line.moves[0]!.fen, 10, 'b8c6'), null);
+test('what the engine has found for the position on the board is its score', () => {
+  const board = tryMove(game(2), 'g1f3');
+  const at = evaluationOf(board, found(board.trial!.line.moves[0]!.fen, 10, 'b8c6'), null, 1);
   expect(at.cp).toBe(10);
-  expect(marksOf(tab, at, null, null).arrows).toEqual([]);
-  expect(marksOf({ ...tab, arrows: true }, at, null, null).arrows).toEqual([{ from: 'b8', to: 'c6', tone: 'neutral' }]);
+  expect(at.lines).toEqual([{ cp: 10, moves: [{ uci: 'b8c6', san: 'Nc6' }] }]);
 });
 
 test('a finished game has its result for a score', () => {
-  const mated = { ...newTab('m', { kind: 'play', label: null }), line: { ...lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), () => 'me') } } as Tab;
+  const mated: Board = { ...freeBoard('m'), line: { ...lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), () => 'me') } };
   const at = { ...mated, line: { ...mated.line, cursor: 4 } };
-  expect(evaluationOf(at, NOTHING, null)).toMatchObject({ cp: -10_000, status: 'over' });
-  expect(looksFor(at, null)).toEqual([]);
+  expect(evaluationOf(at, NOTHING, null, 1)).toMatchObject({ cp: -10_000, status: 'over' });
+  expect(looksFor(at, null, 1)).toEqual([]);
+});
+
+test('with more than one line wanted the engine looks at an analysed game too', () => {
+  expect(looksFor(game(2), REVIEW, 3)).toMatchObject([{ lines: 3, depth: FULL_DEPTH }]);
+  expect(evaluationOf(game(2), NOTHING, REVIEW, 3)).toMatchObject({ cp: 40, status: 'ready' });
 });

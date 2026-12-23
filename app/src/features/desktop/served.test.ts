@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { KEY, PIECE_SETS } from './appearance';
-import { LEVELS } from './engine/levels';
 import { ENGINE_URL } from './engine/engine';
+import { FEELING, MATE, NOTICEABLE, OPPONENTS, SOONER } from './engine/steps';
 
 const app = join(__dirname, '../../..');
 const read = (...path: string[]) => readFileSync(join(app, ...path), 'utf8');
@@ -18,10 +18,14 @@ test("the browser's Stockfish is the version the games are analysed with", () =>
   }
 });
 
-test('the steps of strength are the ones the engine measured', () => {
-  const table = /^LEVELS = (\{.*\})$/m.exec(read('../engine/src/chess_coach/play.py'))![1]!;
-  const steps = [...table.matchAll(/(\d+): \((\d+), (\d+)\)/g)].map(([, level, skill, depth]) => [level, { skill: Number(skill), depth: Number(depth) }]);
-  expect(LEVELS).toEqual(Object.fromEntries(steps));
+test('a beginner among the steps is worth the same here and on the server', () => {
+  const rules = read('../engine/src/chess_coach/steps.py');
+  const number = (name: string) => Number(new RegExp(`^${name} = (\\d+)`, 'm').exec(rules)![1]);
+  expect({ MATE, SOONER, NOTICEABLE, FEELING }).toEqual({ MATE: number('MATE'), SOONER: number('SOONER'), NOTICEABLE: number('NOTICEABLE'), FEELING: number('FEELING') });
+  // Every step that has a name of its own is one the server sends.
+  const steps = [...rules.matchAll(/^ {4}(\d+): (?:Beginner|Skill)\(/gm)].map(([, step]) => Number(step));
+  expect(steps).toHaveLength(10);
+  for (const { value } of OPPONENTS) if (value !== 'near') expect(steps).toContain(value);
 });
 
 test('every piece set has all twelve pieces, and the licence of who drew it', () => {

@@ -6,52 +6,65 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
 import { step } from './line';
-import { newTab, START_FEN } from './old';
+import { freeBoard, START_FEN, type Board } from './model';
 import { canMove, move } from './moves';
-import { engineMove, playFen, playFrom, share } from './play';
-import { conceals, contextOf, controllerOf, turnText, wayBack } from './status';
+import { engineMove, gameFrom, playFen, positionBoard } from './play';
+import { conceals, contextOf, controllerOf, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameLoaded, gameTab, isUnsolved, lessonLoaded, lessonTab, missOf, openPuzzle, sessionOf, setLoaded, setTab, sharedMoves,
+  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
 const FORK = PUZZLES.find((one) => one.id === 'mine:143211223344:21:missed_chance')!; // Ne7+ Kh8 Nxc8
 const OTHER = PUZZLES.find((one) => one.id === 'lichess:01K7p')!;
 const SET = { id: 's1', title: 'My games', count: 2, attempted: 0, puzzles: [FORK, OTHER] } as unknown as PuzzleSet;
-const opened = () => actOnPuzzle(setLoaded(setTab('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+const opened = () => actOnPuzzle(setLoaded(setBoard('p', 's1'), SET, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
 
 const lessonMove = (uci: string, san: string, by: 'you' | 'opponent'): LessonMove => ({ uci, san, by, note: null, win: 50, popularity: null, games: 0, source: 'book' });
 const START = [lessonMove('e2e4', 'e4', 'you'), lessonMove('e7e5', 'e5', 'opponent')];
 const branch = (id: string, ...moves: LessonMove[]): LessonLine => ({ id, name: id, drills: 0, last_mistakes: null, moves: [...START, ...moves] });
 const VIENNA = branch('vienna', lessonMove('b1c3', 'Nc3', 'you'), lessonMove('g8f6', 'Nf6', 'opponent'));
 const LESSON = { id: 'l1', side: 'white', opening: { name: 'Vienna Game', eco: 'C25' }, lines: [VIENNA, branch('italian', lessonMove('g1f3', 'Nf3', 'you'))] } as unknown as Lesson;
-const learning = () => lessonLoaded(lessonTab('l', { id: 'l1' }), LESSON, VIENNA);
+const learning = () => lessonLoaded(lessonBoard('l', { id: 'l1' }), LESSON, VIENNA);
 
 const REVIEW = {
-  id: 'g1', time_class: 'rapid', outcome: 'lost', color: 'white',
+  id: 'g1', analysed: true, time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z', moments: [{ ply: 2 }, { ply: 3 }],
   moves: [
-    { uci: 'e2e4', san: 'e4', by: 'you', stop: false },
-    { uci: 'e7e5', san: 'e5', by: 'opponent', stop: true },
-    { uci: 'd1h5', san: 'Qh5', by: 'you', stop: true },
-  ].map((one, index) => ({ ...one, ply: index + 1, fen_before: index === 0 ? START_FEN : '' })),
+    { uci: 'e2e4', san: 'e4', by: 'you' },
+    { uci: 'e7e5', san: 'e5', by: 'opponent' },
+    { uci: 'd1h5', san: 'Qh5', by: 'you' },
+  ].map((one, index) => ({ ...one, label: 'Good', mark: null, stop: false, ply: index + 1, fen_before: index === 0 ? START_FEN : '' })),
 } as unknown as GameReview;
-const reviewed = () => gameLoaded(gameTab('g', REVIEW), REVIEW);
+const reviewed = () => gameLoaded(gameBoard('g', REVIEW), REVIEW);
 
 test('a board says that it is loading until there is something on it', () => {
-  for (const tab of [gameTab('g', REVIEW), setTab('p', 's1'), lessonTab('l', { id: 'l1' })]) {
-    expect(turnText(tab)).toEqual({ text: 'Loading', side: null, mine: null });
+  for (const board of [gameBoard('g', REVIEW), setBoard('p', 's1'), lessonBoard('l', { id: 'l1' })]) {
+    expect(isLoading(board)).toBe(true);
+    expect(stripOf(board).left).toMatch(/^Getting the /);
   }
-  for (const tab of [reviewed(), opened(), learning()]) expect(turnText(tab).text).not.toBe('Loading');
+  for (const board of [reviewed(), opened(), learning()]) expect(isLoading(board)).toBe(false);
 });
 
 describe('a finished game', () => {
-  test('opens at the player\'s first move worth stopping at, and keeps its place after that', () => {
-    const tab = reviewed();
-    expect(tab.line.cursor).toBe(3);
-    expect(contextOf(tab)).toBe('2.Qh5');
-    const back = step(tab, -2);
+  test('opens at the player\'s own first moment, and keeps its place after that', () => {
+    const board = reviewed();
+    expect(board.line.cursor).toBe(3);
+    expect(contextOf(board)).toBe('2.Qh5');
+    const back = step(board, -2);
     expect(gameLoaded(back, REVIEW)).toBe(back);
     expect(gameLoaded(back, REVIEW, 2).line.cursor).toBe(2);
+  });
+
+  test('counts the moments that have not been on the board yet', () => {
+    const left = (board: Board) => (board.subject.kind === 'game' ? board.subject.toSee : null);
+    expect(left(reviewed())).toEqual([2]);
+    expect(left(step(reviewed(), -1))).toEqual([]);
+    expect(left(gameLoaded(gameBoard('g', REVIEW), REVIEW, 1))).toEqual([2, 3]);
+  });
+
+  test('that was opened by its id alone is turned to the player\'s side once it is known', () => {
+    const black = { ...REVIEW, color: 'black' } as GameReview;
+    expect(gameLoaded(gameBoard('g', { ...REVIEW, opponent: undefined }), black)).toMatchObject({ side: 'black', orientation: 'black', subject: { opponent: 'example_friend' } });
   });
 
   test('is told to the coach by its id and move, on the player\'s own side', () => {
@@ -62,40 +75,52 @@ describe('a finished game', () => {
 
 describe('a puzzle', () => {
   test('counts a wrong move, leaves the board as it was and asks again', () => {
-    const tab = opened();
-    const missed = move(tab, 'd5c7', 0);
-    expect(missed.line.moves).toEqual(tab.line.moves);
+    const board = opened();
+    const missed = move(board, 'd5c7', 0);
+    expect(missed.line.moves).toEqual(board.line.moves);
     expect(missOf(missed)!.san).toBe('Nc7');
-    expect(turnText(missed).text).toBe('Your move again');
+    expect(stripOf(missed).left).toBe('Not that one. Your move');
     expect(missOf(move(missed, 'd5e7', 0))).toBeNull();
   });
 
   test('a trial never counts', () => {
-    const tab = opened();
-    const tried = move(startTrial(tab), 'd5c7', 0);
-    expect(tried.subject).toBe(tab.subject);
+    const board = opened();
+    const tried = move(startTrial(board), 'd5c7', 0);
+    expect(tried.subject).toBe(board.subject);
     expect(conceals(tried)).toBe(true);
-    expect(wayBack(tried)).toBe('Back to puzzle');
+    expect(wayBack(tried)).toBe('Back to the puzzle');
   });
 
   test('hides the engine\'s line until it is asked for or the puzzle is over', () => {
-    const tab = opened();
-    expect(conceals(tab)).toBe(true);
-    expect(conceals({ ...tab, revealed: true })).toBe(false);
-    expect(isUnsolved(actOnPuzzle(tab, { type: 'reveal', now: 1 }))).toBe(false);
+    const board = opened();
+    expect(conceals(board)).toBe(true);
+    expect(conceals({ ...board, revealed: true })).toBe(false);
+    expect(isUnsolved(actOnPuzzle(board, { type: 'reveal', now: 1 }))).toBe(false);
   });
 
   test('a line shown by the coach that plays the answer counts as having seen it', () => {
-    const tab = opened();
+    const board = opened();
     const show = makeShow({ kind: 'line', title: '', start: FORK.fen, steps: [{ uci: 'd5e7', san: 'Ne7+', says: null, attacks: [], cp: null }] }, true);
-    expect(isUnsolved(startShow(tab, show))).toBe(false);
+    expect(isUnsolved(startShow(board, show))).toBe(false);
   });
 
   test('only a puzzle already done, or the one to do next, opens', () => {
-    const tab = opened();
-    expect(openPuzzle(tab, 1, 0)).toBe(tab);
-    const skipped = actOnPuzzle(tab, { type: 'skip', now: 1 });
+    const board = opened();
+    expect(openPuzzle(board, 1, 0)).toBe(board);
+    const skipped = actOnPuzzle(board, { type: 'skip', now: 1 });
     expect(contextOf(openPuzzle(skipped, 1, 0))).toMatch(/^Puzzle 2/);
+  });
+
+  test('played once more counts for nothing, and its first result stays', () => {
+    const solved = [0, 1].reduce((board) => actOnPuzzle(board, { type: 'reveal', now: 1 }), opened());
+    let done = solved;
+    for (let guard = 0; guard < 9 && isUnsolved(done) === false && sessionOf(done)!.puzzle!.phase === 'revealing'; guard += 1) done = actOnPuzzle(done, { type: 'auto_move_played', now: 2 });
+    const first = sessionOf(done)!;
+    expect(first.progress.results[FORK.id]).toMatchObject({ result: 'failed' });
+    const again = move(actOnPuzzle(puzzleAgain({ ...done, subject: { ...done.subject, session: { ...first, pendingAttempt: null } } as Board['subject'] }, 3), { type: 'lead_in_played', now: 3 }), 'd5e7', 4);
+    const last = actOnPuzzle(again, { type: 'skip', now: 5 });
+    expect(sessionOf(last)!.progress.results).toEqual(first.progress.results);
+    expect(sessionOf(last)!.pendingAttempt).toBeNull();
   });
 
   test('is told with its wrong tries', () => {
@@ -105,52 +130,53 @@ describe('a puzzle', () => {
 
 describe('a lesson', () => {
   test('opens on the opening itself, and the lesson\'s move goes on along the line', () => {
-    const tab = learning();
+    const board = learning();
     expect(sharedMoves(LESSON)).toBe(2);
-    expect(tab.line.cursor).toBe(2);
-    expect(move(tab, 'b1c3', 0)).toMatchObject({ trial: null, line: { cursor: 3 } });
-    expect(move(tab, 'd1h5', 0).trial!.line.moves).toHaveLength(1);
+    expect(board.line.cursor).toBe(2);
+    expect(move(board, 'b1c3', 0)).toMatchObject({ trial: null, line: { cursor: 3 } });
+    expect(move(board, 'd1h5', 0).trial!.line.moves).toHaveLength(1);
   });
 
   test('a drill waits for the player and answers for the other side', () => {
-    let tab = beginDrill(learning(), VIENNA);
-    expect(turnText(tab)).toMatchObject({ text: 'Your move', mine: 'white' });
-    tab = move(tab, 'd2d4', 0);
-    expect(tab.line.moves).toHaveLength(0);
-    expect(turnText(tab).text).toBe('Your move again');
-    expect(boardForCoach(tab).lesson).toMatchObject({ part: 'drill', finished: false, wrong_moves: [{ fen: START_FEN, uci: 'd2d4', san: 'd4' }] });
-    tab = move(tab, 'e2e4', 0);
-    expect(canMove(tab)).toBe(false);
-    expect(drillAnswer(tab).line.moves).toHaveLength(2);
-    expect(endDrill(drillAnswer(tab), LESSON)).toMatchObject({ line: { cursor: 2 } });
-    expect(drillOf(chooseBranch(tab, LESSON, VIENNA))).toBeNull();
+    let board = beginDrill(learning(), VIENNA);
+    expect(stripOf(board)).toMatchObject({ left: 'Your move', side: 'white', right: null });
+    board = move(board, 'd2d4', 0);
+    expect(board.line.moves).toHaveLength(0);
+    expect(stripOf(board).left).toBe('Not that one. Your move');
+    expect(boardForCoach(board).lesson).toMatchObject({ part: 'drill', finished: false, wrong_moves: [{ fen: START_FEN, uci: 'd2d4', san: 'd4' }] });
+    board = move(board, 'e2e4', 0);
+    expect(canMove(board)).toBe(false);
+    expect(drillAnswer(board).line.moves).toHaveLength(2);
+    expect(endDrill(drillAnswer(board), LESSON)).toMatchObject({ line: { cursor: 2 } });
+    expect(drillOf(chooseBranch(board, LESSON, VIENNA))).toBeNull();
   });
 });
 
 describe('who has the pieces, and whose turn it is', () => {
-  const play = newTab('a', { kind: 'play', label: null });
-  test('only the player, until the coach is let in or shows something', () => {
+  const play = freeBoard('a');
+  const show = makeShow({ kind: 'why', title: '', start: START_FEN, steps: ['e2e4', 'e7e5'].map((uci) => ({ uci, san: uci, says: null, attacks: [], cp: null })) }, true);
+
+  test('only the player, until the coach shows something', () => {
     expect(controllerOf(play)).toBe('you');
-    expect(controllerOf(share(play, true))).toBe('shared');
-    expect(controllerOf(startTrial(share(play, true)))).toBe('you');
-    expect(controllerOf(startShow(play, makeShow({ kind: 'line', title: '', start: START_FEN, steps: [] }, false)))).toBe('coach');
+    expect(controllerOf(startTrial(play))).toBe('you');
+    expect(controllerOf(startShow(play, show))).toBe('coach');
   });
 
-  test('says it in the words on the board', () => {
-    expect(turnText(play)).toEqual({ text: 'Your move', side: 'white', mine: 'white' });
-    expect(turnText(move(play, 'e2e4', 0)).text).toBe('Stockfish thinking');
-    expect(turnText(move(startTrial(play), 'e2e4', 0)).text).toBe('Black to move');
-    expect(turnText({ ...reviewed(), retry: 3 }).text).toBe('Your move again');
-    const show = makeShow({ kind: 'why', title: '', start: START_FEN, steps: ['e2e4', 'e7e5'].map((uci) => ({ uci, san: uci, says: null, attacks: [], cp: null })) }, true);
-    expect(turnText({ ...play, show: { ...show, at: 2 } }).text).toBe('Showing 2 of 2');
+  test('is said over the board', () => {
+    expect(stripOf(play)).toMatchObject({ left: 'White to move', side: 'white', right: 'engine' });
+    const one = move(play, 'e2e4', 0);
+    expect(stripOf(one)).toMatchObject({ left: 'Stockfish', side: 'black', right: { says: 'thinking' } });
+    expect(stripOf(engineMove(one, playFen(one), 'e7e5', 4))).toMatchObject({ left: 'Stockfish, step 4', right: { says: 'Evaluation hidden while you play' } });
+    expect(stripOf(move(startTrial(play), 'e2e4', 0))).toMatchObject({ left: 'Just trying. Nothing here counts.', right: 'engine' });
+    expect(stripOf({ ...reviewed(), retry: 3 })).toMatchObject({ left: 'Your move again, in place of 2.Qh5', right: null });
+    expect(stripOf(startShow(play, show))).toMatchObject({ who: 'coach', left: 'The coach is showing you' });
   });
 });
 
 test('a game played on goes to the coach with where it began and who played what', () => {
-  const from = reviewed();
-  const on = playFrom('b', from, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'Rapid loss');
+  const on = gameFrom('b', { fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', title: 'Rapid loss' });
   const one = move({ ...on, orientation: 'white' }, 'e7e5', 0);
-  const two = engineMove(one, playFen(one), 'g1f3');
+  const two = engineMove(one, playFen(one), 'g1f3', 3);
   expect(boardForCoach(two)).toMatchObject({
     mode: 'free', game: null, orientation: 'black', start_fen: on.line.start,
     moves: [{ uci: 'e7e5', san: 'e5', by: 'me' }, { uci: 'g1f3', san: 'Nf3', by: 'engine' }],
@@ -160,15 +186,27 @@ test('a game played on goes to the coach with where it began and who played what
 test('an answer to the coach carries the coach\'s own event', () => {
   const event = { id: 'e1', kind: 'find_move', fen: START_FEN, orientation: 'white', caption: '', arrows: [], highlights: [], prompt: '', answers: [], answer_kind: 'best', moves: [] } as const;
   const asked = move(showEvent(reviewed(), event, false), 'e2e4', 0);
-  expect(boardForCoach(asked, { event_id: 'e1', uci: 'e2e4', san: 'e4' })).toMatchObject({ mode: 'find_move', event_id: 'e1', start_fen: START_FEN, moves: [{ uci: 'e2e4' }], answer: { uci: 'e2e4' } });
+  expect(boardForCoach(asked, null, { event_id: 'e1', uci: 'e2e4', san: 'e4' })).toMatchObject({ mode: 'find_move', event_id: 'e1', start_fen: START_FEN, moves: [{ uci: 'e2e4' }], answer: { uci: 'e2e4' } });
 });
 
 test('a set that was begun on another device goes on after the puzzle that is finished here', () => {
   const later = { ...SET, attempted: 1 };
-  const begun = actOnPuzzle(setLoaded(setTab('p', 's1'), later, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
+  const begun = actOnPuzzle(setLoaded(setBoard('p', 's1'), later, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
   const second = actOnPuzzle(begun, { type: 'skip', now: 0 });
   expect(sessionOf(second)!.index).toBe(1);
   // Past the last one is the summary, and the ones played elsewhere can be looked at.
   expect(sessionOf(openPuzzle(second, 2, 0))!.puzzle).toBeNull();
   expect(sessionOf(openPuzzle(second, 0, 0))!.index).toBe(0);
+});
+
+test('a position of the player\'s own is told with every move made on it, whoever made it', () => {
+  const alone = move(move(positionBoard('p', START_FEN), 'e2e4', 0), 'e7e5', 0);
+  expect(boardForCoach(step(alone, -1))).toMatchObject({ mode: 'free', start_fen: START_FEN, moves: [{ uci: 'e2e4', by: 'me' }, { uci: 'e7e5', by: 'me' }] });
+});
+
+test('what the player drew is told, on the position it was drawn on', () => {
+  const drawn = { fen: START_FEN, strokes: [{ from: 'g1', to: 'f3', tone: 'neutral' as const }, { from: 'e4', to: 'e4', tone: 'neutral' as const }] };
+  const board = { ...positionBoard('p', START_FEN), drawn };
+  expect(boardForCoach(board).drawn).toEqual({ arrows: [{ from: 'g1', to: 'f3' }], squares: ['e4'] });
+  expect(boardForCoach(move(board, 'e2e4', 0)).drawn).toBeNull();
 });

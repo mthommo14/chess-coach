@@ -4,13 +4,13 @@
 // starts fresh.
 import type { Move, Walk } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TurnError } from '@/features/chat/chatReducer';
-import { isFinished, type PuzzleState } from '@/features/puzzle/puzzleMachine';
+import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { isThreadColor, nextColor } from '../threads';
 import { count, fields, flag, known, list, oneOf, text } from './check';
 import { hold } from './line';
 import { newBoard, PLAY, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Watch, type Workspace } from './model';
-import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readLine, readMarks, readResume, readShow, readTrial, SPEEDS } from './stored';
+import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
 import { askedOf, keptItems, pendingOf } from './words';
@@ -147,11 +147,8 @@ function readBoard(value: unknown): Board | null {
   const stored = fields(value);
   const id = text(stored.id);
   const subject = readSubject(stored.subject);
-  const kept = readLine(stored.line);
-  if (!id || !subject || !kept) return null;
-  const puzzle = subject.kind === 'puzzles' ? subject.resume?.puzzle : null;
-  // Until the set is here again, a puzzle that was half solved stands where it will start again.
-  const line = puzzle && !isFinished(puzzle) ? { ...kept, moves: [], cursor: 0 } : kept;
+  const line = subject && readMoves(stored.line, subject);
+  if (!id || !subject || !line) return null;
   const side = oneOf(stored.side, COLORS, 'white');
   // A move that was being looked at is asked for again.
   return untried(

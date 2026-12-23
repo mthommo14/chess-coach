@@ -7,7 +7,7 @@ import { nextColor } from '../threads';
 import { count, fields, flag, known, list, oneOf, text, type Fields } from './check';
 import { newBoard, PLAY, type Board, type LibraryView, type Opponent, type Subject, type Thread } from './model';
 import { positionBoard } from './play';
-import { COLORS, countsOf, OUTCOMES, readDrill, readItem, readLine, readResume, readShow, readTrial, SPEEDS } from './stored';
+import { COLORS, countsOf, OUTCOMES, readDrill, readItem, readLine, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
 import { isUntouched, makeThread } from './threads';
 import { FROM_BEFORE } from './words';
 
@@ -56,7 +56,7 @@ function readSubject(value: unknown): Subject | null {
 function readBoard(stored: Fields): Board | null {
   const id = text(stored.id);
   const subject = readSubject(stored.subject);
-  const line = readLine(stored.line);
+  const line = subject && readMoves(stored.line, subject);
   if (!id || !subject || !line) return null;
   const side = oneOf(stored.side, COLORS, 'white');
   return newBoard(id, subject, {

@@ -1,0 +1,92 @@
+// A browser for the tests, with as many windows as they open. Each window has its own copy of the app's modules and its
+// own session storage; all of them share the local storage, which tells the others of every change. Use it with fake
+// timers: a timer runs in the window that set it, and what a promise brings belongs to the window that ran last.
+
+type Listener = (event: unknown) => void;
+type Timer = (what: () => void, ms?: number) => ReturnType<typeof setTimeout>;
+interface Change {
+  readonly key: string;
+  readonly newValue: string | null;
+}
+
+export interface FakeWindow<App> {
+  /** Does something in this window. */
+  readonly run: <T>(what: (app: App) => T) => T;
+  readonly close: () => void;
+}
+
+const NAMES = ['window', 'document', 'localStorage', 'sessionStorage', 'location', 'setTimeout'] as const;
+const globals = globalThis as unknown as Record<(typeof NAMES)[number], unknown>;
+
+export class FakeBrowser {
+  readonly kept: Map<string, string>;
+  /** How many characters fit, as in a real browser: every key and every value counts. */
+  room = Number.POSITIVE_INFINITY;
+  private readonly windows = new Set<(change: Change, from: object) => void>();
+  private readonly before = Object.fromEntries(NAMES.map((name) => [name, globals[name]]));
+  private readonly later = globals.setTimeout as Timer;
+
+  constructor(kept: Iterable<readonly [string, string]> = []) {
+    this.kept = new Map(kept);
+  }
+
+  /** Puts back what was there before the first window. */
+  end() {
+    this.windows.clear();
+    Object.assign(globalThis, this.before);
+  }
+
+  private storage(map: Map<string, string>, changed: (change: Change) => void) {
+    return {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, newValue: string) => {
+        const others = [...map].reduce((sum, [name, text]) => sum + (name === key ? 0 : name.length + text.length), 0);
+        if (others + key.length + newValue.length > this.room) throw new Error('QuotaExceededError');
+        if (map.get(key) === newValue) return;
+        map.set(key, newValue);
+        changed({ key, newValue });
+      },
+      removeItem: (key: string) => {
+        if (map.delete(key)) changed({ key, newValue: null });
+      },
+    };
+  }
+
+  /** Opens a window. `load` requires the modules it uses. */
+  open<App>(load: () => App, search = ''): FakeWindow<App> {
+    const listeners = new Map<string, Set<Listener>>();
+    const tell = (name: string, event: unknown) => enter(() => listeners.get(name)?.forEach((listener) => listener(event)));
+    const addEventListener = (name: string, listener: Listener) => listeners.set(name, (listeners.get(name) ?? new Set()).add(listener));
+    const localStorage = this.storage(this.kept, (change) => {
+      // The others hear of it a moment later.
+      this.later(() => this.windows.forEach((hear) => hear(change, localStorage)), 0);
+    });
+    const sessionStorage = this.storage(new Map(), () => undefined);
+    const location = { search, replace: jest.fn() };
+    const mine = {
+      window: { localStorage, sessionStorage, location, addEventListener },
+      document: { addEventListener, visibilityState: 'visible' },
+      localStorage,
+      sessionStorage,
+      location,
+      setTimeout: (what: () => void, ms?: number) => this.later(() => enter(what), ms),
+    };
+    const enter = <T>(what: () => T): T => {
+      Object.assign(globalThis, mine);
+      return what();
+    };
+    const hear = (change: Change, from: object) => {
+      if (from !== localStorage) tell('storage', change);
+    };
+    this.windows.add(hear);
+    let app!: App;
+    enter(() => jest.isolateModules(() => (app = load())));
+    return {
+      run: (what) => enter(() => what(app)),
+      close: () => {
+        tell('pagehide', {});
+        this.windows.delete(hear);
+      },
+    };
+  }
+}

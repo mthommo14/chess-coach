@@ -21,8 +21,8 @@ export const shortOpening = (name: string) => name.split(':')[0]!.replace(/ (?:O
 export function cut(text: string, most = LONGEST_TITLE): string {
   const line = text.trim().replace(/\s+/g, ' ');
   if (line.length <= most) return line;
-  const words = line.slice(0, most - 2).replace(/\s+\S*$/, '');
-  return `${words || line.slice(0, most - 3)}...`;
+  const end = line.lastIndexOf(' ', most - 3);
+  return `${line.slice(0, end > 0 ? end : most - 3)}...`;
 }
 
 const OUTCOMES: Record<GameOutcome, string> = { won: 'A win', lost: 'A loss', drew: 'A draw' };

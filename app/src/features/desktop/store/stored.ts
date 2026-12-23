@@ -4,12 +4,13 @@ import { Chess } from 'chess.js';
 
 import type { AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TimeClass, TriedMove } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
+import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import type { Drill } from '../drill';
 import { count, fields, known, list, oneOf, text } from './check';
 import { makeShow } from './layers';
 import { lineFrom } from './line';
-import type { Drawn, Line, Marks, PuzzlesSubject, Show, Trial } from './model';
+import type { Drawn, Line, Marks, PuzzlesSubject, Show, Subject, Trial } from './model';
 
 export const COLORS: readonly Color[] = ['white', 'black'];
 export const SPEEDS: readonly TimeClass[] = ['rapid', 'blitz', 'bullet', 'daily'];
@@ -127,6 +128,13 @@ export function readResume(value: unknown): PuzzlesSubject['resume'] {
     puzzle: whole ? (stored.puzzle as NonNullable<PuzzlesSubject['resume']>['puzzle']) : null,
     pending: text(pending.puzzle_id) && text(pending.result) ? (stored.pending as AttemptRequest) : null,
   };
+}
+
+/** The moves on a board. Until its set is here again, a puzzle that was half solved stands where it will start again. */
+export function readMoves(value: unknown, subject: Subject): Line | null {
+  const line = readLine(value);
+  const puzzle = subject.kind === 'puzzles' ? subject.resume?.puzzle : null;
+  return line && puzzle && !isFinished(puzzle) ? { ...line, moves: [], cursor: 0 } : line;
 }
 
 /** The set as version 1 kept it with the board, with how many of its puzzles have a result. */
