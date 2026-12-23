@@ -199,6 +199,8 @@ class BoardState:
     lesson: dict | None = None
     game: dict | None = None  # the reviewed game the question was asked from
     walk: str | None = None  # the lesson on the board, on show or waiting under something else
+    arrows: list[tuple[chess.Square, chess.Square]] = field(default_factory=list)  # drawn by the player, oldest first
+    squares: list[chess.Square] = field(default_factory=list)  # marked by the player
 
     def path(self) -> list[chess.Board]:
         """The start and the position after every move."""
@@ -208,6 +210,13 @@ class BoardState:
             board.push(move)
             out.append(board.copy(stack=False))
         return out
+
+
+def _drawn_square(name: str) -> chess.Square:
+    try:
+        return chess.parse_square(name)
+    except ValueError as err:
+        raise BoardError(f"Not a square: {name}.") from err
 
 
 def parse_state(data: dict) -> BoardState:
@@ -238,6 +247,10 @@ def parse_state(data: dict) -> BoardState:
             if move not in at.legal_moves:
                 raise BoardError(f"The move {w['uci']} is not legal in {at.fen()}.")
             wrong.append((at, move))
+    drawn = data.get("drawn") or {}
+    arrows = [(_drawn_square(a["from"]), _drawn_square(a["to"])) for a in drawn.get("arrows") or []]
+    if any(start == end for start, end in arrows):
+        raise BoardError("An arrow goes from one square to another.")
     parsed = BoardState(
         mode=data["mode"],
         event_id=data.get("event_id"),
@@ -250,6 +263,8 @@ def parse_state(data: dict) -> BoardState:
         lesson=lesson,
         game=data.get("game"),
         walk=(data.get("walk") or {}).get("id"),
+        arrows=arrows,
+        squares=[_drawn_square(name) for name in drawn.get("squares") or []],
     )
     answer = data.get("answer")
     if answer:
@@ -548,7 +563,10 @@ def _who_is_better(screen: chess.Board, voice: facts.Voice) -> str | None:
 
 
 def describe(parsed: BoardState, session_id: str | None) -> str:
-    """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer or a wrong try."""
+    """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer, a wrong try or a drawn
+    move."""
+    from chess_coach.coach import drawn
+
     path = parsed.path()
     remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
     you = parsed.orientation == "white"  # the app keeps the board on the player's side
@@ -598,6 +616,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     lines.append(on_screen + ".")
     if better := _who_is_better(parsed.screen, voice):
         lines.append(f"Stockfish on that position: {better}.")
+    lines += drawn.describe(parsed, voice, session_id)
     if parsed.answer is not None and parsed.answer_event is not None:
         event = parsed.answer_event
         at = chess.Board(event["fen"])

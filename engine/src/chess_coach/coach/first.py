@@ -14,6 +14,7 @@ import chess
 
 from chess_coach import notesearch
 from chess_coach.coach import board as practice
+from chess_coach.coach import drawn
 from chess_coach.words import numbered
 
 MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
@@ -183,6 +184,8 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     if named:
         # Asked about two, the board ends with the one the question is about, which is the first one named.
         return [_explain(place, move) for place, move in reversed(named[:MOST])]
+    if drawn.meant(message, parsed):
+        return [_explain(_Place(parsed.screen, {"fen": parsed.screen.fen()}), m) for m in drawn.to_check(parsed)[:1]]
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":
         wrong = parsed.wrong[-1:] if _WHY.search(message) else []
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]
@@ -215,6 +218,8 @@ def _note(message: str) -> list[First]:
 
 
 def _asks_how_it_went(message: str, parsed: practice.BoardState) -> bool:
+    if drawn.meant(message, parsed):
+        return False
     return practice._took_part(parsed) and bool(_PLAYED_ON.search(LINE.sub(" ", message)))
 
 

@@ -52,10 +52,11 @@ def capital(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def _named(board: chess.Board, square: chess.Square, voice: Voice) -> str:
-    piece = board.piece_at(square)
-    assert piece is not None
-    return f"{voice.whose(piece.color)} {chess.piece_name(piece.piece_type)}"
+def piece_on(board: chess.Board, square: chess.Square, voice: Voice) -> str:
+    """What stands on a square: `your knight`."""
+    there = board.piece_at(square)
+    assert there is not None
+    return f"{voice.whose(there.color)} {chess.piece_name(there.piece_type)}"
 
 
 _THE_PIECE = re.compile(r"\bthe (king|queen|rook|bishop|knight|pawn)\b")
@@ -64,7 +65,7 @@ _THE_PIECE = re.compile(r"\bthe (king|queen|rook|bishop|knight|pawn)\b")
 def move(board: chess.Board, played: chess.Move, voice: Voice) -> str:
     """What a move does that anyone can check on the board: "your queen takes their knight on d5, check"."""
     mover = board.turn
-    mine = _named(board, played.from_square, voice)
+    mine = piece_on(board, played.from_square, voice)
     to = chess.square_name(played.to_square)
     after = board.copy(stack=False)
     after.push(played)
@@ -330,7 +331,7 @@ def free_piece(board: chess.Board, played: chess.Move, voice: Voice) -> str | No
         return None
     if board.piece_type_at(played.to_square) in (None, chess.PAWN) or board.attackers(not board.turn, played.to_square):
         return None
-    return f"{_named(board, played.to_square, voice)} on {chess.square_name(played.to_square)}"
+    return f"{piece_on(board, played.to_square, voice)} on {chess.square_name(played.to_square)}"
 
 
 def missed_free_piece(said: str | None, piece: str | None) -> str | None:
@@ -344,7 +345,7 @@ def what_it_takes(said: str, board: chess.Board, played: chess.Move, voice: Voic
     """`Wins material.` when too much comes off to list, with the piece it takes instead: `Takes their queen on f7.`"""
     if said != "Wins material." or not board.is_capture(played) or board.is_en_passant(played):
         return said
-    return f"Takes {_named(board, played.to_square, voice)} on {chess.square_name(played.to_square)}."
+    return f"Takes {piece_on(board, played.to_square, voice)} on {chess.square_name(played.to_square)}."
 
 
 def out_of_danger(said: str, board: chess.Board, played: chess.Move, voice: Voice) -> str:
@@ -356,7 +357,7 @@ def out_of_danger(said: str, board: chess.Board, played: chess.Move, voice: Voic
              key=lambda s: board.piece_type_at(s) or chess.KING, default=None)  # fmt: skip
     if by is None:
         return said
-    mine, theirs = (_named(board, s, voice) for s in (played.from_square, by))
+    mine, theirs = (piece_on(board, s, voice) for s in (played.from_square, by))
     free = "" if board.attackers(board.turn, played.from_square) else ", which could take it for free"
     return f"Moves {mine} away from {theirs} on {chess.square_name(by)}{free}."
 

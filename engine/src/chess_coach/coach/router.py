@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import Literal
+from typing import Literal, TypedDict
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
@@ -65,6 +65,14 @@ class BoardWalkIn(BaseModel):
     id: str = ID
 
 
+DrawnArrow = TypedDict("DrawnArrow", {"from": str, "to": str})  # `from` cannot be the name of a field
+
+
+class BoardDrawnIn(BaseModel):
+    arrows: list[DrawnArrow] = Field(default_factory=list, max_length=20)
+    squares: list[str] = Field(default_factory=list, max_length=20)
+
+
 class BoardIn(BaseModel):
     mode: Literal["free", "position", "line", "find_move", "puzzle", "lesson"]
     event_id: str | None = Field(default=None, max_length=120)
@@ -72,6 +80,7 @@ class BoardIn(BaseModel):
     lesson: BoardLessonIn | None = None
     game: BoardGameIn | None = None
     walk: BoardWalkIn | None = None
+    drawn: BoardDrawnIn | None = None
     orientation: Literal["white", "black"] = "white"
     start_fen: str = FEN
     moves: list[BoardMoveIn] = Field(default_factory=list, max_length=600)
