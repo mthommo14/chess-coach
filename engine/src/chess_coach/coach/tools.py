@@ -455,9 +455,12 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         "depth": infos[0].get("depth", depth),
         "lines": out,
         **(
-            {"next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes after "
-                     "the last move of a line, and for a move that is not here, call this again with `moves`."}
-            if voice.by_number else {}
+            {
+                "next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes after "
+                "the last move of a line, and for a move that is not here, call this again with `moves`."
+            }
+            if voice.by_number
+            else {}
         ),
         "summary": f"Stockfish prefers {pos.san(infos[0]['pv'][0])}" if infos[0].get("pv") else "Stockfish has no line",
     }
@@ -1926,9 +1929,12 @@ SPECS: list[Spec] = [
                 "game_id": {"type": "string"},
                 "ply": {"type": "integer", "minimum": 1, "description": "the position before this move"},
                 "fen": {"type": "string", "description": "a FEN from a tool, or the one on the player's board"},
-                "endgame": {"type": "string", "enum": list(setups.KINDS), "description":
-                            "in place of a position. pawn_game: a mini game with only pawns and kings, for a child or "
-                            "a beginner; the first to make a queen wins"},
+                "endgame": {
+                    "type": "string",
+                    "enum": list(setups.KINDS),
+                    "description": "in place of a position. pawn_game: a mini game with only pawns and kings, for a child or "
+                    "a beginner; the first to make a queen wins",
+                },
                 "goal": {"type": "string", "enum": list(setups.GOALS), "description": "of the endgame, default win"},
                 "place": {"type": "string", "enum": ["here", "second"], "description": "second: on a second board"},
                 "color": _SIDE | {"description": "default the player's side"},
