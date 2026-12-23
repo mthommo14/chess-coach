@@ -19,7 +19,7 @@ import { rankOf } from './encyclopedia/shelf';
 import { AnyLesson } from './lessons/AnyLesson';
 import { OneLesson } from './lessons/OneLesson';
 import { OneStep, placeOf, sightOfStep, StepRows } from './lessons/Steps';
-import { beginsWithPieces, beginWords, firstLessons, howFar, leadOf, leftHalfWay, lessonWords, offersFrom, stepsShown, walksOn, walkWords, type FirstLesson, type Lead, type Shelf } from './lessons/shelf';
+import { beginsWithPieces, beginWords, firstLessons, howFar, inPairs, leadOf, leftHalfWay, lessonWords, offersFrom, stepsShown, walksOn, walkWords, type FirstLesson, type Lead, type Shelf } from './lessons/shelf';
 import { Page, Rows, Section } from './Page';
 import { useSetMaker } from './practise';
 import { lessonSight, noteSight, pictureSight, useSight, useThreadColors, walkSight, type Sight } from './sight';
@@ -100,7 +100,7 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
   const notesOf = (topic: string) => topics.find((one) => one.id === topic)?.notes ?? [];
   const first = firstLessons(notesOf('first-steps'), path, walks);
   const row = beginsWithPieces(path) ? first.filter((one) => one.piece !== null) : [];
-  const early = level === 'new' || level === 'beginner';
+  const early = level === 'new' || (level === 'beginner' && games.length === 0);
 
   const openLead = () => {
     if (lead.kind === 'walk') openWalk(lead.walk.id, lead.walk.title);
@@ -126,23 +126,13 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
     const offers = name === 'ideas' ? [] : offersFrom(notesOf(name), { rank: rankOf(level), walks, path, lessons, games });
     const sights = new Map<string, Sight>([...mine.map(lessonSight), ...begun.map(walkSight), ...offers.map((one) => noteSight(one.note.id))].map((sight) => [sight.id, sight]));
     const rows = [
-      ...mine.map((lesson) => ({
-        id: lesson.id,
-        fen: lesson.board?.fen,
-        flip: lesson.board?.orientation === 'black',
-        color: colorOf('lesson', lesson.id),
-        title: lesson.title.replace(/ for (White|Black)$/, ''),
-        ...lessonWords(lesson, due),
-        onClick: () => visit('lessons', lesson.id),
-      })),
-      ...begun.map((walk) => ({
-        id: walk.id,
-        fen: walk.board?.fen,
-        flip: walk.board?.orientation === 'black',
-        color: colorOf('walk', walk.id),
-        title: walk.title,
-        ...walkWords(walk),
-        onClick: () => openWalk(walk.id, walk.title),
+      ...inPairs(begun, mine).map((one) => ({
+        id: one.id,
+        fen: one.board?.fen,
+        flip: one.board?.orientation === 'black',
+        ...('line_count' in one
+          ? { color: colorOf('lesson', one.id), title: one.title.replace(/ for (White|Black)$/, ''), ...lessonWords(one, due), onClick: () => visit('lessons', one.id) }
+          : { color: colorOf('walk', one.id), title: one.title, ...walkWords(one), onClick: () => openWalk(one.id, one.title) }),
       })),
       ...offers.map(({ note, detail }) => ({ id: note.id, title: note.title, detail, onClick: () => teach({ note: note.id }, note.title) })),
     ];

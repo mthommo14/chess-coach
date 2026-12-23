@@ -1,7 +1,7 @@
-import type { NoteSummary, Path, PathStep, WalkSummary } from '@/api/types';
+import type { LessonSummary, NoteSummary, Path, PathStep, WalkSummary } from '@/api/types';
 
 import { rankOf } from '../encyclopedia/shelf';
-import { beginWords, firstLessons, howFar, leadOf, lessonWords, lineToDrill, lineWord, metIn, offersFrom, shelfOf, stepsShown, stepWord, walksOn, walkWords, whereStopped } from './shelf';
+import { beginWords, firstLessons, howFar, inPairs, leadOf, lessonWords, lineToDrill, lineWord, metIn, offersFrom, shelfOf, stepsShown, stepWord, walksOn, walkWords, whereStopped } from './shelf';
 
 const PARTS = [
   { id: 'moves', name: 'The moves', steps: 7, done: false },
@@ -20,6 +20,11 @@ test('where a lesson was left is said in words', () => {
   expect(whereStopped(walk())).toBe('You stopped in the first of its three parts, the moves.');
   expect(whereStopped(walk({ status: 'part_done' }))).toBe('You finished the first of its three parts, the moves.');
   expect(whereStopped(walk({ parts: PARTS.slice(0, 2), part: 'next' }))).toBe('You stopped in the second of its two parts, what comes next.');
+  const did = (...ids: string[]) => PARTS.map((part) => ({ ...part, done: ids.includes(part.id) }));
+  expect(whereStopped(walk({ parts: did('moves'), status: 'part_done' }))).toBe('You finished the first of its three parts, the moves.');
+  // Taken in another order, a number in a row would say something else than how many are done.
+  expect(whereStopped(walk({ parts: did('moves', 'trap'), status: 'part_done' }))).toBe('You finished the moves, and 2 of its 3 parts are done.');
+  expect(whereStopped(walk({ parts: did('trap'), part: 'next' }))).toBe('You stopped in the second of its three parts, what comes next.');
   expect(whereStopped(walk({ parts: PARTS.slice(0, 1), step: 2 }))).toBe('You stopped at step 2 of 7.');
   expect(whereStopped(walk({ parts: PARTS.slice(0, 1), step: 1, steps: 1 }))).toBe('You stopped at its first step.');
 });
@@ -46,6 +51,7 @@ test('a step where enough was done for today is not offered', () => {
 
 test('what a step begins with is on its button', () => {
   expect(beginWords(step().do[0]!)).toBe('Start the lesson');
+  expect(beginWords({ ...step().do[0]!, done: true })).toBe('Do the lesson again');
   expect(beginWords({ kind: 'walk', label: '3 boards without help', done: false, start: { step: 'rook', how: 'you_play' } })).toBe('Try it without help');
 });
 
@@ -77,6 +83,8 @@ test('the first lessons are the six pieces and two more, and the first that is n
     ['Check, checkmate and stalemate', null, false, false],
   ]);
   expect(first[2]!.about).toBe('How a game ends');
+  // Somebody whose path is about something else is not pointed at the pawn.
+  expect(firstLessons(notes, path([step()]), []).some((one) => one.next)).toBe(false);
 });
 
 describe('a path that begins with the pieces', () => {
@@ -117,9 +125,16 @@ test('each lesson is on one shelf, once, and says how far it is', () => {
   expect(shelfOf({ opening: null, note: 'first-steps/1-pawn' })).toBeNull();
   expect(shelfOf({ opening: null, note: null })).toBe('ideas');
   expect(walksOn('openings', [walk(), walk({ id: 'w2', status: 'done' }), walk({ id: 'w3', opening: null, note: 'endgames/lucena' })]).map((one) => one.id)).toEqual(['w1']);
-  expect(walkWords(walk())).toEqual({ detail: 'White, part 1 of 3', end: 'Started' });
-  expect(walkWords(walk({ status: 'done' }))).toEqual({ detail: 'White', end: 'Done' });
-  expect(lessonWords({ id: 'l1', side: 'black', line_count: 5, drilled_lines: 2 } as never, [due])).toEqual({ detail: 'Black, 2 of 5 lines practised', end: 'Due' });
+  expect(walkWords(walk())).toEqual({ detail: 'The lesson, White', end: 'Started' });
+  expect(walkWords(walk({ parts: PARTS.map((part, index) => ({ ...part, done: index > 0 })) }))).toEqual({ detail: 'The lesson, White, 2 of 3 parts done', end: 'Started' });
+  expect(walkWords(walk({ status: 'done' }))).toEqual({ detail: 'The lesson, White', end: 'Done' });
+  expect(lessonWords({ id: 'l1', side: 'black', line_count: 5, drilled_lines: 2 } as never, [due])).toEqual({ detail: 'From memory, Black, 2 of 5 lines played', end: 'Due' });
+});
+
+test('the lines of an opening to play from memory stand behind its lesson', () => {
+  const lines = (id: string, name: string, side = 'white') => ({ id, side, opening: { name, eco: '' } }) as unknown as LessonSummary;
+  const all = [lines('l1', 'Vienna Game'), lines('l2', walk().opening!.name, 'black'), lines('l3', walk().opening!.name)];
+  expect(inPairs([walk({ id: 'w0', opening: null }), walk()], all).map((one) => one.id)).toEqual(['w0', 'w1', 'l3', 'l1', 'l2']);
 });
 
 test('an opening is met under its own name or as a variation of another', () => {

@@ -3,11 +3,11 @@
 // fact, and not because it often fits. Pure.
 import { Chess, type Color as ChessColor, type Square } from 'chess.js';
 
-import type { GameReview, Lesson, LessonLine, WrongMoveAnswer } from '@/api/types';
+import type { GameReview, Lesson, LessonLine, Path, PathDo, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
-import { lineToDrill } from '../library/lessons/shelf';
+import { lineToDrill, nextOf, stepNow } from '../library/lessons/shelf';
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
 import type { Board, Choice, Choices, GameSubject, LessonSubject, PuzzlesSubject, Thread } from '../store/model';
@@ -65,7 +65,9 @@ export type Act =
   | { readonly kind: 'drill'; readonly line: LessonLine }
   | { readonly kind: 'line'; readonly lesson: Lesson; readonly line: LessonLine }
   /** The page of an opening lesson, with all its lines. */
-  | { readonly kind: 'lesson'; readonly id: string };
+  | { readonly kind: 'lesson'; readonly id: string }
+  /** Something that a step of the player's path opens. */
+  | { readonly kind: 'path'; readonly what: PathDo };
 
 export interface Offer extends Choice {
   readonly act?: Act;
@@ -159,12 +161,33 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
   };
 }
 
+/** Whether this is what is over on the board: a game from the same position with the same name, or puzzles on the same idea. */
+function isOf({ subject, line }: Board, what: PathDo): boolean {
+  if (what.kind === 'play') return subject.kind === 'play' && subject.label === what.start.title && line.start === what.start.fen;
+  if (what.kind !== 'puzzles' || subject.kind !== 'puzzles') return false;
+  const theme = 'theme' in what.start ? what.start.theme : undefined;
+  const puzzles = subject.session?.set.puzzles ?? [];
+  return theme !== undefined && puzzles.length > 0 && puzzles.every(({ themes }) => themes.includes(theme));
+}
+
+/** What the player's path goes on with after what it began here: the next thing of the same step, or else the next step. */
+function alongPath(board: Board, path: Path | null): readonly Offer[] {
+  const step = path?.steps.find((one) => one.do.some((what) => isOf(board, what)));
+  if (!path || !step) return [];
+  const own = nextOf(step);
+  // It is not done with yet, and to do it once more is offered anyway.
+  if (own) return isOf(board, own) ? [] : [does(`Next: ${own.label.replace(/^(?:The lesson|Play): /, '').replaceAll(': ', ', ')}`, { kind: 'path', what: own })];
+  const after = stepNow(path);
+  const what = after && after !== step ? nextOf(after) : null;
+  return what ? [does(`Next step: ${after!.title.replace(/[.?]$/, '')}`, { kind: 'path', what })] : [];
+}
+
 /** Every puzzle of the set was on the board. */
 const isDone = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'puzzles' && subject.session !== null && !subject.session.puzzle && !subject.session.set.endless;
 
-function afterPuzzle(subject: PuzzlesSubject, fen: string, items: readonly TranscriptItem[]): Offers | null {
+function afterPuzzle(board: Board, subject: PuzzlesSubject, path: Path | null, fen: string, items: readonly TranscriptItem[]): Offers | null {
   const { session } = subject;
-  if (isDone({ subject })) return { prompt: null, options: [say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
+  if (isDone(board)) return { prompt: null, options: [...alongPath(board, path), say('Three more like these'), does('Put a set together', { kind: 'newSet' })] };
   const state = session?.puzzle;
   if (!state || !isFinished(state) || state.phase === 'skipped') return null;
   const { puzzle } = state;
@@ -228,7 +251,7 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
       if (!subject.ready || known.gone) return null;
       return review && review.moves.length > 0 ? afterMoment(subject, review, ideas, line.cursor, fen, items) : beforeAnalysis(subject, known, line.cursor);
     case 'puzzles':
-      return runsInto(board, miss) ? only(HAPPENS) : afterPuzzle(subject, fen, items);
+      return runsInto(board, miss) ? only(HAPPENS) : afterPuzzle(board, subject, known.path, fen, items);
     case 'walk':
       return walkQuestion(board) !== null && subject.reply?.result === 'wrong' && subject.reply.line.length > 1 ? only(HAPPENS) : null;
     case 'note':
@@ -240,7 +263,10 @@ function onBoard(board: Board, known: Known, items: readonly TranscriptItem[]): 
       return offers.length > 0 ? { prompt: null, options: offers.map(ofAiGame) } : null;
     }
     case 'play': {
-      if (isAgainst(board) && playEnding(board) !== null) return line.moves.length < WORTH_A_LOOK || wasSaid(items, COSTLY) ? null : only(say(COSTLY));
+      if (isAgainst(board) && playEnding(board) !== null) {
+        const options = [...alongPath(board, known.path), ...(line.moves.length < WORTH_A_LOOK || wasSaid(items, COSTLY) ? [] : [say(COSTLY)])];
+        return options.length === 0 ? null : { prompt: null, options };
+      }
       if (subject.pasted !== null) return analyses ? only(does('Keep it and look at it', { kind: 'keep' })) : null;
       if (items.length > 0 || line.moves.length > 0) return null;
       const questions = questionsAbout(fen, side);

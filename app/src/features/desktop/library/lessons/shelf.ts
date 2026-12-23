@@ -22,12 +22,18 @@ const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slic
 /** The one used last, unless it is over. The server has them in that order. */
 export const leftHalfWay = (walks: readonly WalkSummary[]): WalkSummary | null => walks.find((walk) => walk.status !== 'done') ?? null;
 
-/** "You stopped in the first of its three parts, the moves." */
+/** How many of the parts of a lesson are done, in any order: the one count there is of them. */
+const doneOf = (parts: WalkSummary['parts']) => parts.filter((one) => one.done).length;
+
+/** "You stopped in the first of its three parts, the moves.", or by their number where they were not taken in order. */
 export function whereStopped({ parts, part, step, steps, status }: Pick<WalkSummary, 'parts' | 'part' | 'step' | 'steps' | 'status'>): string {
   const at = parts.findIndex((one) => one.id === part);
   if (parts.length < 2 || at < 0) return steps > 1 ? `You stopped at step ${step} of ${steps}.` : 'You stopped at its first step.';
+  const [done, name] = [doneOf(parts), lowerFirst(parts[at]!.name)];
+  const did = status === 'part_done' ? 'You finished' : 'You stopped in';
+  if (done > 0 && done !== (status === 'part_done' ? at + 1 : at)) return `${did} ${name}, and ${done} of its ${parts.length} parts ${done === 1 ? 'is' : 'are'} done.`;
   const which = parts.length === 2 ? `the ${PLACES[at]} of its two parts` : `the ${PLACES[at] ?? `${at + 1}th`} of its ${countWord(parts.length)} parts`;
-  return `${status === 'part_done' ? 'You finished' : 'You stopped in'} ${which}, ${lowerFirst(parts[at]!.name)}.`;
+  return `${did} ${which}, ${name}.`;
 }
 
 // ---------- the one thing to do next ----------
@@ -62,7 +68,11 @@ export const nextOf = ({ next, do: all }: Pick<PathStep, 'next' | 'do'>): PathDo
 const BEGIN = { walk: 'Start the lesson', puzzles: 'Start the puzzles', play: 'Play it', ask: 'Ask the coach' } as const;
 
 /** What the button says that begins it. */
-export const beginWords = (todo: PathDo): string => (todo.kind === 'walk' && todo.start.step ? 'Try it without help' : BEGIN[todo.kind]);
+export function beginWords(todo: PathDo): string {
+  if (todo.kind !== 'walk') return BEGIN[todo.kind];
+  if (todo.start.step) return 'Try it without help';
+  return todo.done ? 'Do the lesson again' : BEGIN.walk;
+}
 
 const KINDS = { walk: 'A lesson on the board', puzzles: 'A set of puzzles', play: 'A game against Stockfish', ask: 'With the coach' } as const;
 export const todoKind = (todo: PathDo): string => (todo.kind === 'walk' && todo.start.step ? 'You play, and nobody tells you' : KINDS[todo.kind]);
@@ -113,13 +123,14 @@ export interface FirstLesson {
 
 /**
  * The first lessons in their order, and which of them comes next: the one that was left half way, or else the one the
- * path is at, so that the page never points at two things.
+ * path is at, so that the page never points at two things. Who has a path without them is pointed there once they have
+ * begun with them.
  */
 export function firstLessons(notes: readonly NoteSummary[], path: Path | null, walks: readonly WalkSummary[]): readonly FirstLesson[] {
   const isDone = (note: NoteSummary) => path?.taught.includes(note.id) ?? false;
   const steps = beginsWithPieces(path) ? path!.steps : null;
   const now = steps?.find((step) => step.id === path!.now);
-  const at = steps ? notes.filter((note) => now && teaches(now, note.id)) : notes;
+  const at = steps ? notes.filter((note) => now && teaches(now, note.id)) : notes.some(isDone) ? notes : [];
   const left = leftHalfWay(walks);
   const next = notes.find((note) => note.id === left?.note) ?? (left && steps ? undefined : (at.find((note) => !isDone(note)) ?? (steps ? at.at(-1) : undefined)));
   return notes.map((note) => {
@@ -156,16 +167,24 @@ export function walksOn(shelf: Shelf, walks: readonly WalkSummary[]): readonly W
   });
 }
 
-/** "White, part 1 of 3" and "Started" */
-export function walkWords({ side, parts, part, status }: WalkSummary): { readonly detail: string; readonly end?: string } {
-  if (status === 'done') return { detail: colorName(side), end: 'Done' };
-  const at = parts.findIndex((one) => one.id === part) + 1;
-  return { detail: parts.length > 1 && at > 0 ? `${colorName(side)}, part ${at} of ${parts.length}` : colorName(side), end: 'Started' };
+/** "The lesson, White, 1 of 3 parts done" and "Started" */
+export function walkWords({ side, parts, status }: WalkSummary): { readonly detail: string; readonly end?: string } {
+  const what = `The lesson, ${colorName(side)}`;
+  if (status === 'done') return { detail: what, end: 'Done' };
+  const done = doneOf(parts);
+  return { detail: done > 0 ? `${what}, ${done} of ${parts.length} parts done` : what, end: 'Started' };
 }
 
-/** "White, 2 of 5 lines practised" and "Due" */
+/** "From memory, White, 2 of 5 lines played" and "Due" */
 export function lessonWords({ id, side, line_count: lines, drilled_lines: drilled }: LessonSummary, due: readonly Due[]): { readonly detail: string; readonly end?: string } {
-  return { detail: `${colorName(side)}, ${drilled} of ${plural(lines, 'line')} practised`, end: due.some((line) => line.lesson_id === id) ? 'Due' : undefined };
+  return { detail: `From memory, ${colorName(side)}, ${drilled} of ${plural(lines, 'line')} played`, end: due.some((line) => line.lesson_id === id) ? 'Due' : undefined };
+}
+
+/** Each lesson with the lines of the same opening right behind it, and then the lines that have no lesson. */
+export function inPairs(walks: readonly WalkSummary[], lessons: readonly LessonSummary[]): readonly (WalkSummary | LessonSummary)[] {
+  const linesOf = ({ opening, side }: WalkSummary) => lessons.filter((lesson) => lesson.opening.name === opening?.name && lesson.side === side);
+  const paired = new Set(walks.flatMap(linesOf));
+  return [...walks.flatMap((walk) => [walk, ...linesOf(walk)]), ...lessons.filter((lesson) => !paired.has(lesson))];
 }
 
 const plain = (name: string) => shortOpening(name.replace(/^The /, '').replace(/, or .*$/, '').replace(/Defence/g, 'Defense')).toLowerCase();

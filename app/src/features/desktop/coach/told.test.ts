@@ -9,7 +9,7 @@ import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, gone: false };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));

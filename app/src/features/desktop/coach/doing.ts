@@ -7,6 +7,7 @@ import { localId } from '@/lib/ids';
 import { newGame, newGameForTwo, setUp } from '../board/play/open';
 import { choose, drillLine, endAiGame, goOn, goTo, leaveIt, noWarnings, playStockfish, retry, showBest, showBoard, showLine, showMiss, showTried, showTry, takeBack, teach, visit } from '../drive/actions';
 import { keepPasted } from '../drive/keep';
+import { begin } from '../drive/path';
 import { messageOf, tell } from '../drive/walks';
 import { startJob } from '../jobs';
 import { invalidate } from '../resource';
@@ -35,7 +36,7 @@ async function alone(thread: string, work: () => Promise<void>) {
   }
 }
 
-/** Puzzles that come from this game or from a mistake in it, on a board beside it. */
+/** Puzzles that follow from what is on the board, on a board beside it. */
 const puzzlesOf = (thread: string, request: TrainingSetRequest) =>
   alone(thread, async () => {
     const { id, title } = await api.makeTrainingSet(request);
@@ -116,6 +117,7 @@ function act(one: Act, words: string) {
     case 'drill': return drillLine(one.line);
     case 'line': return showLine(one.lesson, one.line);
     case 'lesson': return visit('lessons', one.id);
+    case 'path': return begin(one.what, (request) => void puzzlesOf(thread.id, request));
   }
 }
 

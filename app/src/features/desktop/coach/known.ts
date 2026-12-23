@@ -1,7 +1,7 @@
 // What the server knows about a board, for what is said and offered about it.
 import { useSite } from '@/api/site';
 
-import { useAiGame, useGone, useLesson, useMiss, useNote, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
+import { useAiGame, useGone, useLesson, useMiss, useNote, usePath, usePlayer, useReview, useSet, useStrength, useTraining, useWalk } from '../drive/data';
 import { useJobs } from '../jobs';
 import type { Board } from '../store/model';
 import type { Known } from './told';
@@ -32,5 +32,6 @@ export function useKnown(board: Board): Known {
     analyses: !useSite().hosted,
     ideas: training?.patterns ?? NONE,
     backAfter: training?.again.after_days ?? null,
+    path: usePath().data,
   };
 }

@@ -699,7 +699,7 @@ def _onward(made: dict) -> tuple[str, str] | None:
     if own is None:
         return None
     if own["next"] is not None:
-        what = own["do"][own["next"]]["label"].removeprefix("The lesson: ").replace(": ", ", ")
+        what = own["do"][own["next"]]["label"].removeprefix("The lesson: ").removeprefix("Play: ").replace(": ", ", ")
         return f"Next: {_the(what)}", own["id"]
     if (after := steps.get(now["now"] or "")) and after is not own:
         return f"Next step: {after['title'].rstrip('.?')}", after["id"]

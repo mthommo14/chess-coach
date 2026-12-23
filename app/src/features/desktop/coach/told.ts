@@ -1,7 +1,7 @@
 // What the app itself says in the talk about the board on show, in the coach's voice: the first words of a thread, the
 // verdict on a game and its moments, how a puzzle went, the moves of two AIs, where a lesson waits. It is worked out each
 // time from what the server already said, without a model, and nothing of it is kept. Pure.
-import type { AiGame, GameReview, Job, Lesson, LevelName, Note, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
+import type { AiGame, GameReview, Job, Lesson, LevelName, Note, Path, ReviewMove, Strength, TrainingPattern, TriedMove, WrongMoveAnswer } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
@@ -40,6 +40,8 @@ export interface Known {
   readonly ideas: readonly TrainingPattern[];
   /** In how many days a puzzle that went wrong comes back. */
   readonly backAfter: number | null;
+  /** What the player could learn next. */
+  readonly path: Path | null;
 }
 
 /** Names that keep their capital inside a sentence. */
