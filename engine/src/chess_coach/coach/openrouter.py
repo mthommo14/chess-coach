@@ -17,6 +17,7 @@ import os
 import re
 import uuid
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -39,10 +40,28 @@ log = logging.getLogger("chess_coach.openrouter")
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen4-35b-a3b"
-# In the order to ask them. On 90 questions of the bank they answered equally well. 1,000 answers cost 0.21 dollars,
-# 0.28 (another company, and slower) and 0.57. After these OpenRouter takes any that is not dearer than MAX_PRICE.
-DEFAULT_PROVIDERS = "primeintellect/flex,alibaba,primeintellect/fp8"
-MAX_PRICE = {"prompt": 0.06, "completion": 0.36}  # dollars a million tokens: nothing dearer may answer
+
+
+@dataclass(frozen=True)
+class Terms:
+    """Who may answer for a model, in the order to ask them, and the most they may charge for a million tokens, in
+    dollars. After the ones named OpenRouter takes any that is not dearer."""
+
+    providers: str = ""
+    prompt: float = 0.06
+    completion: float = 0.36
+
+
+# Nearly nine tenths of what we send comes from the provider's cache, so what counts is the price of that. OpenRouter
+# itself goes by the price of fresh text, and picks providers that take hardly anything off.
+MODELS = {
+    # On 90 questions of the bank they answered equally well. 1,000 answers cost 0.21 dollars, 0.28 (another company,
+    # and slower) and 0.57.
+    DEFAULT_MODEL: Terms("primeintellect/flex,alibaba,primeintellect/fp8"),
+    # On the 40 quick ones: 0.22, 0.20 and 0.33 dollars, and 0.47 with the two OpenRouter picked. It is right more often
+    # than the one above: 74 of 100 held-out answers without a false statement, against 60 (`evals/README.md`).
+    "deepseek/deepseek-v4.1-flash-1214": Terms("fireworks/spot/flex,modelrun/fp4,morph/fp8", 0.08, 0.35),
+}
 DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
 MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
@@ -51,8 +70,8 @@ FEW_WORDS = 9
 MOST_PROOFS = 1  # times an answer goes back to be put right
 WHOLE_TURNS = 3  # the last turns, which the model gets with everything the tools returned in them
 SHORT_TURNS = 20  # the turns before those, of which it gets the question and the answer
-# The player asks for more than the short answer: it may then be longer.
 NO_ANSWER = "I have no good answer to that. Ask it another way."
+# The player asks for more than the short answer: it may then be longer.
 MORE = re.compile(
     r"\b(in detail|more detail|explain (?:it |that )?(?:fully|properly)|teach me|walk me through|lesson)\b", re.I
 )
@@ -71,6 +90,10 @@ def enabled() -> bool:
 
 def model() -> str:
     return os.environ.get("CHESS_COACH_MODEL") or DEFAULT_MODEL
+
+
+def terms() -> Terms:
+    return MODELS.get(model(), Terms())
 
 
 def daily_usd() -> float:
@@ -264,11 +287,12 @@ class OpenRouterClient:
             "max_tokens": MAX_TOKENS,
             "reasoning": {"effort": os.environ.get("CHESS_COACH_EFFORT") or "medium"},
             "provider": {
-                "order": (os.environ.get("CHESS_COACH_ROUTE") or DEFAULT_PROVIDERS).split(","),
                 "allow_fallbacks": True,
-                "max_price": MAX_PRICE,
+                "max_price": {"prompt": terms().prompt, "completion": terms().completion},
             },
         }
+        if route := os.environ.get("CHESS_COACH_ROUTE") or terms().providers:
+            body["provider"]["order"] = route.split(",")
         reserved = state.reserve_spend(_most(body), daily_usd())
         if reserved is None:
             raise OverBudgetError
@@ -330,9 +354,9 @@ def _sent(kept: list[dict]) -> list[dict]:
 
 
 def _most(body: dict) -> float:
-    """The most a call can cost: a token is at least one byte, and nothing dearer than MAX_PRICE may answer."""
+    """The most a call can cost: a token is at least one byte, and nothing dearer than its `Terms` may answer."""
     size = len(json.dumps(body, ensure_ascii=False).encode())
-    dollars = (size * MAX_PRICE["prompt"] + MAX_TOKENS * MAX_PRICE["completion"]) / 1e6
+    dollars = (size * terms().prompt + MAX_TOKENS * terms().completion) / 1e6
     return max(UNPRICED_USD, dollars)
 
 

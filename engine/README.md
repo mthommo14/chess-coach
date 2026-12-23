@@ -601,7 +601,8 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `OPENROUTER_API_KEY` is the key.
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
   With more than one player, each can use at most 60% of it (`state.ONE_PLAYERS_PART`).
-- `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first (`primeintellect/flex,alibaba,primeintellect/fp8`).
+- `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first.
+  `MODELS` in `coach/openrouter.py` has the providers and the highest price for each model that was measured; `deepseek/deepseek-v4.1-flash-1214` is the other one.
 
 ## More than one player
 

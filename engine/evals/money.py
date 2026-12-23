@@ -13,12 +13,8 @@ PAID = OUT / "paid.txt"
 PRICES = "https://openrouter.ai/api/v1/models"  # public, and asked without a key
 # The most a question to the coach takes, near enough. Over 700 of them came to 17,000 to 31,000 tokens in and 260 to
 # 560 out, with Qwen4 35B and with DeepSeek V4.1 Flash. All but about 3,000 of the first were read from the provider's
-# cache, which costs a tenth or less and which this does not count on: a run comes to about a quarter of what it says.
+# cache, which costs a tenth or less and which this does not count on: a run comes to well under half of what it says.
 TOKENS_IN, TOKENS_OUT = 30_000, 900
-# Providers to ask first, cheapest first, where the coach's own choice does not serve the model.
-ROUTES = {
-    "deepseek/deepseek-v4.1-flash-1214": "ornn/fp8,morph/fp8,siliconflow/fp8,deepseek",
-}
 
 
 @dataclass(frozen=True)

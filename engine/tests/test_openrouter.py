@@ -236,8 +236,24 @@ def test_the_route_and_the_price_are_fixed(server):
     assert sent[0]["model"] == "qwen/qwen4-35b-a3b" and sent[0]["reasoning"] == {"effort": "medium"}
     assert sent[0]["provider"] == {
         "order": ["primeintellect/flex", "alibaba", "primeintellect/fp8"], "allow_fallbacks": True,
-        "max_price": openrouter.MAX_PRICE,
+        "max_price": {"prompt": 0.06, "completion": 0.36},
     }  # fmt: skip
+
+
+def test_each_model_has_its_own_providers_and_the_route_can_be_set(server, monkeypatch):
+    client, replies, sent = server
+    replies += [stream({"content": "Hi."})] * 3
+    monkeypatch.setenv("CHESS_COACH_MODEL", "deepseek/deepseek-v4.1-flash-1214")
+    ask(client, "Hi")
+    monkeypatch.setenv("CHESS_COACH_ROUTE", "deepseek")
+    ask(client, "Hi")
+    monkeypatch.setenv("CHESS_COACH_MODEL", "example/unknown")
+    monkeypatch.delenv("CHESS_COACH_ROUTE")
+    ask(client, "Hi")
+    known, routed, unknown = (body["provider"] for body in sent)
+    assert known["order"][0] == "fireworks/spot/flex" and known["max_price"] == {"prompt": 0.08, "completion": 0.35}
+    assert routed["order"] == ["deepseek"]
+    assert "order" not in unknown and unknown["max_price"] == {"prompt": 0.06, "completion": 0.36}
 
 
 def test_the_log_says_who_answered_and_what_came_from_its_cache(server, caplog):

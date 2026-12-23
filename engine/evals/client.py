@@ -169,9 +169,8 @@ class _App:
             os.environ["CHESS_COACH_PROVIDER"] = "openrouter"
             if effort:
                 os.environ["CHESS_COACH_EFFORT"] = effort
-            if model != openrouter.DEFAULT_MODEL:  # the coach's own limit and providers are for its own model
-                openrouter.MAX_PRICE = {"prompt": price.prompt, "completion": price.completion}
-                os.environ.setdefault("CHESS_COACH_ROUTE", money.ROUTES.get(model, ""))
+            if model not in openrouter.MODELS:  # one the coach has no terms for yet
+                openrouter.MODELS[model] = openrouter.Terms("", price.prompt, price.completion)
         elif effort:
             options = chat.options
 
