@@ -1315,7 +1315,8 @@ Moves to another step and returns the `Walk`.
 ```
 
 - `to` is `next`, `back`, `again` (this step from its beginning, which also ends a pause), `start` (the first step of the part) or `pause`.
-  `next` from the last step of a part goes to the next part, and at the end of the last it stays there with `status` `done`.
+  `next` from the last step of a part goes to the next part that is not done, those left out before it included, and when every part is done it stays there with `status` `done`.
+  A part is done when it is left from its last step, by `next` or by `part`.
 - `part` goes to the first step of that part, and `to` is then left out.
 - `how` changes how the rest is taken.
   The player stays at the same moves, so `step` and `steps` can change with it.

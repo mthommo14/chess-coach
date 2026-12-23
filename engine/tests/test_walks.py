@@ -356,6 +356,30 @@ def test_the_end_of_a_part_offers_what_comes_next(stockfish):
     assert all(len(label) <= 40 for one in labels for label in one)
 
 
+def test_a_lesson_gone_through_by_its_choices_is_done_at_its_end(stockfish):
+    walk = start("Italian Game: Shilling Trick")
+    for part in ("next", "trap"):
+        while walk["step"] < walk["steps"]:
+            walk = walks.go(walk["id"], "next")
+        walk = walks.go(walk["id"], part=part)
+    assert [p["done"] for p in walk["parts"]] == [True, True, False]
+    assert through(walk)[-1]["status"] == "done"
+
+
+def test_a_part_that_was_left_out_comes_after_the_last(stockfish):
+    walk = start("Italian Game: Shilling Trick")
+    walk = walks.go(walk["id"], part="trap")
+    assert not any(p["done"] for p in walk["parts"])
+    while walk["step"] < walk["steps"]:
+        walk = walks.go(walk["id"], "next")
+    assert walk["status"] == "part_done"
+    walk = walks.go(walk["id"], "next")
+    assert (walk["part"], walk["step"]) == ("moves", 1)
+    steps = through(walk)
+    # The trap is behind them, and is not gone through again.
+    assert {s["part"] for s in steps} == {"moves", "next"} and steps[-1]["status"] == "done"
+
+
 def test_the_coach_is_told_where_the_player_is_and_what_not_to_say(stockfish):
     walk = at_the_question()
     said = "\n".join(walks.described(walk["id"]))

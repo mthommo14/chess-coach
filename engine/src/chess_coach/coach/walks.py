@@ -135,10 +135,15 @@ class _Here:
         return self.index == len(self.steps) - 1
 
     @property
+    def ended(self) -> bool:
+        """This is the end of the part, with nothing in it left to find."""
+        return self.last and (not self.step.asks or bool(self.place["found"]))
+
+    @property
     def status(self) -> str:
         if self.place["paused"]:
             return "paused"
-        if not self.last or (self.step.asks and not self.place["found"]):
+        if not self.ended:
             return "going"
         done = {*self.place["done"], self.part["id"]}
         return "done" if all(p["id"] in done for p in self.plan["parts"]) else "part_done"
@@ -215,6 +220,8 @@ def go(walk_id: str, to: str | None = None, part: str | None = None, how: str | 
     if how:
         place["how"] = how
     if part:
+        if (here := _Here(walk)).ended:
+            _done(here)
         _enter(walk, part)
     elif to == "pause":
         place["paused"] = True
@@ -258,12 +265,17 @@ def _next(walk: dict) -> None:
     if not here.last:
         _arrive(place, here.steps[here.index + 1].end, before=place["found"])
         return
-    if here.part["id"] not in place["done"]:
-        place["done"].append(here.part["id"])
+    _done(here)
     parts = [p["id"] for p in here.plan["parts"]]
-    after = parts[parts.index(here.part["id"]) + 1 :]
-    if after:
-        _enter(walk, after[0])
+    at = parts.index(here.part["id"]) + 1
+    # What comes after it first, and then what was left out before it.
+    if left := [p for p in parts[at:] + parts[:at] if p not in place["done"]]:
+        _enter(walk, left[0])
+
+
+def _done(here: _Here) -> None:
+    if here.part["id"] not in here.place["done"]:
+        here.place["done"].append(here.part["id"])
 
 
 def _back(walk: dict) -> None:
