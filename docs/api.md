@@ -989,6 +989,21 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
 - `clock` counts 10-minute games without increment that reached move 20 with a recorded clock, and how many still had `seconds` left.
 - `goals` and `checks` are what the coach wrote down with the player, newest first, each `{ "id", "kind", "text", "evidence", "status", "outcome", "created_at", "updated_at" }`.
 
+### GET /api/strength
+
+Which step of Stockfish's strength gives away about as much win chance a move as the player does.
+
+```json
+{ "level": 3, "confidence": "fair", "games": 44, "games_needed": 10 }
+```
+
+- `level` is 1 to 8 as in [PracticeGame](#practicegame), and `null` with fewer than `games_needed` analysed rapid games.
+- `games` counts the analysed rapid games it rests on.
+- `confidence` is `null` with `level`, and otherwise says how many steps the 95% range of the player's own average reaches over: `good` is this one only, `fair` is two next to each other, and `low` is more.
+- Only moves with a win chance of 10 to 90 before them count, for the player and for the steps.
+- The numbers for the steps are in `engine/src/chess_coach/levels.json`, measured by `engine/experiments/strength.py`.
+- It is a step to play against and not a rating, and the app must not show one.
+
 ## Running the backend
 
 From `engine/`:

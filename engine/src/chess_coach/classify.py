@@ -38,7 +38,7 @@ TACTICS = ("fork", "pin", "skewer", "discoveredAttack", "doubleCheck", "trappedP
 PATTERNS: dict[str, tuple[str, str, list[str]]] = {
     "missed_mate": ("Missed a forced mate", "Stockfish had a forced mate for you.", ["mateIn2", "mateIn1"]),
     "walked_into_mate": ("Walked into mate", "Your move let the opponent force mate.", ["defensiveMove", "mateIn2"]),
-    "hung_moved_piece": ("Moved a piece to a losing square", "The piece you moved could be taken at a loss.",
+    "hung_moved_piece": ("Moved to a losing square", "The piece you moved could be taken at a loss.",
                          ["defensiveMove", "hangingPiece"]),
     "left_piece_hanging": ("Left a piece hanging", "Another of your pieces could be won.",
                            ["defensiveMove", "hangingPiece"]),

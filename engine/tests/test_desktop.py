@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, verdict, web
+from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, strength, verdict, web
 from tests import games, world
 
 
@@ -163,11 +163,38 @@ def test_a_trend_needs_two_whole_groups(client, monkeypatch):
     assert trend["recent"]["games"] == 1 and trend["previous"]["games"] == 1
 
 
+def test_the_opponent_near_the_players_level(client, monkeypatch):
+    assert client.get("/api/strength").json() == {"level": None, "confidence": None, "games": 2, "games_needed": 10}
+    monkeypatch.setattr(strength, "GAMES_NEEDED", 1)
+    monkeypatch.setattr(strength, "average", lambda games: (0.05, 0.002))
+    monkeypatch.setattr(strength, "given_away", lambda: {1: 0.12, 2: 0.08, 3: 0.052, 4: 0.03})
+    assert client.get("/api/strength").json() == {"level": 3, "confidence": "good", "games": 2, "games_needed": 1}
+
+
+def test_how_sure_the_level_is_follows_the_players_own_spread():
+    steps = {1: 0.12, 2: 0.08, 3: 0.05, 4: 0.03}
+    assert strength.nearest(0.2, steps) == 1 and strength.nearest(0.0, steps) == 4
+    assert strength.nearest(0.04, {3: 0.05, 4: 0.03}) == 3  # as near to both: the easier one
+    assert [strength.confidence(0.05, spread, steps) for spread in (0.002, 0.007, 0.02)] == ["good", "fair", "low"]
+    loss, spread = strength.average([(10, 0.5), (10, 0.7), (20, 1.0)])
+    assert loss == pytest.approx(0.055, abs=1e-6) and spread == pytest.approx(0.0057, abs=0.0001)
+
+
+def test_every_step_the_app_can_play_has_been_measured():
+    steps = strength.given_away()
+    assert set(steps) == set(play.LEVELS)
+    assert all(0 < loss < 0.3 for loss in steps.values())
+
+
 def test_the_built_app_is_served_beside_the_api(built, tmp_path, monkeypatch):
     root = tmp_path / "dist"
     (root / "_expo").mkdir(parents=True)
     (root / "index.html").write_text("<html>app</html>")
     (root / "_expo" / "main-abc.js").write_text("1")
+    (root / "engine" / "19.0.1").mkdir(parents=True)
+    (root / "engine" / "19.0.1" / "stockfish.wasm").write_bytes(b"\0asm")
+    (root / "pieces").mkdir()
+    (root / "pieces" / "wK.svg").write_text("<svg/>")
     (tmp_path / "secret.txt").write_text("no")
     monkeypatch.setenv("CHESS_COACH_WEB_DIR", str(root))
     app = api.create_app()
@@ -175,7 +202,11 @@ def test_the_built_app_is_served_beside_the_api(built, tmp_path, monkeypatch):
     with TestClient(app) as c:
         assert "app" in c.get("/").text and "app" in c.get("/sets").text
         assert "immutable" in c.get("/_expo/main-abc.js").headers["cache-control"]
-        assert c.get("/_expo/gone.js").status_code == 404
+        program = c.get("/engine/19.0.1/stockfish.wasm")
+        assert program.headers["content-type"] == "application/wasm" and "immutable" in program.headers["cache-control"]
+        assert c.get("/pieces/wK.svg").headers["cache-control"] == "public, max-age=604800"
+        for gone in ("/_expo/gone.js", "/engine/1/stockfish.wasm", "/pieces/gone.svg"):
+            assert c.get(gone).status_code == 404
         assert c.get("/..%2Fsecret.txt").text != "no"
         _error(c.get("/api/nothing"), 404, "not_found")
         _error(c.get("/api/training-sets"), 405, "bad_request")

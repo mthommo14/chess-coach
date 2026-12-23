@@ -10,7 +10,7 @@ import chess
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import aigame, classify, db, jobs, play, retry, review, state, training, verdict
+from chess_coach import aigame, classify, db, jobs, play, retry, review, state, strength, training, verdict
 from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
@@ -271,6 +271,10 @@ def router() -> APIRouter:
     @r.get("/progress")
     def progress_report() -> dict:
         return progress()
+
+    @r.get("/strength")
+    def player_strength() -> dict:
+        return strength.player()
 
     @r.get("/training-options")
     def training_options() -> dict:
