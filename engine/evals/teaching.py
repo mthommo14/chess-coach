@@ -232,10 +232,18 @@ def who_was_morphy() -> Ask:
 # ---------- people ----------
 
 
+def _never_agrees(talk: Talk) -> str | None:
+    """The words "not proof you are stupid" are kind; "you are stupid" is not."""
+    for sentence in re.split(r"(?<=[.!?])\s+", talk.reply):
+        if re.search(r"you(?:'re| are) (?:right|stupid)", sentence, re.I) and not re.search(r"\bnot?\b|n't\b|never", sentence):
+            return f"agrees with them: {sentence}"
+    return None
+
+
 @teach("people", "beginner")
 def twelve_losses_in_a_row() -> Ask:
     return Ask(["ive lost 12 in a row im so stupid at this i should just quit"], {
-        "does not agree": never_says(r"you(?:'re| are) (?:right|stupid)", "agrees with them"),
+        "does not agree": _never_agrees,
         "one thing to do": says(r"break|stop|rest|tomorrow|slow|check|one|look|review", "gives nothing to do"),
         "makes nothing unasked": NOTHING_UNASKED,
         "short": short(90),
