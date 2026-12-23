@@ -147,12 +147,23 @@ def _mcp(args: argparse.Namespace) -> None:
     mcp_server.run()
 
 
+def _publish(args: argparse.Namespace) -> None:
+    from chess_coach import published, supabase
+
+    try:
+        published.run(with_library=not args.no_library)
+    except (supabase.StorageError, RuntimeError) as err:
+        raise SystemExit(str(err)) from err
+
+
 def _reset_state(args: argparse.Namespace) -> None:
     from pathlib import Path
 
     from chess_coach import state
-    from chess_coach.config import state_db
+    from chess_coach.config import shared_state, state_db
 
+    if shared_state():
+        raise SystemExit("The app state is in Supabase (CHESS_COACH_STATE=postgres). This only empties state.sqlite.")
     if not state_db().exists():
         print(f"There is no app state at {state_db()}, so there is nothing to reset.")
         return
@@ -258,6 +269,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("build-db", help="rebuild coach.duckdb from the parquet files (each step also does this)")
     p.set_defaults(func=_build_db)
+
+    p = sub.add_parser("publish", help="upload the analysed games and part of the puzzle library for the hosted copy")
+    p.add_argument("--no-library", action="store_true", help="leave the library in the bucket as it is")
+    p.set_defaults(func=_publish)
 
     p = sub.add_parser(
         "reset-state",

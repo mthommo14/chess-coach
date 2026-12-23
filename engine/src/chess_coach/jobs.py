@@ -12,7 +12,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 
 from chess_coach import state
-from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet
+from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet, hosted
 from chess_coach.lazy import pl
 
 MAX_DAYS = 365
@@ -25,6 +25,10 @@ class JobError(ValueError):
     """A job that cannot be started, in words the player or the coach can read."""
 
 
+class NoJobsHereError(JobError):
+    """The hosted copy has no computer of its own to do long work on."""
+
+
 class UnknownJobError(JobError):
     """No job has that id."""
 
@@ -34,6 +38,11 @@ class UnknownJobError(JobError):
 
 def start(kind: str, args: dict) -> dict:
     """Queue a job and start its process, or return the same job when it is already waiting or running."""
+    if hosted():
+        raise NoJobsHereError(
+            "New games are fetched and analysed on your own computer, not on this site. "
+            "They appear here after they are published from there."
+        )
     if kind == "refresh":
         days = int(args.get("days") or REFRESH_DAYS)
         if not 1 <= days <= MAX_DAYS:

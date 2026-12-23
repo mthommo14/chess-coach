@@ -66,6 +66,17 @@ def offline() -> bool:
     return os.environ.get("CHESS_COACH_OFFLINE") == "1"
 
 
+def hosted() -> bool:
+    """Whether this is the copy on the internet (CHESS_COACH_HOSTED=1): it asks for a sign-in, reads published data
+    and cannot fetch or analyse games."""
+    return os.environ.get("CHESS_COACH_HOSTED") == "1"
+
+
+def shared_state() -> bool:
+    """Whether the app state is in Postgres (CHESS_COACH_STATE=postgres) and not in state.sqlite."""
+    return os.environ.get("CHESS_COACH_STATE") == "postgres"
+
+
 def raw_dir() -> Path:
     return data_dir() / "raw"
 

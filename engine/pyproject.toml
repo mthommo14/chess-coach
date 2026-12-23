@@ -32,6 +32,8 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "psycopg-pool>=3.3",  # these two are for the hosted copy's state (hosting/pyproject.toml), tested here
+    "psycopg[binary]>=3.3",
     "pytest>=8",
     "ruff>=0.8",
 ]

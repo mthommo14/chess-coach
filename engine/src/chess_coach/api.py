@@ -1,5 +1,6 @@
 """The HTTP API in docs/api.md, served by `chess-coach serve` on 127.0.0.1:8000."""
 
+import contextlib
 import logging
 import os
 import secrets
@@ -12,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, db, desktop, lessons, queries, state
+from chess_coach import __version__, config, db, desktop, lessons, published, queries, state
 
 log = logging.getLogger("chess_coach.api")
 
@@ -97,18 +98,40 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         log.warning("database busy: %s", err)
         return JSONResponse(error_body("unavailable", "The data is being refreshed. Try again in a moment."), 503)
 
+    if config.shared_state():
+        from chess_coach import postgres
+
+        @app.exception_handler(postgres.UnavailableError)
+        async def state_away(_: Request, err: Exception) -> JSONResponse:
+            log.warning("the state database did not answer: %s", type(err).__name__)
+            return JSONResponse(error_body("unavailable", "Your saved work cannot be reached. Try again soon."), 503)
+
     @app.exception_handler(Exception)
     async def internal(_: Request, err: Exception) -> JSONResponse:
         log.exception("unhandled error", exc_info=err)
         return JSONResponse(error_body("internal", "Something went wrong on the server."), status_code=500)
 
+    hosted = config.hosted()
+    if hosted:
+        from chess_coach import signin
+
+        signin.check_settings()
+        app.add_middleware(signin.Gate)
+        app.include_router(signin.router(), prefix="/api")
+
     @app.get("/api/health")
-    def health() -> dict:
+    def health(request: Request) -> dict:
+        inside = not hosted or signin.signed_in(request.cookies.get(signin.COOKIE))
+        if hosted and inside:
+            with contextlib.suppress(published.NotPublishedError):  # the counts then say there is nothing yet
+                published.ensure()
         return {
             "ok": True,
             "version": __version__,
             "claude": claude_status() if claude_status else "unavailable",
-            "counts": queries.counts(),
+            "hosted": hosted,
+            "signed_in": inside,
+            "counts": queries.counts() if inside else None,
         }
 
     api = APIRouter(prefix="/api", dependencies=[Depends(_token_check(token))])

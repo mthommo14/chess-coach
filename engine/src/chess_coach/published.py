@@ -1,0 +1,233 @@
+"""The analysis data on its way from this computer to the hosted copy, through a private Supabase bucket.
+
+`chess-coach publish` uploads what the API reads: the analysed games, the opening book, the player's rating and a part
+of the Lichess library. Each file is stored compressed under a name that carries a hash of its contents, and
+`manifest.json`, written last, says which files belong together, so a reader never sees half of a new version.
+
+The hosted copy fetches the files into its temporary folder when the first signed-in request arrives, and looks for a
+newer manifest once a minute. The library is fetched only when something needs it, because it is the largest file
+and most visits do without it.
+"""
+
+import contextlib
+import gzip
+import hashlib
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+
+from chess_coach import supabase
+from chess_coach.config import coach_db, library_db, raw_dir
+
+log = logging.getLogger("chess_coach.published")
+
+MANIFEST = "manifest.json"
+CHECK_SECONDS = 60.0  # how often the hosted copy looks for a newer version
+KEEP_SECONDS = 365 * 86400  # a file's name changes with its contents, so it may be cached for as long as anyone likes
+
+
+class NotPublishedError(RuntimeError):
+    """The hosted copy has no data to show, or could not fetch it."""
+
+
+@dataclass(frozen=True)
+class File:
+    name: str
+    path: Callable[[], Path]
+    required: bool = True
+    keep: bool = False  # the hosted copy adds to it, so a newer version does not replace it
+
+
+def _files() -> list[File]:
+    from chess_coach import lessons, openings
+
+    return [
+        File("coach.duckdb", coach_db),
+        File("openings.parquet", openings.book_parquet),
+        File("evals.sqlite", lessons.evals_db, required=False, keep=True),
+        File("stats.json", lambda: raw_dir() / "stats.json", required=False),
+    ]
+
+
+LIBRARY = File("library.duckdb", library_db, required=False)
+
+
+# ---------- publishing ----------
+
+
+def _pack(name: str, path: Path) -> tuple[dict, bytes]:
+    with path.open("rb") as file:  # one open file, so a rebuild that swaps it meanwhile does no harm
+        body, changed = file.read(), os.fstat(file.fileno()).st_mtime
+    if path.suffix == ".sqlite":  # SQLite writes into the file, so ask it for a copy that is whole
+        with contextlib.closing(sqlite3.connect(path)) as con:
+            body = con.serialize()
+    digest = hashlib.sha256(body).hexdigest()
+    packed = gzip.compress(body, 6, mtime=0)
+    entry = {"object": f"{name}.{digest[:16]}.gz", "sha256": digest, "bytes": len(body), "packed_bytes": len(packed),
+             "changed": changed}  # fmt: skip
+    return entry, packed
+
+
+def publish(with_library: bool = True) -> dict:
+    """Upload what changed, then the manifest that names it. Returns the manifest."""
+    from chess_coach import library, queries
+
+    if not coach_db().exists():
+        raise SystemExit("There is nothing to publish yet: run `chess-coach refresh` first.")
+    supabase.make_private_bucket()
+    stored = supabase.download(MANIFEST)
+    before = json.loads(stored) if stored else {"files": {}, "library": None}
+    there = set(supabase.names())
+    files = {}
+    for file in _files():
+        if not file.path().exists():
+            if file.required:
+                raise SystemExit(f"{file.path()} is missing: run `chess-coach refresh` first.")
+            continue
+        entry, packed = _pack(file.name, file.path())
+        _store(entry, packed, there)
+        files[file.name] = entry
+    part = before["library"]
+    if with_library and library_db().exists():
+        wanted = library.part_for(queries.rapid_rating())
+        if part is None or part["part"] != wanted or part["file"]["object"] not in there:
+            target = library_db().with_name(f"library.part-{os.getpid()}.duckdb")
+            try:
+                about = library.write_part(target, wanted)
+                entry, packed = _pack(LIBRARY.name, target)
+            finally:
+                target.unlink(missing_ok=True)
+            _store(entry, packed, there)
+            part = {"part": wanted, "file": entry} | about
+    manifest = {"published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "files": files, "library": part}
+    supabase.upload(MANIFEST, json.dumps(manifest, indent=1).encode(), "application/json", cache_seconds=0)
+    # The version before stays, for a copy that has just read the old manifest.
+    current = {MANIFEST, *_objects(manifest), *_objects(before)}
+    supabase.delete(sorted(n for n in there if n not in current))
+    return manifest
+
+
+def _objects(manifest: dict) -> list[str]:
+    part = manifest["library"]
+    return [e["object"] for e in manifest["files"].values()] + ([part["file"]["object"]] if part else [])
+
+
+def _store(entry: dict, packed: bytes, there: set[str]) -> None:
+    if entry["object"] not in there:
+        supabase.upload(entry["object"], packed, "application/gzip", cache_seconds=KEEP_SECONDS)
+
+
+def run(with_library: bool = True) -> None:
+    manifest = publish(with_library)
+    print(f"Published to the private bucket {supabase.bucket()} at {manifest['published_at']}:")
+    for name, entry in manifest["files"].items():
+        print(f"  {name:18s} {entry['bytes'] / 1e6:6.1f} MB, {entry['packed_bytes'] / 1e6:.1f} MB to fetch")
+    part = manifest["library"]
+    if part:
+        entry = part["file"]
+        print(f"  {LIBRARY.name:18s} {entry['bytes'] / 1e6:6.1f} MB, {entry['packed_bytes'] / 1e6:.1f} MB to fetch")
+        print(f"The library is {part['puzzles']:,} of {part['of']:,} puzzles. {part['left_out']}")
+    else:
+        print("  No Lichess library, so the hosted copy only has puzzles from the player's own games.")
+
+
+# ---------- fetching ----------
+
+_lock = threading.Lock()
+_library_lock = threading.Lock()
+_manifest: dict | None = None
+_placed: dict[str, str] = {}  # each file here and the hash it has
+_checked_at = 0.0
+
+
+def ensure() -> None:
+    """Have the published data here. The first call waits for it; later ones look for a newer version now and then."""
+    global _checked_at
+    if _manifest is None:
+        with _lock:
+            if _manifest is None:
+                _update(timeout=20)
+                _checked_at = time.monotonic()
+        return
+    if time.monotonic() - _checked_at < CHECK_SECONDS or not _lock.acquire(blocking=False):
+        return
+    try:
+        _checked_at = time.monotonic()
+        _update(timeout=5)
+    except NotPublishedError as err:
+        log.warning("could not look for newer data: %s", err)  # what is here still works
+    finally:
+        _lock.release()
+
+
+def _update(timeout: float) -> None:
+    global _manifest
+    try:
+        stored = supabase.download(MANIFEST, timeout=timeout)
+        if stored is None:
+            raise NotPublishedError("Nothing has been published yet.")
+        manifest = json.loads(stored)
+        for file in _files():
+            entry = manifest["files"].get(file.name)
+            if entry and not (file.keep and file.path().exists()):
+                _place(file, entry)
+    except (httpx.HTTPError, supabase.StorageError, OSError, ValueError) as err:
+        raise NotPublishedError(f"The data could not be fetched: {err or type(err).__name__}") from err
+    _manifest = manifest
+
+
+def _place(file: File, entry: dict) -> None:
+    if _placed.get(file.name) == entry["sha256"]:
+        return
+    packed = supabase.download(entry["object"])
+    if packed is None:
+        raise NotPublishedError(f"{entry['object']} is named in the manifest but missing.")
+    body = gzip.decompress(packed)
+    if hashlib.sha256(body).hexdigest() != entry["sha256"]:
+        raise NotPublishedError(f"{entry['object']} is damaged.")
+    path = file.path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = path.with_name(f"{path.name}.new")
+    fresh.write_bytes(body)
+    # The time it was made here says when the games were last fetched, and tells the review cache it is new.
+    os.utime(fresh, (entry["changed"], entry["changed"]))
+    os.replace(fresh, path)
+    _placed[file.name] = entry["sha256"]
+    if file.name == "openings.parquet":
+        from chess_coach import openings
+
+        openings.book.cache_clear()
+
+
+def ensure_library() -> None:
+    """Fetch the published part of the Lichess library. Without it, puzzles come from the player's own games."""
+    part = (_manifest or {}).get("library")
+    if part is None:
+        return
+    with _library_lock:
+        try:
+            _place(LIBRARY, part["file"])
+        except (NotPublishedError, httpx.HTTPError, supabase.StorageError, OSError) as err:
+            log.warning("could not fetch the puzzle library: %s", err or type(err).__name__)
+
+
+def library_puzzles() -> int:
+    """How many library puzzles were published, without fetching them."""
+    part = (_manifest or {}).get("library")
+    return part["puzzles"] if part else 0
+
+
+def forget() -> None:
+    """Start again as a new copy would, for the tests."""
+    global _manifest, _checked_at
+    _manifest, _checked_at = None, 0.0
+    _placed.clear()

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 from chess_coach.api import ApiError
 from chess_coach.coach import board
-from chess_coach.coach.chat import ChatManager
+from chess_coach.coach.chat import ChatManager, TurnTakenError
 
 FEN = Field(min_length=10, max_length=120)
 UCI = Field(min_length=4, max_length=5)
@@ -91,10 +91,12 @@ def chat_router(manager: ChatManager) -> APIRouter:
                 parsed = board.parse_state(body.board.model_dump())
             except board.BoardError as err:
                 raise ApiError(400, "bad_request", f"The board is not valid: {err}") from err
-        if body.session_id is not None and not await manager.take_over(body.session_id):
-            raise ApiError(409, "conflict", "The coach is still answering in this conversation.")
         try:
-            session_id, resume = manager.begin(body.session_id)
+            if body.session_id is not None and not await manager.take_over(body.session_id):
+                raise TurnTakenError(body.session_id)
+            session_id, resume = await manager.begin(body.session_id)
+        except TurnTakenError as err:
+            raise ApiError(409, "conflict", "The coach is still answering in this conversation.") from err
         except KeyError as err:
             raise ApiError(404, "not_found", f"Conversation {body.session_id} does not exist.") from err
         return StreamingResponse(

@@ -21,6 +21,10 @@ If either side needs a change, change this file in the same commit and say so in
 - If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
   A missing or wrong token gets `401` with the error body below.
 - If the variable is unset, no auth is required.
+- The hosted copy (`CHESS_COACH_HOSTED=1`) has a sign-in of its own, for one person.
+  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health` and the `sign-in` endpoints below.
+  The session is a cookie that scripts cannot read, so the app sends nothing itself; it lasts 30 days.
+  A `401` while the app is in use means the session is over: the app shows its sign-in screen.
 - The app reads the token from `EXPO_PUBLIC_CHESS_COACH_TOKEN`.
 
 ## Errors
@@ -31,11 +35,12 @@ Every non-2xx response has this body:
 { "error": { "code": "not_found", "message": "Puzzle set 42 does not exist." } }
 ```
 
-`code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `moved_on`, `unavailable`, `internal`.
+`code` is one of `unauthorized`, `not_found`, `bad_request`, `conflict`, `moved_on`, `too_many`, `unavailable`, `internal`.
 `message` is a full sentence that is safe to show to the user.
 
 - Invalid input (wrong types, missing fields, values out of range, a body that is not JSON) get `400` with `bad_request`, and a method that is not allowed gets `405` with `bad_request`.
 - When the pipeline's database is missing or being swapped, endpoints that need it get `503` with `unavailable`.
+- On the hosted copy the same `503` means the data or the saved work could not be fetched from Supabase.
 - When the backend cannot be reached, the dev server's `/api` proxy answers `502` with `unavailable`.
 
 ## Types
@@ -546,6 +551,8 @@ Returns `200`:
   "ok": true,
   "version": "0.1.0",
   "claude": "ready",
+  "hosted": false,
+  "signed_in": true,
   "counts": {
     "games": 3590,
     "analysed_games": 230,
@@ -559,6 +566,35 @@ Returns `200`:
 
 `claude` is `ready` or `unavailable`.
 This endpoint needs no auth so the dev script can poll it.
+`hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games.
+`signed_in` is always `true` when `hosted` is `false`.
+On the hosted copy it says whether this browser has a session, and `counts` is `null` until it does.
+
+### POST /api/sign-in/code
+
+Only on the hosted copy, like the three below.
+Request: `{ "email": "alex@example.com" }`.
+Asks for a sign-in email, which holds a code, a link, or both.
+Returns `200` with `{ "ok": true }` for every address, after the same time, whether or not an email was sent.
+`429` with `too_many` after five requests in 15 minutes from one network address.
+
+### POST /api/sign-in
+
+Request: `{ "email": "alex@example.com", "code": "123456" }`, with a code of 6 to 10 digits.
+Returns `200` with `{ "ok": true }` and sets the session cookie.
+Anything that is not the right code for the right address gets the same `400` with `bad_request`.
+`429` with `too_many` after ten tries in 15 minutes from one network address.
+
+### GET /api/sign-in/link
+
+Where the link in the email leads, with `?code=` added by Supabase.
+It signs in the browser that asked for the email and redirects to `/`.
+When it cannot, it redirects to `/?sign_in=link` (the link is used, old or not valid) or `/?sign_in=browser` (another browser asked for it), and the app says so.
+
+### POST /api/sign-out
+
+Ends the session and removes the cookie.
+Returns `{ "ok": true }`.
 
 ### GET /api/profile
 
@@ -779,6 +815,7 @@ Request: `{ "kind": "refresh", "days": 7 }` or `{ "kind": "game", "game": "https
 `game` is an address or an id.
 Returns the `Job` at once.
 Asking for work that is already queued or running returns the same job.
+The hosted copy has no computer to do this work on, so it answers `503` with `unavailable` and a message that says where games are fetched.
 
 ### GET /api/jobs/{id}
 

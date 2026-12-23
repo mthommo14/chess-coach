@@ -134,6 +134,8 @@ def router() -> APIRouter:
             raise ApiError(409, "conflict", str(err)) from err
         except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError) as err:
             raise ApiError(404, "not_found", str(err)) from err
+        except jobs.NoJobsHereError as err:
+            raise ApiError(503, "unavailable", str(err)) from err
         except (jobs.JobError, play.PlayError, retry.RetryError, training.TrainingError) as err:
             raise ApiError(400, "bad_request", str(err)) from err
 

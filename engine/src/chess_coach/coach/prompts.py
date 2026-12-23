@@ -8,7 +8,7 @@ MCP gets the same from `start_session`. The notes for a job come later, with the
 from functools import lru_cache
 from pathlib import Path
 
-from chess_coach.config import player_name, username
+from chess_coach.config import hosted, player_name, username
 
 PLAYBOOK = Path(__file__).with_name("playbook")
 TEXT_ONLY = "\n# In a text chat\n"  # a job's last section, for a coach with no board
@@ -39,7 +39,8 @@ def _always(who: str, surface: str, surface_title: str) -> str:
 
 
 def app_prompt() -> str:
-    return _always("who", "rules/board", "The Practice board")
+    prompt = _always("who", "rules/board", "The Practice board")
+    return f"{prompt}\n\n# This copy of the app\n\n{_read('rules/hosted')}" if hosted() else prompt
 
 
 def rules_for_text_chat() -> str:

@@ -3,8 +3,9 @@
 `OpenRouterClient` stands where `ClaudeSDKClient` does and hands out messages of the same shape, so the chat, its
 events and the evals do not know which one is talking. It uses the same tools and the same instructions.
 
-Every call costs money, so a day has a ceiling (CHESS_COACH_DAILY_USD): once the calls since midnight UTC reach it,
-no new call is made. Turned on with CHESS_COACH_PROVIDER=openrouter, and never by the key alone.
+Every call costs money, so a day has a ceiling (CHESS_COACH_DAILY_USD): the most a call can cost is set aside before
+it is made, and when the calls since midnight UTC leave no room for that, it is not made. Turned on with
+CHESS_COACH_PROVIDER=openrouter, and never by the key alone.
 """
 
 import asyncio
@@ -147,8 +148,6 @@ class OpenRouterClient:
 
     async def _complete(self, use_tools: bool, reply: dict) -> AsyncIterator[Any]:
         """One call to the model. Its words are handed on as they come; `reply` is filled with the whole message."""
-        if state.spent_today() >= daily_usd():
-            raise OverBudgetError
         body = {
             "model": model(),
             "messages": [{"role": "system", "content": self.system}, *self._messages, *self._new],
@@ -163,6 +162,9 @@ class OpenRouterClient:
                 "max_price": MAX_PRICE,
             },
         }
+        reserved = state.reserve_spend(_most(body), daily_usd())
+        if reserved is None:
+            raise OverBudgetError
         text, calls, usage = "", {}, None
         try:
             async with self._http.stream("POST", URL, json=body) as response:
@@ -193,14 +195,14 @@ class OpenRouterClient:
             usage = {"cost": 0}  # refused before it ran
             raise
         finally:
-            self._count(usage)
+            self._count(usage, reserved)
         if text:
             yield AssistantMessage(content=[TextBlock(text=text)], model=model())
         reply |= {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
 
-    def _count(self, usage: dict | None) -> None:
+    def _count(self, usage: dict | None, reserved: int) -> None:
         usage = usage or {}
         cost = usage.get("cost")
         cost = UNPRICED_USD if cost is None else float(cost)
@@ -209,7 +211,14 @@ class OpenRouterClient:
         self.usage["cache_read_input_tokens"] += cached
         self.usage["output_tokens"] += usage.get("completion_tokens") or 0
         self.cost += cost
-        state.add_spend(cost)
+        state.settle_spend(reserved, cost)
+
+
+def _most(body: dict) -> float:
+    """The most a call can cost: a token is at least one byte, and nothing dearer than MAX_PRICE may answer."""
+    size = len(json.dumps(body, ensure_ascii=False).encode())
+    dollars = (size * MAX_PRICE["prompt"] + MAX_TOKENS * MAX_PRICE["completion"]) / 1e6
+    return max(UNPRICED_USD, dollars)
 
 
 def _add_call(calls: dict[int, dict], part: dict) -> None:

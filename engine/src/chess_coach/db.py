@@ -9,7 +9,9 @@ leaves the old database untouched, and the command can simply be run again.
 """
 
 import contextlib
+import json
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -19,7 +21,7 @@ from pathlib import Path
 
 import duckdb
 
-from chess_coach.config import coach_db, data_dir, library_db, parquet_dir, state_db
+from chess_coach.config import coach_db, data_dir, hosted, library_db, parquet_dir, shared_state, state_db
 from chess_coach.lazy import pl
 
 
@@ -155,8 +157,41 @@ def install_extensions() -> bool:
         return False
 
 
+def library_ready() -> bool:
+    """Whether the Lichess puzzle library is on this machine. A hosted copy fetches it the first time it is needed."""
+    if hosted():
+        from chess_coach import published
+
+        published.ensure_library()
+    return library_db().exists()
+
+
+_STATE_NAMED = re.compile(r"\bstate\b", re.IGNORECASE)
+_LIBRARY_NAMED = re.compile(r"\blibrary\b", re.IGNORECASE)
+
+
+def _attach_state(con: duckdb.DuckDBPyConnection, sql: str) -> None:
+    """The app state as the catalog `state`: state.sqlite itself, or a copy of its tables when they are in Postgres."""
+    if not shared_state():
+        if state_db().exists():
+            with contextlib.suppress(duckdb.Error):  # without the sqlite extension the state store is skipped
+                con.execute("LOAD sqlite")
+                con.execute(f"ATTACH '{_sql_path(state_db())}' AS state (TYPE sqlite, READ_ONLY)")
+        return
+    if not _STATE_NAMED.search(sql):
+        return
+    from chess_coach import postgres, state
+
+    con.execute("ATTACH ':memory:' AS state")
+    shown = [t for t in state.STATE_TABLES if t not in postgres.NOT_SHOWN]
+    for name, (columns, rows) in postgres.tables_as_json(shown).items():
+        con.execute(f"CREATE TABLE state.{name} ({', '.join(f'{c} {kind}' for c, kind in columns)})")
+        shape = json.dumps([dict(columns)])
+        con.execute(f"INSERT INTO state.{name} SELECT unnest(from_json(?, ?), max_depth := 2)", [rows, shape])
+
+
 @contextlib.contextmanager
-def sandbox(timeout_s: float = 10.0) -> Iterator[duckdb.DuckDBPyConnection]:
+def sandbox(timeout_s: float = 10.0, sql: str = "") -> Iterator[duckdb.DuckDBPyConnection]:
     """A connection that can read the databases and nothing else, for the coach's SQL tool.
 
     - A private in-memory DuckDB instance attaches coach.duckdb (as the default catalog), the library and the state
@@ -165,6 +200,7 @@ def sandbox(timeout_s: float = 10.0) -> Iterator[duckdb.DuckDBPyConnection]:
       disabled and the configuration is locked so a query cannot turn it back on.
     - The caller additionally allows only a single SELECT statement (see `run_readonly_query`).
     - A watchdog interrupts the query after `timeout_s` seconds.
+    - `sql` is what will be asked, so that a hosted copy fetches the library and the state only when they are named.
     """
     path = coach_db()
     if not path.exists():
@@ -181,12 +217,9 @@ def sandbox(timeout_s: float = 10.0) -> Iterator[duckdb.DuckDBPyConnection]:
     try:
         con.execute(f"ATTACH '{_sql_path(path)}' AS coach (READ_ONLY)")
         con.execute("USE coach")
-        if library_db().exists():
+        if (not hosted() or _LIBRARY_NAMED.search(sql)) and library_ready():
             con.execute(f"ATTACH '{_sql_path(library_db())}' AS library (READ_ONLY)")
-        if state_db().exists():
-            with contextlib.suppress(duckdb.Error):  # without the sqlite extension the state store is skipped
-                con.execute("LOAD sqlite")
-                con.execute(f"ATTACH '{_sql_path(state_db())}' AS state (TYPE sqlite, READ_ONLY)")
+        _attach_state(con, sql)
         con.execute("SET enable_external_access = false")
         con.execute("SET lock_configuration = true")
         timer.start()
@@ -218,7 +251,7 @@ def run_readonly_query(sql: str, max_rows: int = 200, timeout_s: float = 10.0) -
         raise QueryRejectedError("Send exactly one SQL statement.")
     if statements[0].type != duckdb.StatementType.SELECT:
         raise QueryRejectedError(f"Only SELECT queries are allowed, not {statements[0].type.name}.")
-    with sandbox(timeout_s) as con:
+    with sandbox(timeout_s, sql) as con:
         try:
             cur = con.execute(statements[0].query)
             columns = [d[0] for d in cur.description]

@@ -1,5 +1,6 @@
 """App state: puzzle sets, attempts, chat sessions, board events, opening lessons and their drills, the coach's
 memory, background jobs and practice games against Stockfish, in SQLite at <data>/state.sqlite.
+A hosted copy keeps the same tables in Postgres (CHESS_COACH_STATE=postgres, see `postgres.py`).
 
 It is kept apart from the analytics database so a pipeline rebuild never loses it.
 A set stores a JSON snapshot of each puzzle when it is created, so a set still opens even if a later pipeline run
@@ -16,7 +17,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from chess_coach.config import data_dir, state_db
+from chess_coach.config import data_dir, shared_state, state_db
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS puzzle_sets (
@@ -154,11 +155,24 @@ def new_id(prefix: str) -> str:
 _opening = threading.Lock()
 
 
+class _Connection(sqlite3.Connection):
+    def begin_exclusive(self) -> None:
+        """Until this transaction ends, no other one gets past the same call."""
+        self.execute("BEGIN IMMEDIATE")
+
+
 @contextlib.contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
+def connect() -> Iterator[_Connection]:
+    """One transaction on the app state: it is kept when the block ends, and undone when the block fails."""
+    if shared_state():
+        from chess_coach import postgres
+
+        with postgres.connect() as con:
+            yield con
+        return
     path = state_db()
     path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path, timeout=10)
+    con = sqlite3.connect(path, timeout=10, factory=_Connection)
     try:
         con.row_factory = sqlite3.Row
         # SQLite does not wait its turn to switch a new file to WAL, so threads that open it together would fail.
@@ -173,6 +187,9 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def init() -> None:
+    """Create state.sqlite. Postgres makes its tables on the first connection, so a start does not wait for it."""
+    if shared_state():
+        return
     with connect():
         pass
 
@@ -255,7 +272,7 @@ def add_puzzle_mistake(set_id: str, puzzle_id: str) -> None:
     with connect() as con:
         con.execute(
             "INSERT INTO puzzle_mistakes VALUES (?, ?, 1) "
-            "ON CONFLICT(set_id, puzzle_id) DO UPDATE SET mistakes = mistakes + 1",
+            "ON CONFLICT(set_id, puzzle_id) DO UPDATE SET mistakes = puzzle_mistakes.mistakes + 1",
             (set_id, puzzle_id),
         )
 
@@ -322,12 +339,35 @@ def add_spend(usd: float) -> None:
         con.execute("INSERT INTO model_spend (usd, created_at) VALUES (?, ?)", (usd, now_iso()))
 
 
+def reserve_spend(usd: float, limit: float) -> int | None:
+    """Set `usd` aside for a call about to be made, or None when that would take the day over `limit`.
+
+    Looking and writing are one step, so calls made at the same moment cannot pass the limit together."""
+    with connect() as con:
+        con.begin_exclusive()
+        if _spent(con) + usd > limit:
+            return None
+        return con.execute(
+            "INSERT INTO model_spend (usd, created_at) VALUES (?, ?) RETURNING id", (usd, now_iso())
+        ).fetchone()[0]
+
+
+def settle_spend(spend_id: int, usd: float) -> None:
+    """Put what the call really cost in place of what was set aside for it."""
+    with connect() as con:
+        con.execute("UPDATE model_spend SET usd = ? WHERE id = ?", (usd, spend_id))
+
+
+def _spent(con) -> float:
+    return con.execute(
+        "SELECT coalesce(sum(usd), 0) FROM model_spend WHERE created_at >= ?", (now_iso()[:10],)
+    ).fetchone()[0]
+
+
 def spent_today() -> float:
     """Dollars spent on paid model calls since midnight UTC."""
     with connect() as con:
-        return con.execute(
-            "SELECT coalesce(sum(usd), 0) FROM model_spend WHERE created_at >= ?", (now_iso()[:10],)
-        ).fetchone()[0]
+        return _spent(con)
 
 
 # ---------- board events ----------
@@ -499,7 +539,7 @@ def add_job(kind: str, args: dict) -> tuple[dict, bool]:
     ts = now_iso()
     job_id = new_id("job")
     with connect() as con:
-        con.execute("BEGIN IMMEDIATE")
+        con.begin_exclusive()
         row = con.execute(
             "SELECT * FROM jobs WHERE kind = ? AND args_json = ? AND status IN ('queued', 'running')",
             (kind, json.dumps(args, sort_keys=True)),
@@ -596,8 +636,20 @@ def counts() -> dict[str, int]:
         return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
 
 
+class SharedStateError(RuntimeError):
+    """Asked to back up or empty the hosted state, which is done in Supabase and not from here."""
+
+
+def _only_here() -> None:
+    if shared_state():
+        raise SharedStateError(
+            "The app state is in Supabase. Back it up or empty it there; this works on state.sqlite."
+        )
+
+
 def backup(to_dir: Path | None = None) -> Path:
     """A consistent copy of state.sqlite (SQLite's online backup, so it is safe while the API runs)."""
+    _only_here()
     folder = to_dir or data_dir() / "backups"
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"state-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.sqlite"
@@ -617,6 +669,7 @@ def reset() -> dict[str, int]:
     The analytics and the library are untouched. Claude Code keeps its own copy of each conversation under
     ~/.claude/projects/, which nothing reaches once its chat session row is gone.
     """
+    _only_here()
     with connect() as con:
         before = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in STATE_TABLES}
         # Children before their parents.

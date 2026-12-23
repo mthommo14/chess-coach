@@ -1,3 +1,7 @@
+import os
+
+import httpx
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -35,3 +39,41 @@ def chat_client(built, monkeypatch):
     FakeClient.instances = []
     with TestClient(server.create_app(probe=False)) as c:
         yield c
+
+
+@pytest.fixture
+def shared(monkeypatch):
+    """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
+    CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""
+    where = os.environ.get("CHESS_COACH_TEST_PG")
+    if not where:
+        pytest.skip("CHESS_COACH_TEST_PG names no Postgres to test against")
+    from psycopg.conninfo import conninfo_to_dict
+
+    from chess_coach import postgres
+
+    monkeypatch.setenv("CHESS_COACH_STATE", "postgres")
+    monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(where))
+    postgres.close()
+    with psycopg.connect(where, autocommit=True) as con:
+        con.execute(f"DROP SCHEMA IF EXISTS {postgres.SCHEMA_NAME} CASCADE")
+    yield postgres
+    postgres.close()
+
+
+@pytest.fixture
+def supabase(monkeypatch):
+    """A stand-in Supabase project, and the settings that point at it."""
+    from chess_coach import published
+    from chess_coach import supabase as calls
+    from tests.supabase_fake import Supabase
+
+    fake = Supabase()
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.example")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_test")
+    real = calls.client.__wrapped__()
+    real._transport = httpx.MockTransport(fake)
+    monkeypatch.setattr(calls, "client", lambda: real)
+    published.forget()
+    yield fake
+    published.forget()

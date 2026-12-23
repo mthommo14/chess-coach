@@ -119,29 +119,93 @@ def _import_into(tmp, path, size: str) -> tuple[int, dict]:
             """,
             [str(path)],
         )
-        rows = con.execute("SELECT count(*) FROM puzzles").fetchone()[0]
         con.execute("ALTER TABLE puzzles ADD PRIMARY KEY (puzzle_id)")
-        # One row per (opening family tag, puzzle) to look openings up quickly.
-        con.execute(
-            "CREATE TABLE openings AS SELECT tag, count(*) AS puzzles FROM "
-            "(SELECT unnest(opening_tags) AS tag FROM puzzles) GROUP BY tag ORDER BY tag"
-        )
-        con.execute(
-            "CREATE TABLE themes AS SELECT theme, count(*) AS puzzles FROM "
-            "(SELECT unnest(themes) AS theme FROM puzzles) GROUP BY theme ORDER BY theme"
-        )
-        meta = {
-            "source_url": URL,
-            "source_bytes": size,
-            "imported_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "row_count": str(rows),
-        }
-        con.execute("CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
-        con.executemany("INSERT INTO meta VALUES (?, ?)", list(meta.items()))
-        con.execute("CHECKPOINT")
+        imported = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        meta = _count_up(con, {"source_url": URL, "source_bytes": size, "imported_at": imported})
     finally:
         con.close()
-    return rows, meta
+    return int(meta["row_count"]), meta
+
+
+def _count_up(con: duckdb.DuckDBPyConnection, about: dict[str, str]) -> dict[str, str]:
+    """The tables that sum up `puzzles`: how many each opening tag and theme has, and where they came from."""
+    con.execute(
+        "CREATE TABLE openings AS SELECT tag, count(*) AS puzzles FROM "
+        "(SELECT unnest(opening_tags) AS tag FROM puzzles) GROUP BY tag ORDER BY tag"
+    )
+    con.execute(
+        "CREATE TABLE themes AS SELECT theme, count(*) AS puzzles FROM "
+        "(SELECT unnest(themes) AS theme FROM puzzles) GROUP BY theme ORDER BY theme"
+    )
+    meta = about | {"row_count": str(con.execute("SELECT count(*) FROM puzzles").fetchone()[0])}
+    con.execute("CREATE TABLE meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
+    con.executemany("INSERT INTO meta VALUES (?, ?)", list(meta.items()))
+    con.execute("CHECKPOINT")
+    return meta
+
+
+# ---------- the part a hosted copy gets ----------
+
+BELOW, ABOVE = 500, 800  # around the player's rating; training asks for 450 under it to 750 over it
+PER_THEME = 300  # for each theme, in each 100 points of rating
+PER_OPENING = 20  # for each opening tag and side to move, in each 200 points
+LIKED, LIKED_ENOUGH = 80, 50  # Lichess popularity: what training asks for first, and the least a lesson accepts
+DEFAULT_RATING = 1100
+
+
+def part_for(rating: int | None) -> dict:
+    """Which puzzles to publish. The rating is rounded, so a few games do not mean a new upload."""
+    around = round((rating or DEFAULT_RATING) / 100) * 100
+    source = (imported_meta() or {}).get("imported_at")
+    return {"low": around - BELOW, "high": around + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
+            "source": source}  # fmt: skip
+
+
+def write_part(target, part: dict) -> dict:
+    """Write a smaller library to `target`: the ratings the player trains at, with a fair share of every theme and
+    every opening. Returns how many puzzles it has and what was left out."""
+    target.unlink(missing_ok=True)
+    con = duckdb.connect(str(target))
+    try:
+        con.execute(f"SET memory_limit = '{import_memory_mb()}MB'")
+        con.execute(f"ATTACH '{str(library_db()).replace(chr(39), chr(39) * 2)}' AS whole (READ_ONLY)")
+        con.execute(
+            "CREATE TEMP TABLE pool AS SELECT puzzle_id, rating, popularity, themes, opening_tags, "
+            "split_part(fen, ' ', 2) AS side, hash(puzzle_id) AS h FROM whole.puzzles "
+            "WHERE rating BETWEEN ? AND ? AND popularity >= ?", [part["low"], part["high"], LIKED_ENOUGH],
+        )  # fmt: skip
+        con.execute(
+            """
+            CREATE TEMP TABLE keep AS
+            SELECT puzzle_id FROM (
+                SELECT puzzle_id, row_number() OVER (PARTITION BY theme, rating // 100 ORDER BY h) AS n
+                FROM (SELECT puzzle_id, rating, h, unnest(themes) AS theme FROM pool WHERE popularity >= $liked)
+            ) WHERE n <= $per_theme
+            UNION
+            SELECT puzzle_id FROM (
+                SELECT puzzle_id,
+                       row_number() OVER (PARTITION BY tag, side, rating // 200 ORDER BY popularity < $liked, h) AS n
+                FROM (SELECT puzzle_id, rating, popularity, side, h, unnest(opening_tags) AS tag FROM pool)
+            ) WHERE n <= $per_opening
+            """,
+            {"liked": LIKED, "per_theme": part["per_theme"], "per_opening": part["per_opening"]},
+        )
+        con.execute(
+            "CREATE TABLE puzzles AS SELECT * FROM whole.puzzles WHERE puzzle_id IN (SELECT puzzle_id FROM keep) "
+            "ORDER BY rating, puzzle_id"
+        )
+        total = con.execute("SELECT count(*) FROM whole.puzzles").fetchone()[0]
+        about = dict(con.execute("SELECT key, value FROM whole.meta").fetchall())
+        con.execute("DROP TABLE pool; DROP TABLE keep; DETACH whole")
+        left_out = (
+            f"Left out: ratings under {part['low']} and over {part['high']}, puzzles less popular than {LIKED_ENOUGH}, "
+            f"and all but {part['per_theme']} for each theme in each 100 points of rating and {part['per_opening']} "
+            "for each opening and side in each 200 points."
+        )
+        meta = _count_up(con, about | {"left_out": left_out})
+    finally:
+        con.close()
+    return {"puzzles": int(meta["row_count"]), "of": total, "left_out": left_out}
 
 
 def run(force: bool = False) -> None:

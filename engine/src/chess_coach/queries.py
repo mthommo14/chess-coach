@@ -13,8 +13,8 @@ from datetime import UTC, datetime
 
 import duckdb
 
-from chess_coach import catalog, db, state
-from chess_coach.config import COACHING_FOCUS, library_db, player_name, raw_dir, username
+from chess_coach import catalog, db, published, state
+from chess_coach.config import COACHING_FOCUS, hosted, library_db, player_name, raw_dir, username
 
 fetch_dicts = db.fetch_dicts
 TOP_FEATURES_SHOWN = 5
@@ -32,15 +32,13 @@ def iso_from_seconds(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def library_ready() -> bool:
-    """Whether the Lichess puzzle library has been imported."""
-    return library_db().exists()
+library_ready = db.library_ready
 
 
 @contextlib.contextmanager
 def library() -> Iterator[duckdb.DuckDBPyConnection | None]:
     """Read-only connection to the Lichess library, or None when it has not been imported."""
-    if not library_db().exists():
+    if not library_ready():
         yield None
         return
     con = duckdb.connect(str(library_db()), read_only=True)
@@ -61,6 +59,9 @@ def counts() -> dict:
         out["error_events"] = con.execute("SELECT count(*) FROM events").fetchone()[0]
         out["clusters"] = con.execute("SELECT count(*) FROM clusters WHERE listed").fetchone()[0]
         out["my_puzzles"] = con.execute("SELECT count(*) FROM puzzles").fetchone()[0]
+    if hosted():  # only counted here: fetching it is left to what needs it
+        out["library_puzzles"] = published.library_puzzles()
+        return out
     with library() as lib:
         if lib is not None:
             out["library_puzzles"] = int(lib.execute("SELECT value FROM meta WHERE key = 'row_count'").fetchone()[0])

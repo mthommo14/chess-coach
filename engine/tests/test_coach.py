@@ -324,13 +324,14 @@ def test_a_turn_whose_app_went_away_gives_way_to_a_new_one(built, monkeypatch):
 
     async def scenario():
         manager = chat.ChatManager()
-        sid, resume = manager.begin(None)
+        sid, resume = await manager.begin(None)
         stream = manager.stream(sid, resume, "long", None)
         assert (await anext(stream)).startswith("event: session")
+        assert (await anext(stream)).startswith("event: text_delta")  # the coach has begun
         assert not await manager.take_over(sid, wait=0.2)  # the app is still reading: a real conflict
         closing = asyncio.create_task(stream.aclose())  # the app goes away
         await asyncio.sleep(0.05)
-        assert manager.turns[sid].abandoned or not manager.is_running(sid)
+        assert not manager.is_running(sid) or manager.turns[sid].abandoned
         assert await manager.take_over(sid, wait=15)
         await closing
         assert not manager.is_running(sid) and FakeClient.instances[0].interrupted
@@ -350,7 +351,7 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
 
     async def scenario():
         manager = chat.ChatManager()
-        sid, resume = manager.begin(None)
+        sid, resume = await manager.begin(None)
         stream = manager.stream(sid, resume, "long", None)
 
         async def consume():

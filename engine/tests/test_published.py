@@ -1,0 +1,144 @@
+"""Publishing the data to the private bucket, and the hosted copy fetching it."""
+
+import json
+import os
+import time
+
+import pytest
+
+from chess_coach import config, db, library, openings, published, queries, review
+from chess_coach import supabase as storage
+
+
+@pytest.fixture
+def sent(built, supabase):
+    """A world that has been published."""
+    openings.openings_dir().mkdir()
+    for part in openings.PARTS:
+        rows = "eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n"
+        (openings.openings_dir() / f"{part}.tsv").write_text(rows)
+    openings.import_book()
+    config.raw_dir().mkdir(exist_ok=True)
+    (config.raw_dir() / "stats.json").write_text('{"chess_rapid": {"last": {"rating": 1130}}}')
+    os.utime(config.raw_dir() / "stats.json", (1_700_000_000, 1_700_000_000))
+    published.publish()
+    return supabase
+
+
+@pytest.fixture
+def there(sent, tmp_path_factory, monkeypatch):
+    """The hosted copy's empty folder."""
+    monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path_factory.mktemp("hosted")))
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    return sent
+
+
+def test_the_bucket_is_private_and_names_nobody(sent):
+    assert sent.buckets == {"chess-coach": False}
+    assert sorted(n.split(".")[0] for n in sent.objects) == ["coach", "library", "manifest", "openings", "stats"]
+    assert b"example_player" not in sent.objects["manifest.json"]
+
+
+def test_a_public_bucket_is_refused(built, supabase):
+    supabase.buckets["chess-coach"] = True
+    with pytest.raises(storage.StorageError, match="public"):
+        published.publish()
+    assert not supabase.objects
+
+
+def test_only_what_changed_is_uploaded_and_the_version_before_is_kept(sent):
+    first = dict(sent.objects)
+    sent.uploads.clear()
+    published.publish()
+    assert sent.uploads == ["manifest.json"]
+    for rating in (1131, 1132):
+        (config.raw_dir() / "stats.json").write_text(json.dumps({"chess_rapid": {"last": {"rating": rating}}}))
+        published.publish()
+    stats = [n for n in sent.objects if n.startswith("stats")]
+    assert len(stats) == 2 and not set(stats) & set(first)  # this version and the one before it
+
+
+def test_the_hosted_copy_reads_what_was_published(there):
+    with pytest.raises(db.DatabaseMissingError), db.connect():
+        pass
+    published.ensure()
+    with db.connect() as con:
+        assert con.execute("SELECT count(*) FROM games").fetchone()[0] > 0
+    assert openings.book() and queries.rapid_rating() == 1130
+    assert review.freshness()["fetched_at"] == "2023-11-14T22:13:20Z"  # when they were fetched, not published
+
+
+def test_the_library_waits_until_it_is_needed(there):
+    published.ensure()
+    assert queries.counts()["library_puzzles"] == 3 and not config.library_db().exists()
+    db.run_readonly_query("SELECT count(*) FROM games")
+    assert not config.library_db().exists()
+    assert db.run_readonly_query("SELECT count(*) FROM library.puzzles")["rows"] == [[3]]
+    assert queries.search_library(limit=5)[1] == 3
+
+
+def test_a_newer_version_is_noticed(there, monkeypatch):
+    published.ensure()
+    manifest = json.loads(there.objects["manifest.json"])
+    before = queries.rapid_rating()
+    entry, packed = published._pack("stats.json", _stats(1300))
+    there.objects[entry["object"]] = packed
+    manifest["files"]["stats.json"] = entry
+    there.objects["manifest.json"] = json.dumps(manifest).encode()
+    published.ensure()
+    assert queries.rapid_rating() == before  # it was looked at a moment ago
+    monkeypatch.setattr(published, "CHECK_SECONDS", -1)
+    published.ensure()
+    assert queries.rapid_rating() == 1300
+
+
+def _stats(rating: int):
+    path = config.data_dir() / "newer.json"
+    path.write_text(json.dumps({"chess_rapid": {"last": {"rating": rating}}}))
+    return path
+
+
+def test_when_storage_is_away_old_data_still_works_and_no_data_is_said(there, monkeypatch):
+    there.away = True
+    with pytest.raises(published.NotPublishedError):
+        published.ensure()
+    there.away = False
+    published.ensure()
+    there.away = True
+    monkeypatch.setattr(published, "CHECK_SECONDS", -1)
+    published.ensure()
+    assert queries.rapid_rating() == 1130
+
+
+def test_a_damaged_file_is_not_used(there):
+    name = next(n for n in there.objects if n.startswith("coach"))
+    there.objects[name] = there.objects[next(n for n in there.objects if n.startswith("openings"))]
+    with pytest.raises(published.NotPublishedError, match="damaged"):
+        published.ensure()
+    assert not config.coach_db().exists()
+
+
+def test_evaluations_made_there_are_kept(built, there):
+    from chess_coach import lessons
+
+    path = lessons.evals_db()
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"its own")
+    manifest = json.loads(there.objects["manifest.json"])
+    manifest["files"]["evals.sqlite"] = {"object": "none", "sha256": "", "bytes": 0, "packed_bytes": 0, "changed": 0}
+    there.objects["manifest.json"] = json.dumps(manifest).encode()
+    published.ensure()
+    assert path.read_bytes() == b"its own"
+
+
+def test_the_part_of_the_library_is_fair(built, monkeypatch):
+    monkeypatch.setattr(library, "PER_THEME", 1)
+    monkeypatch.setattr(library, "PER_OPENING", 0)
+    part = library.part_for(1130)
+    assert (part["low"], part["high"]) == (600, 1900) and library.part_for(1149) == part
+    target = config.lichess_dir() / "part.duckdb"
+    about = library.write_part(target, part)
+    assert 0 < about["puzzles"] <= about["of"] == 3 and "Left out" in about["left_out"]
+    started = time.monotonic()
+    library.write_part(target, part)  # and again over the old one
+    assert time.monotonic() - started < 30

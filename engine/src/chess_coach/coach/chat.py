@@ -19,12 +19,12 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from chess_coach import state
+from chess_coach import state, turns
 from chess_coach.coach import board, openrouter, tools
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
-from chess_coach.config import data_dir
+from chess_coach.config import data_dir, shared_state
 
 try:
     from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
@@ -98,9 +98,14 @@ def new_client(session_id: str, resume: bool):
     return ClaudeSDKClient(options=options(session_id, resume, tools.build_server(session_id)))
 
 
+class TurnTakenError(RuntimeError):
+    """The conversation is already being answered."""
+
+
 class Turn:
     def __init__(self, session_id: str):
         self.session_id = session_id
+        self.token = uuid.uuid4().hex  # which request this is, for the other copies of a hosted app
         self.client: ClaudeSDKClient | openrouter.OpenRouterClient | None = None
         self.interrupt_requested = False
         # Set when the app went away mid-turn (closed, reloaded, lost the network): the turn is being stopped.
@@ -138,8 +143,9 @@ class ChatManager:
             await asyncio.sleep(0.1)
         return session_id not in self.turns
 
-    def begin(self, session_id: str | None) -> tuple[str, bool]:
-        """Reserve a turn. Returns (session_id, resume). Raises KeyError for an unknown session."""
+    async def begin(self, session_id: str | None) -> tuple[str, bool]:
+        """Reserve a turn. Returns (session_id, resume). Raises KeyError for an unknown session, and TurnTakenError
+        when the session is still being answered."""
         if session_id is None:
             session_id = str(uuid.uuid4())
             state.save_chat_session(session_id, None)
@@ -149,13 +155,51 @@ class ChatManager:
             if row is None:
                 raise KeyError(session_id)
             resume = row["sdk_session_id"] is not None
-        self.turns[session_id] = Turn(session_id)
+        if session_id in self.turns:
+            raise TurnTakenError(session_id)
+        turn = self.turns[session_id] = Turn(session_id)
+        try:
+            await self._claim(turn)
+        except BaseException:
+            self._forget(turn)
+            raise
         return session_id, resume
+
+    async def _claim(self, turn: Turn, wait: float = TAKE_OVER_SECONDS) -> None:
+        """Take the conversation for this copy of the app, waiting for an answer that was told to stop."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + wait
+        while (answer := await asyncio.to_thread(turns.claim, turn.session_id, turn.token)) != "mine":
+            if answer == "taken" or loop.time() >= deadline:
+                raise TurnTakenError(turn.session_id)
+            await asyncio.sleep(0.5)
+
+    def _forget(self, turn: Turn) -> None:
+        if self.turns.get(turn.session_id) is turn:
+            del self.turns[turn.session_id]
+
+    async def _release(self, turn: Turn) -> None:
+        """The conversation is free again, here and for every other copy of the app."""
+        self._forget(turn)
+        with contextlib.suppress(Exception):  # it goes stale by itself in a few seconds
+            await asyncio.to_thread(turns.release, turn.session_id, turn.token)
+
+    async def _keep_claim(self, turn: Turn) -> None:
+        """While the answer is written: say so, and stop when another copy was asked to stop it."""
+        while True:
+            await asyncio.sleep(turns.BEAT_SECONDS)
+            with contextlib.suppress(Exception):  # one missed beat is no reason to break off an answer
+                if await asyncio.to_thread(turns.beat, turn.session_id, turn.token):
+                    await self._stop(turn)
+                    return
 
     async def interrupt(self, session_id: str) -> None:
         turn = self.turns.get(session_id)
-        if turn is None:
-            return
+        if turn is not None:
+            await self._stop(turn)
+        await asyncio.to_thread(turns.stop, session_id)
+
+    async def _stop(self, turn: Turn) -> None:
         turn.interrupt_requested = True
         turn.translator.interrupted = True
         if turn.client is not None:
@@ -170,6 +214,7 @@ class ChatManager:
         turn = self.turns[session_id]
         queue: asyncio.Queue[str | None] = asyncio.Queue()
         producer = asyncio.create_task(self._produce(turn, resume, message, parsed, queue))
+        beating = asyncio.create_task(self._keep_claim(turn)) if shared_state() else None
         try:
             yield sse("session", {"session_id": session_id})
             while True:
@@ -181,27 +226,28 @@ class ChatManager:
                 if item is None:
                     break
                 yield item
+            await self._release(turn)  # first, because the next question may come as soon as the app reads "done"
             yield sse("done", {})
         finally:
-            if producer.done():
-                self.turns.pop(session_id, None)
-            else:
+            if beating is not None:
+                beating.cancel()
+            if not producer.done():
                 # The app went away. Starlette cancels this generator, and anyio cancels every await made while it
                 # cleans up, so stopping the turn runs in its own task, which also releases the session.
                 turn.abandoned = True
-                wind_down = asyncio.get_running_loop().create_task(self._wind_down(session_id, producer))
+                wind_down = asyncio.get_running_loop().create_task(self._wind_down(turn, producer))
                 self._background.add(wind_down)
                 wind_down.add_done_callback(self._background.discard)
 
-    async def _wind_down(self, session_id: str, producer: asyncio.Task) -> None:
+    async def _wind_down(self, turn: Turn, producer: asyncio.Task) -> None:
         """Stop a turn whose app went away, then free its session for the next message."""
         try:
-            await self.interrupt(session_id)
+            await self.interrupt(turn.session_id)
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(asyncio.shield(producer), timeout=10)
         finally:
             producer.cancel()
-            self.turns.pop(session_id, None)
+            await self._release(turn)
 
     async def _produce(
         self, turn: Turn, resume: bool, message: str, parsed: board.BoardState | None, queue: asyncio.Queue
