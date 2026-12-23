@@ -74,6 +74,8 @@ quick = [row for row in rows if row["quick"]]
 | `book` | `name`, `moves` | The Lichess opening book gives these moves that name. |
 | `file` | `path`, `says` | A file of this repository, such as a coaching note, says this. |
 | `source` | `source`, `says` | The page of that name in `sources.json` says this. |
+| `player` | `sql`, `is` | The data of the made-up player of `evals/make_player.py` gives this. |
 
 `fen` is the starting position when it is left out.
+A question with a `player` fact is about the player's own games, so ask it with that player's data loaded.
 `prove.py` says which names an expression can use.
