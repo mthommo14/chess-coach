@@ -216,27 +216,27 @@ def test_a_wrong_move_and_the_lines_of_a_review_come_with_words(client, monkeypa
 
 
 def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
-    sim = client.post("/api/practice-games", json={"game_id": "900001", "ply": 7}).json()
+    with duckdb.connect(str(config.coach_db())) as con:  # a review always knows a best move, and these rows have none
+        con.execute("UPDATE moves SET best_uci = uci WHERE best_uci IS NULL")
+    sim = play.start(game_id="900001", ply=7)
     assert sim["color"] == "white" and sim["your_turn"]
-    path = f"/api/practice-games/{sim['id']}"
     # Before a move is played both sides of the comparison are the position the review already scored.
-    fresh = client.get(f"{path}/comparison").json()
+    fresh = play.compare(sim["id"])
     assert fresh["win_at_start"] == fresh["win_now"] == fresh["game"]["win_at_same_move"]
-    after = client.post(f"{path}/moves", json={"move": "Nxd4"}).json()
+    after = play.move(sim["id"], "Nxd4")
     assert after["moves"][0]["san"] == "Nxd4" and len(after["moves"]) == 2
-    _error(client.post(f"{path}/moves", json={"move": "Qh9"}), 400, "bad_request")
-    monkeypatch.setattr(
-        verdict, "evaluate", lambda b, depth=18, game_id=None: (0, None, [])
-    )  # so no move cost anything
-    compared = client.get(f"{path}/comparison").json()
+    with pytest.raises(play.PlayError, match="not a legal move"):
+        play.move(sim["id"], "Qh9")
+    # So that no move cost anything.
+    monkeypatch.setattr(verdict, "evaluate", lambda b, depth=18, game_id=None: (0, None, []))
+    compared = play.compare(sim["id"])
     assert compared["win_now"] == 50.0 and compared["game"]["outcome"] == "lost"
     assert compared["color"] == "white" and compared["costliest"] is None
-    # A second tab that still shows the start must not play into the newer position.
-    _error(client.post(f"{path}/moves", json={"move": "Nxd4", "seen": 0}), 409, "moved_on")
-    _error(client.post(f"{path}/take-back", json={"seen": 0}), 409, "moved_on")
-    assert client.post(f"{path}/take-back", json={"seen": len(after["moves"])}).json()["moves"] == []
-    _error(client.post(f"{path}/take-back"), 400, "bad_request")
-    _error(client.get("/api/practice-games/sim_x"), 404, "not_found")
+    assert play.take_back(sim["id"])["moves"] == []
+    with pytest.raises(play.PlayError, match="no move of yours"):
+        play.take_back(sim["id"])
+    with pytest.raises(play.UnknownPracticeGameError):
+        play.get("sim_x")
 
 
 def test_progress_says_what_the_sample_can_support(client):

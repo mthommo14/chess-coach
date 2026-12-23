@@ -136,11 +136,13 @@ def test_what_one_saves_the_other_cannot_reach(both):
     for who in SIGNS:
         made = both.post("/api/training-sets", headers=_headers(who), json={"source": "mine", "count": 1})
         assert made.status_code == 200, made.text
-        game = both.post("/api/practice-games", headers=_headers(who), json={"fen": START, "color": "white"})
-        assert game.status_code == 200, game.text
-        ids[who] = (made.json()["id"], game.json()["id"])
+        walk = both.post(
+            "/api/walks", headers=_headers(who), json={"line": {"fen": START, "moves": ["e4"], "title": "t"}}
+        )
+        assert walk.status_code == 200, walk.text
+        ids[who] = (made.json()["id"], walk.json()["id"])
     for who, other in (("owner", "friend"), ("friend", "owner")):
-        for path, id_ in zip(("/api/puzzle-sets", "/api/practice-games"), ids[other], strict=True):
+        for path, id_ in zip(("/api/puzzle-sets", "/api/walks"), ids[other], strict=True):
             assert both.get(f"{path}/{id_}", headers=_headers(who)).status_code == 404
             assert both.get(f"{path}/{id_}", headers=_headers(other)).status_code == 200
         attempt = {"puzzle_id": "x", "result": "solved", "first_try": True, "mistakes": 0, "hints": 0, "ms": 1}

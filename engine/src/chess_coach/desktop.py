@@ -1,4 +1,4 @@
-"""The API behind the desktop screens: games, reviews, background jobs, training sets, practice games and progress.
+"""The API behind the desktop screens: games, reviews, background jobs, training sets and progress.
 
 Every route is a thin layer over the module the MCP tools use too, so the app and a connected Claude always say the
 same thing about the same game. The shapes are in docs/api.md.
@@ -22,7 +22,6 @@ from chess_coach import (
     jobs,
     pasted,
     pictures,
-    play,
     progress,
     retry,
     review,
@@ -83,20 +82,8 @@ class TrainingSetIn(Body):
     just_seen: MoveOfGame | None = None
 
 
-class PracticeGameIn(Body):
-    fen: str | None = Field(None, max_length=120)
-    game_id: str | None = Field(None, max_length=40)
-    ply: int | None = Field(None, ge=1, le=1000)
-    color: Literal["white", "black"] | None = None
-    level: int | None = Field(None, ge=1, le=max(play.LEVELS))
-
-
-class PracticeMoveIn(Body):
+class AiGameMoveIn(Body):
     move: str = Field(min_length=2, max_length=10)
-    seen: int | None = Field(None, ge=0, le=2000)
-
-
-class TakeBackIn(Body):
     seen: int | None = Field(None, ge=0, le=2000)
 
 
@@ -177,16 +164,15 @@ def router() -> APIRouter:
         """Turn the modules' own refusals, which are written for the player, into the contract's errors."""
         try:
             return run(*args, **kwargs)
-        except (play.PlayMovedOn, arena.MovedOnError) as err:
+        except arena.MovedOnError as err:
             raise ApiError(409, "moved_on", str(err)) from err
-        except (play.PlayConflict, arena.BusyError) as err:
+        except arena.BusyError as err:
             raise ApiError(409, "conflict", str(err)) from err
-        except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError,
-                arena.UnknownAiGameError) as err:  # fmt: skip
+        except (jobs.UnknownJobError, review.UnknownGameError, arena.UnknownAiGameError) as err:
             raise ApiError(404, "not_found", str(err)) from err
         except (jobs.NoJobsHereError, arena.NotHereError, brilliant_section.NoLibraryError) as err:
             raise ApiError(503, "unavailable", str(err)) from err
-        except (jobs.JobError, play.PlayError, arena.ArenaError, retry.RetryError, training.TrainingError,
+        except (jobs.JobError, arena.ArenaError, retry.RetryError, training.TrainingError,
                 verdict.VerdictError, brilliant_why.WhyError) as err:  # fmt: skip
             raise ApiError(400, "bad_request", str(err)) from err
 
@@ -221,7 +207,7 @@ def router() -> APIRouter:
         return attempt(arena.stop, game_id)
 
     @r.post("/ai-games/{game_id}/moves")
-    def ai_game_move(game_id: str, body: PracticeMoveIn) -> dict:
+    def ai_game_move(game_id: str, body: AiGameMoveIn) -> dict:
         return attempt(arena.move, game_id, body.move, body.seen)
 
     @r.get("/games")
@@ -324,26 +310,6 @@ def router() -> APIRouter:
             seen_move=(body.just_seen.game_id, body.just_seen.ply) if body.just_seen else None,
         )
         return state.get_set_summary(built["id"])
-
-    @r.post("/practice-games")
-    def practice_start(body: PracticeGameIn) -> dict:
-        return attempt(play.start, body.fen, body.game_id, body.ply, body.color, body.level)
-
-    @r.get("/practice-games/{sim_id}")
-    def practice_get(sim_id: str) -> dict:
-        return attempt(play.get, sim_id)
-
-    @r.post("/practice-games/{sim_id}/moves")
-    def practice_move(sim_id: str, body: PracticeMoveIn) -> dict:
-        return attempt(play.move, sim_id, body.move, body.seen)
-
-    @r.post("/practice-games/{sim_id}/take-back")
-    def practice_take_back(sim_id: str, body: TakeBackIn | None = None) -> dict:
-        return attempt(play.take_back, sim_id, body.seen if body else None)
-
-    @r.get("/practice-games/{sim_id}/comparison")
-    def practice_compare(sim_id: str) -> dict:
-        return attempt(play.compare, sim_id)
 
     @r.get("/progress")
     def progress_report() -> dict:

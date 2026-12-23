@@ -1,6 +1,7 @@
 """Playing on against Stockfish from a position of the player's own games, a puzzle, or any legal position.
 
-Each game is a row in state.sqlite, so it survives a restart and both the app and the MCP server can carry it on.
+Each game is a row in state.sqlite, so it survives a restart. The coach's tools play it, here and over MCP; on the
+app's board the browser's Stockfish answers, and the row only says that the coach set the game up.
 Every reply comes from Stockfish at one of the steps in `steps.py`. They are steps in strength, not ratings, and no
 Elo is claimed for them.
 """
@@ -20,10 +21,6 @@ class PlayError(ValueError):
 
 class UnknownPracticeGameError(PlayError):
     """No practice game has that id."""
-
-
-class PlayMovedOn(PlayError):
-    """The player's board shows an older position than the game."""
 
 
 class PlayConflict(PlayError):
@@ -112,16 +109,9 @@ def _advance(sim: dict, b: chess.Board, played: list[chess.Move]) -> dict:
     return _view(updated, b, reply)
 
 
-def _check_seen(sim: dict, seen: int | None) -> None:
-    """Refuse a move made on an older position, from a second tab or after an answer that never arrived."""
-    if seen is not None and seen != len(sim["moves"]):
-        raise PlayMovedOn("This game has moved on since your board was drawn. Load it again.")
-
-
-def move(sim_id: str, text: str, seen: int | None = None) -> dict:
-    """Play the player's move (SAN or UCI) and Stockfish's reply. `seen` is how many moves the player's board shows."""
+def move(sim_id: str, text: str) -> dict:
+    """Play the player's move (SAN or UCI) and Stockfish's reply."""
     sim, b = _load(sim_id)
-    _check_seen(sim, seen)
     if sim["result"]:
         raise PlayError(f"This game is over: {sim['result']}.")
     try:
@@ -132,10 +122,9 @@ def move(sim_id: str, text: str, seen: int | None = None) -> dict:
     return _advance(sim, b, [mine])
 
 
-def take_back(sim_id: str, seen: int | None = None) -> dict:
+def take_back(sim_id: str) -> dict:
     """Undo back to the player's previous turn."""
     sim, b = _load(sim_id)
-    _check_seen(sim, seen)
     moves = list(sim["moves"])
     mine = chess.WHITE if sim["color"] == "white" else chess.BLACK
     undone = False

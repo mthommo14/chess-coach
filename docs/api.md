@@ -533,8 +533,10 @@ The coach has set up a game against Stockfish for the player: the data of the ch
 }
 ```
 
-- `id` is also the id of the `PracticeGame` that the coach can look up.
-- The app puts `fen` on the board, gives the player `color`, and lets Stockfish play the other side at step `level`, which is 1 to 10 as in [PracticeGame](#practicegame).
+- `id` names this game for the coach.
+- The app puts `fen` on the board, gives the player `color`, and lets Stockfish play the other side at step `level`, which is 1 to 10, from someone's first games to all Stockfish has.
+  Steps 1 to 3 make a beginner's mistakes on purpose, and the others only look less far; `engine/src/chess_coach/steps.py` says how.
+  They are steps in strength, not ratings, and the app must not show a rating for them.
   Stockfish moves first when it is its turn.
 - `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, and `null` for a plain game.
 - `place` is `here` or `second`, as for a `BoardEvent`.
@@ -871,33 +873,6 @@ Long work in the background.
   A finished refresh that had no games to look at says so there, such as "There are no rapid games in the last 7 days, only 2 blitz."
 - When there is something to count, `done` of `total` counts what the step works through (games, moves or puzzles); `total` is 0 otherwise.
 - `error` is a sentence that is safe to show, only when `status` is `failed`.
-
-### PracticeGame
-
-A game played on against Stockfish from one position.
-
-```json
-{
-  "id": "sim_01JFZ3M0XK",
-  "game_id": "143211223344",
-  "ply": 13,
-  "color": "white",
-  "level": 3,
-  "start_fen": "rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQ - 2 7",
-  "fen": "rn1q1bnr/ppp1kB1p/3p2p1/3NN3/4P3/8/PPPP1PPP/R1BbK2R b KQ - 3 7",
-  "moves": [{ "uci": "c3d5", "san": "Nd5#" }],
-  "line": "7.Nd5#",
-  "your_turn": false,
-  "stockfish_played": null,
-  "result": "1-0"
-}
-```
-
-- `game_id` and `ply` say which move of which game it started before, and are `null` for a bare position.
-- `level` is 1 to 10, from someone's first games to all Stockfish has.
-  Steps 1 to 3 make a beginner's mistakes on purpose, and the others only look less far; `engine/src/chess_coach/steps.py` says how.
-  The levels are steps in strength, not ratings, and the app must not show a rating for them.
-- `result` is `null` while the game goes on.
 
 ## Endpoints
 
@@ -1599,7 +1574,8 @@ Returns the `AiGame`.
 ### POST /api/ai-games/{id}/moves
 
 The player's move, in a game where they have a side: `{ "move": "e2e4", "seen": 12 }`, in UCI or SAN.
-`seen` works as it does for a practice game, with `409` and `moved_on`.
+`seen` is optional and is how many moves the player's board shows.
+When the game has a different number, nothing is played and the answer is `409` with `moved_on`: read the game again.
 Returns the `AiGame` with the other side thinking.
 `400` when it is not the player's turn or the move is not legal, and `409` with `conflict` while another game is `playing`.
 
@@ -1875,77 +1851,6 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 - It takes Stockfish a few seconds, so ask for it when the player opens the explanation.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
-### POST /api/practice-games
-
-Request: `{ "game_id": "143211223344", "ply": 13, "level": 3 }` for the position before that move, or `{ "fen": "...", "color": "white", "level": 3 }`.
-`color` is optional and defaults to the player's side, or the side to move for a FEN.
-`level` is optional too, and is then the one `GET /api/strength` gives.
-Any legal position will do, with either colour, as long as the game is not over in it.
-Returns the `PracticeGame`, with Stockfish's first move already played when it is its turn.
-
-### GET /api/practice-games/{id}
-
-Returns the `PracticeGame`.
-
-### POST /api/practice-games/{id}/moves
-
-Request: `{ "move": "c3d5", "seen": 4 }`, with the move in UCI or SAN.
-`seen` is optional and is how many moves the player's board shows.
-When the game has a different number, nothing is played and the answer is `409` with `moved_on`: read the game again.
-Returns the `PracticeGame` after Stockfish's reply.
-A move that is not legal gets `400`, and `409` with `conflict` means the game changed while Stockfish was thinking.
-
-### POST /api/practice-games/{id}/take-back
-
-Request: nothing, or `{ "seen": 4 }`, which means the same as for a move.
-Undoes the player's last move and the reply to it, and returns the `PracticeGame`.
-
-### GET /api/practice-games/{id}/comparison
-
-How the practice game went, which of the player's own moves cost the most, and how the real game went.
-
-```json
-{
-  "id": "sim_01JFZ3M0XK",
-  "color": "white",
-  "result": null,
-  "moves_played": 2,
-  "win_at_start": 46.8,
-  "win_now": 5.2,
-  "depth": 18,
-  "costliest": {
-    "index": 0,
-    "move": "3.Qxe5+",
-    "uci": "h5e5",
-    "san": "Qxe5+",
-    "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3",
-    "label": "Blunder",
-    "win_before": 46.8,
-    "win_after": 5.2,
-    "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance went from 47% to 5%.",
-    "line": [
-      { "uci": "h5e5", "san": "Qxe5+", "says": "Your queen takes their pawn on e5, with check.", "attacks": [] },
-      { "uci": "c6e5", "san": "Nxe5", "says": "They get a queen for their pawn.", "attacks": [] }
-    ],
-    "best_line": [{ "uci": "f1c4", "san": "Bc4", "says": "You threaten mate.", "attacks": [] }]
-  },
-  "game": { "outcome": "lost", "opponent": "someone", "win_at_same_move": 38.0 }
-}
-```
-
-- `color` is the side the player had; the other side's moves are Stockfish's.
-- Win chances are the player's.
-  Each comes from the analysed game when the position is in one, and otherwise from a search at `depth`.
-- `costliest` is the player's move that lost the most win chance, or `null` when none of them was an `Inaccuracy` or worse, so that no single move decided it.
-  A quick look at every position picks the five worst suspects, and those are searched at `depth`, so a mistake the quick look takes for a good move is not found; `engine/src/chess_coach/triage.py` says how often that happens.
-- `index` is the move's place in the practice game's `moves`, `move` its name with the move number, and `fen` the position before it.
-- `label` and `comment` mean what they do on a `ReviewMove`.
-- `line` is the move and what it runs into, and `best_line` is Stockfish's choice and what follows, both from `fen` and up to 7 plies.
-- `says` and `attacks` mean what they do on a `ReviewMove`.
-- `game` is `null` when the practice game did not start from one of the player's games.
-
-A comparison takes a few seconds the first time, and up to about 20 for a long game.
-
 ### GET /api/progress
 
 ```json
@@ -2033,7 +1938,7 @@ Which step of Stockfish's strength gives away about as much win chance a move as
 { "level": 3, "confidence": "fair", "games": 44, "games_needed": 10 }
 ```
 
-- `level` is 1 to 10 as in [PracticeGame](#practicegame).
+- `level` is 1 to 10 as in [PlayStart](#playstart).
 - `games` counts the player's analysed games of the kind they play most.
   With fewer than `games_needed` the step comes from their [`Level`](#level) instead: 1 for `new`, and otherwise the one nearest to what people with that rating give away.
 - `confidence` is `null` then, and otherwise says how many steps the 95% range of the player's own average reaches over: `good` is this one only, `fair` is two next to each other, and `low` is more.
@@ -2055,7 +1960,7 @@ They are the same for everybody and need no player, so a first game can be playe
 }
 ```
 
-- All ten are there, from the easiest; `step` is the `level` of a [PracticeGame](#practicegame).
+- All ten are there, from the easiest; `step` is the `level` of a [PlayStart](#playstart).
 - A step has either `skill`, Stockfish's own Skill Level at that `depth`, or `thinks_of`, `sees` and `taste`: a beginner, who does not think of every move and overlooks what some of them run into.
   `engine/src/chess_coach/steps.py` has the rules for those, and the app follows them with the same numbers.
 
