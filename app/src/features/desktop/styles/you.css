@@ -74,6 +74,11 @@
   padding: 0 20px;
   overflow-y: auto;
   list-style: none;
+  /* The end fades while there is more below, as in the row of answers (pull.css). The list can end neatly after a day,
+     and then two weeks looked like six days. */
+  mask-image: linear-gradient(to top, transparent, #000 var(--more, 0px), #000 calc(100% - 8px), transparent);
+  animation: more-behind linear both;
+  animation-timeline: scroll(self);
 }
 .days > li {
   padding: 8px 0;
