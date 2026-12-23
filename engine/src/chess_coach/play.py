@@ -1,22 +1,19 @@
 """Playing on against Stockfish from a position of the player's own games, a puzzle, or any legal position.
 
 Each game is a row in state.sqlite, so it survives a restart and both the app and the MCP server can carry it on.
-Every reply comes from Stockfish at a reduced strength. The levels are steps in strength, not ratings: Stockfish's
-own rating scale starts at 1320, above many club players, so no Elo is claimed for them.
+Every reply comes from Stockfish at one of the steps in `steps.py`. They are steps in strength, not ratings, and no
+Elo is claimed for them.
 """
 
 import chess
-import chess.engine
 
-from chess_coach import db, state, verdict
-from chess_coach.coach import board, engine
+from chess_coach import db, state, steps, verdict
+from chess_coach.coach import board
+from chess_coach.steps import LEVELS
 from chess_coach.stockfish import win_pct
 from chess_coach.words import numbered
 
-# level -> (Stockfish's Skill Level 0-20, search depth)
-LEVELS = {1: (0, 1), 2: (0, 3), 3: (2, 5), 4: (5, 6), 5: (8, 8), 6: (12, 10), 7: (16, 13), 8: (20, 16)}
 DEFAULT_LEVEL = 3
-REPLY_SECONDS = 5.0  # a slow computer answers a little weaker rather than late
 
 
 class PlayError(ValueError):
@@ -48,11 +45,6 @@ def _load(sim_id: str) -> tuple[dict, chess.Board]:
 def _result(b: chess.Board) -> str | None:
     outcome = b.outcome(claim_draw=True)
     return outcome.result() if outcome else None
-
-
-def _reply(b: chess.Board, level: int) -> chess.Move:
-    skill, depth = LEVELS[level]
-    return engine.play(b, chess.engine.Limit(depth=depth, time=REPLY_SECONDS), {"Skill Level": skill})
 
 
 def _view(sim: dict, b: chess.Board, reply: str | None = None) -> dict:
@@ -107,7 +99,7 @@ def _advance(sim: dict, b: chess.Board, played: list[chess.Move]) -> dict:
     moves = sim["moves"] + [m.uci() for m in played]
     reply = None
     if _result(b) is None:
-        move = _reply(b, sim["level"])
+        move = steps.reply(b, sim["level"])
         reply = b.san(move)
         b.push(move)
         moves.append(move.uci())

@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, strength, verdict, web
+from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, steps, strength, verdict, web
 from tests import games, world
 
 
@@ -23,7 +23,7 @@ def client(built, monkeypatch):
     pl.concat([pl.read_parquet(events), pl.DataFrame([event], schema=schemas.EVENTS)]).write_parquet(events)
     classify.run()
     monkeypatch.setattr(jobs, "_spawn", lambda job_id: None)
-    monkeypatch.setattr(play, "_reply", lambda b, level: min(b.legal_moves, key=lambda m: m.uci()))
+    monkeypatch.setattr(steps, "reply", lambda b, level: min(b.legal_moves, key=lambda m: m.uci()))
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
     with TestClient(api.create_app()) as c:
         yield c

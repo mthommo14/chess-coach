@@ -1,12 +1,13 @@
-"""A game between two models, with scripted answers in place of the models."""
+"""A game between two sides, with scripted answers in place of the models."""
 
 import asyncio
-import json
 
 import chess
 import pytest
 
-from chess_coach import aigame
+from chess_coach import aigame, steps
+
+FOOLS_MATE = {"White": ["f3", "g4"], "Black": ["e5", "Qh4#"]}
 
 
 def script(*moves: str):
@@ -20,54 +21,114 @@ def script(*moves: str):
     return ask, seen
 
 
+class Scripted:
+    """A side that plays the moves it was given, and then fails."""
+
+    def __init__(self, moves: list[str]):
+        self.left, self.closed = list(moves), False
+
+    async def choose(self, board: chess.Board) -> aigame.Choice:
+        if not self.left:
+            raise aigame.SideFailedError("Opus did not answer.")
+        return aigame.Choice(board.parse_san(self.left.pop(0)), "A plan.")
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+def play_on(game: dict, turns: dict[str, list[str]], save=lambda game: None) -> list[Scripted]:
+    seated = []
+
+    def seat(side, color, effort):
+        seated.append(Scripted(turns["White" if color else "Black"]))
+        return seated[-1]
+
+    asyncio.run(aigame.play_on(game, save, seat))
+    return seated
+
+
 def test_a_move_that_is_not_legal_is_asked_for_again():
     ask, seen = script("Ke4", "e4")
-    move, said, refused = asyncio.run(aigame.choose(ask, chess.Board()))
-    assert move == chess.Move.from_uci("e2e4") and refused == ["Ke4"] and "\u2014" not in said
+    choice = asyncio.run(aigame.choose(ask, chess.Board()))
+    assert choice.move == chess.Move.from_uci("e2e4") and choice.refused == ("Ke4",) and "\u2014" not in choice.said
     assert '"Ke4" is not in the list' in seen[1] and "Legal moves: " in seen[0]
 
 
-def test_a_player_that_never_names_a_legal_move_gives_up_the_turn():
+def test_a_model_is_told_only_what_is_on_the_board():
+    board = chess.Board("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1")
+    board.push_san("Ke7")
+    prompt = aigame.turn_prompt(board)
+    assert "Moves so far: 1...Ke7" in prompt and "Legal moves: " in prompt
+    assert not any(word in prompt.lower() for word in ("stockfish", "centipawn", "eval", "best move"))
+
+
+def test_a_side_that_never_names_a_legal_move_loses(monkeypatch):
     ask, _ = script("x", "y", "z")
-    move, _, refused = asyncio.run(aigame.choose(ask, chess.Board()))
-    assert move is None and refused == ["x", "y", "z"]
+
+    class Muddled(Scripted):
+        async def choose(self, board):
+            return await aigame.choose(ask, board)
+
+    game = aigame.new("g", "claude-a", "claude-b")
+    asyncio.run(aigame.play_on(game, lambda game: None, lambda *_: Muddled([])))
+    assert (game["result"], game["ended_by"], game["gave_up"]) == ("0-1", "no legal move given", ["x", "y", "z"])
 
 
-@pytest.fixture
-def fools_mate(monkeypatch, tmp_path):
-    turns = {"White": ["f3", "g4"], "Black": ["e5", "Qh4#"]}
-
-    class Client:
-        async def connect(self): ...
-
-        async def disconnect(self): ...
-
-    class Fake:
-        def __init__(self, model, side, effort):
-            self.client, self.side = Client(), side
-
-        async def ask(self, prompt):
-            return {"move": turns[self.side].pop(0), "said": "A plan."}
-
-    monkeypatch.setattr(aigame, "Player", Fake)
-    return tmp_path / "2026-01-01-a-vs-b.json", turns
+def test_a_game_is_played_to_mate_and_saved_after_every_move():
+    game, saved = aigame.new("g", "claude-a", "claude-b"), []
+    seated = play_on(game, FOOLS_MATE, lambda game: saved.append(len(game["moves"])))
+    assert game["result"] == "0-1" and game["ended_by"] == "checkmate" and saved == [1, 2, 3, 4, 4]
+    assert [m["san"] for m in game["moves"]] == ["f3", "e5", "g4", "Qh4#"] and all(one.closed for one in seated)
 
 
-def test_a_game_is_played_to_mate_and_kept(fools_mate):
-    path, _ = fools_mate
-    game = asyncio.run(aigame.play(path, "claude-a", "claude-b", "low"))
-    assert game["result"] == "0-1" and game["ended_by"] == "checkmate"
-    assert json.loads(path.read_text()) == game and [m["san"] for m in game["moves"]] == ["f3", "e5", "g4", "Qh4#"]
+def test_a_game_that_was_cut_off_carries_on():
+    game = aigame.new("g", "claude-a", "claude-b")
+    with pytest.raises(aigame.SideFailedError):
+        play_on(game, {"White": ["f3"], "Black": ["e5"]})
+    assert len(game["moves"]) == 2 and game["result"] is None
+    play_on(game, {"White": ["g4"], "Black": ["Qh4#"]})
+    assert game["result"] == "0-1"
 
 
-def test_a_game_that_was_cut_off_carries_on(fools_mate):
-    path, turns = fools_mate
-    turns["White"].pop()
-    with pytest.raises(IndexError):
-        asyncio.run(aigame.play(path, "claude-a", "claude-b", "low"))
-    assert len(json.loads(path.read_text())["moves"]) == 2
-    turns["White"].append("g4")
-    assert asyncio.run(aigame.play(path, "claude-a", "claude-b", "low"))["result"] == "0-1"
+def test_a_game_waits_for_the_player():
+    game = aigame.new("g", "claude-a", aigame.YOU)
+    play_on(game, {"White": ["e4"]})
+    assert game["result"] is None and len(game["moves"]) == 1
+
+
+def test_the_limits_end_a_game_and_count_only_its_own_moves():
+    game = aigame.new("g", "claude-a", "claude-b", max_moves=1)
+    play_on(game, FOOLS_MATE)
+    assert (game["result"], game["ended_by"], len(game["moves"])) == ("*", "stopped at the move limit", 2)
+    longer = aigame.new("h", "claude-a", "claude-b", max_moves=1, origin={"id": "g", "ply": 2}, moves=game["moves"])
+    assert aigame.ending(longer, aigame.board_of(longer)) is None
+    slow = aigame.new("i", "claude-a", "claude-b", max_minutes=1)
+    aigame.add_move(slow, chess.Board(), aigame.Choice(chess.Move.from_uci("e2e4")), 61.0)
+    assert aigame.ending(slow, aigame.board_of(slow)) == ("*", "stopped at the time limit")
+
+
+def test_a_side_that_thinks_past_the_games_time_is_stopped(monkeypatch):
+    class Slow(Scripted):
+        async def choose(self, board):
+            await asyncio.sleep(5)
+
+    game = aigame.new("g", "claude-a", "claude-b")
+    monkeypatch.setattr(aigame, "seconds_left", lambda game: 0.05)
+    asyncio.run(aigame.play_on(game, lambda game: None, lambda *_: Slow([])))
+    assert game["ended_by"] == "stopped at the time limit"
+    monkeypatch.setattr(aigame, "seconds_left", lambda game: 100)
+    monkeypatch.setattr(aigame, "ONE_MOVE_SECONDS", 0.05)
+    game = aigame.new("g", "claude-a", "claude-b")
+    with pytest.raises(aigame.SideFailedError, match="too long"):
+        asyncio.run(aigame.play_on(game, lambda game: None, lambda *_: Slow([])))
+
+
+def test_stockfish_takes_a_side_at_a_step(monkeypatch):
+    asked = []
+    monkeypatch.setattr(steps, "reply", lambda b, level: asked.append(level) or next(iter(b.legal_moves)))
+    game = aigame.new("g", "stockfish-2", "stockfish-5", max_moves=1)
+    asyncio.run(aigame.play_on(game, lambda game: None))
+    assert asked == [2, 5] and [m["said"] for m in game["moves"]] == ["", ""]
 
 
 def test_nobody_watching_is_called_you(monkeypatch):
@@ -79,16 +140,28 @@ def test_nobody_watching_is_called_you(monkeypatch):
                                    "White leaves the knight to be taken, and it still works."]  # fmt: skip
 
 
-def test_a_stored_game_is_served_and_an_unknown_one_is_not():
-    games = aigame.stored()
-    assert games and "moves" not in games[0] and games[0]["plies"] > 0
-    game = aigame.load(games[0]["id"])
-    assert len(game["moves"]) == games[0]["plies"]
-    assert aigame.load("../README") is None and aigame.load("nope") is None
+def test_every_name_can_be_read():
+    names = {one["id"]: one["name"] for one in aigame.sides()}
+    assert names["claude-opus-5-6"] == "Opus 5.6" and names["stockfish-3"] == "Stockfish, step 3"
+    assert names["you"] == "You" and len(names) == len(aigame.MODELS) + len(steps.LEVELS) + 1
 
 
-def test_the_turning_point_is_the_losers_costliest_move():
-    game = aigame.load("2026-12-22-opus-5-5-vs-opus-5-6")
-    turn = game["moves"][game["turning_ply"] - 1]
+def test_the_games_in_the_repository_are_whole_and_legal(data_dir):
+    games = [aigame.find(path.stem) for path in aigame.FOLDER.glob("*.json")]
+    assert len(games) >= 4
+    for game in games:
+        board = aigame.board_of(game)
+        assert len(board.move_stack) == len(game["moves"]) and game["result"] and game["analysis"]
+        assert all(m["label"] in aigame.LABELS for m in game["moves"])
+        if game["ended_by"] == "checkmate":
+            assert board.is_checkmate() and board.result() == game["result"]
+
+
+def test_the_turning_point_is_the_losers_costliest_move(data_dir):
+    game = aigame.find("2026-12-22-opus-5-5-vs-opus-5-6")
+    turn = game["moves"][aigame.turning_ply(game) - 1]
     assert (turn["san"], turn["label"]) == ("g3", "Blunder")
-    assert (game["white"]["name"], game["black"]["name"]) == ("Opus 5.5", "Opus 5.6")
+
+
+def test_an_id_is_never_a_path(data_dir):
+    assert aigame.find("../README") is None and aigame.find("nope") is None

@@ -1,7 +1,7 @@
 {
  "id": "2026-12-22-opus-5-5-vs-opus-5-6",
  "white": {
-  "model": "claude-opus-5-5",
+  "id": "claude-opus-5-5",
   "accuracy": 95.6,
   "labels": {
    "Best": 29,
@@ -13,7 +13,7 @@
   }
  },
  "black": {
-  "model": "claude-opus-5-6",
+  "id": "claude-opus-5-6",
   "accuracy": 97.3,
   "labels": {
    "Best": 37,
@@ -24,9 +24,15 @@
   }
  },
  "effort": "medium",
+ "max_moves": 120,
+ "max_minutes": 60,
  "started_at": "2026-12-22T14:16:44Z",
+ "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+ "from": null,
+ "pause": null,
  "result": "0-1",
  "ended_by": "checkmate",
+ "gave_up": [],
  "analysis": {
   "engine": "stockfish@19.0.1 lite-single",
   "depth": 18
@@ -1472,6 +1478,5 @@
    "best": "Qxh7#",
    "comment": "Checkmate."
   }
- ],
- "pgn": "[Event \"AI game\"]\n[Site \"ChessBrain\"]\n[Date \"2026.12.22\"]\n[Round \"?\"]\n[White \"claude-opus-5-5\"]\n[Black \"claude-opus-5-6\"]\n[Result \"0-1\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. O-O Nxe4 5. Re1 Nd6 6. Nxe5 Be7 7. Bf1 Nxe5 8. Rxe5 O-O 9. d4 Bf6 10. Re1 Re8 11. c3 Rxe1 12. Qxe1 Ne8 13. Bf4 d5 14. Nd2 Bf5 15. Nf3 Nd6 16. Ne5 c6 17. Bd3 Bxd3 18. Nxd3 Nf5 19. Qd2 h5 20. Re1 Qd7 21. Ne5 Bxe5 22. Bxe5 f6 23. Bf4 Re8 24. Rxe8+ Qxe8 25. h3 Qe4 26. a3 h4 27. Kh2 g5 28. Be3 Nxe3 29. fxe3 Kg7 30. Qf2 f5 31. Qd2 f4 32. exf4 Qxf4+ 33. Qxf4 gxf4 34. g3 fxg3+ 35. Kg2 Kf6 36. Kf3 Kf5 37. a4 a5 38. b3 b6 39. b4 g2 40. Kxg2 Ke4 41. bxa5 bxa5 42. Kf2 Kd3 43. Kf3 Kxc3 44. Kg4 Kxd4 45. Kxh4 Kc3 46. Kg5 d4 47. h4 d3 48. h5 d2 49. h6 d1=Q 50. h7 Qd8+ 51. Kg6 Qh8 52. Kh6 Kb4 53. Kg6 Kxa4 54. Kh6 c5 55. Kg6 c4 56. Kh6 c3 57. Kg6 c2 58. Kh6 c1=Q+ 59. Kg6 Qf4 60. Kh5 Qxh7# 0-1"
+ ]
 }

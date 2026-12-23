@@ -1,32 +1,44 @@
-"""Two Claude models play each other, and the game is kept as one JSON file in the repository.
+"""A game between two sides that choose their own moves: Claude models, Stockfish at one of its steps, or the player.
 
-The players choose every move themselves: no engine, no tools, only the position, the moves so far and the list of
-legal moves. Once the game is over, Stockfish says what each move was worth, with the same labels as a game review.
-What a player says about its own move is its opinion and is stored as `said`; it is never used as a chess fact.
+A model gets no engine and no tools, only the position, the moves so far and the list of legal moves. Once the game
+is over, Stockfish says what each move was worth, with the same labels as a game review. What a side says about its
+own move is its opinion and is kept as `said`; it is never used as a chess fact.
 
-The file is written after every move, so a game that is cut off carries on from where it stopped.
+A game is one JSON file, written after every move, so one that is cut off carries on from where it stopped. This module
+plays a game, reviews it and reads the files back. `arena.py` runs them for the app.
 """
 
 import asyncio
 import dataclasses
 import json
 import re
+import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 import chess
 import chess.pgn
 
-from chess_coach import analyse, commentary, stockfish
+from chess_coach import analyse, commentary, steps, stockfish
+from chess_coach.config import ENGINE_ROOT, shared_dir
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
 
-FOLDER = Path(__file__).resolve().parents[3] / "ai-games"
-TRIES = 3  # a player that names no legal move this often loses the game
-MAX_PLIES = 240
+FOLDER = ENGINE_ROOT.parent / "ai-games"  # the finished games that come with the repository
+YOU = "you"
+MODELS = ("claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
+STOCKFISH = "stockfish-"
+EFFORTS = ("low", "medium", "high")
+TRIES = 3  # a side that names no legal move this often in one turn loses the game
+MAX_MOVES = 120  # for each side
+MAX_MINUTES = 60  # of thinking, both sides together
+ONE_MOVE_SECONDS = 300.0  # a model that needs longer than this has got stuck
 DEPTH = 18
+LABELS = ("Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Blunder")
+PLAN_LIMIT = "The Claude plan has reached its limit for now. Resume the game later."
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -36,24 +48,39 @@ SCHEMA = {
     "required": ["move", "said"],
     "additionalProperties": False,
 }
-SYSTEM = """You are playing a serious game of chess as {side} against another AI. Play to win.
+SYSTEM = """You are playing a serious game of chess as {side} against another player. Play to win.
 Each turn you get the position, the game so far and every legal move. Choose one move from that list.
 Before you choose, look at what the last move threatens, at every check and capture for both sides, and at whether
 the square you move to is safe.
 Then say in one plain sentence what the move is for. No em dashes."""
 
 
-class Billed(RuntimeError):
-    """The model would not run on the Claude plan this machine is signed in to."""
+class SideFailedError(RuntimeError):
+    """A side gave no answer at all, in words the player can read."""
 
 
-def file_name(day: str, white: str, black: str) -> str:
-    return f"{day}-{white.removeprefix('claude-')}-vs-{black.removeprefix('claude-')}.json"
+# ---------- the sides ----------
+
+
+def name(side: str) -> str:
+    """'claude-opus-5-5' as people say it, 'Opus 5.5', and 'stockfish-3' as 'Stockfish, step 3'."""
+    if side == YOU:
+        return "You"
+    if side.startswith(STOCKFISH):
+        return f"Stockfish, step {side.removeprefix(STOCKFISH)}"
+    family, *version = side.removeprefix("claude-").split("-")
+    return f"{family.capitalize()} {'.'.join(version)}".strip()
+
+
+def sides() -> list[dict]:
+    """Everyone who can take a side."""
+    found = [(model, "claude") for model in MODELS]
+    found += [(f"{STOCKFISH}{level}", "stockfish") for level in steps.LEVELS]
+    return [{"id": one, "name": name(one), "kind": kind} for one, kind in [*found, (YOU, "you")]]
 
 
 def turn_prompt(board: chess.Board, complaint: str | None = None) -> str:
-    start = chess.Board()
-    played = start.variation_san(board.move_stack) if board.move_stack else "none yet"
+    played = board.root().variation_san(board.move_stack) if board.move_stack else "none yet"
     legal = ", ".join(board.san(m) for m in board.legal_moves)
     lines = [f"Moves so far: {played}", f"Position (FEN): {board.fen()}", str(board), f"Legal moves: {legal}"]
     if complaint:
@@ -61,112 +88,201 @@ def turn_prompt(board: chess.Board, complaint: str | None = None) -> str:
     return "\n\n".join(lines)
 
 
-def ending(board: chess.Board) -> tuple[str, str] | None:
-    """The result and how it came about, or None while the game goes on. Draws by rule are claimed at once."""
-    over = board.outcome(claim_draw=True)
-    if over is not None:
-        return over.result(), over.termination.name.lower().replace("_", " ")
-    return ("*", "stopped at the move limit") if len(board.move_stack) >= MAX_PLIES else None
+@dataclasses.dataclass(frozen=True)
+class Choice:
+    move: chess.Move | None  # None when it named no legal move in all its tries
+    said: str = ""
+    refused: tuple[str, ...] = ()  # the answers that were not legal moves
 
 
-class Player:
-    """One model with one conversation for the whole game."""
-
-    def __init__(self, model: str, side: str, effort: str):
-        from chess_coach.coach import chat
-
-        self.model = model
-        options = dataclasses.replace(
-            chat.options(str(uuid.uuid4()), resume=False, mcp_server=None, with_tools=False),
-            model=model, effort=effort, system_prompt=SYSTEM.format(side=side), include_partial_messages=False,
-            output_format={"type": "json_schema", "schema": SCHEMA}, max_turns=6,
-        )  # fmt: skip
-        self.client = sdk.ClaudeSDKClient(options=options)
-
-    async def ask(self, prompt: str) -> dict | None:
-        await self.client.query(prompt)
-        found = None
-        async for message in self.client.receive_response():
-            if isinstance(message, sdk.SystemMessage) and message.data.get("apiKeySource") not in (None, "none"):
-                raise Billed(f"This would be billed to an API key ({message.data['apiKeySource']}).")
-            if isinstance(message, sdk.AssistantMessage) and not message.model.startswith(self.model):
-                raise RuntimeError(f"Asked for {self.model} and {message.model} answered.")
-            if isinstance(message, sdk.ResultMessage):
-                if message.is_error:
-                    raise RuntimeError(f"{self.model} did not answer: {message.result or message.subtype}")
-                found = message.structured_output
-        return found if isinstance(found, dict) else None
-
-
-async def choose(ask, board: chess.Board) -> tuple[chess.Move | None, str, list[str]]:
-    """The player's move, what it said, and the answers that were not legal moves."""
+async def choose(ask, board: chess.Board) -> Choice:
+    """The move a model picks, asked again when it is not a legal one."""
     refused: list[str] = []
     complaint = None
     for _ in range(TRIES):
         answer = await ask(turn_prompt(board, complaint)) or {}
         text = str(answer.get("move", "")).strip()
         try:
-            return board.parse_san(text), str(answer.get("said", "")).strip().replace("\u2014", "-"), refused
+            return Choice(board.parse_san(text), str(answer.get("said", "")).strip().replace("\u2014", "-"),
+                          tuple(refused))  # fmt: skip
         except ValueError:
             refused.append(text)
             complaint = f'"{text}" is not in the list of legal moves. Choose one that is.'
-    return None, "", refused
+    return Choice(None, refused=tuple(refused))
 
 
-def _write(path: Path, game: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    part.write_text(json.dumps(game, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    part.replace(path)
+class Claude:
+    """A model on this machine's Claude login, with one conversation for as long as the game runs."""
+
+    def __init__(self, model: str, color: chess.Color, effort: str):
+        from chess_coach.coach import chat
+
+        self.model = model
+        options = dataclasses.replace(
+            chat.options(str(uuid.uuid4()), resume=False, mcp_server=None, with_tools=False),
+            model=model, effort=effort, system_prompt=SYSTEM.format(side=chess.COLOR_NAMES[color].capitalize()),
+            include_partial_messages=False, output_format={"type": "json_schema", "schema": SCHEMA}, max_turns=6,
+        )  # fmt: skip
+        self.client = sdk.ClaudeSDKClient(options=options)
+        self.connected = False
+
+    async def choose(self, board: chess.Board) -> Choice:
+        try:
+            if not self.connected:
+                await self.client.connect()
+                self.connected = True
+            return await choose(self.ask, board)
+        except sdk.ClaudeSDKError as err:
+            raise SideFailedError(f"{name(self.model)} could not be reached through Claude Code.") from err
+
+    async def ask(self, prompt: str) -> dict | None:
+        await self.client.query(prompt)
+        found = None
+        async for message in self.client.receive_response():
+            if isinstance(message, sdk.SystemMessage) and message.data.get("apiKeySource") not in (None, "none"):
+                raise SideFailedError(
+                    "This game would be billed to an API key, because one is set where ChessBrain was started. "
+                    "AI games only use the Claude login."
+                )
+            if isinstance(message, sdk.AssistantMessage):
+                if message.error in ("authentication_failed", "billing_error"):
+                    raise SideFailedError("Claude Code is not signed in on this computer, or its plan has ended.")
+                if message.error == "rate_limit":
+                    raise SideFailedError(PLAN_LIMIT)
+                if message.error is None and not message.model.startswith(self.model):
+                    raise SideFailedError(f"{name(self.model)} was asked and another model answered.")
+            if isinstance(message, sdk.ResultMessage):
+                if message.api_error_status == 429:
+                    raise SideFailedError(PLAN_LIMIT)
+                if message.is_error:
+                    raise SideFailedError(f"{name(self.model)} did not answer. Resume the game to ask it again.")
+                found = message.structured_output
+        return found if isinstance(found, dict) else None
+
+    async def close(self) -> None:
+        await self.client.disconnect()
 
 
-async def play(path: Path, white: str, black: str, effort: str, on_move=None) -> dict:
-    """Play the game in `path` to its end, starting it when the file is not there."""
-    if path.exists():
-        game = json.loads(path.read_text(encoding="utf-8"))
-    else:
-        game = {
-            "id": path.stem, "white": {"model": white}, "black": {"model": black}, "effort": effort,
-            "started_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "result": None, "ended_by": None,
-            "analysis": None, "moves": [],
-        }  # fmt: skip
-    board = chess.Board()
-    for m in game["moves"]:
+class Stockfish:
+    """Stockfish at one of the steps the player can choose as an opponent. It has nothing to say."""
+
+    def __init__(self, level: int):
+        self.level = level
+
+    async def choose(self, board: chess.Board) -> Choice:
+        try:
+            return Choice(await asyncio.to_thread(steps.reply, board.copy(), self.level))
+        except stockfish.EngineFailedError as err:
+            raise SideFailedError(str(err)) from err
+
+    async def close(self) -> None: ...
+
+
+def seat(side: str, color: chess.Color, effort: str) -> Claude | Stockfish:
+    if side.startswith(STOCKFISH):
+        return Stockfish(int(side.removeprefix(STOCKFISH)))
+    return Claude(side, color, effort)
+
+
+# ---------- playing ----------
+
+
+def new(game_id: str, white: str, black: str, effort: str = "medium", max_moves: int = MAX_MOVES,
+        max_minutes: int = MAX_MINUTES, start: chess.Board | None = None, origin: dict | None = None,
+        moves: list[dict] | None = None) -> dict:  # fmt: skip
+    """A game that is about to begin. One that goes on from another has that one's moves up to there already."""
+    return {
+        "id": game_id, "white": {"id": white}, "black": {"id": black}, "effort": effort,
+        "max_moves": max_moves, "max_minutes": max_minutes,
+        "started_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "start_fen": (start or chess.Board()).fen(), "from": origin, "pause": None, "result": None, "ended_by": None,
+        "gave_up": [], "analysis": None,
+        "moves": [{k: m[k] for k in ("ply", "san", "uci", "said", "seconds", "refused")} for m in moves or []],
+    }  # fmt: skip
+
+
+def board_of(game: dict, plies: int | None = None) -> chess.Board:
+    board = chess.Board(game["start_fen"])
+    for m in game["moves"][:plies]:
         board.push_uci(m["uci"])
-    if game["result"]:
-        return game
-    players = {
-        chess.WHITE: Player(game["white"]["model"], "White", game["effort"]),
-        chess.BLACK: Player(game["black"]["model"], "Black", game["effort"]),
-    }
+    return board
+
+
+def to_move(game: dict, board: chess.Board) -> str:
+    return game["white" if board.turn else "black"]["id"]
+
+
+def add_move(game: dict, board: chess.Board, choice: Choice, seconds: float | None) -> None:
+    assert choice.move is not None
+    game["moves"].append({
+        "ply": len(game["moves"]) + 1, "san": board.san(choice.move), "uci": choice.move.uci(), "said": choice.said,
+        "seconds": seconds, "refused": list(choice.refused),
+    })  # fmt: skip
+    board.push(choice.move)
+
+
+def _own(game: dict) -> list[dict]:
+    """The moves that were played in this game and not in the one it goes on from."""
+    return game["moves"][game["from"]["ply"] if game["from"] else 0 :]
+
+
+def seconds_left(game: dict) -> float:
+    return game["max_minutes"] * 60 - sum(m["seconds"] or 0 for m in _own(game))
+
+
+def ending(game: dict, board: chess.Board) -> tuple[str, str] | None:
+    """The result and how it came about, or None while the game goes on. Draws by rule are claimed at once."""
+    over = board.outcome(claim_draw=True)
+    if over is not None:
+        return over.result(), over.termination.name.lower().replace("_", " ")
+    if len(_own(game)) >= 2 * game["max_moves"]:
+        return "*", "stopped at the move limit"
+    return ("*", "stopped at the time limit") if seconds_left(game) <= 0 else None
+
+
+async def play_on(game: dict, save: Callable[[dict], None], take_seat=seat) -> None:
+    """Play until the game is over or it is the player's turn. `save` is called after every move and at the end.
+
+    Raises SideFailedError when a side gives no answer; the game then stands where it was."""
+    board = board_of(game)
+    seated: dict[chess.Color, Claude | Stockfish] = {}
     try:
-        for p in players.values():
-            await p.client.connect()
-        while (over := ending(board)) is None:
-            began = time.monotonic()
-            move, said, refused = await choose(players[board.turn].ask, board)
-            if move is None:
-                over = ("0-1" if board.turn else "1-0", "no legal move given")
+        while (over := ending(game, board)) is None:
+            side = to_move(game, board)
+            if side == YOU:
+                return
+            if board.turn not in seated:
+                seated[board.turn] = take_seat(side, board.turn, game["effort"])
+            began, left = time.monotonic(), seconds_left(game)
+            try:
+                async with asyncio.timeout(min(ONE_MOVE_SECONDS, left)):
+                    choice = await seated[board.turn].choose(board)
+            except TimeoutError as err:
+                if left > ONE_MOVE_SECONDS:
+                    raise SideFailedError(f"{name(side)} thought for too long. Resume the game to ask again.") from err
+                over = "*", "stopped at the time limit"
                 break
-            row = {"ply": len(game["moves"]) + 1, "san": board.san(move), "uci": move.uci(), "said": said,
-                   "seconds": round(time.monotonic() - began, 1), "refused": refused}  # fmt: skip
-            board.push(move)
-            game["moves"].append(row)
-            _write(path, game)
-            if on_move:
-                on_move(row)
+            if choice.move is None:
+                game["gave_up"] = list(choice.refused)
+                over = ("0-1" if board.turn else "1-0"), "no legal move given"
+                break
+            add_move(game, board, choice, round(time.monotonic() - began, 1))
+            save(game)
     finally:
-        for p in players.values():
-            await p.client.disconnect()
+        for one in seated.values():
+            await one.close()
     game["result"], game["ended_by"] = over
-    _write(path, game)
-    return game
+    save(game)
+
+
+# ---------- Stockfish's review ----------
 
 
 def pgn(game: dict) -> str:
     out = chess.pgn.Game()
+    out.setup(game["start_fen"])
     out.headers.update({"Event": "AI game", "Site": "ChessBrain", "Date": game["started_at"][:10].replace("-", "."),
-                        "White": game["white"]["model"], "Black": game["black"]["model"],
+                        "White": name(game["white"]["id"]), "Black": name(game["black"]["id"]),
                         "Result": game["result"] or "*"})  # fmt: skip
     node: chess.pgn.GameNode = out
     for m in game["moves"]:
@@ -174,29 +290,19 @@ def pgn(game: dict) -> str:
     return str(out)
 
 
-def review(path: Path) -> dict:
+def review(game: dict, engine: stockfish.Engine, on_move: Callable[[int, int], None] | None = None) -> None:
     """Add Stockfish's view of every move to a finished game: the label, the score, the best move and a sentence."""
-    game = json.loads(path.read_text(encoding="utf-8"))
-    text = pgn(game)
-    source = {"game_id": game["id"], "pgn": text, "my_color": "w", "base_s": None, "inc_s": None}
-    engine = stockfish.Engine()
-    try:
-        rows = analyse.analyse_game(engine, source, DEPTH)
-    finally:
-        engine.quit()
+    source = {"game_id": game["id"], "pgn": pgn(game), "my_color": "w", "base_s": None, "inc_s": None}
+    rows = analyse.analyse_game(engine, source, DEPTH, on_move)
     for m, r, said in zip(game["moves"], rows, _neutral(rows), strict=True):
         m |= {"label": r["cls"], "eval_cp": r["eval_after_cp"], "best": r["best_san"], "comment": said}
     for side, key in (("w", "white"), ("b", "black")):
         mine = [r for r in rows if r["color"] == side]
         game[key] |= {
             "accuracy": round(sum(r["accuracy"] for r in mine) / len(mine), 1) if mine else None,
-            "labels": {c: n for c in ("Best", "Excellent", "Good", "Inaccuracy", "Mistake", "Blunder")
-                       if (n := sum(r["cls"] == c for r in mine))},
-        }  # fmt: skip
-    game["analysis"] = {"engine": rows[0]["engine"], "depth": DEPTH} if rows else None
-    game["pgn"] = text
-    _write(path, game)
-    return game
+            "labels": {c: n for c in LABELS if (n := sum(r["cls"] == c for r in mine))},
+        }
+    game["analysis"] = {"engine": stockfish.ENGINE_NAME, "depth": DEPTH}
 
 
 def _neutral(rows: list[dict]) -> list[str]:
@@ -210,56 +316,97 @@ def _neutral(rows: list[dict]) -> list[str]:
     return [re.sub(r"\bWhite (leave|keep|have)\b", lambda m: f"White {verbs[m[1]]}", text) for text in named]
 
 
-def run(white: str, black: str, effort: str, day: str | None = None) -> Path:
-    path = FOLDER / file_name(day or f"{datetime.now(UTC):%Y-%m-%d}", white, black)
+# ---------- the files ----------
 
-    def show(row: dict) -> None:
-        dots = "." if row["ply"] % 2 else "..."
-        print(f"{(row['ply'] + 1) // 2}{dots}{row['san']}  {row['seconds']}s  {row['said']}", flush=True)
-
-    game = asyncio.run(play(path, white, black, effort, show))
-    print(f"{game['result']} ({game['ended_by']}). Stockfish is looking at it.", flush=True)
-    review(path)
-    print(path)
-    return path
+_files = threading.Lock()  # Windows does not replace a file that is being read, and the app reads one every second
 
 
-# ---------- reading them back ----------
+def live_folder() -> Path:
+    """Where the games go that are started in the app. They are about no player, so everyone here has the same ones."""
+    return shared_dir() / "ai-games"
 
 
-def _name(model: str) -> str:
-    """'claude-opus-5-5' as people say it: 'Opus 5.5'."""
-    family, *version = model.removeprefix("claude-").split("-")
-    return f"{family.capitalize()} {'.'.join(version)}".strip()
+def write(path: Path, game: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    with _files:
+        part.write_text(json.dumps(game, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        for wait in (0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 0):
+            try:
+                part.replace(path)
+                return
+            except PermissionError:  # another program, such as a virus scanner, has just opened it
+                if not wait:
+                    raise
+                time.sleep(wait)
 
 
-def _turning_ply(game: dict) -> int | None:
-    """The loser's costliest move; None in a draw."""
-    if game["result"] not in ("1-0", "0-1"):
+def read(path: Path) -> dict:
+    with _files:
+        return json.loads(path.read_text(encoding="utf-8"))
+
+
+def find(game_id: str) -> dict | None:
+    """A game by its id. One that is not finished is only looked for among those of the app: in the repository's
+    folder it belongs to whoever is playing it on the command line."""
+    for folder in (live_folder(), FOLDER):
+        path = next((p for p in folder.glob("*.json") if p.stem == game_id), None)
+        if path is not None:
+            game = read(path)
+            return game if folder != FOLDER or game["analysis"] else None
+    return None
+
+
+def every() -> list[dict]:
+    """All games, newest first."""
+    ids = {p.stem for folder in (live_folder(), FOLDER) for p in folder.glob("*.json")}
+    return sorted((g for i in ids if (g := find(i))), key=lambda g: (g["started_at"], g["id"]), reverse=True)
+
+
+def turning_ply(game: dict) -> int | None:
+    """The loser's costliest move, or None without a loser or a review."""
+    if game["result"] not in ("1-0", "0-1") or not game["analysis"]:
         return None
-    lost = 1 if game["result"] == "0-1" else -1
-    before, worst = 0, (0.0, None)
+    lost = chess.WHITE if game["result"] == "0-1" else chess.BLACK
+    sign = 1 if lost else -1
+    board, before, worst = chess.Board(game["start_fen"]), 0, (0.0, None)
     for m in game["moves"]:
-        if (m["ply"] % 2 == 1) == (lost == 1):
-            cost = win_pct(lost * before) - win_pct(lost * m["eval_cp"])
+        if board.turn == lost:
+            cost = win_pct(sign * before) - win_pct(sign * m["eval_cp"])
             worst = max(worst, (cost, m["ply"]), key=lambda x: x[0])
+        board.push_uci(m["uci"])
         before = m["eval_cp"]
     return worst[1]
 
 
-def load(game_id: str) -> dict | None:
-    """A finished, reviewed game by its id, or None."""
-    path = next((p for p in FOLDER.glob("*.json") if p.stem == game_id), None)
-    game = json.loads(path.read_text(encoding="utf-8")) if path else None
-    if game is None or not game.get("result") or not game.get("analysis"):
-        return None
-    for side in ("white", "black"):
-        game[side]["name"] = _name(game[side]["model"])
-    return game | {"turning_ply": _turning_ply(game)}
+# ---------- the command line ----------
 
 
-def stored() -> list[dict]:
-    """The finished games without their moves, newest first."""
-    found = [g for p in FOLDER.glob("*.json") if (g := load(p.stem))]
-    found.sort(key=lambda g: g["started_at"], reverse=True)
-    return [{k: v for k, v in g.items() if k not in ("moves", "pgn")} | {"plies": len(g["moves"])} for g in found]
+def file_name(day: str, white: str, black: str) -> str:
+    return f"{day}-{white.removeprefix('claude-')}-vs-{black.removeprefix('claude-')}.json"
+
+
+def run(white: str, black: str, effort: str, day: str | None = None) -> Path:
+    """Play a game to its end and review it, for the repository. A game with this name that was cut off goes on."""
+    path = FOLDER / file_name(day or f"{datetime.now(UTC):%Y-%m-%d}", white, black)
+    game = read(path) if path.exists() else new(path.stem, white, black, effort)
+
+    def save(game: dict) -> None:
+        write(path, game)
+        if game["result"] is None:
+            m = game["moves"][-1]
+            print(f"{(m['ply'] + 1) // 2}{'.' if m['ply'] % 2 else '...'}{m['san']}  {m['seconds']}s  {m['said']}",
+                  flush=True)  # fmt: skip
+
+    if game["result"] is None:
+        asyncio.run(play_on(game, save))
+    if game["analysis"] is None:
+        print(f"{game['result']} ({game['ended_by']}). Stockfish is looking at it.", flush=True)
+        engine = stockfish.Engine()
+        try:
+            review(game, engine)
+        finally:
+            engine.quit()
+        write(path, game)
+    print(path)
+    return path

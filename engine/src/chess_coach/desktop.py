@@ -10,7 +10,7 @@ import chess
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach import aigame, classify, db, jobs, play, retry, review, state, strength, training, verdict
+from chess_coach import aigame, arena, classify, db, jobs, play, retry, review, state, strength, training, verdict
 from chess_coach.config import player_name
 
 CLOCK_GOAL_S = 360  # the coaching focus: 6:00 or more left at move 20
@@ -25,6 +25,21 @@ class JobIn(Body):
     kind: Literal["refresh", "game"]
     days: int | None = Field(None, ge=1, le=jobs.MAX_DAYS)
     game: str | None = Field(None, min_length=1, max_length=300)
+
+
+class PointInAiGame(Body):
+    id: str = Field(min_length=1, max_length=80)
+    ply: int = Field(ge=0, le=2000)
+
+
+class AiGameIn(Body):
+    white: str = Field(max_length=40)
+    black: str = Field(max_length=40)
+    effort: Literal[aigame.EFFORTS] = "medium"
+    max_moves: int = Field(aigame.MAX_MOVES, ge=1, le=200)
+    max_minutes: int = Field(aigame.MAX_MINUTES, ge=1, le=180)
+    fen: str | None = Field(None, max_length=120)
+    origin: PointInAiGame | None = Field(None, alias="from")
 
 
 class MoveOfGame(Body):
@@ -146,27 +161,52 @@ def router() -> APIRouter:
         """Turn the modules' own refusals, which are written for the player, into the contract's errors."""
         try:
             return run(*args, **kwargs)
-        except play.PlayMovedOn as err:
+        except (play.PlayMovedOn, arena.MovedOnError) as err:
             raise ApiError(409, "moved_on", str(err)) from err
-        except play.PlayConflict as err:
+        except (play.PlayConflict, arena.BusyError) as err:
             raise ApiError(409, "conflict", str(err)) from err
-        except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError) as err:
+        except (jobs.UnknownJobError, play.UnknownPracticeGameError, review.UnknownGameError,
+                arena.UnknownAiGameError) as err:  # fmt: skip
             raise ApiError(404, "not_found", str(err)) from err
-        except jobs.NoJobsHereError as err:
+        except (jobs.NoJobsHereError, arena.NotHereError) as err:
             raise ApiError(503, "unavailable", str(err)) from err
-        except (jobs.JobError, play.PlayError, retry.RetryError, training.TrainingError, verdict.VerdictError) as err:
+        except (jobs.JobError, play.PlayError, arena.ArenaError, retry.RetryError, training.TrainingError,
+                verdict.VerdictError) as err:  # fmt: skip
             raise ApiError(400, "bad_request", str(err)) from err
+
+    @r.get("/ai-players")
+    def ai_players() -> dict:
+        return arena.setup()
 
     @r.get("/ai-games")
     def ai_games() -> dict:
-        return {"games": aigame.stored()}
+        return arena.listed()
+
+    @r.post("/ai-games")
+    def ai_game_start(body: AiGameIn) -> dict:
+        origin = body.origin.model_dump() if body.origin else None
+        return attempt(arena.start, body.white, body.black, body.effort, body.max_moves, body.max_minutes, body.fen,
+                       origin)  # fmt: skip
 
     @r.get("/ai-games/{game_id}")
     def ai_game(game_id: str) -> dict:
-        found = aigame.load(game_id)
-        if found is None:
-            raise ApiError(404, "not_found", "There is no such game.")
-        return found
+        return attempt(arena.get, game_id)
+
+    @r.post("/ai-games/{game_id}/pause")
+    def ai_game_pause(game_id: str) -> dict:
+        return attempt(arena.pause, game_id)
+
+    @r.post("/ai-games/{game_id}/resume")
+    def ai_game_resume(game_id: str) -> dict:
+        return attempt(arena.resume, game_id)
+
+    @r.post("/ai-games/{game_id}/stop")
+    def ai_game_stop(game_id: str) -> dict:
+        return attempt(arena.stop, game_id)
+
+    @r.post("/ai-games/{game_id}/moves")
+    def ai_game_move(game_id: str, body: PracticeMoveIn) -> dict:
+        return attempt(arena.move, game_id, body.move, body.seen)
 
     @r.get("/games")
     def games(

@@ -7,7 +7,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 
-from chess_coach import api, cache, web
+from chess_coach import api, arena, cache, web
 from chess_coach.coach import engine
 from chess_coach.coach.chat import ChatManager
 from chess_coach.coach.router import chat_router
@@ -25,11 +25,13 @@ def create_app(probe: bool = True) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
         task = asyncio.create_task(manager.probe()) if probe else None
+        await asyncio.to_thread(arena.recover)
         try:
             yield
         finally:
             if task is not None and not task.done():
                 task.cancel()
+            await asyncio.to_thread(arena.close)
             await asyncio.to_thread(engine.close)
 
     app = api.create_app(claude_status=lambda: manager.status, chat_router=chat_router(manager), lifespan=lifespan)
