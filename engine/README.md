@@ -197,7 +197,7 @@ Meanwhile `review.py` shows as much of the review as will stay.
 With few pieces left (16 points without pawns: a rook and a bishop each) depth 18 can see a loss a move or two after the move that caused it.
 So in every analysed game the marked moves of such an ending are searched again at depth 22, or 26 with pawns only, with the move before them by the same side, until no mark moves any more (`triage.endings`).
 That is about four positions in a game.
-Games that were analysed before that keep their marks until `chess-coach analyse --endings`, which searches only those positions, and then `openings`, `events` and `classify`.
+Games that were analysed before that keep their marks until `chess-coach analyse --endings`, which searches only those positions, and then `openings`, `events`, `classify`, `cluster` and `puzzles`.
 
 `one_game.add` then puts the rows of this one game into the tables, which takes a second.
 Building the tables of all games again takes ten for a player with thousands, and gives the same rows, which `tests/test_one_game.py` checks.

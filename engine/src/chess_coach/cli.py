@@ -30,7 +30,8 @@ def _analyse(args: argparse.Namespace) -> None:
 
     if args.endings:
         analyse.build_games()
-        print(f"The marks moved in {analyse.endings(args.workers)} games. Go on with `openings`, `events`, `classify`.")
+        moved = analyse.endings(args.workers)
+        print(f"The marks moved in {moved} games. Go on with: openings, events, classify, cluster, puzzles.")
         return
     analyse.run(days=args.days, since=args.since, time_class=args.time_class, depth=args.depth, workers=args.workers)
 
