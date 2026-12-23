@@ -65,6 +65,10 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
 
 ### state.sqlite tables
 
+`migrations.py` makes them, in numbered steps, and the table `migrations` says which steps this file has had.
+To change a table, add a step; never edit one that has gone out.
+The steps run when the file is first opened, so a new version needs no command, and they take over a state from before there were steps as it is.
+
 - `puzzle_sets` (`id`, `title`, `rationale`, `created_at`, `session_id`).
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
 - `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`).
@@ -376,7 +380,7 @@ uv run pytest
 
 The tests keep the state in SQLite.
 With `CHESS_COACH_TEST_PG` set to a Postgres connection string, such as `host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres`, they also check that Postgres gives the same answers.
-Use a throwaway database, because the tests delete its `chess_coach` schema.
+Use a throwaway database, because the tests delete every schema in it whose name starts with `chess_coach`.
 
 ## The coach on OpenRouter
 
@@ -404,6 +408,8 @@ It is the same API with these switched on, and the local copy uses none of it.
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
 
 - **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, which Supabase's REST API does not serve, with row level security on and no policies.
+  `migrate` brings a schema up to date on the first connection, by the same steps as `state.sqlite`, each in one transaction under a lock.
+  While a new version goes live the old one still runs on the same tables, so a step only adds.
   The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
 - **Data** (`published.py`): each published file has a hash in its name, and `manifest.json` says which belong together.
   The server fetches them at the first signed-in request, and looks for a newer manifest once a minute.

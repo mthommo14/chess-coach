@@ -56,7 +56,9 @@ def shared(monkeypatch):
     monkeypatch.setattr(postgres, "settings", lambda: conninfo_to_dict(where))
     postgres.close()
     with psycopg.connect(where, autocommit=True) as con:
-        con.execute(f"DROP SCHEMA IF EXISTS {postgres.SCHEMA_NAME} CASCADE")
+        named = "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s"
+        for (name,) in con.execute(named, (f"{postgres.SCHEMA_NAME}%",)).fetchall():
+            con.execute(f"DROP SCHEMA {name} CASCADE")
     yield postgres
     postgres.close()
 

@@ -17,125 +17,8 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+from chess_coach import migrations
 from chess_coach.config import data_dir, shared_state, state_db
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS puzzle_sets (
-    id          TEXT PRIMARY KEY,
-    title       TEXT NOT NULL,
-    rationale   TEXT NOT NULL,
-    created_at  TEXT NOT NULL,            -- ISO 8601 UTC
-    session_id  TEXT                      -- chat session that created it, if any
-);
-CREATE TABLE IF NOT EXISTS puzzle_set_items (
-    set_id      TEXT NOT NULL REFERENCES puzzle_sets(id),
-    position    INTEGER NOT NULL,         -- 0-based play order
-    puzzle_id   TEXT NOT NULL,
-    puzzle_json TEXT NOT NULL,            -- the Puzzle as served when the set was created
-    PRIMARY KEY (set_id, position)
-);
-CREATE TABLE IF NOT EXISTS attempts (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    set_id      TEXT,
-    puzzle_id   TEXT NOT NULL,
-    result      TEXT NOT NULL CHECK (result IN ('solved', 'failed', 'skipped')),
-    first_try   INTEGER NOT NULL,         -- 1 when solved with no wrong move, hint or reveal
-    mistakes    INTEGER NOT NULL,
-    hints       INTEGER NOT NULL,
-    ms          INTEGER NOT NULL,
-    created_at  TEXT NOT NULL             -- ISO 8601 UTC
-);
-CREATE INDEX IF NOT EXISTS attempts_puzzle ON attempts(puzzle_id);
-CREATE INDEX IF NOT EXISTS attempts_set ON attempts(set_id);
-CREATE TABLE IF NOT EXISTS chat_sessions (
-    session_id      TEXT PRIMARY KEY,     -- the id the app sees
-    sdk_session_id  TEXT,                 -- the Claude Agent SDK session to resume
-    created_at      TEXT NOT NULL,
-    updated_at      TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS chat_messages (  -- conversations with an OpenRouter model; Claude keeps its own
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id    TEXT NOT NULL,
-    message_json  TEXT NOT NULL             -- one message, as it is sent to the model
-);
-CREATE INDEX IF NOT EXISTS chat_messages_session ON chat_messages(session_id, id);
-CREATE TABLE IF NOT EXISTS model_spend (    -- what each paid model call cost, for the daily ceiling
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    usd         REAL NOT NULL,
-    created_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS board_events (
-    id          TEXT PRIMARY KEY,         -- the BoardEvent id the app sends back while the board shows it
-    session_id  TEXT,                     -- chat session whose coach made it
-    kind        TEXT NOT NULL,            -- position | line | find_move
-    event_json  TEXT NOT NULL,            -- the BoardEvent as sent, including a find_move's answers
-    created_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS lessons (
-    id            TEXT PRIMARY KEY,
-    title         TEXT NOT NULL,
-    opening_name  TEXT NOT NULL,          -- as the chess-openings dataset names it
-    eco           TEXT NOT NULL,
-    side          TEXT NOT NULL CHECK (side IN ('white', 'black')),
-    intro         TEXT NOT NULL,
-    lines_json    TEXT NOT NULL,          -- [LessonLine] without drills and last_mistakes (from lesson_drills)
-    links_json    TEXT NOT NULL,
-    puzzle_set_id TEXT,
-    session_id    TEXT,                   -- chat session whose coach made it
-    created_at    TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS lesson_drills (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    lesson_id   TEXT NOT NULL REFERENCES lessons(id),
-    line_id     TEXT NOT NULL,
-    mistakes    INTEGER NOT NULL,
-    completed   INTEGER NOT NULL,
-    created_at  TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS lesson_drills_lesson ON lesson_drills(lesson_id);
-CREATE TABLE IF NOT EXISTS coach_memory (
-    id          TEXT PRIMARY KEY,
-    kind        TEXT NOT NULL CHECK (kind IN ('goal', 'session', 'check', 'preference')),
-    text        TEXT NOT NULL,
-    evidence    TEXT,                     -- the numbers or games behind it, as the coach wrote them
-    status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'dropped')),
-    outcome     TEXT,                     -- what came of it, written when it is closed
-    created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS jobs (
-    id          TEXT PRIMARY KEY,
-    kind        TEXT NOT NULL,            -- refresh | game
-    args_json   TEXT NOT NULL,
-    status      TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
-    step        TEXT NOT NULL,            -- one plain line on what it is doing
-    done        INTEGER NOT NULL DEFAULT 0,
-    total       INTEGER NOT NULL DEFAULT 0,
-    result_json TEXT,
-    error       TEXT,
-    pid         INTEGER,
-    created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS puzzle_mistakes (  -- wrong moves in a puzzle played in text, until it is finished
-    set_id      TEXT NOT NULL,
-    puzzle_id   TEXT NOT NULL,
-    mistakes    INTEGER NOT NULL,
-    PRIMARY KEY (set_id, puzzle_id)
-);
-CREATE TABLE IF NOT EXISTS simulations (
-    id          TEXT PRIMARY KEY,
-    game_id     TEXT,                     -- the game the position came from, if any
-    ply         INTEGER,                  -- the position is the one before this ply of that game
-    start_fen   TEXT NOT NULL,
-    color       TEXT NOT NULL CHECK (color IN ('white', 'black')),
-    level       INTEGER NOT NULL,
-    moves_json  TEXT NOT NULL,            -- UCI moves played from start_fen
-    result      TEXT,                     -- 1-0, 0-1, 1/2-1/2, or null while it goes on
-    created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
-);
-"""
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -178,12 +61,33 @@ def connect() -> Iterator[_Connection]:
         # SQLite does not wait its turn to switch a new file to WAL, so threads that open it together would fail.
         with _opening:
             con.execute("PRAGMA journal_mode=WAL")
-            con.executescript(SCHEMA)
+            _migrate(con)
         con.execute("PRAGMA foreign_keys=ON")
         with con:
             yield con
     finally:
         con.close()
+
+
+def _migrate(con: _Connection) -> None:
+    """Take the steps this file has not had, each in one transaction."""
+    had = _steps_had(con)
+    for step in migrations.MIGRATIONS:
+        if step.number in had:
+            continue
+        with con:
+            con.begin_exclusive()
+            if step.number in _steps_had(con):  # another process took it meanwhile
+                continue
+            for sql in migrations.statements(migrations.TABLE + step.everywhere):
+                con.execute(sql)
+            con.execute(migrations.DONE, (step.number, step.name, now_iso()))
+
+
+def _steps_had(con: _Connection) -> set[int]:
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'migrations'").fetchone() is None:
+        return set()
+    return {r[0] for r in con.execute("SELECT number FROM migrations")}
 
 
 def init() -> None:

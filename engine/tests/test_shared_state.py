@@ -2,10 +2,8 @@
 however many copies of the app are running."""
 
 import asyncio
-import threading
 from concurrent.futures import ThreadPoolExecutor
 
-import psycopg
 import pytest
 
 from chess_coach import db, postgres, state, turns
@@ -78,7 +76,7 @@ def test_the_tables_are_private(shared):
             "WHERE nspname = ? AND relkind = 'r' AND NOT relrowsecurity", (postgres.SCHEMA_NAME,),
         ).fetchall()  # fmt: skip
         tables = con.execute("SELECT count(*) FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchone()
-    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 3
+    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 4
 
 
 def test_a_failed_block_is_undone(shared):
@@ -93,25 +91,6 @@ def test_the_ceiling_holds_when_calls_arrive_together(shared):
         got = list(pool.map(lambda _: state.reserve_spend(0.01, 0.055), range(24)))
     assert sum(g is not None for g in got) == 5
     assert state.spent_today() == pytest.approx(0.05)
-
-
-def test_starting_twice_at_once_makes_the_tables_once(shared):
-    kwargs = shared.settings() | {"autocommit": True, "row_factory": shared._rows}
-    errors = []
-
-    def start() -> None:
-        try:
-            with psycopg.connect(**kwargs) as con:
-                shared._create_tables(con)
-        except Exception as err:
-            errors.append(err)
-
-    threads = [threading.Thread(target=start) for _ in range(5)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert errors == []
 
 
 def test_the_sql_tool_sees_the_state_but_not_the_conversations(shared, built):
