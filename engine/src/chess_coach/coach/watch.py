@@ -113,8 +113,9 @@ def _called(theme: str) -> str:
 
 
 def missed_ideas(set_id: str) -> list[str]:
-    """The theme that more than half of the puzzles not solved at the first try have, when at least two do."""
-    last = {a["puzzle_id"]: a for a in state.attempts() if a["set_id"] == set_id}
+    """The theme that more than half of the puzzles not solved at the first try have, when at least two do. One that was
+    skipped says nothing about what is hard."""
+    last = {a["puzzle_id"]: a for a in state.attempts() if a["set_id"] == set_id and a["result"] != "skipped"}
     missed = [p for p in state.get_set_items(set_id) if p["id"] in last and not last[p["id"]]["first_try"]]
     shared = Counter(t for p in missed for t in ideas_of(p)).most_common(1)
     return [t for t, n in shared if n >= 2 and n > len(missed) / 2]

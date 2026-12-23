@@ -127,7 +127,7 @@ export function find(typed: string, known: Known, now: Date = new Date()): reado
     ...threads.filter((one) => fits(about, one.title, one.detail)),
     ...known.walks.filter((one) => fits(about, one.title, one.opening?.name)).map((one): Found => ({ id: `walk:${one.id}`, group: 'Threads and library', title: one.title, detail: one.status === 'done' ? 'Lesson, done' : 'Lesson, started', end: 'Lesson', ...shown(one), goal: { do: 'walk', id: one.id, title: one.title } })),
     ...known.lessons.filter((one) => fits(about, one.title, one.opening.name)).map((one): Found => ({ id: `lesson:${one.id}`, group: 'Threads and library', title: openingName(one.opening.name).short, detail: `Lesson, ${one.drilled_lines} of ${one.line_count} done`, end: 'Lesson', ...shown(one), goal: { do: 'lesson', lesson: one } })),
-    ...known.sets.filter((one) => fits(about, one.title)).map((one): Found => ({ id: `set:${one.id}`, group: 'Threads and library', title: one.title, detail: `Puzzles, ${one.attempted} of ${one.count} done`, end: 'Puzzles', fen: one.first_fen, flip: one.orientation === 'black', goal: { do: 'set', set: one } })),
+    ...known.sets.filter((one) => fits(about, one.title)).map((one): Found => ({ id: `set:${one.id}`, group: 'Threads and library', title: one.title, detail: `Puzzles, ${one.endless ? one.attempted : `${one.attempted} of ${one.count}`} done`, end: 'Puzzles', fen: one.first_fen, flip: one.orientation === 'black', goal: { do: 'set', set: one } })),
     ...known.games.slice(0, MOST + 2).map((one): Found => ({
       id: `game:${one.id}`,
       group: 'Threads and library',

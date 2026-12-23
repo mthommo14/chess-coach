@@ -101,6 +101,12 @@ def test_the_end_of_a_set_says_what_the_missed_ones_shared(solving):
     assert remark(solving(None, "summary"), said=[(None, "set_done")])["say"] is None
 
 
+def test_a_skipped_puzzle_did_not_get_away(solving):
+    for puzzle_id in (MISSED, OTHER):
+        state.record_attempt(puzzle_id, "skipped", False, 0, 0, 900, solving.set_id)
+    assert remark(solving(None, "summary"))["say"] is None
+
+
 def test_a_set_without_a_mistake_ends_in_silence(solving):
     for puzzle_id in (MISSED, OTHER, SAFE):
         state.record_attempt(puzzle_id, "solved", True, 0, 0, 9000, solving.set_id)

@@ -56,7 +56,6 @@ import type {
   StockfishStep,
   Strength,
   TrainingOptions,
-  TrainingPattern,
   TrainingSetRequest,
   TriedMove,
   Walk,
@@ -310,8 +309,6 @@ export const api = {
   skipStep: (id: string, skipped: boolean) => requestJson<Path>(`/path/${encodeURIComponent(id)}`, { method: 'PATCH', body: { skipped } }),
   trainingOptions: (signal?: AbortSignal) => requestJson<TrainingOptions>('/training-options', { signal }),
   trainingStarts: (level: LevelName | null, signal?: AbortSignal) => requestJson<PuzzleStarts>(`/training-starts${level ? `?level=${level}` : ''}`, { signal }),
-  trainingPatterns: async (signal?: AbortSignal) =>
-    (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,
   tryMove: (game: string, ply: number, move: string) =>
     requestJson<TriedMove>(`/games/${encodeURIComponent(game)}/try`, { method: 'POST', body: { ply, move } }),
   wrongMove: (fen: string, move: string) => requestJson<WrongMoveAnswer>('/wrong-move', { method: 'POST', body: { fen, move } }),

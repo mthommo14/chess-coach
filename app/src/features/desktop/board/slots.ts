@@ -150,10 +150,10 @@ const LATELY = 12;
 
 export function pipsOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress' | 'puzzle'>): Pips {
   const { set, index, progress, puzzle } = session;
-  const results = set.puzzles.map((one) => progress.results[one.id]);
-  const pips = results.map((result): Pip => (!result ? 'open' : result.firstTry ? 'yes' : 'no'));
   // Skipped is neither solved nor missed.
-  const done = results.filter((result) => result && result.result !== 'skipped').length;
+  const results = set.puzzles.map((one) => progress.results[one.id]);
+  const pips = results.map((result): Pip => (!result || result.result === 'skipped' ? 'open' : result.firstTry ? 'yes' : 'no'));
+  const done = pips.filter((pip) => pip !== 'open').length;
   const over = !puzzle || puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped';
   const count = over && done > 0 ? `${pips.filter((pip) => pip === 'yes').length} of ${done} solved first time` : `Puzzle ${set.endless ? index + 1 : `${Math.min(index + 1, pips.length)} of ${pips.length}`}`;
   const from = set.endless ? Math.max(0, pips.length - LATELY) : 0;

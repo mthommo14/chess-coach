@@ -87,7 +87,7 @@ describe('the puzzles of a set', () => {
   test('and after it how many went right', () => expect(pipsOf(session('solved', 1)).count).toBe('1 of 2 solved first time'));
   test('a skipped one is not held against anybody', () => {
     const results = { a: { result: 'solved', firstTry: true }, b: { result: 'skipped', firstTry: false } };
-    expect(pipsOf({ ...session('solved', 1), progress: { results } as never }).count).toBe('1 of 1 solved first time');
+    expect(pipsOf({ ...session('solved', 1), progress: { results } as never })).toMatchObject({ pips: ['yes', 'open', 'open'], count: '1 of 1 solved first time' });
   });
   test('a set that is still being made shows what is to come', () => expect(pipsToCome(3)).toEqual({ pips: ['open', 'open', 'open'], now: 0, count: 'Puzzle 1 of 3' }));
   test('a practice without an end shows the last ones and counts on', () => {
