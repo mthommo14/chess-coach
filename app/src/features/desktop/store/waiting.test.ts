@@ -7,7 +7,8 @@ import { startShow, startTrial } from './layers';
 import { shownFen, shownMove } from './line';
 import { START_FEN } from './model';
 import { canMove, move } from './moves';
-import { conceals, isLoading, stripOf } from './status';
+import { positionBoard } from './play';
+import { conceals, isLoading, isPicture, stripOf } from './status';
 import { brilliantAt, givesAway, helpedWith, morePuzzles, sessionOf, tells, wantsMore } from './subjects';
 import { waitingBegun, waitingBoard, waitingFailed, waitingOf } from './waiting';
 
@@ -29,6 +30,21 @@ test('it stands on the board with the move that led to it, ready for a move, and
   expect(conceals(waits)).toBe(true);
   expect(stripOf(waits)).toMatchObject({ left: 'White to play', right: null });
   expect(sentenceFor(waits)).toBe('This is live. Make your move, or pick another one.');
+});
+
+test('a set of mates in one says so over the board, and any other gives nothing away', () => {
+  const strip = (title: string, one = puzzle('lichess:a')) => stripOf(waitingBegun(board(), { ...set(one), title }, 5)).left;
+  expect(strip('Mate in one')).toBe('White to play. Checkmate in one move');
+  expect(strip('Checkmate in 1 (10)')).toBe('White to play. Checkmate in one move');
+  expect(strip('Checkmate in one', puzzle('lichess:a', { themes: ['mateIn2'] }))).toBe('White to play and win');
+  expect(strip('Calculate')).toBe('White to play and win');
+});
+
+test('beside the lessons a position tells nothing until something is played on it', () => {
+  const picture = positionBoard('p', MATE);
+  expect(isPicture(picture, 'lessons')).toBe(true);
+  expect(isPicture(picture, null)).toBe(false);
+  expect(isPicture(move(picture, 'd1h5', 0), 'lessons')).toBe(false);
 });
 
 test('the move stays on the board until the set is here, and there is no second one', () => {

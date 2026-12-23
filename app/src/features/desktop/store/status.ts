@@ -8,7 +8,7 @@ import { riskTitle } from '../board/play/risk';
 import { drillTurn } from '../drill';
 import { isAsked, isLeading } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
-import { colorName, other, START_FEN, turnOf, type AiSubject, type Board } from './model';
+import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView } from './model';
 import { AGAINST, hasBegun, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
@@ -79,7 +79,10 @@ const toMove = (fen: string) => `${colorName(turnOf(fen))} to move`;
 
 const NO_ENGINE = fact('No engine until you have solved it');
 
-function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean): Pick<Strip, 'left' | 'right'> {
+/** A set that says in its title what there is to find. */
+const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
+
+function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
   if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
@@ -89,6 +92,7 @@ function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean):
   const side = colorName(puzzle.orientation);
   if (missed) return { left: 'Not that one. Your move', right };
   if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };
+  if (MATE_IN_ONE.test(set) && puzzle.themes.includes('mateIn1')) return { left: `${side} to play. Checkmate in one move`, right };
   return { left: puzzle.themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`, right };
 }
 
@@ -172,7 +176,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
       if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null);
       if (session?.set.endless && !session.puzzle) return strip('The next one is on its way', null);
       if (!session?.puzzle) return strip(session ? `${subject.done} of ${subject.count} done` : LOADING.puzzles, null);
-      return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null) };
+      return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null, session.set.title) };
     }
     case 'lesson': {
       const drill = drillOf(board);
@@ -265,6 +269,13 @@ function isFinding(board: Board): boolean {
 export const conceals = (board: Board): boolean =>
   // What the coach shows of a wrong try begins with the puzzle itself, whose score would tell what to look for.
   !board.revealed && (isUnsolved(board) || (!board.show && (isFinding(board) || (!board.trial && (isMyAiGame(board) || (isGame(board) && (isTwo(board) || hasBegun(board))))))));
+
+/**
+ * A position beside the page of lessons, with nothing played on it yet. It can be one to find something in, so who is winning
+ * is told as little as in the lesson itself.
+ */
+export const isPicture = (board: Board, library: LibraryView | null): boolean =>
+  library === 'lessons' && board.subject.kind === 'play' && !board.trial && !board.show && board.line.moves.length === 0;
 
 /** "Why is 19.Qxd4 bad?" */
 export const whyAsked = (fen: string, san: string): string => `Why is ${moveName(fen, san)} bad?`;

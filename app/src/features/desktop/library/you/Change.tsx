@@ -1,8 +1,8 @@
 // What the app knows about the player, to put right: the name, how well they play, the games that count and the account.
-import { useState, type FormEvent } from 'react';
+import { startTransition, useOptimistic, useState, type FormEvent } from 'react';
 
 import { useSite } from '@/api/site';
-import type { LevelName, PlayerDetails } from '@/api/types';
+import type { PlayerDetails } from '@/api/types';
 import { changePlayer } from '@/features/players/change';
 
 import { usePlayer } from '../../drive/data';
@@ -98,21 +98,29 @@ function Name({ player }: { readonly player: PlayerDetails }) {
 function Level({ player }: { readonly player: PlayerDetails }) {
   const { change } = useChange();
   const choices = levelChoices(player);
-  const picked = pickedLevel(player);
+  // Marked at once, and taken back when the server does not have it.
+  const [picked, mark] = useOptimistic(pickedLevel(player));
   const at = choices.findIndex(({ id }) => id === picked);
-  const pick = (level: LevelName | null) => void change({ level });
+  const pick = ({ id, level }: (typeof choices)[number]) =>
+    startTransition(async () => {
+      mark(id);
+      await change({ level });
+    });
   return (
     <Section title="How well you play">
-      <div className="picks" role="radiogroup" aria-label="How well you play" onKeyDown={(event) => pickByKey(event, at, choices.length, (index) => pick(choices[index]!.level))}>
-        {choices.map(({ id, level, label, says }, index) => (
-          <button key={id} type="button" className="row" role="radio" aria-checked={id === picked} tabIndex={index === Math.max(at, 0) ? 0 : -1} onClick={() => pick(level)}>
+      <div className="picks" role="radiogroup" aria-label="How well you play" onKeyDown={(event) => pickByKey(event, at, choices.length, (index) => pick(choices[index]!))}>
+        {choices.map((choice, index) => {
+          const { id, label, says } = choice;
+          return (
+          <button key={id} type="button" className="row" role="radio" aria-checked={id === picked} tabIndex={index === Math.max(at, 0) ? 0 : -1} onClick={() => pick(choice)}>
             <span className="grow">
               <b>{label}</b>
               <small>{says}</small>
             </span>
             {id === picked ? <Icon name="check" /> : null}
           </button>
-        ))}
+          );
+        })}
       </div>
     </Section>
   );

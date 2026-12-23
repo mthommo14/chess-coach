@@ -487,7 +487,17 @@ export function playAgain() {
   if (drill) return drillLine(drill.line);
   const game = newId();
   change((board) => again(board, game));
-  if (before.line.moves.length > 0 && (isAgainst(before) || isTwo(before))) showToast('A new game.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
+  if (before.line.moves.length === 0 || !(isAgainst(before) || isTwo(before))) return;
+  const thread = workspace.active();
+  // Between what was said of the last game and what will be said of this one.
+  if (thread.chat.items.length > 0) tell(thread.id, [{ kind: 'notice', id: game, text: 'A new game.', createdAt: new Date().toISOString() }]);
+  showToast('A new game.', { action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
+}
+
+/** The game before is on its board again, and nothing in the talk says that another one began. */
+function backTo(before: Board, thread: string, game: string) {
+  change(() => before, before.id);
+  workspace.changeThread((now) => ({ ...now, chat: { ...now.chat, items: now.chat.items.filter(({ id }) => id !== game) } }), thread);
 }
 
 /**

@@ -154,29 +154,20 @@ function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
       );
     }
     case 'begin':
-      return (
-        <>
-          {play}
-          {hosted ? null : (
-            <MenuBtn
-              title="Add games"
-              bare
-              className="btn bare"
-              items={[
-                player?.site
-                  ? { id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() }
-                  : { id: 'account', label: 'From Chess.com or Lichess', icon: 'user', run: () => visit('you', 'change') },
-                { id: 'paste', label: 'Paste a game', icon: 'clipboard-paste', run: () => setAdding(true) },
-              ]}
-            >
-              <Icon name="plus" />
-              <span>Add games</span>
-            </MenuBtn>
-          )}
-          {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
-        </>
-      );
+      return hosted ? play : <Bring site={player?.site ?? null} />;
   }
+/** The ways to have more games of one's own here. */
+function Bring({ site }: { readonly site: PlayerSite | null }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      {site ? <Btn look="ink" onClick={() => void refreshGames()}>Look for new games</Btn> : <Btn look="ink" onClick={() => visit('you', 'change')}>From Chess.com or Lichess</Btn>}
+      <Btn onClick={() => setAdding(true)}>Paste a game</Btn>
+      {adding ? <AddGame onClose={() => setAdding(false)} /> : null}
+    </>
+  );
+}
+
 }
 
 /** Games that are being fetched or looked at change this page when they are done. */

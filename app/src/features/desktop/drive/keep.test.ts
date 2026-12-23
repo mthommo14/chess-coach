@@ -9,7 +9,9 @@ import { titleOf } from '../store/names';
 import { stripOf } from '../store/status';
 import { workspace } from '../store/workspace';
 import { hideToast, toastNow } from '../toast';
-import { goTo, newThread, pasteBoard } from './actions';
+import { gameFrom, resign } from '../store/play';
+import { goTo, newThread, pasteBoard, playAgain } from './actions';
+import { tellWords } from './walks';
 import { keepPasted, keepRead } from './keep';
 
 jest.mock('../motion', () => ({ reducedMotion: () => true }));
@@ -106,6 +108,21 @@ test('one that is among their games already is that game', async () => {
   await keepPasted(workspace.onShow());
   expect(workspace.onShow().subject).toMatchObject({ kind: 'game', id: '78', players: null });
   expect(keepGame).not.toHaveBeenCalled();
+});
+
+test('a game that is played again is told apart from the one before, until that is taken back', () => {
+  const talk = () => workspace.active().chat.items.map((item) => (item.kind === 'notice' ? item.text : item.kind));
+  const played = resign({ ...gameFrom('x', { level: 3 }), line: workspace.onShow().line });
+  workspace.change(({ id }) => ({ ...played, id }));
+  playAgain();
+  expect(talk()).toEqual([]);
+  workspace.change(({ id }) => ({ ...played, id }));
+  tellWords(workspace.active().id, 'You gave up a rook there.');
+  playAgain();
+  expect(talk()).toEqual(['assistant', 'A new game.']);
+  toastNow()!.action!.run();
+  expect(talk()).toEqual(['assistant']);
+  expect(workspace.onShow().line.moves).toHaveLength(4);
 });
 
 test('nothing changes when it could not be kept', async () => {

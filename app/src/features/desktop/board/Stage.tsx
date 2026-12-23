@@ -15,7 +15,7 @@ import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { isGame, playFen } from '../store/play';
-import { conceals, controllerOf, isLoading, stripOf, type Fact } from '../store/status';
+import { conceals, controllerOf, isLoading, isPicture, stripOf, type Fact } from '../store/status';
 import { isUnsolved, sessionOf } from '../store/subjects';
 import { useBoard, useWorkspace } from '../store/workspace';
 import { controlsOf } from './controlTable';
@@ -56,7 +56,7 @@ export function Stage({ size }: { readonly size: number }) {
   const level = usePlayer().data?.level.name ?? null;
   const look = useAppearance();
   const shown = evaluationFor(look, level);
-  const hidden = conceals(board);
+  const hidden = conceals(board) || isPicture(board, library);
   useEffect(listenForTouch, []);
 
   const strip = stripOf(board, { review, ai, gone, left: library === 'lessons' });
@@ -81,7 +81,7 @@ export function Stage({ size }: { readonly size: number }) {
       />
       <div className="play">
         <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />
-        <Position board={board} review={review} ai={ai} evaluation={evaluation} gone={gone} size={size} onRefuse={refuse} />
+        <Position board={board} review={review} ai={ai} evaluation={evaluation} hidden={hidden} gone={gone} size={size} onRefuse={refuse} />
       </div>
       <Moves board={board} review={review} ai={ai} said={saidOn(board, strip)} />
     </>
@@ -89,11 +89,13 @@ export function Stage({ size }: { readonly size: number }) {
 }
 
 /** The board itself, with what is drawn on it. */
-function Position({ board, review, ai, evaluation, gone, size, onRefuse }: {
+function Position({ board, review, ai, evaluation, hidden, gone, size, onRefuse }: {
   readonly board: Board;
   readonly review: GameReview | null;
   readonly ai: AiGame | null;
   readonly evaluation: Evaluation;
+  /** What Stockfish thinks of it is kept from the player. */
+  readonly hidden: boolean;
   /** What it is about is no longer there, so a move would be an answer to nobody. */
   readonly gone: boolean;
   readonly size: number;
@@ -104,7 +106,7 @@ function Position({ board, review, ai, evaluation, gone, size, onRefuse }: {
   const fen = shownFen(board);
   const who = controllerOf(board);
   // The best moves as one word: Stockfish says something new many times a second, and seldom another move.
-  const best = arrows && !board.show && !isLoading(board) && !conceals(board) ? evaluation.lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : '';
+  const best = arrows && !board.show && !isLoading(board) && !hidden ? evaluation.lines.flatMap((line) => line.moves[0]?.uci ?? []).join(' ') : '';
   const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
   const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
