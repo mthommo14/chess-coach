@@ -3,6 +3,7 @@
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/parts.css';
+import './styles/contrast.css';
 
 import { useLayoutEffect } from 'react';
 
