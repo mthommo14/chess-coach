@@ -241,22 +241,22 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 
 `play.LEVELS` has eight steps for Stockfish as an opponent.
 `experiments/strength.py` measured how much win chance each gives away a move, so that the app can offer the step nearest the player (`strength.py`, `GET /api/strength`).
-All eight played the same 311 positions, from 73 of Stockfish's own games, and only positions with a win chance of 10 to 90 count.
+All eight played the same 301 positions, from 73 of Stockfish's own games, judged to depth 18 as the player's games are, and only positions with a win chance of 10 to 90 count.
 
 | Step | Given away a move | 95% range | Less than the step before, in how many resamples |
 |---|---|---|---|
-| 1 Beginner | 4.9% | 4.3 to 5.6% | |
-| 2 | 4.9% | 4.1 to 5.6% | 59% |
-| 3 Gentle | 3.5% | 2.9 to 4.1% | 100% |
-| 4 | 2.4% | 2.1 to 2.7% | 100% |
-| 5 Balanced | 1.9% | 1.6 to 2.2% | 100% |
-| 6 | 1.4% | 1.2 to 1.7% | 100% |
-| 7 | 1.1% | 0.9 to 1.3% | 100% |
-| 8 Full | 0.7% | 0.5 to 0.9% | 100% |
+| 1 Beginner | 5.3% | 4.6 to 6.0% | |
+| 2 | 5.2% | 4.4 to 6.1% | 60% |
+| 3 Gentle | 3.7% | 3.0 to 4.4% | 100% |
+| 4 | 2.6% | 2.3 to 2.9% | 100% |
+| 5 Balanced | 2.1% | 1.8 to 2.5% | 98% |
+| 6 | 1.6% | 1.3 to 1.9% | 100% |
+| 7 | 1.2% | 0.9 to 1.5% | 100% |
+| 8 Full | 0.5% | 0.4 to 0.7% | 100% |
 
 - Steps 1 and 2 cannot be told apart by this measure, and each of the others gives away less than the one before.
 - Ranges are from resampling whole games, because the positions of one game are not independent.
-- The eighth step's 0.7% is mostly the noise of comparing two searches, so it is the floor of the measure and not real mistakes.
+- The eighth step's 0.5% is mostly the noise of comparing two searches, so it is the floor of the measure and not real mistakes.
 - A player who gives away more than step 1 gets step 1: there is nothing weaker.
 - It compares how much is given away, not how, and it is not a rating.
   Stockfish at a low step plays good moves with sudden bad ones between them, which is not how a person at the same average plays.

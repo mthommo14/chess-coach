@@ -6,11 +6,10 @@ compared (`chess_coach.strength`). It is a comparison of how much is given away,
 
 The positions come from Stockfish's own games at steps 1 to 5, so nothing about the player is needed or stored. Every
 step plays the same positions, which takes the luck of the position out of the comparison. The loss is worked out as it
-is for the player's games, with the search to depth 14 where theirs has 18, to keep this to an hour. Only positions with
-something still to play for count (win chance 10 to 90 before the move), for both: elsewhere even a bad move costs next
-to nothing.
+is for the player's games, to the same depth. Only positions with something still to play for count (win chance 10 to 90
+before the move), for both: elsewhere even a bad move costs next to nothing.
 
-    uv run python experiments/strength.py play rows.jsonl --positions 300    # about an hour; can be stopped and resumed
+    uv run python experiments/strength.py play rows.jsonl --positions 300    # some hours; can be stopped and resumed
     uv run python experiments/strength.py table rows.jsonl                   # writes src/chess_coach/levels.json
 """
 
@@ -29,7 +28,7 @@ from chess_coach import stockfish, strength
 from chess_coach.play import LEVELS, REPLY_SECONDS
 from chess_coach.stockfish import win_pct
 
-DEPTH = 14
+DEPTH = 18  # as for the player's games
 EVERY = 20  # plies between two positions of one game: few from each, because they are not independent
 TRIES = 2  # the weaker steps play the same position differently each time
 SEED = 19
