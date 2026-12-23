@@ -20,7 +20,7 @@ import { followJob } from '../jobs';
 import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek, reload } from '../resource';
-import { endTrial, judge, leaveShow, makeShow, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
+import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
@@ -295,7 +295,7 @@ export const toEnd = () => stepTo(Number.MAX_SAFE_INTEGER);
 export const goTo = (ply: number) => change((board) => go({ ...board, trial: null, show: null, retry: null }, ply));
 
 /** Out of what is laid over the board, one thing at a time. */
-export const goBack = () => change((board) => (board.show || board.retry !== null ? leaveShow(board) : endTrial(board)));
+export const goBack = () => change(outOf);
 
 /** Stops whatever plays by itself. */
 export function pause() {

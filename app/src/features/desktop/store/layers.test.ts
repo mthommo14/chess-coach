@@ -3,7 +3,7 @@ import type { BoardEvent, TriedMove } from '@/api/types';
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
 import {
-  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, pauseShow, playLead, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, takeOver, triedFirst, tryMove,
+  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, takeOver, triedFirst, tryMove,
 } from './layers';
 import { freeBoard, newBoard, START_FEN, type Board } from './model';
 import { conceals } from './status';
@@ -88,6 +88,16 @@ describe('a demonstration', () => {
     const board = game(5);
     expect(leaveShow(startShow(board, why(board)))).toMatchObject({ show: null, retry: null, line: { cursor: 5 } });
     expect(leaveShow(endShow(startShow(board, why(board))))).toMatchObject({ retry: null, line: { cursor: 5 } });
+  });
+
+  test('takes one press to leave a move of the game that was tried again, and two while its answer is shown', () => {
+    const tried = tryMove(retryMove(game(5), 3), 'd2d4');
+    expect(tried.trial!.retryOf).toBe(3);
+    expect(outOf(tried)).toMatchObject({ show: null, trial: null, retry: null, line: { cursor: 3 } });
+    const shown = { ...tried, show: startShow(game(5), why(game(5))).show };
+    expect(outOf(shown)).toEqual(tried);
+    expect(outOf(startShow(game(5), why(game(5))))).toMatchObject({ show: null, retry: null, line: { cursor: 5 } });
+    expect(outOf(retryMove(game(5), 3))).toMatchObject({ retry: null, line: { cursor: 3 } });
   });
 
   test('holds longer on a move that attacks two things', () => {

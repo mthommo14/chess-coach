@@ -159,6 +159,9 @@ export function leaveShow(board: Board): Board {
   return board.subject.kind === 'game' && ply !== null ? { ...back, line: { ...board.line, cursor: ply } } : back;
 }
 
+/** One thing less over the board: a demonstration, or the player's own moves with the try at a move of the game they began as. */
+export const outOf = (board: Board): Board => (board.show && board.trial ? { ...board, show: null } : leaveShow(endTrial(board)));
+
 /** The player takes the pieces where the demonstration is, as a trial. */
 export const takeOver = (board: Board): Board => (board.show ? startTrial(board) : board);
 
