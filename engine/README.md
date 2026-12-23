@@ -28,7 +28,7 @@ No code assumes any other location.
   parquet/             the pipeline's tables, one parquet file each (the source of truth for coach.duckdb)
   coach.duckdb         analytics database, rebuilt by the pipeline from parquet/
   state.sqlite         app state owned by the API: puzzle sets, attempts, chat sessions, board events
-  lichess/             the Lichess puzzle download and library.duckdb
+  lichess/             the Lichess puzzle download, library.duckdb, and brilliant.duckdb with the brilliant moves in it
   openings/            the Lichess opening book, as downloaded
   stockfish.sqlite     what Stockfish has found, so the same question is not searched twice; safe to delete
   job_logs/            one log per background job
@@ -61,7 +61,7 @@ On top of that, only a single `SELECT` statement is accepted, results are capped
   Key columns: `game_id`, `url`, `end_time` (UTC), `time_class`, `rules`, `my_color` (`w`/`b`), `my_rating`, `opp_username`, `opp_rating`, `outcome` (`W`/`D`/`L`), `eco`, `opening`, `pgn`.
 - `moves`: one row per engine-analysed move (both players).
   Key columns: `game_id`, `ply`, `move_no`, `mine`, `san`, `uci`, `fen_before`, `best_uci`, `best_san`, `best_line` (SAN, up to 8 plies), `eval_before_cp` and `eval_after_cp` (White's view), `mover_win_before`, `mover_win_after` (0-100), `loss` (expected points, 0-1), `cls` (move label), `accuracy`, `clock_s`, `spent_s`, `non_pawn`.
-- `events`, `clusters`, `cluster_features`, `puzzles`: described with the steps that build them below.
+- `events`, `clusters`, `cluster_features`, `puzzles`, `brilliants`: described with the steps that build them below.
 - `meta`: `built_at`.
 
 ### state.sqlite tables
@@ -95,8 +95,8 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `openings` | Downloads the Lichess opening book into `<data>/openings/` and indexes the opening moves of every game. |
 | `classify` | Names the kind of each mistake and the story of each game by fixed rules (see "Naming mistakes and games"). |
 | `cluster` | Groups the error events into clusters (model and number of clusters chosen by measurement), writes `cluster_id` onto every event, the `clusters`, `cluster_features` and `cluster_selection` tables, and rebuilds `coach.duckdb`. Prints the selection table and the clusters. |
-| `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
-| `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). |
+| `puzzles [--workers N]` | Turns error events into engine-verified puzzles (`puzzles` table). Engine results are cached in `parquet/puzzle_checks.parquet`, so re-runs only verify new candidates. Also finds the brilliant moves in the analysed games (`brilliants` table, see "Brilliant moves"). Prints counts by flavour, cluster and theme, rejections by reason, and the validator result. |
+| `library [--force]` | Downloads the Lichess puzzle library into `<data>/lichess/` (skipped when the file is present) and imports it into `lichess/library.duckdb` (skipped when that file's rows are already imported). Then lists the brilliant moves in it in `lichess/brilliant.duckdb`, which takes about ten minutes with three processes (skipped when that is done for this import and this version of the rule). |
 | `label` | Asks Claude once per cluster for a `title` (six words or fewer), a two-sentence `summary` in the second person and one sentence of `advice`, from the cluster's statistics and five example events; keeps the deterministic fallback title when Claude is unavailable or the answer breaks those rules. |
 | `refresh [--days N \| --since YYYY-MM-DD] [--time-class rapid] [--workers N]` | Runs `collect`, `analyse`, `openings`, `events`, `classify`, `cluster`, `puzzles` and `label` in order. With no game to analyse it still finishes, and says which games there were. |
 | `warm [--minutes 30]` | Asks Stockfish beforehand what everyone asks for (see "What Stockfish has already found"). |
@@ -261,6 +261,72 @@ Ids are `mine:<game_id>:<ply>:<flavour>`, where `ply` is the ply of the player's
 Lichess convention: `FEN` is the position before the opponent's move, the first move in `Moves` is that opponent move, and the solution starts at the second move.
 When a library puzzle is served, the first move becomes `lead_in` and `fen` is the position after it.
 
+## Brilliant moves
+
+A brilliant move is a real sacrifice that is clearly the best move, holds against the best defence, and was needed.
+The exact rule is in `docs/api.md` ("Brilliant") and in `src/chess_coach/brilliant.py`, and it is this app's own.
+Chess.com does not publish its rule, so never say that a move would be called brilliant there.
+
+The rule has two halves:
+
+- **On the board** (`gift`, no engine): the other side can take a piece and come out at least 2 points ahead, and the player could have chosen not to allow it.
+  What can be taken in return is counted by playing the captures out on the board.
+- **With Stockfish** (`judge`, two lines at depth 18): the move is best, no other is close, the player is not worse after it, and the game was not won without it.
+
+**In the library** (`library.index_brilliant`) only the first half is counted, because Lichess makes its puzzles so that the second half holds.
+Of 175 of the puzzles found, 25 of each kind, our own Stockfish at depth 18 agreed about 172 of the 173 that the final rule keeps.
+Only puzzles with popularity 90 or more, 300 plays or more and a rating deviation of 90 or less are looked at, which is 2,158,169 of the 6.2 million.
+Bump `brilliant.VERSION` when the rule, the kinds or the score change, and the next `library` and `puzzles` make the lists again.
+
+| Rating | Check | Queen | Left | Exchange | Capture | Quiet | Underpromotion | All |
+|---|---|---|---|---|---|---|---|---|
+| 400 to 799 | 425 | 1,908 | 67 | 51 | 19 | 1 | 0 | 2,471 |
+| 800 to 1199 | 13,358 | 6,438 | 1,760 | 1,730 | 799 | 164 | 27 | 24,276 |
+| 1200 to 1699 | 31,385 | 33,165 | 7,401 | 10,930 | 3,877 | 1,881 | 47 | 88,686 |
+| 1700 to 2199 | 24,372 | 20,438 | 12,463 | 7,079 | 6,284 | 4,270 | 87 | 74,993 |
+| 2200 and up | 5,072 | 3,248 | 4,076 | 1,323 | 1,872 | 1,676 | 23 | 17,290 |
+| All | 74,612 | 65,197 | 25,767 | 21,113 | 12,851 | 7,992 | 184 | 207,716 |
+
+Only the first move of the answer counts.
+A puzzle whose sacrifice comes later in the line has Lichess's theme `sacrifice` and is not in the list.
+
+**The score** says how hard the move is to see, from 0 to 100.
+It adds up traits of the move, such as giving no check, going backwards or standing where a pawn can take it.
+Each trait weighs what it adds to the rating of a puzzle, fitted on 9,488 library puzzles that pass the first half, with the length of the answer, mates and endgames allowed for.
+The fit explains about a quarter of the differences in rating (R² 0.26), so the score orders moves and does not measure them.
+
+**In the player's games** (`brilliant_games.py`, part of `chess-coach puzzles`) both halves are checked, for moves that either side played or missed.
+What the analysis has stored and the count on the board settle most moves, and Stockfish then looks at the few that are left: 21 searches for 45 games.
+The answers are kept in `parquet/brilliant_checks.parquet`.
+The table `brilliants` has a row for each: `game_id`, `ply`, `mine`, `found` (false when it was missed), `fen`, `uci`, `san`, `kind`, `score`, `win_after` and `win_otherwise`.
+A review marks a brilliant move that was played, and says of a mistake when the better move was a brilliant one.
+
+**Why it works** (`brilliant_why.py`, `POST /api/brilliant/why`) asks Stockfish what happens when the piece is taken and when it is left alone.
+The sentences are made by code from its lines: what is won, how soon it is mate, or how the player stands when nothing is won back at once.
+
+`brilliant_section.py` puts the section together: the kinds and levels with their counts, the player's own moves, and the move of the day.
+The move of the day is one of the hardest to see among 20 drawn by the date at the player's level, so it is the same all day.
+Its set is found again by its title.
+
+## Training sets
+
+`training.build` makes a set by rule, for the app and for the coach.
+`Wish` holds what was asked for: a kind of mistake, themes, an opening, brilliant moves, a level, or only puzzles that come back.
+
+- **Level**: library puzzles are rated from 50 under to 350 over the player's rating (`config.level`), because puzzle ratings on Lichess run higher than ratings on Chess.com.
+  A level that is asked for by name has fixed ratings, `LEVELS`, which meet, so that every puzzle belongs to one.
+- **Where from**: a mix takes up to half from the player's own games, one from each game before a second, and the rest from the library.
+- **Coming back** (`comeback.py`): a puzzle that was not solved at the first try is due again after 2 days, then 7, then 21, and after that it is done with.
+  A wrong answer starts again at 2 days, and solving it before it is due changes nothing.
+  Up to one puzzle in five of a set is one that is due.
+  It is worked out from `attempts`, so there is no table for it.
+- **Different ideas**: at most a third of the library puzzles turn on the same idea, when there are enough others.
+- **Order**: from easier to harder, with the player's own spread among the others, and not two from one game or with one idea in a row when one of the next few is different.
+  In a set of brilliant moves the score counts beside the rating.
+
+The player's own puzzles have no rating.
+Among themselves they are ordered by what makes library puzzles harder, fitted on about 20,000 of them (R² 0.36): each extra move of the answer adds 240 points, a first move that takes something 230 more than a check, a quiet first move 350 more, and a mate in one is 100 easier.
+
 ## How strong each step of Stockfish is
 
 `src/chess_coach/steps.py` has ten steps for Stockfish as an opponent.
@@ -341,7 +407,7 @@ Two sides play a whole game while the player watches: Claude models on this mach
 `POST /api/chat` runs Claude through the Claude Agent SDK for Python (`claude-agent-sdk`), streaming server-sent events as `docs/api.md` describes.
 
 - Tools, defined in-process in `src/chess_coach/coach/tools.py`, each returning compact JSON: `get_profile`, `search_my_puzzles`, `search_library_puzzles`, `list_openings`, `create_puzzle_set`, `get_training_history`, `analyse_position` (Stockfish, depth 18 by default, up to 5 lines), `query_data` (one read-only SQL query in the sandbox described under Storage, 200 rows, 10 seconds), `explain_move` (why one move is good or bad, see below), `find_thrown_games` (games the player was winning and did not win, with the move that did it), and the three board tools described under "The shared board".
-  For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
+  For games, training and memory: `list_games`, `review_game`, `get_mistakes`, `refresh_games`, `analyse_game`, `job_status`, `build_training_set`, `find_brilliant_moves` and `explain_brilliant_move`, the practice game tools, `search_knowledge` and `read_knowledge`, the lesson tools, and `remember`, `get_memory` and `update_memory`.
 - What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
   The system prompt holds who the coach is, the rules that always hold and which tool each question starts with.
   How to do one job (review a game, build puzzles, teach an opening) comes with the first result of that job's tools, once in a conversation.
@@ -578,6 +644,7 @@ It is the same API with these switched on, and the local copy uses none of it.
   Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request, and looks for a newer manifest once a minute.
 - **The part of the library**: ratings 700 to 2000 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
+  Brilliant moves are there for every rating, because the player picks the level: at most 60 of each kind per 100 points.
   `publish` prints what it kept and what it left out.
   With more than one player the ratings reach from the lowest one's range to the highest one's.
 - **Sign-in** (`signin.py`): Supabase makes the code and checks it, `mail.py` sends it, and the server then sets a session cookie of its own.
