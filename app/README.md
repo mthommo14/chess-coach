@@ -75,7 +75,7 @@ All commands run from `app/`.
 | `npm run check` | Type check, lint and tests in one go. |
 | `npm run doctor` | Run `expo-doctor`. |
 | `npm run fixtures` | Rebuild `dev/fixtures/puzzles.json` from the specs in `dev/build-fixtures.mjs` (chess.js computes every FEN and SAN). |
-| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` from the piece SVGs in `assets/pieces/`. |
+| `npm run pieces` | Rebuild `src/features/board/pieceSvgs.ts` and `src/features/desktop/board/pieceArt.ts` from the piece SVGs in `assets/pieces/`. |
 | `npm run pieces:fetch` | Fetch the piece sets in `public/pieces/` that come from Lichess, at a fixed commit. |
 | `npm run icons` | Draw the app's icons and the favicon from the mark in `Brand.tsx`. It needs `CHROME=/path/to/chrome`. |
 | `npm run about` | Rebuild `public/about.html` from `THIRD_PARTY_NOTICES.md`. |

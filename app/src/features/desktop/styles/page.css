@@ -51,7 +51,7 @@
 }
 
 @media (min-width: 901px) and (max-height: 779px) {
-  .boards {
+  .stage > .boards {
     height: 46px;
   }
 }

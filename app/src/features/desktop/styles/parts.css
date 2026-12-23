@@ -685,8 +685,8 @@ kbd {
 .toaster {
   position: fixed;
   z-index: 50;
-  bottom: 12px;
-  /* In the middle of the board's own place. */
+  /* Beside the board's tabs, in the middle of the board's own place: under the board it lay on the buttons. */
+  top: 6px;
   left: calc(var(--side, 0px) + (100vw - var(--side, 0px) - var(--talk, 0px)) / 2);
   width: max-content;
   max-width: calc(100vw - 16px);
@@ -814,6 +814,7 @@ kbd {
     padding: 11px 8px;
   }
   .toaster {
+    top: auto;
     bottom: 84px;
     left: 50%;
   }
