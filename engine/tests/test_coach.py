@@ -341,18 +341,18 @@ def test_a_turn_whose_app_went_away_gives_way_to_a_new_one(built, monkeypatch):
 
 
 def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
-    """Starlette cancels a streaming response's task group when the app disconnects, and anyio keeps cancelling every
-    await in the generator's cleanup. The turn used to stay registered for good, so every later message in that
-    conversation got 409 until the backend restarted (found in QA round 1 by reloading mid-reply)."""
+    """When a request is cancelled, anyio keeps cancelling every await in the generator's cleanup. The turn used to stay
+    registered for good, so every later message in that conversation got 409 until the backend restarted (found in QA
+    round 1 by reloading mid-reply). It ends by itself, and its answer is kept."""
     import anyio
 
     monkeypatch.setattr(chat, "ClaudeSDKClient", FakeClient)
     FakeClient.instances = []
-    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 20, result()]
+    FakeClient.script = [*text_block_events("Thinking"), *["pause"] * 4, *text_block_events("it over."), result()]
 
     async def scenario():
         manager = chat.ChatManager()
-        sid, resume = await manager.begin(None)
+        sid, resume = await manager.begin(None, "long")
         stream = manager.stream(sid, resume, "long", None)
 
         async def consume():
@@ -369,7 +369,9 @@ def test_a_turn_cancelled_with_its_request_is_released(built, monkeypatch):
             await anyio.sleep(0.1)
         assert not manager.is_running(sid)
         assert await manager.take_over(sid, wait=0.1)
-        assert FakeClient.instances[0].interrupted
+        assert not FakeClient.instances[0].interrupted
+        [turn] = (await manager.read(sid))["turns"]
+        assert turn["status"] == "done" and turn["events"][-1]["data"]["text"].endswith("it over.")
 
     anyio.run(scenario)
 

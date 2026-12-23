@@ -36,7 +36,8 @@ log = logging.getLogger("chess_coach.chat")
 DEFAULT_MODEL = "claude-opus-5-5"
 PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
 MAX_TURNS = 30
-TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to wind down
+TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to stop
+UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
 
 
 def model() -> str:
@@ -108,9 +109,19 @@ class Turn:
         self.token = uuid.uuid4().hex  # which request this is, for the other copies of a hosted app
         self.client: ClaudeSDKClient | openrouter.OpenRouterClient | None = None
         self.interrupt_requested = False
-        # Set when the app went away mid-turn (closed, reloaded, lost the network): the turn is being stopped.
+        # Set when the app went away mid-turn (closed, reloaded, lost the network). The answer is still finished and
+        # kept, unless the player comes back with another question.
         self.abandoned = False
+        self.kept: int | None = None  # its row in the conversation that can be read back
+        self.events: list[dict] = []  # what the app was sent, for that row
         self.translator = Translator()
+
+    def keep(self, event: str, data: dict) -> None:
+        """Remember an event of the stream. Text that follows text is one piece."""
+        if event == "text_delta" and self.events and self.events[-1]["event"] == event:
+            self.events[-1] = {"event": event, "data": {"text": self.events[-1]["data"]["text"] + data["text"]}}
+        else:
+            self.events.append({"event": event, "data": data})
 
 
 class ChatManager:
@@ -127,31 +138,32 @@ class ChatManager:
     async def take_over(self, session_id: str, wait: float = TAKE_OVER_SECONDS) -> bool:
         """Whether a new turn can start in the session now.
 
-        A turn whose app has gone away is still winding down for a few seconds (it is interrupted and its SDK
-        client disconnected). When the app comes back and sends again, typically with Retry after reopening, it
-        should not be told the coach is still answering a reply it will never see, so wait for that turn to end.
-        A turn whose app is still reading its stream keeps the session: that is a real conflict.
+        A turn whose app has gone away goes on, so that its answer can be read back. When the app sends something
+        new instead, typically with Retry after reopening, it should not be told the coach is still answering, so
+        that turn is stopped and waited for. A turn whose app is still reading its stream keeps the session: that is
+        a real conflict.
         """
         turn = self.turns.get(session_id)
         if turn is None:
             return True
         if not turn.abandoned:
             return False
+        await self._stop(turn)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + wait
         while session_id in self.turns and loop.time() < deadline:
             await asyncio.sleep(0.1)
         return session_id not in self.turns
 
-    async def begin(self, session_id: str | None) -> tuple[str, bool]:
-        """Reserve a turn. Returns (session_id, resume). Raises KeyError for an unknown session, and TurnTakenError
-        when the session is still being answered."""
+    async def begin(self, session_id: str | None, message: str = "", board: dict | None = None) -> tuple[str, bool]:
+        """Reserve a turn and keep the question. Returns (session_id, resume). Raises KeyError for an unknown session,
+        and TurnTakenError when the session is still being answered."""
         if session_id is None:
             session_id = str(uuid.uuid4())
-            state.save_chat_session(session_id, None)
+            await asyncio.to_thread(state.save_chat_session, session_id, None)
             resume = False
         else:
-            row = state.get_chat_session(session_id)
+            row = await asyncio.to_thread(state.get_chat_session, session_id)
             if row is None:
                 raise KeyError(session_id)
             resume = row["sdk_session_id"] is not None
@@ -160,8 +172,9 @@ class ChatManager:
         turn = self.turns[session_id] = Turn(session_id)
         try:
             await self._claim(turn)
+            turn.kept = await asyncio.to_thread(state.add_chat_turn, session_id, message, board)
         except BaseException:
-            self._forget(turn)
+            await self._release(turn)
             raise
         return session_id, resume
 
@@ -192,6 +205,26 @@ class ChatManager:
                 if await asyncio.to_thread(turns.beat, turn.session_id, turn.token):
                     await self._stop(turn)
                     return
+
+    async def read(self, session_id: str) -> dict | None:
+        """The whole conversation as the app was told it, or None when there is none with this id."""
+        if await asyncio.to_thread(state.get_chat_session, session_id) is None:
+            return None
+        found = await asyncio.to_thread(state.chat_turns, session_id)
+        if found and found[-1]["status"] == "running" and not await self._answering(session_id):
+            found = await asyncio.to_thread(state.chat_turns, session_id)  # it may have ended between the two looks
+            if found[-1]["status"] == "running":
+                found[-1]["status"] = "failed"  # the program stopped in the middle of it
+        return {"session_id": session_id, "turns": found}
+
+    async def _answering(self, session_id: str) -> bool:
+        return self.is_running(session_id) or await asyncio.to_thread(turns.running, session_id)
+
+    async def leave(self, turn: Turn) -> None:
+        """The app that asked is not reading the answer any more."""
+        turn.abandoned = True
+        with contextlib.suppress(Exception):  # the next question is then told to wait, and nothing is lost
+            await asyncio.to_thread(turns.leave, turn.session_id, turn.token)
 
     async def interrupt(self, session_id: str) -> None:
         turn = self.turns.get(session_id)
@@ -229,24 +262,28 @@ class ChatManager:
             await self._release(turn)  # first, because the next question may come as soon as the app reads "done"
             yield sse("done", {})
         finally:
-            if beating is not None:
-                beating.cancel()
-            if not producer.done():
-                # The app went away. Starlette cancels this generator, and anyio cancels every await made while it
-                # cleans up, so stopping the turn runs in its own task, which also releases the session.
+            if self.turns.get(session_id) is not turn:  # it is released
+                if beating is not None:
+                    beating.cancel()
+            else:
+                # The request was cancelled. anyio then cancels every await made while this cleans up, so seeing the
+                # turn through runs in its own task, which also releases the session.
                 turn.abandoned = True
-                wind_down = asyncio.get_running_loop().create_task(self._wind_down(turn, producer))
+                wind_down = asyncio.get_running_loop().create_task(self._wind_down(turn, producer, beating))
                 self._background.add(wind_down)
                 wind_down.add_done_callback(self._background.discard)
 
-    async def _wind_down(self, turn: Turn, producer: asyncio.Task) -> None:
-        """Stop a turn whose app went away, then free its session for the next message."""
+    async def _wind_down(self, turn: Turn, producer: asyncio.Task, beating: asyncio.Task | None) -> None:
+        """Let a turn whose request is gone finish, so its answer is kept, then free its session."""
         try:
-            await self.interrupt(turn.session_id)
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(asyncio.shield(producer), timeout=10)
+            await self.leave(turn)
+            if not (await asyncio.wait([producer], timeout=UNREAD_SECONDS))[0]:
+                await self.interrupt(turn.session_id)
+                await asyncio.wait([producer], timeout=10)
         finally:
             producer.cancel()
+            if beating is not None:
+                beating.cancel()
             await self._release(turn)
 
     async def _produce(
@@ -256,6 +293,7 @@ class ChatManager:
 
         async def emit(events) -> None:
             for name, data in events:
+                turn.keep(name, data)
                 await queue.put(sse(name, data))
 
         try:
@@ -270,7 +308,9 @@ class ChatManager:
                 async for msg in client.receive_response():
                     await emit(tr.feed(msg))
                     if kind(msg) == "ResultMessage":
-                        state.save_chat_session(turn.session_id, msg.session_id or turn.session_id)
+                        await asyncio.to_thread(
+                            state.save_chat_session, turn.session_id, msg.session_id or turn.session_id
+                        )
                         if not msg.is_error:
                             self.status = "ready"
             finally:
@@ -286,7 +326,17 @@ class ChatManager:
                 await emit([("error", {"code": "unavailable", "message": "The coach is not available right now."})])
         finally:
             await emit(tr.finish())
+            await self._keep(turn)
             await queue.put(None)
+
+    async def _keep(self, turn: Turn) -> None:
+        """Store the answer as it was told, before anyone hears that it has ended."""
+        failed = any(e["event"] == "error" for e in turn.events)
+        status = "failed" if failed else "stopped" if turn.interrupt_requested else "done"
+        try:
+            await asyncio.to_thread(state.end_chat_turn, turn.kept, status, turn.events)
+        except Exception:
+            log.exception("the answer could not be kept")
 
     # ----- health -----
 

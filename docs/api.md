@@ -675,8 +675,44 @@ A `board` event follows the `tool_end` of the coach tool that made it (`show_pos
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
-The exception is a turn whose app has gone away (closed, reloaded or cut off mid-reply): the backend is already stopping it, so it waits up to 15 seconds for it to end and then starts the new turn.
+The exception is a turn whose app has gone away (closed, reloaded or cut off mid-reply): the backend stops it, waits up to 15 seconds for it to end and then starts the new turn.
 This is what lets Retry work right after the app is reopened.
+
+When the app goes away and asks nothing new, the turn goes on to its end and the answer is kept.
+`GET /api/chat/{session_id}` reads it back.
+
+### GET /api/chat/{session_id}
+
+The whole conversation, for an app that was closed, reloaded or cut off, or that is opened somewhere else.
+
+```json
+{
+  "session_id": "5f0c1b1e-6c0e-4b57-9f0e-2f1f6f0f3c11",
+  "turns": [
+    {
+      "message": "What do I keep getting wrong?",
+      "board": null,
+      "status": "done",
+      "events": [
+        { "event": "tool_start", "data": { "id": "t1", "name": "get_mistakes", "label": "Looking for repeated mistakes" } },
+        { "event": "tool_end", "data": { "id": "t1", "ok": true, "summary": "Checked your mistakes" } },
+        { "event": "text_delta", "data": { "text": "You leave pieces where they can be taken." } }
+      ],
+      "created_at": "2026-12-23T03:15:00Z"
+    }
+  ]
+}
+```
+
+- `turns` is oldest first. A turn is there from the moment `POST /api/chat` answers `200`.
+- `message` and `board` are what the app sent. `board` is a `BoardState` or `null`.
+- `status` is `running`, `done`, `stopped` (by `interrupt`, or by the next question) or `failed`.
+  A turn whose server stopped in the middle of it is `failed`, with no events.
+- `events` is what the stream sent for that turn, in order, without `session` and `done`, and with text that follows text joined into one `text_delta`.
+  Feeding them to the code that reads the stream rebuilds the answer.
+  It is empty while the turn is `running`: ask again every few seconds until it is not.
+- A conversation from before this route existed has only the turns since.
+- An unknown `session_id` gets `404` with `not_found`.
 
 ### POST /api/chat/{session_id}/interrupt
 

@@ -1,5 +1,8 @@
-"""POST /api/chat and POST /api/chat/{session_id}/interrupt."""
+"""POST /api/chat, GET /api/chat/{session_id} and POST /api/chat/{session_id}/interrupt."""
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Literal
 
 from fastapi import APIRouter
@@ -76,6 +79,32 @@ class ChatIn(BaseModel):
     board: BoardIn | None = None
 
 
+class Answer(StreamingResponse):
+    """A stream that is finished whether or not anyone is there to read it. The request stays open until then, because
+    a hosted copy may be put to sleep as soon as it has none. `left` is called when the reader goes away."""
+
+    media_type = "text/event-stream"
+
+    def __init__(self, content: AsyncIterator[str], left: Callable[[], Awaitable[None]]):
+        super().__init__(content, headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+        self._left = left
+
+    async def __call__(self, scope, receive, send) -> None:
+        async def send_if_there(message) -> None:
+            with contextlib.suppress(OSError):
+                await send(message)
+
+        async def watch() -> None:
+            await self.listen_for_disconnect(receive)
+            await self._left()
+
+        watching = asyncio.create_task(watch())
+        try:
+            await self.stream_response(send_if_there)
+        finally:
+            watching.cancel()
+
+
 def chat_router(manager: ChatManager) -> APIRouter:
     router = APIRouter()
 
@@ -94,16 +123,21 @@ def chat_router(manager: ChatManager) -> APIRouter:
         try:
             if body.session_id is not None and not await manager.take_over(body.session_id):
                 raise TurnTakenError(body.session_id)
-            session_id, resume = await manager.begin(body.session_id)
+            sent = body.board.model_dump(mode="json") if body.board is not None else None
+            session_id, resume = await manager.begin(body.session_id, message, sent)
         except TurnTakenError as err:
             raise ApiError(409, "conflict", "The coach is still answering in this conversation.") from err
         except KeyError as err:
             raise ApiError(404, "not_found", f"Conversation {body.session_id} does not exist.") from err
-        return StreamingResponse(
-            manager.stream(session_id, resume, message, parsed),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
+        turn = manager.turns[session_id]
+        return Answer(manager.stream(session_id, resume, message, parsed), lambda: manager.leave(turn))
+
+    @router.get("/chat/{session_id}")
+    async def read(session_id: str) -> dict:
+        found = await manager.read(session_id)
+        if found is None:
+            raise ApiError(404, "not_found", f"Conversation {session_id} does not exist.")
+        return found
 
     @router.post("/chat/{session_id}/interrupt")
     async def interrupt(session_id: str) -> dict:

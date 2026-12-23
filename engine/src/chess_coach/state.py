@@ -246,6 +246,39 @@ def add_chat_messages(session_id: str, messages: list[dict]) -> None:
         )
 
 
+def add_chat_turn(session_id: str, message: str, board: dict | None) -> int:
+    """What the player asked, kept before it is answered."""
+    with connect() as con:
+        # Only one turn runs at a time, so one that still says so was cut off with the program that ran it.
+        con.execute(
+            "UPDATE chat_history SET status = 'failed' WHERE session_id = ? AND status = 'running'", (session_id,)
+        )
+        return con.execute(
+            "INSERT INTO chat_history (session_id, message, board_json, status, events_json, created_at) "
+            "VALUES (?, ?, ?, 'running', '[]', ?) RETURNING id",
+            (session_id, message, json.dumps(board) if board else None, now_iso()),
+        ).fetchone()[0]
+
+
+def end_chat_turn(turn_id: int, status: str, events: list[dict]) -> None:
+    with connect() as con:
+        con.execute(
+            "UPDATE chat_history SET status = ?, events_json = ? WHERE id = ?",
+            (status, json.dumps(events, ensure_ascii=False), turn_id),
+        )
+
+
+def chat_turns(session_id: str) -> list[dict]:
+    """The conversation, oldest first. The last turn may say it is running when the program that ran it is gone."""
+    with connect() as con:
+        rows = con.execute("SELECT * FROM chat_history WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
+    return [
+        {"message": r["message"], "board": json.loads(r["board_json"]) if r["board_json"] else None,
+         "status": r["status"], "events": json.loads(r["events_json"]), "created_at": r["created_at"]}
+        for r in rows
+    ]  # fmt: skip
+
+
 def add_spend(usd: float) -> None:
     with connect() as con:
         con.execute("INSERT INTO model_spend (usd, created_at) VALUES (?, ?)", (usd, now_iso()))
@@ -538,13 +571,14 @@ def save_simulation(sim_id: str, moves: list[str], result: str | None, expected:
 
 # ---------- reset ----------
 
-STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "model_spend",
+STATE_TABLES = ("puzzle_sets", "puzzle_set_items", "attempts", "chat_sessions", "chat_messages", "chat_history",
+                "model_spend",
                 "board_events", "lessons",
                 "lesson_drills", "coach_memory", "jobs", "simulations",
                  "puzzle_mistakes")  # fmt: skip
 
 
-NOT_SHOWN = ("chat_messages", "model_spend")  # the conversations themselves, and what they cost
+NOT_SHOWN = ("chat_messages", "chat_history", "model_spend")  # the conversations themselves, and what they cost
 Shown = dict[str, tuple[list[tuple[str, str]], str]]
 _TYPES = {"TEXT": "VARCHAR", "INTEGER": "BIGINT", "REAL": "DOUBLE"}
 

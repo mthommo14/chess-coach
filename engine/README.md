@@ -73,6 +73,8 @@ The steps run when the file is first opened, so a new version needs no command, 
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
 - `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
+- `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
+  An OpenRouter model's own memory of the conversation is in `chat_messages`, and holds only turns that ended well.
 - `lessons` and `lesson_drills`: the opening lessons and how each line was drilled, with a `write_id` like that of `attempts`.
 - `coach_memory`: goals, sessions and things to check next time.
 - `jobs`: background work and how far it has got.
@@ -260,6 +262,8 @@ When a library puzzle is served, the first move becomes `lead_in` and `fen` is t
 - Sessions: a conversation's first turn creates an Agent SDK session whose id is the `session_id` the app sees; later turns resume it.
   SDK sessions are stored by Claude Code under `~/.claude/projects/`, so a conversation continues after the API restarts.
   A second turn while one is running gets `409`; `POST /api/chat/{session_id}/interrupt` stops the running turn and the stream ends with `done`.
+  A turn goes on when its reader leaves: the request stays open until the answer is finished and kept, and `GET /api/chat/{session_id}` reads it back.
+  The next question ends one nobody is reading.
   The stream sends `: ping` every 10 seconds while a turn runs.
 - When the app sends the board with a message, a short description of it goes before the message (see below).
 

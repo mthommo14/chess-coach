@@ -84,7 +84,7 @@ def test_a_state_from_before_there_were_steps_is_taken_as_it_is(before):
     assert [r[0] for r in raw(before, "SELECT number FROM migrations ORDER BY number")] == [
         m.number for m in migrations.MIGRATIONS
     ]
-    assert set(tables(before)) - set(was) == {"migrations"}
+    assert set(tables(before)) - set(was) == {"migrations", "chat_history"}
     [made] = state.list_sets()
     assert (made["title"], made["count"], made["attempted"], made["solved_first_try"]) == ("100% forks?", 2, 2, 1)
     assert state.chat_messages("s1")[0]["content"] == "What about 50%?"

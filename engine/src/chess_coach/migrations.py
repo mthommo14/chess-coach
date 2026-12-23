@@ -201,4 +201,23 @@ ALTER TABLE lesson_drills ADD COLUMN write_id TEXT;
 CREATE UNIQUE INDEX lesson_drills_write ON lesson_drills(write_id);
 """,
     ),
+    Migration(
+        3,
+        "conversations that can be read back",
+        """
+CREATE TABLE chat_history (               -- what was asked and what the app was sent for it, one row for each turn
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id   TEXT NOT NULL,
+    message      TEXT NOT NULL,
+    board_json   TEXT,                    -- the board that was sent with it
+    status       TEXT NOT NULL,           -- running, then done, stopped or failed
+    events_json  TEXT NOT NULL,           -- the answer as the stream's events, once it has ended
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX chat_history_session ON chat_history(session_id, id);
+""",
+        hosted="""
+ALTER TABLE chat_turns ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;  -- 1 when nobody is reading the answer any more
+""",
+    ),
 )
