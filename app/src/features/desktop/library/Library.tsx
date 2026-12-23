@@ -1,6 +1,7 @@
 // The pages of the library, by their view. The board beside a page shows what the page has open.
-import type { ComponentType } from 'react';
+import { useEffect, type ComponentType } from 'react';
 
+import { toBoard } from '../shell/Skips';
 import type { LibraryView } from '../store/model';
 import { AiGames } from './AiGames';
 import { Encyclopedia } from './Encyclopedia';
@@ -25,6 +26,15 @@ const WHOLE: ReadonlySet<LibraryView> = new Set(['games', 'puzzles', 'ai', 'less
 
 export function Library({ view }: { readonly view: LibraryView }) {
   const Page = PAGES[view];
+  // What was pressed goes with the page, and the keyboard goes on at what it opened.
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) toBoard()?.focus({ preventScroll: true });
+      });
+    },
+    [],
+  );
   return WHOLE.has(view) ? (
     <Page />
   ) : (
