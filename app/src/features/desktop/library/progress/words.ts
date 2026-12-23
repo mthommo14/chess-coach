@@ -144,21 +144,24 @@ export interface PuzzleIdea {
   readonly theme: string;
   readonly title: string;
   readonly detail: string;
-  /** A puzzle of it to begin with, when there is one at the player's level. */
-  readonly start: PuzzleStart | null;
+  /** A puzzle of it to begin with. */
+  readonly start: PuzzleStart;
 }
 
 const IDEAS = 6;
 
-/** The ideas they have tried most. A share is only worth saying of enough puzzles. */
+/**
+ * The ideas they have tried most, of those the app has a name for: a part of the game, such as the middlegame, is none.
+ * A share is only worth saying of enough puzzles.
+ */
 export const ideasOf = ({ themes }: Pick<ProgressReport['puzzles'], 'themes'>, starts: PuzzleStarts | null): readonly PuzzleIdea[] =>
-  themes.slice(0, IDEAS).map(({ theme, title, tried, first_try: first, rate }) => ({
-    id: `theme:${theme}`,
-    theme,
-    title: THEMES.find((one) => one.theme === theme)?.title ?? title,
-    detail: rate === null ? `${tried} tried so far` : `${first} of ${tried} the first time`,
-    start: starts?.themes[theme] ?? null,
-  }));
+  themes
+    .flatMap(({ theme, tried, first_try: first, rate }) => {
+      const named = THEMES.find((one) => one.theme === theme);
+      const start = starts?.themes[theme];
+      return named && start ? [{ id: `theme:${theme}`, theme, title: named.title, detail: rate === null ? `${tried} tried so far` : `${first} of ${tried} the first time`, start }] : [];
+    })
+    .slice(0, IDEAS);
 
 /** Days with something done on each of them. One is not a row, and nothing is said about how it could end. */
 export const daysWords = (days: number): string | null => (days < 2 ? null : `You have been here ${days} days in a row.`);

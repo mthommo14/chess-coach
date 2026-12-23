@@ -148,17 +148,23 @@ describe('a mistake', () => {
 
 describe('puzzles by idea', () => {
   const start = { puzzle_id: 'lichess:1', fen: '8/8/8/8/8/8/8/K1k5 w - - 0 1', orientation: 'white', rating: 1100, last_move: null } as const;
-  const starts: PuzzleStarts = { kinds: {}, themes: { fork: start } };
+  const starts: PuzzleStarts = { kinds: {}, themes: { fork: start, pin: start, middlegame: start } };
 
-  test('a share only of enough of them, and a puzzle to begin with where there is one', () => {
+  const none: PuzzleStarts = { kinds: {}, themes: {} };
+
+  test('a share only of enough of them, and only of ideas that have a name and a puzzle to begin with', () => {
     const themes = [
       { theme: 'fork', title: 'Fork', tried: 12, first_try: 5, rate: 0.42 },
-      { theme: 'zugzwang', title: 'Zugzwang', tried: 3, first_try: 0, rate: null },
+      { theme: 'middlegame', title: 'Middlegame', tried: 11, first_try: 5, rate: 0.45 },
+      { theme: 'pin', title: 'Pin', tried: 3, first_try: 0, rate: null },
+      { theme: 'skewer', title: 'Skewer', tried: 3, first_try: 0, rate: null },
     ];
     expect(ideasOf({ themes }, starts)).toEqual([
       { id: 'theme:fork', theme: 'fork', title: 'Forks', detail: '5 of 12 the first time', start },
-      { id: 'theme:zugzwang', theme: 'zugzwang', title: 'Zugzwang', detail: '3 tried so far', start: null },
+      { id: 'theme:pin', theme: 'pin', title: 'Pins', detail: '3 tried so far', start },
     ]);
+    expect(ideasOf({ themes }, none)).toEqual([]);
+    expect(ideasOf({ themes }, null)).toEqual([]);
   });
 });
 

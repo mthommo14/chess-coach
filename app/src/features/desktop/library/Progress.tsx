@@ -98,18 +98,17 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
             label="Puzzles by idea"
             rows={ideas.map((idea) => ({
               id: idea.id,
-              fen: idea.start?.fen,
-              flip: idea.start?.orientation === 'black',
+              fen: idea.start.fen,
+              flip: idea.start.orientation === 'black',
               title: idea.title,
               detail: idea.detail,
-              end: practice.making === idea.id ? <Dots /> : 'Work on it',
+              end: 'Work on it',
               label: `${idea.title}, ${idea.detail}. Work on it`,
               current: shown === idea.id,
               onClick: () => practice.onIdea(idea),
             }))}
             onPoint={(id) => {
-              const sight = ideaSight(ideas.find((one) => one.id === id)!);
-              if (sight) void point(sight);
+              void point(ideaSight(ideas.find((one) => one.id === id)!));
             }}
           />
         </Section>

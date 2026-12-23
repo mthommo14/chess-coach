@@ -15,10 +15,10 @@ export function usePractice() {
     error,
     onMistake: ({ pattern }: Pick<ProgressMistake, 'pattern'>) => void make(pattern, { count: USUAL, pattern, source: 'mix' }),
     /** The puzzle that was on the board is the first one. */
-    onIdea: (idea: PuzzleIdea) => (idea.start ? beginPuzzle(ideaReady({ ...idea, start: idea.start }, idea.theme).board()) : void make(idea.id, { count: USUAL, theme: idea.theme })),
+    onIdea: (idea: PuzzleIdea) => beginPuzzle(ideaReady(idea, idea.theme).board()),
   };
 }
 export type Practice = ReturnType<typeof usePractice>;
 
 /** A puzzle of it that waits for a move. */
-export const ideaSight = (idea: PuzzleIdea): Sight | null => idea.start && readySight(ideaReady({ ...idea, start: idea.start }, idea.theme));
+export const ideaSight = (idea: PuzzleIdea): Sight => readySight(ideaReady(idea, idea.theme));
