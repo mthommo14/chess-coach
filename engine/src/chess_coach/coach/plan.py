@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import chess
 import chess.engine
 
-from chess_coach import events, exchange, knowledge, lessons, notesearch, openings
+from chess_coach import events, exchange, knowledge, lessons, level, notesearch, openings
 from chess_coach.coach import board as practice
 from chess_coach.coach import engine, ideas
 from chess_coach.stockfish import MATE_CP, EngineFailedError, win_pct
@@ -104,6 +104,10 @@ def find_opening(name: str) -> openings.Opening:
 
 def named(text: str) -> openings.Opening | knowledge.Note | None:
     """The one thing with this name that can be shown on a board: an opening, or a note on something else."""
+    shown, name = [n for n in knowledge.notes().values() if n.boards and _suits(n)], _title(text)
+    notes = [n for n in shown if name == _title(n.title)]
+    if len(notes) == 1:  # "the bishop" is a piece before it is a part of the names of openings
+        return _taught(notes[0])
     asked, family = _telling(text), {}
     found, exact = openings.book().search(text, limit=50)
     for o in found if asked and exact else []:
@@ -111,14 +115,22 @@ def named(text: str) -> openings.Opening | knowledge.Note | None:
             family.setdefault(_telling(o.name.split(":")[0]), o)
     if len(family) > 1 and asked not in family:  # every other opening has an Exchange Variation
         return None
-    shown, name = [n for n in knowledge.notes().values() if n.boards], _title(text)
-    notes = [n for n in shown if name == _title(n.title)] or [n for n in shown if name in _names(n)]
+    notes = notes or [n for n in shown if name in _names(n)]
     if len(notes) > 1:
         return None
     notes = notes or [n for n in shown if name in map(_short, _names(n))]
     if len(notes) == 1:
-        return find_opening(notes[0].opening) if notes[0].opening else notes[0]
+        return _taught(notes[0])
     return family.get(asked) or next(iter(family.values()), None)
+
+
+def _taught(note: knowledge.Note) -> openings.Opening | knowledge.Note:
+    return find_opening(note.opening) if note.opening else note
+
+
+def _suits(note: knowledge.Note) -> bool:
+    """How the pieces move is for somebody who is learning that. To anybody else "the rook" is how to use one."""
+    return note.topic != knowledge.FIRST_STEPS or level.current().name in ("new", "beginner")
 
 
 def _title(text: str) -> str:

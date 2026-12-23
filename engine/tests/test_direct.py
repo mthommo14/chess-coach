@@ -79,6 +79,21 @@ def test_a_name_that_means_one_thing_is_taught_at_once(stockfish, message, args)
     assert found(message) == ("teach", args)
 
 
+@pytest.mark.parametrize("said", ["new", "beginner", "club", "master"])
+def test_a_piece_is_taught_to_the_players_level(stockfish, said):
+    """Only somebody who is learning the moves gets the lesson on how a piece moves, and all six pieces work alike."""
+    level.say(said)
+    for number, piece in enumerate(("pawn", "rook", "bishop", "queen", "knight", "king"), start=1):
+        for message in (f"teach me the {piece}", f"Teach me {piece}s"):
+            taught = found(message)
+            if said in ("new", "beginner"):
+                assert taught == ("teach", {"note": f"first-steps/{number}-{piece}"})
+            else:  # the note on using it, where it has a board to show; the coach reads the others
+                assert taught in (("teach", {"note": f"pieces/{piece}"}), None)
+    if said == "club":
+        assert found("teach me the knight") == ("teach", {"note": "pieces/knight"})
+
+
 @pytest.mark.parametrize(
     "message",
     [
@@ -248,7 +263,7 @@ def test_with_a_cheap_model_the_words_of_the_tool_are_the_answer(stockfish, serv
     chat(client, "next", on_the_board(walk), session_id)
     assert len(sent) == 1
     replies.append(stream({"content": "Because it sets a trap."}))
-    chat(client, "Why do people play it?", session_id=session_id)
+    chat(client, "Could you say that in other words?", session_id=session_id)
     told = sent[1]["messages"]
     roles = ["system", "user", "assistant", "tool", "assistant", "user", "assistant", "user"]
     assert [m["role"] for m in told] == roles
