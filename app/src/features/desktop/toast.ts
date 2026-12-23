@@ -50,6 +50,16 @@ function subscribe(listener: () => void) {
   };
 }
 
+const UNDO = 'Undo';
+export const canUndo = (one: Toast | null): boolean => one?.action?.label === UNDO;
+
+/** What the button of a message does. The message goes with it. */
+export function pressToast() {
+  const run = toast?.action?.run;
+  hideToast();
+  run?.();
+}
+
 /** The one that shows. */
 export const toastNow = () => toast;
 export const useToast = (): Toast | null => useSyncExternalStore(subscribe, toastNow, () => null);

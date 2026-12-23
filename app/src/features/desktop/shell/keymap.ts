@@ -15,6 +15,7 @@ export type KeyAct =
   | 'type'
   | 'turn'
   | 'leave'
+  | 'undo'
   | 'blur';
 
 export interface Key {
@@ -63,7 +64,8 @@ const STEPS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
 
 function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, empty, onButton, onNothing, plays }: Where): KeyAct | null {
   // The Alt Gr key is Ctrl and Alt together, and writes a letter.
-  if (ctrlKey || metaKey) return !altKey && key.toLowerCase() === 'k' ? 'search' : null;
+  if ((ctrlKey || metaKey) && altKey) return null;
+  if (ctrlKey || metaKey) return key.toLowerCase() === 'k' ? 'search' : key === 'z' && !over && (!typing || empty) ? 'undo' : null;
   if (over) return null;
   if (altKey) return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
   if (key === 'Escape') return typing ? 'blur' : 'leave';

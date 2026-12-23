@@ -15,6 +15,13 @@ test('search opens from everywhere, with Ctrl or Cmd', () => {
   expect(press('ArrowLeft', { ctrlKey: true })).toBeNull();
 });
 
+test('Ctrl Z takes back what the page has done, and in a text what was written', () => {
+  expect(press('z', { ctrlKey: true })).toBe('undo');
+  expect(press('z', { ctrlKey: true }, { typing: true, empty: true, onNothing: false })).toBe('undo');
+  expect(press('z', { ctrlKey: true }, { typing: true, onNothing: false })).toBeNull();
+  expect(press('z', { ctrlKey: true, altKey: true })).toBeNull();
+});
+
 test('with Alt it goes from thread to thread, while typing too', () => {
   expect(press('ArrowUp', { altKey: true }, { typing: true })).toBe('threadBefore');
   expect(press('ArrowDown', { altKey: true })).toBe('threadAfter');

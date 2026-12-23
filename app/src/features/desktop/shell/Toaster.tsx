@@ -1,4 +1,4 @@
-import { hideToast, holdToast, letToastGo, useToast } from '../toast';
+import { canUndo, holdToast, letToastGo, pressToast, useToast } from '../toast';
 
 /** The message over the text box. It waits while the pointer or the focus is on it. */
 export function Toaster() {
@@ -11,13 +11,10 @@ export function Toaster() {
           {toast.action ? (
             <button
               type="button"
-              onClick={() => {
-                const { run } = toast.action!;
-                hideToast();
-                run();
-              }}
+              onClick={pressToast}
             >
               {toast.action.label}
+              {canUndo(toast) ? <> <kbd>Ctrl Z</kbd></> : null}
             </button>
           ) : null}
         </div>

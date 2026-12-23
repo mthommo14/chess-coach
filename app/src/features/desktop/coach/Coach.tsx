@@ -160,7 +160,7 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   const lines = [board, ...boards.filter((one) => one !== board)].map(({ line }) => line);
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), standsOf(about, known));
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
-  return <Talk key={thread.id} chat={chat} entries={entries} choices={choicesNow(thread)} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
+  return <Talk key={thread.id} chat={chat} read={words === 'here'} entries={entries} choices={choicesNow(thread)} lines={lines} onBoard={(spot) => isOnBoard(board, about, spot)} hands={hands} />;
 }
 
 /** The moves of the board, with those tried from it under the move they left from. */

@@ -38,7 +38,9 @@ interface Around {
 /** How far from its end, in pixels, the talk still counts as read to the end. */
 const NEAR_END = 140;
 
-export function Talk({ chat, entries, choices, ...around }: Around & {
+export function Talk({ chat, read, entries, choices, ...around }: Around & {
+  /** Whether all that was said in this thread is here. */
+  readonly read: boolean;
   readonly chat: ChatState;
   /** Everything in the order it stands: what the app says about the board, and the conversation. */
   readonly entries: readonly Entry[];
@@ -47,7 +49,7 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
 }) {
   const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null);
   const keys = useTalkKeys(list);
-  const said = useSaid(chat);
+  const said = useSaid(chat, read);
   const last = chat.items.at(-1);
   const thinks = last?.kind === 'assistant' && last.status === 'streaming';
   const told = useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : [])));
@@ -80,10 +82,12 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
 }
 
 /** What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened. */
-function useSaid(chat: ChatState): string {
+function useSaid(chat: ChatState, read: boolean): string {
   const done = chat.items.findLast((item): item is AssistantItem => item.kind === 'assistant' && item.status !== 'streaming');
-  const [before] = useState(done?.id);
-  return done && done.id !== before ? spokenAnswer(done) : '';
+  const [from, setFrom] = useState({ read, id: done?.id });
+  // Words that were read from the server are old ones too.
+  if (read !== from.read) setFrom({ read, id: done?.id });
+  return done && done.id !== from.id ? spokenAnswer(done) : '';
 }
 
 /** The same for what the app says by itself: why a try was wrong, how a puzzle or a game went. */
