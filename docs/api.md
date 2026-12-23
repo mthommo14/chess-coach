@@ -282,7 +282,10 @@ Something the coach put on the Practice board, sent as the chat event `board`.
   "prompt": "Find the move that wins material.",
   "answers": [{ "uci": "d4c6", "san": "Nxc6", "win": 81.2 }],
   "answer_kind": "best",
-  "point": null
+  "point": null,
+  "place": "over",
+  "lead": null,
+  "walk": null
 }
 ```
 
@@ -306,9 +309,117 @@ Something the coach put on the Practice board, sent as the chat event `board`.
     So the coach is not kept waiting, each of these searches stops at depth 18 or after 8 seconds, whichever comes first.
     A position taken from a puzzle uses that puzzle's own answers: the first solution move of a tactic, or its accepted moves.
   - A move is a right answer exactly when its `uci` is in `answers`.
+- `place` is where it goes:
+  - `over`: laid over what the player has on the board, which comes back when they close it.
+  - `here`: on the player's own board, because they asked for it ("play e4 for me", "set that up").
+    A `position` replaces what is on the board; the `moves` of a `line` are played on it as the coach's own moves, from `fen`, which is the position on the board.
+    The player goes on from the end, and one undo takes all of it back.
+    It needs no other permission: the coach may use it only for what the player asked.
+  - `second`: on a second board beside the one they are at, named by `caption`, so that both stay.
+- `lead` is `null` or, for a `find_move`, the moves that led to the question: `{ "fen": "...", "moves": [{ "uci", "san", "note" }] }`.
+  They start from `lead.fen` and end in the event's own `fen`.
+  The app plays them first, then asks.
+- `walk` is `null` or, for a step of a lesson on the board, `{ "id", "title", "how", "part", "part_name", "step", "steps", "status" }`, as in [`Walk`](#walk).
+  The app then shows where the player is in the lesson, with Back and Next, and asks `/api/walks` for the other steps.
 - Before sending, the backend checks the coach's input with the chess rules and Stockfish.
-  The position must be legal, and must come from the player's games, a puzzle, the board he sent, or a Stockfish line or earlier board event in the same conversation; every move must be legal.
+  The position must be legal, and must come from the player's games, a puzzle, the board he sent, a position or a game pasted in the chat, or a Stockfish line or earlier board event in the same conversation; every move must be legal.
   Anything else is refused, and the coach sees why.
+
+### Choices
+
+Answers the player can press instead of typing them.
+
+```json
+{
+  "prompt": "How would you like it?",
+  "options": [
+    { "label": "Walk through it together", "message": "Walk me through it together.", "do": { "tool": "teach", "args": {} } },
+    { "label": "Let me play the moves", "message": "Let me play the moves.", "do": { "tool": "teach", "args": {} } },
+    { "label": "Play it for me", "message": "Play it for me.", "do": { "tool": "teach", "args": {} } }
+  ]
+}
+```
+
+- `prompt` is the question, or `null` when the coach's words ask it already.
+- There are 1 to 5 options.
+  `label` is at most 40 characters and goes on the button.
+- Pressing one sends its `message` with `POST /api/chat`, exactly as if the player had typed it, and it stands in the conversation as theirs.
+- `do` is `null` or what the server does for it.
+  The app does not read it or send it back: the server looks the message up in its own record of the conversation, or in the lesson or puzzle on the board, and then answers at once, without the model.
+- Choices belong to the newest words of the coach.
+  Once the player has said or pressed something, the app takes the buttons away and leaves the words.
+  Typing something else is always possible.
+
+### Walk
+
+A lesson on the board, one step at a time: an opening, a teaching note or any line.
+The steps, their moves and their words are worked out by the server from the opening book, the notes and Stockfish, so a step is there at once and is right whatever the coach says about it.
+
+```json
+{
+  "id": "walk_01JFZ3M0XKQ7R2W9C4T6YB8N1D",
+  "title": "The Alien Gambit",
+  "opening": { "name": "Caro-Kann Defense: Alien Gambit", "eco": "B15" },
+  "note": null,
+  "side": "white",
+  "how": "together",
+  "parts": [
+    { "id": "moves", "name": "The moves", "steps": 6, "done": false },
+    { "id": "next", "name": "What comes next", "steps": null, "done": false },
+    { "id": "trap", "name": "A trap", "steps": null, "done": false }
+  ],
+  "part": "moves",
+  "step": 5,
+  "steps": 6,
+  "status": "going",
+  "says": "Black asks the knight to leave. It does not have to. What does it take?",
+  "board": BoardEvent,
+  "choices": null,
+  "updated_at": "2026-12-23T03:15:00Z"
+}
+```
+
+- `title` is what the lesson is called in the app, `opening` is set for an opening and `note` is the id of the teaching note it came from; both can be `null`.
+- `side` is the side the player has, and the one the board is seen from.
+- `how` is how they take it, and it can be changed at any step:
+  - `together`: the coach plays the moves, one idea at a time, and stops where the player should find one.
+  - `you_play`: the player plays every move of their side and the coach answers.
+  - `watch`: the coach plays everything and asks nothing.
+    The app goes on to the next step by itself once the moves are played and the words can have been read, until the player presses Pause, touches the board or types.
+- `parts` are the chapters, in order.
+  A part's `steps` is `null` until it is worked out, which happens while the player is in the part before it.
+  A part for which there is nothing to show goes away then: not every opening has a trap.
+- `part`, `step` (from 1) and `steps` say where they are.
+- `status` is `going`, `paused` (the player asked for a pause), `part_done` (at the last step of a part, and done with it) or `done` (every part is).
+- `says` is what the coach says at this step, one or two short sentences that suit the player's level.
+  When the step came from `/api/walks`, the app adds it to the conversation as the coach's words.
+  In the chat stream the same words come as text, and the app does not add them again.
+- `board` is the step on the board: a `line` that plays itself, a `find_move` to answer or a `position`, always with `place` `over` or `second` and with its `walk`.
+- `choices` is what can come next at the end of a part (the next part, puzzles on it, a game from here), and `null` before that.
+- The place is kept by the server.
+  Whatever the coach shows in between (an answer to "what if they play d5?") goes over the step, and the app keeps the way back to the lesson on show; `GET /api/walks/{id}` gives the step again.
+
+### PlayStart
+
+The coach has set up a game against Stockfish for the player: the data of the chat event `play`.
+
+```json
+{
+  "id": "play_01JFZ3M0XK",
+  "title": "Win the rook endgame",
+  "fen": "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1",
+  "color": "white",
+  "level": 3,
+  "goal": "win",
+  "place": "here"
+}
+```
+
+- The app puts `fen` on the board, gives the player `color`, and lets Stockfish play the other side at step `level` of `play.LEVELS`.
+  Stockfish moves first when it is its turn.
+- `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, and `null` for a plain game.
+- `place` is `here` or `second`, as for a `BoardEvent`.
+- When it is over, or whenever the player asks, the app sends the game with the message as it does for every game played on.
 
 ### BoardState
 
@@ -327,9 +438,11 @@ The Practice board as the app sends it with a chat message.
       { "fen": "r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 1 9", "uci": "e3h6", "san": "Bh6" }
     ],
     "hints": 0,
-    "revealed": true
+    "revealed": true,
+    "said": []
   },
   "lesson": null,
+  "walk": null,
   "game": null,
   "orientation": "white",
   "start_fen": "r1bq1rk1/pp2pp1p/2np1npb/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R b KQ - 0 8",
@@ -348,6 +461,9 @@ The Practice board as the app sends it with a chat message.
   `index` is the puzzle's place in the set from 0, and `puzzle_id` is `null` once the set is finished and its summary shows.
   `status` is `solving`, `solved`, `failed` (the solution was shown), `skipped` or `summary`.
   `wrong_moves` are the moves he tried that were not the answer, in order, each with the position he tried it in; they never stay on the board.
+  `said` are the remarks the coach made by itself during this puzzle (`POST /api/watch`), so that it knows what it said; it may be left out.
+- `walk` is `{ "id": "walk_01JFZ3M0XK" }` while a step of a lesson on the board is on show or waits under something else, whatever the `mode`, and `null` or missing otherwise.
+  The coach then knows the step, and "next", "go back", "pause", "why?" and "carry on" mean the lesson.
 - `lesson` is filled for `lesson` and `null` otherwise: `{ "lesson_id", "line_id", "part", "finished", "wrong_moves" }`.
   `part` is `learn` (he steps through the line) or `drill` (he plays his side of the line from memory).
   `finished` is true once a drill has reached the end of the line, and false in `learn`.
@@ -858,7 +974,8 @@ Request:
   The app sends it with every message, so "what if I take here?" and "why was that wrong?" need no explanation.
   The backend gives it to the coach at the start of its turn in a compact form.
   A board with an illegal position or move gets `400` with `bad_request`.
-- `message` is 1 to 4000 characters.
+- `message` is 1 to 20,000 characters, so that a whole game fits.
+  A FEN or a PGN in it is read by the server, and its positions may then go on the board.
   It is empty only on a turn the app starts by itself because he answered a move the coach asked him to find (`board.answer` is set); any other empty message gets `400`.
 - The app stores the board it sent with the message, so Retry sends the same board again.
 
@@ -872,9 +989,13 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. With an OpenRouter model the whole answer comes in one, after it has been checked, so the app shows that the coach is working until then. |
 | `tool_start` | `{ "id": "...", "name": "search_my_puzzles", "label": "Searching your games" }` | A tool call began. `label` is short, present tense, and readable. |
 | `tool_end` | `{ "id": "...", "ok": true, "summary": "Found 23 of your puzzles" }` | The matching tool call finished. `summary` is a short result line in plain words, such as "Checked your mistakes", never a row count. A failed call says only that it did not work. |
-| `puzzle_set` | `{ "set": PuzzleSetSummary }` | The coach created a puzzle set, or found one the player asked for. The app shows a card that opens it. |
+| `puzzle_set` | `{ "set": PuzzleSetSummary, "open": false }` | The coach created a puzzle set, or found one the player asked for. The app shows a card that opens it. With `open` it opens by itself: on this board when nothing is going on there, otherwise on a second one. |
 | `board` | `BoardEvent` | The coach put something on the Practice board: a position, a line or a move to find. The app shows it on the board and a small snapshot of it at this point in the reply; tapping the snapshot puts it back on the board. |
 | `lesson` | `{ "lesson": LessonSummary }` | The coach created an opening lesson. The app shows a card that opens it. |
+| `choices` | `Choices` | Answers to press, for the words before them. At most one in a turn, near its end. |
+| `play` | `PlayStart` | A game against Stockfish that starts now. |
+| `watch` | `{ "on": true }` | The player asked the coach to watch them solve, or to stop. The app then uses `POST /api/watch`, or no longer does. |
+| `level` | `{ "level": Level }` | The player said how well they play, and it was kept. |
 | `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. |
 | `done` | `{}` | Always last. |
 
@@ -882,6 +1003,11 @@ Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
 A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move`, `explain_move` or `find_thrown_games`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+The others follow the `tool_end` of the tool that made them in the same way.
+A step of a lesson on the board is a `board` event whose `walk` is set.
+
+Some messages are answered by the server at once, without the model: a pressed choice, and, with a lesson on the board, "next", "back", "pause", "carry on" and the like, or a move typed as the answer.
+The stream looks the same.
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
@@ -930,6 +1056,117 @@ Stops the running turn for that session.
 Returns `200 { "ok": true }` whether or not a turn was running.
 The open stream then ends with `done`, with no `error` event.
 A tool call that the interrupt cut off ends with `tool_end` `{ "ok": false, "summary": "Stopped" }`, and the app shows it as stopped rather than failed.
+
+### POST /api/walks
+
+Starts a lesson on the board without the coach, for a button beside an opening or a note.
+Send exactly one of `opening` (its name), `note` (the id of a teaching note) or `line`:
+
+```json
+{ "opening": "Caro-Kann Defense: Alien Gambit", "how": "together", "side": null, "session_id": null }
+```
+
+- `line` is `{ "fen": "...", "moves": ["e2e4"], "title": "..." }`: any legal line of 1 to 40 moves.
+- `how` is `together`, `you_play` or `watch`.
+- `side` is `white`, `black`, or `null` for the side that plays the opening.
+- `session_id` is the conversation it belongs to, or `null`.
+
+Returns `200` with the `Walk` at its first step, or `404` with `not_found` for an opening or a note that does not exist.
+It waits for no long search, because later parts are worked out afterwards.
+
+### GET /api/walks
+
+`200 { "walks": [WalkSummary, ...] }`, the last one used first, at most 30.
+A `WalkSummary` is a `Walk` without `says`, `board` and `choices`.
+A lesson that was left half way goes on where it was, on any day.
+
+### GET /api/walks/{id}
+
+The `Walk` at the step where the player is, or `404`.
+
+### POST /api/walks/{id}/go
+
+Moves to another step and returns the `Walk`.
+
+```json
+{ "to": "next", "part": null, "how": null }
+```
+
+- `to` is `next`, `back`, `again` (this step from its beginning, which also ends a pause), `start` (the first step of the part) or `pause`.
+  `next` from the last step of a part goes to the next part, and at the end of the last it stays there with `status` `done`.
+- `part` goes to the first step of that part, and `to` is then left out.
+- `how` changes how the rest is taken.
+  The player stays at the same moves, so `step` and `steps` can change with it.
+- `next` past a question that was not answered is allowed: the answer is then part of the next step.
+- A part that is still being worked out is waited for, which can take some seconds.
+
+### POST /api/walks/{id}/try
+
+The move the player played for a `find_move` step.
+Request: `{ "move": "g5f3" }`, UCI or SAN.
+
+```json
+{
+  "result": "wrong",
+  "says": "That is safe, but it gives them time. Look for something to take first.",
+  "line": [{ "uci": "g5f3", "san": "N5f3", "says": "You play your knight to f3.", "attacks": [] }],
+  "arrows": [],
+  "highlights": ["g5"],
+  "tries": 2,
+  "choices": null
+}
+```
+
+- `result` is `right`, `good` (as good by Stockfish, but not the move of this lesson: the app takes it back and the player tries again) or `wrong`.
+- `says` is the coach's reaction, for the conversation.
+  It never names the answer unless `result` is `right`.
+- `line` is what a wrong move runs into, with the words of `POST /api/wrong-move`, for the app to play when the player wants to see it.
+  It is empty for `right` and `good`.
+- `arrows` and `highlights` go on the board as they are.
+  After the second wrong try they point at the piece to move.
+- After a `right` move the app leaves it on the board and asks for the `next` step, at once in `you_play` and with Next otherwise.
+- A move that is not legal there, or a step that asks nothing, gets `400` with `bad_request`.
+
+### POST /api/walks/{id}/help
+
+A clue for a `find_move` step, or its answer.
+Request: `{ "show": false }`.
+Returns the same shape as `try`, with `result` `clue` or `shown`.
+Each clue says a little more than the one before, and with `show` the `line` is the answer to play on the board; then `next` goes on.
+
+### POST /api/watch
+
+Whether the coach has something to say while the player solves.
+The app sends it only while the coach is asked to watch: after every wrong try, when a puzzle has ended, when the set is finished, and when `again_s` seconds have passed without a move.
+
+```json
+{
+  "board": BoardState,
+  "seconds": 74,
+  "said": [{ "puzzle_id": "lichess:00sHx", "reason": "stuck" }]
+}
+```
+
+```json
+{
+  "say": {
+    "reason": "second_miss",
+    "text": "Bh6 lets them take your knight on d4. Before you move, look at everything they can take.",
+    "choices": { "prompt": null, "options": [{ "label": "Give me a clue", "message": "Give me a clue.", "do": null }] }
+  },
+  "again_s": null
+}
+```
+
+- `seconds` is the time since the last move on this puzzle, or since it came up.
+- `said` is what the coach has said in this set so far, with the `reason` of each.
+- `say` is `null` most of the time.
+  The app adds `text` to the conversation as the coach's words, without a sound and without taking the board.
+- `reason` is `second_miss`, `stuck`, `hard` (solved, but with trouble), `missed` (the solution was shown) or `set_done`.
+- There is at most one remark while a puzzle is being solved and one after it, and after two puzzles in a row with a remark after them the next one passes in silence.
+  Nothing gives the answer away: that is for the player to ask.
+- `again_s` is how long to wait without a move before asking again, or `null` for not at all.
+- It is worked out without the model and takes about as long as `POST /api/wrong-move`.
 
 ### GET /api/puzzle-sets
 
