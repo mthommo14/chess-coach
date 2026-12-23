@@ -7,71 +7,12 @@ import itertools
 import threading
 
 import chess
-import chess.engine
 import pytest
 
-from chess_coach import knowledge, level, openings, state
+from chess_coach import knowledge, level, state
 from chess_coach.coach import board as practice
-from chess_coach.coach import engine, explain, plan, walks
-from chess_coach.stockfish import EngineFailedError
-from tests.test_lessons import opening
-
-# Black offers a pawn, White takes it, and Black mates in the middle of the board.
-SHILLING = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4"
-TRAP = "4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#"
-BOOK = [
-    ("C50", "Italian Game", "1. e4 e5 2. Nf3 Nc6 3. Bc4"),
-    ("C50", "Italian Game: Shilling Trick", SHILLING),
-    ("B12", "Caro-Kann Defense", "1. e4 c6"),
-    ("B12", "Caro-Kann Defense: Test Variation", "1. e4 c6 2. d4 d5 3. e5"),
-]
-
-
-def ucis(pgn: str) -> list[str]:
-    return openings.parse_pgn_moves(pgn)[0]
-
-
-class Scripted:
-    """Level everywhere, except after White has taken on e5. The best move is the line's, or else the first by name."""
-
-    def __init__(self):
-        self.line, board = {}, chess.Board()
-        for uci in ucis(f"{SHILLING} {TRAP}"):
-            self.line[board.epd()] = uci
-            board.push_uci(uci)
-        self.lost = set(list(self.line)[len(ucis(SHILLING)) + 1 :])  # from 4.Nxe5 on
-        self.down = False
-
-    def score(self, board: chess.Board) -> chess.engine.PovScore:
-        taken = board.piece_at(chess.E5) == chess.Piece(chess.KNIGHT, chess.WHITE)
-        lost = taken or board.epd() in self.lost
-        return chess.engine.PovScore(chess.engine.Cp(-500 if lost else 0), chess.WHITE)
-
-    def __call__(self, board, limit, multipv=None, game=None, **more):
-        if self.down:
-            raise EngineFailedError("Stockfish is asleep.")
-        infos = []
-        for move in board.legal_moves:
-            after, pv = board.copy(stack=False), [move]
-            after.push(move)
-            score = self.score(after)
-            while uci := self.line.get(after.epd()):
-                pv.append(chess.Move.from_uci(uci))
-                after.push(pv[-1])
-            infos.append({"score": score, "pv": pv, "depth": 20})
-        usual = self.line.get(board.epd())
-        infos.sort(key=lambda i: (-i["score"].pov(board.turn).score(), i["pv"][0].uci() != usual, i["pv"][0].uci()))
-        return infos[:multipv] if multipv else infos[0]
-
-
-@pytest.fixture
-def stockfish(built, monkeypatch):
-    fake = Scripted()
-    book = openings.Book([opening(*line) for line in BOOK])
-    monkeypatch.setattr(openings, "book", lambda: book)
-    monkeypatch.setattr(engine, "analyse", fake)
-    explain._searched.cache_clear()
-    return fake
+from chess_coach.coach import plan, walks
+from tests.walk_fakes import ucis
 
 
 def start(name: str = "Caro-Kann Defense: Test Variation", how: str = "together", side: str | None = None) -> dict:
@@ -267,6 +208,36 @@ def test_the_right_move_is_praised_once_and_then_on_the_board(stockfish):
     assert "It was" not in after["says"]
 
 
+def test_playing_every_move_goes_from_question_to_question(stockfish):
+    walk = start(how="you_play")
+    for move, reply in (("e4", "c6"), ("d4", "d5")):
+        assert walks.attempt(walk["id"], move)["result"] == "right"
+        walk = walks.go(walk["id"], "next")
+        assert walk["board"]["kind"] == "find_move" and walk["status"] == "going"
+        assert played(walk) == [reply] and "It was" not in walk["says"]
+    walks.attempt(walk["id"], "e5")
+    assert walks.go(walk["id"], "next")["status"] == "part_done"
+
+
+def test_an_answer_in_the_chat_is_played_and_the_lesson_goes_on(stockfish):
+    walk = start(how="you_play")
+    after = walks.in_words(walk["id"], "e4")
+    assert (after["result"], after["step"], played(after)) == ("right", 2, ["e4", "c6"])
+    assert after["says"].startswith("Yes: 1.e4.") and after["says"].count("Your pawn takes space") == 1
+    wrong = walks.in_words(walk["id"], "Nf3")
+    assert wrong["step"] == 2 and "Nf3 is a good move too" in wrong["says"]
+    shown = walks.in_words(walk["id"])
+    assert shown["step"] == 3 and shown["says"].startswith("It is 2.d4.")
+
+
+def test_again_plays_the_move_they_found_without_telling_it_twice(stockfish):
+    walk = at_the_question()
+    walks.attempt(walk["id"], "e5")
+    walks.go(walk["id"], "next")
+    again = walks.go(walk["id"], "again")
+    assert played(again) == ["e5"] and "It was" not in again["says"]
+
+
 def test_going_on_without_finding_it_shows_the_move(stockfish):
     walk = at_the_question()
     after = walks.go(walk["id"], "next")
@@ -358,10 +329,17 @@ def test_every_note_with_a_board_makes_a_lesson_with_legal_moves(stockfish):
 
 
 def test_any_legal_line_can_be_a_lesson(stockfish):
-    made = plan.of_line(chess.STARTING_FEN, ucis("1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#"), "The Scholar's Mate")
+    moves = ["e4", "e5", "Qh5", "b8c6", "Bc4", "Nf6", "Qxf7#"]
+    made = plan.of_line(chess.STARTING_FEN, moves, "The Scholar's Mate")
     steps = through(walks.start(made, "together", "s1"))
     assert steps[0]["title"] == "The Scholar's Mate" and steps[-1]["status"] == "done"
     assert any("Checkmate" in s["says"] for s in steps)
+    with pytest.raises(plan.PlanError, match="Ke5 cannot be played"):
+        plan.of_line(chess.STARTING_FEN, ["e4", "Ke5"], "Nonsense")
+    with pytest.raises(plan.PlanError, match="not a legal position"):
+        plan.of_line("8/8/8/8/8/8/8/8 w - - 0 1", ["e4"], "Nonsense")
+    with pytest.raises(plan.PlanError, match="1 to 40 moves"):
+        plan.of_line(chess.STARTING_FEN, [], "Nothing")
 
 
 # ---------- choices, and what the coach is told ----------
@@ -391,8 +369,8 @@ def test_the_coach_is_told_where_the_player_is_and_what_not_to_say(stockfish):
 def test_the_board_tells_the_coach_about_the_lesson(stockfish):
     walk = walks.go(start()["id"], "next")
     shown = {
-        "mode": "free", "start_fen": walk["board"]["fen"], "fen": walk["board"]["fen"], "orientation": "white", "moves": [],
-        "event_id": walk["board"]["id"], "walk": {"id": walk["id"]},
+        "mode": "free", "start_fen": walk["board"]["fen"], "fen": walk["board"]["fen"], "orientation": "white",
+        "moves": [], "event_id": walk["board"]["id"], "walk": {"id": walk["id"]},
     }  # fmt: skip
     parsed = practice.parse_state(shown)
     assert practice.on_a_step(parsed)
@@ -410,3 +388,39 @@ def test_the_list_has_the_last_one_used_first(stockfish, monkeypatch):
     listed = walks.summaries()
     assert [w["id"] for w in listed] == [one["id"], two["id"]]
     assert "says" not in listed[0] and "board" not in listed[0]
+
+
+# ---------- over the API ----------
+
+
+def test_a_lesson_over_the_api(stockfish, chat_client):
+    asked = {"opening": "Caro-Kann Defense: Test Variation", "how": "you_play"}
+    walk = chat_client.post("/api/walks", json=asked).json()
+    assert walk["title"] == "The Test Variation" and walk["board"]["kind"] == "find_move"
+    path = f"/api/walks/{walk['id']}"
+    tried = chat_client.post(f"{path}/try", json={"move": "e2e4"}).json()
+    assert tried["result"] == "right" and tried["choices"] is None
+    after = chat_client.post(f"{path}/go", json={"to": "next"}).json()
+    assert after["step"] == 2 and chat_client.get(path).json()["says"] == after["says"]
+    clue = chat_client.post(f"{path}/help", json={}).json()
+    assert clue["result"] == "clue" and "d4" not in clue["says"]
+    assert chat_client.post(f"{path}/help", json={"show": True}).json()["line"][0]["san"] == "d4"
+    listed = chat_client.get("/api/walks").json()["walks"]
+    assert [w["id"] for w in listed] == [walk["id"]] and "board" not in listed[0]
+
+
+def test_what_the_api_refuses(stockfish, chat_client):
+    line = {"fen": chess.STARTING_FEN, "moves": ["e4", "e9"], "title": "A line"}
+    for body, status in (
+        ({}, 400),
+        ({"opening": "Caro-Kann", "note": "endgames/lucena"}, 400),
+        ({"opening": "Nothing Like It"}, 404),
+        ({"note": "endgames/nothing"}, 404),
+        ({"line": line}, 400),
+        ({"opening": "Caro-Kann", "how": "slowly"}, 400),
+    ):
+        out = chat_client.post("/api/walks", json=body)
+        assert out.status_code == status and out.json()["error"]["message"], body
+    assert chat_client.get("/api/walks/walk_none").status_code == 404
+    walk = chat_client.post("/api/walks", json={"line": line | {"moves": ["e4", "c6"]}}).json()
+    assert chat_client.post(f"/api/walks/{walk['id']}/try", json={"move": "e5"}).status_code == 400

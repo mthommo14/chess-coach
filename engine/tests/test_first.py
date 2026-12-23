@@ -101,7 +101,7 @@ def test_a_lesson_is_answered_from_its_own_line():
 def test_a_clue_goes_by_the_answer_of_the_puzzle(monkeypatch):
     puzzle = {"set_id": None, "puzzle_id": "lichess:x", "status": "solving"}
     stored = {"fen": HANGS, "solution": [{"uci": "h5f7"}, {"uci": "e8f7"}, {"uci": "g1f3"}], "acceptable": []}
-    monkeypatch.setattr(board, "_stored", lambda p: stored)
+    monkeypatch.setattr(board, "stored_puzzle", lambda p: stored)
     at = shown(mode="puzzle", puzzle=puzzle)
     said = first.opening("give me a clue then, not the answer", at)
     assert said == "Look at every check you have. One of them works."

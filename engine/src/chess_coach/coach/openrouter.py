@@ -49,6 +49,9 @@ MORE = re.compile(
 )
 
 
+FOR_THE_APP = ("board", "choices", "play", "watch", "level")  # fields that repeat for the app what the rest says
+
+
 class OverBudgetError(RuntimeError):
     """The day's money for the coach is spent."""
 
@@ -106,6 +109,7 @@ class OpenRouterClient:
         they answer it, with `opening` before them, the model is not asked at all (`ready.py`)."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt}]
+        self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
         self._aside = []
         self._first = list(first)
         self._question, self._opening = prompt.rsplit("]", 1)[-1], opening
@@ -155,7 +159,12 @@ class OpenRouterClient:
                     if self._stop.is_set():
                         failed = "error_during_execution"
                         break
-                    continue
+                    if len(self._ready) < len(calls):
+                        continue
+                    text = " ".join(self._ready)
+                    self._new.append({"role": "assistant", "content": text})
+                    yield AssistantMessage(content=[TextBlock(text=text)], model=model())
+                    break
                 said = reply["content"] or ""
                 text, problem = self._proof(said, last=proofs == MOST_PROOFS)
                 if problem:
@@ -184,14 +193,15 @@ class OpenRouterClient:
     async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
         """Run the tools of one reply. The app gets everything they return; the model does not get the board, which
         only repeats for the app what the rest of the result says in words."""
-        asked = [(c, *_arguments(c)) for c in calls]
+        asked, self._ready = [(c, *_arguments(c)) for c in calls], []
         yield AssistantMessage(
             content=[ToolUseBlock(id=c["id"], name=c["function"]["name"], input=args) for c, args, _ in asked],
             model=model(),
         )
         for c, args, problem in asked:
             payload, ok = await self._run(c["function"]["name"], args, problem)
-            told = {k: v for k, v in payload.items() if k != "board"}
+            told = {k: v for k, v in payload.items() if k not in FOR_THE_APP}
+            self._ready += [payload["says"]] if ok and payload.get("says") else []
             self._new.append({"role": "tool", "tool_call_id": c["id"], "content": tools.as_text(told)})
             result = ToolResultBlock(tool_use_id=c["id"], content=tools.as_text(payload), is_error=not ok)
             yield UserMessage(content=[result])

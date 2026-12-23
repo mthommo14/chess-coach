@@ -8,20 +8,20 @@ board, so a step is right and there at once whichever model the coach runs on, a
 import contextvars
 import logging
 import threading
+from dataclasses import dataclass, replace
 
 import chess
 
 from chess_coach import exchange, level, openings, state, words
 from chess_coach.coach import board as practice
-from chess_coach.coach import facts, ideas, plan
-from chess_coach.coach.plan import PlanError, Step
+from chess_coach.coach import facts, first_steps, ideas, plan
+from chess_coach.coach.plan import Step
 from chess_coach.stockfish import EngineFailedError
 
 log = logging.getLogger("chess_coach.walks")
 
 HOW = ("together", "you_play", "watch")
 TO = ("next", "back", "again", "start", "pause")
-MOST_MOVES = 40  # in a line somebody sends
 MOST_LISTED = 30
 QUICK = ("strong", "master")  # who gets the moves with few words, from the one that matters
 AS_GOOD = 5.0  # points of win chance below Stockfish's best: the band Chess.com calls Good
@@ -32,8 +32,11 @@ class WalkError(ValueError):
     """Something that cannot be done at this step, in words the player can read."""
 
 
-class UnknownWalkError(KeyError):
+class UnknownWalkError(WalkError):
     """No lesson has that id."""
+
+    def __init__(self, walk_id: str):
+        super().__init__(f"There is no lesson {walk_id}.")
 
 
 # ---------- starting, and what is worked out later ----------
@@ -48,7 +51,7 @@ def start(made: dict, how: str, session_id: str | None) -> dict:
         raise WalkError(f"how is one of {', '.join(HOW)}.")
     first, quick = made["parts"][0], level.current().name in QUICK
     place = {"part": first["id"], "at": plan.steps(first, how, quick)[0].end, "how": how, "paused": False,
-             "solved": False, "tries": 0, "clues": 0, "done": []}  # fmt: skip
+             "found": None, "before": None, "tries": 0, "clues": 0, "done": []}  # fmt: skip
     walk_id = state.add_walk(session_id, made, place)
     if not plan.finished(made):
         _finish_in_the_background(walk_id)
@@ -121,9 +124,11 @@ class _Here:
         self.index = next((i for i, s in enumerate(self.steps) if s.end >= at), len(self.steps) - 1)
         self.step = self.steps[self.index]
         self.me = chess.WHITE if self.part["side"] == "white" else chess.BLACK
-        # A move the player has found is on their board already.
-        found = self.place["solved"] and not self.step.asks
-        self.begins = min(self.step.start + (1 if found else 0), self.step.end)
+        # The move they were asked for before this step is not told again once they have found it, and not played
+        # again when it is on their board.
+        before = self.place["before"]
+        self.begins = self.step.start + (before == "board")
+        self.tells = self.step.start + bool(before)
 
     @property
     def last(self) -> bool:
@@ -133,7 +138,7 @@ class _Here:
     def status(self) -> str:
         if self.place["paused"]:
             return "paused"
-        if not self.last or (self.step.asks and not self.place["solved"]):
+        if not self.last or (self.step.asks and not self.place["found"]):
             return "going"
         done = {*self.place["done"], self.part["id"]}
         return "done" if all(p["id"] in done for p in self.plan["parts"]) else "part_done"
@@ -214,13 +219,14 @@ def go(walk_id: str, to: str | None = None, part: str | None = None, how: str | 
     elif to == "back":
         _back(walk)
     elif to or how:
-        _arrive(place, _Here(walk).step.end)
+        _arrive(place, _Here(walk).step.end, before=place["before"] and "chat")
     walk["updated_at"] = state.save_walk_place(walk_id, place)
     return _view(_wait_if_last(walk))
 
 
-def _arrive(place: dict, at: int, *, solved: bool = False) -> None:
-    place.update(at=at, solved=solved, tries=0, clues=0, paused=False)
+def _arrive(place: dict, at: int, *, before: str | None = None) -> None:
+    """At a step. `before` is how the move asked for in the last one was found: on the `board`, in the `chat` or not."""
+    place.update(at=at, found=None, before=before, tries=0, clues=0, paused=False)
 
 
 def _enter(walk: dict, part_id: str) -> None:
@@ -232,7 +238,7 @@ def _enter(walk: dict, part_id: str) -> None:
 def _next(walk: dict) -> None:
     here, place = _wait_if_last(walk), walk["place"]
     if not here.last:
-        _arrive(place, here.steps[here.index + 1].end, solved=place["solved"] and here.step.asks)
+        _arrive(place, here.steps[here.index + 1].end, before=place["found"])
         return
     if here.part["id"] not in place["done"]:
         place["done"].append(here.part["id"])
@@ -269,14 +275,21 @@ def attempt(walk_id: str, text: str) -> dict:
     except ValueError as err:
         raise WalkError(f"{text} is not a legal move there.") from err
     if move == answer:
-        place["solved"], place["paused"] = True, False
+        place["found"], place["paused"] = "board", False
         state.save_walk_place(walk_id, place)
         idea = ideas.line(b.fen(), [move.uci()], here.me)[0]
         yes = "Yes" if place["tries"] == 0 else "That is it"
+        if first_steps.is_one(here.plan):
+            return _tried(
+                "right", f"{yes}! {first_steps.found(here.part)}", place, arrows=_arrows(move, idea.aims, True)
+            )
         return _tried("right", f"{yes}: {_san(b, move)}. {idea.says}", place, arrows=_arrows(move, idea.aims, True))
     place["tries"] += 1
     state.save_walk_place(walk_id, place)
     piece = [chess.square_name(answer.from_square)] if place["tries"] > 1 else []
+    if first_steps.is_one(here.plan):
+        says, line = first_steps.not_it(here.part, b, move)
+        return _tried("wrong" if line else "good", says, place, line=line, highlights=piece)
     try:
         found = _runs_into(b, move)
     except EngineFailedError:
@@ -287,6 +300,19 @@ def attempt(walk_id: str, text: str) -> dict:
     if place["tries"] > 1:
         says += f" {_clue(here, more=True)}"
     return _tried("wrong", says, place, line=found["line"], highlights=piece)
+
+
+def in_words(walk_id: str, move: str | None = None) -> dict:
+    """The answer to a step said in the chat, or asked for there without a `move`. The coach plays it and goes on, so
+    this returns the lesson at the next step with both in `says`, or the same step when it was not the move."""
+    found = attempt(walk_id, move) if move else help(walk_id, show=True)
+    walk = _load(walk_id)
+    if found["result"] not in ("right", "shown"):
+        return view(walk_id) | {"says": found["says"], "result": found["result"]}
+    walk["place"]["found"] = "chat"
+    state.save_walk_place(walk_id, walk["place"])
+    after = go(walk_id, "next")
+    return after | {"says": f"{found['says']} {after['says']}", "result": found["result"]}
 
 
 def _runs_into(b: chess.Board, move: chess.Move) -> dict:
@@ -313,16 +339,24 @@ def help(walk_id: str, show: bool = False) -> dict:
     walk = _load(walk_id)
     here, place = _Here(walk), walk["place"]
     b, answer = here.board(here.step.end), here.answer
+    plainly = first_steps.is_one(here.plan)
     if show:
-        place["solved"] = True
+        place["found"] = "board"
         state.save_walk_place(walk_id, place)
         idea = ideas.line(b.fen(), [answer.uci()], here.me)[0]
-        line = [{"uci": answer.uci(), "san": b.san(answer), "says": idea.says, "attacks": idea.aims}]
-        return _tried("shown", f"It is {_san(b, answer)}. {idea.says}", place, line=line)
+        said = first_steps.found(here.part) if plainly else idea.says
+        line = [{"uci": answer.uci(), "san": b.san(answer), "says": said, "attacks": idea.aims}]
+        return _tried(
+            "shown", f"Here it is. {said}" if plainly else f"It is {_san(b, answer)}. {said}", place, line=line
+        )
     place["clues"] += 1
     state.save_walk_place(walk_id, place)
     more = place["clues"] > 1
     piece = [chess.square_name(answer.from_square)] if more else []
+    if plainly:
+        piece, to = [chess.square_name(answer.from_square)], chess.square_name(answer.to_square)
+        said = "Move the marked piece to the other marked square." if more else "The marked piece is the one to move."
+        return _tried("clue", said, place, highlights=[*piece, to] if more else piece)
     if place["clues"] > 2:
         said = f"It goes to {chess.square_name(answer.to_square)}."
         return _tried("clue", said, place, highlights=[*piece, chess.square_name(answer.to_square)])
@@ -349,7 +383,8 @@ def _the(title: str) -> str:
 
 def _told(here: _Here) -> list[ideas.Idea]:
     """What each move of the part is for. All of it at once: a move can take back what the one before it took."""
-    return ideas.line(here.part["fen"], here.part["moves"], here.me)
+    told = ideas.line(here.part["fen"], here.part["moves"], here.me)
+    return [replace(i, says=first_steps.found(here.part)) for i in told] if first_steps.is_one(here.plan) else told
 
 
 def _words(here: _Here) -> str:
@@ -357,16 +392,19 @@ def _words(here: _Here) -> str:
     if here.place["paused"]:
         return "We stop here. Say carry on when you are ready."
     part, step, told = here.part, here.step, _told(here)
+    if first_steps.is_one(here.plan):
+        before, watching = here.place["before"], here.place["how"] == "watch"
+        return first_steps.words(part, asks=step.asks, told=bool(before), watching=watching)
     out = [_opens(here)] if here.index == 0 else []
-    fen, ucis = here.board(here.begins).fen(), part["moves"][here.begins : step.end]
-    missed = here.index > 0 and here.steps[here.index - 1].asks and here.begins == step.start  # and not found
+    fen, ucis = here.board(here.tells).fen(), part["moves"][here.tells : step.end]
+    missed = here.index > 0 and here.steps[here.index - 1].asks and not here.place["before"]
     if ucis and here.quick:
         out.append(f"{words.numbered(fen, ucis)}.")
     elif missed:
         out.append(f"It was {words.numbered(fen, ucis[:1])}.")
     elif len(ucis) > 2:
         out.append(f"First comes {words.numbered(fen, ucis[:-2])}.")
-    for ply in range(here.begins, step.end):
+    for ply in range(here.tells, step.end):
         mine = told[ply]
         if ply == part["slip"]:
             move = _san(here.board(ply), chess.Move.from_uci(part["moves"][ply]))
@@ -422,6 +460,8 @@ def _makes_it(here: _Here) -> bool:
 
 def _prompt(here: _Here) -> str:
     part = here.part
+    if first_steps.is_one(here.plan):
+        return first_steps.task(part)
     if part["slip"] is not None and here.step.end == part["slip"] + 1:
         return "Find what their mistake allows."
     if _makes_it(here):
@@ -496,6 +536,17 @@ def _choices(here: _Here) -> dict | None:
         options.append({"label": label, "message": f"{label}.", "do": {"tool": tool, "args": args}})
 
     ids = [p["id"] for p in here.plan["parts"]]
+    if first_steps.is_one(here.plan):
+        if part["id"] != ids[-1]:
+            follows = here.plan["parts"][ids.index(part["id"]) + 1]
+            offer(f"Next: {follows['name'].lower()}", "lesson_step", walk_id=walk_id, part=follows["id"])
+        elif note := first_steps.after(here.plan):
+            offer(f"Next: {note.title.lower()}", "teach", note=note.id, how="together")
+        else:
+            offer(
+                "Play on from here", "start_practice_game", fen=here.board(len(part["moves"])).fen(), color=part["side"]
+            )
+        return {"prompt": None, "options": options}
     for after in ids[ids.index(part["id"]) + 1 :][:1]:
         name = _part_of(here.walk, after)["name"]
         label = {"next": "Show me what comes next", "trap": "Show me a trap"}.get(after, f"On to {name.lower()}")
@@ -510,6 +561,21 @@ def _choices(here: _Here) -> dict | None:
     elif not end.is_game_over():
         offer("Play it against Stockfish", "start_practice_game", fen=end.fen(), color=part["side"])
     return {"prompt": "What next?", "options": options} if options else None
+
+
+@dataclass(frozen=True)
+class Now:
+    """What a message about the lesson may mean at this step."""
+
+    asks: chess.Board | None  # where a move is asked for, until it is found
+    paused: bool
+    choices: dict
+
+
+def now(walk_id: str) -> Now:
+    here = _wait_if_last(_load(walk_id))
+    asks = here.board(here.step.end) if here.step.asks and not here.place["found"] else None
+    return Now(asks, here.place["paused"], (here.last and _choices(here)) or {"options": []})
 
 
 # ---------- for the coach ----------
@@ -529,12 +595,8 @@ def described(walk_id: str) -> list[str]:
         f'step: "{_words(here)}" It waits there while you talk about something else. `lesson_step` goes on with it.',
         f"The whole line of this part: {words.numbered(b.fen(), part['moves']) or 'a position only'}.",
     ]  # fmt: skip
-    if here.step.asks and not here.place["solved"]:
+    if here.step.asks and not here.place["found"]:
         at = here.board(here.step.end)
         out.append(f"They are asked for a move there. THE ANSWER, not to be said unless they ask for it: "
                    f"{_san(at, here.answer)}.")  # fmt: skip
     return out
-
-
-__all__ = ["PlanError", "UnknownWalkError", "WalkError", "attempt", "described", "go", "help", "start", "summaries",
-           "view"]  # fmt: skip

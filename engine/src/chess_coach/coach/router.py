@@ -1,4 +1,4 @@
-"""POST /api/chat, GET /api/chat/{session_id} and POST /api/chat/{session_id}/interrupt."""
+"""POST /api/chat, GET /api/chat/{session_id}, POST /api/chat/{session_id}/interrupt and POST /api/watch."""
 
 import asyncio
 import contextlib
@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from chess_coach.api import ApiError
-from chess_coach.coach import board
+from chess_coach.coach import board, walks_api, watch
 from chess_coach.coach.chat import ChatManager, TurnTakenError
 
 FEN = Field(min_length=10, max_length=120)
@@ -39,6 +39,7 @@ class BoardPuzzleIn(BaseModel):
     wrong_moves: list[WrongMoveIn] = Field(default_factory=list, max_length=50)
     hints: int = Field(default=0, ge=0, le=100)
     revealed: StrictBool = False
+    said: list[str] = Field(default_factory=list, max_length=10)
 
 
 class BoardLessonIn(BaseModel):
@@ -60,12 +61,17 @@ class BoardGameIn(BaseModel):
     ply: int = Field(ge=0, le=1000)
 
 
+class BoardWalkIn(BaseModel):
+    id: str = ID
+
+
 class BoardIn(BaseModel):
     mode: Literal["free", "position", "line", "find_move", "puzzle", "lesson"]
     event_id: str | None = Field(default=None, max_length=120)
     puzzle: BoardPuzzleIn | None = None
     lesson: BoardLessonIn | None = None
     game: BoardGameIn | None = None
+    walk: BoardWalkIn | None = None
     orientation: Literal["white", "black"] = "white"
     start_fen: str = FEN
     moves: list[BoardMoveIn] = Field(default_factory=list, max_length=600)
@@ -75,8 +81,26 @@ class BoardIn(BaseModel):
 
 class ChatIn(BaseModel):
     session_id: str | None = Field(default=None, max_length=100)
-    message: str = Field(default="", max_length=4000)
+    message: str = Field(default="", max_length=20_000)  # a whole game fits
     board: BoardIn | None = None
+
+
+class SaidIn(BaseModel):
+    puzzle_id: str | None = Field(default=None, max_length=200)
+    reason: Literal["second_miss", "stuck", "hard", "missed", "set_done"]
+
+
+class WatchIn(BaseModel):
+    board: BoardIn
+    seconds: float = Field(ge=0)
+    said: list[SaidIn] = Field(default_factory=list, max_length=300)
+
+
+def _parsed(sent: BoardIn) -> board.BoardState:
+    try:
+        return board.parse_state(sent.model_dump())
+    except board.BoardError as err:
+        raise ApiError(400, "bad_request", f"The board is not valid: {err}") from err
 
 
 class Answer(StreamingResponse):
@@ -114,12 +138,7 @@ def chat_router(manager: ChatManager) -> APIRouter:
         answering = body.board is not None and body.board.answer is not None
         if not message and not answering:
             raise ApiError(400, "bad_request", "The message is empty.")
-        parsed = None
-        if body.board is not None:
-            try:
-                parsed = board.parse_state(body.board.model_dump())
-            except board.BoardError as err:
-                raise ApiError(400, "bad_request", f"The board is not valid: {err}") from err
+        parsed = _parsed(body.board) if body.board is not None else None
         try:
             if body.session_id is not None and not await manager.take_over(body.session_id):
                 raise TurnTakenError(body.session_id)
@@ -143,5 +162,11 @@ def chat_router(manager: ChatManager) -> APIRouter:
     async def interrupt(session_id: str) -> dict:
         await manager.interrupt(session_id)
         return {"ok": True}
+
+    @router.post("/watch")
+    def look(body: WatchIn) -> dict:
+        return watch.remark(_parsed(body.board), body.seconds, [s.model_dump() for s in body.said])
+
+    router.include_router(walks_api.router())
 
     return router

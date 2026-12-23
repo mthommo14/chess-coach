@@ -6,7 +6,7 @@ from typing import Any
 
 from chess_coach.coach import messages
 from chess_coach.coach.messages import ResultMessage, kind
-from chess_coach.coach.tools import BOARD_TOOLS, LABELS, SERVER
+from chess_coach.coach.tools import LABELS, SERVER, SHOWN
 
 PING = ": ping\n\n"
 TOOL_PREFIX = f"mcp__{SERVER}__"
@@ -33,7 +33,8 @@ def _tool_payload(content: Any) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-SET_TOOLS = ("create_puzzle_set", "build_training_set", "open_puzzle_set")  # the app shows a card for their set
+NAMES = {"set": "puzzle_set"}  # the events that are not called what the field of the tool's result is
+WRAPPED = ("set", "lesson", "level")  # these come as {"set": ...}, the others as they are
 
 
 class Translator:
@@ -45,6 +46,7 @@ class Translator:
         self.sent_text = False
         self.tool_since_text = False
         self.interrupted = False
+        self.choices: dict | None = None  # kept to the end, because they belong to the words that come before them
         self.result: ResultMessage | None = None
         self.problem: str | None = None  # why Claude did not answer, when it says so
 
@@ -97,22 +99,34 @@ class Translator:
                 # What a failed call says is written for the coach, which reads it and tries again.
                 summary = str(payload.get("summary") or "Done")[:160] if ok else "That did not work"
                 out.append(("tool_end", {"id": block.tool_use_id, "ok": ok, "summary": summary}))
-                if ok and name in SET_TOOLS and isinstance(payload.get("set"), dict):
-                    out.append(("puzzle_set", {"set": payload["set"]}))
-                if ok and name == "create_opening_lesson" and isinstance(payload.get("lesson"), dict):
-                    out.append(("lesson", {"lesson": payload["lesson"]}))
-                if ok and name in BOARD_TOOLS and isinstance(payload.get("board"), dict):
-                    out.append(("board", payload["board"]))
+                if ok:
+                    out += self._shown(SHOWN.get(name or "", ()), payload)
         elif what == "ResultMessage":
             self.result = msg
             if msg.is_error and not self.interrupted:
                 out.append(("error", error_for_result(msg, self.problem)))
         return out
 
+    def _shown(self, fields: tuple[str, ...], payload: dict) -> list[tuple[str, dict]]:
+        """What the app shows of a result."""
+        out = []
+        for field in fields:
+            if not isinstance(found := payload.get(field), dict):
+                continue
+            if field == "choices":
+                self.choices = found
+            else:
+                out.append((NAMES.get(field, field), {field: found} if field in WRAPPED else found))
+        return out
+
     def finish(self) -> list[tuple[str, dict]]:
-        """Close tool calls that never got a result (for example after an interrupt)."""
+        """Close tool calls that never got a result (for example after an interrupt), and give the buttons for what was
+        said."""
         out = [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
         self.open_tools.clear()
+        if self.choices and self.sent_text and not self.interrupted:
+            out.append(("choices", self.choices))
+        self.choices = None
         return out
 
 

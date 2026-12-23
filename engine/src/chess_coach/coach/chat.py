@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from chess_coach import state, turns
-from chess_coach.coach import board, first, openrouter, tools
+from chess_coach.coach import board, direct, first, messages, openrouter, tools
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
@@ -78,14 +78,15 @@ def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = T
 def _prompt(message: str, parsed: board.BoardState | None, session_id: str) -> str:
     """The message with the board he sent described before it. Runs Stockfish for an answer or a wrong try."""
     board.remember_typed(session_id, message)
-    if parsed is None:
-        return message
-    try:
-        block = board.describe(parsed, session_id)
-    except Exception as err:  # the message still goes through with the bare position
-        log.warning("could not describe the board: %s", err)
-        block = f"[The Practice board: {parsed.screen.fen()} on screen, mode {parsed.mode}.]"
-    return f"{block}\n\n{message}" if message else block
+    # A model from OpenRouter has the whole conversation in its own record already (`_by_itself`).
+    parts = [] if openrouter.enabled() else [direct.since_the_coach(session_id)]
+    if parsed is not None:
+        try:
+            parts.append(board.describe(parsed, session_id))
+        except Exception as err:  # the message still goes through with the bare position
+            log.warning("could not describe the board: %s", err)
+            parts.append(f"[The Practice board: {parsed.screen.fen()} on screen, mode {parsed.mode}.]")
+    return "\n\n".join(p for p in (*parts, message) if p)
 
 
 def new_client(session_id: str, resume: bool):
@@ -300,6 +301,8 @@ class ChatManager:
                 await queue.put(sse(name, data))
 
         try:
+            if await self._by_itself(turn, message, parsed, emit):
+                return
             prompt = await asyncio.to_thread(_prompt, message, parsed, turn.session_id)
             client = new_client(turn.session_id, resume)
             await client.connect()
@@ -334,6 +337,28 @@ class ChatManager:
             await emit(tr.finish())
             await self._keep(turn)
             await queue.put(None)
+
+    async def _by_itself(self, turn: Turn, message: str, parsed: board.BoardState | None, emit) -> bool:
+        """Answer without the coach when the message plainly asks for one thing (`direct.py`). Whether that was done."""
+        try:
+            do = await asyncio.to_thread(direct.find, message, parsed, turn.session_id)
+        except Exception:
+            log.exception("could not tell whether the app can answer by itself")
+            return False
+        if do is None:
+            return False
+        tr, call = turn.translator, direct.new_id()
+        await emit(tr.feed(messages.AssistantMessage([messages.ToolUseBlock(call, do.tool, do.args)], model="")))
+        payload, ok = await asyncio.to_thread(direct.run, do, parsed, turn.session_id)
+        await emit(tr.feed(messages.UserMessage([messages.ToolResultBlock(call, tools.as_text(payload), not ok)])))
+        if turn.interrupt_requested:
+            return True
+        if ok:
+            await emit(tr.feed(messages.AssistantMessage([messages.TextBlock(payload["says"])], model="")))
+            if openrouter.enabled():
+                said = [{"role": "user", "content": message}, {"role": "assistant", "content": payload["says"]}]
+                await asyncio.to_thread(state.add_chat_messages, turn.session_id, said)
+        return ok
 
     async def _keep(self, turn: Turn) -> None:
         """Store the answer as it was told, before anyone hears that it has ended."""

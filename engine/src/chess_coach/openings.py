@@ -232,7 +232,7 @@ class Book:
         names = {norm(o.name): o for o in pool}
         close = difflib.get_close_matches(norm(query), list(names), n=limit, cutoff=0.6)
         # A name sharing a real word of the query: "Flying Monkey Attack" -> "Monkey's Bum".
-        specific = [w for w in words if len(w) >= 4 and w not in _GENERIC]
+        specific = [w for w in words if len(w) >= 4 and w not in GENERIC]
         shared = sorted((n for n in names if any(w in n for w in specific)), key=lambda n: (len(names[n].uci), n))
         out: list[Opening] = []
         for n in [*shared, *close]:
@@ -242,8 +242,8 @@ class Book:
 
 
 # Words in so many names that sharing one says nothing.
-_GENERIC = {"attack", "gambit", "defense", "defence", "opening", "game", "variation", "system", "line", "main",
-            "countergambit", "accepted", "declined", "the"}  # fmt: skip
+GENERIC = {"attack", "gambit", "defense", "defence", "opening", "game", "variation", "system", "line", "main",
+           "countergambit", "accepted", "declined", "the"}  # fmt: skip
 
 # What people call an opening, as the dataset names it; tried when the words as given match nothing.
 _ALIASES = {

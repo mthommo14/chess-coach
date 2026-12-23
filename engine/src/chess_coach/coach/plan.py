@@ -6,12 +6,14 @@ moves and no words: `walks.py` finds those when a step is shown, for whoever is 
 """
 
 import logging
+import re
 from dataclasses import dataclass
 
 import chess
 import chess.engine
 
-from chess_coach import events, exchange, knowledge, lessons, openings
+from chess_coach import events, exchange, knowledge, lessons, notesearch, openings
+from chess_coach.coach import board as practice
 from chess_coach.coach import engine, ideas
 from chess_coach.stockfish import MATE_CP, EngineFailedError, win_pct
 
@@ -22,6 +24,7 @@ SCAN_DEPTH, SCAN_SECONDS = 12, 4.0  # every move of theirs at once, to find the 
 PROOF_DEPTH, PROOF_SECONDS = 18, 6.0  # what a slip runs into
 AT_LEAST = 10  # moves by both sides that an opening is followed to
 FOLLOWED = 4  # and at least this many past its own moves
+MOST_MOVES = 40  # in a line somebody sends
 LONG = 30  # a line this long is a game: it stops only where something is given up, and at mate
 SLIP = 15.0  # points of win chance a slip gives away
 WINNING = 65.0  # the player's win chance after it, at the least
@@ -69,7 +72,7 @@ def steps(part: dict, how: str, quick: bool = False) -> list[Step]:
 
 def _part(id: str, name: str, fen: str, moves: list[str] | None, side: str, **more) -> dict:
     out = {"id": id, "name": name, "fen": fen, "moves": moves, "side": side, "asks": [], "slip": None, "opens": None,
-           "remarks": [], "closes": None, "goal": None}  # fmt: skip
+           "remarks": [], "closes": None, "goal": None, "asked": None}  # fmt: skip
     return out | more
 
 
@@ -97,6 +100,50 @@ def find_opening(name: str) -> openings.Opening:
         return close[0]
     hint = f" The closest are {'; '.join(o.name for o in close)}." if close else ""
     raise PlanError(f'The opening book has no "{name}".{hint}')
+
+
+def named(text: str) -> openings.Opening | knowledge.Note | None:
+    """The one thing with this name that can be shown on a board: an opening, or a note on something else."""
+    asked, family = _telling(text), {}
+    found, exact = openings.book().search(text, limit=50)
+    for o in found if asked and exact else []:
+        if asked == _telling(o.name) or asked in map(_telling, re.split("[:,]", o.name)):
+            family.setdefault(_telling(o.name.split(":")[0]), o)
+    if len(family) > 1 and asked not in family:  # every other opening has an Exchange Variation
+        return None
+    shown, name = [n for n in knowledge.notes().values() if n.boards], _title(text)
+    notes = [n for n in shown if name == _title(n.title)] or [n for n in shown if name in _names(n)]
+    if len(notes) > 1:
+        return None
+    notes = notes or [n for n in shown if name in map(_short, _names(n))]
+    if len(notes) == 1:
+        return find_opening(notes[0].opening) if notes[0].opening else notes[0]
+    return family.get(asked) or next(iter(family.values()), None)
+
+
+def _title(text: str) -> str:
+    return notesearch.plain(text).removeprefix("the ").removesuffix("s")
+
+
+def _names(note: knowledge.Note) -> set[str]:
+    """What people call the thing a note is about: its title, either half of one with a colon, and its keywords."""
+    return {_title(name) for name in (note.title, *note.title.split(":"), *note.keywords.split(","))}
+
+
+def _short(name: str) -> str:
+    """The Lucena for the Lucena position, the Evans for the Evans Gambit."""
+    first, _, last = name.rpartition(" ")
+    return first if last in ("position", "opening", "game", "defence", "gambit", "system") else name
+
+
+def _telling(name: str) -> tuple[str, ...]:
+    """The words that tell one opening from another: "Caro-Kann Advance" is the Caro-Kann Defense: Advance Variation."""
+    return tuple(w for w in _words(name) if w not in openings.GENERIC - {"accepted", "declined"})
+
+
+def _words(name: str) -> list[str]:
+    words = [openings.norm(w) for w in re.split(r"[\s:,-]+", name)]
+    return ["defense" if w == "defence" else w for w in words if w and w != "the"]
 
 
 def _note_of(opening: openings.Opening) -> knowledge.Note | None:
@@ -156,15 +203,29 @@ def _of_board(note: knowledge.Note, shown: knowledge.Board, n: int, side: str | 
     side = side or (note.orientation if note.topic in ("openings", "games") else mover)
     moves = [m["uci"] for m in shown.line] or ([shown.answer["uci"]] if shown.answer else [])
     goal = shown.claim if shown.claim in ("win", "draw") and mover == side else None
-    asks = _asks(shown.start, moves, side) if moves else []
-    return _part(f"b{n}", f"Position {n}", chess.Board(shown.start).fen(), moves, side, closes=shown.text, goal=goal,
-                 asks=asks)  # fmt: skip
+    asks = [0] if shown.ask else _asks(shown.start, moves, side) if moves else []
+    return _part(f"b{n}", shown.name or f"Position {n}", chess.Board(shown.start).fen(), moves, side, closes=shown.text,
+                 goal=goal, asks=asks, asked=shown.ask)  # fmt: skip
 
 
 def of_line(fen: str, moves: list[str], title: str, side: str | None = None) -> dict:
-    board = chess.Board(fen)
-    side = side or ("white" if board.turn else "black")
-    part = _part("moves", "The moves", board.fen(), moves, side, asks=_asks(fen, moves, side))
+    """Any legal line, its moves written either way."""
+    if not 1 <= len(moves) <= MOST_MOVES:
+        raise PlanError(f"A line has 1 to {MOST_MOVES} moves.")
+    try:
+        board = chess.Board(fen)
+    except ValueError as err:
+        raise PlanError("That is not a legal position.") from err
+    if not board.is_valid():
+        raise PlanError("That is not a legal position.")
+    side, played, ucis = side or ("white" if board.turn else "black"), board.copy(), []
+    for text in moves:
+        try:
+            ucis.append(practice.parse_move(played, text).uci())
+        except ValueError as err:
+            raise PlanError(f"{text} cannot be played there.") from err
+        played.push_uci(ucis[-1])
+    part = _part("moves", "The moves", board.fen(), ucis, side, asks=_asks(fen, ucis, side))
     return {"title": title, "opening": None, "note": None, "win": None, "parts": [part]}
 
 

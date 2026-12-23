@@ -32,6 +32,7 @@ from chess_coach import (
     jobs,
     knowledge,
     lessons,
+    level,
     notesearch,
     openings,
     play,
@@ -42,7 +43,7 @@ from chess_coach import (
     training,
     validate,
 )
-from chess_coach.coach import board, engine, explain
+from chess_coach.coach import board, doing, engine, explain, plan, setups, walks
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import numbered
@@ -87,11 +88,33 @@ LABELS = {
     "update_memory": "Updating the notes",
     "start_practice_game": "Setting up a practice game",
     "play_practice_move": "Playing the move",
+    "teach": "Setting up the lesson",
+    "lesson_step": "Going on with the lesson",
+    "offer_choices": "Asking you",
+    "watch_solving": "Getting ready to watch",
+    "set_level": "Noting how you play",
+    "opening_puzzles": "Finding puzzles on it",
+    "more_like_it": "Finding more like it",
+    "puzzle_clue": "Looking for a clue",
+    "puzzle_answer": "Playing the answer",
+    "keep_looking": "Waiting",
     "read_ai_game": "Reading the AI game",
 }
 SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
-BOARD_TOOLS = ("show_position", "show_line", "set_find_move", "explain_move", "find_thrown_games")
+# The fields of a tool's result that the app shows. Each becomes an event of the chat stream (`sse.py`).
+SHOWN = {
+    **dict.fromkeys(("show_position", "show_line", "set_find_move", "explain_move", "find_thrown_games"), ("board",)),
+    **dict.fromkeys(("create_puzzle_set", "build_training_set", "open_puzzle_set"), ("set",)),
+    **dict.fromkeys(("opening_puzzles", "more_like_it"), ("set",)),
+    **dict.fromkeys(("teach", "lesson_step"), ("board", "choices")),
+    "create_opening_lesson": ("lesson",),
+    "start_practice_game": ("play",),
+    "offer_choices": ("choices",),
+    "watch_solving": ("watch",),
+    "set_level": ("level",),
+    "puzzle_answer": ("board",),
+}
 
 
 class ToolError(Exception):
@@ -805,8 +828,9 @@ def _practice(found: dict) -> dict:
 
 
 def start_practice_game(args: dict) -> dict:
-    found = play.start(args.get("fen"), args.get("game_id"), args.get("ply"), args.get("color"), args.get("level"))
-    return _practice(found) | {"summary": "Set up a practice game"}
+    """In the app the game is played on the board. In a text chat the coach passes the moves on."""
+    found = doing.play_on(args)
+    return found | {"text": _practice(found.pop("game"))}
 
 
 def play_practice_move(args: dict) -> dict:
@@ -898,7 +922,8 @@ def start_session(args: dict) -> dict:
 
 
 # What a tool may refuse with a message the model can act on.
-REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError)
+REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
+            plan.PlanError, walks.WalkError, setups.SetupError)  # fmt: skip
 
 
 # ---------- the registry ----------
@@ -947,6 +972,15 @@ POSITION_SOURCE = {
     },
     "highlights": _STR_LIST | {"description": "squares to tint on the starting position", "maxItems": 8},
 }  # fmt: skip
+_PLACE = {
+    "place": {
+        "type": "string",
+        "enum": ["here", "second"],
+        "description": "here: on their own board, only when they asked you to set it up or play it there; second: on a "
+        "second board beside it, when they ask for one. Leave it out to lay it over their board, which comes back.",
+    }
+}
+_SIDE = {"type": "string", "enum": ["white", "black"]}
 
 POSITION_NAMES = ("fen", "game_id", "ply", "puzzle_id", "moves")
 
@@ -1092,7 +1126,7 @@ SPECS: list[Spec] = [
         "show_position",
         "Put a position on the Practice board, with optional arrows and highlighted squares and a one-line caption. "
         "Name the position in exactly one way: fen, game_id with ply, or puzzle_id.",
-        {"type": "object", "properties": POSITION_SOURCE, "required": ["caption"]},
+        {"type": "object", "properties": POSITION_SOURCE | _PLACE, "required": ["caption"]},
         annotations=WRITES,
         run=board.show_position,
         where="app",
@@ -1104,6 +1138,7 @@ SPECS: list[Spec] = [
         {
             "type": "object",
             "properties": POSITION_SOURCE
+            | _PLACE
             | {
                 "line": _STR_LIST | {"description": "1 to 16 moves, SAN or UCI", "minItems": 1, "maxItems": 16},
                 "notes": {
@@ -1456,14 +1491,18 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "start_practice_game",
-        "Let the player play on against Stockfish from a position: game_id with ply for one of their games, or a FEN.",
+        "Let the player play on against Stockfish from a position: game_id with ply for one of their games, a FEN, or "
+        "an endgame that is set up for them and checked.",
         {
             "type": "object",
             "properties": {
                 "game_id": {"type": "string"},
                 "ply": {"type": "integer", "minimum": 1, "description": "the position before this move"},
-                "fen": {"type": "string", "description": "a FEN from a tool"},
-                "color": {"type": "string", "enum": ["white", "black"], "description": "default the player's side"},
+                "fen": {"type": "string", "description": "a FEN from a tool, or the one on the player's board"},
+                "endgame": {"type": "string", "enum": list(setups.KINDS), "description": "in place of a position"},
+                "goal": {"type": "string", "enum": list(setups.GOALS), "description": "of the endgame, default win"},
+                "place": {"type": "string", "enum": ["here", "second"], "description": "second: on a second board"},
+                "color": _SIDE | {"description": "default the player's side"},
                 "level": {
                     "type": "integer",
                     "minimum": 1,
@@ -1475,6 +1514,101 @@ SPECS: list[Spec] = [
         },
         annotations=WRITES,
         run=lambda args, _: start_practice_game(args),
+    ),
+    Spec(
+        "teach",
+        "Teach an opening, an endgame, a mate, a famous game or any line on the board, one idea at a time. The steps, "
+        "the words and the player's tries are worked out for you. Name it in exactly one way: opening, note or moves.",
+        {
+            "type": "object",
+            "properties": {
+                "opening": {"type": "string", "description": "its name"},
+                "note": {"type": "string", "description": "the id of a note with boards, from search_knowledge"},
+                "moves": _STR_LIST | {"description": "a line from a tool, with title, and fen when it does not begin "
+                                      "at the start of a game"},
+                "fen": {"type": "string"},
+                "title": {"type": "string"},
+                "side": _SIDE | {"description": "the player's side; default the side that plays the opening"},
+                "how": {"type": "string", "enum": list(walks.HOW), "description": "together: you play it and stop "
+                        "where they should find a move; you_play: they play every move of their side; watch: you play "
+                        "it all. Leave it out unless they have said, and they get the three to choose from"},
+            },
+        },
+        annotations=WRITES,
+        run=doing.teach,
+    ),
+    Spec(
+        "lesson_step",
+        "Go on with the lesson on the board: another step, another part, another way of taking it, the move the player "
+        "answers with, or a clue or the answer when they ask for one.",
+        {
+            "type": "object",
+            "properties": {
+                "to": {"type": "string", "enum": [*walks.TO, "clue", "answer"], "description": "again: this step once "
+                       "more, also to come back to the lesson after something else"},
+                "move": {"type": "string", "description": "the player's own answer, SAN or UCI"},
+                "part": {"type": "string", "description": "the id of a part, such as next or trap"},
+                "how": {"type": "string", "enum": list(walks.HOW)},
+                "walk_id": {"type": "string", "description": "default the lesson this conversation had last"},
+            },
+        },
+        annotations=WRITES,
+        run=doing.lesson_step,
+    ),
+    Spec(
+        "offer_choices",
+        "Buttons for a question you ask, when there are a few likely answers. Pressing one sends its message.",
+        {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "maxLength": 120, "description": "the question, when your text lacks it"},
+                "options": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string", "minLength": 1, "maxLength": 40},
+                            "message": {"type": "string", "maxLength": 200, "description": "default the label"},
+                        },
+                        "required": ["label"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["options"],
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: doing.offer_choices(args),
+        where="app",
+    ),
+    Spec(
+        "watch_solving",
+        "Start or stop watching the player solve puzzles: the app then speaks up for you after a second wrong try, "
+        "when they are stuck, and after a hard one. Only when they ask for it.",
+        {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
+        annotations=WRITES,
+        run=lambda args, _: doing.watch_solving(args),
+        where="app",
+    ),
+    Spec(
+        "set_level",
+        "Keep how well the player says they play, which everything here goes by. Only when they say so themselves.",
+        {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "type": "string",
+                    "enum": [*level.STEPS, "by_rating"],
+                    "description": "new: never played or learning the moves; beginner: under 1000; club: to 1600; "
+                    "strong: to 2200; master: above; by_rating: what their games say",
+                }
+            },
+            "required": ["level"],
+        },
+        annotations=WRITES,
+        run=lambda args, _: doing.set_level(args),
     ),
     Spec(
         "play_practice_move",
@@ -1589,8 +1723,16 @@ def call(spec: Spec, args: dict, session_id: str | None, *, board: bool = False)
     """Run a tool. Returns (payload, ok); whatever goes wrong comes back as a message, never as an exception.
 
     `board` says whether the player has the app's board, which decides what the job's notes tell the coach."""
-    payload, ok = _run(spec, args, session_id)
+    payload, ok = run(spec, args, session_id, board=board)
     return _how_to(spec.name, session_id, board=board) | payload, ok
+
+
+def run(spec: Spec, args: dict, session_id: str | None, *, board: bool) -> tuple[dict, bool]:
+    """`call` for the app itself, which needs no notes. What a result has only for the app (`app`) or only for a chat
+    without a board (`text`) goes to the right one."""
+    payload, ok = _run(spec, args, session_id)
+    only = {k: payload.pop(k, {}) for k in ("app", "text")}
+    return payload | (only["app"] if board else only["text"]), ok
 
 
 def _run(spec: Spec, args: dict, session_id: str | None) -> tuple[dict, bool]:

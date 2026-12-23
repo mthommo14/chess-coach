@@ -383,6 +383,7 @@ Something the coach put on the Practice board, sent as the chat event `board`.
 - `point` is filled for a `line` from `explain_move` that wins or loses something: how many of its moves it takes to show that.
   The app plays that far and stops, and the player can step on to the rest; `null` means play the whole line.
 - `prompt`, `answers` and `answer_kind` are filled for `find_move` only, and are `null`, empty and `null` otherwise.
+  For a step of a lesson on the board `answers` is empty too: `POST /api/walks/{id}/try` judges the move.
   - `prompt` is one line from the coach saying what to look for; the app puts the side to move before it.
   - `answers` lists every accepted move, best first, as `{ "uci", "san", "win" }` with `win` the mover's win chance from 0 to 100 after the move.
     They come from Stockfish by the puzzle rules, never from the coach.
@@ -498,6 +499,7 @@ The coach has set up a game against Stockfish for the player: the data of the ch
 }
 ```
 
+- `id` is also the id of the `PracticeGame` that the coach can look up.
 - The app puts `fen` on the board, gives the player `color`, and lets Stockfish play the other side at step `level`, which is 1 to 10 as in [PracticeGame](#practicegame).
   Stockfish moves first when it is its turn.
 - `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, and `null` for a plain game.
@@ -1082,7 +1084,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. With an OpenRouter model the whole answer comes in one, after it has been checked, so the app shows that the coach is working until then. |
 | `tool_start` | `{ "id": "...", "name": "search_my_puzzles", "label": "Searching your games" }` | A tool call began. `label` is short, present tense, and readable. |
 | `tool_end` | `{ "id": "...", "ok": true, "summary": "Found 23 of your puzzles" }` | The matching tool call finished. `summary` is a short result line in plain words, such as "Checked your mistakes", never a row count. A failed call says only that it did not work. |
-| `puzzle_set` | `{ "set": PuzzleSetSummary, "open": false }` | The coach created a puzzle set, or found one the player asked for. The app shows a card that opens it. With `open` it opens by itself: on this board when nothing is going on there, otherwise on a second one. |
+| `puzzle_set` | `{ "set": PuzzleSetSummary }` | The coach created a puzzle set, or found one the player asked for. The app shows a card, and opens the set by itself: on this board when nothing is going on there, otherwise on a second one. |
 | `board` | `BoardEvent` | The coach put something on the Practice board: a position, a line or a move to find. The app shows it on the board and a small snapshot of it at this point in the reply; tapping the snapshot puts it back on the board. |
 | `lesson` | `{ "lesson": LessonSummary }` | The coach created an opening lesson. The app shows a card that opens it. |
 | `choices` | `Choices` | Answers to press, for the words before them. At most one in a turn, near its end. |
@@ -1099,8 +1101,14 @@ A `board` event follows the `tool_end` of the coach tool that made it (`show_pos
 The others follow the `tool_end` of the tool that made them in the same way.
 A step of a lesson on the board is a `board` event whose `walk` is set.
 
-Some messages are answered by the server at once, without the model: a pressed choice, and, with a lesson on the board, "next", "back", "pause", "carry on" and the like, or a move typed as the answer.
-The stream looks the same.
+Some messages are answered by the server at once, without the model:
+
+- a pressed choice, as long as it belongs to the newest words of the coach, or to the lesson on the board;
+- "teach me the Alien Gambit", when exactly one opening or note has that name;
+- with a lesson on the board "next", "go back", "pause", "carry on", "again", "a clue", "just tell me" and the like, or a move typed as the answer;
+- in a puzzle "give me a clue" and "show me the answer".
+
+The stream looks the same, and this works also when the coach itself cannot answer, for example without a Claude login.
 
 Only one turn can run per session.
 A second `POST /api/chat` for a session with a running turn gets `409` with code `conflict`.
@@ -1181,7 +1189,7 @@ Query: `limit` (1 to 100, default 50) and `before`, the `next` of the answer bef
 - `about` is the first thing the conversation was about, from the boards that were sent and from what the coach opened, or `null` when it was about nothing in particular.
   `kind` is `game` (a reviewed or pasted game), `ai_game`, `puzzles` (a puzzle set), `lesson` (an opening lesson) or `walk` (a lesson on the board), and `id` is the one its own address takes.
   `title` is `null` when the server does not have the thing any more.
-- `board` is the position that the newest board shows, for a small picture: what the coach put on it last, a line at its end, and otherwise the board that was sent.
+- `board` is the position that the newest board shows, for a small picture: what the coach put on it last, with a line played as far as it plays by itself, and otherwise the board that was sent.
   `last_move` is the move that led there, or `null`.
   `board` is `null` when there never was one.
 - `turns` is how many questions there are, and `status` is that of the newest one, as in `GET /api/chat/{session_id}`.
@@ -1235,12 +1243,12 @@ Send exactly one of `opening` (its name), `note` (the id of a teaching note) or 
 { "opening": "Caro-Kann Defense: Alien Gambit", "how": "together", "side": null, "session_id": null }
 ```
 
-- `line` is `{ "fen": "...", "moves": ["e2e4"], "title": "..." }`: any legal line of 1 to 40 moves.
+- `line` is `{ "fen": "...", "moves": ["e2e4"], "title": "..." }`: any legal line of 1 to 40 moves, UCI or SAN.
 - `how` is `together`, `you_play` or `watch`.
 - `side` is `white`, `black`, or `null` for the side that plays the opening.
 - `session_id` is the conversation it belongs to, or `null`.
 
-Returns `200` with the `Walk` at its first step, or `404` with `not_found` for an opening or a note that does not exist.
+Returns `200` with the `Walk` at its first step, `404` with `not_found` for an opening or a note that does not exist or has nothing to show on a board, or `400` for a line that cannot be played.
 It waits for no long search, because later parts are worked out afterwards.
 
 ### GET /api/walks
@@ -1307,6 +1315,7 @@ Each clue says a little more than the one before, and with `show` the `line` is 
 
 Whether the coach has something to say while the player solves.
 The app sends it only while the coach is asked to watch: after every wrong try, when a puzzle has ended, when the set is finished, and when `again_s` seconds have passed without a move.
+When a puzzle has ended it posts the attempt first, because the word at the end of a set counts them.
 
 ```json
 {
@@ -1331,7 +1340,9 @@ The app sends it only while the coach is asked to watch: after every wrong try, 
 - `said` is what the coach has said in this set so far, with the `reason` of each.
 - `say` is `null` most of the time.
   The app adds `text` to the conversation as the coach's words, without a sound and without taking the board.
+- `choices` work like those of the coach's own words: pressing one sends its `message`, and "Give me a clue", "Show me the answer", "Let me keep looking", "Three more like it" and "More like the ones I missed" are answered at once.
 - `reason` is `second_miss`, `stuck`, `hard` (solved, but with trouble), `missed` (the solution was shown) or `set_done`.
+  Somebody counts as stuck after twice the time they usually take for a puzzle, and before eight solved puzzles after a guess by their level.
 - There is at most one remark while a puzzle is being solved and one after it, and after two puzzles in a row with a remark after them the next one passes in silence.
   Nothing gives the answer away: that is for the player to ask.
 - `again_s` is how long to wait without a move before asking again, or `null` for not at all.

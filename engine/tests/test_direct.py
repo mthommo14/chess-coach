@@ -1,0 +1,303 @@
+"""What the app answers by itself: a pressed button, a word that moves the lesson on, a clue, "teach me the X"."""
+
+import json
+
+import pytest
+
+from chess_coach import level, state
+from chess_coach.coach import board, direct, tools, walks
+from tests import world
+from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
+from tests.test_board import board_json, state_puzzles
+from tests.test_openrouter import asks, server, stream  # noqa: F401  (server is a fixture)
+from tests.test_walks import start
+
+PUZZLE = "mine:1:7:missed_chance"
+
+
+def on_the_board(walk: dict) -> dict:
+    """The board as the app sends it while a step of a lesson is on show."""
+    shown = walk["board"]
+    return board_json(mode=shown["kind"], event_id=shown["id"], walk={"id": walk["id"]}, start_fen=shown["fen"],
+                      fen=shown["fen"], orientation=shown["orientation"])  # fmt: skip
+
+
+def puzzle_board(status: str = "solving") -> dict:
+    made = state.create_set("Mates", "Because.", state_puzzles(PUZZLE), "s1")
+    puzzle = {"set_id": made["id"], "puzzle_id": PUZZLE, "index": 0, "status": status}
+    return board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+
+
+def question() -> dict:
+    """A lesson at the first move it asks for."""
+    walk = start()
+    while walk["board"]["kind"] != "find_move":
+        walk = walks.go(walk["id"], "next")
+    return walk
+
+
+def found(message: str, sent: dict | None = None) -> tuple[str, dict] | None:
+    do = direct.find(message, board.parse_state(sent) if sent else None, "s1")
+    return do and (do.tool, do.args)
+
+
+def chat(client, message: str, sent: dict | None = None, session_id: str | None = None) -> list[tuple[str, dict]]:
+    body = {"session_id": session_id, "message": message, "board": sent}
+    return parse_stream(client.post("/api/chat", json=body).text)
+
+
+def names(events: list[tuple[str, dict]]) -> list[str]:
+    return [name for name, _ in events]
+
+
+def the(events: list[tuple[str, dict]], name: str) -> dict:
+    return next(data for n, data in events if n == name)
+
+
+def said(events: list[tuple[str, dict]]) -> str:
+    return "".join(d["text"] for n, d in events if n == "text_delta").strip()
+
+
+# ---------- what a message asks for ----------
+
+
+@pytest.mark.parametrize(
+    "message, args",
+    [
+        ("Teach me the Caro-Kann", {"opening": "Caro-Kann Defense"}),
+        ("ok, can you teach me the shilling trick please?", {"opening": "Italian Game: Shilling Trick"}),
+        ("I want to learn the Caro-Kann Defence as white", {"opening": "Caro-Kann Defense", "side": "white"}),
+        ("Teach me how to play against the Caro-Kann", {"opening": "Caro-Kann Defense", "side": "white"}),
+        ("Walk me through the Italian Game", {"opening": "Italian Game", "how": "together"}),
+        ("Teach me the Lucena position", {"note": "endgames/lucena"}),
+        ("Teach me the Lucena", {"note": "endgames/lucena"}),
+        ("Show me the Opera Game", {"note": "games/opera-game"}),
+        ("Teach me about forks", {"note": "tactics/fork"}),
+    ],
+)
+def test_a_name_that_means_one_thing_is_taught_at_once(stockfish, message, args):
+    assert found(message) == ("teach", args)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Teach me chess",
+        "Teach me something new",
+        "Teach me the Caro-Kann and the French",
+        "Teach me rook endgames",  # there are several notes
+        "Why is the Caro-Kann good?",
+        "Teach me an opening that suits me",
+        "Show me my last game",
+        "next",
+        "Give me a clue",
+        "Nf3",
+        "",
+    ],
+)
+def test_everything_else_is_for_the_coach(stockfish, message):
+    assert found(message) is None
+
+
+@pytest.mark.parametrize(
+    "message, does",
+    [
+        ("next", {"to": "next"}),
+        ("OK, go on.", {"to": "next"}),
+        ("go back", {"to": "back"}),
+        ("Show me that again please", {"to": "again"}),
+        ("start over", {"to": "start"}),
+        ("Pause", {"to": "pause"}),
+        ("one moment", {"to": "pause"}),
+        ("let me play the moves", {"how": "you_play"}),
+        ("just show me the moves", {"how": "watch"}),
+        ("Why not take the pawn?", None),
+        ("clue", None),  # this step asks for nothing
+        ("e5", None),
+    ],
+)
+def test_a_word_moves_the_lesson_on(stockfish, message, does):
+    walk = start()
+    assert found(message, on_the_board(walk)) == (does and ("lesson_step", {"walk_id": walk["id"]} | does))
+
+
+@pytest.mark.parametrize(
+    "message, does",
+    [
+        ("e5", {"move": "e4e5"}),
+        ("I play E5!", {"move": "e4e5"}),
+        ("nc3", {"move": "b1c3"}),
+        ("What about Nc3?", {"move": "b1c3"}),
+        ("What about Nc3? Would that not be better?", None),
+        ("Qh9", None),
+        ("I'm stuck", {"to": "clue"}),
+        ("give me another hint", {"to": "clue"}),
+        ("just tell me", {"to": "answer"}),
+        ("I don't know", {"to": "answer"}),
+    ],
+)
+def test_a_question_on_the_board_can_be_answered_in_words(stockfish, message, does):
+    walk = question()
+    assert found(message, on_the_board(walk)) == (does and ("lesson_step", {"walk_id": walk["id"]} | does))
+
+
+def test_a_lesson_that_waits_under_something_else_comes_back(stockfish):
+    walk = walks.go(start()["id"], "next")
+    over = on_the_board(walk) | {"mode": "line", "event_id": "board_other"}
+    for message in ("next", "carry on", "go back", "back to the lesson"):
+        assert found(message, over) == ("lesson_step", {"walk_id": walk["id"], "to": "again"})
+    for message in ("again", "pause", "clue", "e5"):  # about what is on the board, which the coach put there
+        assert found(message, over) is None
+
+
+def test_a_paused_lesson_goes_on_with_the_step_it_was_at(stockfish):
+    walk = walks.go(start()["id"], "pause")
+    assert found("next", on_the_board(walk)) == ("lesson_step", {"walk_id": walk["id"], "to": "again"})
+
+
+def test_somebody_in_trouble_is_never_answered_by_a_rule(stockfish):
+    assert found("Teach me how to kill myself") is None
+
+
+def test_clues_and_answers_in_a_puzzle(stockfish):
+    solving, solved = puzzle_board(), puzzle_board("solved")
+    assert found("give me a clue", solving) == ("puzzle_clue", {"more": False})
+    assert found("Give me another clue.", solving) == ("puzzle_clue", {"more": True})
+    assert found("Show me the answer.", solving) == ("puzzle_answer", {})
+    assert found("Let me keep looking.", solving) == ("keep_looking", {})
+    assert found("next", solving) is None and found("give me a clue", solved) is None
+    assert found("Three more like it.", solved) == ("more_like_it", {})
+
+
+def test_next_in_a_puzzle_is_not_about_the_lesson_that_waits(stockfish):
+    waiting = puzzle_board() | {"walk": {"id": start()["id"]}}
+    assert found("next", waiting) is None
+    assert found("back to the lesson", waiting)[0] == "lesson_step"
+
+
+# ---------- the conversation ----------
+
+
+def test_an_opening_is_taught_without_a_model(stockfish, chat_client):
+    events = chat(chat_client, "Teach me the Caro-Kann Test Variation")
+    assert names(events) == ["session", "tool_start", "tool_end", "text_delta", "choices", "done"]
+    session_id = events[0][1]["session_id"]
+    offered = the(events, "choices")["options"]
+    assert [o["label"] for o in offered] == ["Walk through it together", "Let me play the moves", "Play it for me"]
+    assert said(events).endswith("How would you like it?")
+
+    events = chat(chat_client, offered[0]["message"], session_id=session_id)
+    assert names(events) == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
+    step = the(events, "board")
+    assert step["walk"]["how"] == "together" and step["kind"] == "line"
+
+    walk = walks.view(step["walk"]["id"])
+    while walk["board"]["kind"] != "find_move":
+        events = chat(chat_client, "next", on_the_board(walk), session_id)
+        walk = walks.view(walk["id"])
+        assert the(events, "board")["id"] == walk["board"]["id"] and said(events) == walk["says"]
+    events = chat(chat_client, "e5", on_the_board(walk), session_id)
+    assert said(events).startswith("Yes: 3.e5.") and the(events, "choices")["prompt"] == "What next?"
+    assert not FakeClient.instances
+
+    kept = chat_client.get(f"/api/chat/{session_id}").json()["turns"]
+    assert {t["status"] for t in kept} == {"done"}
+    assert kept[0]["events"][-1]["event"] == "choices"
+
+
+def test_the_coach_hears_what_was_said_without_it(stockfish, chat_client):
+    session_id = chat(chat_client, "Teach me the Caro-Kann")[0][1]["session_id"]
+    FakeClient.script = [*text_block_events("It is solid."), result()]
+    chat(chat_client, "Is it any good?", session_id=session_id)
+    prompt = FakeClient.instances[-1].prompt
+    assert 'They said "Teach me the Caro-Kann" and the app answered for you' in prompt
+    assert prompt.endswith("Is it any good?")
+    chat(chat_client, "Sure?", session_id=session_id)
+    assert FakeClient.instances[-1].prompt == "Sure?"  # it was told once
+
+
+def test_a_button_of_an_older_answer_is_only_words(stockfish, chat_client):
+    session_id = chat(chat_client, "Teach me the Caro-Kann")[0][1]["session_id"]
+    FakeClient.script = [*text_block_events("It is solid."), result()]
+    chat(chat_client, "Is it any good?", session_id=session_id)
+    chat(chat_client, "Play it for me.", session_id=session_id)
+    assert len(FakeClient.instances) == 2
+
+
+def test_what_the_app_cannot_do_after_all_goes_to_the_coach(stockfish, chat_client, monkeypatch):
+    monkeypatch.setattr(direct, "run", lambda *a: ({"error": "no"}, False))
+    FakeClient.script = [*text_block_events("Here is how it goes."), result()]
+    events = chat(chat_client, "Teach me the Caro-Kann")
+    assert said(events) == "Here is how it goes." and names(events)[-1] == "done"
+    assert [d["ok"] for n, d in events if n == "tool_end"] == [False]
+
+
+# ---------- a cheap model ----------
+
+
+def test_with_a_cheap_model_the_words_of_the_tool_are_the_answer(stockfish, server):  # noqa: F811
+    client, replies, sent = server
+    replies.append(stream(*asks("teach", json.dumps({"opening": "Shilling Trick", "how": "watch"}))))
+    events = chat(client, "Could we look at that Italian trick a bit, and you play it?")
+    assert names(events) == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
+    assert len(sent) == 1  # it was not asked a second time
+    walk = walks.view(the(events, "board")["walk"]["id"])
+    assert said(events) == walk["says"]
+
+    session_id = events[0][1]["session_id"]
+    chat(client, "next", on_the_board(walk), session_id)
+    assert len(sent) == 1
+    replies.append(stream({"content": "Because it sets a trap."}))
+    chat(client, "Why do people play it?", session_id=session_id)
+    told = sent[1]["messages"]
+    roles = ["system", "user", "assistant", "tool", "assistant", "user", "assistant", "user"]
+    assert [m["role"] for m in told] == roles
+    assert "board" not in json.loads(told[3]["content"])
+
+
+# ---------- the tools themselves ----------
+
+
+def use(name: str, args: dict, *, app: bool = True) -> dict:
+    spec = next(s for s in tools.specs("app" if app else "mcp") if s.name == name)
+    payload, ok = tools.call(spec, args, "s1", board=app)
+    assert ok, payload
+    return payload
+
+
+def test_a_chat_without_a_board_gets_the_lesson_as_text(stockfish):
+    asked = use("teach", {"opening": "Caro-Kann"}, app=False)
+    assert "choices" not in asked and "you_play" in asked["then"]
+    step = use("teach", {"opening": "Caro-Kann Defense: Test Variation", "how": "you_play"}, app=False)
+    assert "board" not in step and step["asks_for_a_move"] and "a b c d e f g h" in step["board_text"]
+    assert use("lesson_step", {"to": "clue"}, app=False)["says"]  # of the lesson this conversation had last
+    after = use("lesson_step", {"walk_id": step["walk_id"], "move": "e4"}, app=False)
+    assert after["says"].startswith("Yes: 1.e4.") and after["step"] == "2 of 4"
+
+
+def test_a_lesson_is_taught_in_one_way(stockfish):
+    spec = next(s for s in tools.specs("app") if s.name == "teach")
+    for args in ({}, {"opening": "Caro-Kann", "note": "endgames/lucena"}, {"opening": "Nothing Like It"}):
+        payload, ok = tools.call(spec, args, "s1", board=True)
+        assert not ok and payload["error"]
+
+
+def test_any_line_can_be_taught(stockfish):
+    step = use("teach", {"moves": ["e4", "e5", "Nf3"], "title": "Three moves", "how": "watch"})
+    assert step["title"] == "Three moves" and step["board"]["walk"]["title"] == "Three moves"
+
+
+def test_saying_how_well_you_play_is_kept_and_reaches_the_app(stockfish):
+    assert use("set_level", {"level": "new"})["level"]["name"] == "new" == level.current().name
+    back = use("set_level", {"level": "by_rating"}, app=False)
+    assert "level" not in back and level.current().source != "said"
+
+
+def test_a_game_from_here_starts_on_the_board_and_not_in_the_text(stockfish, monkeypatch):
+    asked = {"fen": world.FEN, "color": "white", "level": 3, "place": "second"}
+    here = use("start_practice_game", asked)
+    assert here["play"] == {"id": here["play"]["id"], "title": "Play on against Stockfish", "fen": world.FEN,
+                            "color": "white", "level": 3, "goal": None, "place": "second"}  # fmt: skip
+    assert "board_text" not in here
+    text = use("start_practice_game", asked, app=False)
+    assert "play" not in text and "game" not in text

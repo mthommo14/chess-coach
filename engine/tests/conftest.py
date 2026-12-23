@@ -79,6 +79,22 @@ def chat_client(built, monkeypatch):
 
 
 @pytest.fixture
+def stockfish(built, monkeypatch):
+    """A tiny opening book, and a scripted Stockfish to change in the test."""
+    from chess_coach import openings
+    from chess_coach.coach import engine, explain, walks
+    from tests import walk_fakes
+
+    fake, book = walk_fakes.Scripted(), walk_fakes.book()
+    monkeypatch.setattr(openings, "book", lambda: book)
+    monkeypatch.setattr(engine, "analyse", fake)
+    explain._searched.cache_clear()
+    yield fake
+    for thread in list(walks._working.values()):  # a lesson is worked out further while the player is in it
+        thread.join()
+
+
+@pytest.fixture
 def shared(monkeypatch):
     """The app state in Postgres, as the hosted copy keeps it. Name a throwaway database to run these tests:
     CHESS_COACH_TEST_PG="host=127.0.0.1 port=5432 user=postgres password=test dbname=postgres"."""

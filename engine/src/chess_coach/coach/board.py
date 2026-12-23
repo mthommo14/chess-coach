@@ -327,7 +327,7 @@ def _game_line(at: dict | None) -> str | None:
     )
 
 
-def _stored(p: dict) -> dict | None:
+def stored_puzzle(p: dict) -> dict | None:
     """The puzzle on the board, in the same reading of its set as the app's, so the coach and the player have the same
     words in front of them."""
     shown = queries.puzzle_set(p["set_id"]) if p.get("set_id") else None
@@ -343,7 +343,7 @@ def clue(parsed: BoardState, *, more: bool = False) -> str | None:
     p = parsed.puzzle or {}
     if parsed.mode != "puzzle" or not p.get("puzzle_id") or p.get("status", "solving") != "solving":
         return None
-    puzzle = _stored(p)
+    puzzle = stored_puzzle(p)
     if puzzle is None:
         return None
     b, at = chess.Board(puzzle["fen"]), key(parsed.wrong[-1][0] if parsed.wrong else parsed.screen)
@@ -380,7 +380,7 @@ def _puzzle_block(p: dict) -> list[str]:
         + (f" ({', '.join(extra)})" if extra else "")
         + f". Its puzzle_id is {puzzle_id}."
     )
-    if puzzle := _stored(p):
+    if puzzle := stored_puzzle(p):
         lines += _puzzle_text(puzzle, solving=status == "solving")
     return lines
 
@@ -822,7 +822,8 @@ def _engine_view(board: chess.Board, depth: int) -> dict:
 def show_position(args: dict, session_id: str | None) -> dict:
     board, default, _ = _source(args, session_id)
     caption, arrows, highlights = _decorations(args)
-    event = _event("position", board, _orientation(args, default), caption, arrows, highlights)
+    event = _event("position", board, _orientation(args, default), caption, arrows, highlights,
+                   place=args.get("place"))  # fmt: skip
     _store(event, session_id, [board])
     return {"board": event, "stockfish": _engine_view(board, SHOW_DEPTH), "summary": "Put the position on the board"}
 
@@ -854,9 +855,25 @@ def show_line(args: dict, session_id: str | None) -> dict:
         moves.append({"uci": move.uci(), "san": board.san(move), "note": note})
         board.push(move)
         boards.append(board.copy(stack=False))
-    event = _event("line", start, _orientation(args, default), caption, arrows, highlights, moves=moves)
+    event = _event("line", start, _orientation(args, default), caption, arrows, highlights, moves=moves,
+                   place=args.get("place"))  # fmt: skip
     _store(event, session_id, boards)
     return {"board": event, "moves": _label_line(boards, moves), "summary": "Played a line on the board"}
+
+
+def told_line(fen: str, ucis: list[str], orientation: str, caption: str, session_id: str | None) -> dict:
+    """A line for the board in which each move says what it does."""
+    from chess_coach.coach import ideas
+
+    board = chess.Board(fen)
+    boards, moves = [board.copy(stack=False)], []
+    for uci, idea in zip(ucis, ideas.line(fen, ucis, orientation == "white"), strict=True):
+        moves.append({"uci": uci, "san": board.san_and_push(chess.Move.from_uci(uci)), "note": idea.says})
+        boards.append(board.copy(stack=False))
+    event = _event("line", boards[0], orientation, caption, [], [], moves=moves)
+    state.save_board_event(event, session_id)
+    remember(session_id, boards)
+    return event
 
 
 def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:
