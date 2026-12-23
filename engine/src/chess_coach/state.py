@@ -162,13 +162,21 @@ def get_set_items(set_id: str) -> list[dict]:
 
 
 def record_attempt(
-    puzzle_id: str, result: str, first_try: bool, mistakes: int, hints: int, ms: int, set_id: str | None
+    puzzle_id: str,
+    result: str,
+    first_try: bool,
+    mistakes: int,
+    hints: int,
+    ms: int,
+    set_id: str | None,
+    write_id: str | None = None,
 ) -> None:
+    """One with a `write_id` that is here already changes nothing."""
     with connect() as con:
         con.execute(
-            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso()),
+            "INSERT INTO attempts (set_id, puzzle_id, result, first_try, mistakes, hints, ms, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (set_id, puzzle_id, result, int(first_try), mistakes, hints, ms, now_iso(), write_id),
         )
 
 
@@ -361,11 +369,13 @@ def get_lesson(lesson_id: str) -> dict | None:
     return _lesson_summary(row, drills) | {"intro": row["intro"], "lines": lines, "links": links}
 
 
-def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool) -> None:
+def record_drill(lesson_id: str, line_id: str, mistakes: int, completed: bool, write_id: str | None = None) -> None:
+    """One with a `write_id` that is here already changes nothing."""
     with connect() as con:
         con.execute(
-            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at) VALUES (?, ?, ?, ?, ?)",
-            (lesson_id, line_id, mistakes, int(completed), now_iso()),
+            "INSERT INTO lesson_drills (lesson_id, line_id, mistakes, completed, created_at, write_id) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (write_id) DO NOTHING",
+            (lesson_id, line_id, mistakes, int(completed), now_iso(), write_id),
         )
 
 

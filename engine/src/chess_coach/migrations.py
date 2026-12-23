@@ -190,4 +190,15 @@ CREATE TABLE IF NOT EXISTS sign_in_tries (
 CREATE INDEX IF NOT EXISTS sign_in_tries_who ON sign_in_tries(what, who, at);
 """,
     ),
+    # Chosen by whoever sends the result, so one that is sent again is kept once. Older rows have none.
+    Migration(
+        2,
+        "an id on every result",
+        """
+ALTER TABLE attempts ADD COLUMN write_id TEXT;
+CREATE UNIQUE INDEX attempts_write ON attempts(write_id);
+ALTER TABLE lesson_drills ADD COLUMN write_id TEXT;
+CREATE UNIQUE INDEX lesson_drills_write ON lesson_drills(write_id);
+""",
+    ),
 )

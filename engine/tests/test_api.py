@@ -147,6 +147,14 @@ def test_attempts(client):
     assert len(state.attempts()) == 3
 
 
+def test_an_attempt_that_is_sent_again_counts_once(client):
+    """The app sends it again when the answer to the first try got lost on the way."""
+    for body in (ATTEMPT | {"id": "att_1"}, ATTEMPT | {"id": "att_1"}, ATTEMPT | {"id": "att_2"}, ATTEMPT, ATTEMPT):
+        assert client.post("/api/attempts", json=body).json() == {"ok": True}
+    assert len(state.attempts()) == 4  # an app from before there were ids sends none
+    _error(client.post("/api/attempts", json=ATTEMPT | {"id": ""}), 400, "bad_request")
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -161,6 +169,16 @@ def test_attempts(client):
 )
 def test_attempts_bad_input(client, body):
     _error(client.post("/api/attempts", json=body), 400, "bad_request")
+
+
+def test_a_drill_that_is_sent_again_counts_once(client):
+    lesson = {"title": "T", "opening": {"name": "Italian Game", "eco": "C50"}, "side": "white", "intro": "i",
+              "lines": [{"id": "l1", "name": "n", "moves": []}], "links": []}  # fmt: skip
+    state.create_lesson("les_1", lesson, None, None)
+    drill = {"lesson_id": "les_1", "line_id": "l1", "mistakes": 1, "completed": True}
+    for body in (drill | {"id": "att_1"}, drill | {"id": "att_1"}, drill | {"id": "att_2"}, drill):
+        assert client.post("/api/lesson-progress", json=body).json() == {"ok": True}
+    assert len(state.lesson_drills()) == 3
 
 
 def test_attempts_not_json(client):

@@ -43,8 +43,11 @@ export function flushAttempts(): Promise<void> {
       const sent = new Set<string>();
       for (const queued of [...(await kept()), ...unkept]) {
         try {
-          if (queued.attempt) await api.postAttempt(queued.attempt);
-          if (queued.drill) await api.postLessonProgress(queued.drill);
+          // The id goes along, so one the backend already has, but whose answer got lost, is not counted twice.
+          const attempt = queued.attempt && { ...queued.attempt, id: queued.id };
+          const drill = queued.drill && { ...queued.drill, id: queued.id };
+          if (attempt) await api.postAttempt(attempt);
+          if (drill) await api.postLessonProgress(drill);
           sent.add(queued.id);
         } catch (error) {
           // The backend refused it for good (its set is gone, or the puzzle is not in it): sending it

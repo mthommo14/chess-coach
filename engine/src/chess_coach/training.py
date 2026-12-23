@@ -224,7 +224,8 @@ def next_puzzle(set_id: str) -> dict:
 def _finish(set_id: str, p: dict, result: str) -> dict:
     mistakes = state.puzzle_mistakes(set_id, p["id"])
     first_try = result == "solved" and mistakes == 0
-    state.record_attempt(p["id"], result, first_try, mistakes, 0, 0, set_id)
+    write_id = f"text:{set_id}:{p['id']}"  # a puzzle is finished once in text, even when two answers arrive together
+    state.record_attempt(p["id"], result, first_try, mistakes, 0, 0, set_id, write_id)
     solution = numbered(p["fen"], [m["uci"] for m in p["solution"]]) if p["solution"] else None
     accepted = [m["san"] for m in p["acceptable"]] or None
     return {"finished": True, "result": result, "first_try": first_try, "solution": solution,

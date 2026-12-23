@@ -71,9 +71,9 @@ The steps run when the file is first opened, so a new version needs no command, 
 
 - `puzzle_sets` (`id`, `title`, `rationale`, `created_at`, `session_id`).
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
-- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`).
+- `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
-- `lessons` and `lesson_drills`: the opening lessons and how each line was drilled.
+- `lessons` and `lesson_drills`: the opening lessons and how each line was drilled, with a `write_id` like that of `attempts`.
 - `coach_memory`: goals, sessions and things to check next time.
 - `jobs`: background work and how far it has got.
 - `simulations`: practice games against Stockfish.

@@ -18,6 +18,8 @@ def _use_everything() -> dict:
     state.record_attempt("mine:1:2:x", "failed", False, 2, 0, 900, made["id"])
     state.record_attempt("mine:1:2:x", "solved", True, 0, 0, 900, made["id"])
     state.record_attempt("lichess:a", "solved", True, 0, 1, 900, made["id"])
+    for _ in range(2):
+        state.record_attempt("lichess:a", "solved", True, 0, 0, 900, None, "att_1")
     for _ in range(3):
         state.add_puzzle_mistake(made["id"], "lichess:a")
     state.save_chat_session("s1", None)
@@ -30,7 +32,8 @@ def _use_everything() -> dict:
         "lines": [{"id": "l1", "name": "n", "moves": []}, {"id": "l2", "name": "m", "moves": []}], "links": [],
     }  # fmt: skip
     state.create_lesson("les_1", lesson, None, None)
-    state.record_drill("les_1", "l1", 1, True)
+    for write_id in (None, None, "att_2", "att_2"):
+        state.record_drill("les_1", "l1", 1, True, write_id)
     memory = state.add_memory("goal", "Check captures")
     state.update_memory(memory["id"], None, "done", "Did it")
     job, new = state.add_job("game", {"game_id": "1"})
@@ -50,6 +53,7 @@ def _use_everything() -> dict:
         "sim": state.get_simulation(sim["id"]), "moved": moved, "counts": state.counts(),
     }  # fmt: skip
     assert same["id"] == job["id"]
+    assert (len(found["attempts"]), len(found["drills"])) == (4, 3)
     return _plain(found)
 
 

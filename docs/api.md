@@ -696,6 +696,7 @@ Records one finished attempt at one puzzle.
 
 ```json
 {
+  "id": "att_mc1x2y3z_1_k3f9a",
   "set_id": "set_01JFZ3M0XK",
   "puzzle_id": "lichess:00sHx",
   "result": "solved",
@@ -706,6 +707,9 @@ Records one finished attempt at one puzzle.
 }
 ```
 
+- `id` is chosen by the app, one for each attempt, up to 120 characters.
+  An attempt sent again under the same `id` gets the same answer and is kept once, so the app can safely repeat one whose answer got lost.
+  It may be left out or `null`, and then every request counts.
 - `result` is `solved`, `failed` (the solution was revealed), or `skipped`.
 - `first_try` is true only when the puzzle was solved with no wrong move, no hint, and no reveal.
 - `set_id` may be `null` for a puzzle played outside a set.
@@ -729,9 +733,10 @@ Returns `200` with a `Lesson`, or `404`.
 Records one finished drill of one line.
 
 ```json
-{ "lesson_id": "lesson_01JFZ3M0XKQ7R2W9C4T6YB8N1D", "line_id": "l2", "mistakes": 1, "completed": true }
+{ "id": "att_mc1x2y3z_2_p7c4d", "lesson_id": "lesson_01JFZ3M0XKQ7R2W9C4T6YB8N1D", "line_id": "l2", "mistakes": 1, "completed": true }
 ```
 
+- `id` works as it does for attempts.
 - `mistakes` is how many wrong moves he played in the drill.
 - `completed` is true when he played the line to its end; the app sends only those, and the backend counts only those in `drills` and `drilled_lines`.
 
