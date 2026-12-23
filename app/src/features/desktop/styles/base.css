@@ -80,6 +80,10 @@ html[data-theme][data-thread] {
     color: inherit;
   }
   .cc ::placeholder {
+    /* One line, so that a long one on a phone is not cut through the middle of its second. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--ink-3);
     opacity: 1;
   }
