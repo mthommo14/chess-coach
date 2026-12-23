@@ -14,13 +14,13 @@ from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
 SAID = [
-    *text_block_events("One moment. Let me ", "look."),
+    *text_block_events("You ask well. Let me ", "look."),
     *tool_call("t1", "get_mistakes", {"summary": "Checked your mistakes"}),
     *text_block_events("You hang ", "pieces."),
     result(),
 ]
 KEPT = [
-    {"event": "text_delta", "data": {"text": "One moment. Let me look."}},
+    {"event": "text_delta", "data": {"text": "You ask well. Let me look."}},
     {"event": "tool_start", "data": {"id": "t1", "name": "get_mistakes", "label": "Looking for repeated mistakes"}},
     {"event": "tool_end", "data": {"id": "t1", "ok": True, "summary": "Checked your mistakes"}},
     {"event": "text_delta", "data": {"text": "\n\nYou hang pieces."}},
@@ -101,7 +101,7 @@ def test_a_conversation_is_read_back_as_it_was_told(client):
 @pytest.mark.parametrize(("part", "spec"), [("look.", "2.3"), ("look.", "2.4"), ("", "2.4")])
 def test_the_answer_is_finished_and_kept_when_the_reader_goes_away(client, part, spec):
     """In the middle of it, or before it began. Servers for ASGI 2.4 say so with an error when something is sent."""
-    FakeClient.script = [*text_block_events("One moment. Let me ", "look."), "pause", "pause", *SAID[4:]]
+    FakeClient.script = [*text_block_events("You ask well. Let me ", "look."), "pause", "pause", *SAID[4:]]
     client.portal.call(leave_after, client.app, {"message": "What do I get wrong?"}, part, spec)
     [sid] = sessions()
     [turn] = read(client, sid)
@@ -150,7 +150,7 @@ def test_the_database_is_never_waited_for_where_every_conversation_waits(client,
 
 
 def test_an_answer_that_failed_says_so(client):
-    FakeClient.script = [*text_block_events("One moment. Let me ", "look."), result(True, 529)]
+    FakeClient.script = [*text_block_events("You ask well. Let me ", "look."), result(True, 529)]
     [turn] = read(client, ask(client, "hi"))
     assert turn["status"] == "failed" and [e["event"] for e in turn["events"]] == ["text_delta", "error"]
 
@@ -206,7 +206,7 @@ def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(clie
     ask(client, "How do I stop that?", sid)
     asked = FakeClient.instances[-1]
     assert asked.options.resume is None and asked.options.session_id not in ("s", sid)
-    assert "The player: What do I keep getting wrong?\nYou: One moment. Let me look. You hang pieces." in asked.prompt
+    assert "The player: What do I keep getting wrong?\nYou: You ask well. Let me look. You hang pieces." in asked.prompt
     assert asked.prompt.endswith(f"\n\nHow do I stop that?\n\n{chat.SHORT}")
     assert [t["status"] for t in read(client, sid)] == ["done", "done"]
 
