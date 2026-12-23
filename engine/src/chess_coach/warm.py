@@ -84,7 +84,9 @@ def run(minutes: float) -> None:
                 done += 1
                 searched += found
                 if done % 100 == 0:
-                    log.info("%d of %d positions, %d searches, %.0f s", done, len(wanted), searched, time.monotonic() - began)
+                    log.info(
+                        "%d of %d positions, %d searches, %.0f s", done, len(wanted), searched, time.monotonic() - began
+                    )
     finally:
         engine.close()
     log.info("%d of %d positions are ready, after %d searches in %.0f s.%s", done, len(wanted), searched,

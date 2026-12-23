@@ -296,7 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_refresh)
 
     p = sub.add_parser("warm", help="ask Stockfish beforehand about the main openings and the coach's notes")
-    p.add_argument("--minutes", type=float, default=30, help="stop after this long; the next run carries on (default 30)")
+    p.add_argument("--minutes", type=float, default=30, help="stop after this long; a new run carries on (default 30)")
     p.set_defaults(func=_warm)
 
     p = sub.add_parser("serve", help="serve the API and the coach on 127.0.0.1:8000")
