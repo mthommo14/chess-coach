@@ -21,7 +21,13 @@ export function Promotion(props: {
 }) {
   const { square, orientation, onChoose, onCancel } = props;
   const column = useRef<HTMLDivElement>(null);
-  useEffect(() => column.current?.querySelector('button')?.focus({ preventScroll: true }), []);
+  /** The press that asked the question must not answer it as well: on a touch screen its click comes after the column is there. */
+  const pressed = useRef(false);
+  useEffect(() => {
+    // After the press that brought it here, or the browser takes the focus away again.
+    const timer = setTimeout(() => column.current?.querySelector('button')?.focus({ preventScroll: true }));
+    return () => clearTimeout(timer);
+  }, []);
   const { col, row } = squareToCell(square, orientation);
   const up = row === 7;
   const onKeyDown = (event: KeyboardEvent) => {
@@ -49,10 +55,13 @@ export function Promotion(props: {
         aria-modal
         aria-label="What does the pawn become?"
         style={{ left: `${col * 12.5}%` }}
-        onPointerDown={(event) => event.stopPropagation()}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          pressed.current = true;
+        }}
       >
         {PIECES.map((piece) => (
-          <button key={piece} type="button" aria-label={NAMES[piece]} onClick={() => onChoose(piece)}>
+          <button key={piece} type="button" aria-label={NAMES[piece]} onClick={(event) => (pressed.current || event.detail === 0) && onChoose(piece)}>
             <PieceImage code={`${square[1] === '8' ? 'w' : 'b'}${piece.toUpperCase()}` as PieceCode} />
           </button>
         ))}

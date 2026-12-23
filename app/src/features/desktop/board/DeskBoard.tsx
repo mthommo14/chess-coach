@@ -109,13 +109,7 @@ export function DeskBoard(props: DeskBoardProps) {
   const cell = size / 8;
 
   const [track, setTrack] = useState(() => follow(null, fen, orientation, size));
-  let shown = track;
-  if (track.fen !== fen || track.orientation !== orientation || track.size !== size) {
-    shown = follow(track, fen, orientation, size);
-    setTrack(shown);
-  }
-
-  // Each of these belongs to one position, so it lapses by itself when the position changes.
+  // Each of these belongs to one position.
   const [picked, setPicked] = useState<Picked | null>(null);
   const [promotion, setPromotion] = useState<{ readonly fen: string; readonly from: string; readonly to: string } | null>(null);
   const [dropped, setDropped] = useState<{ readonly fen: string; readonly to: string } | null>(null);
@@ -126,6 +120,18 @@ export function DeskBoard(props: DeskBoardProps) {
   const [live, setLive] = useState<Stroke | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+
+  let shown = track;
+  if (track.fen !== fen || track.orientation !== orientation || track.size !== size) {
+    shown = follow(track, fen, orientation, size);
+    setTrack(shown);
+    if (track.fen !== fen) {
+      // What was in the hand is not in it again when the same position comes back.
+      if (picked && !(picked.ahead && fen && isNext(picked.fen, fen))) setPicked(null);
+      if (promotion) setPromotion(null);
+      if (dropped && dropped.fen !== track.fen) setDropped(null);
+    }
+  }
 
   const next = lined && fen ? aheadNow(lined, fen) : 'wait';
   if (fen && next !== 'wait') {

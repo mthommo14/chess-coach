@@ -3,6 +3,10 @@
 
 /* ---------- the board ---------- */
 
+.board-wrap,
+.board-wrap * {
+  box-sizing: border-box;
+}
 .board-wrap {
   position: relative;
   isolation: isolate;
