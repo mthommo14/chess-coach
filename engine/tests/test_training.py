@@ -26,6 +26,21 @@ def test_a_set_mixes_own_and_library_puzzles_and_stores_it(ready):
     assert (summary["first_fen"], summary["orientation"]) == (stored[0]["fen"], stored[0]["orientation"])
 
 
+@pytest.mark.parametrize(
+    "mine, others, rated, words",
+    [
+        (1, 0, [], "It is from your own games."),
+        (4, 0, [], "All 4 are from your own games."),
+        (0, 1, [1500], "It is from a real game on Lichess, rated 1500."),
+        (0, 10, [1100, 1400], "All 10 are from real games on Lichess, rated 1100 to 1400."),
+        (1, 9, [1100, 1400], "1 is from your own games. The other 9 are from Lichess, rated 1100 to 1400."),
+        (3, 1, [1100], "3 are from your own games. The other one is from Lichess, rated 1100."),
+    ],
+)
+def test_a_set_says_where_its_puzzles_are_from(mine, others, rated, words):
+    assert training._where_from(mine, others, rated) == words
+
+
 def test_nothing_that_fits_is_said_and_not_faked(ready):
     with pytest.raises(training.TrainingError):
         training.build(themes=["zugzwang"], source="library")

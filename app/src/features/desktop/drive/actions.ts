@@ -308,7 +308,7 @@ export const retry = (ply: number) => change((board) => retryMove(board, ply));
 
 // ---------- puzzles, drills and questions ----------
 
-const puzzleAct = (type: 'reveal' | 'skip' | 'hint') => change((board) => actOnPuzzle(board, type === 'hint' ? { type } : { type, now: now() }));
+const puzzleAct = (type: 'reveal' | 'hint') => change((board) => actOnPuzzle(board, type === 'hint' ? { type } : { type, now: now() }));
 
 /** The review of the game on a board, once it has been read. */
 const reviewOf = ({ subject }: Board) => (subject.kind === 'game' ? peek<GameReview>(`game:${subject.id}`) : null);
@@ -353,7 +353,8 @@ export function showMe() {
 export function skip() {
   const { subject, id } = workspace.onShow();
   if (subject.kind === 'walk') nextInWalk(id);
-  else puzzleAct('skip');
+  // Skipped is gone past: the answer is not told, and the next one is there.
+  else change((board) => openPuzzle(actOnPuzzle(board, { type: 'skip', now: now() }), (sessionOf(board)?.index ?? 0) + 1, now()));
 }
 
 export const openPuzzleAt = (index: number) => change((board) => openPuzzle(board, index, now()));

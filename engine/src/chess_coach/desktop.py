@@ -71,6 +71,7 @@ class MoveOfGame(Body):
 
 class TrainingSetIn(Body):
     count: int = Field(10, ge=1, le=training.MAX_SET)
+    title: str | None = Field(None, min_length=1, max_length=80)
     pattern: str | None = Field(None, max_length=60)
     theme: str | None = Field(None, max_length=60)
     opening: str | None = Field(None, max_length=120)
@@ -312,6 +313,7 @@ def router() -> APIRouter:
         built = attempt(
             training.build,
             body.count,
+            title=body.title,
             pattern=body.pattern,
             themes=[body.theme] if body.theme else None,
             opening=body.opening,

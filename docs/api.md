@@ -1754,6 +1754,7 @@ Request, every field optional:
 - `pattern` is a kind of mistake from `GET /api/training-options`, and `theme` a Lichess theme name.
 - `opening` is an opening of the puzzle library, as `puzzles` in `GET /api/encyclopedia/{topic}/{note}` gives it, for puzzles from that opening.
 - `count` is 1 to 50.
+- `title` is what the set is called, up to 80 characters, in place of a name from what is in it.
 - A theme that names a trick, such as `fork` or `mateIn2`, never brings a position from the player's games where that trick is the thing to avoid.
 - `source` is `mix` (up to half from the player's games, or more when the library has too few), `mine` or `library`.
 - `harder` moves the library rating band by 200 points a step, from -2 to 2.

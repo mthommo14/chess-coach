@@ -58,6 +58,17 @@ describe('a puzzle', () => {
   test('while it is shown', () => expect(row(puzzle('revealing'))).toBe('Hint (off), Show me (off) | Skip (off)'));
   test.each(['solved', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Next puzzle (ink) | Try it again'));
   test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('See how it went (ink) | Try it again'));
+  test('one by itself has none after it', () => {
+    const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, puzzle: { phase } } });
+    expect(row(single('solving'))).toBe('Hint, Show me | ');
+    expect(row(single('solved'))).toBe('Try it again | ');
+  });
+  test('practice without an end always has a next one', () => {
+    const endless = (phase: string | null) => board({ kind: 'puzzles', session: { set: { puzzles: [{}], endless: true }, index: 0, puzzle: phase && { phase } } });
+    expect(row(endless('solving'))).toBe('Hint, Show me | Skip');
+    expect(row(endless('solved'))).toBe('Next puzzle (ink) | Try it again');
+    expect(row(endless(null))).toBe('Next puzzle (ink) | ');
+  });
   test('the set is over, or not here yet', () => {
     expect(row(puzzle(null, 2))).toBe('Once more (ink) | ');
     expect(row(board({ kind: 'puzzles', session: null, waits: null }))).toBe(' | ');

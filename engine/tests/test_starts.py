@@ -35,8 +35,8 @@ def test_no_puzzle_is_shown_under_two_names(ready):
 
 def test_a_set_begins_with_it(ready):
     theme, one = next(iter(starts.starts("strong")["themes"].items()))
-    made = training.build(count=3, themes=[theme], level="strong", first=one["puzzle_id"])
-    assert made["first_fen"] == one["fen"]
+    made = training.build(count=3, themes=[theme], level="strong", first=one["puzzle_id"], title="Loose ends")
+    assert (made["first_fen"], made["title"]) == (one["fen"], "Loose ends")
 
 
 def test_without_a_library_there_is_none(ready, monkeypatch):

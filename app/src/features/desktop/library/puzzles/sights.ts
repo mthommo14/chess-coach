@@ -21,14 +21,14 @@ export interface Ready {
   readonly board: () => Board;
 }
 
-const ready = (id: string, title: string, start: Start, makes: TrainingSetRequest | null): Ready => ({ id, board: () => waitingBoard(newId(), title, start, makes) });
+const ready = (id: string, title: string, start: Start, makes: Exclude<TrainingSetRequest, { readonly game_id: string }> | null): Ready => ({ id, board: () => waitingBoard(newId(), title, start, makes && { ...makes, title }) });
 
 export const readySight = ({ id, board }: Ready): Sight => ({ id, boards: () => [board()] });
 
 /** The brilliant move of the day, while nobody has begun it. */
 export const todayReady = (today: NonNullable<BrilliantPage['today']>): Ready => ready('today', 'Today’s brilliant move', today, null);
 
-export const againReady = (first: Start, due: number): Ready => ready('again', 'A puzzle that comes back', first, { count: Math.min(due, 50), again: true, first: first.puzzle_id });
+export const againReady = (first: Start, due: number): Ready => ready('again', due === 1 ? 'A puzzle that comes back' : 'Puzzles that come back', first, { count: Math.min(due, 50), again: true, first: first.puzzle_id });
 
 export const kindReady = ({ id, title, start }: Idea, kind: BrilliantMove['brilliant']['kind'], level: LevelName): Ready =>
   ready(id, title, start, { count: USUAL, brilliant: kind, level, first: start.puzzle_id });
@@ -39,7 +39,7 @@ export const ideaReady = ({ id, title, start }: Idea, theme: string): Ready => r
 export function missedReady(moves: readonly BrilliantMove[]): (Ready & { readonly start: Start; readonly move: BrilliantMove }) | null {
   for (const move of moves) {
     const start = missedStart(move);
-    if (start) return { ...ready('missed', 'From your own game', start, { count: USUAL, brilliant: 'any', source: 'mine', first: start.puzzle_id }), start, move };
+    if (start) return { ...ready('missed', 'From your own games', start, { count: USUAL, brilliant: 'any', source: 'mine', first: start.puzzle_id }), start, move };
   }
   return null;
 }

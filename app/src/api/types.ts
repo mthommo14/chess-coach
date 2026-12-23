@@ -770,6 +770,8 @@ export type TrainingSource = 'mix' | 'mine' | 'library';
 export type TrainingSetRequest =
   | {
       readonly count: number;
+      /** What it is called, in place of a name from what is in it. */
+      readonly title?: string;
       readonly pattern?: string;
       readonly theme?: string;
       /** An opening of the puzzle library, as a note of the encyclopedia names it. */

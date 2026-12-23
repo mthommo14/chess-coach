@@ -297,17 +297,25 @@ def build(count: int = 10, *, title: str | None = None, session_id: str | None =
     puzzles = pick(asked)
     mine = sum(p["source"] == "mine" for p in puzzles)
     rated = [p["rating"] for p in puzzles if p["rating"]]
-    parts = [f"{mine} from your own games"] if mine else []
-    if rated:
-        between = f"rated {min(rated)} to {max(rated)}" if len(rated) > 1 else f"rated {rated[0]}"
-        parts.append(f"{len(rated)} from Lichess, {between}")
-    text = " and ".join(parts)
-    rationale = f"{text[0].upper()}{text[1:]}."
+    rationale = _where_from(mine, len(puzzles) - mine, rated)
     back = comeback.schedule(state.attempts())
     if not asked.again and (again := sum(p["id"] in back for p in puzzles)):
         rationale += f" {again} of them went wrong before and {'comes' if again == 1 else 'come'} back."
     summary = state.create_set(free_title(title or _subject(asked)), rationale, puzzles, session_id)
     return summary | {"from_your_games": mine, "asked_for": count}
+
+
+def _where_from(mine: int, others: int, rated: list[int]) -> str:
+    """'3 are from your own games. The other 7 are from Lichess, rated 1119 to 1401.'"""
+    between = f", rated {min(rated)} to {max(rated)}" if len(rated) > 1 else f", rated {rated[0]}" if rated else ""
+    if not others:
+        return "It is from your own games." if mine == 1 else f"All {mine} are from your own games."
+    if not mine and others == 1:
+        return f"It is from a real game on Lichess{between}."
+    if not mine:
+        return f"All {others} are from real games on Lichess{between}."
+    own = f"{mine} {'is' if mine == 1 else 'are'} from your own games."
+    return f"{own} The other {'one is' if others == 1 else f'{others} are'} from Lichess{between}."
 
 
 def _subject(wish: Wish) -> str:
