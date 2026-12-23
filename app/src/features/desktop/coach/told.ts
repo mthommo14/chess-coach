@@ -40,6 +40,8 @@ export interface Known {
   readonly ideas: readonly TrainingPattern[];
   /** In how many days a puzzle that went wrong comes back. */
   readonly backAfter: number | null;
+  /** What the player could learn next. */
+  readonly path: Path | null;
 }
 
 /** Names that keep their capital inside a sentence. */
@@ -93,8 +95,9 @@ function aboutPuzzles({ session }: PuzzlesSubject): readonly Told[] {
   const { set, progress } = session;
   const over = set.puzzles.flatMap((puzzle, index): Told[] => {
     const result = progress.results[puzzle.id]?.result;
-    if (!result || result === 'skipped') return [];
-    const words = result === 'solved' ? `**Yes.** ${puzzle.explanation}` : `Here it is. ${formatLine(puzzle.fen, puzzle.solution)}`;
+    if (!result) return [];
+    // Without a word for it, what was said of a skipped one seems to be about the next.
+    const words = result === 'skipped' ? 'Skipped.' : result === 'solved' ? `**Yes.** ${puzzle.explanation}` : `Here it is. ${formatLine(puzzle.fen, puzzle.solution)}`;
     return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen: puzzle.fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()] }];
   });
   return [...(set.rationale ? [{ id: 'why', spot: null, parts: [set.rationale], begins: set.id }] : []), ...over];

@@ -55,7 +55,9 @@ export function Talk({ chat, read, entries, choices, answers, ...around }: Aroun
   const said = useSaid(chat, read);
   const last = chat.items.at(-1);
   const thinks = last?.kind === 'assistant' && last.status === 'streaming';
-  const newest = useOnce(thinks ? 'The coach is thinking.' : said);
+  // While ChessBrain is not running the question waits, and the line about that is read out.
+  const { away: waits } = useServer();
+  const newest = useOnce(!thinks ? said : waits ? '' : 'The coach is thinking.');
   const offered = useOnce(said && choices && !thinks ? ` ${spokenChoices(choices)}` : '');
   const told = useOnce(useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : []))));
   const now = nowOf(entries, around.onBoard);

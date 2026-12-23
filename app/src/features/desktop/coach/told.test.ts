@@ -114,6 +114,10 @@ describe('puzzles', () => {
     expect(standsOf(one, NOTHING)).toBeNull();
   });
 
+  test('a skipped one has a word of its own, which tells no move', () => {
+    expect(words(toldOf(at(1, { a: { result: 'skipped', firstTry: false } }), NOTHING))).toEqual(['Three on the same idea.', 'Skipped.']);
+  });
+
   test('why a try is not the move is said for as long as the puzzle waits for another', () => {
     const miss = { uci: 'd2d4', san: 'd4', comment: 'Lets them win a pawn.', line: [] } as unknown as WrongMoveAnswer;
     const solving = actOnPuzzle(at(0, {}), { type: 'lead_in_played', now: 0 });
