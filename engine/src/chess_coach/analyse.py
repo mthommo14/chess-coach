@@ -189,7 +189,7 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
             {
                 "game_id": game["game_id"],
                 "ply": i + 1,
-                "move_no": i // 2 + 1,
+                "move_no": before.fullmove_number,
                 "color": "w" if mover == chess.WHITE else "b",
                 "mine": mover == me,
                 "san": before.san(node.move),

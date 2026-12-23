@@ -867,23 +867,50 @@ Undoes the player's last move and the reply to it, and returns the `PracticeGame
 
 ### GET /api/practice-games/{id}/comparison
 
-How the practice game went next to the real one.
+How the practice game went, which of the player's own moves cost the most, and how the real game went.
 
 ```json
 {
   "id": "sim_01JFZ3M0XK",
-  "result": "1-0",
-  "moves_played": 1,
-  "win_at_start": 100.0,
-  "win_now": 100.0,
+  "color": "white",
+  "result": null,
+  "moves_played": 2,
+  "win_at_start": 46.8,
+  "win_now": 5.2,
   "depth": 18,
+  "costliest": {
+    "index": 0,
+    "move": "3.Qxe5+",
+    "uci": "h5e5",
+    "san": "Qxe5+",
+    "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3",
+    "label": "Blunder",
+    "win_before": 46.8,
+    "win_after": 5.2,
+    "comment": "Lets them win a queen for a pawn: the knight on c6 guarded e5. Your win chance went from 47% to 5%.",
+    "line": [
+      { "uci": "h5e5", "san": "Qxe5+", "does": "takes the pawn on e5, check" },
+      { "uci": "c6e5", "san": "Nxe5", "does": "takes the queen on e5" }
+    ],
+    "best_line": [{ "uci": "f1c4", "san": "Bc4", "does": "threatens mate" }]
+  },
   "game": { "outcome": "lost", "opponent": "someone", "win_at_same_move": 38.0 }
 }
 ```
 
-`game` is `null` when the practice game did not start from one of the player's games.
-Win chances are the player's.
-`win_now` comes from a fresh search at `depth`, and so does `win_at_start` unless the analysed game already has it.
+- `color` is the side the player had; the other side's moves are Stockfish's.
+- Win chances are the player's.
+  Each comes from the analysed game when the position is in one, and otherwise from a search at `depth`.
+- `costliest` is the player's move that lost the most win chance, or `null` when none of them was an `Inaccuracy` or worse, so that no single move decided it.
+  A quick look at every position picks the five worst suspects, and those are searched at `depth`, so a mistake the quick look takes for a good move is not found; `engine/src/chess_coach/triage.py` says how often that happens.
+- `index` is the move's place in the practice game's `moves`, `move` its name with the move number, and `fen` the position before it.
+- `label` and `comment` mean what they do on a `ReviewMove`.
+- `line` is the move and what it runs into, and `best_line` is Stockfish's choice and what follows, both from `fen` and up to 7 plies.
+- `does` says in a few words what a move does on the board, such as `takes the queen on e5` or `check`, and is `null` when there is nothing plain to say.
+  It is worked out from the position, never written by a model.
+- `game` is `null` when the practice game did not start from one of the player's games.
+
+A comparison takes a few seconds the first time, and up to about 20 for a long game.
 
 ### GET /api/progress
 

@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, web
+from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, verdict, web
 from tests import games, world
 
 
@@ -118,9 +118,12 @@ def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
     after = client.post(f"{path}/moves", json={"move": "Nxd4"}).json()
     assert after["moves"][0]["san"] == "Nxd4" and len(after["moves"]) == 2
     _error(client.post(f"{path}/moves", json={"move": "Qh9"}), 400, "bad_request")
-    monkeypatch.setattr(play, "_win", lambda b, color: 70.0)
+    monkeypatch.setattr(
+        verdict, "evaluate", lambda b, depth=18, game_id=None: (0, None, [])
+    )  # so no move cost anything
     compared = client.get(f"{path}/comparison").json()
-    assert compared["win_now"] == 70.0 and compared["game"]["outcome"] == "lost"
+    assert compared["win_now"] == 50.0 and compared["game"]["outcome"] == "lost"
+    assert compared["color"] == "white" and compared["costliest"] is None
     # A second tab that still shows the start must not play into the newer position.
     _error(client.post(f"{path}/moves", json={"move": "Nxd4", "seen": 0}), 409, "moved_on")
     _error(client.post(f"{path}/take-back", json={"seen": 0}), 409, "moved_on")

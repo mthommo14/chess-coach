@@ -443,13 +443,35 @@ export type PracticeGameRequest =
   | { readonly game_id: string; readonly ply: number; readonly level: number }
   | { readonly fen: string; readonly color?: Color; readonly level: number };
 
+/** A move of a line, with what it does on the board in a few words, or null when there is nothing plain to say. */
+export interface ToldMove extends Move {
+  readonly does: string | null;
+}
+
+/** The player's move that cost the most in a practice game. */
+export interface CostliestMove extends Move {
+  /** Its place in the practice game's moves. */
+  readonly index: number;
+  readonly move: string;
+  readonly fen: string;
+  readonly label: MoveLabel;
+  readonly win_before: number;
+  readonly win_after: number;
+  readonly comment: string;
+  /** The move and what it runs into, from `fen`. */
+  readonly line: readonly ToldMove[];
+  readonly best_line: readonly ToldMove[];
+}
+
 export interface PracticeComparison {
   readonly id: string;
+  readonly color: Color;
   readonly result: string | null;
   readonly moves_played: number;
   readonly win_at_start: number;
   readonly win_now: number;
   readonly depth: number;
+  readonly costliest: CostliestMove | null;
   readonly game: {
     readonly outcome: GameOutcome;
     readonly opponent: string;

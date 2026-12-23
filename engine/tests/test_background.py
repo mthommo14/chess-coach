@@ -104,7 +104,7 @@ def test_the_quick_look_searches_only_what_the_triage_flags(monkeypatch):
     monkeypatch.setattr(quick.analyse, "evaluate", evaluate)
     rows = quick.analyse_game(None, g)
     deep = [ply for depth, ply in seen if depth == quick.DEEP_DEPTH]
-    assert deep == quick.positions_to_search(rows) and 0 < len(deep) < len(games.EVALS)
+    assert deep == quick.positions_of(triage.flagged(rows)) and 0 < len(deep) < len(games.EVALS)
     assert rows[6]["depth"] == quick.DEEP_DEPTH and rows[0]["depth"] == quick.SCAN_DEPTH
     assert 6 in triage.flagged(rows)
 
