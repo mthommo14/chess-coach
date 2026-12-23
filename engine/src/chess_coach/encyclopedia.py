@@ -5,6 +5,8 @@ docs/api.md.
 """
 
 import contextlib
+import functools
+from pathlib import Path
 from typing import Literal
 
 import duckdb
@@ -67,14 +69,21 @@ def _opening(note: Note) -> dict | None:
     return {"name": note.opening, "eco": None}
 
 
+@functools.lru_cache(maxsize=2)
+def _counts(library: Path, changed: int) -> tuple[dict[str, int], dict[str, int]]:
+    """How many puzzles the library has by theme and by opening. It is counted once for each version of the file."""
+    with contextlib.closing(duckdb.connect(str(library), read_only=True)) as con:
+        themes = dict(con.execute("SELECT theme, puzzles FROM themes").fetchall())
+        return themes, dict(con.execute("SELECT tag, puzzles FROM openings").fetchall())
+
+
 def _puzzles(note: Note) -> list[dict]:
     """The sets of the puzzle library that train a note, with how many puzzles each has. Empty ones are left out."""
     if not db.library_ready():
         return []
     variations, families = openings.library_tags(note.opening) if note.opening else ([], [])
-    with contextlib.closing(duckdb.connect(str(config.library_db()), read_only=True)) as con:
-        themes = dict(con.execute("SELECT theme, puzzles FROM themes").fetchall())
-        tags = dict(con.execute("SELECT tag, puzzles FROM openings").fetchall())
+    library = config.library_db()
+    themes, tags = _counts(library, library.stat().st_mtime_ns)
     out = []
     # The variation when the library has enough of it for a few sets, and else the whole opening.
     known = [t for t in variations if tags.get(t, 0) >= ENOUGH] or [t for t in families if t in tags]
