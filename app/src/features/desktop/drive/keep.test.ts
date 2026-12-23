@@ -45,6 +45,14 @@ test('it is called by who played it, and is nobody\'s yet', () => {
   expect(stripOf(workspace.onShow()).left).toBe('Checkmate. Black won');
 });
 
+test('several at once get a board each, the first is on show, and it is said', () => {
+  newThread();
+  expect(pasteBoard(`${PGN}\n\n${PGN.replace('Alex', 'Robin')}`)).toBe(true);
+  expect(workspace.active().boards.map(({ subject }) => subject.kind === 'play' && subject.label)).toEqual(expect.arrayContaining(['Alex against Sam', 'Robin against Sam']));
+  expect(workspace.onShow().subject).toMatchObject({ label: 'Alex against Sam' });
+  expect(toastNow()).toMatchObject({ text: '2 games, each on a board of its own.' });
+});
+
 test('one that the player is not known in is kept as a game of others, on the board it is on', async () => {
   readGame.mockResolvedValue(read());
   const [before, count] = [workspace.onShow(), boards()];

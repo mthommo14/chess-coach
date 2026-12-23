@@ -13,6 +13,7 @@ import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
 import { focusBoard } from '../board/play/open';
 import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
+import { gamesIn, gamesWords } from '../coach/pasted';
 import { isAboutShown } from '../coach/typed';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
@@ -151,7 +152,27 @@ export function addBoard(from: 'same' | 'start') {
   addToThread(from === 'same' ? positionBoard(newId(), fen, { orientation, side }) : freeBoard(newId()));
 }
 
-/** A position or a game that was pasted, on a board of its own. False when it is neither. */
+/** A game with its moves, from its start. Null when it is none. */
+function pastedGame(pgn: string): Board | null {
+  try {
+    const chess = new Chess();
+    chess.loadPgn(pgn);
+    const moves = chess.history({ verbose: true });
+    if (moves.length === 0) return null;
+    const { White: white, Black: black } = chess.getHeaders();
+    const line = lineFrom(moves[0]!.before, moves.map((one) => ({ uci: one.lan })), 'engine');
+    const known = (name: string | undefined) => (name && !/^\?*$/.test(name) ? name : null);
+    const label = known(white) && known(black) ? `${white} against ${black}` : 'A pasted game';
+    return positionBoard(newId(), line.start, { subject: { ...PLAY, label, pasted: chess.pgn() }, line: { ...line, cursor: 0 }, side: 'white', orientation: 'white' });
+  } catch {
+    return null;
+  }
+}
+
+/** Of a whole collection only the first, or nobody finds anything among the boards. */
+const MOST_PASTED = 6;
+
+/** A position that was pasted, or a game or several, each on a board of its own. False when it is neither. */
 export function pasteBoard(text: string): boolean {
   const pasted = text.trim();
   try {
@@ -161,20 +182,15 @@ export function pasteBoard(text: string): boolean {
   } catch {
     // It can still be a game.
   }
-  try {
-    const chess = new Chess();
-    chess.loadPgn(pasted);
-    const moves = chess.history({ verbose: true });
-    if (moves.length === 0) return false;
-    const { White: white, Black: black } = chess.getHeaders();
-    const line = lineFrom(moves[0]!.before, moves.map((one) => ({ uci: one.lan })), 'engine');
-    const known = (name: string | undefined) => (name && !/^\?*$/.test(name) ? name : null);
-    const label = known(white) && known(black) ? `${white} against ${black}` : 'A pasted game';
-    addToThread(positionBoard(newId(), line.start, { subject: { ...PLAY, label, pasted: chess.pgn() }, line: { ...line, cursor: 0 }, side: 'white', orientation: 'white' }));
-    return true;
-  } catch {
-    return false;
-  }
+  const texts = gamesIn(pasted);
+  const games = texts.flatMap((text) => pastedGame(text) ?? []);
+  const shown = games.slice(0, MOST_PASTED);
+  if (shown.length === 0) return false;
+  shown.forEach(addToThread);
+  showBoard(shown[0]!.id);
+  const words = gamesWords(texts.length, games.length, shown.length);
+  if (words) showToast(words);
+  return true;
 }
 
 export const renameBoard = (id: string, name: string) => update((space) => threads.renameBoard(space, id, name));
