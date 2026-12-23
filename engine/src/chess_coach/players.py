@@ -201,6 +201,14 @@ def _write(path: Path, settings: dict) -> None:
     os.replace(tmp, path)
 
 
+def _keep_ratings(account: accounts.Account) -> None:
+    """Where the download puts them, so that their level is known before their first games are here."""
+    from chess_coach import collect
+
+    config.raw_dir().mkdir(parents=True, exist_ok=True)
+    collect.save(config.raw_dir() / "stats.json", account.stats)
+
+
 def add(account: accounts.Account | None, name: str | None = None, level: str | None = None,
         time_zone: str | None = None) -> Player:  # fmt: skip
     """Somebody new, with an account to fetch games from or with only a name and a level. Every screen can be read for
@@ -228,6 +236,8 @@ def add(account: accounts.Account | None, name: str | None = None, level: str | 
         with config.playing_as(player):
             db.build()  # with every table, and nothing in them
             levels.say(level)
+            if account:
+                _keep_ratings(account)
         _write(path, settings)  # last, so that nobody sees half a player
     return player
 
@@ -250,8 +260,12 @@ def change(account: accounts.Account | None = None, **changes) -> Player | None:
         if changes:
             only_on_this_computer("Changing this")
             _write(config.app_file(), config.set_in_app() | changes)
-    chosen = config.player()
-    return find(chosen.id) if chosen else None
+        chosen = config.player()
+        changed = find(chosen.id) if chosen else None
+        if account:
+            with config.playing_as(changed):
+                _keep_ratings(account)
+    return changed
 
 
 def remove() -> dict:

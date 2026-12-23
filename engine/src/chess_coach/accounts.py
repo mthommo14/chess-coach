@@ -29,7 +29,13 @@ class Account:
     url: str
     joined_at: str
     last_online_at: str | None
-    ratings: dict[str, int | None]
+    stats: dict  # the ratings as `stats.json` keeps them
+
+    @property
+    def ratings(self) -> dict[str, int | None]:
+        return {
+            kind: ((self.stats.get(f"chess_{kind}") or {}).get("last") or {}).get("rating") for kind in TIME_CLASSES
+        }
 
     def level(self) -> str | None:
         """The level these ratings give, from the slowest kind of game they have one in."""
@@ -62,10 +68,6 @@ def _iso(seconds: float | None) -> str | None:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if seconds else None
 
 
-def _ratings(stats: dict) -> dict[str, int | None]:
-    return {kind: ((stats.get(f"chess_{kind}") or {}).get("last") or {}).get("rating") for kind in TIME_CLASSES}
-
-
 def _on_chess_com(name: str) -> Account:
     found = endpoints.get(endpoints.profile(name), at_once=True)
     if str(found.get("status", "")).startswith("closed"):
@@ -73,7 +75,7 @@ def _on_chess_com(name: str) -> Account:
     stats = endpoints.get(endpoints.stats(name), at_once=True)
     return Account(
         CHESS_COM, found["username"], found.get("name"), found.get("title"), found["url"], _iso(found["joined"]),
-        _iso(found.get("last_online")), _ratings(stats),
+        _iso(found.get("last_online")), stats,
     )  # fmt: skip
 
 
@@ -83,5 +85,5 @@ def _on_lichess(name: str) -> Account:
         raise AccountError(f"The account {name} on Lichess is closed.")
     return Account(
         LICHESS, found["id"], (found.get("profile") or {}).get("realName"), found.get("title"), found["url"],
-        _iso(found["createdAt"] / 1000), _iso(found.get("seenAt", 0) / 1000), _ratings(lichess.stats(found)),
+        _iso(found["createdAt"] / 1000), _iso(found.get("seenAt", 0) / 1000), lichess.stats(found),
     )  # fmt: skip

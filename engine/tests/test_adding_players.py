@@ -102,6 +102,7 @@ def test_looking_up_and_adding_an_account(client, sites, no_process):
 
     friend = add(client, **asked)
     assert friend["job"]["kind"] == "first" and friend["job"]["ready"] is None
+    assert (friend["level"]["name"], friend["level"]["source"]) == ("club", "rating")  # before any game is here
     assert no_process == [(friend["id"], friend["job"]["id"])]
     assert client.post("/api/players/look-up", json=asked).json()["player_id"] == friend["id"]
     assert "here already" in refused(client.post("/api/players", json=asked), 409, "conflict")
@@ -130,7 +131,7 @@ def test_somebody_gets_an_account_later_and_keeps_their_work(client, sites, no_p
     account = {"site": "lichess", "username": "example_friend"}
     now = client.patch("/api/player", headers=as_(sam), json=account).json()
     assert (now["id"], now["site"], now["saved"]["notes"], now["job"]["kind"]) == (sam["id"], "lichess", 1, "first")
-    assert now["level"]["source"] == "said"
+    assert now["level"]["source"] == "said" and now["level"]["by_rating"]
     refused(client.patch("/api/player", headers=as_(sam), json=account), 409, "conflict")
 
 
