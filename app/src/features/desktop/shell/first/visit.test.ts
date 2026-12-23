@@ -2,7 +2,7 @@ import type { Account } from '@/api/types';
 
 import { freeBoard, type Board } from '../../store/model';
 import { engineMove, playFen, playMove, resign } from '../../store/play';
-import { back, factsOf, found, LEVELS, named, NEW_VISIT, NOT_RUNNING, noteOf, questionOf, remedyLabel, startsFor, troubleOf, wayOf, YOURS, type Failure } from './visit';
+import { back, factsOf, found, LEVELS, named, NEW_VISIT, NOT_RUNNING, noteOf, questionOf, remedyLabel, startsFor, troubleOf, typedAnswer, wayOf, YOURS, type Failure } from './visit';
 
 const ACCOUNT: Account = {
   site: 'chess.com',
@@ -22,6 +22,21 @@ const answered = engineMove(moved, playFen(moved), 'g8f6', 1);
 
 const failure = (code: string, status: number | null = 404, message = 'The words of the server.'): Failure => ({ code, status, message });
 const asking = { ...wayOf(NEW_VISIT, 'account'), username: 'example_player' };
+
+describe('an answer that is typed', () => {
+  const labels = LEVELS.map(({ label }) => label);
+
+  it('is known by its number and by its words', () => {
+    expect(typedAnswer(labels, '3')).toBe(2);
+    expect(typedAnswer(labels, ' a few GAMES. ')).toBe(1);
+  });
+
+  it('is none of them when it says something else', () => {
+    expect(typedAnswer(labels, '5')).toBeNull();
+    expect(typedAnswer(labels, 'How does a knight move?')).toBeNull();
+    expect(typedAnswer(labels, '')).toBeNull();
+  });
+});
 
 describe('the questions of a first visit', () => {
   it('begins with four answers, and with three once a piece was moved', () => {

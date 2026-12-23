@@ -29,6 +29,7 @@ import { phaseOf, walkBoard } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
+import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, triedShow, whyShow } from './shows';
 import { goWalk, helpInWalk, messageOf, nextInWalk, startWalk, tell, tryInWalk } from './walks';
@@ -544,10 +545,11 @@ export function write(draft: string) {
 
 /** An answer that was pressed. Some of them the app starts by itself. */
 export function choose(choice: Choice) {
-  if (!choice.start) return void ask(choice.message);
+  const { start, begins } = choice;
+  if (!start && !begins) return void ask(choice.message);
   const { id, choices } = workspace.active();
   tell(id, [mine(choice.message)], { choices: null });
-  void startWalk(id, choice.start).then((started) => {
+  void (begins ? beginIn(id, begins) : startWalk(id, start!)).then((started) => {
     if (!started) workspace.changeThread((thread) => ({ ...thread, choices: thread.choices ?? choices }), id);
   });
 }

@@ -74,11 +74,11 @@ const STARTED: readonly Start[] = [
 
 export const startsFor = (board: Board): readonly Start[] => (hasBegun(board) ? STARTED : STARTS);
 
-export const LEVELS: readonly { readonly level: LevelName; readonly label: string }[] = [
-  { level: 'new', label: 'I only just learned them' },
-  { level: 'beginner', label: 'A few games' },
-  { level: 'club', label: 'I play every week' },
-  { level: 'strong', label: 'I play in tournaments' },
+export const LEVELS: readonly { readonly level: LevelName; readonly piece: 'P' | 'N' | 'R' | 'Q'; readonly label: string }[] = [
+  { level: 'new', piece: 'P', label: 'I only just learned them' },
+  { level: 'beginner', piece: 'N', label: 'A few games' },
+  { level: 'club', piece: 'R', label: 'I play every week' },
+  { level: 'strong', piece: 'Q', label: 'I play in tournaments' },
 ];
 
 /** The question of each step, with a line under it. */
@@ -97,6 +97,14 @@ export function questionOf({ step, account }: Visit, board: Board): { readonly l
     case 'confirm':
       return { lead: 'Is this you?', about: account && !hasPlayed(account) ? 'There are no games there yet, so let us play the first one.' : null };
   }
+}
+
+/** Which of the answers was typed: its number, or its words. Null when it is something else. */
+export function typedAnswer(labels: readonly string[], text: string): number | null {
+  const plain = (words: string) => words.trim().toLowerCase().replace(/[.!?]+$/, '');
+  const typed = plain(text);
+  const at = labels.findIndex((label, index) => typed === plain(label) || typed === String(index + 1));
+  return at === -1 ? null : at;
 }
 
 // ---------- from step to step ----------
@@ -156,7 +164,8 @@ const SPEEDS: readonly { readonly speed: TimeClass; readonly name: string }[] = 
   { speed: 'daily', name: 'Daily' },
 ];
 
-const hasPlayed = ({ ratings }: Account): boolean => SPEEDS.some(({ speed }) => ratings[speed] !== null);
+/** Whether there are rated games on the account. */
+export const hasPlayed = ({ ratings }: Account): boolean => SPEEDS.some(({ speed }) => ratings[speed] !== null);
 
 /** What the account shows to everyone, for somebody to know it as theirs: "Rapid 1134, blitz 980", "On Chess.com since 2021". */
 export function factsOf(account: Account): readonly string[] {

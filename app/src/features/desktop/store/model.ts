@@ -12,6 +12,7 @@ import type {
   Color,
   GameOutcome,
   Move,
+  PlayerSite,
   TimeClass,
   TrainingSetRequest,
   TriedMove,
@@ -268,13 +269,27 @@ export interface Board {
 
 // ---------- threads ----------
 
-/** An answer to press. `message` is what the player then says, and `start` what the app does by itself instead of asking. */
+/** What the app begins by itself, without the coach. */
+export type Begins =
+  | { readonly kind: 'puzzles'; readonly request: TrainingSetRequest }
+  | { readonly kind: 'play'; readonly opponent: Opponent }
+  /** One of the player's games, at a move of it. */
+  | { readonly kind: 'game'; readonly id: string; readonly ply: number }
+  /** Reading a new player's games goes on where it stopped. */
+  | { readonly kind: 'reading' }
+  /** This account is the player's. */
+  | { readonly kind: 'account'; readonly site: PlayerSite; readonly username: string }
+  /** The question is answered, and that is all. */
+  | { readonly kind: 'nothing' };
+
+/** An answer to press. `message` is what the player then says, and `start` or `begins` what the app does by itself instead of asking. */
 export interface Choice {
   readonly label: string;
   readonly message: string;
   /** A second line, where the app wrote the words. */
   readonly detail: string | null;
   readonly start: WalkRequest | null;
+  readonly begins?: Begins;
   /** Pressing it goes to this place of the app, and nothing is said. */
   readonly open?: AppPlace;
 }
