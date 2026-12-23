@@ -123,6 +123,11 @@ def test_a_piece_that_is_lost_where_the_line_stops_is_not_won():
     for on in ([], ["f5a5", "b2c3", "a5c3"], ["c3e4", "e1g1"]):
         assert puzzles._gain(fen, [*line, *on], chess.BLACK, lead) == "a queen"
     assert puzzles._gain(fen, line[:1], chess.BLACK, lead) == "a queen"
+    # White took the queen with the move before, for its own: the move that is asked about has not cost it.
+    before = "rnb1kbnr/ppp2ppp/8/3q4/2B1P3/2p5/PP3PPP/RNB1K1NR w KQkq - 0 6"
+    fen = "rnb1kbnr/ppp2ppp/8/3B4/4P3/2p5/PP3PPP/RNB1K1NR b KQkq - 0 6"
+    line = ["g8f6", "b1c3", "f6d5", "e4d5", "c8f5", "g1f3", "b8a6", "e1g1", "e8c8", "f3e5", "f5g6", "e5g6", "h7g6"]
+    assert puzzles._gain(fen, line, chess.WHITE, (before, "c4d5")) != "a queen"
 
 
 def _event(**kw) -> dict:

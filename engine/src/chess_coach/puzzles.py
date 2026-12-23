@@ -301,13 +301,15 @@ def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | No
     When the move before it, `lead`, already took something, the count starts before that, so that half a trade is
     never called a gain. Once a piece is won, that is what the puzzle is about: what the line takes later is often what
     a player would have taken back at once."""
-    if lead is not None and _takes(lead):
+    taken = lead is not None and _takes(lead)
+    if lead is not None and taken:
         fen, line = lead[0], [lead[1], *line]
     board = chess.Board(fen)
     found = exchange.swing(board, line, color)
     if not found.ply or found.last < 1:
         return None
-    upto = exchange.settled(board, line)[0][0] if A_PIECE <= found.first < found.last else found.ply
+    at_once = A_PIECE <= found.first < found.last and not (taken and board.turn == color)  # not what `lead` took
+    upto = exchange.settled(board, line)[0][0] if at_once else found.ply
     end = board.copy(stack=False)
     for uci in line[:upto]:
         end.push_uci(uci)
