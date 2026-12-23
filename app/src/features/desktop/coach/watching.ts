@@ -1,6 +1,6 @@
 // The coach that watches while somebody solves. The server decides whether there is anything to say, without the model; what
 // it says goes into the talk, and neither the board nor the focus moves for it.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { api } from '@/api/client';
 import type { BoardState, WatchAnswer } from '@/api/types';
@@ -30,6 +30,9 @@ export function watchedAt(board: Board): string | null {
   return puzzle.phase === 'solving' ? `${at} ${puzzle.played.length} ${puzzle.wrongMoves.length}` : null;
 }
 
+/** From one such place to another somebody found a move, and not only missed one: help that was offered before it is late. */
+export const foundSince = (before: string, now: string): boolean => before.slice(0, before.lastIndexOf(' ')) !== now.slice(0, now.lastIndexOf(' '));
+
 /** Puts a remark into the talk, and notes that it was made: nothing is said twice. */
 function remark(thread: string, set: string, about: BoardState, { reason, text, choices }: NonNullable<WatchAnswer['say']>) {
   const said = { set, puzzle: about.puzzle?.puzzle_id ?? null, reason, text };
@@ -49,8 +52,11 @@ export function useWatching() {
   const at = watches ? watchedAt(board) : null;
   const { id } = thread;
   const { id: boardId } = board;
+  const last = useRef<{ readonly thread: string; readonly at: string } | null>(null);
   useEffect(() => {
     if (at === null) return undefined;
+    if (last.current?.thread === id && foundSince(last.current.at, at)) workspace.changeThread((now) => (now.choices ? { ...now, choices: null } : now), id);
+    last.current = { thread: id, at };
     const since = Date.now();
     let over = false;
     let timer: ReturnType<typeof setTimeout> | undefined;

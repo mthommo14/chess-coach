@@ -3,7 +3,7 @@ import { sessionAt } from '@/features/puzzle/session';
 
 import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
 import { actOnPuzzle } from '../store/subjects';
-import { watchedAt } from './watching';
+import { foundSince, watchedAt } from './watching';
 
 const puzzle = (id: string) => ({ id, kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], acceptable: [], refutation: [], explanation: '' });
 const set = { id: 's', puzzles: [puzzle('a'), puzzle('b')] } as unknown as PuzzleSet;
@@ -19,6 +19,13 @@ test('there is something new to look at after each try, at the end of a puzzle a
   expect(new Set(seen).size).toBe(seen.length);
   expect(seen[3]).toBe('s a solved');
   expect(seen[5]).toBe('s over');
+});
+
+test('help that was offered stays after a wrong move and goes with a right one', () => {
+  expect(foundSince('s a 0 0', 's a 0 1')).toBe(false);
+  expect(foundSince('s a 0 1', 's a 2 1')).toBe(true);
+  expect(foundSince('s a 0 1', 's a solved')).toBe(true);
+  expect(foundSince('s a 0 1', 's b 0 0')).toBe(true);
 });
 
 test('practice without an end has no end to speak about', () => {
