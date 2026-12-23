@@ -37,6 +37,9 @@ A board is a base line and at most one layer over it.
 - Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
   Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
   An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).
+  One that names nothing here leads to the start page.
+- Two windows that ask in the same thread take turns: the second question waits for the first answer, and both go into one conversation (`coach/oneAtATime.ts`).
+  A page that was opened over plain http from another device cannot see the other windows, so there nobody waits.
 - When the browser's room is full, words that the server has as well go first, from the threads used longest ago.
 
 ### Colours of threads
