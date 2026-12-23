@@ -156,6 +156,8 @@ export function pipsOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress'
   // Skipped is neither solved nor missed.
   const results = set.puzzles.map((one) => progress.results[one.id]);
   const pips = results.map((result): Pip => (!result || result.result === 'skipped' ? 'open' : result.firstTry ? 'yes' : 'no'));
+  // On another computer only the server knows how a set went, and not which of its puzzles went wrong.
+  if (index >= pips.length && !results.some(Boolean)) return { pips: [], now: -1, count: `${set.solved_first_try} of ${pips.length} solved first time` };
   const done = pips.filter((pip) => pip !== 'open').length;
   const over = !puzzle || puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped';
   const count = over && done > 0 ? `${pips.filter((pip) => pip === 'yes').length} of ${done} solved first time` : `Puzzle ${set.endless ? index + 1 : `${Math.min(index + 1, pips.length)} of ${pips.length}`}`;

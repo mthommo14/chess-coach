@@ -104,6 +104,10 @@ describe('the puzzles of a set', () => {
     expect(pipsOf(endless)).toEqual({ pips: [...Array(10).fill('yes'), 'no', 'open'], now: 11, count: 'Puzzle 15' });
   });
   test('the set is over', () => expect(pipsOf(session(null, 3))).toMatchObject({ now: -1, count: '1 of 2 solved first time' }));
+  test('a set that was solved on another computer has its number, and no puzzle of it looks open', () => {
+    const over = session(null, 3);
+    expect(pipsOf({ ...over, set: { ...over.set, solved_first_try: 2 }, progress: { results: {} } as never })).toEqual({ pips: [], now: -1, count: '2 of 3 solved first time' });
+  });
 });
 
 describe('the moves on one line', () => {
