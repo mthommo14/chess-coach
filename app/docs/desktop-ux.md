@@ -34,7 +34,7 @@ A board is a base line and at most one layer over it.
 - The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
 - All windows share the threads: the newest change of each thread wins, and a board that another window changed never plays by itself.
-- When the browser's room is full, the threads used longest ago go first.
+- When the browser's room is full, words that the server has as well go first, from the threads used longest ago.
 
 ### Colours of threads
 
