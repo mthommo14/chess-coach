@@ -197,7 +197,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
 
     sign = 1 if mover == chess.WHITE else -1
     stored = reviewed(start)
-    depth = deep_enough(start)
+    depth = max(deep_enough(start), deep_enough(after))
     if depth > DEPTH and stored and move.uci() not in (stored["uci"], stored["best_uci"]):
         stored = None  # the review may not have looked as far as this does, and then the two could not be compared
     if stored:

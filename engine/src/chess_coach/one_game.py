@@ -52,7 +52,7 @@ def look(game: dict, workers: int, on_news: News, on_progress: analyse.Progress)
 
         def dig(some: list[int], depth: int) -> None:
             nonlocal trusted
-            searches = {search(i, depth): i for i in some}
+            searches = {search(i, depth if depth == DEPTH else triage.depth_of(positions[i], depth)): i for i in some}
             for found in concurrent.futures.as_completed(searches):
                 i = searches[found]
                 evals[i], depths[i] = found.result(), DEPTH  # a row has the depth that every game has at the least

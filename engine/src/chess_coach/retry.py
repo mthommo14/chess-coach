@@ -47,11 +47,12 @@ def try_move(game_id: str, ply: int, text: str) -> dict:
         rest = events.line_ucis(row["fen_before"], row["best_line"])[1:]
         line = after.variation_san([chess.Move.from_uci(u) for u in rest]) if rest else None
     else:
-        limit = chess.engine.Limit(depth=triage.depth_of(start, DEPTH), time=SECONDS)
+        depth = max(triage.depth_of(b, DEPTH) for b in (start, after))
+        limit = chess.engine.Limit(depth=depth, time=SECONDS)
         found = engine.analyse(after, limit)
         cp = found["score"].white().score(mate_score=MATE_CP)
         line = after.variation_san(found["pv"][:8]) if found.get("pv") else None
-        if triage.few_pieces(start):  # the review may not have looked as far, and then the two could not be compared
+        if depth > DEPTH:  # the review may not have looked as far, and then the two could not be compared
             stood = engine.analyse(start, limit)["score"].white().score(mate_score=MATE_CP)
             row = row | {"eval_before_cp": stood, "mover_win_before": round(win_pct(sign * stood), 2)}
 

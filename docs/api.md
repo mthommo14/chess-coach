@@ -656,7 +656,7 @@ One move of an opening lesson's line.
 - `by` is `you` for a move of the side the player plays in the lesson and `opponent` for the other side's.
 - `note` is one or two short sentences from the coach on the idea of the move, or `null`.
 - `win` is the player's win chance from 0 to 100 after the move, from Stockfish at depth 18.
-  With few pieces left (a rook and a bishop each, or less) the marked moves were searched again at depth 22, with the move before them by the same side, so that the mark stands at the move that threw the game away.
+  With few pieces left (a rook and a bishop each, or less) the marked moves were searched again at depth 22, and at 26 with pawns only, with the move before them by the same side, so that the mark stands at the move that threw the game away.
 - `games` is how many of his games as the lesson's side reached the position before this move, in any move order.
   `popularity` is the share of those games, from 0 to 1, that played this move there, or `null` when `games` is 0.
   The Lichess opening explorer needs an account, so these counts come from his own games only, and a share of 3 games is a share of 3 games.
@@ -1752,7 +1752,7 @@ Body: `{ "ply": 48, "move": "h4g5" }`, where `move` is UCI or SAN and is played 
 
 - `label`, `mark`, `brilliant`, `eval_cp`, `comment` and `reply_line` mean what they do on a `ReviewMove`.
 - `played` is true when it is the move from the game.
-- The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so, and to depth 22 with few pieces left.
+- The move from the game and Stockfish's choice are answered from the stored analysis; any other move is searched to depth 18, which takes a second or so, and to depth 22 with few pieces left, or 26 with pawns only.
 - An illegal move or a ply without an analysed move gets `400` with `bad_request`.
 
 ### POST /api/wrong-move
@@ -1784,7 +1784,7 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
   A puzzle is checked with another search than this one, so close to its limit it can refuse a move that this one likes, and nothing that was refused is called good.
   `comment` then says that there is a better one, and `line` has only the move itself, because there is nothing bad to show.
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
-  With few pieces left it is depth 22, and always a new search.
+  With few pieces left it is depth 22, or 26 with pawns only, for at most 8 seconds, and always a new search.
 - `comment` ends with what it comes to: a win chance, or the score in pawns for a player of the level `strong` or `master`.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 

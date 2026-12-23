@@ -427,9 +427,9 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         return {"fen": pos.fen(), "result": pos.result(), "summary": f"Game over: {pos.result()}"}
     lines = max(1, min(int(args.get("lines", 3)), 5))
     voice = facts.Voice(None, by_number=level.reads_scores())
-    depth = max(10, min(int(args.get("depth") or explain.deep_enough(pos)), 22))
+    depth = max(10, min(int(args.get("depth") or explain.deep_enough(pos)), 26))
     if voice.by_number:  # they check what they are told, and play the lines on their own board
-        depth = 22
+        depth = max(depth, 22)
     infos = engine.analyse(pos, chess.engine.Limit(depth=depth, time=SEARCH_SECONDS), multipv=lines)
     out = []
     for info in infos:
@@ -1361,8 +1361,8 @@ SPECS: list[Spec] = [
                 "depth": {
                     "type": "integer",
                     "minimum": 10,
-                    "maximum": 22,
-                    "description": "leave it out: 18, and 22 in an ending and for a strong player",
+                    "maximum": 26,
+                    "description": "leave it out: 18, and deeper in an ending and for a strong player",
                 },
             },
         },

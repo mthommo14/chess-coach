@@ -173,7 +173,8 @@ def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None
     rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
     while again := triage.endings(rows, deep):
         for i in again:
-            evals[i] = evaluate(engine, positions[i], triage.ENDING_DEPTH, game["game_id"])
+            deeper = triage.depth_of(positions[i], triage.ENDING_DEPTH)
+            evals[i] = evaluate(engine, positions[i], deeper, game["game_id"])
         deep.update(again)
         rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
     return rows

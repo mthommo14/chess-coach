@@ -78,10 +78,10 @@ def runs_into(fen: str, text: str) -> dict:
         move = practice.parse_move(b, text)
     except ValueError as err:
         raise VerdictError(f"{text} is not a legal move there.") from err
-    depth = triage.depth_of(b, DEPTH)
-    best = evaluate(b, depth)
+    start = b.copy(stack=False)
     b.push(move)
-    after = evaluate(b, depth)
+    depth = max(triage.depth_of(start, DEPTH), triage.depth_of(b, DEPTH))
+    best, after = evaluate(start, depth), evaluate(b, depth)
     row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
     reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
     comment, enough = commentary.runs_into([row, reply], 0, by_number=level.reads_scores())

@@ -28,6 +28,7 @@ from chess_coach import exchange
 SCAN_LOSS = 0.04
 FEW_PIECES = 16  # points of both sides together, without pawns: a rook and a bishop each
 ENDING_DEPTH = 22
+PAWNS_DEPTH = 26  # with only pawns: a race is longer than that depth now and then, and most searches there are short
 MARKED = ("Inaccuracy", "Mistake", "Blunder")
 
 
@@ -37,17 +38,15 @@ def flagged(rows: list[dict]) -> list[int]:
 
 
 def endings(rows: list[dict], deep: set[int]) -> list[int]:
-    """Indexes of the positions to search at ENDING_DEPTH, without those in `deep`, which were: before and after every
-    marked move of an ending, and before and after the move that its side made before it."""
+    """Indexes of the positions to search as deep as an ending needs, without those in `deep`, which were: before and
+    after every marked move of an ending, and before and after the move that its side made before it."""
     marked = [i for i, r in enumerate(rows) if r["cls"] in MARKED and r["non_pawn"] <= FEW_PIECES]
     return sorted({p for i in marked for p in range(max(0, i - 2), i + 2)} - deep)
 
 
-def few_pieces(b: chess.Board) -> bool:
-    pieces = [p.piece_type for p in b.piece_map().values() if p.piece_type not in (chess.PAWN, chess.KING)]
-    return sum(exchange.VALUES[kind] for kind in pieces) <= FEW_PIECES
-
-
 def depth_of(b: chess.Board, depth: int) -> int:
     """How deep to search a position that is searched at `depth` in the rest of a game."""
-    return max(depth, ENDING_DEPTH) if few_pieces(b) else depth
+    pieces = [p.piece_type for p in b.piece_map().values() if p.piece_type not in (chess.PAWN, chess.KING)]
+    if not pieces:
+        return max(depth, PAWNS_DEPTH)
+    return max(depth, ENDING_DEPTH) if sum(exchange.VALUES[kind] for kind in pieces) <= FEW_PIECES else depth

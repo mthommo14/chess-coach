@@ -184,14 +184,15 @@ def test_a_wrong_answer_in_an_ending_is_looked_at_deeper(data_dir, monkeypatch, 
 
     def search(b, depth):
         depths.append(depth)
-        cp, san = (-510, "h4") if b.fen() == fen else (650 if depth == triage.ENDING_DEPTH else 100, "fxe4")
+        cp, san = (-510, "h4") if b.fen() == fen else (650 if depth == triage.PAWNS_DEPTH else 100, "fxe4")
         return {"score": chess.engine.PovScore(chess.engine.Cp(cp), chess.WHITE), "pv": [b.parse_san(san)]}
 
     monkeypatch.setattr(verdict.explain, "_search", search)
     level.say(said)
     assert verdict.runs_into(fen, "e4+")["comment"].endswith(change)
-    assert depths == [triage.ENDING_DEPTH] * 2
-    assert not triage.few_pieces(chess.Board()) and verdict.explain.deep_enough(chess.Board()) == verdict.DEPTH
+    assert depths == [triage.PAWNS_DEPTH] * 2
+    rooks = chess.Board("4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1")
+    assert [verdict.explain.deep_enough(b) for b in (rooks, chess.Board())] == [triage.ENDING_DEPTH, verdict.DEPTH]
 
 
 def test_a_loss_far_down_the_line_is_not_what_the_answer_runs_into(monkeypatch):
