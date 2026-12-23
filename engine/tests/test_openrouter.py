@@ -65,6 +65,26 @@ def test_a_turn_runs_the_tool_and_the_next_one_remembers_it(server):
     assert state.spent_today() == pytest.approx(0.0012)
 
 
+def test_a_long_conversation_does_not_grow_without_end(server):
+    """The last turns are sent whole, of older ones the question and the answer, and the oldest are left out."""
+    client, replies, sent = server
+    sid, board = None, {"mode": "free", "start_fen": world.START, "fen": world.START}
+    for n in range(openrouter.WHOLE_TURNS + openrouter.SHORT_TURNS + 2):
+        replies += [stream(*asks("list_games", '{"limit": 1}')), stream({"content": f"Answer {n}."})]
+        said = {"session_id": sid, "message": f"how many games is that from, number {n}", "board": board}
+        sid = parse_stream(client.post("/api/chat", json=said).text)[0][1]["session_id"]
+    told = sent[-2]["messages"][1:]  # the first call of the last turn, without the instructions
+    asked = [m["content"] for m in told if m["role"] == "user"]
+    assert len(asked) == openrouter.WHOLE_TURNS + openrouter.SHORT_TURNS + 1
+    assert asked[0] == "how many games is that from, number 1"  # as it was typed
+    assert [a.startswith("[The Practice board") for a in asked[-4:]] == [True] * 4 and openrouter.WHOLE_TURNS == 3
+    whole = [i for i, m in enumerate(told) if m["role"] == "user"][-openrouter.WHOLE_TURNS - 1]
+    assert "tool" in {m["role"] for m in told[whole:]} and "tool" not in {m["role"] for m in told[:whole]}
+    assert told[1] == {"role": "assistant", "content": "Answer 1."}
+    assert all(set(m) <= {"role", "content", "tool_calls", "tool_call_id"} for m in told)
+    assert sum(m["role"] == "user" for m in state.chat_messages(sid)) == len(asked) + 1  # the record has them all
+
+
 def test_the_question_is_read_whole_whatever_is_in_it(server, monkeypatch):
     """Squares in brackets and the headings of a pasted game are part of it."""
     from chess_coach.coach import ready

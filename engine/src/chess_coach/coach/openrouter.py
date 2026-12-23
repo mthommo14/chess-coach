@@ -42,6 +42,8 @@ UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unk
 MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
 MAX_TOKENS = 6000
 MOST_PROOFS = 1  # times an answer goes back to be put right
+WHOLE_TURNS = 3  # the last turns, which the model gets with everything the tools returned in them
+SHORT_TURNS = 20  # the turns before those, of which it gets the question and the answer
 # The player asks for more than the short answer: it may then be longer.
 NO_ANSWER = "I have no good answer to that. Ask it another way."
 MORE = re.compile(
@@ -104,16 +106,16 @@ class OpenRouterClient:
         if self._http is not None:
             await self._http.aclose()
 
-    async def query(self, prompt: str, question: str = "", first: Sequence[First] = (), opening: str = "") -> None:
+    async def query(self, prompt: str, question: str, first: Sequence[First], opening: str) -> None:
         """`prompt` is the player's `question` with the board described before it. `first` are the tools the question
         plainly needs (`first.py`): they run before the model is asked. When they answer it, with `opening` before
         them, the model is not asked at all (`ready.py`)."""
         self._stop.clear()
-        self._new = [{"role": "user", "content": prompt}]
+        self._new = [{"role": "user", "content": prompt, "question": question}]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
         self._aside = []
         self._first = list(first)
-        self._question, self._opening = question or prompt, opening
+        self._question, self._opening = question, opening
         self._detail = bool(MORE.search(self._question))
 
     async def interrupt(self) -> None:
@@ -236,7 +238,12 @@ class OpenRouterClient:
         """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`)."""
         body = {
             "model": model(),
-            "messages": [{"role": "system", "content": self.system}, *self._messages, *self._new, *self._aside],
+            "messages": [
+                {"role": "system", "content": self.system},
+                *_sent(self._messages),
+                *_sent(self._new),
+                *self._aside,
+            ],
             "tools": _tools(),
             "tool_choice": "auto" if use_tools else "none",
             "stream": True,
@@ -289,6 +296,18 @@ class OpenRouterClient:
         self.usage["output_tokens"] += usage.get("completion_tokens") or 0
         self.cost += cost
         state.settle_spend(reserved, cost)
+
+
+def _sent(kept: list[dict]) -> list[dict]:
+    """What the model gets of the conversation. The record keeps all of it, for `proof.py` and for the app."""
+    begins = [i for i, m in enumerate(kept) if m["role"] == "user"]
+    turns = [kept[i:j] for i, j in zip(begins, [*begins, len(kept)][1:], strict=True)]
+    out = []
+    for turn in turns[:-WHOLE_TURNS][-SHORT_TURNS:]:
+        out += [{"role": "user", "content": turn[0].get("question") or turn[0]["content"]}, turn[-1]]
+    for turn in turns[-WHOLE_TURNS:]:
+        out += [{k: v for k, v in m.items() if k != "question"} for m in turn]
+    return out
 
 
 def _most(body: dict) -> float:
