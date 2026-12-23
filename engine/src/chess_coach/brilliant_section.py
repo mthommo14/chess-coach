@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from chess_coach import brilliant, brilliant_games, config, library, queries, state, training
+from chess_coach import brilliant, brilliant_games, config, library, queries, starts, state, training
 
 RULE = [
     "It gives something up on purpose.",
@@ -83,10 +83,11 @@ def _today() -> dict | None:
     if puzzle is None:
         return None
     tried = next((a for a in state.attempts() if kept and a["set_id"] == kept["id"]), None)
-    return {
-        "date": date, "fen": puzzle["fen"], "orientation": puzzle["orientation"], "rating": puzzle["rating"],
-        "set_id": kept["id"] if kept else None, "result": _result(tried) if tried else None,
-    }  # fmt: skip
+    return starts.start_of(puzzle) | {
+        "date": date,
+        "set_id": kept["id"] if kept else None,
+        "result": _result(tried) if tried else None,
+    }
 
 
 def start_today() -> dict:

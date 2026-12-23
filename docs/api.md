@@ -1782,11 +1782,29 @@ Returns `{ "puzzles": [Puzzle] }` with those after them, and adds one to the set
 ```json
 {
   "patterns": [{ "pattern": "missed_mate", "title": "Missed a forced mate", "meaning": "..." }],
-  "again": { "due": 4, "next_at": "2026-12-25T09:30:00Z" }
+  "again": { "due": 4, "next_at": "2026-12-25T09:30:00Z", "after_days": 2 }
 }
 ```
 
 - `again.due` is how many puzzles that went wrong are due to come back now, and `next_at` when the next one after those is, or `null`.
+  `after_days` is how many days after a puzzle went wrong it comes back for the first time.
+
+### GET /api/training-starts
+
+A position to begin with for each idea and each kind of brilliant move, with `?level=` one of the `levels` of `GET /api/brilliant`, or for the player's own level.
+
+```json
+{
+  "kinds": { "queen": Start },
+  "themes": { "fork": { "puzzle_id": "lichess:00sHx", "fen": "...", "orientation": "white", "rating": 1523, "last_move": "g2f3" } }
+}
+```
+
+- A `Start` is a puzzle that the player has not tried, without anything of its answer.
+  `last_move` is the move that led to the position, or `null`.
+- It stays the same all day, until the player has tried it.
+- To solve it, make a set with it as `first`: the player can have made their move on the position by then.
+- A kind or an idea that has no puzzle at this level is left out, and without the puzzle library both are empty.
 
 ### GET /api/brilliant
 
@@ -1800,9 +1818,11 @@ What the Brilliant section shows.
   "level": "club",
   "today": {
     "date": "2026-12-23",
+    "puzzle_id": "lichess:00sHx",
     "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
     "orientation": "white",
     "rating": 1523,
+    "last_move": "g7g6",
     "set_id": null,
     "result": null
   },
@@ -1819,7 +1839,7 @@ What the Brilliant section shows.
   `low` and `high` are Lichess puzzle ratings, which run higher than game ratings.
   Start a set with `POST /api/training-sets` and `{ "brilliant": "queen", "level": "club" }`.
 - `level` is the one to choose first for this player.
-- `today` is the brilliant move of the day at the player's level, in their time zone.
+- `today` is the brilliant move of the day at the player's level, in their time zone: a `Start`, as in `GET /api/training-starts`.
   `set_id` is its set once it was started, and `result` is `solved`, `failed`, `skipped` or `null`, from their first try at it.
   It is `null` when the puzzle library is not installed.
 - `tried` and `solved_first_try` count the puzzles with a brilliant answer that the player has tried, each once, by the first try.

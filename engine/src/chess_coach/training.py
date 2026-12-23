@@ -314,7 +314,7 @@ def _subject(wish: Wish) -> str:
     if wish.again:
         return "Puzzles that come back"
     if wish.brilliant:
-        return "Brilliant moves" if wish.brilliant == "any" else f"Brilliant: {brilliant.KINDS[wish.brilliant][0]}"
+        return "Brilliant moves" if wish.brilliant == "any" else brilliant.KINDS[wish.brilliant][0]
     named = ", ".join(theme_name(theme) for theme in wish.themes or ())
     subject = DRILLS[wish.pattern] if wish.pattern else wish.opening or named or "Mixed puzzles"
     return f"{subject[0].upper()}{subject[1:]}"
@@ -323,7 +323,8 @@ def _subject(wish: Wish) -> str:
 def coming_back() -> dict:
     """How many puzzles are due to come back, and when the next one after those is."""
     back = comeback.schedule(state.attempts())
-    return {"due": len(comeback.due(back)), "next_at": queries.iso(comeback.next_after(back))}
+    return {"due": len(comeback.due(back)), "next_at": queries.iso(comeback.next_after(back)),
+            "after_days": comeback.WAITS[0].days}  # fmt: skip
 
 
 def find_set(title: str | None) -> dict | None:

@@ -26,6 +26,7 @@ from chess_coach import (
     progress,
     retry,
     review,
+    starts,
     state,
     steps,
     strength,
@@ -348,6 +349,10 @@ def router() -> APIRouter:
     def training_options() -> dict:
         patterns = [{"pattern": p, "title": t, "meaning": m} for p, (t, m, _) in classify.PATTERNS.items()]
         return {"patterns": patterns, "again": training.coming_back()}
+
+    @r.get("/training-starts")
+    def training_starts(level: Literal[tuple(training.LEVELS)] | None = None) -> dict:
+        return starts.starts(level)
 
     @r.get("/brilliant")
     def brilliant_moves() -> dict:

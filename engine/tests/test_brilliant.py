@@ -334,7 +334,7 @@ def test_a_brilliant_set_has_the_kind_and_level_that_were_asked_for(client):
     assert hardness == sorted(hardness)
     out = client.post("/api/training-sets", json={"brilliant": "quiet", "level": "master"}).json()
     assert [p["id"] for p in state.get_set_items(out["id"])] == ["lichess:IMIQO"]
-    assert out["title"] == "Brilliant: Quiet sacrifice"
+    assert out["title"] == "Quiet sacrifice"
     for bad in ({"brilliant": "quiet", "theme": "fork"}, {"brilliant": "loud"}, {"level": "expert"},
                 {"brilliant": "underpromotion", "level": "new"}):  # fmt: skip
         assert client.post("/api/training-sets", json=bad).status_code == 400
