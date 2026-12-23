@@ -828,8 +828,12 @@
   }
 }
 @media (max-width: 900px) and (max-height: 640px) {
-  .stage :is(.line, .above) {
+  .stage .line {
     display: none;
+  }
+  /* Whose move it is, what is asked and that a move was wrong stand nowhere else. */
+  .above {
+    height: 22px;
   }
   .play {
     margin-top: 2px;
@@ -839,6 +843,20 @@
 @media (max-width: 900px) and (max-height: 480px) and (orientation: landscape) {
   .stage {
     justify-content: center;
+  }
+  /* The board leaves no room over it, so it begins the sheet, in the place of the handle. */
+  .above {
+    position: absolute;
+    z-index: 1;
+    top: 54px;
+    right: 24px;
+    left: calc(var(--b) + 36px);
+    width: auto;
+  }
+  .app:has(.above) > .sheet::before {
+    height: 32px;
+    margin-top: 0;
+    background: none;
   }
   .stage .track {
     display: none;
@@ -886,6 +904,9 @@
   .phonebar .drive {
     order: 1;
     flex: 1 0 100%;
+  }
+  .app:has(.phonebar .drive) .above {
+    top: 94px;
   }
   .phonebar .drive .ib {
     width: 40px;
