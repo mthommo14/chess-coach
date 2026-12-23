@@ -6,115 +6,148 @@ Where the code and this page disagree, one of them has a mistake.
 
 ## Five decisions
 
-1. The left pane holds Stockfish and one open tool, the middle holds the one board, and the right pane is always the coach, with the only text box.
-2. A new visit starts with all the pieces at home, and browsing never changes the position on the board.
-3. One press on **Why is this bad?** plays the mistake out on the board, then gives the same position back for another try.
-4. Stockfish always looks at full strength, and how hard it is to play against is a separate choice.
-5. A phone has the same board, bar and text box, with the tool and the coach sharing the space between them.
+1. **Three places that never move**: the threads on the left, the board in the middle, the sheet on the right.
+2. **The board is the coloured thing.** Each thread has a colour, and its board is made of it. Everything around the board is nearly grey.
+3. **The coach is a conversation with one text box**, and that box is on every screen, the library included.
+4. **A move is a thing you can press**, wherever it is written, and it is written with little pieces as in a chess book.
+5. **Almost no lines**: the room and the sheet are two planes, and space does the rest.
 
-## Tabs
+## Threads and boards
 
-A tab is a base line and at most one layer over it.
-The base is a game against Stockfish, a finished game, a puzzle set or an opening lesson.
-The layer is a trial (moves tried out) or a show (a line that plays by itself).
-Leaving a layer puts the base back exactly as it was, so nothing tried or shown can change a game, a score or a puzzle.
+A thread is a conversation and its boards.
+A board is a base line and at most one layer over it.
 
-- `store/model.ts` has the shapes, and every change is a pure function in `store/`, with tests.
-- A library (Games, Puzzles, Openings, Progress, Appearance) opens in the left pane and leaves the board alone.
-  Something chosen there opens a tab, or goes to the one that already has it.
-- Each tab keeps its own conversation, draft, move, side and tool.
-- Closing a tab can be undone from the message that says so, and closing the last one leaves a new board.
-- Tabs are named after what they hold, and a double click or F2 renames one.
-- Tabs, conversations and drafts are kept in the browser, for each Chess.com account by itself.
-  The menu at the top right names the account that is loaded, and choosing another loads the page again with its games and boards.
+- The base is what the board is about: a position or a game against Stockfish, one of the player's games, a set of puzzles, an opening lesson with lines to drill, a lesson that goes step by step, a game between AIs, or a board of the encyclopedia.
+- The layer is a trial (moves tried out) or a show (a line that plays by itself).
+  Leaving a layer puts the base back exactly as it was, so nothing tried or shown can change a game, a score or a puzzle.
+- Nothing is ever locked: touching the board while the coach shows something stops the coach and gives the player the pieces.
+- Something that is opened goes to the thread that has it already, or gets a new one.
+- An untouched thread leaves nothing behind, and deleting one offers Undo.
+- A page of the library opens in the sheet, and its own board stands in the middle.
+  A move made on it starts a thread with that board.
+
+`store/model.ts` has the shapes, and every change is a pure function in `store/`, with tests.
+
+### What is kept, and where
+
+- The server keeps the words of a conversation, the place in a lesson, results and games.
+- The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
-  Two windows add to what is kept and do not overwrite each other.
+- All windows share the threads: the newest change of each thread wins, and a board that another window changed never plays by itself.
+- When the browser's room is full, the threads used longest ago go first.
+
+### Colours of threads
+
+There are eight, in an order that keeps each as far as possible from those before it, also for colour-blind eyes.
+A new thread takes the first one that is free.
+A colour never says anything by itself: a thread always shows its title or a small picture of its position too.
 
 ## Whose move it is
 
-The line under the board always says who has the pieces and whose turn it is.
+Shape says it, and the line over the board says it in words.
 
-| Who | Sign | What can happen |
-|---|---|---|
-| You | A person | Only the player moves |
-| Shared | Two people, yellow outline #E8BD35 | The coach may move the player's pieces too |
-| Coach | An eye, blue outline #4788F4 | A line is being shown; the player can pause, step or take over |
-
-- **Allow coach moves** is off on every new tab.
-- Stockfish always has the other side.
-- The turn is also announced to screen readers, once for each change.
+| Who has the pieces | Around the board |
+|---|---|
+| The player | Nothing |
+| Both: a move the coach asked for, a try in a lesson | Four corners |
+| The coach is showing | A whole frame |
 
 ## Stockfish
 
 Stockfish runs in the browser, in a worker of its own (`engine/`), from `public/engine/<version>/`.
 It is the same build that analyses the games on the server.
 
+- One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
-- It searches to depth 18, and rests while the page is hidden.
-- A game that was analysed on the server shows those numbers, so the review and the strip agree.
+- It rests while the page is hidden.
+- A game that was analysed on the server shows those numbers, so the review and the line over the board agree.
 - Scores are in pawns from White's side.
-  The bar and the graph both use `clamp(2, 100 / (1 + exp(-pawns / 3.7)), 98)`, with a mate at the very end.
-- In a puzzle that is not solved, and while a move of a game is played again, the score, the best line and the arrows are kept back until **Reveal line** or **Solution**.
-  The bar stays.
-- As the opponent it plays at step 1, 3, 5 or 8 of `engine/levels.ts`, or at the step nearest the player (`GET /api/strength`).
-  A step is not a rating, and none is shown.
+  The bar and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
+- In a puzzle that is not solved, while the coach waits for a move, and in a game against Stockfish, the score and the best line are hidden and their place is kept.
+- As the opponent it plays at one of the server's ten steps, or at the one nearest the player.
+  The steps are read when the page opens, so a game goes on without the server.
 
-## A line that plays by itself
+## What goes on by itself
 
-- A move takes 160 ms, and its caption stays for 2 seconds, or 3 where arrows show a double attack.
-- There is one caption at a time.
-- Any arrow key or any row of the line pauses it.
+At most one thing at a time, and only on the board on show: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
+
+- There is always a Pause, and any step along the moves, a move on the board and typing pause it as well.
+- The player chooses the pace.
+- It pauses when the page is hidden or another thread is opened.
 - With reduced motion it starts paused, and changes at once.
-- It pauses when a library is opened or another tab is chosen.
-- At the end the position from before the move comes back, with **Back to you.**
+- In a lesson that is only watched the next step comes after the time its words need, except where there is something to choose.
 
 ## The coach
 
-- The answer arrives whole, not word by word.
-  Until then two or three words say what is being done.
-- A question belongs to the position it was asked about, named under the text box, whatever the player does next.
-- A lesson the player asked for opens in a new tab.
-  If they went somewhere else in the meantime, a message offers to open it.
-- A message that could not be sent stays, with **Retry**.
-- The line at the top of an empty conversation is worked out from the board (`coach/prompt.ts`), and no model is asked for it.
+- A question belongs to the position it was asked about, whatever the player does next.
+- What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
+- A message that could not be sent stays, and is sent by itself when the server is back.
+- What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
+
+## When something is missing
+
+- A request that takes too long is given up.
+  While the server is away one place asks for it every five seconds, one line over the text box says so, and what had failed is read again when it is back.
+- The board, Stockfish and a game that has begun go on without it.
+- When the server is newer than the page, the same line offers to load it again.
+- A part that breaks says so and leaves the others alone.
+  When the whole page cannot be drawn it offers **Load it again** and **Start fresh**.
 
 ## Measures
 
-- The header is 52 px, the tabs 44 px and the line under the board 56 px.
-- The left pane is `clamp(276px, 22vw, 364px)` wide and the coach `clamp(310px, 26vw, 462px)`.
-  From 901 to 1200 px they are 260 and 276 px.
-- The board's side is `8 * floor(min(H - 176, W - left - right - 64) / 8)`.
-  At 1440 by 900 it is 680 px at (367, 134), and at 1280 by 720 it is 544 px at (358, 112).
-- Up to 900 px wide, the header is 48 px, the tabs 40 px and the line above the board 46 px.
-  The side is `8 * floor(min(W - 38, max(264, H - 484)) / 8)`, which is 352 px at (31, 134) on a screen of 390 by 844.
-- `geometry.ts` works these out, with tests, and the stylesheets do the rest.
-- An arrow for a knight's move goes two squares along and then one across.
+The board is worked out first, and its side is always a multiple of 8.
+The sheet takes what is left.
+`geometry.ts` works these out, with tests, and the stylesheets do the rest.
 
-## Colours
+| Window | Threads | Sheet's column | Around the board |
+|---|---|---|---|
+| 1600 wide and over | 272 | 440, then all that is left | 228 high, 64 wide |
+| 1280 to 1599 | 256 | 440 | 228 high, 64 wide |
+| 1280 and over, 779 high or less | 240 | 440 | 184 high, 64 wide |
+| 901 to 1279 | 64, small boards only | 360, then up to 440 | 228 high, or 184 when 779 high or less, 48 wide |
+| 900 and less | In a drawer | Under the board, as wide as the window | 416 high, 6 wide |
 
-`desktop.css` has the colours of both themes and `palette.ts` the board's.
-Solid blue is for the one next step on a screen.
-Everything else is text or a thin outline.
+- A sheet of 688 or wider has the moves of a game in a column of their own.
+- A phone on its side has the board at the left and the sheet at the right.
+- While a phone's keyboard is up, only the board, the last words and the text box are there.
+- Everything to press is 44 high on a phone.
+
+`styles/tokens.css` has the colours, the type, the space and the times, and `tokens.test.ts` holds the colours to their contrast.
+Primary buttons are ink, and there is one on a screen at most.
 
 ## Keys
 
 | Key | What it does |
 |---|---|
-| Left, Right, Home, End | Steps through the moves |
-| Space | Plays or pauses a line that is being shown |
-| Escape | Goes back: out of a library, a line or a trial |
+| Left, Right, Home, End | Along the moves, also from an empty text box |
+| Space | Pauses what plays, and goes on |
+| Enter | The ink button beside the board, when the focus is on nothing |
+| 1 to 5 | Chooses an answer; with Alt while typing |
 | `/` | To the text box |
+| Ctrl or Cmd K | Search |
+| Alt Up, Alt Down | The thread before, the thread after |
+| Alt N | A new thread |
 | F | Turns the board round |
-| Ctrl K | Search |
+| Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
 
-The squares, the graph, the tabs and every list can be used with the keyboard as well.
+The list of threads, the tabs, the line of moves and the talk are one stop each, with arrow keys inside.
+What the coach says is read out once it is whole.
 
-## States
+## Where things are
 
-Every pane has a picture for loading, nothing there, failed with **Retry**, and offline.
-A part that breaks shows its own **Retry** and leaves the others alone, and the whole page has the same with **Start fresh**.
+| Folder | What it holds |
+|---|---|
+| `store/` | The threads, their boards and every rule about them. Pure, but for `workspace.ts`, which holds and keeps them. |
+| `drive/` | What connects the store with the server and Stockfish: `actions.ts` is all that a view can do, `data.ts` all that it reads, `Drivers.tsx` what goes on by itself. |
+| `engine/` | Stockfish in the browser. |
+| `board/` | The board, the line over it, what stands under it, and the windows for a new game and a position. |
+| `coach/` | The talk, the text box, the answers to press and the scoresheet. |
+| `library/` | Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
+| `shell/` | The three places, the search, the keys and the first visit. |
+| `styles/` | The stylesheets. `tokens.css` comes first. |
 
 ## How to check it
 
 Build it, serve it, and drive it with `puppeteer-core` and an installed Chrome, with real mouse and touch events.
-Look at 1440 by 900, 1280 by 720, 1920 by 1080, 960 wide, 390 by 844 and 320 by 568, in light and dark.
+Look at 1440 by 900, 1280 by 720, 1920 by 1080, 1100 by 800, 390 by 844, 320 by 568 and 844 by 390, in light and dark.
+`dev/fake-browser.ts` gives a test a browser with several windows that share what is kept.
