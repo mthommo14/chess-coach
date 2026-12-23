@@ -1,7 +1,7 @@
 // The rows of the scoresheet: two moves to a row, and what was tried under the move it left from. Pure.
 import type { PlayedMove } from '@/features/puzzle/puzzleMachine';
 
-import { START_FEN, type Line } from '../store/model';
+import type { Line } from '../store/model';
 
 export interface Cell {
   /** The place in the line after this move, counting from 1. */
@@ -17,6 +17,8 @@ export type SheetRow =
 /** Moves tried from a place of the line, which count for nothing. */
 export interface Branch {
   readonly from: number;
+  /** The position they begin in. After a line that the coach has shown it is not the one on that place. */
+  readonly start: string;
   readonly moves: readonly Pick<PlayedMove, 'san'>[];
 }
 
@@ -27,14 +29,14 @@ function halfOf(fen: string): number {
 }
 
 export function rowsOf(line: Pick<Line, 'start' | 'moves'>, branch: Branch | null = null): readonly SheetRow[] {
-  const first = halfOf(line.start || START_FEN);
+  const first = halfOf(line.start);
   const rows: SheetRow[] = [];
   const under = (ply: number) => {
     if (!branch || branch.from !== ply || branch.moves.length === 0) return;
     rows.push({
       kind: 'branch',
       moves: branch.moves.map(({ san }, index) => {
-        const half = first + ply + index;
+        const half = halfOf(branch.start) + index;
         return { ply: index + 1, san, number: half % 2 === 0 ? `${half / 2}.` : index === 0 ? `${(half - 1) / 2}...` : '' };
       }),
     });

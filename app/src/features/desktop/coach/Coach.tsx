@@ -173,6 +173,6 @@ function Score({ board }: { readonly board: Board }) {
   graded.forEach((grade, index) => {
     if (grade && worthMarking(grade)) grades[index + 1] = grade;
   });
-  const branch = trial && trial.lead === 0 && trial.line.moves.length > 0 ? { from: retry === null ? line.cursor : retry - 1, moves: trial.line.moves } : null;
+  const branch = trial && trial.lead === 0 && trial.line.moves.length > 0 ? { from: retry === null ? line.cursor : retry - 1, start: trial.line.start, moves: trial.line.moves } : null;
   return <Scoresheet line={line} at={branch ? trial!.line.cursor : line.cursor} branch={branch} grades={grades} onGo={goTo} onTried={stepTo} />;
 }
