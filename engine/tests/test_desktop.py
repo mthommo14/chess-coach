@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, classify, config, desktop, jobs, play, retry, schemas, steps, strength, verdict, web
+from chess_coach import api, classify, config, desktop, jobs, level, play, retry, schemas, steps, strength, verdict, web
 from tests import games, world
 
 
@@ -164,11 +164,29 @@ def test_a_trend_needs_two_whole_groups(client, monkeypatch):
 
 
 def test_the_opponent_near_the_players_level(client, monkeypatch):
-    assert client.get("/api/strength").json() == {"level": None, "confidence": None, "games": 2, "games_needed": 10}
+    few = client.get("/api/strength").json()
+    assert few["confidence"] is None and few["games"] == 2 and few["games_needed"] == 10
     monkeypatch.setattr(strength, "GAMES_NEEDED", 1)
     monkeypatch.setattr(strength, "average", lambda games: (0.05, 0.002))
     monkeypatch.setattr(strength, "given_away", lambda: {1: 0.12, 2: 0.08, 3: 0.052, 4: 0.03})
     assert client.get("/api/strength").json() == {"level": 3, "confidence": "good", "games": 2, "games_needed": 1}
+
+
+def test_without_enough_games_the_step_comes_from_the_players_level(client, monkeypatch):
+    monkeypatch.setattr(strength, "given_away", lambda: {1: 0.12, 2: 0.08, 3: 0.05, 4: 0.02})
+    monkeypatch.setattr(strength, "of_people", lambda rating: {400: 0.09, 800: 0.054, 2350: 0.02}[rating])
+    found = []
+    for name in ("new", "beginner", "master"):
+        monkeypatch.setattr(
+            config, "level", lambda name=name: level.Level(name, "said", level.STEPS[name].typical, None)
+        )
+        found.append(client.get("/api/strength").json()["level"])
+    assert found == [1, 3, 4]
+
+
+def test_people_give_away_less_the_higher_their_rating():
+    losses = [strength.of_people(rating) for rating in range(100, 2900, 200)]
+    assert losses == sorted(losses, reverse=True) and losses[0] > losses[-1]
 
 
 def test_how_sure_the_level_is_follows_the_players_own_spread():

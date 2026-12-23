@@ -498,7 +498,7 @@ The coach has set up a game against Stockfish for the player: the data of the ch
 }
 ```
 
-- The app puts `fen` on the board, gives the player `color`, and lets Stockfish play the other side at step `level` of `play.LEVELS`.
+- The app puts `fen` on the board, gives the player `color`, and lets Stockfish play the other side at step `level`, which is 1 to 10 as in [PracticeGame](#practicegame).
   Stockfish moves first when it is its turn.
 - `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, and `null` for a plain game.
 - `place` is `here` or `second`, as for a `BoardEvent`.
@@ -843,7 +843,8 @@ A game played on against Stockfish from one position.
 ```
 
 - `game_id` and `ply` say which move of which game it started before, and are `null` for a bare position.
-- `level` is 1 to 8.
+- `level` is 1 to 10, from someone's first games to all Stockfish has.
+  Steps 1 to 3 make a beginner's mistakes on purpose, and the others only look less far; `engine/src/chess_coach/steps.py` says how.
   The levels are steps in strength, not ratings, and the app must not show a rating for them.
 - `result` is `null` while the game goes on.
 
@@ -1379,6 +1380,7 @@ An `AiGame`:
 - `seconds` is how long the side thought, and `null` for the player.
   `minutes` is all of it together.
 - `max_moves` (for each side, counted from where this game began) and `max_minutes` (of thinking, both sides together) end the game with `result` `*`, and Stockfish reviews what was played.
+- With a `start_fen` where Black is to move, odd plies are Black's: take the colour from the position, not from `ply`.
 - `result` is `1-0`, `0-1`, `1/2-1/2` or `*`, and `null` until the game is over.
   `ended_by` says how in a few words.
 - `start_fen` is where the moves start.
@@ -1387,6 +1389,10 @@ An `AiGame`:
 
 Every move is kept as it is made, so a restart of the server loses at most the move that was being thought about.
 The game then waits as `paused` until somebody resumes it, because it uses the Claude plan.
+
+To ask the coach about a position, send the board as for any question, with the game's `id` as `game.game_id` and the moves played as `game.ply`.
+The coach then knows which game it is, and reads what the sides said with its tool `read_ai_game`.
+It cannot start a game.
 
 ### GET /api/ai-players
 
@@ -1722,6 +1728,8 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
 
 Request: `{ "game_id": "143211223344", "ply": 13, "level": 3 }` for the position before that move, or `{ "fen": "...", "color": "white", "level": 3 }`.
 `color` is optional and defaults to the player's side, or the side to move for a FEN.
+`level` is optional too, and is then the one `GET /api/strength` gives.
+Any legal position will do, with either colour, as long as the game is not over in it.
 Returns the `PracticeGame`, with Stockfish's first move already played when it is its turn.
 
 ### GET /api/practice-games/{id}
@@ -1881,11 +1889,12 @@ Which step of Stockfish's strength gives away about as much win chance a move as
 { "level": 3, "confidence": "fair", "games": 44, "games_needed": 10 }
 ```
 
-- `level` is 1 to 8 as in [PracticeGame](#practicegame), and `null` with fewer than `games_needed` analysed rapid games.
-- `games` counts the analysed rapid games it rests on.
-- `confidence` is `null` with `level`, and otherwise says how many steps the 95% range of the player's own average reaches over: `good` is this one only, `fair` is two next to each other, and `low` is more.
-- Only moves with a win chance of 10 to 90 before them count, for the player and for the steps.
-- The numbers for the steps are in `engine/src/chess_coach/levels.json`, measured by `engine/experiments/strength.py`.
+- `level` is 1 to 10 as in [PracticeGame](#practicegame).
+- `games` counts the player's analysed games of the kind they play most.
+  With fewer than `games_needed` the step comes from their [`Level`](#level) instead: 1 for `new`, and otherwise the one nearest to what people with that rating give away.
+- `confidence` is `null` then, and otherwise says how many steps the 95% range of the player's own average reaches over: `good` is this one only, `fair` is two next to each other, and `low` is more.
+- Only moves with a win chance of 10 to 90 before them count, for the player, for the steps and for people.
+- The numbers for the steps and for people are in `engine/src/chess_coach/levels.json`, measured by `engine/experiments/strength.py`.
 - It is a step to play against and not a rating, and the app must not show one.
 
 ### GET /api/encyclopedia

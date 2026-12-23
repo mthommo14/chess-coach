@@ -7,13 +7,11 @@ Elo is claimed for them.
 
 import chess
 
-from chess_coach import db, state, steps, verdict
+from chess_coach import db, state, steps, strength, verdict
 from chess_coach.coach import board
 from chess_coach.steps import LEVELS
 from chess_coach.stockfish import win_pct
 from chess_coach.words import numbered
-
-DEFAULT_LEVEL = 3
 
 
 class PlayError(ValueError):
@@ -64,8 +62,12 @@ def _sans(sim: dict) -> list[str]:
 
 
 def start(fen: str | None = None, game_id: str | None = None, ply: int | None = None, color: str | None = None,
-          level: int = DEFAULT_LEVEL) -> dict:  # fmt: skip
-    """A new practice game. The position is a FEN, or the one before `ply` of one of the player's analysed games."""
+          level: int | None = None) -> dict:  # fmt: skip
+    """A new practice game. The position is a FEN, or the one before `ply` of one of the player's analysed games.
+
+    Without a level Stockfish plays at the step nearest the player."""
+    if level is None:
+        level = strength.player()["level"]
     if level not in LEVELS:
         raise PlayError(f"The level is 1 to {max(LEVELS)}.")
     if (fen is None) == (game_id is None):

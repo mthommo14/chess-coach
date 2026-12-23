@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import chess
 import chess.engine
 
-from chess_coach import db, queries, review, state
+from chess_coach import aigame, db, queries, review, state
 from chess_coach.analyse import classify, read_positions
 from chess_coach.coach import engine, facts
 from chess_coach.puzzles import (
@@ -298,6 +298,12 @@ def _game_line(at: dict | None) -> str | None:
     """Which of the player's games he pressed Ask in, and at which move."""
     if not at:
         return None
+    if played := aigame.find(at["game_id"]):
+        return (
+            f"Mode: the player is watching a game between two AIs, {aigame.name(played['white']['id'])} with White and "
+            f"{aigame.name(played['black']['id'])} with Black, and asks at ply {at['ply']}. The player has no side in "
+            f"it. read_ai_game with id {played['id']} and that ply says what the sides said about their moves."
+        )
     try:
         game = review.find_game(at["game_id"])
     except (review.UnknownGameError, db.DatabaseMissingError):
@@ -648,6 +654,10 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
 def game_position(game_id: str, ply) -> tuple[chess.Board, str]:
     if not isinstance(ply, int) or ply < 1:
         raise Refused("With game_id, give ply: 1 is White's first move, and the position is the one before it.")
+    if played := aigame.find(game_id):
+        if ply > len(played["moves"]) + 1:
+            raise Refused(f"Game {game_id} ends after ply {len(played['moves'])}.")
+        return aigame.board_of(played, ply - 1), "white"
     with db.connect() as con:
         rows = con.execute(
             "SELECT m.ply, m.fen_before, m.uci, g.my_color FROM moves m JOIN games g USING (game_id) "

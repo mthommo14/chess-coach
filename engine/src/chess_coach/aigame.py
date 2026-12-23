@@ -15,7 +15,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -26,6 +26,7 @@ from chess_coach import analyse, commentary, steps, stockfish
 from chess_coach.config import ENGINE_ROOT, shared_dir
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import win_pct
+from chess_coach.words import numbered
 
 FOLDER = ENGINE_ROOT.parent / "ai-games"  # the finished games that come with the repository
 YOU = "you"
@@ -240,8 +241,12 @@ def ending(game: dict, board: chess.Board) -> tuple[str, str] | None:
     return ("*", "stopped at the time limit") if seconds_left(game) <= 0 else None
 
 
-async def play_on(game: dict, save: Callable[[dict], None], take_seat=seat) -> None:
+async def play_on(game: dict, save: Callable[[dict], None], take_seat=seat,
+                  player_moved: Callable[[], Awaitable[bool]] | None = None) -> None:  # fmt: skip
     """Play until the game is over or it is the player's turn. `save` is called after every move and at the end.
+
+    `player_moved` waits until the player's move is in `game`, and is False when they take too long. The other side
+    stays seated meanwhile, because a model takes far longer to sit down than to move.
 
     Raises SideFailedError when a side gives no answer; the game then stands where it was."""
     board = board_of(game)
@@ -250,7 +255,10 @@ async def play_on(game: dict, save: Callable[[dict], None], take_seat=seat) -> N
         while (over := ending(game, board)) is None:
             side = to_move(game, board)
             if side == YOU:
-                return
+                if player_moved is None or not await player_moved():
+                    return
+                board = board_of(game)
+                continue
             if board.turn not in seated:
                 seated[board.turn] = take_seat(side, board.turn, game["effort"])
             began, left = time.monotonic(), seconds_left(game)
@@ -361,6 +369,34 @@ def every() -> list[dict]:
     """All games, newest first."""
     ids = {p.stem for folder in (live_folder(), FOLDER) for p in folder.glob("*.json")}
     return sorted((g for i in ids if (g := find(i))), key=lambda g: (g["started_at"], g["id"]), reverse=True)
+
+
+def told(game: dict, ply: int | None = None) -> dict:
+    """A game as the coach reads it: the moves and the costly ones, or with `ply` the moves around it. `said` is what
+    a side gave as its reason, which nobody checked; the label and the comment beside it are Stockfish's."""
+    number, board = {}, chess.Board(game["start_fen"])
+    for m in game["moves"]:
+        number[m["ply"]] = f"{board.fullmove_number}{'.' if board.turn else '...'}{m['san']}"
+        board.push_uci(m["uci"])
+
+    def move(m: dict) -> dict:
+        kept = {k: m[k] for k in ("ply", "said", "refused", "label", "comment") if m.get(k)}
+        if m.get("label") and m["best"] != m["san"]:
+            kept["best"] = m["best"]
+        return {"move": number[m["ply"]]} | kept
+
+    out = {
+        "id": game["id"], "white": name(game["white"]["id"]), "black": name(game["black"]["id"]),
+        "result": game["result"] or "not finished", "ended_by": game["ended_by"], "moves_played": len(game["moves"]),
+    }  # fmt: skip
+    if ply is not None:
+        return out | {"moves": [move(m) for m in game["moves"] if ply - 3 <= m["ply"] <= ply + 3]}
+    out["line"] = numbered(game["start_fen"], [m["uci"] for m in game["moves"]])
+    if game["analysis"]:
+        out["accuracy"] = {side: game[side]["accuracy"] for side in ("white", "black")}
+        out["turning_point"] = number.get(turning_ply(game))
+        out["mistakes"] = [move(m) for m in game["moves"] if m["label"] in ("Mistake", "Blunder")]
+    return out
 
 
 def turning_ply(game: dict) -> int | None:

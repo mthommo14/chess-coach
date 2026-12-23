@@ -22,6 +22,7 @@ from chess_coach.config import hosted
 log = logging.getLogger("chess_coach.arena")
 
 STOP_SECONDS = 20.0  # how long a side gets to put its pieces down
+WAIT_SECONDS = 600.0  # how long a model stays connected while the player thinks: connecting again takes up to 20
 
 RESTARTED = "ChessBrain was closed in the middle of this game. Resume it to go on from the last move."
 ASKED = "The game is paused."
@@ -74,6 +75,8 @@ class _Playing:
         self._loop = asyncio.new_event_loop()
         self._task: asyncio.Task | None = None
         self._stopped = False
+        self._moved = asyncio.Event()
+        self.idle = threading.Event()  # it is waiting for the player, or has ended
         self._thread = threading.Thread(target=self._run, name=f"ai-game {game['id']}", daemon=True)
 
     def start(self) -> None:
@@ -82,7 +85,7 @@ class _Playing:
     def _run(self) -> None:
         try:
             asyncio.set_event_loop(self._loop)
-            self._task = self._loop.create_task(aigame.play_on(self.game, self._save))
+            self._task = self._loop.create_task(aigame.play_on(self.game, self._save, player_moved=self._player_moved))
             if self._stopped:
                 self._task.cancel()
             self._loop.run_until_complete(self._task)
@@ -97,25 +100,56 @@ class _Playing:
             self._loop.run_until_complete(self._loop.shutdown_asyncgens())
             self._loop.close()
             _ended(self)
+            self.idle.set()
 
     def _save(self, game: dict) -> None:
         _write(game)
         self.since = state.now_iso()
 
-    def stop(self) -> None:
-        """Break off the move being thought about, and wait until nothing runs any more."""
+    async def _player_moved(self) -> bool:
+        global _playing, _waiting
+        with _lock:
+            _playing = None
+            before, _waiting = _waiting, self
+        if before is not None:
+            before.leave()
+        self.idle.set()
+        try:
+            async with asyncio.timeout(WAIT_SECONDS):
+                await self._moved.wait()
+        except TimeoutError:
+            with _lock:
+                if _waiting is self:
+                    _waiting = None
+                    return False
+            await self._moved.wait()  # the player moved at the last moment
+        self._moved.clear()
+        return True
+
+    def go_on(self) -> None:
+        """The player's move is in the game. The caller holds the lock."""
+        global _playing, _waiting
+        _playing, _waiting = self, None
+        self.since = state.now_iso()
+        self.idle.clear()
+        self._loop.call_soon_threadsafe(self._moved.set)
+
+    def leave(self) -> None:
+        """Have the sides get up, without waiting for it."""
         self._stopped = True
         if self._task is not None:
             with contextlib.suppress(RuntimeError):  # it has just ended by itself
                 self._loop.call_soon_threadsafe(self._task.cancel)
-        self.wait()
 
-    def wait(self) -> None:
+    def stop(self) -> None:
+        """Break off the move being thought about, and wait until nothing runs any more."""
+        self.leave()
         self._thread.join(STOP_SECONDS)
 
 
 _lock = threading.RLock()  # around every change of what plays, and of a game that does not play
 _playing: _Playing | None = None
+_waiting: _Playing | None = None  # the game whose other side is still seated while the player thinks
 _reviews: dict[str, tuple[stockfish.Engine, int]] = {}  # game id -> its engine and how many moves it has done
 _one_review = threading.Lock()
 
@@ -132,11 +166,13 @@ def _pause(game_id: str, why: str, message: str) -> None:
 
 
 def _ended(run: _Playing) -> None:
-    """The thread is done: the game is over, waits for the player, or was paused."""
-    global _playing
+    """The thread is done: the game is over, the player took long, or it was paused."""
+    global _playing, _waiting
     with _lock:
         if _playing is run:
             _playing = None
+        if _waiting is run:
+            _waiting = None
     game = aigame.find(run.game["id"])
     if game and game["result"] and not game["analysis"]:
         _review(game["id"])
@@ -160,8 +196,9 @@ def _run_of(game_id: str) -> _Playing | None:
 
 
 def _halt(game_id: str) -> bool:
-    """Stop this game if it is being played. Not for a caller who holds the lock, which the thread needs to end."""
-    run = _run_of(game_id)
+    """Stop this game if it is being played, or its other side is still seated. Not for a caller who holds the lock,
+    which the thread needs to end."""
+    run = next((r for r in (_playing, _waiting) if r and r.game["id"] == game_id), None)
     if run is None:
         return False
     run.stop()
@@ -208,8 +245,8 @@ def recover() -> None:
 def close() -> None:
     """At the end of the server. Whatever was being played goes on when somebody resumes it."""
     with _lock:
-        run = _playing
-    if run is not None:
+        runs = [run for run in (_playing, _waiting) if run is not None]
+    for run in runs:
         run.stop()
     for engine, _ in list(_reviews.values()):
         engine.quit()
@@ -329,9 +366,10 @@ def start(white: str, black: str, effort: str = "medium", max_moves: int = aigam
 def pause(game_id: str) -> dict:
     _allowed()
     _find(game_id)
-    if _halt(game_id):
+    if _run_of(game_id) and _halt(game_id):
         with _lock:
-            _pause(game_id, "asked", ASKED)
+            if _view(_find(game_id))["status"] != "your_move":  # the other side may have moved just before
+                _pause(game_id, "asked", ASKED)
     return get(game_id)
 
 
@@ -363,9 +401,10 @@ def move(game_id: str, text: str, seen: int | None = None) -> dict:
     """The player's move. The other side then thinks about its own."""
     _allowed()
     if (run := _run_of(game_id)) and _view(_find(game_id))["status"] == "your_move":
-        run.wait()  # the other side has moved and is only putting its things away
+        run.idle.wait(STOP_SECONDS)  # the other side has moved, and will be waiting in a moment
     with _lock:
-        game = _find(game_id)
+        seated = _waiting if _waiting and _waiting.game["id"] == game_id else None
+        game = seated.game if seated else _find(game_id)
         if seen is not None and seen != len(game["moves"]):
             raise MovedOnError("This game has moved on since your board was drawn. Load it again.")
         if _view(game)["status"] != "your_move":
@@ -378,5 +417,9 @@ def move(game_id: str, text: str, seen: int | None = None) -> dict:
         if _playing is not None:
             raise BusyError("Another AI game is being played. Pause it first.")
         aigame.add_move(game, board, aigame.Choice(mine), None)
-        _go(game)
+        if seated:
+            _write(game)
+            seated.go_on()
+        else:
+            _go(game)
     return get(game_id)

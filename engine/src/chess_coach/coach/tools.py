@@ -20,6 +20,7 @@ import chess.engine
 import jsonschema
 
 from chess_coach import (
+    aigame,
     classify,
     commentary,
     config,
@@ -79,6 +80,7 @@ LABELS = {
     "update_memory": "Updating the notes",
     "start_practice_game": "Setting up a practice game",
     "play_practice_move": "Playing the move",
+    "read_ai_game": "Reading the AI game",
 }
 SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
@@ -721,8 +723,7 @@ def _practice(found: dict) -> dict:
 
 
 def start_practice_game(args: dict) -> dict:
-    found = play.start(args.get("fen"), args.get("game_id"), args.get("ply"), args.get("color"),
-                       args.get("level", play.DEFAULT_LEVEL))  # fmt: skip
+    found = play.start(args.get("fen"), args.get("game_id"), args.get("ply"), args.get("color"), args.get("level"))
     return _practice(found) | {"summary": "Set up a practice game"}
 
 
@@ -734,6 +735,20 @@ def play_practice_move(args: dict) -> dict:
     found = play.move(args["id"], args["move"])
     reply = found["stockfish_played"]
     return _practice(found) | {"summary": f"Stockfish played {reply}" if reply else "The practice game is over"}
+
+
+# ---------- games between AIs ----------
+
+
+def read_ai_game(args: dict) -> dict:
+    if not args.get("id"):
+        games = [{k: v for k, v in aigame.told(g).items() if k not in ("line", "mistakes")} for g in aigame.every()]
+        return {"games": games[:20], "summary": "Looked at the AI games"}
+    game = aigame.find(args["id"])
+    if game is None:
+        raise ToolError(f"There is no AI game {args['id']}. Call this without an id for the list.")
+    out = aigame.told(game, args.get("ply"))
+    return out | {"summary": f"Read {out['white']} against {out['black']}"}
 
 
 # ---------- the board in text ----------
@@ -1334,7 +1349,8 @@ SPECS: list[Spec] = [
                     "type": "integer",
                     "minimum": 1,
                     "maximum": max(play.LEVELS),
-                    "description": "1 is weakest, default 3. Levels are not ratings.",
+                    "description": "1 is weakest and plays like a beginner; without it, the step nearest the player. "
+                    "Levels are not ratings.",
                 },
             },
         },
@@ -1356,6 +1372,18 @@ SPECS: list[Spec] = [
         },
         annotations=WRITES,
         run=lambda args, _: play_practice_move(args),
+    ),
+    Spec(
+        "read_ai_game",
+        "Read a game between two AIs: its moves, result and mistakes, or with ply what each side said about the moves "
+        "around it. `said` is that side's own opinion and can be wrong; label, best and comment are Stockfish's. "
+        "Without an id it lists the games. A few games do not show which side is stronger.",
+        {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "ply": {"type": "integer", "minimum": 0}},
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: read_ai_game(args),
     ),
     Spec(
         "start_session",

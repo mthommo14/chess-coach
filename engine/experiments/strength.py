@@ -13,10 +13,11 @@ How each step does in whole games against the one above it, and the lowest ones 
 `random` plays any legal move, and `greedy` mates when it can, takes the most valuable piece it can, and otherwise
 plays any legal move.
 
-And the same loss for people, by rating, from the games of the open Lichess database that have an analysis:
+And the same loss for people, by rating, from the games of the open Lichess database that have an analysis. `table` and
+`people` both write what they find into src/chess_coach/levels.json:
 
     uv run python experiments/strength.py play rows.jsonl --positions 300    # can be stopped and resumed
-    uv run python experiments/strength.py table rows.jsonl                   # writes src/chess_coach/levels.json
+    uv run python experiments/strength.py table rows.jsonl
     uv run python experiments/strength.py match games.jsonl --games 100
     uv run --with zstandard python experiments/strength.py people lichess_db_standard_rated_2024-03.pgn.zst
 """
@@ -138,8 +139,12 @@ def table(path: Path) -> None:
     for i, level in enumerate(steps.LEVELS):
         apart = f"{(boot[i] < boot[i - 1]).mean():.1%} of resamples" if i else ""
         print(f"{level:>5}  {mean[i]:.2%} ({low[i]:.2%} to {high[i]:.2%})".ljust(50), f"{blunders[level]:.1%}", apart)
-    found = {"depth": DEPTH, "positions": positions, "given_away": given_away}
-    strength.TABLE.write_text(json.dumps(found, indent=2) + "\n")
+    _keep({"depth": DEPTH, "positions": positions, "given_away": given_away})
+
+
+def _keep(found: dict) -> None:
+    """Put this into levels.json and leave what the other measure found there."""
+    strength.TABLE.write_text(json.dumps(json.loads(strength.TABLE.read_text()) | found, indent=2) + "\n")
 
 
 # ---------- whole games ----------
@@ -189,6 +194,7 @@ def match(path: Path, games: int) -> None:
 
 EVAL = re.compile(r"\[%eval (#?-?[\d.]+)\]")
 BAND = 200  # rating points
+GAMES_OF_A_BAND = 100  # with fewer the band is left out
 
 
 def _centipawns(text: str) -> float:
@@ -198,8 +204,8 @@ def _centipawns(text: str) -> float:
 
 
 def people(path: Path) -> None:
-    """The loss a move by rating in the rapid and classical games that somebody had analysed. A part of the file, cut
-    off anywhere, will do."""
+    """The loss a move by rating in the rapid and classical games that somebody had analysed, into levels.json by the
+    middle of each band. A part of the file, cut off anywhere, will do."""
     import zstandard
 
     found: dict[int, list] = defaultdict(lambda: [0, 0, 0.0, 0])  # games, moves, loss, blunders
@@ -220,6 +226,10 @@ def people(path: Path) -> None:
     for band, (games, moves, loss, blunders) in sorted(found.items()):
         print(f"{band} to {band + BAND - 1}".ljust(15), f"{games:>6} {moves:>7}   {loss / moves / 100:.1%}"
               f"                {blunders / moves:.1%}")  # fmt: skip
+    _keep({"people": {
+        str(band + BAND // 2): round(loss / moves / 100, 4)
+        for band, (games, moves, loss, _) in sorted(found.items()) if games >= GAMES_OF_A_BAND
+    }})  # fmt: skip
 
 
 def _count(found: dict[int, list], head: dict[str, str], wins: list[float]) -> None:

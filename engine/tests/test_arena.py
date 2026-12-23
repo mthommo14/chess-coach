@@ -16,7 +16,12 @@ class Side:
     gate = threading.Event()
     trouble: str | None = None
 
-    def __init__(self, side: str, color: chess.Color, effort: str): ...
+    seated = 0  # how many sit at a board now
+    sat_down = 0  # and how many ever did
+
+    def __init__(self, side: str, color: chess.Color, effort: str):
+        Side.seated += 1
+        Side.sat_down += 1
 
     async def choose(self, board: chess.Board) -> aigame.Choice:
         import asyncio
@@ -28,7 +33,8 @@ class Side:
         await asyncio.sleep(0.01)
         return aigame.Choice(min(board.legal_moves, key=lambda m: m.uci()), "A plan.")
 
-    async def close(self) -> None: ...
+    async def close(self) -> None:
+        Side.seated -= 1
 
 
 @pytest.fixture
@@ -36,7 +42,7 @@ def client(built, monkeypatch):
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
     monkeypatch.delenv("CHESS_COACH_AI_GAMES", raising=False)
     play_on = aigame.play_on
-    monkeypatch.setattr(aigame, "play_on", lambda game, save: play_on(game, save, Side))
+    monkeypatch.setattr(aigame, "play_on", lambda game, save, player_moved: play_on(game, save, Side, player_moved))
 
     def review(game, engine, on_move=None):
         for m in game["moves"]:
@@ -46,6 +52,8 @@ def client(built, monkeypatch):
     monkeypatch.setattr(aigame, "review", review)
     monkeypatch.setattr(Side, "gate", threading.Event())
     monkeypatch.setattr(Side, "trouble", None)
+    monkeypatch.setattr(Side, "seated", 0)
+    monkeypatch.setattr(Side, "sat_down", 0)
     with TestClient(api.create_app()) as c:
         yield c
     arena.close()
@@ -160,6 +168,55 @@ def test_a_side_is_taken_over_and_played_on(client):
     over = client.post(f"/api/ai-games/{mine['id']}/stop").json()
     assert over["result"] == "*" and over["ended_by"] == "stopped"
     refused(client.post(url, json={"move": legal}), 400, "bad_request")
+
+
+AGAINST_ME = {"white": "you", "black": "claude-opus-5-6"}
+
+
+def answer(client, game: dict) -> dict:
+    """The player's first legal move, and the game once it is their turn again."""
+    board = chess.Board(game["start_fen"])
+    for m in game["moves"]:
+        board.push_uci(m["uci"])
+    url = f"/api/ai-games/{game['id']}/moves"
+    out = client.post(url, json={"move": next(iter(board.legal_moves)).uci(), "seen": len(game["moves"])})
+    assert out.status_code == 200, out.text
+    return until(client, game["id"], "your_move")
+
+
+def test_the_other_side_stays_seated_while_the_player_thinks(client):
+    Side.gate.set()
+    game = client.post("/api/ai-games", json=AGAINST_ME).json()
+    for _ in range(3):
+        game = answer(client, game)
+    assert len(game["moves"]) == 6 and Side.sat_down == 1
+    assert client.post(f"/api/ai-games/{game['id']}/pause").json()["status"] == "your_move"
+    client.post(f"/api/ai-games/{game['id']}/stop")
+    assert Side.seated == 0
+
+
+def test_a_player_who_takes_long_can_still_move(client, monkeypatch):
+    monkeypatch.setattr(arena, "WAIT_SECONDS", 0.05)
+    Side.gate.set()
+    game = answer(client, client.post("/api/ai-games", json=AGAINST_ME).json())
+    for _ in range(500):
+        if Side.seated == 0:
+            break
+        time.sleep(0.01)
+    assert Side.seated == 0
+    assert len(answer(client, game)["moves"]) == 4 and Side.sat_down == 2
+
+
+def test_another_game_can_be_played_while_one_waits_for_the_player(client):
+    Side.gate.set()
+    mine = answer(client, client.post("/api/ai-games", json=AGAINST_ME).json())
+    for _ in range(500):
+        if client.get("/api/ai-games").json()["running"] is None:
+            break
+        time.sleep(0.01)
+    other = client.post("/api/ai-games", json=OPUS | {"max_moves": 2}).json()
+    until(client, other["id"], "done")
+    assert len(answer(client, mine)["moves"]) == 4
 
 
 def test_a_game_starts_from_any_position(client):

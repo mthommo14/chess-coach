@@ -6,7 +6,9 @@ import chess
 import pytest
 
 from chess_coach import aigame, steps
+from chess_coach.coach import board, tools
 
+SAVED = "2026-12-22-opus-5-5-vs-opus-5-6"  # of 120 moves, both sides together
 FOOLS_MATE = {"White": ["f3", "g4"], "Black": ["e5", "Qh4#"]}
 
 
@@ -165,3 +167,24 @@ def test_the_turning_point_is_the_losers_costliest_move(data_dir):
 
 def test_an_id_is_never_a_path(data_dir):
     assert aigame.find("../README") is None and aigame.find("nope") is None
+
+
+def test_the_coach_reads_a_game_and_the_moves_around_the_question():
+    games = tools.read_ai_game({})["games"]
+    assert SAVED in [g["id"] for g in games] and all("line" not in g for g in games)
+    whole = tools.read_ai_game({"id": SAVED})
+    assert whole["result"] == "0-1" and whole["accuracy"]["white"] == 95.6
+    assert {m["label"] for m in whole["mistakes"]} == {"Mistake", "Blunder"}
+    near = tools.read_ai_game({"id": SAVED, "ply": 67})["moves"]
+    assert [m["ply"] for m in near] == list(range(64, 71)) and near[3]["move"] == whole["turning_point"]
+    with pytest.raises(tools.ToolError):
+        tools.read_ai_game({"id": "nope"})
+
+
+def test_a_question_about_an_ai_game_names_it_and_its_positions():
+    said = board._game_line({"game_id": SAVED, "ply": 67})
+    assert "Opus 5.5 with White" in said and "ply 67" in said
+    position, side = board.game_position(SAVED, 1)
+    assert position.fen() == chess.STARTING_FEN and side == "white"
+    with pytest.raises(board.Refused):
+        board.game_position(SAVED, 122)
