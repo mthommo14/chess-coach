@@ -311,6 +311,14 @@ def test_a_position_from_a_note_can_go_on_the_board(built):
     assert board.show_position(args, "s1")["board"]["fen"] == fen
 
 
+def test_a_line_from_the_first_move_needs_no_position(built):
+    """ "Show me the moves" of an opening: given as the line they were refused, and one position was shown."""
+    event = board.show_line({"line": ["e4", "e5", "Nf3", "Nc6", "c3"], "caption": "The Ponziani."}, "s1")["board"]
+    assert event["fen"] == world.START and [m["san"] for m in event["moves"]] == ["e4", "e5", "Nf3", "Nc6", "c3"]
+    with pytest.raises(board.Refused, match="Name the position"):  # a line from the middle of a game
+        board.show_line({"line": ["Nxe5", "Nxe5", "d4"], "caption": "x"}, "s1")
+
+
 def test_show_line_checks_every_move_and_labels_it(built):
     out = board.show_line(
         {"game_id": "1", "ply": 1, "line": ["e4", "e5", "Qh5", "Ke7"], "notes": ["The centre.", None, "Early."],

@@ -1504,7 +1504,12 @@ SPECS: list[Spec] = [
             "properties": POSITION_SOURCE
             | _PLACE
             | {
-                "line": _STR_LIST | {"description": "1 to 16 moves, SAN or UCI", "minItems": 1, "maxItems": 16},
+                "line": _STR_LIST
+                | {
+                    "description": "1 to 16 moves, SAN or UCI; from the first move of a game, name no position",
+                    "minItems": 1,
+                    "maxItems": 16,
+                },
                 "notes": {
                     "type": "array",
                     "items": {"type": ["string", "null"]},

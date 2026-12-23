@@ -775,6 +775,20 @@ FROM_THE_START = (
 )
 
 
+class Unnamed(Refused):
+    """The coach named no position at all."""
+
+
+def _playable(board: chess.Board, texts: list[str]) -> bool:
+    board = board.copy(stack=False)
+    try:
+        for text in texts:
+            board.push(parse_move(board, text))
+    except ValueError:
+        return False
+    return True
+
+
 def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict | None]:
     """The position the coach names, by FEN, by game and ply, or by puzzle, after any `moves`.
 
@@ -783,7 +797,8 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
     given = [k for k in ("fen", "game_id", "puzzle_id") if args.get(k)]
     from_the_start = not given and args.get("moves")
     if len(given) != 1 and not from_the_start:
-        raise Refused(f"Name the position in exactly one way: fen, game_id with ply, or puzzle_id. {FROM_THE_START}")
+        problem = f"Name the position in exactly one way: fen, game_id with ply, or puzzle_id. {FROM_THE_START}"
+        raise Refused(problem) if given else Unnamed(problem)
     puzzle = None
     if from_the_start:
         board, orientation = chess.Board(), "white"
@@ -989,7 +1004,12 @@ def show_line(args: dict, session_id: str | None) -> dict:
         if len(text) > MAX_NOTE:
             raise Refused(f"A note is at most {MAX_NOTE} characters.")
         clean_notes.append(text or None)
-    start, default, _ = _source({k: v for k, v in args.items() if k != "line"}, session_id)
+    try:
+        start, default, _ = _source(args, session_id)
+    except Unnamed:  # "show me the moves" of an opening: they are the line itself
+        start, default = chess.Board(), "white"
+        if not _playable(start, texts):
+            raise
     caption, arrows, highlights = _decorations(args)
     board = start.copy(stack=False)
     boards = [board.copy(stack=False)]
