@@ -456,8 +456,8 @@ def analyse_position(args: dict, session_id: str | None = None) -> dict:
         "lines": out,
         **(
             {
-                "next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes after "
-                "the last move of a line, and for a move that is not here, call this again with `moves`."
+                "next": f"Say once that this is Stockfish at depth {infos[0].get('depth', depth)}. For what comes "
+                "after the last move of a line, and for a move that is not here, call this again with `moves`."
             }
             if voice.by_number
             else {}
@@ -1932,8 +1932,8 @@ SPECS: list[Spec] = [
                 "endgame": {
                     "type": "string",
                     "enum": list(setups.KINDS),
-                    "description": "in place of a position. pawn_game: a mini game with only pawns and kings, for a child or "
-                    "a beginner; the first to make a queen wins",
+                    "description": "in place of a position. pawn_game: a mini game with only pawns and kings, for a child "
+                    "or a beginner; the first to make a queen wins",
                 },
                 "goal": {"type": "string", "enum": list(setups.GOALS), "description": "of the endgame, default win"},
                 "place": {"type": "string", "enum": ["here", "second"], "description": "second: on a second board"},
