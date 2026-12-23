@@ -531,7 +531,8 @@ The coach has set up a game against Stockfish for the player: the data of the ch
   "color": "white",
   "level": 3,
   "goal": "win",
-  "place": "here"
+  "place": "here",
+  "clock": { "minutes": 30, "seconds": 10 }
 }
 ```
 
@@ -542,6 +543,8 @@ The coach has set up a game against Stockfish for the player: the data of the ch
   Stockfish moves first when it is its turn.
 - `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, and `null` for a plain game.
 - `place` is `here` or `second`, as for a `BoardEvent`.
+- `clock` is what each side has, with the seconds that every move adds, or `null` for a game without a clock.
+  The app keeps the time, and the server does not know how much is left.
 - When it is over, or whenever the player asks, the app sends the game with the message as it does for every game played on.
 
 ### BoardState

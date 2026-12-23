@@ -364,6 +364,8 @@ export interface PlayStart {
   readonly level: number;
   readonly goal: 'win' | 'draw' | null;
   readonly place: 'here' | 'second';
+  /** What each side has, and what every move adds. */
+  readonly clock: { readonly minutes: number; readonly seconds: number } | null;
 }
 
 export type LevelName = 'new' | 'beginner' | 'club' | 'strong' | 'master';

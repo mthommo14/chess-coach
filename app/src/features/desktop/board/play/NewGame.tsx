@@ -59,8 +59,8 @@ export function NewGame({ fen, onClose }: { readonly fen: string | null; readonl
               <Segment label="Your side" value={wishes.side} options={SIDES} onChange={(side) => wish({ side })} />
             </Asked>
           )}
-          <Asked label="Clock">
-            <Segment label="Clock" value={wishes.clock} options={CLOCKS} onChange={(clock) => wish({ clock })} />
+          <Asked label="Minutes each">
+            <Segment label="Minutes each" value={wishes.clock} options={CLOCKS} onChange={(clock) => wish({ clock })} />
           </Asked>
           {here ? (
             <Asked label="From">

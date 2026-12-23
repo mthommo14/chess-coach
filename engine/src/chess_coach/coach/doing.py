@@ -127,7 +127,8 @@ def play_on(args: dict) -> dict:
     return {
         "game": game, "says": aim.get(goal or "", f"You have {side}. Play on from here."), "summary": title,
         "app": {"play": {"id": game["id"], "title": title, "fen": game["start_fen"], "color": game["color"],
-                         "level": game["level"], "goal": goal, "place": place}},
+                         "level": game["level"], "goal": goal, "place": place,
+                         "clock": {"seconds": 0} | clock if (clock := args.get("clock")) else None}},
     }  # fmt: skip
 
 

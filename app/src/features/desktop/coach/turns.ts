@@ -9,6 +9,7 @@ import { runTurn } from '@/features/chat/runTurn';
 import { localId } from '@/lib/ids';
 
 import { setAppearance } from '../appearance';
+import { clockOf } from '../board/play/clock';
 import { plays } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
@@ -290,8 +291,9 @@ function onStep(turn: Turn, event: BoardEvent) {
 
 function onPlay(turn: Turn, start_: PlayStart) {
   const asked = workspace.board(turn.board);
-  if (start_.place === 'here' && asked && isPlaying(asked)) change((board) => gameFrom(board.id, start_), asked.id);
-  else putBeside(turn, gameFrom(newId(), start_));
+  const game = { ...start_, clock: start_.clock && clockOf(start_.clock) };
+  if (start_.place === 'here' && asked && isPlaying(asked)) change((board) => gameFrom(board.id, game), asked.id);
+  else putBeside(turn, gameFrom(newId(), game));
 }
 
 // ---------- what the player does ----------

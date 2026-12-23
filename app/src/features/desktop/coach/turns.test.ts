@@ -66,6 +66,19 @@ const words = (on = page) =>
   thread(on).chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
 const starts = () => page.run(({ workspace, threads, newId }) => workspace.update((space) => threads.newThread(space, { thread: newId(), board: newId() }, Date.now())));
 
+test('a game that the coach sets up stands on the board, with the clock that was asked for', async () => {
+  const start = { id: 'p1', title: 'Play on against Stockfish', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', color: 'white', level: 4, goal: null, place: 'here' } as const;
+  mockStream.mockImplementation(answers([{ event: 'play', data: { ...start, clock: { minutes: 30, seconds: 10 } } }, DONE]));
+  asks('A game, thirty minutes each');
+  await wait();
+  const board = () => page.run(({ workspace }) => workspace.onShow());
+  expect(board()).toMatchObject({ opponent: 4, side: 'white', subject: { kind: 'play', clock: { base: 1_800_000, add: 10_000, white: 1_800_000, since: null } } });
+  mockStream.mockImplementation(answers([{ event: 'play', data: { ...start, clock: null } }, DONE]));
+  asks('And one without a clock');
+  await wait();
+  expect(board()).toMatchObject({ opponent: 4, subject: { clock: null } });
+});
+
 test('an answer stands under its question, with the thread named after it', async () => {
   mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
   expect(asks()).toBe(true);

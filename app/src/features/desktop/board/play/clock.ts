@@ -6,18 +6,21 @@ import type { Clock } from '../../store/model';
 
 const MINUTE = 60_000;
 
-/** The clocks to choose from. */
+/** The clocks to choose from, in minutes for each side, and the seconds that a move adds. */
 export const CLOCKS = [
   { value: 'none', label: 'None', minutes: 0, seconds: 0 },
-  { value: '5', label: '5 min', minutes: 5, seconds: 0 },
-  { value: '10', label: '10 min', minutes: 10, seconds: 0 },
+  { value: '5', label: '5', minutes: 5, seconds: 0 },
+  { value: '10', label: '10', minutes: 10, seconds: 0 },
   { value: '15', label: '15 + 10', minutes: 15, seconds: 10 },
+  { value: '30', label: '30', minutes: 30, seconds: 0 },
 ] as const;
 export type ClockName = (typeof CLOCKS)[number]['value'];
 
+export const clockOf = ({ minutes, seconds }: { readonly minutes: number; readonly seconds: number }): Clock => freshClock({ base: minutes * MINUTE, add: seconds * 1000 });
+
 export function clockFor(name: ClockName): Clock | null {
-  const { minutes, seconds } = CLOCKS.find((one) => one.value === name)!;
-  return minutes === 0 ? null : freshClock({ base: minutes * MINUTE, add: seconds * 1000 });
+  const time = CLOCKS.find((one) => one.value === name)!;
+  return time.minutes === 0 ? null : clockOf(time);
 }
 
 /** The same clock at the start of a game. */
