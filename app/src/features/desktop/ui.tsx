@@ -1,10 +1,11 @@
 // The small shared parts of the web app, in plain DOM. styles/parts.css draws them.
-import { Fragment, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 
 import { useServer } from '@/api/server';
 
 import { Icon, type IconName } from './Icon';
 import { Mini } from './Mini';
+import { layOver } from './over';
 import type { ThreadColor } from './threads';
 
 export { Sign } from './Brand';
@@ -236,7 +237,7 @@ interface MenuProps {
 
 type Spot = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
-/** A short list over the page. The browser closes it on Escape or a press outside, and puts the focus back. */
+/** A short list over the page. The browser closes it on Escape, Back or a press outside, and puts the focus back. */
 function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: MenuProps & {
   readonly id: string;
   /** What it stands beside. */
@@ -245,6 +246,8 @@ function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: Men
   readonly onOpen?: (open: boolean) => void;
 }) {
   const [place, setPlace] = useState({});
+  const lift = useRef<() => void>(undefined);
+  useEffect(() => () => lift.current?.(), []);
   const onKeyDown = (event: KeyboardEvent) => {
     const rows = [...listRef.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
@@ -265,7 +268,8 @@ function MenuList({ title, items, bare = false, id, spot, listRef, onOpen }: Men
       style={place}
       onKeyDown={onKeyDown}
       onBeforeToggle={(event) => {
-        if (event.newState !== 'open') return;
+        if (event.newState !== 'open') return lift.current?.();
+        lift.current = layOver(() => listRef.current?.hidePopover());
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
         const across = (box.left + box.right) / 2 > width / 2 ? { right: Math.max(8, width - box.right) } : { left: Math.max(8, box.left) };

@@ -1,8 +1,9 @@
 // What a phone has at its top instead of the threads: a menu, the thread on show, and its moves.
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type PointerEvent, type ReactNode } from 'react';
 
 import { Icon, type IconName } from '../Icon';
 import { Mini } from '../Mini';
+import { layOver } from '../over';
 import type { ThreadColor } from '../threads';
 import { IconBtn } from '../ui';
 
@@ -44,23 +45,29 @@ export function Bar({ thread, title, icon, onMenu, moves, controls }: BarProps) 
 const FAR = 0.35;
 const FAST = 0.5;
 
-/** The threads and the library over the page, from the left. Mounted while it is open; Escape, a press beside it and a swipe close it. */
+/** The threads and the library over the page, from the left. Mounted while it is open; Escape, a press beside it, a swipe and the browser's Back close it. */
 export function Drawer({ children, onClose }: { readonly children: ReactNode; readonly onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  /** It no longer lies over the page as soon as it begins to slide away. */
+  const lift = useRef<() => void>(undefined);
   const pull = useRef<{ readonly id: number; readonly x: number; readonly y: number; at: number; time: number; speed: number; going: boolean } | null>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-    // The drawer itself has the focus at first, so that no button in it looks chosen.
-    dialog.current?.focus();
-  }, []);
   const close = () => {
     const box = dialog.current;
     if (!box || box.dataset.leaving !== undefined) return;
+    lift.current?.();
     // It slides away first. Where nothing may move, the time of the slide is one millisecond.
     box.dataset.leaving = '';
     box.style.removeProperty('--pull');
     void Promise.allSettled(box.getAnimations({ subtree: true }).map((one) => one.finished)).then(() => box.close());
   };
+  const onBack = useEffectEvent(close);
+  useEffect(() => {
+    dialog.current?.showModal();
+    // The drawer itself has the focus at first, so that no button in it looks chosen.
+    dialog.current?.focus();
+    lift.current = layOver(() => onBack());
+    return () => lift.current?.();
+  }, []);
   const onPointerDown = (event: PointerEvent<HTMLDialogElement>) => {
     if (event.target === event.currentTarget) close();
     else pull.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.clientX, time: event.timeStamp, speed: 0, going: false };

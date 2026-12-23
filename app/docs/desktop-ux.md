@@ -34,6 +34,9 @@ A board is a base line and at most one layer over it.
 - The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
 - All windows share the threads: the newest change of each thread wins, and a board that another window changed never plays by itself.
+- Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
+  Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
+  An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).
 - When the browser's room is full, words that the server has as well go first, from the threads used longest ago.
 
 ### Colours of threads

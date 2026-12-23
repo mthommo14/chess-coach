@@ -124,6 +124,12 @@ export function back(visit: Visit): Visit | null {
   return step && { ...visit, step, trouble: null };
 }
 
+/** How many steps there are behind this one. */
+export function stepsBack(visit: Visit): number {
+  const before = back(visit);
+  return before ? 1 + stepsBack(before) : 0;
+}
+
 /** The account that was asked for, or that somebody here has it already. */
 export function found(visit: Visit, account: Account): Visit {
   const known = { ...visit, username: account.username, account };

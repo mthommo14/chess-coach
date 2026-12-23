@@ -6,9 +6,9 @@ import '../styles/side.css';
 import '../styles/stage.css';
 import '../styles/sheet.css';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 
-import { useAppearance, wornColor } from '../appearance';
+import { linesOver, useAppearance, wornColor } from '../appearance';
 import { newGame, setUp } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { Controls, Stage } from '../board/Stage';
@@ -32,6 +32,7 @@ import { Bar, Drawer } from './Bar';
 import { BoardTabs } from './Boards';
 import { ErrorBoundary } from './ErrorBoundary';
 import { usePageKeys, type KeyActs } from './pageKeys';
+import { follow } from './history';
 import { Paste } from './Paste';
 import { sidePlaces } from './places';
 import { Search } from './Search';
@@ -41,15 +42,20 @@ import { useViewport } from './viewport';
 
 export function Workspace() {
   const space = useWorkspace();
-  const worn = wornColor(useAppearance(), tintOf(space));
+  const look = useAppearance();
+  const worn = wornColor(look, tintOf(space));
   // A page of the library belongs to no thread, so only its board has a colour.
   usePage(space.library ? 'plain' : worn);
+  // Before anything is drawn, because the address can lead somewhere else than to what was open last.
+  useLayoutEffect(follow, []);
   const { width, height, above } = useViewport();
-  const layout = layoutOf(width, height, { typing: above?.height ?? null });
+  const over = linesOver(look, usePlayer().data?.level.name ?? null);
+  const layout = layoutOf(width, height, { typing: above?.height ?? null, over });
   const typing = layout.kind === 'phone' ? above : null;
   const sizes = {
     '--side': `${layout.side}px`,
     '--b': `${layout.board}px`,
+    '--lines': `${layout.lines}px`,
     '--sheet-width': `${layout.sheet}px`,
     // The keyboard takes the foot of the window, and the text box stays over it.
     ...(typing ? { height: typing.height, top: typing.top } : {}),

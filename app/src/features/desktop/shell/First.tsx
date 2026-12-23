@@ -14,6 +14,7 @@ import { useNumberKeys } from '../coach/numberKeys';
 import { TextBox } from '../coach/TextBox';
 import { playTyped } from '../coach/typed';
 import { pasteBoard, playOnBoard } from '../drive/actions';
+import { useOver } from '../over';
 import { usePage } from '../page';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
@@ -26,7 +27,7 @@ import { Alone } from './first/Alone';
 import { arrive, type Arrival } from './first/arrive';
 import { hasKeys, useFocusBack } from './first/focusBack';
 import { useAnswer } from './first/useAnswer';
-import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, otherSite, questionOf, remedyLabel, SITE_NAME, startsFor, troubleOf, typedAnswer, wayOf, type Remedy, type Visit } from './first/visit';
+import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, otherSite, questionOf, remedyLabel, SITE_NAME, startsFor, stepsBack, troubleOf, typedAnswer, wayOf, type Remedy, type Visit } from './first/visit';
 import { Paste } from './Paste';
 
 /** How often our own server is asked for while it is away. */
@@ -202,6 +203,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
   const { lead, about } = questionOf(visit, board);
   const typed = step === 'name' || step === 'account';
   const before = back(visit);
+  useOver(stepsBack(visit), () => before && turn(before));
   const way = trouble?.remedies.map((what) => (
     <Btn key={what} look="quiet" disabled={busy !== null} onClick={() => remedy(what)}>{remedyLabel(what, visit.site)}</Btn>
   ));

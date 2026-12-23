@@ -9,6 +9,45 @@ interface Change {
   readonly newValue: string | null;
 }
 
+interface Page {
+  readonly state: unknown;
+  readonly url: string;
+}
+
+/** The entries of a window's Back and Forward. Going to one takes a moment, and past the first or the last nothing happens. */
+class FakeHistory {
+  private entries: readonly Page[];
+  private at = 0;
+
+  constructor(
+    url: string,
+    private readonly later: Timer,
+    private readonly arrived: () => void,
+  ) {
+    this.entries = [{ state: null, url }];
+  }
+
+  get state() {
+    return this.entries[this.at]!.state;
+  }
+  get url() {
+    return this.entries[this.at]!.url;
+  }
+  pushState = (state: unknown, _: string, url = this.url) => {
+    this.entries = [...this.entries.slice(0, ++this.at), { state, url }];
+  };
+  replaceState = (state: unknown, _: string, url = this.url) => {
+    this.entries = this.entries.with(this.at, { state, url });
+  };
+  go = (steps: number) => {
+    this.later(() => {
+      if (!this.entries[this.at + steps]) return;
+      this.at += steps;
+      this.arrived();
+    }, 0);
+  };
+}
+
 export interface FakeWindow<App> {
   /** Does something in this window. */
   readonly run: <T>(what: (app: App) => T) => T;
@@ -53,7 +92,7 @@ export class FakeBrowser {
   }
 
   /** Opens a window. `load` requires the modules it uses. */
-  open<App>(load: () => App, search = ''): FakeWindow<App> {
+  open<App>(load: () => App, search = '', pathname = '/'): FakeWindow<App> {
     const listeners = new Map<string, Set<Listener>>();
     const tell = (name: string, event: unknown) => enter(() => listeners.get(name)?.forEach((listener) => listener(event)));
     const addEventListener = (name: string, listener: Listener) => listeners.set(name, (listeners.get(name) ?? new Set()).add(listener));
@@ -62,9 +101,10 @@ export class FakeBrowser {
       this.later(() => this.windows.forEach((hear) => hear(change, localStorage)), 0);
     });
     const sessionStorage = this.storage(new Map(), () => undefined);
-    const location = { search, replace: jest.fn() };
+    const history = new FakeHistory(pathname, this.later, () => tell('popstate', { stopImmediatePropagation: () => undefined }));
+    const location = { search, replace: jest.fn(), get pathname() { return history.url; } };
     const mine = {
-      window: { localStorage, sessionStorage, location, addEventListener },
+      window: { localStorage, sessionStorage, location, history, addEventListener },
       document: { addEventListener, visibilityState: 'visible' },
       localStorage,
       sessionStorage,

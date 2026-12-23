@@ -4,6 +4,7 @@ import type { Color } from '@/api/types';
 import { squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
+import { useOver } from '../over';
 import { PieceImage } from './pieces';
 
 const PIECES = ['q', 'n', 'r', 'b'] as const;
@@ -11,7 +12,7 @@ const NAMES = { q: 'queen', n: 'knight', r: 'rook', b: 'bishop' } as const;
 
 /**
  * Asks which piece the pawn becomes, in a column over its file: the queen on the last square, the rest inwards.
- * The first letter of a piece chooses it. Escape and a press beside the column put the pawn back.
+ * The first letter of a piece chooses it. Escape, the browser's Back and a press beside the column put the pawn back.
  */
 export function Promotion(props: {
   readonly square: string;
@@ -28,6 +29,7 @@ export function Promotion(props: {
     const timer = setTimeout(() => column.current?.querySelector('button')?.focus({ preventScroll: true }));
     return () => clearTimeout(timer);
   }, []);
+  useOver(1, onCancel);
   const { col, row } = squareToCell(square, orientation);
   const up = row === 7;
   const onKeyDown = (event: KeyboardEvent) => {

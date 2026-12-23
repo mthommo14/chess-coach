@@ -1,10 +1,12 @@
 // Something over the page that has to be closed before anything else goes on: the search, a question.
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 
+import { layOver } from '../over';
+
 /** Closes it from inside, so that the focus goes back too. */
 export const closeOver = () => document.querySelector<HTMLDialogElement>('dialog.over-all[open]')?.close();
 
-/** Mounted while it is open. Escape and a press beside it close it, and the focus goes back to where it was. */
+/** Mounted while it is open. Escape, a press beside it and the browser's Back close it, and the focus goes back to where it was. */
 export function Over({ label, className, onClose, children }: {
   readonly label: string;
   readonly className: string;
@@ -12,7 +14,10 @@ export function Over({ label, className, onClose, children }: {
   readonly children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => {
+    dialog.current?.showModal();
+    return layOver(() => dialog.current?.close());
+  }, []);
   const onPointerDown = (event: PointerEvent<HTMLDialogElement>) => {
     // A press on the veil lands on the dialog itself.
     const box = event.currentTarget.getBoundingClientRect();

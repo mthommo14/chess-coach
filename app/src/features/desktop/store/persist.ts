@@ -64,9 +64,9 @@ export function keptThread(thread: Thread) {
 
 // ---------- reading it back ----------
 
-const LIBRARIES: readonly LibraryView[] = ['games', 'puzzles', 'lessons', 'ai', 'encyclopedia', 'progress', 'you'];
+export const LIBRARIES: readonly LibraryView[] = ['games', 'puzzles', 'lessons', 'ai', 'encyclopedia', 'progress', 'you'];
 const AI_STATUS = ['playing', 'your_move', 'paused', 'reviewing', 'done'] as const;
-const GOALS = ['win', 'draw'] as const;
+const GOALS = ['win', 'draw', 'queen'] as const;
 const FAILURES: readonly TurnError['kind'][] = ['failed', 'signed_out', 'conflict', 'unreachable', 'dropped'];
 const LEVELS = 10;
 
