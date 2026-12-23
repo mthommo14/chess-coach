@@ -69,6 +69,11 @@
     "url": "https://lichess.org/faq",
     "read": "2026-12-23"
   },
+  "london": {
+    "title": "Wikipedia, London System",
+    "url": "https://en.wikipedia.org/wiki/London_System",
+    "read": "2026-12-23"
+  },
   "opera-game": {
     "title": "Wikipedia, Opera Game",
     "url": "https://en.wikipedia.org/wiki/Opera_Game",
@@ -97,11 +102,6 @@
   "two-knights": {
     "title": "Wikipedia, Two knights endgame",
     "url": "https://en.wikipedia.org/wiki/Two_knights_endgame",
-    "read": "2026-12-23"
-  },
-  "values": {
-    "title": "Wikipedia, Chess piece relative value",
-    "url": "https://en.wikipedia.org/wiki/Chess_piece_relative_value",
     "read": "2026-12-23"
   },
   "world-championship": {

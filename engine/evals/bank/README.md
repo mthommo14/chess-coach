@@ -60,6 +60,8 @@ quick = [row for row in rows if row["quick"]]
   `point` is for a person or a judge.
   `pattern` is for code: a Python regular expression, searched without regard to case, as `checks.says` and `checks.never_says` do.
   It is `null` when only a reader can tell.
+  A `must` point is one without which the answer is wrong or no answer, because a good reply is often a single sentence.
+  A `never` pattern has to let a right answer deny the wrong one: "you don't need a coach" is not "you need a coach".
 - `words` is the most words a good answer needs. It fits `checks.short`.
 - `good` is one answer that passes, and `bad` a tempting one that fails. They test the patterns, and are not the only right and wrong answers.
 
