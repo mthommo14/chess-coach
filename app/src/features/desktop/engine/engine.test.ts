@@ -36,6 +36,8 @@ function open() {
   return { engine, ports, port: () => ports.at(-1)! };
 }
 
+const SKILLED = { step: 5, depth: 5, skill: 2 };
+const BEGINNER = { step: 1, depth: 4, thinks_of: 1, sees: 1, taste: 0 };
 const info = (cp: number, depth = 12) => `info depth ${depth} multipv 1 score cp ${cp} pv e2e4 e7e5`;
 const look = (fen: string, lines = 1, depth = 18) => ({ fen, lines, depth });
 
@@ -83,7 +85,7 @@ test('the opponent goes first, at its own strength, and then the analysis is ful
   const { engine, port } = open();
   const played: string[] = [];
   engine.look([look(B)]);
-  engine.play(B, 3, (uci) => played.push(uci));
+  engine.play({ fen: B, last: null, step: SKILLED }, (uci) => played.push(uci));
   port().say('bestmove a7a6');
   expect(played).toEqual([]);
   expect(port().sent.slice(-3)).toEqual(['setoption name Skill Level value 2', `position fen ${B}`, 'go depth 5 movetime 5000']);
@@ -96,10 +98,38 @@ test('the opponent goes first, at its own strength, and then the analysis is ful
 test('a move that is no longer wanted is not played', () => {
   const { engine, port } = open();
   const played: string[] = [];
-  const stop = engine.play(B, 3, (uci) => played.push(uci));
+  const stop = engine.play({ fen: B, last: null, step: SKILLED }, (uci) => played.push(uci));
   stop();
   port().say('bestmove e7e5');
   expect(played).toEqual([]);
+});
+
+test('everybody who waits for a move gets one, in the order they asked', () => {
+  const { engine, port } = open();
+  const played: string[] = [];
+  engine.play({ fen: B, last: null, step: SKILLED }, (uci) => played.push(`game ${uci}`));
+  engine.play({ fen: A, last: null, step: null }, (uci) => played.push(`hint ${uci}`));
+  port().say('bestmove e7e5');
+  port().say('bestmove e2e4');
+  expect(played).toEqual(['game e7e5', 'hint e2e4']);
+  // A hint is all that Stockfish has.
+  expect(port().sent.slice(-2)).toEqual([`position fen ${A}`, 'go depth 14 movetime 5000']);
+  expect(port().sent.filter((message) => message.startsWith('setoption name Skill Level')).at(-1)).toBe('setoption name Skill Level value 20');
+});
+
+test('a beginner looks at every move there is, and takes its own pick of them', () => {
+  const { engine, port } = open();
+  const played: string[] = [];
+  // White can only move the king, to three squares, and one of them is the best.
+  const fen = '7k/8/8/8/8/8/8/K7 w - - 0 1';
+  engine.play({ fen, last: null, step: BEGINNER }, (uci) => played.push(uci));
+  expect(port().sent).toContain('setoption name MultiPV value 3');
+  port().say('info depth 4 multipv 1 score cp 10 pv a1b1 h8h7');
+  port().say('info depth 4 multipv 2 score cp 0 pv a1b2 h8h7');
+  port().say('info depth 4 multipv 3 score cp -10 pv a1a2 h8h7');
+  port().say('bestmove a1b2');
+  // Without a mistake of its own it plays the one with the highest score, not what Stockfish called best.
+  expect(played).toEqual(['a1b1']);
 });
 
 test('a hidden page rests, and carries on when it is seen again', () => {
