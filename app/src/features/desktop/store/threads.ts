@@ -51,7 +51,8 @@ export function tintOf(space: Workspace): ThreadColor {
 export const isUntouched = (thread: Thread): boolean =>
   thread.name === null && thread.chat.items.length === 0 && thread.chat.sessionId === null && thread.draft.trim() === '' && thread.choices === null && thread.boards.length === 1 && isBlank(thread.boards[0]!);
 
-const isBlank = (board: Board): boolean => board.subject.kind === 'play' && board.subject.label === null && !hasBegun(board) && !board.trial && !board.show;
+/** Nothing has happened on it, and it is about nothing. */
+export const isBlank = (board: Board): boolean => board.subject.kind === 'play' && board.subject.label === null && !hasBegun(board) && !board.trial && !board.show;
 
 // ---------- changing ----------
 

@@ -1,4 +1,4 @@
-import { moveReader, sayMoves, type KnownLine, type Piece } from './moves';
+import { lineIn, moveReader, sayMoves, type KnownLine, type Piece } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Ng5 h6 6.Nxf7 */
@@ -23,6 +23,14 @@ test('a numbered move is found at its own place in the line', () => {
 test('moves that follow each other go on from one another, off the line as well', () => {
   const pieces = moveReader([ALIEN])('Then 6.Nxf7 Kxf7 7.Nf3 Bg4, and 8.Ne5+ is a fork. If 7...g6 instead, White is fine.');
   expect(lengths(pieces)).toEqual([['6.Nxf7', 11], ['Kxf7', 12], ['7.Nf3', 13], ['Bg4', 14], ['8.Ne5+', 15], ['7...g6', 14]]);
+});
+
+test('the line a question is about is the one it plays from the beginning', () => {
+  const sans = (text: string) => lineIn(text)?.moves.map(({ san }) => san).join(' ') ?? null;
+  expect(sans('What is the idea behind 1.e4 e5 2.Nf3 Nc6 3.Bc4?')).toBe('e4 e5 Nf3 Nc6 Bc4');
+  expect(sans('After 1. e4 c6 2. d4 d5, why does White play 3.e5?')).toBe('e4 c6 d4 d5 e5');
+  // One move alone, a move out of nowhere, and two lines: the board stays as it is.
+  for (const text of ['Is 1.e4 good?', 'What about 14.Nd5?', '1.e4 e5 or 1.e4 c5?', 'How do I get better?']) expect(sans(text)).toBeNull();
 });
 
 test('an opening is found from the start when nothing else is known', () => {

@@ -148,6 +148,17 @@ export function moveReader(lines: readonly KnownLine[], at: Place | null = null)
 
 export type MoveReader = ReturnType<typeof moveReader>;
 
+/**
+ * The line that a question is about when it says all of it: "What is the idea behind 1.e4 e5 2.Nf3?" Null when the words
+ * play no moves from the beginning of a game, or two lines that part.
+ */
+export function lineIn(text: string): KnownLine | null {
+  const lines = moveReader([])(text).flatMap((piece) => (piece.kind === 'move' ? [piece.line] : []));
+  const longest = lines.reduce<KnownLine | null>((best, line) => (best && best.moves.length >= line.moves.length ? best : line), null);
+  if (!longest || longest.moves.length < 2) return null;
+  return lines.every(({ moves }) => moves.every(({ uci }, index) => uci === longest.moves[index]!.uci)) ? longest : null;
+}
+
 /** The same words with every move said, for a screen reader: "knight takes f7". A square stays a square. */
 export const sayMoves = (text: string): string =>
   text.replace(MOVE, (whole, number: string | undefined, _dots, _bare, san: string) => {

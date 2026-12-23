@@ -11,6 +11,7 @@ import { localId } from '@/lib/ids';
 import { setAppearance } from '../appearance';
 import { canLookThrough, keepGame, lookedAt } from '../board/play/kept';
 import { focusBoard } from '../board/play/open';
+import { lineIn } from '../coach/moves';
 import { answerCoach, askIn, deleteAway, deleteWords, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
@@ -558,6 +559,9 @@ export function ask(words: string): boolean {
   if (space.library === 'ai' && pairUp(words)) return true;
   if (threads.isLooking(space)) settle();
   else if (space.library !== null) update((before) => ({ ...threads.newThread(before, { thread: newThreadId(), board: newId() }, now()), draft: '' }));
+  // The moves a question names are on the board before the answer is there, and the coach sees them too.
+  const line = threads.isBlank(workspace.onShow()) ? lineIn(words) : null;
+  if (line) addToThread(positionBoard(newId(), line.start, { line: { ...lineFrom(line.start, line.moves, 'engine'), cursor: line.moves.length } }));
   return askIn(workspace.get().active, words);
 }
 

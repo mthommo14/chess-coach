@@ -10,7 +10,7 @@ import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, momentsOf } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
-import { colorName, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
+import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
 import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
 import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
@@ -155,7 +155,9 @@ function aboutPlay(board: Board, { goal, label }: PlaySubject, strength: Strengt
   if (isTwo(board)) return 'White and Black take turns on this board. I say nothing unless you ask me.';
   if (!hasBegun(board) && label === null) return HELLO;
   if (board.opponent !== null) return [goal && GOALS[goal], strengthWords(board.opponent, strength), 'Ask me whenever you like.'].filter(Boolean).join(' ');
-  return board.line.moves.length > 0 ? 'The moves are on the board. Go through them, and ask me about any of them.' : 'Here it is. Move the pieces as you like, and ask me anything about it.';
+  if (board.name !== null && board.line.moves.length > 0) return 'The moves are on the board. Go through them, and ask me about any of them.';
+  // Moves from the start without a name are those of the player's own question, which stands there already.
+  return board.line.start === START_FEN ? null : 'Here it is. Move the pieces as you like, and ask me anything about it.';
 }
 
 /** What is said about the board, in the order of the game or the set. `items` is what was said in its thread. */

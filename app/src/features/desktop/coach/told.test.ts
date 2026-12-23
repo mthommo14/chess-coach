@@ -143,7 +143,9 @@ describe('a board of the player\'s own', () => {
 
   test('says what to do with something that was pasted, and nothing when the coach has just set it up', () => {
     expect(said(positionBoard('b', LINE.moves[1]!.fen))[0]).toMatch(/^Here it is/);
-    expect(said(positionBoard('b', START_FEN, { line: LINE }))[0]).toMatch(/^The moves are on the board/);
+    expect(said(positionBoard('b', START_FEN, { line: LINE, name: 'A pasted game' }))[0]).toMatch(/^The moves are on the board/);
+    // The moves of the player's own question need no words but the question.
+    expect(said(positionBoard('b', START_FEN, { line: LINE }))).toEqual([]);
     const setUp = { kind: 'assistant', id: 'a', createdAt: '', status: 'done', parts: [{ kind: 'tool', id: 'p', toolId: 't', name: 'start_practice_game', label: '', status: 'ok', summary: null }] } as const;
     expect(said(gameFrom('b', { level: 3 }), NOTHING, [setUp])).toEqual([]);
   });
@@ -193,6 +195,7 @@ test('a lesson that waits says at which move', () => {
   expect(at('paused', 0)!.parts).toEqual(['We are at move 1. Go on when you like.']);
   expect(at('going', 3)).toBeNull();
 });
+
 
 test('a game that is not analysed says so, and what goes on while it is', () => {
   const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, ready: true, toSee: null };
