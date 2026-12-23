@@ -204,6 +204,12 @@ def test_a_sacrifice_is_answered_with_what_follows_when_it_is_taken():
     assert ready.about_a_sacrifice("why is Bh6 bad?", [], [TAKEN]) is None
 
 
+def test_that_a_move_is_the_best_does_not_say_why():
+    best = TOLD | {"answer": "4.h4 is the best move.", "why": "Keeps the game level.", "label": "Best"}
+    assert ready.answer("why does 4.h4 make sense?", [best]) is None
+    assert ready.answer("is 4.h4 good?", [best]) == "4.h4 is the best move."
+
+
 def test_how_a_played_on_game_went():
     cost = "9.Bg5 cost you the most."
     said = ready.answer("How did I do, and what should I have looked for?", [TOLD], [], cost)

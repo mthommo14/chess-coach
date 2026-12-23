@@ -19,6 +19,7 @@ import os
 import shutil
 import statistics
 import sys
+import tempfile
 import time
 import traceback
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
@@ -66,9 +67,9 @@ async def run_case(
     from chess_coach import state
     from chess_coach.coach import engine
 
-    data = folder / f"data-{os.getpid()}"
-    shutil.rmtree(data, ignore_errors=True)
-    shutil.copytree(template, data)
+    # A place of its own each time: Windows may not have let go of the files of the conversation before.
+    data = Path(tempfile.mkdtemp(prefix=f"data-{case.name}-", dir=folder))
+    shutil.copytree(template, data, dirs_exist_ok=True)
     world.use(data)
     os.environ["CHESS_COACH_DAILY_USD"] = str(MOST_A_TALK)
     row = {"case": case.name, "job": case.job, "level": case.about.get("level"), "n": n, "checks": 1, "failed": {},

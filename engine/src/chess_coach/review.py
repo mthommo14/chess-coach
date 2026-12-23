@@ -44,10 +44,10 @@ def on_lichess(address: str) -> str | None:
 
 
 def games_against(opponent: str) -> list[str]:
-    """The ids of the player's games against `opponent`, newest first."""
+    """The ids of the player's games against `opponent`, newest first. "the London vs example_friend" names them too."""
     with db.connect() as con:
-        found = con.execute("SELECT game_id FROM games WHERE rules = 'chess' AND lower(opp_username) = lower(?) "
-                            "ORDER BY end_time DESC", [opponent.strip().lstrip("@")]).fetchall()  # fmt: skip
+        found = con.execute("SELECT game_id FROM games WHERE rules = 'chess' AND list_contains(?, lower(opp_username)) "
+                            "ORDER BY end_time DESC", [re.findall(r"[\w-]+", opponent.lower())]).fetchall()  # fmt: skip
     return [r[0] for r in found]
 
 

@@ -156,6 +156,11 @@ def test_a_question_about_giving_something_up_is_about_what_it_gives_up():
     assert [f.tool for f in first.calls("why is Nxe5 good?", legal)] == ["explain_move"]
 
 
+def test_how_many_games_it_takes_is_not_a_question_about_their_mistakes():
+    asked = first.calls("how many games do u need before u can tell me my weaknesses", None)
+    assert [f.tool for f in asked] != ["get_mistakes"]
+
+
 def test_a_question_that_goes_on_from_the_last_answer_is_not_looked_up_by_itself():
     assert first.calls("what is the trick to win the lucena position", None)
     assert not first.calls("and what's the trick to win the lucena position?", None)

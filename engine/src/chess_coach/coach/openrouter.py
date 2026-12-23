@@ -47,6 +47,7 @@ DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
 MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
 MAX_TOKENS = 6000
+FEW_WORDS = 9
 MOST_PROOFS = 1  # times an answer goes back to be put right
 WHOLE_TURNS = 3  # the last turns, which the model gets with everything the tools returned in them
 SHORT_TURNS = 20  # the turns before those, of which it gets the question and the answer
@@ -121,7 +122,10 @@ class OpenRouterClient:
         self._new = [{"role": "user", "content": prompt, "question": question}]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
         self._aside = []
-        self._first = list(first)
+        # A few words in the middle of a conversation ("even if it is guarded?") only mean something after the rest of
+        # it, so the notes are not searched for them. The model has read the rest, and may search itself.
+        goes_on = bool(self._messages) and len(question.split()) <= FEW_WORDS
+        self._first = [f for f in first if not (goes_on and f.tool == "search_knowledge")]
         self._question, self._opening = question, opening
         self._detail = bool(MORE.search(self._question))
 
@@ -229,7 +233,7 @@ class OpenRouterClient:
         """The answer as the player may read it, or what the model has to put right first."""
         if not text.strip():
             return (proof.plainly(self._new) or NO_ANSWER, None) if last else ("", proof.EMPTY)
-        text = proof.without_offer(text)
+        text = proof.without_offer(proof.tidy(text))
         seen = proof.Seen(side=practice.player_side(self.session_id))
         for m in [*self._messages, *self._new]:
             if m["role"] != "assistant":  # what the coach said before proves nothing

@@ -187,3 +187,9 @@ def test_a_trade_has_to_be_the_one_a_tool_told_of():
     assert [words for words, _ in proof.wrong("They get a rook and a pawn for a bishop.", seen)] == [
         "a rook and a pawn for a bishop"
     ]
+
+
+def test_habits_of_writing_are_taken_out():
+    assert proof.tidy("Keep the Najdorf\u2014it is sound.") == "Keep the Najdorf - it is sound."
+    assert proof.tidy("Rephrase: a lower number is better.") == "a lower number is better."
+    assert proof.tidy("Rephrase it to yourself: what do they want?") == "Rephrase it to yourself: what do they want?"

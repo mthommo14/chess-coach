@@ -296,3 +296,12 @@ def test_a_tool_that_breaks_does_not_end_the_turn(server, monkeypatch, caplog):
     assert "list_games" in told["error"] and "secret detail" not in json.dumps(events) + told["error"]
     assert "secret detail" in caplog.text  # the log has it
     assert len(state.chat_messages(events[0][1]["session_id"])) == 4
+
+
+def test_a_few_words_in_the_middle_of_a_talk_are_not_looked_up_by_themselves(server):
+    client, replies, sent = server
+    replies += [stream({"content": "Yes, when nothing guards it."}), stream({"content": "No, then it may not."})]
+    session = dict(ask(client, "can a king take a piece next to it"))["session"]["session_id"]
+    assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool"]
+    ask(client, "can the king take a guarded piece", session)
+    assert sent[1]["messages"][-1]["role"] == "user"

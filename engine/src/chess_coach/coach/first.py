@@ -55,6 +55,7 @@ _WEAK = re.compile(
     r"|\bone thing i should"
     r"|\bwhy (?:do|am) i (?:keep )?los(?:e|ing)\b", re.I
 )  # fmt: skip
+_HOW_MANY = re.compile(r"\bhow (?:many|much|long|often)\b", re.I)  # "how many games before you know my weaknesses"
 _PLAYED_ON = re.compile(
     r"\bhow (?:did|was|am) (?:i|it|that)\b|\blook(?:ed)? for\b"
     r"|\b(?:worst|best|better|wrong|mistakes?|bad|cost)\b", re.I
@@ -92,10 +93,14 @@ _NOT_GENERAL = re.compile(
 )  # fmt: skip
 # Asks about what a move gives up, so that has to be in the answer.
 _SACRIFICE = re.compile(
-    r"\b(?:sacrific\w*|sacs?|brilliant\w*|giv(?:e|es|ing) (?:up|away)|takes? my (?:queen|rook|bishop|knight))\b", re.I
-)
+    r"\b(?:sacrific\w*|sacs?|greek gift|brilliant\w*|giv(?:e|es|ing) (?:up|away)"
+    r"|takes? my (?:queen|rook|bishop|knight))\b", re.I
+)  # fmt: skip
 # Only means something after what was said before it, so the notes would be searched for the wrong thing.
-_GOES_ON = re.compile(r"^\W*(?:and|but|also|then|what about|how about|which one|why not)\b", re.I)
+_GOES_ON = re.compile(
+    r"^\W*(?:and|but|also|then|even if|what about|how about|which one|why not)\b"
+    r"|\b(?:after|before|about|like|than) (?:that|this|it)\b|\btak(?:e|ing) (?:it |that )?back\b", re.I
+)  # fmt: skip
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
 
@@ -237,7 +242,7 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
         return []  # "I keep losing" is not a question about their mistakes then; `ready.py` answers
     if _THROWN.search(message):
         return [First("find_thrown_games", {})]
-    if _WEAK.search(message):
+    if _WEAK.search(message) and not _HOW_MANY.search(message):
         return [First("get_mistakes", {})]
     if is_live(message):
         return []

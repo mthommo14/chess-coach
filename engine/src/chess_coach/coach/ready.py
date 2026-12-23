@@ -11,6 +11,7 @@ from collections.abc import Sequence
 import chess
 
 from chess_coach import events, exchange
+from chess_coach.coach import facts
 from chess_coach.coach.first import CLUE, LINE, in_trouble
 
 LONGEST = 30  # words: a longer question asks for more than one thing
@@ -33,6 +34,7 @@ _WHY = re.compile(
     r"\bwhy\b|\bwrong with\b|\bwhat'?s wrong\b|\binstead\b|\b(?:good|bad|fine|mistake|blunder|inaccuracy)\b"
     r"|\bwhat (?:if|about)\b|\bhow about\b|\bcan'?t i\b|\bcould i\b|\bworks?\b", re.I
 )  # fmt: skip
+_REASON = re.compile(r"\bwhy\b|\bpoint\b|\bsense\b", re.I)
 _STILL_WHY = re.compile(
     r"\bwhy (?:was|is|were) (?:that|it|this)(?: one| move)?\b.*\b(?:bad|wrong|mistake|blunder|losing)\b", re.I
 )
@@ -167,6 +169,8 @@ def _still(told: dict) -> str:
 def _one(question: str, told: dict) -> str | None:
     if not (_WHY.search(question) or _BEST.search(question)):
         return None
+    if _REASON.search(question) and not facts.says_something(told["why"]):
+        return None  # that it is the best move does not say why
     return f"{told['answer']} {_look_for(told)}" if _LOOKED_FOR.search(question) else told["answer"]
 
 

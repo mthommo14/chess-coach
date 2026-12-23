@@ -320,6 +320,12 @@ def plainly(messages: list[dict]) -> str:
     return told.get("answer") or (f"{told['move']}: {told['why']}" if told.get("why") else "")
 
 
+def tidy(text: str) -> str:
+    """Without what a model writes out of habit: the long dash, and a heading for the answer it was asked to redo."""
+    text = re.sub(r"\s*\u2014\s*", " - ", text)
+    return re.sub(r"^\W*(?:rephrased?|rewritten|revised|corrected)(?: answer)?\W*:\W*", "", text, flags=re.I)
+
+
 def without_offer(text: str) -> str:
     """The answer without what only talks about the board they are looking at, and without an offer at its end."""
     parts = [s for s in sentences(text.strip()) if not _only_stage(s)] or sentences(text.strip())
