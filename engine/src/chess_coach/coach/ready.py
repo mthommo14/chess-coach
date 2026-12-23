@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 import chess
 
-from chess_coach import exchange
+from chess_coach import events, exchange
 from chess_coach.coach.first import CLUE, LINE, in_trouble
 
 LONGEST = 30  # words: a longer question asks for more than one thing
@@ -216,48 +216,83 @@ def _moves(follows: list[str]) -> str:
 
 
 def _taken_back(told: dict) -> str | None:
+    """Why the player cannot, or should not, take back. What taking back runs into is worked out on the board: a line
+    that goes on without it does not say why."""
     follows = told["what_follows"]
     if len(follows) < 2:
         return None
     reply, _, does = follows[1].partition(": ")
     if " takes " not in does:
-        return (
-            _if_they_take(told, reply) or f"Nothing was taken, so there is nothing to take back. After {reply}, {does}."
-        )
+        said = _if_they_take(told, reply) or _taken_later(told)
+        return said or f"Nothing was taken, so there is nothing to take back. After {reply}, {does}."
     square = reply.rstrip("+#")[-2:]
     back = next((s for s in follows[2:3] if "x" + square in s.partition(":")[0]), None)
-    if back is None:
-        return None  # what taking back would run into has to be looked up
-    return f"You can: {back.partition(':')[0]} takes back. {told['count']}"
+    if back is not None:
+        return f"You can: {back.partition(':')[0]} takes back. {told['count']}"
+    board, moved = _after(told, reply)
+    return _taking_back(board, board, moved.to_square)
 
 
-def _if_they_take(told: dict, reply: str) -> str | None:
-    """The reply attacks the piece that moved, and the player asks why they cannot let it be taken and take back."""
+def _after(told: dict, reply: str) -> tuple[chess.Board, chess.Move]:
+    """The board after the move and its reply, and the reply."""
     board = chess.Board(told["position"])
-    mover = board.turn
     for san in (told["move"], reply):
         moved = board.push_san(san.split(".")[-1])
-    square = board.move_stack[0].to_square
-    piece = board.piece_at(square)
-    if piece is None or piece.color != mover or square not in board.attacks(moved.to_square) or board.is_check():
-        return None
-    start = board.copy(stack=False)
-    board.push(chess.Move.null())
-    takes = next((m for m in board.legal_moves if m.from_square == moved.to_square and m.to_square == square), None)
-    if takes is None:
-        return None
-    said = board.san(takes)
-    board.push(takes)
-    backs = [m for m in board.legal_moves if m.to_square == square]
-    if not backs:
-        return f"Nothing of yours can take back if they play {said}."
-    back = min(backs, key=lambda m: board.piece_type_at(m.from_square) or 0)
-    by = board.san(back)
-    board.push(back)
+    return board, moved
+
+
+def _taking_back(start: chess.Board, board: chess.Board, square: chess.Square, taken: str = "") -> str | None:
+    """What it costs the player, who is to move on `board`, to take back on `square`: counted from `start`, after
+    `taken`, their capture there. None when it costs nothing: Stockfish then has another reason not to, which has to
+    be looked up."""
+    mover, played = board.turn, [taken] if taken else []
+    board = board.copy(stack=False)
+    take = _cheapest(board, square)
+    if take is None:
+        return f"Nothing of yours can take back{f' if they play {taken}' if taken else ''}."
+    while take:
+        played.append(board.san(take))
+        board.push(take)
+        take = _cheapest(board, square) if events._exchange_gain(board.copy(stack=False), square) > 0 else None
     if exchange.balance(board, mover) >= exchange.balance(start, mover):
         return None
     won = exchange.haul(start, board, not mover)
-    return f"You can take back, but it costs you: after {said} and {by}, they win {won}."
+    return f"You can take back, but it costs you: after {', '.join(played[:-1])} and {played[-1]}, they win {won}."
+
+
+def _cheapest(board: chess.Board, square: chess.Square) -> chess.Move | None:
+    """The capture on a square with the piece that is worth least."""
+    takes = [m for m in board.legal_moves if m.to_square == square and board.is_capture(m)]
+    return min(takes, key=lambda m: board.piece_type_at(m.from_square) or 0, default=None)
+
+
+def _if_they_take(told: dict, reply: str) -> str | None:
+    """The reply attacks something of the player's, and they ask why they cannot let it be taken and take back. The
+    piece that moved comes first, then the dearest."""
+    board, moved = _after(told, reply)
+    if board.is_check():
+        return None
+    start, went_to = board.copy(stack=False), board.move_stack[0].to_square
+    board.push(chess.Move.null())
+    takes = [m for m in board.legal_moves if m.from_square == moved.to_square and board.is_capture(m)]
+    for take in sorted(takes, key=lambda m: (m.to_square != went_to, -(board.piece_type_at(m.to_square) or 0))):
+        then = board.copy(stack=False)
+        then.push(take)
+        if said := _taking_back(start, then, take.to_square, board.san(take)):
+            return said
+    return None
+
+
+def _taken_later(told: dict) -> str | None:
+    """The first thing of the player's that the line takes, and whether the line takes back."""
+    follows = told["what_follows"]
+    i = next((i for i in range(3, len(follows), 2) if " takes " in follows[i]), None)
+    if i is None:
+        return None
+    move, _, does = follows[i].partition(": ")
+    square = move.rstrip("+#")[-2:]
+    back = next((s.partition(":")[0] for s in follows[i + 1 : i + 2] if f"x{square}" in s.partition(":")[0]), None)
+    return f"{move} comes later: {does}. {f'{back} takes back. ' if back else ''}{told['count']}"
 
 
 def _versus(question: str, asked: dict, other: dict) -> str | None:

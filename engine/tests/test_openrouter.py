@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from chess_coach import state
-from chess_coach.coach import chat, openrouter
+from chess_coach.coach import chat, openrouter, proof, tools
 from tests.chat_fakes import parse_stream
 
 
@@ -143,6 +143,23 @@ def test_a_plain_question_about_a_move_never_reaches_the_model(server, built):
     events = parse_stream(client.post("/api/chat", json=follow_up).text)
     said = "".join(d["text"] for n, d in events if n == "text_delta")
     assert said.startswith("After 3.Qxe5+, they are ") and "a queen for a pawn" in said and sent == []
+
+
+def test_an_example_of_what_they_get_wrong_is_one_of_their_own_and_never_the_same_twice(server, monkeypatch):
+    client, replies, sent = server
+    found = {"answer": "Missed a mate: 3 times.", "patterns": [
+        {"title": "Missed a mate", "habit": "Look at every check you have.", "examples": ["1:1", "1:77"]}]}  # fmt: skip
+    monkeypatch.setattr(tools, "get_mistakes", lambda args: found | {"summary": "Checked"})
+    session = ask(client, "What should I work on this week?")[0][1]["session_id"]
+    events = ask(client, "give me an example from my games", session)
+    assert [name for name, _ in events] == ["session", "tool_start", "tool_end", "board", "text_delta", "done"]
+    told = proof.explained(state.chat_messages(session))[-1]
+    assert told["move"] == "1.e4" and dict(events)["text_delta"]["text"] == (
+        f"Here is one from your games. {told['answer']} Look at every check you have."
+    )
+    assert sent == []
+    replies.append(stream({"content": "That was the only one."}))
+    assert dict(ask(client, "show me another example", session))["text_delta"]["text"] == "That was the only one."
 
 
 def test_a_long_answer_is_made_short_once(server):

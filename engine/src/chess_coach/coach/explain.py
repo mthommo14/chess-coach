@@ -223,7 +223,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         reply = next((reply[:i] for i in range(1, len(reply), 2) if reply[i] == best.uci()), reply)
     rows = facts.verdict_rows(start, move, (sign * cp_before, pv), (sign * cp_after, _moves(reply)))
     rows[0]["cls"] = label  # the same rounding of a second search as above
-    because = facts.why(rows, voice, solving=solving)
+    free = facts.free_piece(start, best, voice)
+    because = facts.missed_free_piece(facts.why(rows, voice, solving=solving), free)
     asked = bool(args.get("ahead"))
     played = _told(start, [move.uci(), *reply], asked=asked, quiet=not facts.wins_or_loses(because))
     line_boards = _boards(start, played)
@@ -233,7 +234,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "in_short": "",
         "move": san,
         "by": voice.side(mover),
-        "verdict": _verdict(label, win_before, win_after, voice, mover),
+        "verdict": _verdict(san, label, win_before, win_after, voice, mover),
         "why": because,
         "what_follows": facts.line(start, played, voice),
         "count": facts.change(start, line_boards[-1], voice),
@@ -264,6 +265,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         said = facts.says_something(facts.why(rows, voice))
         if said and _does_that_too(start, after, move, said):
             said = None
+        said = f"Takes {free} for free." if free and said and said.startswith("Wins ") else said
         said = said and facts.wins_what_was_missed(said, because)
         said = said and facts.out_of_danger(facts.what_it_takes(said, start, best, voice), start, best, voice)
         soon = _soon_wins(start, line)
@@ -274,6 +276,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
             refutes=_refutes(start, after, best, reply, loses=lost > 0 and not said) if cp_before < MATE_FROM else None,
         )  # fmt: skip
         out["better"] = _better(about, start, line, sign * cp_before, voice, session_id)
+        out["better"]["win_chance"] = f"stays at {round(win_before)}% with {about.better}"
     out["in_short"] = facts.reason(about, voice)
     out["now"] = facts.now(about, voice)
     out["who_is_better"] = out["how_it_ends"] if after.is_game_over() else facts.who_is_better(about, voice)
@@ -377,12 +380,13 @@ def _boards(start: chess.Board, ucis: list[str]) -> list[chess.Board]:
     return out
 
 
-def _verdict(label: str, before: float, after: float, voice: facts.Voice, mover: chess.Color) -> str:
-    """`Blunder. Your win chance goes from 62% to 7%: they are winning after it.`"""
-    whose = facts.capital(voice.whose(mover))
-    text = f"{label}. {whose} win chance goes from {round(before)}% to {round(after)}%"
+def _verdict(san: str, label: str, before: float, after: float, voice: facts.Voice, mover: chess.Color) -> str:
+    """`Blunder. 12...Nxc3 takes your win chance from 62% to 7%: they are winning.` It names the move, so that the
+    fall cannot be told as if the better move had caused it."""
+    whose = voice.whose(mover)
+    text = f"{label}. {san} takes {whose} win chance from {round(before)}% to {round(after)}%"
     if round(before) == round(after):
-        text = f"{label}. {whose} win chance stays at {round(after)}%"
+        text = f"{label}. {san} keeps {whose} win chance at {round(after)}%"
     return f"{text}: {facts.standing(after, voice, mover)}."
 
 

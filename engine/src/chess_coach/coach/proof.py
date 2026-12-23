@@ -28,6 +28,14 @@ TAKES = re.compile(
     r"\b(your|their|white's|black's) (king|queen|rook|bishop|knight|pawn) (?:takes?|captures?|grabs?|wins?) "
     r"(your|their|white's|black's|the|a) (queen|rook|bishop|knight|pawn)\b", re.I
 )  # fmt: skip
+_SAN = MOVE.pattern.removeprefix("(?<![A-Za-z0-9])")
+# "taking the knight back with 9.Nxd4": the piece, and the move that is said to take it.
+TAKES_WITH = re.compile(
+    r"\b(?:tak(?:e|es|ing|en)|captur(?:e|es|ing|ed)|recaptur(?:e|es|ing|ed)) (?:back )?"
+    r"(?:your|their|white's|black's|the|a) (?P<piece>queen|rook|bishop|knight|pawn)(?: back)?(?: on [a-h][1-8])? with "
+    rf"(?:\d+\.+\s?)?{_SAN}", re.I
+)  # fmt: skip
+FALL = re.compile(r"\bfrom (\d+)\s?% (?:down )?to (\d+)\s?%")
 INSIDE = re.compile(r"\b(FEN|centipawns?|ply|cluster|game_id|puzzle_id|expected points|tool|the block)\b")
 OFFER = re.compile(
     r"\b(want me to|let me know|shall i|would you like|do you want me|if you(?:'d| would)? (?:like|want),? i)\b", re.I
@@ -80,9 +88,11 @@ class Seen:
     boards: list[chess.Board] = field(default_factory=list)
     ends: list[tuple[int, int]] = field(default_factory=list)  # White's lead before each line and at its end
     side: chess.Color | None = None
+    falls: list[tuple[str, int, int]] = field(default_factory=list)  # a move, and the win chance before and after it
 
     def add(self, text: str) -> None:
         self.text += "\n" + text
+        self.falls += _falls(text)
         for start, line in _lines(text):
             self.boards += line
             self.ends.append((exchange.balance(start, chess.WHITE), exchange.balance(line[-1], chess.WHITE)))
@@ -121,6 +131,22 @@ def _lines(text: str) -> list[tuple[chess.Board, list[chess.Board]]]:
             if boards:
                 out.append((start, boards))
     return out
+
+
+def _falls(text: str) -> list[tuple[str, int, int]]:
+    """What each explained move did to the win chance."""
+
+    def find(value) -> list[tuple[str, int, int]]:
+        if not isinstance(value, dict):
+            return []
+        own = value.get("move"), value.get("win_chance_before"), value.get("win_chance_after")
+        inner = [f for v in value.values() for f in find(v)]
+        return inner if None in own else [(own[0].split(".")[-1].rstrip("+#"), *own[1:]), *inner]
+
+    try:
+        return find(json.loads(text))
+    except ValueError:
+        return []
 
 
 def _told(value) -> list[list[str]]:
@@ -187,6 +213,33 @@ def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
     return out
 
 
+def _misplaced(text: str, seen: Seen) -> list[tuple[str, str]]:
+    """True words tied to the wrong move: a piece it does not take, or a fall that another move caused."""
+    out = []
+    for m in TAKES_WITH.finditer(text):
+        kinds = {b.piece_type_at(move.to_square) for b in seen.boards if (move := _legal(b, m[2]))}
+        if kinds and chess.PIECE_NAMES.index(m["piece"].lower()) not in kinds:
+            out.append((m[0], f'"{m[0]}" is wrong: {m[2]} does not take a {m["piece"].lower()}.'))
+    at = 0
+    for sentence in sentences(text):
+        for m in FALL.finditer(sentence):
+            by = {move for move, before, after in seen.falls if (before, after) == (int(m[1]), int(m[2]))}
+            named = MOVE.findall(text[: at + m.start()]) + NUMBERED_PAWN.findall(text[: at + m.start()])
+            here = set(MOVE.findall(sentence) + NUMBERED_PAWN.findall(sentence))
+            if by and not by & {*named[-1:], *here}:
+                move = " or ".join(sorted(by))
+                out.append((m[0], f'"{m[0]}" is what {move} did. Name {move} in the same sentence.'))
+        at += len(sentence)
+    return out
+
+
+def _legal(board: chess.Board, san: str) -> chess.Move | None:
+    try:
+        return board.parse_san(san)
+    except ValueError:
+        return None
+
+
 def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     """What in `text` cannot be right: the words, and what is wrong with them in a line for the model."""
     out: list[tuple[str, str]] = []
@@ -212,7 +265,7 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
         for m in TAKES.finditer(text):
             if m[1].lower() == m[3].lower():
                 out.append((m[0], f'"{m[0]}" is wrong: a side does not take its own pieces.'))
-    out += _wrong_claims(text, seen)
+    out += _wrong_claims(text, seen) + _misplaced(text, seen)
     for m in INSIDE.finditer(text):
         out.append((m[0], f'Do not use the word "{m[0]}": the player does not know it.'))
     return out

@@ -60,6 +60,25 @@ def test_what_they_did_not_say_is_caught(seen, text, words):
     assert words in [w for w, _ in proof.wrong(text, seen)]
 
 
+@pytest.mark.parametrize(
+    "said, wrong",
+    [
+        ("Taking the queen back with 3...Nxe5 is easy.", []),
+        ("Taking the knight back with 3...Nxe5 is easy.", ["Taking the knight back with 3...Nxe5"]),
+        ("Your win chance went from 47% to 5% with 3.Qxe5+.", []),
+        ("3.Qxe5+ was the slip. It took your win chance from 47% to 5%.", []),
+        ("You played Qxe5 instead of Nf3. Your knight comes out, and your chance goes from 47% to 5%.",
+         ["from 47% to 5%"]),
+        ("Your chance goes from 47% to 5%.", ["from 47% to 5%"]),
+    ],
+)  # fmt: skip
+def test_a_true_number_or_piece_has_to_belong_to_its_move(said, wrong):
+    s = proof.Seen(side=chess.WHITE)
+    s.add(TOLD)
+    s.add("3.Nf3 was better.")
+    assert [w for w, _ in proof.wrong(said, s)] == wrong
+
+
 def test_a_sentence_with_something_wrong_is_cut_and_the_rest_stays(seen):
     text = "Their knight takes your queen. Better was Nf3. Look at what guards a pawn before you take it."
     kept = proof.cut(text, proof.wrong(text, seen))

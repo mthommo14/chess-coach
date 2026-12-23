@@ -209,7 +209,7 @@ def test_how_a_played_on_game_went():
     )
 
 
-def test_a_bishop_that_was_taken_can_be_taken_back_only_when_the_line_does_so():
-    assert ready.answer("cant i take back?", [], [TAKEN]) is None
+def test_a_bishop_that_was_taken_can_be_taken_back_only_when_something_can():
+    assert ready.answer("cant i take back?", [], [TAKEN]) == "Nothing of yours can take back."
     back = TAKEN | {"what_follows": [*TAKEN["what_follows"], "10.Qxh6: your queen takes their pawn on h6"]}
     assert ready.answer("cant i take back?", [], [back]) == f"You can: 10.Qxh6 takes back. {TOLD['count']}"

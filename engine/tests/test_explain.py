@@ -40,7 +40,8 @@ def test_a_bad_move_comes_with_what_it_loses(built):
     out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1", show=True)
     assert out["move"] == "3.Qxe5+" and out["by"] == "White, you" and out["label"] == "Blunder"
     assert out["win_chance_after"] < out["win_chance_before"] - 20
-    assert out["verdict"].startswith("Blunder. Your win chance goes from ") and "they are" in out["verdict"]
+    assert out["verdict"].startswith("Blunder. 3.Qxe5+ takes your win chance from ") and "they are" in out["verdict"]
+    assert out["better"]["win_chance"] == f"stays at {out['win_chance_before']}% with {out['better']['move']}"
     assert out["what_follows"][:2] == [
         "3.Qxe5+: your queen takes their pawn on e5, check", "3...Nxe5: their knight takes your queen on e5"
     ]  # fmt: skip
@@ -56,7 +57,7 @@ def test_a_bad_move_comes_with_what_it_loses(built):
 def test_the_same_move_is_told_the_other_way_round_to_the_other_side(built):
     seat(chess.BLACK)
     out = explain.explain_move({"fen": known(HANGS), "move": "Qxe5+"}, "s1")
-    assert out["by"] == "White, the opponent" and "Their win chance" in out["verdict"]
+    assert out["by"] == "White, the opponent" and "their win chance" in out["verdict"]
     assert out["what_follows"][1] == "3...Nxe5: your knight takes their queen on e5"
     assert out["count"].startswith("In all, you win a queen for a pawn.")
     assert "your knight" in out["why"].lower() or "you win" in out["why"].lower() or "you " in out["why"].lower()

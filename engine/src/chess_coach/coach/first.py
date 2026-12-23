@@ -7,6 +7,7 @@ knows is left to the model, which has all the tools.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import chess
@@ -55,6 +56,9 @@ _TROUBLE = re.compile(
 )  # fmt: skip
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _MORE = re.compile(r"\b(?:another|more|bigger|second|next|still)\b", re.I)
+
+
+_EXAMPLE = re.compile(r"\b(?:an|another|one|some) (?:more )?(?:real )?examples?\b|\bshow me one\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -157,6 +161,21 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     if parsed.wrong and parsed.puzzle and parsed.puzzle.get("status") == "solving":
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in parsed.wrong[-1:]]
     return []
+
+
+def example(message: str, results: Sequence[dict]) -> tuple[First, str] | None:
+    """One of the player's own mistakes to look at, and the habit that goes with it, when they ask for an example of
+    what `get_mistakes` found. `results` is what the tools have said so far: the same one is not shown twice."""
+    found = next((r for r in reversed(results) if r.get("patterns")), None)
+    if found is None or not _EXAMPLE.search(message):
+        return None
+    shown, worst = {r.get("position") for r in results}, found["patterns"][0]
+    for where in worst["examples"]:
+        game_id, _, ply = where.rpartition(":")
+        played = practice.played_move(game_id, int(ply))
+        if played and played[0] not in shown:
+            return First("explain_move", {"game_id": game_id, "ply": int(ply), "move": played[1]}), worst["habit"]
+    return None
 
 
 def _asks_how_it_went(message: str, parsed: practice.BoardState) -> bool:

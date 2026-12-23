@@ -667,6 +667,12 @@ def game_position(game_id: str, ply) -> tuple[chess.Board, str]:
     return board, "black" if color in ("b", "black") else "white"
 
 
+def played_move(game_id: str, ply: int) -> tuple[str, str] | None:
+    """The FEN before a move of an analysed game, and the move as it was played."""
+    with db.connect() as con:
+        return con.execute("SELECT fen_before, san FROM moves WHERE game_id = ? AND ply = ?", [game_id, ply]).fetchone()
+
+
 def _unanalysed_position(game_id: str, ply: int) -> tuple[chess.Board, str]:
     """From the game as it was played, for a game whose analysis is not stored yet."""
     with db.connect() as con:

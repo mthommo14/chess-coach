@@ -281,7 +281,7 @@ _VERB = re.compile(
     r"(?:Allows|Attacks|Castles|Completes|Develops|Does|Forks|Gets|Gives|Holds|Keeps|Lets|Loses|Makes|Misses|Moves"
     r"|Protects|Sets|Takes|Threatens|Wins)\b"
 )
-_SAYS_HOW = re.compile(r"\b(win|wins|won|mate|Forks|which|guarded|under attack|take back|chance to)\b", re.I)
+_SAYS_HOW = re.compile(r"\b(for free|win|wins|won|mate|Forks|which|guarded|under attack|take back|chance to)\b", re.I)
 _SAYS_NOTHING = re.compile(
     r"There was|Castling was better|Fine, though|(?:You|They|White|Black) keeps? the|Keeps the|Holds on"
     r"|The best there is|Completely winning|The game is already lost"
@@ -321,6 +321,23 @@ def wins_what_was_missed(said: str, why: str | None) -> str:
     """`Wins a pawn.` for the better move, in the words of the move that missed it: `Wins a bishop for a pawn.`"""
     missed = re.search(r"\b[Mm]isses a way to win ([^,.]+)", why or "")
     return f"Wins {missed[1]}." if missed and said.startswith("Wins ") else said
+
+
+def free_piece(board: chess.Board, played: chess.Move, voice: Voice) -> str | None:
+    """`their knight on h6`, when a move takes a piece that nothing guards. What else comes off later in the line is
+    not what the move takes, and a player who reads "wins a bishop and a pawn" looks for a bishop."""
+    if not board.is_capture(played) or board.is_en_passant(played):
+        return None
+    if board.piece_type_at(played.to_square) in (None, chess.PAWN) or board.attackers(not board.turn, played.to_square):
+        return None
+    return f"{_named(board, played.to_square, voice)} on {chess.square_name(played.to_square)}"
+
+
+def missed_free_piece(said: str | None, piece: str | None) -> str | None:
+    """`Misses their knight on h6, which nothing guards.` for the count at the end of the line."""
+    if piece is None or not (said or "").startswith("Misses a way to win "):
+        return said
+    return f"Misses {piece}, which nothing guards."
 
 
 def what_it_takes(said: str, board: chess.Board, played: chess.Move, voice: Voice) -> str:

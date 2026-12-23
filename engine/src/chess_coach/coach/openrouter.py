@@ -21,6 +21,7 @@ import httpx
 
 from chess_coach import state
 from chess_coach.coach import board as practice
+from chess_coach.coach import first as rules
 from chess_coach.coach import proof, ready, tools
 from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
@@ -118,6 +119,9 @@ class OpenRouterClient:
         off never leaves a tool call without its answer in the conversation."""
         status, failed = None, None
         try:
+            habit = ""
+            if not self._first and (own := await self._example()):
+                self._first, habit = [own[0]], own[1]
             for first in self._first:
                 call = {"id": f"first_{uuid.uuid4().hex[:12]}", "type": "function",
                         "function": {"name": first.tool, "arguments": json.dumps(first.args)}}  # fmt: skip
@@ -126,7 +130,11 @@ class OpenRouterClient:
                     yield piece
             proofs = 0
             earlier = proof.explained(self._messages)
-            text = ready.answer(self._question, proof.explained(self._new), earlier, self._opening)
+            fresh = proof.explained(self._new)
+            if habit and fresh:
+                text = f"Here is one from your games. {fresh[-1]['answer']} {habit}"
+            else:
+                text = ready.answer(self._question, fresh, earlier, self._opening)
             said = [m["content"] for m in self._messages if m["role"] == "assistant" and m.get("content")]
             text = text or ready.about_the_player(self._question, proof.results(self._new), said)
             if text and not self._stop.is_set():
@@ -169,6 +177,9 @@ class OpenRouterClient:
             subtype=failed or "success", is_error=failed is not None, session_id=self.session_id,
             api_error_status=status, total_cost_usd=self.cost, usage=dict(self.usage),
         )  # fmt: skip
+
+    async def _example(self) -> tuple[First, str] | None:
+        return await asyncio.to_thread(rules.example, self._question, proof.results(self._messages))
 
     async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
         """Run the tools of one reply. The app gets everything they return; the model does not get the board, which
