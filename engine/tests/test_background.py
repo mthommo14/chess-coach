@@ -41,7 +41,7 @@ def test_asking_twice_starts_one_job(data_dir, no_process):
 
 
 def test_bad_jobs_are_refused(data_dir, no_process):
-    for kind, args in (("refresh", {"days": 4000}), ("format-disk", {})):
+    for kind, args in (("refresh", {"days": 4000}), ("refresh", {"time_class": "slow"}), ("format-disk", {})):
         with pytest.raises(jobs.JobError):
             jobs.start(kind, args)
     with pytest.raises(jobs.JobError):
@@ -74,7 +74,7 @@ def test_many_askers_at_once_get_one_job(data_dir, monkeypatch):
 
 def test_a_job_records_what_it_did(data_dir, monkeypatch):
     job, _ = state.add_job("refresh", {"days": 3})
-    monkeypatch.setattr(jobs, "_refresh", lambda job_id, days: {"new_games": days})
+    monkeypatch.setattr(jobs, "_refresh", lambda job_id, args: {"new_games": args["days"]})
     jobs.run(job["id"])
     done = jobs.get(job["id"])
     assert done["status"] == "done" and done["result"] == {"new_games": 3}

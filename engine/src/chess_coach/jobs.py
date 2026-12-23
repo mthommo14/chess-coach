@@ -9,6 +9,7 @@ No job asks Claude for anything: cluster titles written by a model stay a separa
 import os
 import subprocess
 import sys
+import urllib.error
 from datetime import UTC, datetime, timedelta
 
 from chess_coach import state
@@ -17,6 +18,7 @@ from chess_coach.lazy import pl
 
 MAX_DAYS = 365
 REFRESH_DAYS = 7  # how far back a refresh looks unless told otherwise
+TIME_CLASSES = ("rapid", "blitz", "bullet", "daily", "all")
 STALE = timedelta(minutes=2)  # a queued job whose process never reported in
 WAIT_FOR_LOCK = 6 * 3600.0
 
@@ -47,7 +49,10 @@ def start(kind: str, args: dict) -> dict:
         days = int(args.get("days") or REFRESH_DAYS)
         if not 1 <= days <= MAX_DAYS:
             raise JobError(f"Choose 1 to {MAX_DAYS} days.")
-        args = {"days": days}
+        time_class = args.get("time_class") or "rapid"
+        if time_class not in TIME_CLASSES:
+            raise JobError(f"Choose one of {', '.join(TIME_CLASSES)}.")
+        args = {"days": days, "time_class": time_class}
     elif kind == "game":
         args = {"game_id": str(args["game_id"])}
     else:
@@ -144,8 +149,8 @@ def run(job_id: str) -> None:
         state.update_job(job_id, pid=os.getpid(), step="Waiting for another refresh to finish")
         with lock.pipeline(wait_seconds=WAIT_FOR_LOCK):
             state.update_job(job_id, status="running", step="Fetching your games from Chess.com")
-            result = _refresh(job_id, job["args"]["days"]) if job["kind"] == "refresh" else _game(job_id, job["args"])
-        state.update_job(job_id, result=result, status="done", step="Finished")
+            result = _refresh(job_id, job["args"]) if job["kind"] == "refresh" else _game(job_id, job["args"])
+        state.update_job(job_id, result=result, status="done", step=result.get("note") or "Finished")
     except BaseException as err:
         state.update_job(job_id, status="failed", error=_plain(err))
         raise
@@ -156,8 +161,10 @@ def _plain(err: BaseException) -> str:
 
     if isinstance(err, UnknownGameError | JobError):
         return str(err)
+    if isinstance(err, urllib.error.URLError | ConnectionError | TimeoutError):
+        return "Chess.com could not be reached. Try again in a minute."
     if isinstance(err, OSError):
-        return "Chess.com could not be reached, or a file could not be written. Try again in a minute."
+        return "A file could not be read or written on this computer. The details are in the job log."
     return f"It stopped with an error ({type(err).__name__}). The details are in the job log."
 
 
@@ -185,15 +192,17 @@ def _progress(job_id: str, step: str):
     return report
 
 
-def _refresh(job_id: str, days: int) -> dict:
+def _refresh(job_id: str, args: dict) -> dict:
     from chess_coach import analyse, collect
 
+    days, time_class = args["days"], args.get("time_class", "rapid")
     collect.run()
-    step = "Analysing your new rapid games"
+    step = "Analysing your new games" if time_class == "all" else f"Analysing your new {time_class} games"
     state.update_job(job_id, step=step)
-    new = analyse.run(days=days, on_progress=_progress(job_id, step))
+    new = analyse.run(days=days, time_class=time_class, on_progress=_progress(job_id, step))
     _after_analysis(job_id)
-    return {"new_games": new}
+    none = analyse.none_played(days, time_class=time_class)
+    return {"new_games": new} | ({"note": none} if none else {})
 
 
 def _find(game_id: str) -> dict:

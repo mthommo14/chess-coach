@@ -531,7 +531,7 @@ def _job_text(job: dict) -> dict:
 
 def refresh_games(args: dict) -> dict:
     try:
-        job = jobs.start("refresh", {"days": args.get("days", 7)})
+        job = jobs.start("refresh", {"days": args.get("days", 7), "time_class": args.get("time_class")})
     except jobs.JobError as err:
         raise ToolError(str(err)) from err
     return {"job": _job_text(job), "summary": "Started fetching your new games"}
@@ -1109,8 +1109,8 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "refresh_games",
-        "Fetch the player's newest Chess.com games and analyse the new rapid ones with Stockfish. Starts a background "
-        "job and returns at once; follow it with job_status.",
+        "Fetch the player's newest Chess.com games and analyse the new rapid ones with Stockfish, or another "
+        "`time_class` when they play no rapid. Starts a background job and returns at once; follow it with job_status.",
         {
             "type": "object",
             "properties": {
@@ -1119,7 +1119,12 @@ SPECS: list[Spec] = [
                     "minimum": 1,
                     "maximum": jobs.MAX_DAYS,
                     "description": "how far back to analyse, default 7",
-                }
+                },
+                "time_class": {
+                    "type": "string",
+                    "enum": list(jobs.TIME_CLASSES),
+                    "description": "which games to analyse, default rapid",
+                },
             },
         },
         annotations=FETCHES,
