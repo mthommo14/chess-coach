@@ -50,9 +50,11 @@ export interface Idea {
   readonly start: PuzzleStart;
 }
 
-/** The kinds of brilliant move that have a puzzle at this level. */
+const isPromotion = ({ kind }: { readonly kind: BrilliantKind }) => Number(kind === 'underpromotion');
+
+/** The kinds of brilliant move that have a puzzle at this level: the sacrifices, and then the one that is not. */
 export const kindsOf = ({ kinds }: Pick<BrilliantPage, 'kinds'>, starts: PuzzleStarts): readonly (Idea & { readonly kind: BrilliantKind })[] =>
-  kinds.flatMap(({ kind, title }) => {
+  [...kinds].sort((a, b) => isPromotion(a) - isPromotion(b)).flatMap(({ kind, title }) => {
     const start = starts.kinds[kind];
     return start ? [{ id: `kind:${kind}`, kind, title, start }] : [];
   });

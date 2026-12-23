@@ -29,9 +29,9 @@ test('there is nothing easier than the easiest', () => {
 });
 
 test('only what has a puzzle to begin with is offered', () => {
-  const starts: PuzzleStarts = { kinds: { queen: START }, themes: { fork: START, pin: START } };
-  const kinds = [{ kind: 'quiet', title: 'Quiet sacrifice', meaning: '', count: 3 }, { kind: 'queen', title: 'Queen sacrifice', meaning: '', count: 3 }] as BrilliantPage['kinds'];
-  expect(kindsOf({ kinds }, starts).map(({ title }) => title)).toEqual(['Queen sacrifice']);
+  const starts: PuzzleStarts = { kinds: { underpromotion: START, queen: START }, themes: { fork: START, pin: START } };
+  const kinds = [{ kind: 'underpromotion', title: 'Underpromotion', meaning: '', count: 3 }, { kind: 'quiet', title: 'Quiet sacrifice', meaning: '', count: 3 }, { kind: 'queen', title: 'Queen sacrifice', meaning: '', count: 3 }] as BrilliantPage['kinds'];
+  expect(kindsOf({ kinds }, starts).map(({ title }) => title)).toEqual(['Queen sacrifice', 'Underpromotion']);
   const rates = [{ theme: 'fork', title: 'Fork', tried: 10, first_try: 7 }] as never;
   expect(ideasOf(starts, rates).map(({ title, end }) => [title, end])).toEqual([['Forks', '7 of 10'], ['Pins', null]]);
 });
