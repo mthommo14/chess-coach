@@ -7,12 +7,12 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-import chess
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from chess_coach import aigame, review, state
 from chess_coach.api import ApiError
+from chess_coach.pictures import after, picture
 
 MOST_LISTED = 100
 FIRST_WORDS = 200  # characters of what the player said first
@@ -26,42 +26,31 @@ _PARTS = (("walk", "id", "walk"), ("puzzle", "set_id", "puzzles"), ("lesson", "l
 # ---------- what a conversation shows ----------
 
 
-def _after(fen: str, moves: list[dict]) -> tuple[str, dict | None]:
-    """The position after these moves, and the last of them."""
-    board, last = chess.Board(fen), None
-    for m in moves:
-        move = chess.Move.from_uci(m["uci"])
-        last = {"uci": m["uci"], "san": board.san(move)}
-        board.push(move)
-    return board.fen(), last
-
-
-def _picture(fen: str, orientation: str, last_move: dict | None) -> dict:
-    return {"fen": fen, "orientation": orientation, "last_move": last_move}
-
-
 def _shown(event: str, data: dict) -> dict | None:
     """What an event of the answer put on the board."""
     if event == "play":
-        return _picture(data["fen"], data["color"], None)
+        return picture(data["fen"], data["color"])
     if event != "board":
         return None
     if data["kind"] == "line":
-        fen, last = _after(data["fen"], data["moves"][: data.get("point")])
-    else:
-        lead = data.get("lead")
-        fen, last = data["fen"], _after(lead["fen"], lead["moves"])[1] if lead else None
-    return _picture(fen, data["orientation"], last)
+        return after(data["fen"], _ucis(data["moves"][: data.get("point")]), data["orientation"])
+    lead = data.get("lead")
+    last = after(lead["fen"], _ucis(lead["moves"]), data["orientation"])["last_move"] if lead else None
+    return picture(data["fen"], data["orientation"], last)
+
+
+def _ucis(moves: list[dict]) -> list[str]:
+    return [m["uci"] for m in moves]
 
 
 def _sent(board: dict) -> dict:
     """What the player had on the board, which is not the end of its moves when they had stepped back."""
     on_screen = board["fen"].split()[:2]
     for n in range(len(board["moves"]), 0, -1):
-        fen, last = _after(board["start_fen"], board["moves"][:n])
-        if fen.split()[:2] == on_screen:
-            return _picture(board["fen"], board["orientation"], last)
-    return _picture(board["fen"], board["orientation"], None)
+        found = after(board["start_fen"], _ucis(board["moves"][:n]), board["orientation"])
+        if found["fen"].split()[:2] == on_screen:
+            return found | {"fen": board["fen"]}
+    return picture(board["fen"], board["orientation"])
 
 
 def _newest_board(turns: list[dict]) -> dict | None:

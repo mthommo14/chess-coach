@@ -22,7 +22,7 @@ import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import chess
@@ -202,9 +202,11 @@ class Book:
 
     def by_name(self, name: str) -> Opening | None:
         """The opening with this name (case and punctuation ignored): its shortest line, as the dataset defines it."""
-        want = norm(name)
-        found = [o for o in self.openings if norm(o.name) == want]
-        return min(found, key=lambda o: (len(o.uci), o.uci)) if found else None
+        return self._names.get(norm(name))
+
+    @cached_property
+    def _names(self) -> dict[str, Opening]:
+        return {norm(o.name): o for o in sorted(self.openings, key=lambda o: (len(o.uci), o.uci), reverse=True)}
 
     def unique_names(self) -> list[Opening]:
         """One entry per name, with its shortest line."""

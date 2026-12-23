@@ -387,7 +387,14 @@ def test_the_list_has_the_last_one_used_first(stockfish, monkeypatch):
     walks.go(one["id"], "next")
     listed = walks.summaries()
     assert [w["id"] for w in listed] == [one["id"], two["id"]]
-    assert "says" not in listed[0] and "board" not in listed[0]
+    assert "says" not in listed[0] and "choices" not in listed[0]
+    # A small picture of where the lesson stands: nothing of the step's own words, arrows or answer.
+    stands = walks.view(one["id"])["board"]
+    assert set(listed[0]["board"]) == {"fen", "orientation", "last_move"}
+    b = chess.Board(stands["fen"])
+    for m in stands.get("moves", []):
+        b.push_uci(m["uci"])
+    assert listed[0]["board"]["fen"] == b.fen() and listed[0]["board"]["last_move"]["san"]
 
 
 # ---------- over the API ----------
@@ -406,7 +413,7 @@ def test_a_lesson_over_the_api(stockfish, chat_client):
     assert clue["result"] == "clue" and "d4" not in clue["says"]
     assert chat_client.post(f"{path}/help", json={"show": True}).json()["line"][0]["san"] == "d4"
     listed = chat_client.get("/api/walks").json()["walks"]
-    assert [w["id"] for w in listed] == [walk["id"]] and "board" not in listed[0]
+    assert [w["id"] for w in listed] == [walk["id"]] and "choices" not in listed[0]
 
 
 def test_what_the_api_refuses(stockfish, chat_client):

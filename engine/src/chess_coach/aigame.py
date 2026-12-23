@@ -372,13 +372,19 @@ def every() -> list[dict]:
     return sorted((g for i in ids if (g := find(i))), key=lambda g: (g["started_at"], g["id"]), reverse=True)
 
 
+def numbers(game: dict) -> dict[int, str]:
+    """What each move is called, by its ply, such as 34.g3."""
+    out, board = {}, chess.Board(game["start_fen"])
+    for m in game["moves"]:
+        out[m["ply"]] = f"{board.fullmove_number}{'.' if board.turn else '...'}{m['san']}"
+        board.push_uci(m["uci"])
+    return out
+
+
 def told(game: dict, ply: int | None = None) -> dict:
     """A game as the coach reads it: the moves and the costly ones, or with `ply` the moves around it. `said` is what
     a side gave as its reason, which nobody checked; the label and the comment beside it are Stockfish's."""
-    number, board = {}, chess.Board(game["start_fen"])
-    for m in game["moves"]:
-        number[m["ply"]] = f"{board.fullmove_number}{'.' if board.turn else '...'}{m['san']}"
-        board.push_uci(m["uci"])
+    number = numbers(game)
 
     def move(m: dict) -> dict:
         kept = {k: m[k] for k in ("ply", "said", "refused", "label", "comment") if m.get(k)}

@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
-from chess_coach import exchange, level, openings, state, words
+from chess_coach import exchange, level, openings, pictures, state, words
 from chess_coach.coach import board as practice
 from chess_coach.coach import facts, first_steps, ideas, plan
 from chess_coach.coach.plan import Step
@@ -192,7 +192,13 @@ def _summary(here: _Here) -> dict:
 
 def summaries() -> list[dict]:
     now = {"level": level.current().name}
-    return [_summary(_Here(walk | now)) for walk in state.list_walks(MOST_LISTED)]
+    found = [_Here(walk | now) for walk in state.list_walks(MOST_LISTED)]
+    return [_summary(here) | {"board": _picture(here)} for here in found]
+
+
+def _picture(here: _Here) -> dict:
+    """Where the lesson stands."""
+    return pictures.after(here.part["fen"], here.part["moves"][: here.step.end], here.part["side"])
 
 
 # ---------- moving about ----------

@@ -238,7 +238,9 @@ def test_reset_state_leaves_nothing_in_any_table_the_database_has(data_dir):
     word = "said-to-the-coach"
     with sqlite3.connect(config.state_db()) as con:  # without foreign keys and checks: only the rows matter here
         con.execute("PRAGMA ignore_check_constraints = ON")
-        sql = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'migrations'"
+        sql = (
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'migrations'"
+        )
         tables = [name for (name,) in con.execute(sql)]
         for table in tables:
             columns = con.execute(f"PRAGMA table_info({table})").fetchall()

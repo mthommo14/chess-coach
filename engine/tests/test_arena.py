@@ -88,6 +88,11 @@ def test_a_game_is_watched_from_its_start_to_its_review(client):
     listed = client.get("/api/ai-games").json()
     assert listed["running"] is None and listed["games"][0]["id"] == game["id"] and listed["games"][0]["plies"] == 4
     assert "moves" not in listed["games"][0]
+    b, last = chess.Board(), done["moves"][-1]
+    for m in done["moves"]:
+        b.push_uci(m["uci"])
+    board = {"fen": b.fen(), "orientation": "white", "last_move": {"uci": last["uci"], "san": last["san"]}}
+    assert listed["games"][0]["board"] == board and listed["games"][0]["turning_move"] is None
 
 
 def test_only_one_plays_at_a_time(client):

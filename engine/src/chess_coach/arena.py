@@ -15,7 +15,7 @@ import threading
 
 import chess
 
-from chess_coach import aigame, state, stockfish
+from chess_coach import aigame, pictures, state, stockfish
 from chess_coach.coach.board import parse_move
 from chess_coach.config import hosted
 
@@ -309,9 +309,17 @@ def listed() -> dict:
     """Every game without its moves, newest first, and which one is being played."""
     run = _playing
     return {
-        "games": [_view(g) | {"plies": len(g["moves"])} for g in aigame.every()],
+        "games": [_at_a_glance(g) for g in aigame.every()],
         "running": run.game["id"] if run else None,
     }
+
+
+def _at_a_glance(game: dict) -> dict:
+    """A game as a row of the list."""
+    seen, ucis = _view(game), [m["uci"] for m in game["moves"]]
+    side = "black" if game["black"]["id"] == aigame.YOU else "white"
+    return seen | {"plies": len(ucis), "board": pictures.after(game["start_fen"], ucis, side),
+                   "turning_move": aigame.numbers(game).get(seen["turning_ply"])}  # fmt: skip
 
 
 def setup() -> dict:

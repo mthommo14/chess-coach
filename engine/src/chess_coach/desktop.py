@@ -21,6 +21,7 @@ from chess_coach import (
     db,
     jobs,
     pasted,
+    pictures,
     play,
     progress,
     retry,
@@ -157,12 +158,12 @@ def _trend(pattern: str, title: str) -> dict:
 
 def _progress() -> dict:
     found = review.mistakes()
-    top = found["patterns"][0] if found["patterns"] else None
+    top, newest = found["patterns"][0] if found["patterns"] else None, pictures.of_mistakes()
     return {
         "analysed_games": found["analysed_games"],
         "games_needed": GROUP,
         "mistakes": [{k: r[k] for k in ("pattern", "title", "meaning", "count", "games", "points_lost", "share_of_loss",
-                                        "often")} for r in found["patterns"]],
+                                        "often")} | newest[r["pattern"]] for r in found["patterns"]],
         "trend": _trend(top["pattern"], top["title"]) if top else None,
     } | progress.report(top["pattern"] if top else None)  # fmt: skip
 
@@ -234,8 +235,10 @@ def router() -> APIRouter:
         if not (1 <= limit <= 100 and 0 <= offset <= 1_000_000):
             raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 to 1,000,000.")
         kind = time_class or ("all" if q.strip() else config.time_class())
-        found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome, q)
-        fresh = review.freshness()
+        with db.connect():  # opening the file is most of the work, and while it is open the others share it
+            found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome, q)
+            fresh, boards = review.freshness(), pictures.of_games([g["id"] for g in found])
+        found = [g | {"board": boards[g["id"]]} for g in found]
         return {"games": found, "total": total, "player": player_name(), "newest_game": fresh["newest_game"],
                 "waiting": fresh["rapid_games_waiting"], "fetched_at": fresh["fetched_at"]}  # fmt: skip
 
@@ -265,7 +268,7 @@ def router() -> APIRouter:
             }
             for m in found["moves"]
         ]
-        return found | {"moves": moves, "player": player_name()}
+        return found | {"moves": moves, "board": pictures.of_games([game_id])[game_id], "player": player_name()}
 
     @r.post("/games/{game_id}/try")
     def try_move(game_id: str, body: TryIn) -> dict:
@@ -344,7 +347,8 @@ def router() -> APIRouter:
 
     @r.get("/progress")
     def progress_report() -> dict:
-        return _progress()
+        with db.connect():  # as for the games
+            return _progress()
 
     @r.get("/strength")
     def player_strength() -> dict:

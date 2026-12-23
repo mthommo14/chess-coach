@@ -4,7 +4,7 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import config, lessons, openings, training
+from chess_coach import config, lessons, openings, pictures, training
 from chess_coach.openings import Book, GameIndex, Opening, game_rows, key, parse_pgn_moves
 
 LINES = [
@@ -102,6 +102,24 @@ def test_draft_is_valid_and_the_same_every_time(book, data_dir):
     assert {m["source"] for m in main["moves"][:9]} == {"book"}
     assert main["moves"][9]["source"] == "engine"
     assert "If they take with 3...exf4, Accepted" in [line["name"] for line in found["lines"]]
+
+
+def test_the_picture_of_a_lesson_is_the_end_of_the_openings_own_moves(book, data_dir, monkeypatch):
+    name, lines = "Vienna Game: Vienna Gambit", draft(book)["lines"]
+    own = chess.Board()
+    for uci in book.by_name(name).uci:
+        own.push_uci(uci)
+    monkeypatch.setattr(openings, "book", lambda: book)
+    for some in (lines, lines[:1]):
+        found = pictures.of_lesson(name, "white", some)
+        assert found["fen"] == own.fen() and found["last_move"]["uci"] == own.peek().uci()
+
+    def missing():
+        raise openings.BookMissingError
+
+    monkeypatch.setattr(openings, "book", missing)
+    shared = chess.Board(pictures.of_lesson(name, "black", lines)["fen"])
+    assert shared.ply() >= own.ply()
 
 
 def test_evaluations_are_kept_on_disk(book, data_dir):

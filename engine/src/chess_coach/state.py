@@ -481,7 +481,10 @@ def _drills(con: sqlite3.Connection, lesson_id: str) -> dict[str, dict]:
 
 
 def _lesson_summary(row: sqlite3.Row, drills: dict[str, dict]) -> dict:
-    line_ids = [ln["id"] for ln in json.loads(row["lines_json"])]
+    from chess_coach import pictures
+
+    lines = json.loads(row["lines_json"])
+    line_ids = [ln["id"] for ln in lines]
     return {
         "id": row["id"],
         "title": row["title"],
@@ -490,6 +493,7 @@ def _lesson_summary(row: sqlite3.Row, drills: dict[str, dict]) -> dict:
         "line_count": len(line_ids),
         "drilled_lines": sum(1 for i in line_ids if drills.get(i, {}).get("drills")),
         "puzzle_set_id": row["puzzle_set_id"],
+        "board": pictures.of_lesson(row["opening_name"], row["side"], lines),
         "created_at": row["created_at"],
     }
 

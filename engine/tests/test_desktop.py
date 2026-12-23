@@ -7,7 +7,22 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, classify, config, desktop, jobs, level, play, retry, schemas, steps, strength, verdict, web
+from chess_coach import (
+    api,
+    classify,
+    config,
+    desktop,
+    jobs,
+    level,
+    pictures,
+    play,
+    retry,
+    schemas,
+    steps,
+    strength,
+    verdict,
+    web,
+)
 from tests import games, world
 
 
@@ -74,6 +89,51 @@ def test_a_search_covers_every_kind_of_game_and_can_be_narrowed(client):
     second = client.get("/api/games", params={"q": "numbat", "limit": 1, "offset": 1}).json()
     assert second["total"] == 3 and [g["id"] for g in second["games"]] == [every["games"][1]["id"]]
     _error(client.get("/api/games", params={"q": "x" * 101}), 400, "bad_request")
+
+
+def test_each_game_of_the_list_has_the_position_where_it_turned(client):
+    listed = {g["id"]: g["board"] for g in client.get("/api/games").json()["games"]}
+    review = client.get("/api/games/900001").json()
+    slip = review["moves"][review["report"]["turning_ply"] - 1]
+    after = chess.Board(slip["fen_before"])
+    after.push_uci(slip["uci"])
+    last_move = {"uci": slip["uci"], "san": slip["san"]}
+    assert listed["900001"] == {"fen": after.fen(), "orientation": "white", "last_move": last_move} == review["board"]
+    # Not analysed: its last position, played through or as the site wrote it down.
+    end = chess.Board()
+    end.push_san("e4")
+    end.push_san("e5")
+    assert listed["2"]["fen"] == end.fen() and listed["2"]["last_move"] == {"uci": "e7e5", "san": "e5"}
+    assert client.get("/api/games/2").json()["board"] == listed["2"]
+
+
+@pytest.mark.parametrize("written, fen", [
+    ("8/8/8/8/8/8/8/K6k b - -", "8/8/8/8/8/8/8/K6k b - - 0 1"), ("8/8/8/8/8/8/8/K6k b - - 5 70", None),
+    ("what somebody pasted", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"),
+])  # fmt: skip
+def test_the_end_of_a_game_is_taken_from_the_site_when_it_says_it(written, fen):
+    assert pictures._end(f'[CurrentPosition "{written}"]\n\n1. e4 *', "black")["fen"] == (fen or written)
+
+
+def test_a_game_without_a_move_that_turned_it_shows_its_end(client):
+    with duckdb.connect(str(config.coach_db())) as con:
+        con.execute("UPDATE game_reports SET turning_ply = NULL")
+    board = next(g["board"] for g in client.get("/api/games").json()["games"] if g["id"] == "900001")
+    assert chess.Board(board["fen"]).is_checkmate() and board["last_move"] == {"uci": "d4f3", "san": "Nf3#"}
+
+
+def test_each_kind_of_mistake_has_its_newest_move(client):
+    found = client.get("/api/progress").json()["mistakes"]
+    assert found
+    for kind in found:
+        review = client.get(f"/api/games/{kind['newest']['game_id']}").json()
+        with duckdb.connect(str(config.coach_db()), read_only=True) as con:
+            [(fen, uci)] = con.execute("SELECT fen_before, uci FROM moves WHERE game_id = ? AND ply = ?",
+                                       [review["id"], kind["newest"]["ply"]]).fetchall()  # fmt: skip
+        b = chess.Board(fen)
+        b.push_uci(uci)
+        assert kind["board"]["fen"] == b.fen() and kind["board"]["last_move"]["uci"] == uci
+        assert kind["board"]["orientation"] == review["color"]
 
 
 def test_a_review_has_every_move_and_its_puzzles(client):
