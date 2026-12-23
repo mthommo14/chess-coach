@@ -9,7 +9,7 @@ A judge then marks what it cannot: whether it is true, gives the real reason, an
 ```
 uv run python -m evals.run                                      # every case once, over MCP, on the Claude login
 uv run python -m evals.run --door app --part quick --workers 4  # 40 questions of the bank, through the app's chat
-uv run python -m evals.run --door app --part quick --model qwen/qwen4-35b-a3b --budget 1
+uv run python -m evals.run --door app --part quick --model deepseek/deepseek-v4.1-flash-1214 --budget 1
 uv run python -m evals.judge <run>                              # marks a finished run, on the Claude login
 uv run python -m evals.compare <before> <after>                 # two runs of the same questions side by side
 ```

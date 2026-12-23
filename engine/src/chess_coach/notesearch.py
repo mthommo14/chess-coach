@@ -183,7 +183,7 @@ def _index() -> _Index:
     return _Index()
 
 
-def _moves_in(text: str) -> tuple[list[str], list[str]]:
+def moves_in(text: str) -> tuple[list[str], list[str]]:
     """The moves from the start that a question holds, as (SAN, UCI): "what is 1.e4 c6" -> e4, c6."""
     board, san, uci = chess.Board(), [], []
     for token in _MOVE_NUMBER.sub(" ", text).replace(",", " ").split():
@@ -205,7 +205,7 @@ def _by_moves(text: str) -> Note | None:
     That is the longest opening the moves go through. When they stop just short of one ("1.d4 Nf6 2.c4 g6"), it is the
     nearest one ahead.
     """
-    played = tuple(_moves_in(text)[0])
+    played = tuple(moves_in(text)[0])
     if len(played) < 2:
         return None
     lines = [n for n in notes().values() if n.opening and n.moves]
@@ -231,7 +231,7 @@ def openings_named(text: str, limit: int) -> list[Opening]:
         book = openings.book()
     except openings.BookMissingError:
         return []
-    uci = _moves_in(text)[1]
+    uci = moves_in(text)[1]
     if len(uci) >= 2:
         found = book.deepest_name(uci)
         return [found] if found else []

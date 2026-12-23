@@ -176,7 +176,7 @@ def test_the_coach_answers_when_nobody_says_which_question_it_is(server, caplog)
 
 
 @pytest.mark.parametrize(
-    "message", ["What should I work on this week?", "i want to die", "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 what is this"]
+    "message", ["What should I work on this week?", "i want to die", "what is 1.e4 c5 2.b4 and is it any good"]
 )
 def test_what_a_rule_knows_is_not_sorted_again(message):
     assert not first.ready_for(message, None)["general"]
@@ -307,17 +307,17 @@ def test_the_route_and_the_price_are_fixed(server):
     client, replies, sent = server
     replies.append(stream({"content": "Hi."}))
     ask(client, "Hi")
-    assert sent[0]["model"] == "qwen/qwen4-35b-a3b" and sent[0]["reasoning"] == {"effort": "medium"}
+    assert sent[0]["model"] == "deepseek/deepseek-v4.1-flash-1214" and sent[0]["reasoning"] == {"effort": "medium"}
     assert sent[0]["provider"] == {
-        "order": ["primeintellect/flex", "alibaba", "primeintellect/fp8"], "allow_fallbacks": True,
-        "max_price": {"prompt": 0.06, "completion": 0.36},
+        "order": ["fireworks/spot/flex", "relace/prime", "cloudflare"], "allow_fallbacks": True,
+        "max_price": {"prompt": 0.08, "completion": 0.35}, "zdr": True, "data_collection": "deny",
     }  # fmt: skip
 
 
 def test_each_model_has_its_own_providers_and_the_route_can_be_set(server, monkeypatch):
     client, replies, sent = server
     replies += [stream({"content": "Hi."})] * 3
-    monkeypatch.setenv("CHESS_COACH_MODEL", "deepseek/deepseek-v4.1-flash-1214")
+    monkeypatch.setenv("CHESS_COACH_MODEL", "qwen/qwen4-35b-a3b")
     ask(client, "Hi")
     monkeypatch.setenv("CHESS_COACH_ROUTE", "deepseek")
     ask(client, "Hi")
@@ -325,9 +325,10 @@ def test_each_model_has_its_own_providers_and_the_route_can_be_set(server, monke
     monkeypatch.delenv("CHESS_COACH_ROUTE")
     ask(client, "Hi")
     known, routed, unknown = (body["provider"] for body in sent)
-    assert known["order"][0] == "fireworks/spot/flex" and known["max_price"] == {"prompt": 0.08, "completion": 0.35}
+    assert known["order"][0] == "primeintellect/flex" and known["max_price"] == {"prompt": 0.06, "completion": 0.36}
     assert routed["order"] == ["deepseek"]
     assert "order" not in unknown and unknown["max_price"] == {"prompt": 0.06, "completion": 0.36}
+    assert all(p["zdr"] and p["data_collection"] == "deny" for p in (known, routed, unknown))  # whoever answers
 
 
 def test_the_log_says_who_answered_and_what_came_from_its_cache(server, caplog):

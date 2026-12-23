@@ -39,7 +39,7 @@ from chess_coach.coach.messages import (
 log = logging.getLogger("chess_coach.openrouter")
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "qwen/qwen4-35b-a3b"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214"
 
 
 @dataclass(frozen=True)
@@ -54,14 +54,16 @@ class Terms:
 
 # Nearly nine tenths of what we send comes from the provider's cache, so what counts is the price of that. Left to
 # itself, OpenRouter took two providers that are cheap for fresh text and take hardly anything off for cached.
+# The ones named here say in their own public terms that they neither keep nor train on what they are sent.
 MODELS = {
-    # On 90 questions of the bank they answered equally well. 1,000 answers cost 0.21 dollars, 0.28 (another company,
-    # and slower) and 0.57.
-    DEFAULT_MODEL: Terms("primeintellect/flex,alibaba,primeintellect/fp8"),
-    # On the 40 quick ones: 0.22, 0.33 and 0.20 dollars, and 0.47 with the two OpenRouter picked. It is right more often
-    # than the one above: 74 of 100 held-out answers without a false statement, against 60 (`evals/README.md`).
-    "deepseek/deepseek-v4.1-flash-1214": Terms("fireworks/spot/flex,morph/fp8,modelrun/fp4", 0.08, 0.35),
+    # Right more often than the one below: 74 of 100 held-out answers without a false statement, against 60, before the
+    # notes answered what they know (`evals/README.md`).
+    DEFAULT_MODEL: Terms("fireworks/spot/flex,relace/prime,cloudflare", 0.08, 0.35),
+    "qwen/qwen4-35b-a3b": Terms("primeintellect/flex,primeintellect/fp8"),
 }
+# What every provider must agree to, also one that OpenRouter picks itself: a player's games and questions are not kept
+# after the answer, and nobody learns from them.
+PRIVACY = {"zdr": True, "data_collection": "deny"}
 DAILY_USD = 1.0
 UNPRICED_USD = 0.01  # what a call counts as when its price is not reported: unknown is not free
 MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
@@ -325,7 +327,7 @@ class OpenRouterClient:
             "stream": True,
             "max_tokens": most,
             "reasoning": {"effort": effort},
-            "provider": {
+            "provider": PRIVACY | {
                 "allow_fallbacks": True,
                 "max_price": {"prompt": terms().prompt, "completion": terms().completion},
             },

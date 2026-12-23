@@ -170,7 +170,8 @@ The same game always gets the same names.
 Every error event gets one of twelve patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, let them win material, missed a strong check, slipped in the opening, slipped in the endgame, or slipped in the middlegame.
 Each also gets its circumstances, such as short of time, played at once or while winning.
 
-Every analysed game gets one of thirteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+Every analysed game gets one of fourteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+A game that began from a set-up position had no opening, so nothing is said about one: its phases go by the pieces that are left, and it can be "Began in a losing position".
 
 `get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.
 Below 20 analysed games they say the ranking is a first hint.
@@ -180,7 +181,7 @@ They need far more games: with a week of them there are none, and the names abov
 
 ### Choosing what to search deeply
 
-A full depth-18 analysis of one game takes minutes on a small machine, so a single game first gets a quick look: a depth-10 scan of every position, then depth 18 where the scan cannot be trusted.
+A full depth-18 analysis of one game takes a minute with one Stockfish, so a single game (`one_game.py`) is shared by as many as there are cores but one, and begins with what matters: a depth-10 scan of every position, then depth 18 where the scan cannot be trusted, in the order of the game.
 `experiments/triage.py` compared three ways to choose those moves, on 300 open Lichess games that none of the models had seen.
 
 | Rule | Moves searched again to catch 95% of the mistakes (95% interval) |
@@ -190,7 +191,12 @@ A full depth-18 analysis of one game takes minutes on a small machine, so a sing
 | Boosted trees, 17 features | 22.5% (20.5 to 25.8) |
 
 The trained models save one or two moves in a hundred, which is inside the noise, so the threshold ships and there is no model to maintain.
-The full analysis follows in the background and replaces the quick look.
+The rest is searched at depth 18 after that, so in the end the game is like any other.
+Meanwhile `review.py` shows as much of the review as will stay.
+
+`one_game.add` then puts the rows of this one game into the tables, which takes a second.
+Building the tables of all games again takes ten for a player with thousands, and gives the same rows, which `tests/test_one_game.py` checks.
+Measured on a busy laptop with 3,700 games in the tables, a game of 45 plies had its first moment after 7 seconds and its whole review after 16; with one Stockfish and all tables built again it was over a minute.
 
 ## Error clusters
 
@@ -497,6 +503,7 @@ Anthropic does not allow a claude.ai login to power a product offered to others,
 Fetching games and analysing them take minutes, so both run as jobs in a process of their own (`src/chess_coach/jobs.py`).
 The app, the coach and the MCP server start the same jobs and read the same rows in `state.sqlite`; asking twice for the same thing returns the job that is already running.
 Only one job at a time changes one player's data.
+A single game holds the lock only while it is put among the others, so it can be looked at while a hundred older ones are.
 Jobs of different players run side by side, so a review of one game does not wait for the first look at all the games of a new player.
 `job_status` with `wait` holds for up to 45 seconds until there is news, so the coach can answer about a new game in the same turn.
 
@@ -610,8 +617,10 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `OPENROUTER_API_KEY` is the key.
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
   With more than one player, each can use at most 60% of it (`state.ONE_PLAYERS_PART`).
-- `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first.
-  `MODELS` in `coach/openrouter.py` has the providers and the highest price for each model that was measured; `deepseek/deepseek-v4.1-flash-1214` is the other one.
+- `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`deepseek/deepseek-v4.1-flash-1214`), its reasoning effort (`medium`) and the providers tried first.
+  `MODELS` in `coach/openrouter.py` has the providers and the highest price for each model that was measured; `qwen/qwen4-35b-a3b` is the other one.
+- Every request demands of whoever answers that nothing is kept after the answer and nothing is trained on (`PRIVACY` in the same file).
+- A question that the notes know gets their checked answer, word for word: the model only says which question it is (`coach/known.py`).
 
 ## More than one player
 

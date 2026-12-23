@@ -328,6 +328,8 @@ def _may_be_known(message: str, parsed: practice.BoardState | None, found: Seque
         return False
     if parsed and (parsed.mode == "lesson" or (parsed.puzzle and parsed.puzzle.get("status") == "solving")):
         return False
+    if len(notesearch.moves_in(message)[0]) > 1:  # "1.e4 c5 2.b4, any good?" is about that line
+        return False
     return len(message.split()) <= known.LONGEST and _in_a_paste(message) is None
 
 

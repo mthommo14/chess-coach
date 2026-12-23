@@ -2,7 +2,7 @@
 
     uv run python -m evals.run                                every case once, over MCP
     uv run python -m evals.run --door app --only training     one job, through the app's own chat
-    uv run python -m evals.run --door app --part quick --model qwen/qwen4-35b-a3b --budget 1
+    uv run python -m evals.run --door app --part quick --model deepseek/deepseek-v4.1-flash-1214 --budget 1
 
 The conversations go to `.scratch_evals/<name>/`, one file each; the scores go to `scores.json` beside them.
 `python -m evals.judge <name>` then marks what code cannot, and `python -m evals.compare <before> <after>` puts two

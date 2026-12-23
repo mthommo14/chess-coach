@@ -25,8 +25,9 @@ _WHO = "people"
 _RULES = """You sort questions for a chess coach. Below are questions the coach has a checked answer to, each with its number.
 Read what the player wrote, in any language and with any spelling, and say which of these questions it is.
 
-- Reply with one number when the answer to that question is what the player needs. Reply with two numbers, the more important first, only when they ask two things.
+- Reply with one number when the answer to that question is what the player needs. A complaint counts as the question behind it: "beaten in four moves again" asks how to stop that. Reply with two numbers, the more important first, only when they ask two things.
 - Reply 0 when none of them is what they ask, or when it is only on the same subject.
+- Reply 0 when they name an opening, a player or moves that the question does not name.
 - Reply 0 when the coach has to look at something first: the board, a position, a certain move or game, or how this player plays.
 - Reply 0 when they want something done: a lesson, puzzles, a game, something shown or changed.
 - Reply 0 when a position is on the board and they ask about what happened in it, or why a move there got its name.
