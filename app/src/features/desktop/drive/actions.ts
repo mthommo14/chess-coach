@@ -177,7 +177,14 @@ export function pasteBoard(text: string): boolean {
 }
 
 export const renameBoard = (id: string, name: string) => update((space) => threads.renameBoard(space, id, name));
-export const closeBoard = (id: string) => update((space) => threads.closeBoard(space, id));
+export function closeBoard(id: string) {
+  const home = threads.homeOf(workspace.get(), id);
+  const board = home?.boards.find((one) => one.id === id);
+  if (!home || !board || home.boards.length < 2) return;
+  update((space) => threads.closeBoard(space, id));
+  if (threads.isBlank(board)) return;
+  showToast('Closed.', { action: { label: 'Undo', run: () => update((space) => threads.addBoard(space, home.id, board)) } });
+}
 
 // ---------- opening something, in the thread that has it already or in a new one ----------
 
