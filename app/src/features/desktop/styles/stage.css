@@ -812,7 +812,9 @@
   .stage > * {
     width: var(--b);
   }
+  /* As wide as the board, but where a low screen makes that small it has the width of a phone, like the buttons under it. */
   .above {
+    width: max(var(--b), min(100vw, 390px) - 28px);
     height: 28px;
     padding: 0 2px;
   }
@@ -859,7 +861,6 @@
   .drive .btn > .icon:first-child {
     display: none;
   }
-  /* As wide as the board, but where a low screen makes that small it has the width of a phone. */
   .drive {
     height: 44px;
     margin: 4px min(-3px, (var(--b) - min(100vw, 390px)) / 2) 0;
