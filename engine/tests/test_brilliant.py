@@ -28,6 +28,7 @@ from chess_coach import (
     stockfish,
     training,
 )
+from chess_coach.coach import tools
 from chess_coach.stockfish import MATE_CP
 from tests import world
 
@@ -425,6 +426,63 @@ def test_an_underpromotion_says_what_a_queen_would_do(client, monkeypatch):
     out = client.post("/api/brilliant/why", json={"fen": fen, "move": "c8=R"}).json()
     assert out["comment"] == "c8=R makes a rook, because with a queen your win chance would be 50%."
     assert out["if_taken"] == [] and out["if_refused"]["comment"] == "Against the best answer, you mate in 12."
+
+
+# ---------- the coach's tools ----------
+
+
+def test_the_coach_finds_the_brilliant_moves_played_and_missed(played):
+    good = tools.find_brilliant_moves({})
+    [move] = good["moves"]
+    assert (move["game_id"], move["ply"], move["kind"]) == ("1", 21, "Queen sacrifice")
+    assert move["move"] == "11.Qxh7+, which gives up the queen"
+    assert good["summary"] == "Found 1 brilliant move that you played"
+    missed = tools.find_brilliant_moves({"which": "missed"})
+    assert missed["moves"][0]["played_instead"] == "O-O" and "before you name it" in missed["next"]
+
+
+def test_the_coach_sends_a_player_without_any_to_the_puzzles(built):
+    assert "build_training_set" in tools.find_brilliant_moves({})["next"]
+
+
+def test_the_coach_can_say_why_a_move_is_brilliant(built, legal):
+    out = tools.explain_brilliant_move({"moves": LEGAL.split(), "move": "Nxe5"}, None)
+    assert out["brilliant"] and out["if_taken"][0]["line"] == "5...Bxd1 6.Bxf7+ Ke7 7.Nd5#"
+    assert out["answer"].startswith("Nxe5 leaves the queen on d1 to be taken")
+    assert out["answer"].endswith("If they leave the queen alone, you win a bishop and a pawn for a knight.")
+    out = tools.explain_brilliant_move({"moves": LEGAL.split(), "move": "h3"}, None)
+    assert not out["brilliant"] and out["answer"] == "h3 is not brilliant: it gives nothing up."
+    with pytest.raises(tools.ToolError, match="not a legal move"):
+        tools.explain_brilliant_move({"moves": LEGAL.split(), "move": "Ke5"}, None)
+
+
+@pytest.mark.parametrize("named", [{"game_id": "1", "ply": 21}, {"puzzle_id": "mine"}])
+def test_the_coach_tells_the_rule_which_move_came_before(played, monkeypatch, named):
+    asked = []
+    board, _ = after(f"{LASKER} Qxh7+")
+    before = board.copy()
+    lead = before.pop()
+    puzzle = {"fen": board.fen(), "orientation": "white", "fen_before_lead_in": before.fen(),
+              "lead_in": {"uci": lead.uci(), "san": "Qe7"}}  # fmt: skip
+    monkeypatch.setattr(queries, "get_puzzles", lambda ids: dict.fromkeys(ids, puzzle))
+
+    def why(*args):
+        asked.append(args)
+        raise brilliant_why.WhyError("enough")
+
+    monkeypatch.setattr(brilliant_why, "why", why)
+    with pytest.raises(tools.ToolError, match="enough"):
+        tools.explain_brilliant_move(named | {"move": "Qxh7+"}, None)
+    assert asked == [(board.fen(), "Qxh7+", lead.uci(), before.fen())]
+
+
+def test_the_coach_builds_a_brilliant_set(listed):
+    state.init()
+    out = tools.build_training_set({"brilliant": "quiet", "level": "master", "count": 1}, None)
+    assert [p["id"] for p in state.get_set_items(out["set"]["id"])] == ["lichess:IMIQO"]
+
+
+# ---------- the day, and Stockfish ----------
 
 
 def test_the_day_is_the_players_own(listed, monkeypatch):

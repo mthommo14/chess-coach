@@ -11,6 +11,8 @@ Find the job, start with its first tool, and follow the notes (`how_to`) that co
 | Whether they are improving, clock use, ratings | `get_profile` |
 | A count or anything else about their games | `query_data` |
 | New puzzles | `build_training_set` |
+| Brilliant moves in their games, played or missed | `find_brilliant_moves` |
+| Whether a move is brilliant, or why a sacrifice works | `explain_brilliant_move` |
 | To play or carry on with a set they have | `open_puzzle_set` |
 | To learn an opening, or how to meet one | `find_openings` |
 | Their record in an opening | `find_openings`, whose results carry it |

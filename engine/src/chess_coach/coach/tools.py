@@ -21,6 +21,9 @@ import jsonschema
 
 from chess_coach import (
     aigame,
+    brilliant,
+    brilliant_games,
+    brilliant_why,
     classify,
     commentary,
     config,
@@ -75,6 +78,8 @@ LABELS = {
     "analyse_game": "Analysing the game",
     "job_status": "Checking the analysis",
     "build_training_set": "Building your puzzles",
+    "find_brilliant_moves": "Looking for brilliant moves",
+    "explain_brilliant_move": "Checking whether it is brilliant",
     "search_knowledge": "Looking it up",
     "read_knowledge": "Reading the notes",
     "get_memory": "Remembering where we were",
@@ -639,6 +644,7 @@ def build_training_set(args: dict, session_id: str | None) -> dict:
     made = training.build(
         count=args.get("count", 10), pattern=args.get("pattern"), themes=args.get("themes"),
         opening=args.get("opening"), source=args.get("source", "mix"), harder=args.get("harder", 0),
+        level=args.get("level"), brilliant=args.get("brilliant"), again=args.get("again", False),
         title=args.get("title"), session_id=session_id,
     )  # fmt: skip
     asked = made.pop("asked_for")
@@ -650,6 +656,61 @@ def build_training_set(args: dict, session_id: str | None) -> dict:
     if made["count"] < asked:
         out["caution"] = f"Only {made['count']} puzzles match, not {asked}. Tell the player."
     return out
+
+
+def find_brilliant_moves(args: dict) -> dict:
+    played = args.get("which", "played") == "played"
+    found, count = brilliant_games.newest(played, args.get("limit", 5)), brilliant_games.count(played)
+
+    def said(m: dict) -> dict:
+        gives = f", which gives up the {m['brilliant']['gives']}" if m["brilliant"]["gives"] else ""
+        return {
+            "game_id": m["game"]["id"], "ply": m["ply"], "fen": m["fen"], "puzzle_id": m["puzzle_id"],
+            "in_the_game": f"against {m['game']['opponent']} on {m['game']['ended_at'][:10]}",
+            "move": f"{numbered(m['fen'], [m['uci']])}{gives}", "kind": m["brilliant"]["title"],
+            "win_chance": f"{m['win_after']:.0f}% with it, {m['win_otherwise']:.0f}% with the next best move",
+        } | ({} if played else {"played_instead": m["played"]["san"]})  # fmt: skip
+
+    said_count = "1 brilliant move" if count == 1 else f"{count} brilliant moves"
+    out = {
+        "moves": [said(m) for m in found], "count": count,
+        "summary": f"Found {said_count} that you {'played' if played else 'missed'}",
+    }  # fmt: skip
+    if not found:
+        out["next"] = "They are rare. build_training_set with brilliant `any` has puzzles for finding them."
+    elif not played:
+        out["next"] = "Let the player look for the move in the position before you name it."
+    return out
+
+
+def explain_brilliant_move(args: dict, session_id: str | None) -> dict:
+    """The rule on one move, and what comes of taking what it gives up and of leaving it."""
+    start, _, puzzle = board._source({k: args[k] for k in POSITION_NAMES if args.get(k)}, session_id)
+    lead_in = before = None  # the last move decides whether this one only takes back
+    if start.move_stack:
+        earlier = start.copy()
+        lead_in, before = earlier.pop().uci(), earlier.fen()
+    elif puzzle and puzzle["lead_in"]:
+        lead_in, before = puzzle["lead_in"]["uci"], puzzle["fen_before_lead_in"]
+    elif args.get("game_id") and (last := board.played_move(args["game_id"], args["ply"] - 1)):
+        before, lead_in = last[0], chess.Board(last[0]).parse_san(last[1]).uci()
+    try:
+        found = brilliant_why.why(start.fen(), str(args["move"]), lead_in, before)
+    except brilliant_why.WhyError as err:
+        raise ToolError(str(err)) from err
+
+    def said(answer: dict) -> dict:
+        return {"comment": answer["comment"], "line": numbered(found["fen"], [m["uci"] for m in answer["line"]])}
+
+    replies = [*found["if_taken"], *filter(None, [found["if_refused"]])]
+    return {
+        "answer": " ".join([found["comment"], *(r["comment"] for r in replies)]),
+        "brilliant": found["brilliant"] is not None,
+        "why_it_is_hard_to_see": found["brilliant"]["reasons"] if found["brilliant"] else [],
+        "if_taken": [said(r) for r in found["if_taken"]],
+        "if_refused": said(found["if_refused"]) if found["if_refused"] else None,
+        "summary": f"Checked whether {found['san']} is brilliant",
+    }
 
 
 # ---------- knowledge and memory ----------
@@ -887,13 +948,15 @@ POSITION_SOURCE = {
     "highlights": _STR_LIST | {"description": "squares to tint on the starting position", "maxItems": 8},
 }  # fmt: skip
 
+POSITION_NAMES = ("fen", "game_id", "ply", "puzzle_id", "moves")
+
 EXPLAIN = (
     "Why a move is good or bad. Stockfish's verdict on one move the player asks about, played or only thought of: its "
     "label, their win chance before and after, the line that follows move by move with what each move takes, what "
     "each side has before and after it, how the line ends, and the better move with its line. Name the position in "
     "exactly one way: fen, game_id with ply, or puzzle_id, with `moves` for anything played after it."
 )
-_EXPLAIN_ARGS = {k: POSITION_SOURCE[k] for k in ("fen", "game_id", "ply", "puzzle_id", "moves")} | {
+_EXPLAIN_ARGS = {k: POSITION_SOURCE[k] for k in POSITION_NAMES} | {
     "move": {"type": "string", "description": "the move to explain, SAN or UCI, for the side to move there"},
     "ahead": {"type": "integer", "minimum": 1, "maximum": explain.MAX_AHEAD,
               "description": f"how many moves by each side to look ahead, default {explain.AHEAD}"},
@@ -1271,7 +1334,8 @@ SPECS: list[Spec] = [
     Spec(
         "build_training_set",
         "Build and store a puzzle set in one step: the player's own positions first, then library puzzles at the right "
-        "level. Prefer this to searching by hand. Give a pattern from get_mistakes, or themes, or an opening.",
+        "level, easier first. Prefer this to searching by hand. Give a pattern from get_mistakes, or themes, or an "
+        "opening, or brilliant for finding brilliant moves, or again for puzzles that went wrong and are due.",
         {
             "type": "object",
             "properties": {
@@ -1281,11 +1345,41 @@ SPECS: list[Spec] = [
                 "opening": {"type": "string"},
                 "source": {"type": "string", "enum": ["mix", "mine", "library"], "description": "default mix"},
                 "harder": {"type": "integer", "minimum": -2, "maximum": 4, "description": "each step is 200 points"},
+                "level": {"type": "string", "enum": list(training.LEVELS), "description": "default the player's own"},
+                "brilliant": {"type": "string", "enum": ["any", *brilliant.KINDS], "description": "kind of sacrifice"},
+                "again": {"type": "boolean", "description": "only puzzles that went wrong some days ago"},
                 "title": {"type": "string", "description": "a few words"},
             },
         },
         annotations=WRITES,
         run=build_training_set,
+    ),
+    Spec(
+        "find_brilliant_moves",
+        "The brilliant moves in the player's own analysed games: a real sacrifice that is clearly the best move, works "
+        "against the best defence, and was needed. The ones they played, or the ones they missed, newest first.",
+        {
+            "type": "object",
+            "properties": {
+                "which": {"type": "string", "enum": ["played", "missed"], "description": "default played"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "description": "default 5"},
+            },
+        },
+        annotations=READ_ONLY,
+        run=lambda args, _: find_brilliant_moves(args),
+    ),
+    Spec(
+        "explain_brilliant_move",
+        "Whether a move is brilliant, or which part of the rule it breaks, and why it works: what follows when the "
+        "piece is taken, and when it is left alone. It is our own rule, not the one of Chess.com. Name the position in "
+        "exactly one way: fen, game_id with ply, or puzzle_id, with `moves` for anything played after it.",
+        {
+            "type": "object",
+            "properties": {k: v for k, v in _EXPLAIN_ARGS.items() if k != "ahead"},
+            "required": ["move"],
+        },
+        annotations=READ_ONLY,
+        run=explain_brilliant_move,
     ),
     Spec(
         "search_knowledge",

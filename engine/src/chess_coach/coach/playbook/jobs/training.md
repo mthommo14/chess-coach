@@ -10,9 +10,10 @@ Reads: a `pattern` from `get_mistakes`, or the themes or opening the player name
 2. Choose by hand (`search_my_puzzles`, `search_library_puzzles`, `create_puzzle_set`) only for something that call cannot express. Then put easier ones first, never two from one game in a row, and prefer `min_popularity` 80.
    Lichess ratings run higher than Chess.com's: start around 1200 to 1500, and add 200 to 300 for harder.
    Own puzzles have no rating. More `solution_moves` is harder, and so are fewer `safe_moves`: `order` `fewest_safe_moves` gives the hardest first.
-3. Themes use Lichess's names, such as `fork`, `pin`, `hangingPiece`, `mateIn2`, `backRankMate`, `quietMove`, `defensiveMove`, `rookEndgame`.
-4. A set they already have ("play my set", "carry on with my puzzles"): `open_puzzle_set`. In the app its card opens it on the board, so say no more than that.
-5. Never describe a set you have not created.
+3. Finding brilliant moves: `brilliant`, with `any` or one kind. Puzzles that went wrong and are due again: `again`.
+4. Themes use Lichess's names, such as `fork`, `pin`, `hangingPiece`, `mateIn2`, `backRankMate`, `quietMove`, `defensiveMove`, `rookEndgame`.
+5. A set they already have ("play my set", "carry on with my puzzles"): `open_puzzle_set`. In the app its card opens it on the board, so say no more than that.
+6. Never describe a set you have not created.
 
 The answer holds: what to watch for, or why this set and not another. Do not list the puzzles.
 
