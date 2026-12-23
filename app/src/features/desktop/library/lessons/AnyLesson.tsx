@@ -33,8 +33,9 @@ export function AnyLesson() {
     const notes = topics.flatMap((topic) => book.data?.topics.find((one) => one.id === topic)?.notes ?? []);
     return { title, offers: ready ? offersFrom(notes, { rank: rankOf(level), walks: walks.data ?? [], path: path.data, lessons: lessons.data ?? [], games: newest.data?.games ?? [] }) : [] };
   });
-  const first = shelves.find((one) => one.offers.length > 0)?.offers[0];
-  const { shown, point } = useSight('lessons', first ? noteSight(first.note.id) : null);
+  // What was found first, and before anything is typed the first that is offered.
+  const first = finding.answer ? finding.answer.data.notes.find((note) => note.has_board) : shelves.find((one) => one.offers.length > 0)?.offers[0]?.note;
+  const { shown, point } = useSight('lessons', first ? noteSight(first.id) : null);
   const pointAt = ({ id, has_board }: Offer['note']) => {
     if (has_board) void point(noteSight(id));
   };

@@ -56,3 +56,13 @@ test('a tab says what tells its board from the others, and never the answer', ()
   expect(names).toEqual(['The classical line', 'The Advance Variation', 'exd6 is not allowed', 'A move to find', 'Back-rank mates']);
   expect(boardNames(boards({ text: 'The classical line.' }))).toEqual(['Back-rank mates']);
 });
+
+test('an opening is shown where it has come to, and its own moves are how it begins', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const moves = [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'b1c3', san: 'Nc3' }];
+  const note = { id: 'openings/vienna', title: 'The Vienna Game', boards: [board({ start_fen: START, moves, text: 'The Vienna Game' }), board({ start_fen: START, moves, text: 'The wild "Frankenstein-Dracula" line, where Black gives a rook.' })] };
+  const [first, second] = noteBoards(() => 'b', note as Pick<Note, 'id' | 'title' | 'boards'>);
+  expect(first!.line.cursor).toBe(3);
+  expect([first!.name, second!.name]).toEqual(['How it begins', 'Frankenstein-Dracula']);
+  expect(boards({ start_fen: START, moves })[0]!.line.cursor).toBe(0);
+});

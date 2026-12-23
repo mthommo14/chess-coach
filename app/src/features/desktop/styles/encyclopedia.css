@@ -1,10 +1,10 @@
 /* The encyclopedia: looking something up, its topics, and one note. */
 
-.finder {
+.lookup {
   max-width: 640px;
   margin-top: 20px;
 }
-.finder .glass {
+.lookup .glass {
   display: grid;
   place-items: center;
   width: 36px;
@@ -22,10 +22,10 @@
   text-decoration-color: var(--edge);
   text-underline-offset: 3px;
 }
-.found {
+.results {
   margin-top: 12px;
 }
-.found > .section > header {
+.results > .section > header {
   margin-top: 20px;
 }
 .page > .notes {
@@ -47,10 +47,10 @@
   margin-top: 10px;
 }
 /* With tabs over the board, only what has no room under it is said here. */
-.boards-of .thumbs {
+.note-boards .thumbs {
   display: none;
 }
-.boards-of.said {
+.note-boards.said {
   display: none;
 }
 .advice {
@@ -64,10 +64,10 @@
 }
 
 @media (max-width: 900px) {
-  .boards-of.said {
+  .note-boards.said {
     display: block;
   }
-  .boards-of .thumbs {
+  .note-boards .thumbs {
     display: grid;
   }
   .thumbs + p {

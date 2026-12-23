@@ -31,7 +31,7 @@ export function Finder({ finding, label, ...notes }: ForNotes & { readonly findi
   /** Enter was pressed before the answer was here. */
   const early = useRef(false);
   const about = words.trim();
-  const firstFound = () => root.current?.querySelector<HTMLElement>('.found [data-stop]');
+  const firstFound = () => root.current?.querySelector<HTMLElement>('.results [data-stop]');
   useEffect(() => {
     if (early.current && answer?.words === about) {
       early.current = false;
@@ -59,7 +59,7 @@ export function Finder({ finding, label, ...notes }: ForNotes & { readonly findi
     box.current?.focus();
   };
   return (
-    <div ref={root} className="finder">
+    <div ref={root} className="lookup">
       <Field
         ref={box}
         label={label}
@@ -87,7 +87,7 @@ export function Finder({ finding, label, ...notes }: ForNotes & { readonly findi
       )}
       <span className="sr-only" role="status">{about && answer ? foundWords(answer.data) : ''}</span>
       {about === '' ? null : (
-        <div className="found">
+        <div className="results">
           {failed ? <Failed onRetry={again}>The encyclopedia did not answer.</Failed> : answer ? <Found found={answer.data} about={answer.words} {...notes} /> : <Skeleton label="Looking it up" rows={3} />}
         </div>
       )}

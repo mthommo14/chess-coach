@@ -303,25 +303,31 @@ export const isMyAiMove = ({ subject, line, side }: Board): boolean =>
 const TAB = 30;
 
 /** What tells a board of a note from the others: its own name, its words when they are few, or what is said of the position. */
-function noteBoardName({ name, answer, text, verdict }: NoteBoard, all: readonly NoteBoard[]): string | null {
+function noteBoardName({ name, answer, text, verdict }: NoteBoard, title: string, all: readonly NoteBoard[]): string | null {
   if (name || all.length < 2) return name;
   if (answer) return 'A move to find';
+  // An opening's own moves are called like the note.
+  if (text === title) return 'How it begins';
   const words = text.replace(/\.$/, '');
   if (words.length <= TAB) return words || null;
   if (verdict && all.filter((one) => one.verdict === verdict).length === 1) return verdict;
-  const [start] = words.split(/[,:] /);
-  return start!.length <= TAB ? start! : null;
+  const start = /"(.+?)"/.exec(words)?.[1] ?? words.split(/[,:.] /)[0]!;
+  return start.length <= TAB ? start : null;
 }
 
-/** Every board of a note. A line starts before its first move; one with a question waits for the answer. */
+/**
+ * Every board of a note. A line starts before its first move, but an opening is what stands at its end. One with a
+ * question waits for the answer.
+ */
 export const noteBoards = (newId: () => string, note: Pick<Note, 'id' | 'title' | 'boards'>): Board[] =>
-  note.boards.map((one, at) =>
-    newBoard(
+  note.boards.map((one, at) => {
+    const line = lineFrom(one.start_fen, one.answer ? [] : one.moves, 'lesson');
+    return newBoard(
       newId(),
       { kind: 'note', id: note.id, title: note.title, at, answer: one.answer, question: one.question, tries: 0, verdict: one.verdict, text: one.text, after: one.answer && one.moves[0]?.uci === one.answer.uci ? one.moves.slice(1) : [] },
-      { name: noteBoardName(one, note.boards), line: lineFrom(one.start_fen, one.answer ? [] : one.moves, 'lesson'), side: one.orientation, orientation: one.orientation },
-    ),
-  );
+      { name: noteBoardName(one, note.title, note.boards), line: note.id.startsWith('openings/') ? { ...line, cursor: line.moves.length } : line, side: one.orientation, orientation: one.orientation },
+    );
+  });
 
 /** The answer to a note's question, and with it the moves that follow, to step through. Any other move goes back. */
 export function noteTry(board: Board, uci: string): Board {

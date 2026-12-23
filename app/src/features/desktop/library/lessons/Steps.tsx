@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import type { Path, PathStep } from '@/api/types';
 
 import { visit } from '../../drive/actions';
-import { usePath } from '../../drive/data';
+import { useEncyclopedia, usePath } from '../../drive/data';
 import { begin, lessonName } from '../../drive/path';
 import { provide, reload } from '../../resource';
 import { showToast } from '../../toast';
@@ -57,6 +57,8 @@ function Step({ path, step }: { readonly path: Path; readonly step: PathStep }) 
   const { making, error, make } = useSetMaker();
   const [changing, setChanging] = useState(false);
   const { shown, point } = useSight('lessons', sightOfStep(step));
+  const topics = useEncyclopedia().data?.topics ?? [];
+  const aboutNote = (id: string) => topics.flatMap((topic) => topic.notes).find((note) => note.id === id)?.about;
   const first = nextOf(step) ?? step.do[0] ?? null;
   const start = (todo: PathStep['do'][number]) => begin(todo, (request) => void make(todo.label, request));
   const skip = async () => {
@@ -106,7 +108,7 @@ function Step({ path, step }: { readonly path: Path; readonly step: PathStep }) 
           <Section title="Read about it">
             <Rows
               label="Read about it"
-              rows={step.notes.map((note) => ({ id: note.id, title: note.title, current: note.id === shown, onClick: () => visit('encyclopedia', note.id) }))}
+              rows={step.notes.map((note) => ({ id: note.id, title: note.title, detail: aboutNote(note.id), current: note.id === shown, onClick: () => visit('encyclopedia', note.id) }))}
               onPoint={(note) => void point(noteSight(note))}
             />
           </Section>

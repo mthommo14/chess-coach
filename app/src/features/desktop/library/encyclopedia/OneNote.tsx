@@ -17,14 +17,14 @@ import { noteSight, useSight } from '../sight';
 import { gameWords, paragraphs, playOut, puzzleCount, rankOf, writtenFor } from './shelf';
 import { Topics } from './Topics';
 
-export function OneNote({ id }: { readonly id: string }) {
+export function OneNote({ id, lookedUp }: { readonly id: string; readonly lookedUp: boolean }) {
   const { data, error, missing } = useNote(id);
   const book = useEncyclopedia().data;
   const topic = book?.topics.find((one) => one.id === id.split('/')[0]);
   useSight('encyclopedia', data && data.boards.length > 0 ? noteSight(id) : null);
   return (
     <>
-      <Back view="encyclopedia" at={topic?.id}>{topic?.title ?? 'Encyclopedia'}</Back>
+      {topic && !lookedUp ? <Back view="encyclopedia" at={topic.id}>{topic.title}</Back> : <Back view="encyclopedia">{lookedUp ? 'What you looked up' : 'Encyclopedia'}</Back>}
       {data ? (
         <Article note={data} topics={book?.topics ?? []} />
       ) : (
@@ -85,12 +85,12 @@ function OnTheBoard({ note }: { readonly note: Note }) {
   const boards = look?.boards.flatMap((board) => (board.subject.kind === 'note' && board.subject.id === note.id ? [{ board, subject: board.subject }] : [])) ?? [];
   const now = boards.find(({ board }) => board.id === shown.id);
   if (!now) return null;
-  const words = now.subject.answer ? now.subject.question : now.subject.text;
+  const words = now.subject.answer ? now.subject.question : now.subject.text === note.title ? null : now.subject.text;
   // The line under the board has room for one short sentence, and none beside moves.
   const said = !words || (now.board.line.moves.length === 0 && words.length <= ON_ONE_LINE);
   if (boards.length < 2 && !words) return null;
   return (
-    <div className={said ? 'boards-of said' : 'boards-of'}>
+    <div className={said ? 'note-boards said' : 'note-boards'}>
       <Section title="On the board" detail={boards.length > 1 ? undefined : now.board.name}>
         {boards.length > 1 ? (
           <Boards label="On the board" boards={boards.map(({ board }) => ({ id: board.id, fen: fenAt(board.line), flip: board.orientation === 'black', title: board.name ?? note.title, current: board.id === shown.id, onClick: () => showBoard(board.id) }))} />

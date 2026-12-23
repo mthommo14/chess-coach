@@ -3,7 +3,7 @@
 import '../styles/lessons.css';
 import '../styles/encyclopedia.css';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Encyclopedia as Book, NoteSummary } from '@/api/types';
 
@@ -29,9 +29,15 @@ export function Encyclopedia() {
   const place = useRef<HTMLDivElement>(null);
   const search = at === null || at.startsWith('?');
   const arrival = useArrival(search ? null : at, place);
+  /** Somebody who looked a note up goes back to what was found, and not to its topic. */
+  const [lookedUp, setLookedUp] = useState(false);
+  const openFrom = (search: boolean) => (note: NoteSummary) => {
+    setLookedUp(search);
+    visit('encyclopedia', note.id);
+  };
   return (
     <div ref={place} className="encyclopedia" {...arrival}>
-      {search ? <Start key={at} asked={at?.slice(1) ?? null} /> : at.includes('/') ? <OneNote key={at} id={at} /> : <OneTopic key={at} id={at} />}
+      {search ? <Start key={at} asked={at?.slice(1) ?? null} onNote={openFrom(true)} /> : at.includes('/') ? <OneNote key={at} id={at} lookedUp={lookedUp} /> : <OneTopic key={at} id={at} onNote={openFrom(false)} />}
     </div>
   );
 }
@@ -44,7 +50,9 @@ const keep = (finding: Finding) => {
 
 const firstOnBoard = (notes: readonly NoteSummary[]) => notes.find((note) => note.has_board);
 
-function Start({ asked }: { readonly asked: string | null }) {
+type OnNote = { readonly onNote: (note: NoteSummary) => void };
+
+function Start({ asked, onNote }: OnNote & { readonly asked: string | null }) {
   const { data, error } = useEncyclopedia();
   const finding = useFinding(asked === null || asked === last.words ? last : { words: asked, answer: null });
   const { words, answer } = finding;
@@ -65,21 +73,21 @@ function Start({ asked }: { readonly asked: string | null }) {
         onPoint={(note) => {
           if (note.has_board) void point(noteSight(note.id));
         }}
-        onNote={(note) => visit('encyclopedia', note.id)}
+        onNote={onNote}
       />
       {words.trim() ? null : data ? <Topics topics={data.topics} /> : error ? <Failed onRetry={() => reload('encyclopedia')}>{error}</Failed> : <Skeleton label="Loading the encyclopedia" rows={8} />}
     </Page>
   );
 }
 
-function OneTopic({ id }: { readonly id: string }) {
+function OneTopic({ id, onNote }: OnNote & { readonly id: string }) {
   const { data, error } = useEncyclopedia();
   const topic = data?.topics.find((one) => one.id === id);
   return (
     <>
       <Back view="encyclopedia">Encyclopedia</Back>
       {topic ? (
-        <Notes topic={topic} />
+        <Notes topic={topic} onNote={onNote} />
       ) : (
         <Page lead="A topic">{data ? <p>There is no such topic.</p> : error ? <Failed onRetry={() => reload('encyclopedia')}>{error}</Failed> : <Skeleton label="Loading the topic" rows={8} />}</Page>
       )}
@@ -87,7 +95,7 @@ function OneTopic({ id }: { readonly id: string }) {
   );
 }
 
-function Notes({ topic: { title, about, notes } }: { readonly topic: Book['topics'][number] }) {
+function Notes({ topic: { title, about, notes }, onNote }: OnNote & { readonly topic: Book['topics'][number] }) {
   const rank = rankOf(usePlayer().data?.level.name ?? null);
   const first = firstOnBoard(notes);
   const { shown, point } = useSight('encyclopedia', first ? noteSight(first.id) : null);
@@ -96,7 +104,7 @@ function Notes({ topic: { title, about, notes } }: { readonly topic: Book['topic
       <div className="notes">
         <Rows
           label={title}
-          rows={notes.map((note) => ({ id: note.id, title: note.title, detail: note.about, end: levelWord(note.level, rank), current: note.id === shown, onClick: () => visit('encyclopedia', note.id) }))}
+          rows={notes.map((note) => ({ id: note.id, title: note.title, detail: note.about, end: levelWord(note.level, rank), current: note.id === shown, onClick: () => onNote(note) }))}
           onPoint={(id) => {
             if (notes.find((note) => note.id === id)?.has_board) void point(noteSight(id));
           }}
