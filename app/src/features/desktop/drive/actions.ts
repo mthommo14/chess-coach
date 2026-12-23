@@ -21,8 +21,9 @@ import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
+import { fenIn, withoutFen } from '../store/fen';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
-import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
+import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
@@ -208,7 +209,7 @@ export const openAiGame = (id: string, title: string) => open(aiBoard(newId(), {
 export const openWalk = (id: string, title: string) => open(walkBoard(newId(), { id, title }));
 
 /** A game against Stockfish, from the start or from a position. */
-export const playStockfish = ({ fen, color, opponent = 'near', title, goal }: { readonly fen?: string; readonly color?: Color; readonly opponent?: Opponent; readonly title?: string; readonly goal?: 'win' | 'draw' | null } = {}) =>
+export const playStockfish = ({ fen, color, opponent = 'near', title, goal }: { readonly fen?: string; readonly color?: Color; readonly opponent?: Opponent; readonly title?: string; readonly goal?: PlaySubject['goal'] } = {}) =>
   startGame({ ...gameFrom(newId(), { fen, color, title, goal }), opponent });
 
 /** Any game that begins now, in a thread of its own. */
@@ -560,8 +561,14 @@ export function ask(words: string): boolean {
   if (space.library === 'ai' && pairUp(words)) return true;
   if (threads.isLooking(space) && isAboutShown(space, words)) settle();
   else if (space.library !== null) update((before) => ({ ...threads.newThread(before, { thread: newThreadId(), board: newId() }, now()), draft: '' }));
-  // The moves a question names are on the board before the answer is there, and the coach sees them too.
-  const line = threads.isBlank(workspace.onShow()) ? lineIn(words) : null;
+  // A position or the moves that a question names are on the board before the answer is there, and the coach sees them too.
+  const fen = fenIn(words);
+  if (fen && fen !== shownFen(workspace.onShow())) addToThread(positionBoard(newId(), fen));
+  if (fen && withoutFen(words) === '') {
+    write('');
+    return true;
+  }
+  const line = !fen && threads.isBlank(workspace.onShow()) ? lineIn(words) : null;
   if (line) addToThread(positionBoard(newId(), line.start, { line: { ...lineFrom(line.start, line.moves, 'engine'), cursor: line.moves.length } }));
   return askIn(workspace.get().active, words);
 }

@@ -4,6 +4,7 @@ import type { ChatSummary, Color, GameOutcome } from '@/api/types';
 import { drillTurn } from '../drill';
 import { dayText, outcomeText, plural } from '../format';
 import { isThreadColor, nextColor, type ThreadColor } from '../threads';
+import { withoutFen } from './fen';
 import { isAsked } from './layers';
 import { shownFen } from './line';
 import { colorName, START_FEN, turnOf, type Board, type Thread, type Workspace } from './model';
@@ -87,9 +88,12 @@ export function tabNames(thread: Thread): readonly string[] {
 
 export const NEW_THREAD = 'New thread';
 
+/** A question as a title. A position written out in it is on the board, and says nothing here. */
+const titleOfWords = (asked: string): string => cut(withoutFen(asked)) || 'A position';
+
 export function titleOf(thread: Thread): string {
   const main = mainOf(thread);
-  return thread.name ?? nameOf(main) ?? (thread.asked ? cut(thread.asked) : hasBegun(main) ? 'A position' : NEW_THREAD);
+  return thread.name ?? nameOf(main) ?? (thread.asked ? titleOfWords(thread.asked) : hasBegun(main) ? 'A position' : NEW_THREAD);
 }
 
 const RESULT = { won: 'You won', lost: 'You lost', drew: 'Draw' } as const;
@@ -196,7 +200,7 @@ export interface ThreadRow {
 
 const ABOUT_AWAY = { game: 'Game', ai_game: 'AI game', puzzles: 'Puzzles', lesson: 'Lesson', walk: 'Lesson' } as const;
 
-export const titleAway = (chat: ChatSummary): string => chat.name ?? chat.about?.title ?? (cut(chat.message) || 'Question');
+export const titleAway = (chat: ChatSummary): string => chat.name ?? chat.about?.title ?? (chat.message.trim() ? titleOfWords(chat.message) : 'Question');
 
 /** The colour a conversation was given, or one that suits when it never had any. */
 export const colorAway = (chat: ChatSummary, threads: readonly Pick<Thread, 'color' | 'used'>[]): ThreadColor => (isThreadColor(chat.color) ? chat.color : nextColor(threads));
