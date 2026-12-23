@@ -82,7 +82,7 @@ def test_nothing_in_an_address_reaches_the_disk(site, built_app, monkeypatch):
         real = getattr(Path, look)
         monkeypatch.setattr(Path, look, lambda self, *a, real=real, **kw: asked.append(self) or real(self, *a, **kw))
     for path in ("%5C%5Cexample%5Cshare%5Cx.txt", "/example/share", "..%2Fsecret.txt", "..%5Csecret.txt",
-                 "C:%5CWindows%5Cwin.ini", "%00", "_expo%5Ca.js"):  # fmt: skip
+                 "C:%5CWindows%5Cwin.ini", "_expo%5Ca.js"):  # fmt: skip
         assert site.get(f"/{path}").text == "the page", path
     assert asked and all(file.is_relative_to(built_app) for file in asked)
 

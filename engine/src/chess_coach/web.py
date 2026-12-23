@@ -67,8 +67,8 @@ def mount(app: FastAPI) -> bool:
             days = 365 if path.startswith(FOREVER) else 7 if path.startswith(A_WEEK) else 0
             rule = f"public, max-age={days * 86400}{', immutable' if days == 365 else ''}" if days else "no-cache"
             return FileResponse(file, headers={"Cache-Control": rule})
-        if path.startswith((*FOREVER, *A_WEEK)):
-            raise HTTPException(404)  # not the page, which a browser would try to run or draw
+        if path.startswith((*FOREVER, *A_WEEK)) or not path.isprintable():
+            raise HTTPException(404)  # not the page, which a browser would try to run or draw, or no address at all
         return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
 
     return True
