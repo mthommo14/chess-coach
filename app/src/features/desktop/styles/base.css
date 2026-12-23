@@ -41,6 +41,10 @@ html[data-theme][data-thread] {
   .cc :is(p, li) {
     overflow-wrap: anywhere;
   }
+  /* A name can be one long word. */
+  .cc :is(h1, h2, h3) {
+    overflow-wrap: break-word;
+  }
   .cc p {
     text-wrap: pretty;
   }
