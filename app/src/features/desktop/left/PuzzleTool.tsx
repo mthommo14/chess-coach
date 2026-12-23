@@ -13,7 +13,7 @@ import { Icon } from '../Icon';
 import { reload, useResource } from '../resource';
 import { gradeName, type Grade } from '../reviewModel';
 import { moveName } from '../store/line';
-import { colorName, type Tab } from '../store/model';
+import { colorName, type Tab } from '../store/old';
 import { missOf, openPuzzle, playSetAgain, sessionOf } from '../store/subjects';
 import { workspace } from '../store/workspace';
 import { Btn, Failed, Skeleton } from '../ui';

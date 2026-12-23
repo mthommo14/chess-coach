@@ -11,7 +11,7 @@ import { plural } from '../format';
 import { Icon, type IconName } from '../Icon';
 import { pauseShow, playShow } from '../store/layers';
 import { showName } from '../store/line';
-import type { Show, Tab } from '../store/model';
+import type { Show, Tab } from '../store/old';
 import { openLibrary, shortOpening } from '../store/tabs';
 import { workspace } from '../store/workspace';
 import { Btn } from '../ui';

@@ -5,7 +5,7 @@ import type { GameReview, LessonLine, ToldMove, TriedMove, WrongMoveAnswer } fro
 import { firstSentences, plyName } from '../format';
 import { makeShow } from '../store/layers';
 import { moveName, nameAt } from '../store/line';
-import { START_FEN, type Show, type Tab } from '../store/model';
+import { START_FEN, type Show, type Tab } from '../store/old';
 import { whyAsked } from '../store/status';
 
 const told = (line: readonly ToldMove[]) => line.map(({ uci, san, says, attacks }) => ({ uci, san, says, attacks, cp: null }));

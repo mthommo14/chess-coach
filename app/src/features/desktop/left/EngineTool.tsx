@@ -4,7 +4,7 @@ import { levelName, levelOf, OPPONENTS } from '../engine/levels';
 import { lineText, plural, scoreText } from '../format';
 import { reload } from '../resource';
 import { conceals } from '../store/status';
-import type { LineCount, Opponent, Tab } from '../store/model';
+import type { LineCount, Opponent, Tab } from '../store/old';
 import { workspace } from '../store/workspace';
 import { Seg, Select, Toggle } from '../ui';
 

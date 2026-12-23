@@ -13,7 +13,7 @@ import type { Drill } from '../drill';
 import { count, fields, flag, known, list, oneOf, text } from './check';
 import { makeShow } from './layers';
 import { lineFrom } from './line';
-import { newTab, newWorkspace, type LibraryView, type Line, type Show, type Subject, type Tab, type Trial, type Workspace } from './model';
+import { newTab, newWorkspace, type LibraryView, type Line, type Show, type Subject, type Tab, type Trial, type Workspace } from './old';
 
 const VERSION = 1;
 /** What is kept of a conversation here; the server has all of it. */

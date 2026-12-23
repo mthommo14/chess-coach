@@ -13,7 +13,7 @@ import { invalidate } from '../resource';
 import { boardForCoach } from '../store/forCoach';
 import { showEvent } from '../store/layers';
 import { moveName } from '../store/line';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 import { contextOf } from '../store/status';
 import { lessonTab } from '../store/subjects';
 import { findTab, focusTab, openSubject, openTab, shortOpening } from '../store/tabs';

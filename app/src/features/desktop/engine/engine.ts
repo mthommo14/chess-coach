@@ -2,7 +2,7 @@
 // It rests while the page is hidden, and remembers the positions it has finished.
 import { useSyncExternalStore } from 'react';
 
-import { turnOf } from '../store/model';
+import { turnOf } from '../store/old';
 import { EngineClient, type EnginePort, type Search } from './client';
 import { LEVELS, type Level } from './levels';
 import type { EngineLine } from './uci';

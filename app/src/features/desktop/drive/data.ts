@@ -3,7 +3,7 @@ import { api } from '@/api/client';
 import type { GameReview, Lesson, PuzzleSet, Strength } from '@/api/types';
 
 import { useResource } from '../resource';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 
 const idOf = (tab: Tab, kind: 'game' | 'puzzles' | 'lesson'): string | null => (tab.subject.kind === kind ? tab.subject.id : null);
 

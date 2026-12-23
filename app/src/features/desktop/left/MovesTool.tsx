@@ -2,7 +2,7 @@ import { seek } from '../drive/actions';
 import { useReview } from '../drive/data';
 import { OUTCOME } from '../format';
 import { gradeOf, isMarked } from '../reviewModel';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 import { MoveTable } from './MoveTable';
 
 const SPEED = { rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily' } as const;

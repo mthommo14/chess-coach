@@ -2,7 +2,7 @@
 // nothing to change.
 import type { GameOutcome, TimeClass } from '@/api/types';
 
-import { freePlay, type LibraryView, type Pane, type Subject, type Tab, type Workspace } from './model';
+import { freePlay, type LibraryView, type Pane, type Subject, type Tab, type Workspace } from './old';
 
 /** Closed tabs kept for Undo. */
 const KEPT_CLOSED = 5;

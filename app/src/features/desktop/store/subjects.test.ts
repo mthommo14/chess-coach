@@ -6,7 +6,7 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
 import { step } from './line';
-import { newTab, START_FEN } from './model';
+import { newTab, START_FEN } from './old';
 import { canMove, move } from './moves';
 import { engineMove, playFen, playFrom, share } from './play';
 import { conceals, contextOf, controllerOf, turnText, wayBack } from './status';

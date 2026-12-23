@@ -1,15 +1,32 @@
-// The boards the player has open, each in a tab of its own. This is everything the workspace keeps; the views draw it
-// and nothing else holds board state. A board is a base line (a game, a puzzle, a lesson, a game against Stockfish)
-// with at most one layer over it: a trial or a demonstration. Leaving a layer drops it, so what was under it is
-// always exactly as it was.
-import type { BoardArrow, BoardEvent, Color, GameOutcome, TimeClass, TriedMove } from '@/api/types';
-import { INITIAL_CHAT_STATE, type ChatState } from '@/features/chat/chatReducer';
-import type { PlayedMove } from '@/features/puzzle/puzzleMachine';
+// Everything the workspace keeps. A thread is a conversation with the coach and the boards it is about; the views draw
+// this and nothing else holds board state. A board is a base line (a game, a puzzle, a lesson, a game against
+// Stockfish) with at most one layer over it: a trial or a demonstration. Leaving a layer drops it, so what was under it
+// is always exactly as it was.
+import type {
+  AiGameStatus,
+  BoardArrow,
+  BoardEvent,
+  ChatSummary,
+  Color,
+  GameOutcome,
+  Move,
+  TimeClass,
+  TriedMove,
+  Walk,
+  WalkReply,
+  WalkRequest,
+  WatchReason,
+} from '@/api/types';
+import type { ChatState } from '@/features/chat/chatReducer';
+import type { PlayedMove, PuzzleState } from '@/features/puzzle/puzzleMachine';
 import type { PuzzleSession } from '@/features/puzzle/session';
 
 import type { Drill } from '../drill';
+import type { ThreadColor } from '../threads';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+// ---------- what a board is about ----------
 
 /** Moves from a position, and how many of them are on the board. */
 export interface Line {
@@ -18,12 +35,93 @@ export interface Line {
   readonly cursor: number;
 }
 
-export type Subject =
-  /** A game against Stockfish, from the start or from a position. `label` names where it came from. */
-  | { readonly kind: 'play'; readonly label: string | null }
-  | { readonly kind: 'game'; readonly id: string; readonly speed: TimeClass; readonly outcome: GameOutcome; readonly ready: boolean }
-  | { readonly kind: 'puzzles'; readonly id: string; readonly session: PuzzleSession | null }
-  | { readonly kind: 'lesson'; readonly id: string; readonly name: string | null; readonly branch: string | null; readonly drill: Drill | null };
+/** A game against Stockfish, from the start or from a position. `label` names where it came from. */
+export interface PlaySubject {
+  readonly kind: 'play';
+  readonly label: string | null;
+  /** What the position was chosen for, when the coach set it up. */
+  readonly goal: 'win' | 'draw' | null;
+  readonly resigned: boolean;
+}
+
+/** One of the player's games, or one that was pasted. */
+export interface GameSubject {
+  readonly kind: 'game';
+  readonly id: string;
+  readonly speed: TimeClass;
+  readonly outcome: GameOutcome;
+  /** Null until it is known, for a game opened by its id alone. */
+  readonly opponent: string | null;
+  readonly endedAt: string | null;
+  /** Its moves are on the board. */
+  readonly ready: boolean;
+  /** The moments of the review that have not been on the board yet, by their ply. */
+  readonly toSee: readonly number[];
+}
+
+export interface PuzzlesSubject {
+  readonly kind: 'puzzles';
+  readonly id: string;
+  readonly title: string | null;
+  /** How many puzzles there are and how many are done, for the list of threads. */
+  readonly count: number;
+  readonly done: number;
+  readonly session: PuzzleSession | null;
+  /** Where the player was, for when the set has been fetched again. */
+  readonly resume: { readonly index: number; readonly puzzle: Omit<PuzzleState, 'puzzle'> | null } | null;
+}
+
+/** An opening lesson with lines to drill. */
+export interface LessonSubject {
+  readonly kind: 'lesson';
+  readonly id: string;
+  readonly name: string | null;
+  /** How many of its lines there are and how many were drilled. */
+  readonly count: number;
+  readonly done: number;
+  readonly branch: string | null;
+  readonly drill: Drill | null;
+}
+
+/** A lesson on the board, one step at a time (`Walk` in docs/api.md). The server keeps the place. */
+export interface WalkSubject {
+  readonly kind: 'walk';
+  readonly id: string;
+  readonly title: string;
+  /** The step on the board, with the parts of the lesson. Null until it is here. */
+  readonly walk: Walk | null;
+  /** Where in the board's line the moves of this step begin. */
+  readonly from: number;
+  /** The coach goes on by itself. False while the player has the pieces. */
+  readonly going: boolean;
+  /** The player's move that is being looked at. */
+  readonly trying: string | null;
+  /** What was said about the last try or clue at this step. */
+  readonly reply: WalkReply | null;
+}
+
+/** A game between two AIs, or against one. */
+export interface AiSubject {
+  readonly kind: 'ai';
+  readonly id: string;
+  readonly title: string;
+  readonly status: AiGameStatus | null;
+}
+
+/** A board of a note in the encyclopedia. */
+export interface NoteSubject {
+  readonly kind: 'note';
+  readonly id: string;
+  readonly title: string;
+  /** Which of the note's boards. */
+  readonly at: number;
+  /** The move to find first, until it is found. */
+  readonly answer: Move | null;
+}
+
+export type Subject = PlaySubject | GameSubject | PuzzlesSubject | LessonSubject | WalkSubject | AiSubject | NoteSubject;
+
+// ---------- the layers over it ----------
 
 /** Moves tried out over the board, which count for nothing and are gone when the player goes back. */
 export interface Trial {
@@ -73,63 +171,116 @@ export interface Show {
   readonly event: string | null;
 }
 
-/** What the workspace itself says in the coach's column, until something else happens. */
-export interface Note {
-  readonly title: string | null;
-  readonly text: string | null;
+/** Arrows and squares that belong to one position: a hint, or what the player has drawn. */
+export interface Marks {
+  readonly fen: string;
+  readonly arrows: readonly BoardArrow[];
+  readonly squares: readonly string[];
 }
 
-export type Pane = 'tool' | 'moves' | 'engine';
-export type LibraryView = 'games' | 'puzzles' | 'openings' | 'progress' | 'appearance';
+/** A step of Stockfish's strength, 1 to 10, or the one measured to be nearest the player's own. */
+export type Opponent = 'near' | number;
 
-/** A step of Stockfish's strength, or the one measured to be nearest the player's own. */
-export type Opponent = 'near' | 1 | 3 | 5 | 8;
-export type LineCount = 1 | 2 | 3;
-
-export interface Tab {
+export interface Board {
   readonly id: string;
   readonly subject: Subject;
-  /** What the player called it, over the name it has by itself. */
+  /** What the player or the coach called it, over the name it has by itself. */
   readonly name: string | null;
   readonly line: Line;
   /** The player's own colour, whichever way the board is turned. */
   readonly side: Color;
   readonly orientation: Color;
-  /** The coach may move the player's pieces as well. */
-  readonly shared: boolean;
   readonly trial: Trial | null;
   readonly show: Show | null;
-  /** The last demonstration, for Replay. */
+  /** The last demonstration, for "Show it again". */
   readonly last: Show | null;
   /** The move of the game the player is having another go at. */
   readonly retry: number | null;
-  readonly note: Note | null;
-  readonly pane: Pane;
-  /** On a phone the coach takes the place of the left pane. */
-  readonly coachUp: boolean;
+  /** A hint, on the position it is for. */
+  readonly clue: Marks | null;
+  /** What the player has drawn, on the position it was drawn on. */
+  readonly drawn: Marks | null;
   readonly opponent: Opponent;
-  readonly lines: LineCount;
-  readonly arrows: boolean;
   /** An unsolved puzzle's best line has been asked for. */
   readonly revealed: boolean;
-  readonly draft: string;
+}
+
+// ---------- threads ----------
+
+/** An answer to press. `message` is what the player then says, and `start` what the app does by itself instead of asking. */
+export interface Choice {
+  readonly label: string;
+  readonly message: string;
+  /** A second line, where the app wrote the words. */
+  readonly detail: string | null;
+  readonly start: WalkRequest | null;
+}
+
+export interface Choices {
+  readonly prompt: string | null;
+  readonly options: readonly Choice[];
+}
+
+/** The coach was asked to watch the player solve. */
+export interface Watch {
+  readonly said: readonly { readonly set: string; readonly puzzle: string | null; readonly reason: WatchReason; readonly text: string }[];
+}
+
+export interface Thread {
+  readonly id: string;
+  readonly color: ThreadColor;
+  /** What the player called it. */
+  readonly name: string | null;
+  /** At least one. */
+  readonly boards: readonly Board[];
+  /** The board on show. */
+  readonly active: string;
+  /** The conversation. The server keeps the words; here they are only while the page is open. */
   readonly chat: ChatState;
-  readonly past: readonly ChatState[];
-  /** Grows with every visit: the largest is the tab used last. */
+  /** Whether the words are here: `kept` until they have been read from the server. */
+  readonly words: 'kept' | 'reading' | 'here' | 'failed';
+  /** The first thing the player said, for the title. */
+  readonly asked: string | null;
+  readonly draft: string;
+  /** What can be pressed to answer the coach, until something is said. */
+  readonly choices: Choices | null;
+  readonly watch: Watch | null;
+  /** The coach has answered while the player was elsewhere. */
+  readonly unread: boolean;
+  /** Grows with every visit: the largest is the thread used last. In milliseconds, like the server's times. */
   readonly used: number;
 }
 
-export interface Workspace {
-  readonly tabs: readonly Tab[];
+export type LibraryView = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';
+
+/** What the open page of the library shows on the board. */
+export interface Look {
+  readonly boards: readonly Board[];
   readonly active: string;
-  /** Closed tabs, the last one closed first. */
-  readonly closed: readonly { readonly tab: Tab; readonly at: number }[];
-  /** What is open over the left pane, over whichever board is active. */
+}
+
+export interface Workspace {
+  readonly threads: readonly Thread[];
+  /** The thread on show, also under a page of the library. */
+  readonly active: string;
+  /** Deleted threads, the last one first, for Undo. */
+  readonly closed: readonly Thread[];
+  /** The page that is open in the sheet. */
   readonly library: LibraryView | null;
+  /** The one thing that page has open, such as a note's id. */
+  readonly at: string | null;
+  readonly look: Look | null;
+  /** What is typed on a page of the library. In a thread it belongs to the thread. */
+  readonly draft: string;
+  /** The conversations the server has, the newest first. Those that no thread here belongs to are threads in the list too. */
+  readonly known: readonly ChatSummary[];
+  /** The time of the last visit. */
   readonly visits: number;
 }
 
-export function newTab(id: string, subject: Subject, set: Partial<Tab> = {}): Tab {
+// ---------- making them ----------
+
+export function newBoard(id: string, subject: Subject, set: Partial<Board> = {}): Board {
   return {
     id,
     subject,
@@ -137,31 +288,22 @@ export function newTab(id: string, subject: Subject, set: Partial<Tab> = {}): Ta
     line: { start: START_FEN, moves: [], cursor: 0 },
     side: 'white',
     orientation: 'white',
-    shared: false,
     trial: null,
     show: null,
     last: null,
     retry: null,
-    note: null,
-    pane: 'tool',
-    coachUp: false,
+    clue: null,
+    drawn: null,
     opponent: 'near',
-    lines: 1,
-    arrows: false,
     revealed: false,
-    draft: '',
-    chat: INITIAL_CHAT_STATE,
-    past: [],
-    used: 0,
     ...set,
   };
 }
 
-export const freePlay = (id: string): Tab => newTab(id, { kind: 'play', label: null }, { coachUp: true });
+export const PLAY: PlaySubject = { kind: 'play', label: null, goal: null, resigned: false };
 
-export function newWorkspace(id: string): Workspace {
-  return { tabs: [{ ...freePlay(id), used: 1 }], active: id, closed: [], library: null, visits: 1 };
-}
+/** A board with every piece at home, for whatever the player does with it. */
+export const freeBoard = (id: string, set: Partial<Board> = {}): Board => newBoard(id, PLAY, set);
 
 export const other = (color: Color): Color => (color === 'white' ? 'black' : 'white');
 export const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');

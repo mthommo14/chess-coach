@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { closeBoard, openBoard } from '../drive/actions';
 import { Icon, type IconName } from '../Icon';
 import { workOf } from '../coach/work';
-import type { Subject, Tab } from '../store/model';
+import type { Subject, Tab } from '../store/old';
 import { focusTab, renameTab, tabNames } from '../store/tabs';
 import { useWorkspace, workspace } from '../store/workspace';
 import { IconBtn } from '../ui';

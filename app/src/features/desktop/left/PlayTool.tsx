@@ -2,7 +2,7 @@ import { chooseSide, playForMe, startNewGame } from '../drive/actions';
 import { useStrength } from '../drive/data';
 import { opponentName } from '../engine/levels';
 import { Icon } from '../Icon';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 import { canTakeBack, hasBegun, playEnding, share, takeBack } from '../store/play';
 import { choosePane } from '../store/tabs';
 import { turnText } from '../store/status';

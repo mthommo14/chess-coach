@@ -2,7 +2,7 @@
 // `levels.json` says how much win chance each step gives away a move.
 import type { Strength } from '@/api/types';
 
-import type { Opponent } from '../store/model';
+import type { Opponent } from '../store/old';
 
 export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 

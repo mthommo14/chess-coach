@@ -6,7 +6,7 @@ import { firstSentences } from '../format';
 import { gradeName, gradeOf, isBad, worthMarking } from '../reviewModel';
 import { tryMove } from '../store/layers';
 import { go, moveName } from '../store/line';
-import { colorName, turnOf, type Tab, type Trial } from '../store/model';
+import { colorName, turnOf, type Tab, type Trial } from '../store/old';
 import { conceals } from '../store/status';
 import { workspace } from '../store/workspace';
 import { Btn } from '../ui';

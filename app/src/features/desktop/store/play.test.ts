@@ -1,4 +1,4 @@
-import { freePlay, newTab, START_FEN, type Tab } from './model';
+import { freePlay, newTab, START_FEN, type Tab } from './old';
 import { move } from './moves';
 import { step } from './line';
 import { startTrial } from './layers';

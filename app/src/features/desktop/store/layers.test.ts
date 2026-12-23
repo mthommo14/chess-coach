@@ -3,7 +3,7 @@ import type { BoardEvent } from '@/api/types';
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
 import { endShow, endTrial, holdFor, leaveShow, makeShow, pauseShow, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, takeOver, tryMove } from './layers';
-import { newTab, START_FEN, type Tab } from './model';
+import { newTab, START_FEN, type Tab } from './old';
 import { conceals } from './status';
 
 const moves = (text: string) => text.split(' ').map((uci) => ({ uci }));

@@ -6,7 +6,7 @@ import { Icon } from '../Icon';
 import { GRADE_SYMBOL, gradeOf } from '../reviewModel';
 import { endShow, leaveShow } from '../store/layers';
 import { nameAt } from '../store/line';
-import type { Show, Tab } from '../store/model';
+import type { Show, Tab } from '../store/old';
 import { workspace } from '../store/workspace';
 import { Btn } from '../ui';
 

@@ -4,7 +4,7 @@ import { marksOf } from '../board/marks';
 import { FULL_DEPTH, STEP_DEPTH, type EngineState } from '../engine/engine';
 import { makeShow, startShow, tryMove } from '../store/layers';
 import { lineFrom } from '../store/line';
-import { newTab, START_FEN, type Tab } from '../store/model';
+import { newTab, START_FEN, type Tab } from '../store/old';
 import { evaluationOf, looksFor } from './evaluation';
 import { bestShow, whyShow } from './shows';
 

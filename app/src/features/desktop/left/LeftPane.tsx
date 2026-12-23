@@ -8,7 +8,7 @@ import { OpeningsLibrary } from '../library/OpeningsLibrary';
 import { ProgressLibrary } from '../library/ProgressLibrary';
 import { SetsLibrary } from '../library/SetsLibrary';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
-import type { LibraryView, Pane, Tab } from '../store/model';
+import type { LibraryView, Pane, Tab } from '../store/old';
 import { activeTab, choosePane } from '../store/tabs';
 import { useWorkspace, workspace } from '../store/workspace';
 import { EngineStrip } from './EngineStrip';

@@ -1,4 +1,4 @@
-import { newTab, newWorkspace, type Workspace } from './model';
+import { newTab, newWorkspace, type Workspace } from './old';
 import { makeShow, startShow } from './layers';
 import { activeTab, choosePane, closeLibrary, closeTab, findTab, focusTab, openLibrary, openSubject, openTab, renameTab, reopenTab, shortOpening, tabNames } from './tabs';
 

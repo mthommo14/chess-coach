@@ -5,7 +5,7 @@ import { playUci, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 
 import { drillTurn, type Drill } from '../drill';
 import { lineFrom, shownFen } from './line';
-import { START_FEN, type Line, type Tab } from './model';
+import { START_FEN, type Line, type Tab } from './old';
 import { drillOf, sessionOf } from './subjects';
 
 const told = (moves: Line['moves']): BoardMove[] => moves.map(({ uci, san, by }) => ({ uci, san, by }));

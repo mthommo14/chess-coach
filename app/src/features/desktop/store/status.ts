@@ -3,7 +3,7 @@ import type { Color } from '@/api/types';
 
 import { drillTurn } from '../drill';
 import { moveName, nameAt, showName, shownFen, shownLine } from './line';
-import { colorName, other, START_FEN, turnOf, type Tab } from './model';
+import { colorName, other, START_FEN, turnOf, type Tab } from './old';
 import { isPlaying, playEnding, playFen } from './play';
 import { drillOf, isUnsolved, missOf, sessionOf } from './subjects';
 import { shortOpening } from './tabs';

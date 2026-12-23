@@ -3,7 +3,7 @@
 import type { Color } from '@/api/types';
 
 import { endingOf, extend, fenAt } from './line';
-import { newTab, START_FEN, turnOf, type Tab } from './model';
+import { newTab, START_FEN, turnOf, type Tab } from './old';
 
 /** The position the game has reached, whatever the player is looking back at. */
 export const playFen = (tab: Tab): string => fenAt({ ...tab.line, cursor: tab.line.moves.length });

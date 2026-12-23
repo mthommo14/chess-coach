@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 
 import type { Grade } from '../reviewModel';
 import { GRADE_SYMBOL } from '../reviewModel';
-import { turnOf } from '../store/model';
+import { turnOf } from '../store/old';
 
 export interface TableMove {
   readonly san: string;

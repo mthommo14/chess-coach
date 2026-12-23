@@ -9,7 +9,7 @@ import { Icon } from '../Icon';
 import { branchName } from '../lessonModel';
 import { reload } from '../resource';
 import { moveName, shownFen } from '../store/line';
-import { colorName, type Tab } from '../store/model';
+import { colorName, type Tab } from '../store/old';
 import { chooseBranch, drillHelp, drillOf, endDrill } from '../store/subjects';
 import { workspace } from '../store/workspace';
 import { playUci } from '@/features/puzzle/puzzleMachine';

@@ -130,6 +130,11 @@ export type ChatAction =
    * after its state was reset. The turn that hit it is resent as a new conversation.
    */
   | { readonly type: 'session_lost'; readonly noticeId: string; readonly now: string }
+  /**
+   * What is said outside a turn: a step of a lesson on the board, the move played for it, a remark while the player
+   * solves. An item that is there already is put right where it stands.
+   */
+  | { readonly type: 'said'; readonly items: readonly TranscriptItem[] }
   | { readonly type: 'dismiss_error' }
   | { readonly type: 'new_chat' }
   | { readonly type: 'hydrate'; readonly sessionId: string | null; readonly items: readonly TranscriptItem[] };
@@ -231,6 +236,16 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         turn: IDLE_TURN,
         error: null,
       };
+    }
+
+    case 'said': {
+      const known = new Map(action.items.map((item) => [item.id, item]));
+      const items = state.items.map((item) => known.get(item.id) ?? item);
+      const added = action.items.filter((item) => !state.items.some((one) => one.id === item.id));
+      // An answer that is still being written keeps the last place.
+      const end = items.at(-1);
+      const writing = end !== undefined && end.id === state.turn.assistantId;
+      return { ...state, items: writing ? [...items.slice(0, -1), ...added, end] : [...items, ...added] };
     }
 
     case 'dismiss_error':
@@ -353,6 +368,13 @@ function applyEvent(state: ChatState, event: ChatEvent, partId: string): ChatSta
 
     case 'error':
       return failTurn(state, failureKind(event.data.code, event.data.message), event.data.message);
+
+    // What these start is beside the words: the board, the answers to press and the player's settings.
+    case 'choices':
+    case 'play':
+    case 'watch':
+    case 'level':
+      return state;
 
     case 'done':
       return state.error ? { ...state, turn: IDLE_TURN } : finishTurn(state);

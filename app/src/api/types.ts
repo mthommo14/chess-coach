@@ -73,6 +73,36 @@ export interface Puzzle {
   readonly cluster: ClusterRef | null;
   readonly game: PuzzleGame | null;
   readonly explanation: string;
+  /** Filled when the answer is a brilliant move. It gives the answer away, so it is shown only afterwards. */
+  readonly brilliant?: Brilliant | null;
+}
+
+export type BrilliantKind = 'underpromotion' | 'queen' | 'left' | 'exchange' | 'check' | 'capture' | 'quiet';
+
+/** Why a move is brilliant, by the rule in docs/api.md. */
+export interface Brilliant {
+  readonly kind: BrilliantKind;
+  readonly title: string;
+  readonly gives: string | null;
+  readonly square: string;
+  readonly cost: number;
+  readonly score: number;
+  readonly reasons: readonly string[];
+}
+
+/** A brilliant move of the player's own games, played or missed. */
+export interface BrilliantMove extends Move {
+  readonly game: PuzzleGame;
+  readonly ply: number;
+  readonly fen: string;
+  readonly lead_in: Move | null;
+  readonly fen_before_lead_in: string | null;
+  readonly found: boolean;
+  readonly played: Move;
+  readonly win_after: number;
+  readonly win_otherwise: number;
+  readonly brilliant: Brilliant;
+  readonly puzzle_id: string | null;
 }
 
 export interface PuzzleSetSummary {
@@ -183,6 +213,125 @@ export interface BoardEvent {
   readonly answer_kind: 'best' | 'safe' | null;
   /** How many moves of a line show what it is about; null plays them all. An older backend leaves it out. */
   readonly point?: number | null;
+  /** Over the player's board, on it, or on a second one beside it. Left out by an older backend, which means `over`. */
+  readonly place?: 'over' | 'here' | 'second';
+  /** The moves that lead to the question of a `find_move`, played before it is asked. */
+  readonly lead?: { readonly fen: string; readonly moves: readonly LineMove[] } | null;
+  /** The step of a lesson on the board that this is. */
+  readonly walk?: WalkPlace | null;
+}
+
+/** Answers to press in place of typing them. */
+export interface ApiChoices {
+  readonly prompt: string | null;
+  readonly options: readonly { readonly label: string; readonly message: string }[];
+}
+
+// ---------- lessons on the board ----------
+
+export type WalkHow = 'together' | 'you_play' | 'watch';
+export type WalkStatus = 'going' | 'paused' | 'part_done' | 'done';
+
+/** Where the player is in a lesson on the board, as every step says it. */
+export interface WalkPlace {
+  readonly id: string;
+  readonly title: string;
+  readonly how: WalkHow;
+  readonly part: string;
+  readonly part_name: string;
+  readonly step: number;
+  readonly steps: number;
+  readonly status: WalkStatus;
+}
+
+export interface WalkPart {
+  readonly id: string;
+  readonly name: string;
+  /** Null until it is worked out, while the player is in the part before it. */
+  readonly steps: number | null;
+  readonly done: boolean;
+}
+
+export interface WalkSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly opening: { readonly name: string; readonly eco: string } | null;
+  readonly note: string | null;
+  readonly side: Color;
+  readonly how: WalkHow;
+  readonly parts: readonly WalkPart[];
+  readonly part: string;
+  readonly step: number;
+  readonly steps: number;
+  readonly status: WalkStatus;
+  readonly updated_at: IsoTimestamp;
+}
+
+export interface Walk extends WalkSummary {
+  /** What the coach says at this step. */
+  readonly says: string;
+  readonly board: BoardEvent;
+  readonly choices: ApiChoices | null;
+}
+
+/** What a lesson is made from: exactly one of `opening`, `note` and `line`. */
+export interface WalkRequest {
+  readonly opening?: string;
+  readonly note?: string;
+  readonly line?: { readonly fen: string; readonly moves: readonly string[]; readonly title: string };
+  readonly how: WalkHow;
+  readonly side?: Color | null;
+  readonly session_id?: string | null;
+}
+
+export interface WalkGo {
+  readonly to?: 'next' | 'back' | 'again' | 'start' | 'pause';
+  readonly part?: string;
+  readonly how?: WalkHow;
+}
+
+/** How the move tried in a lesson does, or a clue for it. */
+export interface WalkReply {
+  readonly result: 'right' | 'good' | 'wrong' | 'clue' | 'shown';
+  readonly says: string;
+  readonly line: readonly ToldMove[];
+  readonly arrows: readonly BoardArrow[];
+  readonly highlights: readonly string[];
+  readonly tries: number;
+  readonly choices: ApiChoices | null;
+}
+
+/** A game against Stockfish that the coach has set up. */
+export interface PlayStart {
+  readonly id: string;
+  readonly title: string;
+  readonly fen: string;
+  readonly color: Color;
+  readonly level: number;
+  readonly goal: 'win' | 'draw' | null;
+  readonly place: 'here' | 'second';
+}
+
+export type LevelName = 'new' | 'beginner' | 'club' | 'strong' | 'master';
+
+export interface PlayerLevel {
+  readonly name: LevelName;
+  readonly source: 'said' | 'rating' | 'unknown';
+  readonly rating: number;
+  readonly by_rating: LevelName | null;
+}
+
+export type WatchReason = 'second_miss' | 'stuck' | 'hard' | 'missed' | 'set_done';
+
+export interface WatchRequest {
+  readonly board: BoardState;
+  readonly seconds: number;
+  readonly said: readonly { readonly puzzle_id: string | null; readonly reason: WatchReason }[];
+}
+
+export interface WatchAnswer {
+  readonly say: { readonly reason: WatchReason; readonly text: string; readonly choices: ApiChoices | null } | null;
+  readonly again_s: number | null;
 }
 
 export type BoardMode = 'free' | BoardEventKind | 'puzzle' | 'lesson';
@@ -207,6 +356,8 @@ export interface BoardPuzzle {
   readonly wrong_moves: readonly WrongMove[];
   readonly hints: number;
   readonly revealed: boolean;
+  /** The remarks the coach made by itself during this puzzle. */
+  readonly said?: readonly string[];
 }
 
 /** The opening lesson on the board: `learn` steps through a line, and `drill` plays it from memory. */
@@ -237,6 +388,8 @@ export interface BoardState {
   /** The reviewed game a `free` board was opened from, and the move. */
   readonly game?: BoardGame | null;
   readonly lesson?: BoardLesson | null;
+  /** The lesson on the board that is on show, or waits under something else. */
+  readonly walk?: { readonly id: string } | null;
   readonly orientation: Color;
   readonly start_fen: string;
   readonly moves: readonly BoardMove[];
@@ -261,9 +414,13 @@ export type ChatEvent =
       readonly event: 'tool_end';
       readonly data: { readonly id: string; readonly ok: boolean; readonly summary: string };
     }
-  | { readonly event: 'puzzle_set'; readonly data: { readonly set: PuzzleSetSummary } }
+  | { readonly event: 'puzzle_set'; readonly data: { readonly set: PuzzleSetSummary; readonly open?: boolean } }
   | { readonly event: 'lesson'; readonly data: { readonly lesson: LessonSummary } }
   | { readonly event: 'board'; readonly data: BoardEvent }
+  | { readonly event: 'choices'; readonly data: ApiChoices }
+  | { readonly event: 'play'; readonly data: PlayStart }
+  | { readonly event: 'watch'; readonly data: { readonly on: boolean } }
+  | { readonly event: 'level'; readonly data: { readonly level: PlayerLevel } }
   | {
       readonly event: 'error';
       readonly data: { readonly code: ErrorCode; readonly message: string };
@@ -280,6 +437,27 @@ export interface ChatTurn {
 }
 
 export type ChatEventName = ChatEvent['event'];
+
+/** A conversation the server keeps, as the list of threads needs it. */
+export interface ChatSummary {
+  readonly session_id: string;
+  readonly name: string | null;
+  readonly color: string | null;
+  /** The first thing the player said, cut; empty when it began with a move. */
+  readonly message: string;
+  readonly about: { readonly kind: 'game' | 'ai_game' | 'puzzles' | 'lesson' | 'walk'; readonly id: string; readonly title: string | null } | null;
+  readonly board: { readonly fen: string; readonly orientation: Color; readonly last_move: Move | null } | null;
+  readonly turns: number;
+  readonly status: ChatTurn['status'];
+  readonly started_at: IsoTimestamp;
+  readonly used_at: IsoTimestamp;
+}
+
+export interface ChatsPage {
+  readonly chats: readonly ChatSummary[];
+  /** What `before` is for the older ones, or null when these are all. */
+  readonly next: string | null;
+}
 
 export type AttemptResult = 'solved' | 'failed' | 'skipped';
 
@@ -589,4 +767,163 @@ export interface LessonProgressRequest {
   readonly line_id: string;
   readonly mistakes: number;
   readonly completed: true;
+}
+
+// ---------- games between AIs ----------
+
+export interface AiSide {
+  readonly id: string;
+  readonly name: string;
+  readonly accuracy: number | null;
+  readonly labels: Readonly<Partial<Record<MoveLabel, number>>>;
+  readonly refused: number;
+}
+
+export interface AiMove extends Move {
+  readonly ply: number;
+  /** The side's own reason, written before Stockfish saw the move. */
+  readonly said: string;
+  readonly seconds: number | null;
+  readonly refused: readonly string[];
+  /** Stockfish's, and only there once the game is `done`. */
+  readonly label?: MoveLabel | null;
+  readonly eval_cp?: number | null;
+  readonly best?: string | null;
+  readonly comment?: string | null;
+}
+
+export type AiGameStatus = 'playing' | 'your_move' | 'paused' | 'reviewing' | 'done';
+
+export interface AiGameSummary {
+  readonly id: string;
+  readonly status: AiGameStatus;
+  readonly white: AiSide;
+  readonly black: AiSide;
+  readonly effort: string;
+  readonly max_moves: number;
+  readonly max_minutes: number;
+  readonly minutes: number;
+  readonly started_at: IsoTimestamp;
+  readonly start_fen: string;
+  readonly from: { readonly id: string; readonly ply: number } | null;
+  readonly thinking: { readonly color: Color; readonly since: IsoTimestamp } | null;
+  readonly pause: { readonly why: 'asked' | 'restarted' | 'trouble'; readonly message: string } | null;
+  readonly result: '1-0' | '0-1' | '1/2-1/2' | '*' | null;
+  readonly ended_by: string | null;
+  readonly reviewed: number;
+  readonly turning_ply: number | null;
+  readonly plies?: number;
+}
+
+export interface AiGame extends AiGameSummary {
+  readonly moves: readonly AiMove[];
+  readonly pgn: string;
+}
+
+export interface AiGamesPage {
+  readonly games: readonly AiGameSummary[];
+  readonly running: string | null;
+}
+
+export interface AiPlayers {
+  readonly can_start: boolean;
+  readonly why_not: string | null;
+  readonly players: readonly { readonly id: string; readonly name: string; readonly kind: 'claude' | 'stockfish' | 'you' }[];
+  readonly efforts: readonly string[];
+  readonly defaults: { readonly white: string; readonly black: string; readonly effort: string; readonly max_moves: number; readonly max_minutes: number };
+}
+
+export interface AiGameRequest {
+  readonly white: string;
+  readonly black: string;
+  readonly effort?: string;
+  readonly max_moves?: number;
+  readonly max_minutes?: number;
+  readonly fen?: string;
+  readonly from?: { readonly id: string; readonly ply: number };
+}
+
+// ---------- brilliant moves ----------
+
+export interface BrilliantPage {
+  readonly rule: readonly string[];
+  readonly kinds: readonly { readonly kind: BrilliantKind; readonly title: string; readonly meaning: string; readonly count: number }[];
+  readonly levels: readonly {
+    readonly level: LevelName;
+    readonly low: number;
+    readonly high: number;
+    readonly count: number;
+    readonly kinds: Readonly<Partial<Record<BrilliantKind, number>>>;
+  }[];
+  readonly level: LevelName;
+  readonly today: {
+    readonly date: string;
+    readonly fen: string;
+    readonly orientation: Color;
+    readonly rating: number;
+    readonly set_id: string | null;
+    readonly result: AttemptResult | null;
+  } | null;
+  readonly tried: number;
+  readonly solved_first_try: number;
+  readonly mine: {
+    readonly found: { readonly count: number; readonly moves: readonly BrilliantMove[] };
+    readonly missed: { readonly count: number; readonly moves: readonly BrilliantMove[] };
+  };
+}
+
+/** What happens when the piece given up is taken, or left. */
+export interface BrilliantLine extends Move {
+  readonly comment: string;
+  readonly line: readonly ToldMove[];
+}
+
+export interface BrilliantWhy extends Move {
+  readonly fen: string;
+  readonly brilliant: Brilliant | null;
+  readonly comment: string;
+  readonly if_taken: readonly BrilliantLine[];
+  readonly if_refused: BrilliantLine | null;
+}
+
+// ---------- the encyclopedia ----------
+
+export interface NoteSummary {
+  readonly id: string;
+  readonly topic: string;
+  readonly title: string;
+  readonly about: string;
+  readonly level: 'beginner' | 'improver' | 'club' | 'expert' | 'everyone';
+}
+
+export interface Encyclopedia {
+  readonly count: number;
+  readonly topics: readonly { readonly id: string; readonly title: string; readonly about: string; readonly notes: readonly NoteSummary[] }[];
+}
+
+export interface EncyclopediaFound {
+  readonly notes: readonly NoteSummary[];
+  readonly openings: readonly { readonly name: string; readonly eco: string; readonly moves: readonly Move[] }[];
+}
+
+/** A position of a note, or a line to play through. */
+export interface NoteBoard {
+  readonly start_fen: string;
+  readonly moves: readonly Move[];
+  readonly orientation: Color;
+  readonly verdict: string | null;
+  /** The move to find first, on a board that is one to solve. */
+  readonly answer: Move | null;
+  readonly text: string;
+}
+
+export interface Note extends NoteSummary {
+  readonly text: string;
+  readonly practise: string | null;
+  readonly boards: readonly NoteBoard[];
+  readonly game: { readonly white: string; readonly black: string; readonly event: string; readonly year: number; readonly result: string; readonly source: string } | null;
+  readonly opening: { readonly name: string; readonly eco: string } | null;
+  readonly related: readonly NoteSummary[];
+  readonly puzzles: readonly { readonly title: string; readonly theme: string | null; readonly opening: string | null; readonly count: number }[];
+  readonly lessons: readonly LessonSummary[];
 }

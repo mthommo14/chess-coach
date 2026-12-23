@@ -43,17 +43,18 @@ export function Workspace() {
   }, [variables, scheme]);
   const { width, height, above } = useViewport();
   const layout = layoutOf(width, height);
-  const typing = layout.phone ? above : null;
+  const phone = layout.kind === 'phone' || layout.kind === 'side';
+  const typing = phone ? above : null;
   const sizes: CSSProperties = {
     ...variables,
-    '--left': `${layout.left}px`,
-    '--dock': `${layout.dock}px`,
+    '--left': `${phone ? 0 : width - layout.board - layout.sheet - 72}px`,
+    '--dock': `${phone ? 0 : layout.sheet + 8}px`,
     '--size': `${layout.board}px`,
     // The keyboard takes the foot of the window, and the text box stays over it.
     ...(typing ? { height: typing.height, top: typing.top } : {}),
   } as CSSProperties;
   return (
-    <div className="cc" data-theme={scheme} data-layout={layout.phone ? 'phone' : width <= 1200 ? 'compact' : 'wide'} data-typing={typing ? '' : undefined} style={sizes}>
+    <div className="cc" data-theme={scheme} data-layout={phone ? 'phone' : width <= 1200 ? 'compact' : 'wide'} data-typing={typing ? '' : undefined} style={sizes}>
       <ErrorBoundary root>
         <Rooms size={layout.board} />
       </ErrorBoundary>

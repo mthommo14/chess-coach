@@ -5,7 +5,7 @@ import type { GameReview, Lesson } from '@/api/types';
 import { startHere } from '../lessonModel';
 import { gradeOf, isBad } from '../reviewModel';
 import { moveName, shownFen } from '../store/line';
-import { colorName, turnOf, type Tab } from '../store/model';
+import { colorName, turnOf, type Tab } from '../store/old';
 import { sessionOf } from '../store/subjects';
 import { firstSentences, plural } from '../format';
 

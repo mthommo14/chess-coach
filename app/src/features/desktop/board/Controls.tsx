@@ -3,7 +3,7 @@ import { goBack, playForMe, stepBy, tryAMove } from '../drive/actions';
 import { Icon, type IconName } from '../Icon';
 import { pauseShow, playShow, takeOver } from '../store/layers';
 import { canStep } from '../store/line';
-import { colorName, other, type Tab } from '../store/model';
+import { colorName, other, type Tab } from '../store/old';
 import { share } from '../store/play';
 import { controllerOf, turnText, wayBack, type Controller } from '../store/status';
 import { useTab, workspace } from '../store/workspace';

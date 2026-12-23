@@ -4,7 +4,7 @@ import type { BoardEvent, MoveBy, TriedMove } from '@/api/types';
 import { overlook } from '@/features/puzzle/session';
 
 import { extend, lineFrom, shownFen } from './line';
-import type { Show, ShowStep, Tab, Trial } from './model';
+import type { Show, ShowStep, Tab, Trial } from './old';
 
 // ---------- trying a move ----------
 

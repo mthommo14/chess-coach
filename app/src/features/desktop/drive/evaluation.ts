@@ -5,7 +5,7 @@ import { playUci } from '@/features/puzzle/puzzleMachine';
 
 import { analysisOf, FULL_DEPTH, STEP_DEPTH, type EngineState, type Look } from '../engine/engine';
 import { endingOf, isOver, shownFen, showStep } from '../store/line';
-import { turnOf, type Tab } from '../store/model';
+import { turnOf, type Tab } from '../store/old';
 
 const MATED = 10_000;
 

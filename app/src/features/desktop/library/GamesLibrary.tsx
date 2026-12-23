@@ -9,7 +9,7 @@ import { dayText, OUTCOME, timeText } from '../format';
 import { pageKey, PAGE, refreshGames, RESULT, useGames, type Filter } from '../games';
 import { isGoing, useJobs } from '../jobs';
 import { reload } from '../resource';
-import { colorName } from '../store/model';
+import { colorName } from '../store/old';
 import { Blank, Btn, Failed, IconBtn, Notice, Row, Seg, Skeleton } from '../ui';
 
 const FILTERS: readonly { readonly value: Filter; readonly label: string }[] = [

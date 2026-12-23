@@ -11,7 +11,7 @@ import { dayText, OUTCOME } from '../format';
 import { useNewestGames } from '../games';
 import { Icon, type IconName } from '../Icon';
 import { useResource } from '../resource';
-import { colorName } from '../store/model';
+import { colorName } from '../store/old';
 import { workspace } from '../store/workspace';
 import { PLACES, visit } from './places';
 

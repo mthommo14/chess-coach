@@ -6,7 +6,7 @@ import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from 
 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
 import { lineFrom } from './line';
-import { newTab, START_FEN, type Subject, type Tab } from './model';
+import { newTab, START_FEN, type Subject, type Tab } from './old';
 
 // ---------- a finished game ----------
 

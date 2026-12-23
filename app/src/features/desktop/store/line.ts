@@ -5,7 +5,7 @@ import type { MoveBy } from '@/api/types';
 import { formatLine } from '@/features/puzzle/moveText';
 import { playUci, type PlayedMove } from '@/features/puzzle/puzzleMachine';
 
-import { type Line, type Show, type Tab } from './model';
+import { type Line, type Show, type Tab } from './old';
 
 export interface LastMove {
   readonly from: string;

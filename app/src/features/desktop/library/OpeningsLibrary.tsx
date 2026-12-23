@@ -9,7 +9,7 @@ import { useNewestGames } from '../games';
 import { Icon } from '../Icon';
 import { lessonRequest, toLearn } from '../openingBook';
 import { reload, useResource } from '../resource';
-import { colorName } from '../store/model';
+import { colorName } from '../store/old';
 import { closeLibrary } from '../store/tabs';
 import { useTab, workspace } from '../store/workspace';
 import { Btn, Failed, Row, Seg, Side, Skeleton } from '../ui';

@@ -12,7 +12,7 @@ import { invalidate } from '../resource';
 import { actOnPuzzle, beginDrill, drillHelp, drillOf, gameLoaded, gameTab, lessonTab, sessionOf, setTab } from '../store/subjects';
 import { endTrial, judge, retryMove, startShow, startTrial, tryMove } from '../store/layers';
 import { go, nameAt, shownFen, step } from '../store/line';
-import { freePlay, type Show, type Tab } from '../store/model';
+import { freePlay, type Show, type Tab } from '../store/old';
 import { move } from '../store/moves';
 import { coachMove, newGame, playAs, playFen, playFrom } from '../store/play';
 import { closeTab, openSubject, openTab, reopenTab } from '../store/tabs';

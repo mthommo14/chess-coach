@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
 
-import type { Tab, Workspace } from './model';
+import type { Tab, Workspace } from './old';
 import { adopt, follow, indexOf, keptTab, mergeOrder, readIndex, readTab, restore } from './persist';
 import { activeTab, change, tabOf } from './tabs';
 

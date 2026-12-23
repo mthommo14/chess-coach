@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import { Icon } from '../Icon';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 import { contextOf } from '../store/status';
 import { MenuBtn, type MenuItem } from '../ui';
 import { ask, stopTurn, write } from './turns';

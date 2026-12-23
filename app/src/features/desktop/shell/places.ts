@@ -1,5 +1,5 @@
 import type { IconName } from '../Icon';
-import type { LibraryView } from '../store/model';
+import type { LibraryView } from '../store/old';
 import { closeLibrary, openLibrary } from '../store/tabs';
 import { workspace } from '../store/workspace';
 

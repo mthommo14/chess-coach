@@ -6,7 +6,7 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 
 import { makeShow, startShow, tryMove } from './layers';
 import { lineFrom } from './line';
-import { newTab, newWorkspace, START_FEN, type Tab } from './model';
+import { newTab, newWorkspace, START_FEN, type Tab } from './old';
 import { move } from './moves';
 import { adopt, follow, indexOf, keptTab, mergeOrder, readIndex, readTab, restore } from './persist';
 import { actOnPuzzle, setLoaded, setTab } from './subjects';

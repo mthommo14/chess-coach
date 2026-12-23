@@ -5,7 +5,7 @@ import { drillHint } from '../drill';
 import type { Evaluation } from '../drive/evaluation';
 import { gradeOf, isMarked, worthMarking, type Grade } from '../reviewModel';
 import { showStep } from '../store/line';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 import { conceals } from '../store/status';
 import { drillOf, sessionOf } from '../store/subjects';
 

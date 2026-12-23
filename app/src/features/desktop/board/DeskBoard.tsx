@@ -11,7 +11,7 @@ import { plural } from '../format';
 import { reducedMotion } from '../motion';
 import { moveTint } from '../palette';
 import type { Grade } from '../reviewModel';
-import { turnOf } from '../store/model';
+import { turnOf } from '../store/old';
 import { Arrows, Coordinates, SquareGrid } from './BoardParts';
 import { GradeMark } from './GradeMark';
 import { PieceImage } from './pieces';

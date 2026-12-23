@@ -1,7 +1,7 @@
 // What a move by the player means on the board it is made on. Pure.
 import { drillTurn } from '../drill';
 import { tryMove } from './layers';
-import { turnOf, type Tab } from './model';
+import { turnOf, type Tab } from './old';
 import { playEnding, playFen, playMove } from './play';
 import { actOnPuzzle, drillOf, drillTry, sessionOf } from './subjects';
 

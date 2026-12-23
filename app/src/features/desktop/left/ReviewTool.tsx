@@ -11,7 +11,7 @@ import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
 import { gradeName, gradeOf, isBad, nextStop, previousStop, worthMarking } from '../reviewModel';
 import { leaveShow } from '../store/layers';
-import type { Tab } from '../store/model';
+import type { Tab } from '../store/old';
 import { workspace } from '../store/workspace';
 import { Btn, Failed, Skeleton } from '../ui';
 import { Graph } from './Graph';
