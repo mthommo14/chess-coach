@@ -10,7 +10,7 @@ import uuid
 import chess
 import chess.engine
 
-from chess_coach.config import ENGINE_ROOT, data_dir
+from chess_coach.config import ENGINE_ROOT, shared_dir
 
 ENGINE_JS = ENGINE_ROOT / "node_modules" / "stockfish" / "bin" / "stockfish-19-lite-single.js"
 ENGINE_NAME = "stockfish@19.0.1 lite-single"
@@ -36,7 +36,7 @@ def command() -> list[str]:
 
 def _unpacked_node() -> str:
     """Node, which is compressed until the first time it is needed."""
-    node = data_dir() / "node"
+    node = shared_dir() / "node"
     if not node.exists():
         from compression import zstd  # new in Python 3.14, which the hosted copy runs on
 

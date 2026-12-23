@@ -88,7 +88,8 @@ def test_other_methods_on_an_open_route_are_closed(site):
 def test_health_says_little_to_a_stranger(site, supabase):
     supabase.away = True  # and it does not fetch the player's data for one
     assert site.get("/api/health").json() == {
-        "ok": True, "version": "0.1.0", "claude": "unavailable", "hosted": True, "signed_in": False, "counts": None,
+        "ok": True, "version": "0.1.0", "claude": "unavailable", "hosted": True, "signed_in": False, "players": [],
+        "counts": None,
     }  # fmt: skip
 
 
@@ -303,6 +304,134 @@ def test_without_a_setting_it_does_not_start(shared, data_dir, monkeypatch):
     monkeypatch.setenv("CHESS_COACH_STATE", "sqlite")
     with pytest.raises(RuntimeError, match="CHESS_COACH_STATE=postgres"):
         api.create_app()
+
+
+def join(site, secret: str, email: str = "Sam@example.com", network: str = "203.0.113.20"):
+    return site.post("/api/join", json={"secret": secret, "email": email}, headers={"x-real-ip": network})
+
+
+NO_LINK = {"error": {"code": "bad_request", "message": "This link does not work any more. Ask for a new one."}}
+
+
+def test_an_invite_lets_a_guest_in_and_ending_it_puts_them_out(site, resend, supabase):
+    enter(site)
+    owner = site.cookies[signin.COOKIE]
+    site.cookies.clear()
+    invite_id, secret = signin.invite()
+    other_id, other = signin.invite()
+    guests = []
+    for given in (secret, secret, other):
+        reply = join(site, given, network=f"203.0.113.{len(guests)}")
+        assert reply.status_code == 200 and reply.json() == {"ok": True}
+        assert "Max-Age=2592000" in reply.headers["set-cookie"] and "HttpOnly" in reply.headers["set-cookie"]
+        guests.append(site.cookies[signin.COOKIE])
+        assert site.get("/api/games").json()["games"] and site.get("/api/health").json()["signed_in"]
+        site.cookies.clear()
+    assert resend.sent == [] and len(supabase.made) == 0  # and no email is sent to the address they gave
+    with state.common() as con:
+        kept = str([con.execute(f"SELECT * FROM {t}").fetchall() for t in ("invites", "guest_sign_ins")])
+    assert not [s for s in (secret, other, *guests) if s in kept]
+    assert [(i["id"], i["guests"]) for i in signin.invites()] == [
+        (invite_id, ["Sam@example.com"] * 2), (other_id, ["Sam@example.com"]),
+    ]  # fmt: skip
+
+    assert signin.end_invite(invite_id) == 2 and signin.end_invite(invite_id) is None
+    inside = [
+        site.get("/api/games", headers={"cookie": f"{signin.COOKIE}={token}"}).status_code for token in (*guests, owner)
+    ]
+    assert inside == [401, 401, 200, 200]
+    assert join(site, secret).status_code == 400
+
+
+def test_a_guest_can_sign_out(site):
+    _, secret = signin.invite()
+    join(site, secret)
+    token = site.cookies[signin.COOKIE]
+    assert site.post("/api/sign-out").status_code == 200
+    assert site.get("/api/games", headers={"cookie": f"{signin.COOKIE}={token}"}).status_code == 401
+
+
+def test_a_link_and_a_guests_session_are_over_after_their_days(site):
+    _, secret = signin.invite()
+    join(site, secret)
+    with state.common() as con:
+        con.execute("UPDATE invites SET expires_at = ?", (time.time() - 1,))
+    assert join(site, secret).json() == NO_LINK
+    assert site.get("/api/games").status_code == 200
+    with state.common() as con:
+        con.execute("UPDATE guest_sign_ins SET expires_at = ?", (time.time() - 1,))
+    assert site.get("/api/games").status_code == 401
+
+
+@pytest.mark.parametrize("secret", ["wrong", " ", "' OR 1=1 --", "A" * 43])
+def test_a_wrong_link_lets_nobody_in(site, secret):
+    signin.invite()
+    started = time.monotonic()
+    assert join(site, secret).json() == NO_LINK
+    assert time.monotonic() - started >= signin.WRONG_REPLY_SECONDS and signin.COOKIE not in site.cookies
+    assert site.get("/api/games").status_code == 401
+
+
+def test_the_stored_hash_is_no_key(site):
+    signin.invite()
+    with state.common() as con:
+        stored = con.execute("SELECT secret_hash FROM invites").fetchone()[0]
+    assert join(site, stored).json() == NO_LINK
+
+
+def test_tries_at_a_link_are_limited(site, monkeypatch):
+    monkeypatch.setattr(signin, "WRONG_REPLY_SECONDS", 0)
+    _, secret = signin.invite()
+    assert [join(site, "wrong").status_code for _ in range(5)] == [400] * 5
+    assert join(site, secret).status_code == 429  # even the right one, from there
+    assert join(site, secret, network="203.0.113.21").status_code == 200
+    assert enter(site).status_code == 200  # codes are counted apart
+
+
+@pytest.mark.parametrize("email", ["", "sam", "a b@c", "@", "a@" + "b" * 300])
+def test_a_guest_gives_something_like_an_address(site, email):
+    _, secret = signin.invite()
+    assert join(site, secret, email).status_code == 400 and signin.COOKIE not in site.cookies
+
+
+def test_a_guest_can_change_player_and_a_stranger_cannot_ask_who_there_is(site, friend, supabase, monkeypatch):
+    from chess_coach import players
+
+    monkeypatch.delenv("CHESS_COACH_HOSTED")
+    published.publish()
+    published.forget()
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    for named in ("friend", "nobody"):
+        assert site.get("/api/games", headers={players.HEADER: named}).status_code == 401
+    _, secret = signin.invite()
+    join(site, secret)
+    assert [p["id"] for p in site.get("/api/health").json()["players"]] == ["main", "friend"]
+    seen = [site.get("/api/games", headers={players.HEADER: who}).json()["games"][0]["opponent"] for who in
+            ("main", "friend", "main")]  # fmt: skip
+    assert [name[:3] for name in seen] == ["opp", "pal", "opp"]
+
+
+def test_the_command_prints_a_link_once(shared, monkeypatch, capsys):
+    from chess_coach import cli
+
+    def run(*args: str) -> str:
+        monkeypatch.setattr("sys.argv", ["chess-coach", "invite", *args])
+        cli.main()
+        return capsys.readouterr().out
+
+    made = run("make", SITE + "/")
+    link, note = made.splitlines()[0], made.splitlines()[-1]
+    secret, invite_id = link.removeprefix(f"{SITE}/join#"), note.split()[-1]
+    assert len(secret) == 43 and signin._join(secret, "sam@example.com")
+    listed = run("list")
+    assert invite_id in listed and "in use by: sam@example.com" in listed and secret not in listed
+    assert "1 browser signed out" in run("end", invite_id) and run("list") == ""
+    for wrong in (("make",), ("make", "chess.example"), ("end", "invite_1")):
+        with pytest.raises(SystemExit):
+            run(*wrong)
+    monkeypatch.setenv("CHESS_COACH_STATE", "sqlite")
+    with pytest.raises(SystemExit, match="hosted"):
+        run("list")
 
 
 def test_jobs_say_where_games_are_fetched(site):

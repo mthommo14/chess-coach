@@ -21,11 +21,26 @@ If either side needs a change, change this file in the same commit and say so in
 - If the backend is started with the environment variable `CHESS_COACH_TOKEN` set, every `/api` request must send `Authorization: Bearer <token>`.
   A missing or wrong token gets `401` with the error body below.
 - If the variable is unset, no auth is required.
-- The hosted copy (`CHESS_COACH_HOSTED=1`) has a sign-in of its own, for one person.
-  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health` and the `sign-in` endpoints below.
+- The hosted copy (`CHESS_COACH_HOSTED=1`) has a sign-in of its own, for its owner and whoever they invite.
+  Every address under `/api` answers `401` with `unauthorized` until the browser has signed in, except `GET /api/health`, the `sign-in` endpoints and `POST /api/join` below.
   The session is a cookie that scripts cannot read, so the app sends nothing itself; it lasts 30 days.
   A `401` while the app is in use means the session is over: the app shows its sign-in screen.
 - The app reads the token from `EXPO_PUBLIC_CHESS_COACH_TOKEN`.
+
+## Whose games
+
+One server can hold the games of more than one player, and every request is about one of them.
+The header `X-Chess-Player` names one by the `id` from `players` in `GET /api/health`.
+Without the header, or with `main`, a request is about the usual player.
+An id that nobody has gets `404` with `not_found`.
+
+- Each player has their own games, profile, puzzle sets, attempts, chats, lessons, notes and practice games.
+  An id from one player's data means nothing in a request about another.
+- The Lichess library, the opening book and the coach's daily spending limit are shared.
+- Everyone who is signed in can choose any player.
+- `GET /api/health`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
+- The app keeps the choice in the browser and sends the header with every request.
+  Changing it loads the page again, and what the app keeps in the browser is kept for each player apart.
 
 ## Errors
 
@@ -555,6 +570,10 @@ Returns `200`:
   "claude": "ready",
   "hosted": false,
   "signed_in": true,
+  "players": [
+    { "id": "main", "username": "example_player", "name": "Alex" },
+    { "id": "friend", "username": "example_friend", "name": null }
+  ],
   "counts": {
     "games": 3590,
     "analysed_games": 230,
@@ -570,11 +589,13 @@ Returns `200`:
 This endpoint needs no auth so the dev script can poll it.
 `hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games.
 `signed_in` is always `true` when `hosted` is `false`.
-On the hosted copy it says whether this browser has a session, and `counts` is `null` until it does.
+On the hosted copy it says whether this browser has a session, and until it does `counts` is `null` and `players` is empty.
+`players` lists whose games are here, the usual player first; the app offers a switch when there is more than one.
+`counts` is about the usual player.
 
 ### POST /api/sign-in/code
 
-Only on the hosted copy, like the two below.
+Only on the hosted copy, like the three below.
 Request: `{ "email": "alex@example.com" }`.
 Asks for an email with a sign-in code.
 Returns `200` with `{ "ok": true }` for every address, after the same time, whether or not an email was sent.
@@ -591,6 +612,19 @@ Returns `200` with `{ "ok": true }` and sets the session cookie.
 Anything that is not the right code for the right address gets the same `400` with `bad_request`.
 `429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
 Past ten tries an hour or twenty a day for the owner's address, from everywhere together, even the right code gets that `400`.
+
+### POST /api/join
+
+Signs a guest in with an invite link, `https://<the site>/join#<secret>`.
+The secret is after the `#`, so a browser does not send it when it loads the page, and opening the link uses nothing up.
+Request: `{ "secret": "<what follows the #>", "email": "sam@example.com" }`.
+The address can be any; it is only kept to tell the guests apart, and nothing is sent to it.
+Returns `200` with `{ "ok": true }` and sets the same cookie as `POST /api/sign-in`, for 30 days.
+A link that is wrong, has expired or was ended gets the same `400` with `bad_request`.
+`429` with `too_many` after five tries in 15 minutes or ten in a day from one network address.
+
+A link works for 30 days, for as many browsers as open it.
+Ending it also ends every session it made; a link that only expires leaves them their own 30 days.
 
 ### POST /api/sign-out
 

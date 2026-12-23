@@ -7,3 +7,7 @@ export const cleanCode = (typed: string): string => typed.replace(/\s/g, '');
 export const AGAIN_SECONDS = 60;
 
 export const sendAgainText = (left: number): string => (left > 0 ? `Send again in ${left} s` : 'Send again');
+
+/** The secret of an invite link, `/join#<secret>`. What follows the # never leaves the browser until the page sends it. */
+export const inviteSecret = (path: string, hash: string): string | null =>
+  /^\/join\/?$/.test(path) ? hash.replace(/^#/, '').trim() : null;

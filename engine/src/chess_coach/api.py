@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chess_coach import __version__, config, db, desktop, lessons, published, queries, state
+from chess_coach import __version__, config, db, desktop, lessons, players, published, queries, state
 
 log = logging.getLogger("chess_coach.api")
 
@@ -111,6 +111,8 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
         log.exception("unhandled error", exc_info=err)
         return JSONResponse(error_body("internal", "Something went wrong on the server."), status_code=500)
 
+    players.more()  # a list that cannot be read stops the start, not each request
+    app.add_middleware(players.Choose)
     hosted = config.hosted()
     if hosted:
         from chess_coach import signin
@@ -131,6 +133,7 @@ def create_app(claude_status=None, chat_router: APIRouter | None = None, lifespa
             "claude": claude_status() if claude_status else "unavailable",
             "hosted": hosted,
             "signed_in": inside,
+            "players": players.listed() if inside else [],
             "counts": queries.counts() if inside else None,
         }
 

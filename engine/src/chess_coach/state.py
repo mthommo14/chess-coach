@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from chess_coach.config import data_dir, shared_state, state_db
+from chess_coach.config import data_dir, playing_as, shared_state, state_db
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS puzzle_sets (
@@ -186,6 +186,13 @@ def connect() -> Iterator[_Connection]:
         con.close()
 
 
+@contextlib.contextmanager
+def common() -> Iterator[_Connection]:
+    """The same for what belongs to no player: what the coach costs and who is signed in. It is in the usual state."""
+    with playing_as(None), connect() as con:
+        yield con
+
+
 def init() -> None:
     """Create state.sqlite. Postgres makes its tables on the first connection, so a start does not wait for it."""
     if shared_state():
@@ -335,7 +342,7 @@ def add_chat_messages(session_id: str, messages: list[dict]) -> None:
 
 
 def add_spend(usd: float) -> None:
-    with connect() as con:
+    with common() as con:
         con.execute("INSERT INTO model_spend (usd, created_at) VALUES (?, ?)", (usd, now_iso()))
 
 
@@ -343,7 +350,7 @@ def reserve_spend(usd: float, limit: float) -> int | None:
     """Set `usd` aside for a call about to be made, or None when that would take the day over `limit`.
 
     Looking and writing are one step, so calls made at the same moment cannot pass the limit together."""
-    with connect() as con:
+    with common() as con:
         con.begin_exclusive()
         if _spent(con) + usd > limit:
             return None
@@ -354,7 +361,7 @@ def reserve_spend(usd: float, limit: float) -> int | None:
 
 def settle_spend(spend_id: int, usd: float) -> None:
     """Put what the call really cost in place of what was set aside for it."""
-    with connect() as con:
+    with common() as con:
         con.execute("UPDATE model_spend SET usd = ? WHERE id = ?", (usd, spend_id))
 
 
@@ -365,8 +372,8 @@ def _spent(con) -> float:
 
 
 def spent_today() -> float:
-    """Dollars spent on paid model calls since midnight UTC."""
-    with connect() as con:
+    """Dollars spent on paid model calls since midnight UTC, for all players together."""
+    with common() as con:
         return _spent(con)
 
 

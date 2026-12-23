@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReplyActions } from '@/features/chat/AssistantMessage';
 import { ChatPane } from '@/features/chat/ChatPane';
 import { useChat } from '@/features/chat/ChatProvider';
+import { PlayerSwitch } from '@/features/players/PlayerSwitch';
 import { PracticePane } from '@/features/practice/PracticePane';
 import { usePractice } from '@/features/practice/PracticeProvider';
 import { refreshSetSummaries } from '@/features/puzzle/setSummaries';
@@ -145,6 +146,7 @@ export default function WorkspaceScreen() {
               }
         }
       />
+      <PlayerSwitch look="phone" />
       {Platform.OS === 'web' ? (
         <AppText textRole="caption" color={colors.foregroundSecondary} style={styles.hint}>
           To see your game reviews, widen the window or zoom out.

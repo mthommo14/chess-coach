@@ -153,11 +153,12 @@ LIKED, LIKED_ENOUGH = 80, 50  # Lichess popularity: what training asks for first
 DEFAULT_RATING = 1100
 
 
-def part_for(rating: int | None) -> dict:
-    """Which puzzles to publish. The rating is rounded, so a few games do not mean a new upload."""
-    around = round((rating or DEFAULT_RATING) / 100) * 100
+def part_for(*ratings: int | None) -> dict:
+    """Which puzzles to publish for players of these ratings. A rating is rounded, so a few games do not mean a new
+    upload."""
+    around = [round((rating or DEFAULT_RATING) / 100) * 100 for rating in ratings]
     source = (imported_meta() or {}).get("imported_at")
-    return {"low": around - BELOW, "high": around + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
+    return {"low": min(around) - BELOW, "high": max(around) + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
             "source": source}  # fmt: skip
 
 

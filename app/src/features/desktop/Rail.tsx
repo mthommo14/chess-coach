@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useSite } from '@/api/site';
 import { useChat } from '@/features/chat/ChatProvider';
+import { PlayerSwitch } from '@/features/players/PlayerSwitch';
 
 import { setAppearance, useAppearance } from './appearance';
 import { Lockup, Mark } from './Brand';
@@ -69,6 +70,7 @@ export function Rail({ route, onSearch }: { readonly route: Route; readonly onSe
       {narrow ? null : <Recent game={route.game ?? null} />}
       <div className="rail-base">
         {PLACES.filter((place) => place.view === 'appearance').map(link)}
+        <PlayerSwitch look={narrow ? 'icon' : 'menu'} />
         <div className="profile row">
           {narrow ? null : (
             <span className="row grow">

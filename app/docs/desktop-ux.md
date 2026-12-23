@@ -40,6 +40,7 @@ For a game that is in “Recent games” the game itself is marked instead.
 Coach stays mounted behind the other screens, out of reach of the keyboard and screen readers.
 When the coach puts something on the board while another screen is open, the rail marks Coach with “New position”, and with “Working” while a reply is on its way.
 The foot of the rail has the name, the rapid rating and the switch between the themes.
+Above it is whose games these are, when the server has more than one player's: a plain list, which loads the page again for the player chosen.
 It says “You” when there is no name, and shows no rating when there is none.
 
 “Search”, or Ctrl K, opens a box with every screen, the games and what can be done on this screen, with the key for each.

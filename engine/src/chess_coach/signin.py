@@ -1,8 +1,10 @@
-"""Who may use the hosted copy: one person, who proves they can read the mail of one address.
+"""Who may use the hosted copy: its owner, who proves they can read the mail of one address, and whoever they invite.
 
 - Supabase makes the code and checks it, and `mail.py` sends it. The answer is used once, here: the browser gets a
   session of our own, a random token in a cookie that scripts cannot read, and never sees a key or a Supabase token.
 - The one address is ALLOWED_EMAIL. Any other address gets the same reply after the same time, and no email.
+- An invite is a link with a secret in it, made with `chess-coach invite`. Whoever opens it gives an address, which
+  nobody checks, and gets the same kind of session. Ending the invite ends those sessions too.
 - `Gate` stands before the whole app and refuses everything under `/api` that is not named in `OPEN`, so a route
   added later is closed without anyone remembering to close it.
 """
@@ -25,7 +27,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from chess_coach import mail, published, state, supabase
+from chess_coach import mail, state, supabase
 
 log = logging.getLogger("chess_coach.signin")
 
@@ -35,6 +37,7 @@ OPEN = {
     ("GET", "/api/health"),
     ("POST", "/api/sign-in/code"),
     ("POST", "/api/sign-in"),
+    ("POST", "/api/join"),
 }
 NEEDED = (
     "ALLOWED_EMAIL", "RESEND_API_KEY",
@@ -47,7 +50,7 @@ NEEDED = (
 # most half of a day's guesses and emails. The price: strangers on two networks who know the address can use up a day,
 # and the owner can then not sign in anew until it is over. A browser that is signed in stays so for its 30 days.
 HOUR, DAY = 3600, 86400
-LIMITS = {"code": ((3, 900), (5, DAY)), "check": ((5, 900), (10, DAY))}
+LIMITS = {"code": ((3, 900), (5, DAY)), "check": ((5, 900), (10, DAY)), "join": ((5, 900), (10, DAY))}
 OWNER_LIMITS = {"code": ((5, HOUR), (10, DAY)), "check": ((10, HOUR), (20, DAY))}
 CODE_REPLY_SECONDS = 3.0  # every request for a code is answered after exactly this long
 WRONG_REPLY_SECONDS = 1.5
@@ -89,10 +92,10 @@ def _over(what: str, who: str, limits: tuple[tuple[int, int], ...]) -> int:
     """Count this try, and return the seconds of the longest limit it breaks, or 0. It is counted first, so tries
     sent together all see each other."""
     now = time.time()
-    with state.connect() as con:
+    with state.common() as con:
         con.execute("DELETE FROM sign_in_tries WHERE at < ?", (now - DAY,))
         con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, ?, ?)", (what, who, now))
-    with state.connect() as con:
+    with state.common() as con:
         sql = "SELECT count(*) FROM sign_in_tries WHERE what = ? AND who = ? AND at > ?"
         broken = [s for tries, s in limits if con.execute(sql, (what, who, now - s)).fetchone()[0] > tries]
     return max(broken, default=0)
@@ -103,7 +106,7 @@ def _over(what: str, who: str, limits: tuple[tuple[int, int], ...]) -> int:
 
 def _start_session() -> str:
     token, now = secrets.token_urlsafe(32), time.time()
-    with state.connect() as con:
+    with state.common() as con:
         con.execute("DELETE FROM sign_ins WHERE expires_at < ?", (now,))
         con.execute(
             "INSERT INTO sign_ins (token_hash, email_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
@@ -116,30 +119,83 @@ def signed_in(token: str | None) -> bool:
     """Whether the cookie is a live session. Naming another ALLOWED_EMAIL ends the ones given to the old address."""
     if not token:
         return False
-    with state.connect() as con:
+    now = time.time()
+    with state.common() as con:
         found = con.execute(
-            "SELECT 1 FROM sign_ins WHERE token_hash = ? AND email_hash = ? AND expires_at > ?",
-            (_hash(token), _hash(_allowed()), time.time()),
+            "SELECT 1 FROM sign_ins WHERE token_hash = ? AND email_hash = ? AND expires_at > ? "
+            "UNION ALL SELECT 1 FROM guest_sign_ins WHERE token_hash = ? AND expires_at > ?",
+            (_hash(token), _hash(_allowed()), now, _hash(token), now),
         ).fetchone()
     return found is not None
 
 
 def _end_session(token: str) -> None:
-    with state.connect() as con:
+    with state.common() as con:
         con.execute("DELETE FROM sign_ins WHERE token_hash = ?", (_hash(token),))
+        con.execute("DELETE FROM guest_sign_ins WHERE token_hash = ?", (_hash(token),))
+
+
+# ---------- invites ----------
+
+
+def invite() -> tuple[str, str]:
+    """A new invite, as (its id, the secret for its link). The secret is not kept, so it can be shown only now."""
+    invite_id, secret, now = state.new_id("invite"), secrets.token_urlsafe(32), time.time()
+    with state.common() as con:
+        con.execute(
+            "INSERT INTO invites (id, secret_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (invite_id, _hash(secret), now, now + DAYS * DAY),
+        )
+    return invite_id, secret
+
+
+def invites() -> list[dict]:
+    """Every invite that has not been ended, oldest first, with the sessions it made that are still open."""
+    now = time.time()
+    with state.common() as con:
+        found = [dict(zip(r.keys(), r, strict=True)) for r in con.execute(
+            "SELECT id, created_at, expires_at FROM invites ORDER BY created_at")]  # fmt: skip
+        for one in found:
+            guests = con.execute(
+                "SELECT email FROM guest_sign_ins WHERE invite_id = ? AND expires_at > ? ORDER BY created_at",
+                (one["id"], now),
+            )
+            one["guests"] = [r[0] for r in guests]
+    return found
+
+
+def end_invite(invite_id: str) -> int | None:
+    """End an invite and every session it made. Returns how many, or None when there is no such invite."""
+    with state.common() as con:
+        ended = con.execute("DELETE FROM guest_sign_ins WHERE invite_id = ?", (invite_id,)).rowcount
+        found = con.execute("DELETE FROM invites WHERE id = ?", (invite_id,)).rowcount
+    return ended if found else None
+
+
+def _join(secret: str, email: str) -> str | None:
+    """A session for a guest, or None when no live invite has this secret."""
+    token, now = secrets.token_urlsafe(32), time.time()
+    with state.common() as con:
+        con.execute("DELETE FROM guest_sign_ins WHERE expires_at < ?", (now,))
+        made = con.execute(
+            "INSERT INTO guest_sign_ins (token_hash, invite_id, email, created_at, expires_at) "
+            "SELECT ?, id, ?, ?, ? FROM invites WHERE secret_hash = ? AND expires_at > ? FOR KEY SHARE",
+            (_hash(token), email, now, now + DAYS * DAY, _hash(secret), now),
+        ).rowcount
+    return token if made else None
 
 
 # ---------- Supabase Auth ----------
 
 
 def _note(what: str) -> None:
-    with state.connect() as con:
+    with state.common() as con:
         con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, 'owner', ?)", (what, time.time()))
 
 
 def _last_email() -> tuple[str, float]:
     """What became of the last code (`sent`, `failed` to be sent, or `used`), and how many seconds ago."""
-    with state.connect() as con:
+    with state.common() as con:
         sql = "SELECT what, at FROM sign_in_tries WHERE what IN ('sent', 'failed', 'used') ORDER BY at DESC LIMIT 1"
         found = con.execute(sql).fetchone()
     return (found[0], time.time() - found[1]) if found else ("sent", float("inf"))
@@ -208,6 +264,11 @@ class SignInIn(BaseModel):
     code: str = Field(pattern=r"^\s*[0-9]{6,10}\s*$")
 
 
+class JoinIn(BaseModel):
+    secret: str = Field(min_length=1, max_length=200)
+    email: str = Field(max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\s*$")
+
+
 def router() -> APIRouter:
     from chess_coach.api import ApiError, error_body
 
@@ -217,6 +278,11 @@ def router() -> APIRouter:
         if seconds := await run_in_threadpool(_over, what, _who(request), LIMITS[what]):
             wait = "Wait 15 minutes, then try again" if seconds < DAY else "Try again tomorrow"
             raise ApiError(429, "too_many", f"Too many tries. {wait}.")
+
+    def let_in(token: str) -> JSONResponse:
+        reply = JSONResponse({"ok": True})
+        reply.set_cookie(COOKIE, token, max_age=DAYS * DAY, path="/", secure=True, httponly=True, samesite="strict")
+        return reply
 
     @r.post("/sign-in/code")
     async def ask_for_code(body: CodeIn, request: Request) -> JSONResponse:
@@ -249,10 +315,17 @@ def router() -> APIRouter:
             await asyncio.sleep(max(0.0, started + WRONG_REPLY_SECONDS - time.monotonic()))
             raise ApiError(400, "bad_request", "That code did not work. Check it, or ask for a new one.")
         await run_in_threadpool(_note, "used")
-        reply = JSONResponse({"ok": True})
-        token = await run_in_threadpool(_start_session)
-        reply.set_cookie(COOKIE, token, max_age=DAYS * DAY, path="/", secure=True, httponly=True, samesite="strict")
-        return reply
+        return let_in(await run_in_threadpool(_start_session))
+
+    @r.post("/join")
+    async def join(body: JoinIn, request: Request) -> JSONResponse:
+        started = time.monotonic()
+        await allow("join", request)
+        token = await run_in_threadpool(_join, body.secret.strip(), body.email.strip())
+        if token is None:
+            await asyncio.sleep(max(0.0, started + WRONG_REPLY_SECONDS - time.monotonic()))
+            raise ApiError(400, "bad_request", "This link does not work any more. Ask for a new one.")
+        return let_in(token)
 
     @r.post("/sign-out")
     async def sign_out(request: Request) -> JSONResponse:
@@ -283,25 +356,20 @@ class Gate:
             raise RuntimeError("Only HTTP is served here.")
         path = scope["path"]
         if (path == "/api" or path.startswith("/api/")) and (scope["method"], path) not in OPEN:
-            refusal = await self._refusal(Request(scope), path)
+            refusal = await self._refusal(Request(scope))
             if refusal is not None:
                 await refusal(scope, receive, send)
                 return
         await self.app(scope, receive, send)
 
-    async def _refusal(self, request: Request, path: str) -> JSONResponse | None:
+    async def _refusal(self, request: Request) -> JSONResponse | None:
         from chess_coach import postgres
         from chess_coach.api import error_body
 
         try:
             if not await run_in_threadpool(signed_in, request.cookies.get(COOKIE)):
                 return JSONResponse(error_body("unauthorized", "Sign in to go on."), 401)
-            if path != "/api/sign-out":
-                await run_in_threadpool(published.ensure)
         except postgres.UnavailableError as err:
             log.warning("the state database did not answer: %s", type(err).__name__)
             return JSONResponse(error_body("unavailable", "The site cannot be reached fully. Try again soon."), 503)
-        except published.NotPublishedError as err:
-            log.warning("no data: %s", err)
-            return JSONResponse(error_body("unavailable", "Your games could not be loaded. Try again soon."), 503)
         return None

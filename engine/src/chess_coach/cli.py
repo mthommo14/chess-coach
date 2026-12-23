@@ -156,6 +156,36 @@ def _publish(args: argparse.Namespace) -> None:
         raise SystemExit(str(err)) from err
 
 
+def _invite(args: argparse.Namespace) -> None:
+    from datetime import UTC, datetime
+
+    from chess_coach import signin
+    from chess_coach.config import PERTH, shared_state
+
+    if not shared_state():
+        raise SystemExit("Invites are for the hosted copy, so this needs CHESS_COACH_STATE=postgres and its settings.")
+
+    def day(at: float) -> str:
+        return f"{datetime.fromtimestamp(at, UTC).astimezone(PERTH):%Y-%m-%d %H:%M} AWST"
+
+    if args.what == "make":
+        if not (args.name or "").startswith("https://"):
+            raise SystemExit("Say which site the link is for: chess-coach invite make https://chess.example.com")
+        invite_id, secret = signin.invite()
+        print(f"{args.name.rstrip('/')}/join#{secret}")
+        print(f"This is shown once. It lets anyone who has it in for {signin.DAYS} days. "
+              f"End it with: chess-coach invite end {invite_id}")  # fmt: skip
+    elif args.what == "end":
+        ended = signin.end_invite(args.name or "")
+        if ended is None:
+            raise SystemExit("There is no such invite. `chess-coach invite list` names them.")
+        print(f"Ended, and {ended} browser{'' if ended == 1 else 's'} signed out.")
+    else:
+        for one in signin.invites():
+            print(f"{one['id']}  made {day(one['created_at'])}, works until {day(one['expires_at'])}, "
+                  f"in use by: {', '.join(one['guests']) or 'nobody'}")  # fmt: skip
+
+
 def _reset_state(args: argparse.Namespace) -> None:
     from pathlib import Path
 
@@ -273,6 +303,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("publish", help="upload the analysed games and part of the puzzle library for the hosted copy")
     p.add_argument("--no-library", action="store_true", help="leave the library in the bucket as it is")
     p.set_defaults(func=_publish)
+
+    p = sub.add_parser("invite", help="make, list or end the links that let guests in to the hosted copy")
+    p.add_argument("what", choices=["make", "list", "end"])
+    p.add_argument("name", nargs="?", help="the site's address to make one for, or the id of the one to end")
+    p.set_defaults(func=_invite)
 
     p = sub.add_parser(
         "reset-state",

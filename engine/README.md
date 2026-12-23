@@ -97,6 +97,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `knowledge` | Checks the chess notes: their format, and with Stockfish every position in them. |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
+| `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
 | `build-db` | Rebuilds `coach.duckdb` from the parquet files. Every pipeline step already does this at its end. |
 | `reset-state [--yes] [--backup-dir DIR]` | Deletes everything in `state.sqlite` (puzzle sets, attempts, chats, board events, lessons, coach memory, jobs and practice games), after copying it to `<data>/backups/state-<UTC time>.sqlite`. It lists what it will delete and asks first unless `--yes` is given. The analysed games, clusters and puzzles are untouched. Safe while the API runs. |
 
@@ -388,6 +389,24 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
 - `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`qwen/qwen4-35b-a3b`), its reasoning effort (`medium`) and the providers tried first (`primeintellect/flex,alibaba`).
 
+## More than one player
+
+`.local/players.json` at the top of the repository, or `CHESS_COACH_MORE_PLAYERS` with the same text, lists the players besides the usual one:
+
+```json
+[{ "id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data" }]
+```
+
+- `id` names their folder and database schema, so it must not change once they have saved work: small letters, digits and `_`.
+- `data` is their data directory, with the layout of `engine/data`; without it, `players/<id>` in the usual one.
+- `players.Choose` reads which player a request names and `config.playing_as` carries it in a context variable, which threads and tasks started by the request inherit.
+  `config.username()`, `player_name()` and `data_dir()` read it, and through them everything else does, `state.connect()` included.
+- With nobody chosen they are the usual player's, so the command line and the MCP server are about that player.
+  To fetch and analyse another player's games from the command line, set `CHESS_COACH_USERNAME` and `CHESS_COACH_DATA_DIR` to theirs.
+- The opening book, the Lichess library and what the coach costs belong to everyone and stay in the usual data directory (`config.shared_dir()`, `state.common()`).
+- A cache of anything read from a player's data must have the player in its key, such as the path of their database.
+  `tests/test_players.py` asks for two players' data in turn and at once.
+
 ## The hosted copy
 
 [README.md](../README.md#put-a-private-copy-online) says how to set one up.
@@ -397,20 +416,25 @@ It is the same API with these switched on, and the local copy uses none of it.
 |---|---|
 | `CHESS_COACH_HOSTED=1` | Turns on the sign-in, fetches the published data, and refuses background jobs. The server does not start when a setting it needs is missing. |
 | `CHESS_COACH_STATE=postgres` | Keeps the state in Postgres and not in `state.sqlite`. |
-| `ALLOWED_EMAIL` | The one address that may sign in. |
+| `ALLOWED_EMAIL` | The one address that may sign in with a code. |
 | `RESEND_API_KEY` | Sends the email with the code. |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | The project, and the key for its sign-in and its file storage. |
 | `SUPABASE_DB_HOST`, `SUPABASE_DB_PASSWORD` | The transaction pooler and the database password. |
 | `CHESS_COACH_BUCKET` | The private storage bucket, `chess-coach` unless set. |
 
-- **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, which Supabase's REST API does not serve, with row level security on and no policies.
+- **State** (`postgres.py`): the tables are in a schema of their own, `chess_coach`, and `chess_coach_<id>` for each further player, which Supabase's REST API does not serve, with row level security on and no policies.
   The daily spending limit is reserved before a model call and settled after it, under a lock, so it holds when several copies of the server run.
-- **Data** (`published.py`): each published file has a hash in its name, and `manifest.json` says which belong together.
+  Spending and sign-ins are in `chess_coach` for everyone.
+- **Data** (`published.py`): each player has a folder in the bucket (`main/`, `<id>/`), and `shared/` has the opening book and the library.
+  Each published file has a hash in its name, and the folder's `manifest.json` says which belong together.
   The server fetches them at the first signed-in request, and looks for a newer manifest once a minute.
 - **The part of the library**: ratings 700 to 2000 for a player of about 1100, popularity 50 or more, and at most 300 puzzles for each theme per 100 rating points and 20 for each opening and side per 200 points.
   `publish` prints what it kept and what it left out.
+  With more than one player the ratings reach from the lowest one's range to the highest one's.
 - **Sign-in** (`signin.py`): Supabase makes the code and checks it, `mail.py` sends it, and the server then sets a session cookie of its own.
   The limits on guesses and emails, and the chance they leave a stranger, are beside `LIMITS`.
+- **Guests** (`signin.py`): `chess-coach invite` makes a link with a random secret, of which only a hash is stored.
+  Run it with the hosted copy's settings: `CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite list`.
 - **What an instance remembers**: a conversation's current position and an unfinished lesson draft are held in memory, as they are locally, so they are lost when Vercel starts another instance.
 - **What is sent to Vercel**: `scripts/deploy.sh` names every file.
   `hosting/pyproject.toml` lists the packages, which leaves out the pipeline's and the Claude SDK; `tests/test_light.py` checks that the server starts without them.

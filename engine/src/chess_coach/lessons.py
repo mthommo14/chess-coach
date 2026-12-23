@@ -28,6 +28,7 @@ import chess
 import chess.engine
 
 from chess_coach import openings, queries, state, validate
+from chess_coach.config import data_dir
 from chess_coach.openings import Book, GameIndex, Opening, key, move_number
 from chess_coach.stockfish import MATE_CP, win_pct
 
@@ -583,14 +584,14 @@ def sentences(text: str) -> int:
 # ---------- drafts kept for the coach ----------
 
 _MAX_DRAFTS = 50
-_drafts: OrderedDict[str, dict] = OrderedDict()
+_drafts: OrderedDict[tuple[str, str], dict] = OrderedDict()  # by whose data it is from and its id
 _drafts_lock = threading.Lock()
 
 
 def keep_draft(found: dict) -> str:
     draft_id = state.new_id("draft")
     with _drafts_lock:
-        _drafts[draft_id] = found
+        _drafts[(str(data_dir()), draft_id)] = found
         while len(_drafts) > _MAX_DRAFTS:
             _drafts.popitem(last=False)
     return draft_id
@@ -598,7 +599,7 @@ def keep_draft(found: dict) -> str:
 
 def get_draft(draft_id: str) -> dict | None:
     with _drafts_lock:
-        return _drafts.get(draft_id)
+        return _drafts.get((str(data_dir()), draft_id))
 
 
 # ---------- making a lesson from a draft ----------

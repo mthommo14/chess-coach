@@ -78,7 +78,7 @@ def test_the_tables_are_private(shared):
             "WHERE nspname = ? AND relkind = 'r' AND NOT relrowsecurity", (postgres.SCHEMA_NAME,),
         ).fetchall()  # fmt: skip
         tables = con.execute("SELECT count(*) FROM pg_tables WHERE schemaname = ?", (postgres.SCHEMA_NAME,)).fetchone()
-    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 3
+    assert open_tables == [] and tables[0] == len(state.STATE_TABLES) + 5
 
 
 def test_a_failed_block_is_undone(shared):
@@ -102,7 +102,7 @@ def test_starting_twice_at_once_makes_the_tables_once(shared):
     def start() -> None:
         try:
             with psycopg.connect(**kwargs) as con:
-                shared._create_tables(con)
+                shared._create_tables(con, shared.SCHEMA_NAME)
         except Exception as err:
             errors.append(err)
 

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 
-from chess_coach import state
+from chess_coach import config, state
 from chess_coach.config import ENGINE_ROOT, data_dir, games_parquet, hosted
 from chess_coach.lazy import pl
 
@@ -69,9 +69,22 @@ def _spawn(job_id: str) -> None:
         # stdin and stdout are never inherited: under the MCP server they carry the protocol.
         proc = subprocess.Popen(
             [sys.executable, "-m", "chess_coach.cli", "job", job_id],
-            cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **detach,
+            cwd=ENGINE_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            env=_environment(), **detach,
         )  # fmt: skip
     state.update_job(job_id, pid=proc.pid)
+
+
+def _environment() -> dict[str, str]:
+    """The job's own process knows no request, so it is told in the settings whose games it is about."""
+    chosen = config.player()
+    if chosen is None:
+        return dict(os.environ)
+    return os.environ | {
+        "CHESS_COACH_USERNAME": chosen.username,
+        "CHESS_COACH_PLAYER_NAME": chosen.name or chosen.username,
+        "CHESS_COACH_DATA_DIR": str(chosen.data),
+    }
 
 
 def _alive(pid: int | None, job_id: str) -> bool:

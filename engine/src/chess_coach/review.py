@@ -134,11 +134,12 @@ def review(game_id: str) -> dict:
     """The review of one game, kept until the data is rebuilt: writing one takes about a second.
 
     The caller gets the kept object, so it must not change it."""
-    return _review(game_id, coach_db().stat().st_mtime_ns if coach_db().exists() else 0)
+    # Two players can have the same game, each from their own side, so the file is part of what is kept.
+    return _review(game_id, str(coach_db()), coach_db().stat().st_mtime_ns if coach_db().exists() else 0)
 
 
 @lru_cache(maxsize=64)
-def _review(game_id: str, _built: int) -> dict:
+def _review(game_id: str, _file: str, _built: int) -> dict:
     """A stored, fully analysed game. Raises UnknownGameError; `analysed` is false when there is nothing to review."""
     game = find_game(game_id)
     if game["story"] is None:

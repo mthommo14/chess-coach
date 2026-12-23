@@ -866,6 +866,31 @@
 .cc .profile .btn + .btn {
   margin-left: -8px;
 }
+.cc .player-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 0;
+}
+/* The list lies unseen over its icon, so a press on the icon opens it. */
+.cc .player-switch.icon-only {
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius);
+}
+.cc .player-switch.icon-only select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.cc .player-switch.icon-only:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 /* Icons alone. */
 .cc[data-narrow] .navlink {
   justify-content: center;
@@ -2751,6 +2776,12 @@
     height: 98px;
     margin-bottom: 8px;
     padding-top: 8px;
+  }
+}
+/* The switch between players takes the room of the oldest recent games, so the foot of the rail stays in view. */
+@media (max-height: 745px) {
+  .cc .rail:has(.player-switch) .recent:nth-of-type(n + 4) {
+    display: none;
   }
 }
 @media (max-height: 620px) {

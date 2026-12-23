@@ -44,6 +44,18 @@ player() {
     "$root/.local/player.json" "$1"
 }
 
+# The players besides the usual one, without where their data is on this computer. Nothing when there are none.
+more_players() {
+  setting CHESS_COACH_MORE_PLAYERS | python3 -c '
+import json, pathlib, sys
+text, file = sys.stdin.read().strip(), pathlib.Path(sys.argv[1])
+if not text and file.exists():
+    text = file.read_text(encoding="utf-8-sig")
+players = json.loads(text or "[]")
+if players:
+    print(json.dumps([{k: v for k, v in p.items() if k != "data"} for p in players]), end="")' "$root/.local/players.json"
+}
+
 for tool in vercel npx python3; do command -v "$tool" >/dev/null || fail "$tool was not found."; done
 stockfish="$root/engine/node_modules/stockfish/bin"
 [ -f "$stockfish/stockfish-19-lite-single.js" ] || fail "Stockfish is missing. Run 'npm ci' in $root/engine."
@@ -93,10 +105,12 @@ fi
 if [ "$send" = yes ]; then
   echo "Sending the settings for $target."
   for name in SUPABASE_URL SUPABASE_SECRET_KEY SUPABASE_DB_HOST SUPABASE_DB_PASSWORD OPENROUTER_API_KEY RESEND_API_KEY ALLOWED_EMAIL \
-    CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME; do
+    CHESS_COACH_USERNAME CHESS_COACH_PLAYER_NAME CHESS_COACH_MORE_PLAYERS; do
     value="$(setting "$name")"
     [ "$name" != CHESS_COACH_USERNAME ] || value="${value:-$(player username)}"
     [ "$name" != CHESS_COACH_PLAYER_NAME ] || value="${value:-$(player name)}"
+    [ "$name" != CHESS_COACH_MORE_PLAYERS ] || value="$(more_players)" || fail "The list of more players cannot be read."
+    [ -n "$value" ] || [ "$name" != CHESS_COACH_MORE_PLAYERS ] || continue
     [ -n "$value" ] || fail "$name is not set. Put it in $root/.env."
     # Over standard input, because other people on this computer can read a command line.
     printf '%s' "$value" | vercel env add "$name" --environment "$target" --sensitive --force --yes --scope "$scope" \

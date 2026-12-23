@@ -41,7 +41,10 @@ class Supabase:
             name = path.split("/", 3)[3]
             return httpx.Response(200, content=self.objects[name]) if name in self.objects else self._missing()
         if path.startswith("object/list/"):
-            return httpx.Response(200, json=[{"name": n} for n in self.objects])
+            folder = json.loads(body)["prefix"] + "/"  # one folder is listed, by the names inside it
+            return httpx.Response(
+                200, json=[{"name": n.removeprefix(folder)} for n in self.objects if n.startswith(folder)]
+            )
         if request.method == "DELETE":
             for name in json.loads(body)["prefixes"]:
                 del self.objects[name]

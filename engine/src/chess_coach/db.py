@@ -21,7 +21,7 @@ from pathlib import Path
 
 import duckdb
 
-from chess_coach.config import coach_db, data_dir, hosted, library_db, parquet_dir, shared_state, state_db
+from chess_coach.config import coach_db, hosted, library_db, parquet_dir, shared_dir, shared_state, state_db
 from chess_coach.lazy import pl
 
 
@@ -140,7 +140,7 @@ def fetch_dicts(cur: duckdb.DuckDBPyConnection) -> list[dict]:
 
 def extension_dir() -> Path:
     """DuckDB extensions (only `sqlite`, to read the state store) are kept in the data directory."""
-    return data_dir() / "duckdb_extensions"
+    return shared_dir() / "duckdb_extensions"
 
 
 def install_extensions() -> bool:

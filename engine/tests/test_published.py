@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from chess_coach import config, db, library, openings, published, queries, review
+from chess_coach import config, db, library, openings, players, published, queries, review
 from chess_coach import supabase as storage
 
 
@@ -35,8 +35,10 @@ def there(sent, tmp_path_factory, monkeypatch):
 
 def test_the_bucket_is_private_and_names_nobody(sent):
     assert sent.buckets == {"chess-coach": False}
-    assert sorted(n.split(".")[0] for n in sent.objects) == ["coach", "library", "manifest", "openings", "stats"]
-    assert b"example_player" not in sent.objects["manifest.json"]
+    assert sorted(n.split(".")[0] for n in sent.objects) == [
+        "main/coach", "main/manifest", "main/stats", "shared/library", "shared/manifest", "shared/openings",
+    ]  # fmt: skip
+    assert b"example_player" not in sent.objects["main/manifest.json"]
 
 
 def test_a_public_bucket_is_refused(built, supabase):
@@ -50,11 +52,11 @@ def test_only_what_changed_is_uploaded_and_the_version_before_is_kept(sent):
     first = dict(sent.objects)
     sent.uploads.clear()
     published.publish()
-    assert sent.uploads == ["manifest.json"]
+    assert sent.uploads == ["shared/manifest.json", "main/manifest.json"]
     for rating in (1131, 1132):
         (config.raw_dir() / "stats.json").write_text(json.dumps({"chess_rapid": {"last": {"rating": rating}}}))
         published.publish()
-    stats = [n for n in sent.objects if n.startswith("stats")]
+    stats = [n for n in sent.objects if n.startswith("main/stats")]
     assert len(stats) == 2 and not set(stats) & set(first)  # this version and the one before it
 
 
@@ -79,12 +81,12 @@ def test_the_library_waits_until_it_is_needed(there):
 
 def test_a_newer_version_is_noticed(there, monkeypatch):
     published.ensure()
-    manifest = json.loads(there.objects["manifest.json"])
+    manifest = json.loads(there.objects["main/manifest.json"])
     before = queries.rapid_rating()
-    entry, packed = published._pack("stats.json", _stats(1300))
+    entry, packed = published._pack("main", "stats.json", _stats(1300))
     there.objects[entry["object"]] = packed
     manifest["files"]["stats.json"] = entry
-    there.objects["manifest.json"] = json.dumps(manifest).encode()
+    there.objects["main/manifest.json"] = json.dumps(manifest).encode()
     published.ensure()
     assert queries.rapid_rating() == before  # it was looked at a moment ago
     monkeypatch.setattr(published, "CHECK_SECONDS", -1)
@@ -111,8 +113,8 @@ def test_when_storage_is_away_old_data_still_works_and_no_data_is_said(there, mo
 
 
 def test_a_damaged_file_is_not_used(there):
-    name = next(n for n in there.objects if n.startswith("coach"))
-    there.objects[name] = there.objects[next(n for n in there.objects if n.startswith("openings"))]
+    name = next(n for n in there.objects if n.startswith("main/coach"))
+    there.objects[name] = there.objects[next(n for n in there.objects if n.startswith("shared/openings"))]
     with pytest.raises(published.NotPublishedError, match="damaged"):
         published.ensure()
     assert not config.coach_db().exists()
@@ -124,9 +126,9 @@ def test_evaluations_made_there_are_kept(built, there):
     path = lessons.evals_db()
     path.parent.mkdir(parents=True)
     path.write_bytes(b"its own")
-    manifest = json.loads(there.objects["manifest.json"])
+    manifest = json.loads(there.objects["shared/manifest.json"])
     manifest["files"]["evals.sqlite"] = {"object": "none", "sha256": "", "bytes": 0, "packed_bytes": 0, "changed": 0}
-    there.objects["manifest.json"] = json.dumps(manifest).encode()
+    there.objects["shared/manifest.json"] = json.dumps(manifest).encode()
     published.ensure()
     assert path.read_bytes() == b"its own"
 
@@ -136,9 +138,41 @@ def test_the_part_of_the_library_is_fair(built, monkeypatch):
     monkeypatch.setattr(library, "PER_OPENING", 0)
     part = library.part_for(1130)
     assert (part["low"], part["high"]) == (600, 1900) and library.part_for(1149) == part
+    both = library.part_for(1130, 1620)
+    assert (both["low"], both["high"]) == (600, 2400)
     target = config.lichess_dir() / "part.duckdb"
     about = library.write_part(target, part)
     assert 0 < about["puzzles"] <= about["of"] == 3 and "Left out" in about["left_out"]
     started = time.monotonic()
     library.write_part(target, part)  # and again over the old one
     assert time.monotonic() - started < 30
+
+
+def test_each_player_has_a_shelf_and_the_rest_is_stored_once(friend, supabase, tmp_path_factory, monkeypatch):
+    openings.openings_dir().mkdir()
+    for part in openings.PARTS:
+        (openings.openings_dir() / f"{part}.tsv").write_text("eco\tname\tpgn\nC25\tVienna Game\t1. e4 e5 2. Nc3\n")
+    openings.import_book()
+    manifests = published.publish()
+    assert list(manifests) == ["shared", "main", "friend"]
+    assert sum("library" in n for n in supabase.objects) == sum("openings" in n for n in supabase.objects) == 1
+    assert {n.split("/")[0] for n in supabase.objects if "coach.duckdb" in n} == {"main", "friend"}
+
+    monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path_factory.mktemp("hosted")))
+    monkeypatch.setenv("CHESS_COACH_HOSTED", "1")
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", '[{"id": "friend", "username": "example_friend"}]')
+    seen = {}
+    for who in (None, *players.more(), None):
+        with config.playing_as(who):
+            published.ensure()
+            with db.connect() as con:
+                seen[config.username()] = con.execute("SELECT min(opp_username) FROM games").fetchone()[0]
+    assert seen == {"example_player": "opp1", "example_friend": "pal1"}
+
+
+def test_nothing_is_sent_while_a_player_has_no_data(friend, supabase):
+    with config.playing_as(friend):
+        config.coach_db().unlink()
+    with pytest.raises(SystemExit, match="friend"):
+        published.publish()
+    assert not supabase.objects

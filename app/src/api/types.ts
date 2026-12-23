@@ -110,6 +110,13 @@ export interface Cluster {
   readonly puzzle_count: number;
 }
 
+/** Someone whose games are here. */
+export interface Player {
+  readonly id: string;
+  readonly username: string;
+  readonly name: string | null;
+}
+
 export interface Health {
   readonly ok: boolean;
   readonly version: string;
@@ -118,6 +125,8 @@ export interface Health {
   readonly hosted: boolean;
   /** Always true when it is not hosted. */
   readonly signed_in: boolean;
+  /** Whose games are here, the usual player first. Empty until this browser has signed in. */
+  readonly players: readonly Player[];
   /** Null until this browser has signed in. */
   readonly counts: {
     readonly games: number;

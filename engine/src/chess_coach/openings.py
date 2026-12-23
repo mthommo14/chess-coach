@@ -29,7 +29,7 @@ import chess
 import duckdb
 
 from chess_coach import db
-from chess_coach.config import USER_AGENT, data_dir, games_parquet, parquet_dir
+from chess_coach.config import USER_AGENT, coach_db, games_parquet, parquet_dir, shared_dir
 from chess_coach.lazy import pl, schemas
 
 SOURCE = "https://github.com/lichess-org/chess-openings"
@@ -39,7 +39,7 @@ GAME_PLIES = 30  # lesson lines are at most 16 plies; the rest allows for other 
 
 
 def openings_dir() -> Path:
-    return data_dir() / "openings"
+    return shared_dir() / "openings"
 
 
 def book_parquet() -> Path:
@@ -408,7 +408,7 @@ class GameIndex:
         }
 
 
-_index_cache: dict[tuple[str, str], GameIndex] = {}
+_index_cache: dict[tuple[str, str, str], GameIndex] = {}
 
 
 def _has_table(con, name: str) -> bool:
@@ -426,7 +426,8 @@ def game_index(side: str) -> GameIndex | None:
                 return None
             built = con.execute("SELECT value FROM meta WHERE key = 'built_at'").fetchone()
             stamp = built[0] if built else ""
-            cached = _index_cache.get((side, stamp))
+            kept_as = (str(coach_db()), stamp, side)  # the file says whose games they are
+            cached = _index_cache.get(kept_as)
             if cached is not None:
                 return cached
             color = "w" if side == "white" else "b"
@@ -453,9 +454,9 @@ def game_index(side: str) -> GameIndex | None:
         played.setdefault(before, {}).setdefault(uci, set()).add(game_id)
         sequences.setdefault(game_id, []).append((before, uci, bool(mine)))
     index = GameIndex(side, info, reached, played, sequences)
-    if len(_index_cache) >= 4:
+    if len(_index_cache) >= 8:
         _index_cache.clear()
-    _index_cache[(side, stamp)] = index
+    _index_cache[kept_as] = index
     return index
 
 

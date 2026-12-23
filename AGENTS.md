@@ -70,7 +70,7 @@ These come from the original analysis the project grew out of and must stay the 
 - Every screen must also work on the web target, because that is how it is tested on this PC.
   Drive it with `puppeteer-core` and the installed Chrome at 390 by 844 and 320 by 568, in light and dark.
 - The desktop workspace in `src/features/desktop/` is web only: plain DOM, one stylesheet, no React Native views of its own.
-  Test it at 960, 1280, 1440 and 1920 wide, in light and dark; `docs/desktop-ux.md` is the design.
+  Test it at 960, 1280, 1440 and 1920 wide, in light and dark; `app/docs/desktop-ux.md` is the design.
 - React Compiler is on.
   A hook that reads an outside store must return what `useSyncExternalStore` gives it, or the compiler memoises a stale value.
 - The look and behaviour of the chat follow T3 Code's mobile app; `app/docs/t3-port-notes.md` maps what was taken from where.
@@ -78,8 +78,8 @@ These come from the original analysis the project grew out of and must stay the 
 ## Out of scope for now
 
 - EAS builds, TestFlight, app store assets, and anything else that needs a native build or an Apple developer account.
-- More than one user.
-  There is one private hosted copy with one allowed address; everything else is for the owner's machine and a trusted home network, as the README's security section says.
+- Accounts for users.
+  There is one private hosted copy, for its owner and the guests they give a link, and everyone in it can switch between the players it is set up with; everything else is for the owner's machine and a trusted home network, as the README's security section says.
 - New features or redesigns, and changes to the puzzle thresholds or the clustering, unless a brief asks for them.
 - A native Stockfish binary, an on-device engine, spaced repetition, and ratings for his own puzzles.
 - Changing Windows Firewall or any other machine setting, and installing global tools.

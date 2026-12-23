@@ -24,7 +24,7 @@ from chess_coach.coach import board, openrouter, tools
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
-from chess_coach.config import data_dir, shared_state
+from chess_coach.config import Player, data_dir, player, playing_as, shared_state
 
 try:
     from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
@@ -105,6 +105,7 @@ class TurnTakenError(RuntimeError):
 class Turn:
     def __init__(self, session_id: str):
         self.session_id = session_id
+        self.player: Player | None = player()  # whose conversation it is
         self.token = uuid.uuid4().hex  # which request this is, for the other copies of a hosted app
         self.client: ClaudeSDKClient | openrouter.OpenRouterClient | None = None
         self.interrupt_requested = False
@@ -133,7 +134,7 @@ class ChatManager:
         A turn whose app is still reading its stream keeps the session: that is a real conflict.
         """
         turn = self.turns.get(session_id)
-        if turn is None:
+        if turn is None or turn.player != player():
             return True
         if not turn.abandoned:
             return False
@@ -195,7 +196,7 @@ class ChatManager:
 
     async def interrupt(self, session_id: str) -> None:
         turn = self.turns.get(session_id)
-        if turn is not None:
+        if turn is not None and turn.player == player():
             await self._stop(turn)
         await asyncio.to_thread(turns.stop, session_id)
 
@@ -241,13 +242,14 @@ class ChatManager:
 
     async def _wind_down(self, turn: Turn, producer: asyncio.Task) -> None:
         """Stop a turn whose app went away, then free its session for the next message."""
-        try:
-            await self.interrupt(turn.session_id)
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(asyncio.shield(producer), timeout=10)
-        finally:
-            producer.cancel()
-            await self._release(turn)
+        with playing_as(turn.player):  # a stream that is dropped can be cleaned up outside its own request
+            try:
+                await self.interrupt(turn.session_id)
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(asyncio.shield(producer), timeout=10)
+            finally:
+                producer.cancel()
+                await self._release(turn)
 
     async def _produce(
         self, turn: Turn, resume: bool, message: str, parsed: board.BoardState | None, queue: asyncio.Queue

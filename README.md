@@ -145,7 +145,7 @@ Shake the phone to open Expo Go's menu if you need to reload by hand.
 ## Put a private copy online
 
 This is optional, and nothing above needs it.
-It is a second copy of ChessBrain on [Vercel](https://vercel.com), for one person, who signs in with a code sent by email.
+It is a second copy of ChessBrain on [Vercel](https://vercel.com), for you, signing in with a code sent by email, and anyone you give an invite link.
 [Supabase](https://supabase.com) stores the data and makes the code, and Resend sends it.
 Nothing needs setting in Supabase's dashboard.
 Your own computer still fetches and analyses the games, and publishes the result.
@@ -197,6 +197,20 @@ After new games are analysed on your computer, run `publish` again.
 The site notices within a minute, with no new deployment.
 `./scripts/deploy.sh --production` replaces the live site, and wants the settings sent for it once with `--settings`.
 To go back to the deployment before it, run `vercel rollback <its address> --scope <your Vercel team>`.
+
+To let someone else in, make them a link:
+
+```bash
+cd engine && CHESS_COACH_STATE=postgres uv run --env-file ../.env chess-coach invite make https://<your site>
+```
+
+It is printed once, works for 30 days, and signs in every browser that opens it, for 30 days each.
+Whoever has it sees everything on the site, can add to it and can spend from the coach's daily limit.
+`invite list` shows the links, and `invite end <id>` ends one and signs out everyone who came in with it.
+
+The site can also hold the games of a second player, with a switch between the two.
+See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
+
 `./scripts/deploy.sh --dry-run` builds the site on your computer and sends nothing.
 
 ## Refresh the data after more games
@@ -290,11 +304,12 @@ The dev server and its `/api` proxy answer anyone on the same network as this PC
 The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
 The coach runs on your own Claude Code login, for local testing by you only.
 
-The private copy online refuses every request until its one owner has signed in, except the sign-in itself and `/api/health`, which then says no more than that the site is up.
+The private copy online refuses every request until the browser has signed in, with a code sent to its owner or an invite link, except the sign-in itself and `/api/health`, which then says no more than that the site is up.
 The session is a cookie that scripts cannot read.
 The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.
 Vercel's standard protection puts a second lock, a Vercel login, in front of previews, but it leaves the live site's main address open, so there the sign-in is the only one.
-It is made for one person: other users would need accounts, and a Console API key if the coach is Claude.
+It is made for a few people who trust each other: everyone in it sees and changes the same data.
+Other users would need accounts, and a Console API key if the coach is Claude.
 
 ## Checks
 
