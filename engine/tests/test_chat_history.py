@@ -10,6 +10,7 @@ import pytest
 
 from chess_coach import state, turns
 from chess_coach.coach import chat
+from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 
 SAID = [
@@ -158,6 +159,39 @@ def test_a_question_whose_server_died_is_not_running_for_ever(client):
     FakeClient.script = SAID
     ask(client, "again", "s1")
     assert [t["status"] for t in read(client, "s1")] == ["failed", "done"]
+
+
+def test_stop_ends_a_turn_whose_board_is_still_being_looked_at(client, monkeypatch):
+    """Stockfish may need seconds for the board, before there is a coach to stop."""
+    looking, go_on = threading.Event(), threading.Event()
+
+    def slow(*_):
+        looking.set()
+        go_on.wait(10)
+        return "[A board]"
+
+    monkeypatch.setattr(chat.board, "describe", slow)
+    board = {"mode": "free", "start_fen": world.START, "fen": world.START}
+    FakeClient.script = SAID
+    asking = threading.Thread(target=lambda: ask(client, "Who is better?", board=board))
+    asking.start()
+    assert looking.wait(10)
+    [sid] = sessions()
+    client.post(f"/api/chat/{sid}/interrupt")
+    asking.join(3)
+    try:
+        assert not asking.is_alive() and not FakeClient.instances
+        assert [(t["status"], t["events"]) for t in read(client, sid)] == [("stopped", [])]
+    finally:
+        go_on.set()
+
+
+def test_a_coach_that_falls_silent_is_given_up(client, monkeypatch):
+    monkeypatch.setattr(chat, "SILENT_SECONDS", 0.05)
+    FakeClient.script = [*text_block_events("Let me see"), "pause", *SAID]
+    sid = ask(client, "Who is better?")
+    [turn] = read(client, sid)
+    assert turn["status"] == "failed" and turn["events"][-1]["event"] == "error"
 
 
 def test_a_conversation_goes_on_when_claude_code_has_deleted_its_own_record(client):

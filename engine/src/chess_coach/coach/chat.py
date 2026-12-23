@@ -35,6 +35,7 @@ PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
 MAX_TURNS = 30
 TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to stop
 UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
+SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
 
 
 def model() -> str:
@@ -109,8 +110,24 @@ def new_client(session_id: str, claudes: str | None):
     return sdk.ClaudeSDKClient(options=options(claudes or str(uuid.uuid4()), claudes is not None, server))
 
 
+async def _while_it_speaks(answer: AsyncIterator) -> AsyncIterator:
+    """The messages of an answer. Raises TimeoutError when none comes for too long."""
+    answer = aiter(answer)
+    while True:
+        async with asyncio.timeout(SILENT_SECONDS):
+            try:
+                message = await anext(answer)
+            except StopAsyncIteration:
+                return
+        yield message
+
+
 class TurnTakenError(RuntimeError):
     """The conversation is already being answered."""
+
+
+class _StoppedError(Exception):
+    """The player pressed Stop while something was being worked out for the coach."""
 
 
 class Turn:
@@ -119,13 +136,26 @@ class Turn:
         self.player: Player | None = player()  # whose conversation it is
         self.token = uuid.uuid4().hex  # which request this is, for the other copies of a hosted app
         self.client: sdk.ClaudeSDKClient | openrouter.OpenRouterClient | None = None
-        self.interrupt_requested = False
+        self.stopped = asyncio.Event()  # the player, or another copy of the app, wants no more of it
         # Set when the app went away mid-turn (closed, reloaded, lost the network). The answer is still finished and
         # kept, unless the player comes back with another question.
         self.abandoned = False
         self.kept: int | None = None  # its row in the conversation that can be read back
         self.events: list[dict] = []  # what the app was sent, for that row
         self.translator = Translator()
+
+    async def work(self, what, *args):
+        """Something slow, in a thread, which is not waited for any longer once the player presses Stop."""
+        doing, stopping = (
+            asyncio.ensure_future(asyncio.to_thread(what, *args)),
+            asyncio.ensure_future(self.stopped.wait()),
+        )
+        await asyncio.wait({doing, stopping}, return_when=asyncio.FIRST_COMPLETED)
+        stopping.cancel()
+        if self.stopped.is_set():
+            doing.add_done_callback(lambda late: late.cancelled() or late.exception())  # nobody is there to hear it
+            raise _StoppedError
+        return doing.result()
 
     def keep(self, event: str, data: dict) -> None:
         """Remember an event of the stream. Text that follows text is one piece."""
@@ -245,7 +275,7 @@ class ChatManager:
         await asyncio.to_thread(turns.stop, session_id)
 
     async def _stop(self, turn: Turn) -> None:
-        turn.interrupt_requested = True
+        turn.stopped.set()
         turn.translator.interrupted = True
         if turn.client is not None:
             with contextlib.suppress(Exception):
@@ -308,19 +338,17 @@ class ChatManager:
         try:
             if await self._by_itself(turn, message, parsed, emit):
                 return
-            claudes = await asyncio.to_thread(_claudes_own, turn.session_id)
-            prompt = await asyncio.to_thread(_prompt, message, parsed, turn.session_id, claudes is not None)
+            claudes = await turn.work(_claudes_own, turn.session_id)
+            prompt = await turn.work(_prompt, message, parsed, turn.session_id, claudes is not None)
+            ready = await turn.work(first.ready_for, message, parsed) if openrouter.enabled() else ()
             client = new_client(turn.session_id, claudes)
             await client.connect()
             turn.client = client
             try:
-                if turn.interrupt_requested:
+                if turn.stopped.is_set():
                     return
-                if openrouter.enabled():
-                    await client.query(prompt, *await asyncio.to_thread(first.ready_for, message, parsed))
-                else:
-                    await client.query(prompt)
-                async for msg in client.receive_response():
+                await client.query(prompt, *ready)
+                async for msg in _while_it_speaks(client.receive_response()):
                     await emit(tr.feed(msg))
                     if kind(msg) == "ResultMessage":
                         await asyncio.to_thread(
@@ -331,13 +359,15 @@ class ChatManager:
             finally:
                 with contextlib.suppress(Exception):
                     await client.disconnect()
+        except _StoppedError:
+            pass
         except openrouter.OverBudgetError:
             await emit([("error", {"code": "unavailable", "message": "The coach has used up today's budget. "
                                    "It is back tomorrow."})])  # fmt: skip
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"
-            if not turn.interrupt_requested:
+            if not turn.stopped.is_set():
                 await emit([("error", {"code": "unavailable", "message": "The coach is not available right now."})])
         finally:
             await emit(tr.finish())
@@ -347,7 +377,9 @@ class ChatManager:
     async def _by_itself(self, turn: Turn, message: str, parsed: board.BoardState | None, emit) -> bool:
         """Answer without the coach when the message plainly asks for one thing (`direct.py`). Whether that was done."""
         try:
-            do = await asyncio.to_thread(direct.find, message, parsed, turn.session_id)
+            do = await turn.work(direct.find, message, parsed, turn.session_id)
+        except _StoppedError:
+            raise
         except Exception:
             log.exception("could not tell whether the app can answer by itself")
             return False
@@ -355,10 +387,8 @@ class ChatManager:
             return False
         tr, call = turn.translator, direct.new_id()
         await emit(tr.feed(messages.AssistantMessage([messages.ToolUseBlock(call, do.tool, do.args)], model="")))
-        payload, ok = await asyncio.to_thread(direct.run, do, parsed, turn.session_id)
+        payload, ok = await turn.work(direct.run, do, parsed, turn.session_id)
         await emit(tr.feed(messages.UserMessage([messages.ToolResultBlock(call, tools.as_text(payload), not ok)])))
-        if turn.interrupt_requested:
-            return True
         if ok:
             await emit(tr.feed(messages.AssistantMessage([messages.TextBlock(payload["says"])], model="")))
             if openrouter.enabled():
@@ -369,7 +399,7 @@ class ChatManager:
     async def _keep(self, turn: Turn) -> None:
         """Store the answer as it was told, before anyone hears that it has ended."""
         failed = any(e["event"] == "error" for e in turn.events)
-        status = "failed" if failed else "stopped" if turn.interrupt_requested else "done"
+        status = "failed" if failed else "stopped" if turn.stopped.is_set() else "done"
         try:
             await asyncio.to_thread(state.end_chat_turn, turn.kept, status, turn.events)
         except Exception:
