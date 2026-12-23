@@ -64,6 +64,7 @@ FIRST_PASS_KEEP_WITHIN = (
 )
 LINE_PLIES = 6  # how much of the engine's line an explanation quotes
 LEFT = "left_for_the_next_run"  # Stockfish gave no answer
+A_PIECE = 3  # pawns: what a line has won by its first quiet moment to have won a piece
 REFINE_VERSION = 1  # bump to invalidate parquet/puzzle_refine.parquet
 
 
@@ -298,17 +299,19 @@ def _gain(fen: str, line: list[str], color: chess.Color, lead: Lead) -> str | No
     """What `color` wins over a line, as a player would say it ("a rook"), or None when nothing is counted.
 
     When the move before it, `lead`, already took something, the count starts before that, so that half a trade is
-    never called a gain."""
+    never called a gain. Once a piece is won, that is what the puzzle is about: what the line takes later is often what
+    a player would have taken back at once."""
     if lead is not None and _takes(lead):
         fen, line = lead[0], [lead[1], *line]
     board = chess.Board(fen)
     found = exchange.swing(board, line, color)
     if not found.ply or found.last < 1:
         return None
+    upto = exchange.settled(board, line)[0][0] if A_PIECE <= found.first < found.last else found.ply
     end = board.copy(stack=False)
-    for uci in line[: found.ply]:
+    for uci in line[:upto]:
         end.push_uci(uci)
-    return exchange.haul(board, end, color, exchange.new_pieces(board, line[: found.ply], color))
+    return exchange.haul(board, end, color, exchange.new_pieces(board, line[:upto], color))
 
 
 def _opened(fen: str, line: list[str]) -> str | None:

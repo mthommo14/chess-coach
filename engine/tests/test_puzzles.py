@@ -116,11 +116,12 @@ def test_what_came_of_a_move_is_told_without_a_number(cp, said):
 
 
 def test_a_piece_that_is_lost_where_the_line_stops_is_not_won():
-    """ "Wins a queen and a knight": White takes the knight on c3 with the next move."""
+    """ "Wins a queen and a knight": anybody would take the knight on c3 back with the next move."""
     fen = "r6r/pp2k1pp/2np4/q4Q2/4n3/2N1P3/PPP2PPP/R3KBNR b KQ - 2 12"
     lead = ("r6r/pp2k1pp/2np4/qN3Q2/4n3/4P3/PPP2PPP/R3KBNR w KQ - 1 12", "b5c3")
-    line = ["a5f5", "g1f3", "e4c3", "f1d3"]
-    assert puzzles._gain(fen, line, chess.BLACK, lead) == "a queen"
+    line = ["a5f5", "g1f3", "e4c3", "f1d3"]  # and from here on the two searches of the puzzle went on like this
+    for on in ([], ["f5a5", "b2c3", "a5c3"], ["c3e4", "e1g1"]):
+        assert puzzles._gain(fen, [*line, *on], chess.BLACK, lead) == "a queen"
     assert puzzles._gain(fen, line[:1], chess.BLACK, lead) == "a queen"
 
 
