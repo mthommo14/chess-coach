@@ -284,3 +284,31 @@ def test_the_better_move_wins_what_the_other_one_missed():
     assert facts.wins_what_was_missed("Wins a pawn.", missed) == "Wins a bishop for a pawn."
     assert facts.wins_what_was_missed("Attacks their pawn on f7.", missed) == "Attacks their pawn on f7."
     assert facts.wins_what_was_missed("Wins a pawn.", "Lets them win a knight.") == "Wins a pawn."
+
+
+@pytest.mark.parametrize(
+    ("better", "said"),
+    [({"move": "13.Rf6"}, "When no check or capture works at once, look for a quiet move that gets one ready."),
+     ({"move": "13.Nxe5"}, "Before you move, look at every check and capture you have."),
+     ("Kept back: they are still solving this.", "Before you move, look at every check and capture you have.")],
+)  # fmt: skip
+def test_the_advice_fits_what_was_missed(better, said):
+    assert facts.look_for({"why": "Misses a way to win a bishop.", "what_follows": [], "better": better}) == said
+
+
+@pytest.mark.parametrize(
+    ("why", "said"),
+    [("Lets them take your bishop on c4 for nothing with 22...dxc4.", "they take your bishop on c4 for nothing with "
+      "22...dxc4"),
+     ("Takes their bishop, but 22...Qxe7 takes your rook.", "you are 2 points behind")],
+)  # fmt: skip
+def test_a_loss_that_is_seen_is_a_loss_everywhere(why, said):
+    voice = facts.Voice(chess.WHITE)
+    t = facts.Told(
+        move="22.Qf3", label="Blunder", mover=chess.WHITE, fine=False, why=why, before="it is about level",
+        after="they are winning", lead=(0, -2), won="a rook for a knight", better="22.Bb3", better_why=None,
+        follows=["22.Qf3: a", "22...dxc4: b"],
+    )  # fmt: skip
+    assert facts.wins_or_loses(why) and facts.lets_win(why, t.won)
+    assert facts.answer(t, voice).startswith(f"22.Qf3 {why[0].lower()}{why[1:]} 22.Bb3 was better")
+    assert said in facts.who_is_better(t, voice)

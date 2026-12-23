@@ -97,12 +97,17 @@ def settled(board: chess.Board, line: list[str]) -> list[tuple[int, chess.Board]
 def swing(board: chess.Board, line: list[str], color: chess.Color) -> Swing:
     start = balance(board, color)
     points = [(ply, balance(b, color) - start) for ply, b in settled(board, line)]
-    if not points:
-        return Swing()
-    last = points[-1][1]
     b = board.copy(stack=False)
     for uci in line:
         b.push_uci(uci)
+    # Where a line stops, a piece of the side that is ahead can still be lost, and no move of the line saves it.
+    if points and points[-1][0] == len(line):
+        gained = points[-1][1]
+        if gained and (gained > 0) == (b.turn == color) and in_danger(b):
+            points.pop()
+    if not points:
+        return Swing()
+    last = points[-1][1]
     return Swing(points[0][1], last, next(ply for ply, gained in points if gained == last), balance(b, color) - start)
 
 

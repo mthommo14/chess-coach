@@ -119,8 +119,14 @@ def test_how_it_could_have_been_seen():
     asked = "how was i meant to see that"
     check = "Before you move, ask what their next move could attack."
     assert ready.answer(asked, [], [TOLD]) == f"{check} Here that finds 9...f6."
-    missed = TOLD | {"why": "Misses a way to win a pawn."}
+    missed = TOLD | {"why": "Misses a way to win a pawn.", "better": TOLD["better"] | {"move": "9.Bxf7+"}}
     assert ready.answer(asked, [], [missed]) == "Before you move, look at every check and capture you have."
+    quiet = missed | {
+        "better": TOLD["better"] | {"move": "9.c3"}
+    }  # which nobody finds by looking at checks and captures
+    assert ready.answer(asked, [], [quiet]) == (
+        "When no check or capture works at once, look for a quiet move that gets one ready."
+    )
     assert ready.answer(asked, [], [TOLD | {"label": "Best"}]) is None
 
 

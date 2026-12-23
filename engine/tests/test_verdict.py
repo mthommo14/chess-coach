@@ -129,6 +129,19 @@ def test_a_mistake_the_scan_misses_is_still_found(monkeypatch):
     assert verdict.costliest(b, "white")["move"] == "1.f3"
 
 
+def test_a_mate_that_was_there_a_move_sooner_is_counted(monkeypatch):
+    """Queen against king: every move kept the win, and the coach said it was as good as Stockfish's."""
+    b = chess.Board("7k/8/5K2/8/8/8/8/Q7 w - - 0 1")
+    for san in ("Qa2", "Kh7", "Qg2", "Kh8", "Qg7#"):
+        b.push_san(san)
+    own = [{"mine": i % 2 == 0, "eval_before_cp": cp} for i, cp in enumerate((9998, 9998, 9998, 9999, 9999))]
+    monkeypatch.setattr(verdict, "_played", lambda *a: own)
+    assert verdict.mate_sooner(b, "white") == 1
+    assert verdict.mate_sooner(b, "black") == 0
+    b.pop()
+    assert verdict.mate_sooner(b, "white") == 0
+
+
 def test_the_smallest_slip_is_only_named_from_a_full_search(monkeypatch):
     b = chess.Board()
     for san in ("Nf3", "Nf6", "Ng1", "Ng8", "Nc3", "Nc6", "Nb1", "Nb8", "Nh3", "Nh6"):
@@ -204,7 +217,7 @@ def test_a_loss_far_down_the_line_is_not_what_the_answer_runs_into(monkeypatch):
     assert out["comment"] == "There was checkmate." and len(out["line"]) == 2
     _fixed(monkeypatch, fen, (900, ["Rxd8#"]), (-420, far))  # the same where the lead was no mate
     out = verdict.runs_into(fen, "Rb1")
-    assert out["comment"].startswith("Gives your advantage away.") and len(out["line"]) == 2
+    assert out["comment"].startswith("Turns a won game into a lost one.") and len(out["line"]) == 2
 
 
 def test_the_better_move_is_not_given_away_a_move_later(monkeypatch):

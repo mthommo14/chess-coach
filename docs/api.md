@@ -848,7 +848,9 @@ A `GameSummary` plus everything the review screen shows.
 }
 ```
 
-- `moments` are up to 5 moves by either side that lost the most expected points while the game was still open, in game order.
+- `moments` are what a review talks about, in game order, and every count of them is a count of these.
+  Up to 5 are the moves by either side that lost the most expected points while the game was still open.
+  Up to 2 more are good moves: brilliant ones first, then a piece given for less by the best move, then the player's best answer to a mistake or blunder.
   `fen` is the position before the move, and `win_before` and `win_after` are the mover's win chance.
   `pattern` is the title of the kind of mistake and is `null` for the opponent's moves.
 - `moves` has every move.
@@ -866,7 +868,7 @@ A `GameSummary` plus everything the review screen shows.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
   Every move has one, by fixed rules from the position, never written by a model.
   `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
-  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, the best answer to a mistake or blunder, and the last move.
+  `stop` is true for the moves a review stops at: the player's inaccuracies and worse, the opponent's mistakes and blunders, brilliant moves, a mate the player missed or allowed, a piece given for less by the best move, the best answer to a mistake or blunder unless it only takes the piece that has just moved, and the last move.
 - For a game that is not analysed, `report` and `depth` are `null` and `moments` and `moves` are empty.
   `line` then has its moves as `{ "uci", "san" }`, so that it can be played through; it is empty for an analysed game.
 - While the job `game` looks at it, the review grows: `moves` has the first moves of the game as far as what is said about them will stay, and `moments` the moments among those.

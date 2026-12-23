@@ -310,12 +310,17 @@ def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
 
 _VERB = re.compile(
     r"(?:Allows|Attacks|Castles|Completes|Develops|Does|Forks|Gets|Gives|Holds|Keeps|Lets|Loses|Makes|Misses|Moves"
-    r"|Protects|Sets|Takes|Threatens|Wins)\b"
+    r"|Protects|Sets|Takes|Threatens|Turns|Wins)\b"
 )
-_SAYS_HOW = re.compile(r"\b(for free|win|wins|won|mate|Forks|which|guarded|under attack|take back|chance to)\b", re.I)
+_SAYS_HOW = re.compile(
+    r"\b(for free|win|wins|won(?! game)|mate|Forks|which|guarded|under attack|take back|chance to"
+    r"|lets \w+ take|but \S+ takes|pawn run)\b",
+    re.I,
+)
 _SAYS_NOTHING = re.compile(
-    r"There was|Castling was better|Fine, though|(?:You|They|White|Black) keeps? the|Keeps the|Holds on"
-    r"|The best there is|Completely winning|The game is already lost"
+    r"There was|Gives .*, and nothing is better|Castling was better|Fine, though"
+    r"|(?:You|They|White|Black) keeps? the|Keeps the|Holds on|The best there is|Completely winning"
+    r"|The game is already lost"
 )
 _ONLY_GOES = re.compile(r" goes to [a-h][1-8](?: and(?= attacks| threatens| protects))?")
 
@@ -347,7 +352,9 @@ def only_attacks(said: str | None) -> bool:
 def lets_win(said: str | None, won: str | None) -> bool:
     """Whether what is wrong with a move is what it lets the other side win, and not what it missed."""
     said = said or ""
-    return bool(re.match(r"(?:Lets \w+ win|Allows|Loses|Leaves)\b", said)) or bool(won and not wins_or_loses(said))
+    return bool(re.match(r"(?:Lets|Allows|Loses|Leaves)\b|Takes .*, but ", said)) or bool(
+        won and not wins_or_loses(said)
+    )
 
 
 def wins_or_loses(said: str | None) -> bool:
@@ -593,8 +600,8 @@ def now(t: Told, voice: Voice) -> str:
     return f"{capital(scored(t.scores[1], t.after))}{_at_the_end(t, voice)}."
 
 
-_WINS_THAT = re.compile(r"\blets \w+ win\b")
-_LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) win\b")
+_WINS_THAT = re.compile(r"\blets \w+ (?:win|take)\b|, but \S+ takes ")
+_LETS = re.compile(r"^(?:Lets|lets) (them|you|White|Black) (win|take)\b")
 
 
 def who_is_better(t: Told, voice: Voice) -> str:
@@ -607,7 +614,7 @@ def who_is_better(t: Told, voice: Voice) -> str:
     if t.won and not wins_or_loses(why):
         why = f"Lets {_object(voice, not t.mover)} win {t.won}"
     if why and (m := _LETS.match(why)):
-        who = {"them": "they win", "you": "you win"}.get(m[1], f"{m[1]} wins")
+        who = {"them": f"they {m[2]}", "you": f"you {m[2]}"}.get(m[1], f"{m[1]} {m[2]}s")
         return f"{stands}: {who}{why[m.end() :].rstrip('.')}{_at_the_end(t, voice)}."
     if not t.fine and len(t.follows) > 1:
         replied, _, does = t.follows[1].partition(": ")
@@ -625,8 +632,11 @@ def who_is_better(t: Told, voice: Voice) -> str:
 
 
 def look_for(told: dict) -> str:
-    """The one check that would have found it, from what the reply to an explained move is."""
+    """The one check that would have found it, from what the reply to an explained move is, or the missed move."""
     if (told["why"] or "").startswith("Misses"):
+        better = told.get("better")
+        if isinstance(better, dict) and not re.search(r"[x+#=]", better["move"]):
+            return "When no check or capture works at once, look for a quiet move that gets one ready."
         return "Before you move, look at every check and capture you have."
     if len(told["what_follows"]) < 2:
         return ""

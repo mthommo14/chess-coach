@@ -276,10 +276,10 @@ def test_the_best_move_says_what_it_would_have_done():
     "fen, uci, reply, said",
     [
         # The knight stood between the bishop and the rook.
-        ("7r/8/3k1n2/8/8/8/1B6/6K1 b - - 0 1", "f6e4", "Bxh8 Kd5", "Lets them win a rook, starting with 2.Bxh8: the "
-         "knight on f6 was in its way."),
-        ("6k1/8/2n5/4N3/8/5N2/6P1/6K1 w - - 0 1", "f3h4", "Nxe5 Kf2", "Lets them win a knight, starting with "
-         "1...Nxe5: the knight on f3 was guarding e5."),
+        ("7r/8/3k1n2/8/8/8/1B6/6K1 b - - 0 1", "f6e4", "Bxh8 Kd5", "Lets them take your rook on h8 for nothing with "
+         "2.Bxh8: the knight on f6 was in its way."),
+        ("6k1/8/2n5/4N3/8/5N2/6P1/6K1 w - - 0 1", "f3h4", "Nxe5 Kf2", "Lets them take your knight on e5 for nothing "
+         "with 1...Nxe5: the knight on f3 was guarding e5."),
         # The rook left the pawn that falls two moves later.
         ("6k1/8/4p3/8/7R/2r4P/8/K7 w - - 0 1", "h4e4", "Rxh3 Kb2", "Lets them win a pawn, starting with 1...Rxh3: the "
          "rook on h4 was guarding h3."),
@@ -291,3 +291,97 @@ def test_the_best_move_says_what_it_would_have_done():
 def test_a_piece_that_falls_comes_with_the_reason(fen, uci, reply, said):
     r = row(fen, uci, 0, -400)
     assert commentary.runs_into([r, after(r, reply)], 0)[0].startswith(said)
+
+
+ROOK_FOR_BISHOP = "r1bq1rk1/p1ppbpp1/2p2n1p/6B1/3Q4/2P2N2/PP3PPP/RN2R1K1 w - - 0 11"
+KEPT_BISHOP = "r1bqkb1r/ppp2ppp/2n2n2/3p4/2BpP3/5N2/PPP2PPP/RNBQ1RK1 w kq - 0 6"
+
+
+@pytest.mark.parametrize(
+    ("fen", "uci", "before", "now", "reply", "said"),
+    [
+        # At the end of the line a rook is gone for a knight. What they saw is that it took a bishop.
+        (ROOK_FOR_BISHOP, "e1e7", -160, -470, "Qxe7 Bxf6 Qxf6 Qxf6 gxf6",
+         "Takes their bishop, but 11...Qxe7 takes your rook."),
+        # The queen behind the pawn attacks something as well, and still the bishop is simply taken.
+        (KEPT_BISHOP, "f3d4", 20, -300, "dxc4 Nxc6 Qxd1 Rxd1 bxc6",
+         "Takes their pawn, but 6...dxc4 takes your bishop on c4."),
+        ("6k1/5ppp/8/3p4/2B5/8/5PPP/6K1 w - - 0 1", "h2h3", 300, -100, "dxc4 Kf1 Kf8",
+         "Lets them take your bishop on c4 for nothing with 1...dxc4."),
+        # When what was seen is what is counted, it also says what guarded the square.
+        ("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3", "h5e5", 30, -900, "Nxe5 d4 Nc6",
+         "Lets them win a queen for a pawn: the knight on c6 guarded e5."),
+    ],
+)  # fmt: skip
+def test_a_loss_is_told_as_it_is_seen_on_the_board(fen, uci, before, now, reply, said):
+    r = row(fen, uci, before, now)
+    assert say(r, None, after(r, reply))["comment"].startswith(said)
+
+
+H_PAWN = "r5k1/3p4/2bp1Bp1/p3p1NP/2n5/P2K4/5P1P/6R1 b - - 2 28"
+
+
+def test_a_passed_pawn_that_decides_the_game_is_what_is_wrong_with_the_move():
+    r = row(H_PAWN, "c4a3", 52, -766)
+    short = after(r, "h6 Bb5+ Kc3 Rc8+ Kb3 a4+ Kxa3 Rc3+")
+    assert say(r, None, short)["comment"].startswith(
+        "Lets their pawn run: after 29.h6 it is two moves from becoming a queen. "
+    )
+    longer = after(r, "h6 e4+ Kd2 Kf8 h7 e3+ Kc1 Bd5 h8=Q+ Bg8")
+    assert "after 29.h6 it becomes a queen with 33.h8=Q+." in say(r, None, longer)["comment"]
+    alone = row("7k/8/8/1P6/8/7p/7P/7K b - - 0 1", "h8g8", 0, -900)
+    assert (
+        "after 2.b6 nothing can stop it from becoming a queen." in say(alone, None, after(alone, "b6 Kf8"))["comment"]
+    )
+    level = row(H_PAWN, "c4a3", 52, -150)  # by the score the pawn does not decide anything
+    assert "run" not in say(level, None, short)["comment"]
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "said"),
+    [(900, -550, "Turns a won game into a lost one."), (900, -200, "Turns a won game into a worse one."),
+     (900, 0, "Turns a won game into a level one."), (200, -550, "Turns a good game into a lost one."),
+     (200, 0, "Gives your advantage away.")],
+)  # fmt: skip
+def test_how_bad_a_move_is_follows_from_the_two_numbers(before, now, said):
+    r = row("4k3/pp6/8/8/8/8/PP6/4K3 w - - 0 1", "e1e2", before, now, "Kd2 Kd7")
+    nxt = after(r, "Kd7 Kd3")
+    assert say(r, None, nxt)["comment"].startswith(said)
+    assert commentary.runs_into([r, nxt], 0)[0].startswith(said)
+
+
+def test_a_review_does_not_stop_at_taking_what_has_just_moved():
+    slip = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
+    takes = after(slip, "dxe4 Kd2 Ke7")
+    rest = after(takes, "Kd2 Ke7")
+    told = commentary.comments([slip, takes, rest])
+    assert [t["stop"] for t in told] == [True, False, True]
+    assert commentary.good_moments([slip, takes, rest], told) == []
+
+
+def test_the_good_moments_are_two_at_most_and_brilliant_ones_first():
+    slip = row(FORKS, "b7b6", 580, 340, "Qg5 d4", mine=False)
+    answer = after(slip, "Nc6 Qg5 d4 Rg8")
+    rows = [slip, answer, after(answer, "Qg5 d4 Rg8"), after(after(answer, "Qg5 d4 Rg8"), "d4 Rg8")]
+    told = commentary.comments(rows)
+    assert commentary.good_moments(rows, told) == [22]
+    told[2]["mark"] = "brilliant"
+    assert commentary.good_moments(rows, told) == [23, 22]
+    theirs = [r | {"mine": not r["mine"]} for r in rows]  # what is said of my mistake tells the answer to it already
+    assert commentary.good_moments(theirs, commentary.comments(theirs)) == []
+    told[3]["mark"] = "brilliant"
+    assert commentary.good_moments(rows, told) == [23, 24]
+
+
+def test_a_piece_given_for_less_and_rightly_gets_a_word():
+    greek = row("rnbq1rk1/pp2bppp/8/3pP3/2pP4/2PB1N2/P1P3PP/R1BQ1RK1 w - - 0 10", "d3h7", 50, 50, "Bxh7+ Kxh7 Ng5+ Kg6")
+    out = say(greek, None, after(greek, "Kxh7 Ng5+ Kg6 h4"))
+    assert out["comment"] == "Gives your bishop for a pawn, and nothing is better." and out["stop"]
+    declined = say(greek, None, after(greek, "Kh8 Ng5 g6"))
+    assert not declined["comment"].startswith("Gives")
+
+
+def test_somebody_new_reads_no_number():
+    slip = row(HANGS, "c3e4", 300, -300, "Nxd5 Kd7 Kd2")
+    said = commentary.runs_into([slip, after(slip, "dxe4 Kd2 Ke7")], 0, by_number=None)[0]
+    assert said == "Lets them win a knight: the pawn on d5 guarded e4."

@@ -84,7 +84,8 @@ def runs_into(fen: str, text: str) -> dict:
     best, after = evaluate(start, depth), evaluate(b, depth)
     row = analyse.move_rows(g := _as_game(b, not b.turn), *analyse.read_positions(g), [best, after], [DEPTH] * 2)[0]
     reply = {"fen_before": b.fen(), "best_line": b.variation_san(after[2]) if after[2] else None, "san": ""}
-    comment, enough = commentary.runs_into([row, reply], 0, by_number=level.reads_scores())
+    by_number = None if level.current().name == "new" else level.reads_scores()
+    comment, enough = commentary.runs_into([row, reply], 0, by_number=by_number)
     # The puzzle was checked with another search, so close to its limit this one can like a move that it refuses.
     # The puzzle's word counts: the move gets no good label, and nothing is played as if it were bad.
     bad = row["cls"] in commentary.BAD
@@ -119,6 +120,15 @@ def smallest_slip(b: chess.Board, color: str, game_id: str | None = None) -> dic
         return None
     return {"move": words.numbered(worst["fen_before"], [worst["uci"]]), "san": worst["san"],
             "fen": worst["fen_before"], "cost": round(100 * worst["loss"])}  # fmt: skip
+
+
+def mate_sooner(b: chess.Board, color: str, game_id: str | None = None) -> int:
+    """How many moves sooner `color`, who mated in `b`, could have mated, by the mates Stockfish saw on the way."""
+    if not b.is_checkmate() or b.turn == (color == "white"):
+        return 0
+    sign = 1 if color == "white" else -1
+    mine = [sign * r["eval_before_cp"] for r in _played(b, color, game_id) if r["mine"]]
+    return max((len(mine) - i - (MATE_CP - cp) for i, cp in enumerate(mine) if cp >= commentary.MATE_FROM), default=0)
 
 
 def costliest(b: chess.Board, color: str, game_id: str | None = None) -> dict | None:

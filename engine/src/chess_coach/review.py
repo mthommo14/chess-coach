@@ -244,11 +244,12 @@ def build(game: dict, moves: list[dict], labels: dict[int, dict], report: dict) 
     curve = classify.win_curve(moves)
     summary = _summary(game | report)
     told = commentary.comments(moves, _ending(summary), others=summary["players"] is not None)
+    moments = sorted({*classify.key_moments(moves), *commentary.good_moments(moves, told)})
     return summary | {
         "report": {k: report[k] for k in ("accuracy_opening", "accuracy_middlegame", "accuracy_endgame", "worst_phase",
                                           "chances", "chances_taken", "best_win", "worst_win", "clock_move_20",
                                           "under_a_minute_from", "turning_ply")},
-        "moments": [moment(by_ply[p], by_ply.get(p - 1), labels.get(p)) for p in classify.key_moments(moves)],
+        "moments": [moment(by_ply[p], by_ply.get(p - 1), labels.get(p)) for p in moments],
         "moves": [
             {"ply": m["ply"], "san": m["san"], "uci": m["uci"], "fen_before": m["fen_before"],
              "label": "Best" if m["san"].endswith("#") else m["cls"],
