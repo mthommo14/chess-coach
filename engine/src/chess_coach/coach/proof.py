@@ -69,6 +69,14 @@ EVEN = re.compile(
     r"|\b(?:even|level|equal) (?:in |on )?(?:material|points)\b|\b(?:the )?same material\b"
     r"|\bpoints (?:are|stay) (?:even|level|equal)\b", re.I
 )  # fmt: skip
+# What a note of a lesson says besides: whose lead it is, and that nobody is better.
+SUBJECT = re.compile(r"\b(you|they|white|black)\b", re.I)
+BEHIND = re.compile(r"\b(?:down|behind)\b", re.I)
+POINTS_AHEAD = re.compile(rf"\b(?P<n>{_N}) points? {_WAY}\b", re.I)
+ABOUT_LEVEL = re.compile(
+    r"\b(?:it|this|that|position|game|line|chances|everything)(?:'s| is| are| stays?| remains?)?"
+    r"(?: still| now| all| about| roughly| nearly| dead)* (?:level|equal|even)\b(?! (?:in|on) )", re.I
+)  # fmt: skip
 # "The line is on your board now." and nothing more.
 STAGE = re.compile(
     r"(?:(?:the|that|this) (?:line|board|version)\b[^,:;]*\b(?:board|shows?|plays?|playing)\b"
@@ -217,6 +225,32 @@ def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
         if 0 not in leads:
             for m in EVEN.finditer(text):
                 out.append((m[0], f'"{m[0]}" is wrong: one side has more. Say it as `count` does.'))
+    return out
+
+
+def untrue(text: str, boards: list[chess.Board], standings: list[str], me: chess.Color) -> list[str]:
+    """The words of a note about who has more and who is better that hold in none of these positions. `standings` is
+    what `facts.standing` says about them."""
+
+    def color(word: str) -> chess.Color:
+        word = word.lower()
+        return word == "white" if word in ("white", "black") else (word == "you") == me
+
+    leads = {exchange.balance(b, me) for b in boards}
+    claims = [_claims(s) for s in standings]
+    better = {(color(side), much) for c in claims for side, much in c}
+    out = []
+    for said in sentences(text):
+        for m in [*AHEAD_BY.finditer(said), *POINTS_AHEAD.finditer(said)]:
+            named = m.groupdict()
+            lead = _n(named["n"]) if "n" in named else _worth(m["before"] or m["after"])
+            lead = -lead if BEHIND.search(m[0]) else lead
+            of = SUBJECT.findall(said[: m.start()])
+            if not leads & ({lead if color(of[-1]) == me else -lead} if of else {lead, -lead}):
+                out.append(m[0])
+        out += [m[0] for m in EVEN.finditer(said) if 0 not in leads]
+        out += [m[0] for m in BETTER.finditer(said) if not {(color(s), n) for s, n in _claims(m[0])} <= better]
+        out += [m[0] for m in ABOUT_LEVEL.finditer(said) if all(claims)]
     return out
 
 

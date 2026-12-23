@@ -503,7 +503,10 @@ Jobs of different players run side by side, so a review of one game does not wai
 ### Opening lessons
 
 `draft_opening_lesson` builds three to six lines from the opening book, the player's own games and Stockfish.
-The coach writes only the words, and `create_opening_lesson` refuses a note that names a move outside the lines.
+For somebody at `strong` or `master` the lines part at the first position where they have more than one good move, with a line for each of up to three of those.
+The coach writes only the words.
+`create_opening_lesson` refuses a note that names a move outside the lines, or that says something about who has more material or who is better that the board and Stockfish do not.
+`correct_opening_lesson` changes the words of a stored lesson, with the same checks.
 
 ## The MCP server
 

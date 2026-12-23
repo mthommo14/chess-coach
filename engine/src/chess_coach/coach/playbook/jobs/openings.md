@@ -1,5 +1,5 @@
 ---
-tools: find_openings, list_openings, draft_opening_lesson, create_opening_lesson
+tools: find_openings, list_openings, draft_opening_lesson, create_opening_lesson, correct_opening_lesson
 ---
 # Openings
 
@@ -22,8 +22,14 @@ To make one:
      The draft says what a move attacks, saves or threatens. It is enough: write the notes from it without looking up single moves.
    - A note on a move that lines share shows in all of them, so write it once.
    - Every move, number or evaluation comes from the draft, written as the draft numbers it (3.f4, 3...d5) or by its piece move (Nf3, exf4).
-   - Use win chances only to say a line is level or one side is clearly better. Never call a move "the main line" or "the most popular" beyond what the draft's counts say.
+   - Who has more and who is better are in the draft after the move that changes them: use those words, never stronger ones.
+     A lesson that says anything else is refused.
+   - A line answers the moves in it and nothing else: never say that a setup works against everything.
+   - Never call a move "the main line" or "the most popular" beyond what the draft's counts say.
+   - When the draft has a `choice`, the player knows the moves before it. Begin there: name the position, then each try with its score and what it aims for.
+     Put that position on the board, not the first move.
 3. Say what to do first: step through the main line, then drill it.
+4. When a note of a lesson they keep turns out to be wrong, say so and put it right with `correct_opening_lesson`.
 
 `get_training_history` lists the lessons, the drills finished in each line and the mistakes in the last one.
 

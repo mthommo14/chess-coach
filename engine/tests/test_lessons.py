@@ -4,7 +4,8 @@ import chess
 import chess.engine
 import pytest
 
-from chess_coach import config, lessons, openings, pictures, training
+from chess_coach import config, lessons, openings, pictures, state, training
+from chess_coach.coach import tools
 from chess_coach.openings import Book, GameIndex, Opening, game_rows, key, parse_pgn_moves
 
 LINES = [
@@ -102,6 +103,105 @@ def test_draft_is_valid_and_the_same_every_time(book, data_dir):
     assert {m["source"] for m in main["moves"][:9]} == {"book"}
     assert main["moves"][9]["source"] == "engine"
     assert "If they take with 3...exf4, Accepted" in [line["name"] for line in found["lines"]]
+    assert found["choice"] is None
+
+
+# ---------- what a lesson says is so ----------
+
+NORWEGIAN = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 b5 5. Bb3 Na5 6. Bxf7+ Kxf7 7. Nxe5+"
+
+
+@pytest.fixture
+def gave_a_bishop(data_dir) -> dict:
+    """A draft of one line in which White gives a bishop for two pawns, rated a little better for Black at the end."""
+    spanish = opening("C70", "Ruy Lopez: Morphy Defense, Norwegian Variation", "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6")
+    moves, _ = parse_pgn_moves(NORWEGIAN)
+    engine = FakeEngine({key(lessons.board_after(moves)): -120})
+    drafter = lessons.Drafter(Book([spanish]), None, lessons.Evaluator(engine), spanish, "white")
+    return drafter.render([(tuple(moves), ["engine"] * len(moves), "Main line")])
+
+
+def said(found: dict, note: str, ply: int = 13, intro: str = "White takes on f7.") -> dict:
+    return lessons.apply_text(found, "The Norwegian", intro, [{"line_id": "l1", "ply": ply, "note": note}], {})
+
+
+@pytest.mark.parametrize("note", [
+    "Material is level, and their king is in the open.",
+    "You are a pawn up.",
+    "You're 2 points behind.",
+    "They are a pawn down.",
+    "You're a little better here.",
+    "The position is about level.",
+    "Black is winning.",
+])  # fmt: skip
+def test_a_note_says_who_has_more_and_who_is_better_as_it_is(gave_a_bishop, note):
+    """The Ruy Lopez lesson said "Material is level" here, and the Scotch "you're a little better" of a level line."""
+    with pytest.raises(lessons.LessonError, match="you are 1 point behind, they are a little better"):
+        said(gave_a_bishop, note)
+
+
+@pytest.mark.parametrize("note", [
+    "You are a pawn down, and they are a little better.",
+    "You are 1 point behind. Their king has to walk.",
+    "Black is a pawn up.",
+    "The king is in the open.",
+    "A bishop is worth 3 points, and you have two pawns for it.",
+])  # fmt: skip
+def test_a_note_that_is_so_stays(gave_a_bishop, note):
+    assert said(gave_a_bishop, note)["lines"][0]["moves"][12]["note"] == note
+
+
+def test_a_note_in_the_middle_of_a_trade_may_say_how_it_ends(gave_a_bishop):
+    assert said(gave_a_bishop, "You give the bishop and end a pawn down.", ply=11)
+    with pytest.raises(lessons.LessonError, match="is not so"):
+        said(gave_a_bishop, "You take back and material is level.", ply=11)
+
+
+def test_the_intro_is_held_to_the_lines(gave_a_bishop):
+    with pytest.raises(lessons.LessonError, match='the intro says "you are winning"'):
+        said(gave_a_bishop, "The king is in the open.", intro="In this line you are winning.")
+
+
+def test_a_strong_player_is_told_by_their_own_scale(gave_a_bishop, monkeypatch):
+    monkeypatch.setattr(lessons.level, "reads_scores", lambda: True)
+    assert said(gave_a_bishop, "They are clearly better.")
+
+
+def test_the_coach_puts_a_stored_lesson_right(gave_a_bishop, data_dir):
+    lesson = said(gave_a_bishop, "The king is in the open.")
+    lesson["lines"][0]["moves"][12]["note"] = "Material is level."  # as it was stored before notes were checked
+    state.create_lesson("lesson_1", lesson | {"links": []}, None, None)
+    state.record_drill("lesson_1", "l1", 0, True)
+    note = {"line_id": "l1", "ply": 13, "note": "You have two pawns for the bishop."}
+    out = tools.correct_opening_lesson({"lesson_id": "lesson_1", "notes": [note]})
+    assert out["corrected"] == "The Norwegian"
+    now = state.get_lesson("lesson_1")
+    assert now["lines"][0]["moves"][12]["note"] == note["note"] and now["intro"] == "White takes on f7."
+    assert now["lines"][0]["drills"] == 1
+    with pytest.raises(tools.ToolError, match="is not so"):
+        tools.correct_opening_lesson({"lesson_id": "lesson_1", "intro": "You are winning."})
+    with pytest.raises(tools.ToolError, match="no lesson"):
+        tools.correct_opening_lesson({"lesson_id": "lesson_2", "intro": "Nothing."})
+
+
+# ---------- where a strong player has to choose ----------
+
+
+def test_a_lesson_for_a_strong_player_begins_where_they_have_to_choose(book, data_dir, monkeypatch):
+    """A 2100 got one passive setup, eight moves deep, with a line for each small move of the opponent's in it."""
+    at = lessons.board_after(parse_pgn_moves("1. e4 e5 2. Nc3 Nf6")[0])
+    scores = {key(lessons.Drafter._then(at, m.uci())): -300 for m in at.legal_moves}
+    for uci, cp in {"f2f4": 20, "g1f3": 35, "f1c4": 10, "g2g3": -5}.items():
+        scores[key(lessons.Drafter._then(at, uci))] = cp
+    monkeypatch.setattr(lessons.Drafter, "_engine_top", lambda self, board: ["g1f3", "f1c4", "g2g3"])
+    vienna = book.by_name("Vienna Game")
+    drafter = lessons.Drafter(book, None, lessons.Evaluator(FakeEngine(scores)), vienna, "white")
+    found = drafter.draft(by_choice=True)
+    assert lessons.problems(found, book) == []
+    assert found["choice"]["moves"] == [m["uci"] for m in found["lines"][0]["moves"][:4]]
+    assert found["choice"]["tries"] == {"g1f3": 35, "f2f4": 20, "f1c4": 10}
+    names = [line["name"] for line in found["lines"][:3]]
+    assert names == ["You play 3.Nf3", "You play 3.f4, Vienna Gambit", "You play 3.Bc4"]
 
 
 def test_the_picture_of_a_lesson_is_the_end_of_the_openings_own_moves(book, data_dir, monkeypatch):

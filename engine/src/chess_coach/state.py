@@ -476,15 +476,27 @@ def get_board_event(event_id: str) -> dict | None:
 # ---------- opening lessons ----------
 
 
+def _lines_json(lesson: dict) -> str:
+    return json.dumps([{"id": ln["id"], "name": ln["name"], "moves": ln["moves"]} for ln in lesson["lines"]])
+
+
 def create_lesson(lesson_id: str, lesson: dict, puzzle_set_id: str | None, session_id: str | None) -> None:
-    lines = [{"id": ln["id"], "name": ln["name"], "moves": ln["moves"]} for ln in lesson["lines"]]
     with connect() as con:
         con.execute(
             "INSERT INTO lessons (id, title, opening_name, eco, side, intro, lines_json, links_json, puzzle_set_id, "
             "session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (lesson_id, lesson["title"], lesson["opening"]["name"], lesson["opening"]["eco"], lesson["side"],
-             lesson["intro"], json.dumps(lines), json.dumps(lesson["links"]), puzzle_set_id, session_id, now_iso()),
+             lesson["intro"], _lines_json(lesson), json.dumps(lesson["links"]), puzzle_set_id, session_id, now_iso()),
         )  # fmt: skip
+
+
+def save_lesson_text(lesson_id: str, lesson: dict) -> None:
+    """The words of a stored lesson, changed. Its drills and puzzles stay."""
+    with connect() as con:
+        con.execute(
+            "UPDATE lessons SET title = ?, intro = ?, lines_json = ? WHERE id = ?",
+            (lesson["title"], lesson["intro"], _lines_json(lesson), lesson_id),
+        )
 
 
 def _drills(con: sqlite3.Connection, lesson_id: str) -> dict[str, dict]:

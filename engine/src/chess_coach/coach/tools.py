@@ -72,6 +72,7 @@ LABELS = {
     "find_openings": "Looking up the opening",
     "draft_opening_lesson": "Drafting the lesson",
     "create_opening_lesson": "Creating the lesson",
+    "correct_opening_lesson": "Correcting the lesson",
     "list_games": "Looking at your games",
     "review_game": "Reviewing the game",
     "get_mistakes": "Looking for repeated mistakes",
@@ -276,17 +277,34 @@ def find_openings(args: dict) -> dict:
     return {"exact": exact, "openings": out, "summary": summary}
 
 
-def _line_text(line: dict) -> dict:
-    moves = []
-    pos = chess.Board()
-    for i, m in enumerate(line["moves"]):
-        move = chess.Move.from_uci(m["uci"])
-        does = commentary.what_it_does(pos, move)
-        pos.push(move)
+def _line_text(line: dict, voice: facts.Voice, before: list[dict]) -> dict:
+    """The moves of a line from where it leaves the lines `before` it: where each is from and what it does, who has
+    more when that changes, and who is better when that changes much and at the end."""
+    same, other = max(((lessons.shared(line, one), one["id"]) for one in before), default=(0, ""), key=lambda s: s[0])
+    moves: list[str] = []
+    pos, lead, told = chess.Board(), facts.lead(chess.Board(), voice), 50.0
+    for i, (m, (after, win)) in enumerate(zip(line["moves"], lessons.positions(line), strict=True)):
         seen = f"{round(m['popularity'] * m['games'])} of {m['games']} of your games" if m["games"] else "no games"
-        moves.append(f"ply {i + 1}: {openings.move_number(i, m['san'])} ({m['by']}, {m['source']}, {seen}, "
-                     f"win {m['win']:.0f})" + (f" {does}" if does else ""))  # fmt: skip
-    return {"id": line["id"], "name": line["name"], "moves": moves}
+        said = f"ply {i + 1}: {openings.move_number(i, m['san'])} ({m['by']}, {m['source']}, {seen}, win {win:.0f})"
+        if does := commentary.what_it_does(pos, chess.Move.from_uci(m["uci"])):
+            said += f" {does}"
+        if (now := facts.lead(after, voice)) != lead:
+            said, lead = f"{said}; {now}", now
+        if abs(win - told) >= lessons.HIS_MAX_LOSS or i == len(line["moves"]) - 1:
+            said, told = f"{said}; {facts.standing(win, voice, voice.player)}", win
+        moves.append(said)
+        pos = after
+    starts = {"starts": f"as {other} to ply {same}"} if same else {}
+    return {"id": line["id"], "name": line["name"], **starts, "moves": moves[same:]}
+
+
+def _choice_text(choice: dict, voice: facts.Voice) -> dict:
+    """The first place where the player has more than one good move, with the score of each."""
+    tries = []
+    for uci, cp in choice["tries"].items():
+        stands = facts.standing(win_pct(cp if voice.player == chess.WHITE else -cp), voice, voice.player)
+        tries.append(f"{numbered(choice['fen'], [uci])}: {facts.scored(facts.score(cp, voice), stands)}")
+    return {"fen": choice["fen"], "after": numbered(chess.STARTING_FEN, choice["moves"]), "tries": tries}
 
 
 def _leave_text(leave: dict) -> str:
@@ -321,12 +339,14 @@ def draft_opening_lesson(args: dict, session_id: str | None = None) -> dict:
         raise ToolError(str(err)) from err
     draft_id = lessons.keep_draft(found)
     _remember_lines(session_id, found["lines"])
-    record = found["your_record"]
+    record, voice = found["your_record"], lessons.voice_for(side)
+    choice = {"choice": _choice_text(found["choice"], voice)} if found["choice"] else {}
     return {
         "draft_id": draft_id,
         "opening": found["opening"],
         "side": side,
-        "lines": [_line_text(line) for line in found["lines"]],
+        **choice,
+        "lines": [_line_text(line, voice, found["lines"][:i]) for i, line in enumerate(found["lines"])],
         "your_record": (_record_text(record) | {"leaves": [_leave_text(lv) for lv in record["leaves"]]})
         if record
         else None,
@@ -348,6 +368,15 @@ def create_opening_lesson(args: dict, session_id: str | None) -> dict:
         "lesson": summary,
         "summary": f'Created "{summary["title"]}" with {summary["line_count"]} lines and {puzzles} puzzles',
     }
+
+
+def correct_opening_lesson(args: dict) -> dict:
+    try:
+        title = lessons.correct(str(args.get("lesson_id") or ""), args.get("title"), args.get("intro"),
+                                args.get("notes") or [])  # fmt: skip
+    except lessons.LessonError as err:
+        raise ToolError(str(err)) from err
+    return {"corrected": title, "summary": f'Corrected "{title}"'}
 
 
 def get_training_history(args: dict) -> dict:
@@ -1060,6 +1089,18 @@ POSITION_SOURCE = {
     },
     "highlights": _STR_LIST | {"description": "squares to tint on the starting position", "maxItems": 8},
 }  # fmt: skip
+_LESSON_NOTES = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "line_id": {"type": "string"},
+            "ply": {"type": "integer", "minimum": 1},
+            "note": {"type": "string"},
+        },
+        "required": ["line_id", "ply", "note"],
+    },
+}
 _PLACE = {
     "place": {
         "type": "string",
@@ -1283,7 +1324,8 @@ SPECS: list[Spec] = [
         "draft_opening_lesson",
         "Draft an opening lesson: 3 to 6 lines from the opening's own moves, each move from the book, the player's "
         "games or Stockfish, with the win chance after it, how often their games played it, and their record and where "
-        "the games leave the lines. Can take a minute for an opening not drafted before.",
+        "the games leave the lines. For a strong player it begins where they first have to choose, with a line for "
+        "each good move there. Can take a minute for an opening not drafted before.",
         {
             "type": "object",
             "properties": {
@@ -1306,17 +1348,8 @@ SPECS: list[Spec] = [
                 "draft_id": {"type": "string"},
                 "title": {"type": "string", "description": "a few words, at most 60 characters"},
                 "intro": {"type": "string", "description": "a few sentences: what the opening is for and the plan"},
-                "notes": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "line_id": {"type": "string"},
-                            "ply": {"type": "integer", "minimum": 1},
-                            "note": {"type": "string"},
-                        },
-                        "required": ["line_id", "ply", "note"],
-                    },
+                "notes": _LESSON_NOTES
+                | {
                     "description": "a note on the moves that matter: one or two short sentences on the idea, at most "
                     "160 characters; a note on a move shared by several lines shows in all of them",
                 },
@@ -1330,6 +1363,23 @@ SPECS: list[Spec] = [
         },
         annotations=WRITES,
         run=create_opening_lesson,
+    ),
+    Spec(
+        "correct_opening_lesson",
+        "Put right what a lesson the player keeps says, when a note, its intro or its title turns out to be wrong. "
+        "Give only what changes. Its moves stay as they are.",
+        {
+            "type": "object",
+            "properties": {
+                "lesson_id": {"type": "string"},
+                "title": {"type": "string"},
+                "intro": {"type": "string"},
+                "notes": _LESSON_NOTES,
+            },
+            "required": ["lesson_id"],
+        },
+        annotations=WRITES,
+        run=lambda args, _: correct_opening_lesson(args),
     ),
     Spec(
         "list_games",

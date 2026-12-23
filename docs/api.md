@@ -720,6 +720,7 @@ A `LessonSummary` plus:
 
 - `intro` is a few sentences of Markdown from the coach on what the opening is for and the plan.
 - `lines` are in the order the coach should teach them, the main line first.
+  For a player at `strong` or `master` the first of them part where the player has more than one good move, the best move first.
 - `your_record` is his games, in every time class, that reached the opening's position with him on the lesson's side, or `null` when there are none.
   `leaves` lists where those games most often left the lesson's lines, most games first, at most three: the position, the move played there, who played it (`you` or `opponent`), the lesson's moves at that position, and in how many games.
   It is worked out from his games each time the lesson is read, so it keeps up with new games.

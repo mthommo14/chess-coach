@@ -123,6 +123,11 @@ def _counted(lead: int, voice: Voice) -> str:
     return _lead(lead, voice) if lead else "the points are level"
 
 
+def lead(board: chess.Board, voice: Voice) -> str:
+    """`you are 1 point behind`."""
+    return _counted(exchange.balance(board, chess.WHITE if voice.player is None else voice.player), voice)
+
+
 def count(board: chess.Board, voice: Voice) -> str:
     """What each side has and who has more: nobody who reads it has to count pieces."""
     first = chess.WHITE if voice.player is None else voice.player

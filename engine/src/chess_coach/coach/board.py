@@ -437,7 +437,7 @@ def _lesson_block(info: dict, screen: chess.Board, session_id: str | None) -> li
     out = [f'{head}. Line {line["id"]}, "{line["name"]}": {doing}.', f"The line: {numbered(start.fen(), ucis)}."]
     notes = [f"{openings_move(i, m['san'])} {m['note']}" for i, m in enumerate(line["moves"]) if m.get("note")]
     if notes:
-        out.append("Its notes: " + " | ".join(notes))
+        out.append("Its notes (correct_opening_lesson puts a wrong one right): " + " | ".join(notes))
     board = chess.Board()
     where = 0 if key(board) == key(screen) else None
     seen = [board.copy(stack=False)]
