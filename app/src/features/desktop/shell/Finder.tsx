@@ -48,7 +48,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
           aria-controls="found"
           aria-activedescendant={found.length > 0 ? `found-${on}` : undefined}
           aria-label="Search"
-          placeholder="Find something, or say what to do"
+          placeholder="Search, or say what to do"
           autoFocus
           autoComplete="off"
           spellCheck={false}
