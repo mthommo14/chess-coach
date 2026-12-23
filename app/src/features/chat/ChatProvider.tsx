@@ -11,8 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { api, ApiError, streamChat } from '@/api/client';
-import { ChatProtocolError } from '@/api/sse';
+import { api, ApiError } from '@/api/client';
 import type { BoardEvent, BoardState, Profile } from '@/api/types';
 import { haptics } from '@/lib/haptics';
 import { localId } from '@/lib/ids';
@@ -27,6 +26,7 @@ import {
   type TranscriptItem,
   type UserItem,
 } from './chatReducer';
+import { runTurn } from './runTurn';
 import { shouldTickStreamHaptic, STREAM_HAPTICS_ENABLED, type StreamingMark } from './streamHaptics';
 
 const STORAGE_KEY = 'chess-coach.chat.v1';
@@ -133,58 +133,32 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
     loadProfile();
   }, [loadProfile]);
 
-  const runTurn = useCallback(async (user: UserItem, retry: boolean) => {
-    // At most two tries: the second only when the backend no longer has the saved conversation.
-    let resend = retry;
-    let newConversation = false;
-    for (;;) {
-      const assistantId = localId('a');
-      const sessionId = newConversation ? null : stateRef.current.sessionId;
-      dispatch({ type: 'turn_started', user, assistantId, now: new Date().toISOString(), retry: resend });
-      const controller = new AbortController();
-      abortRef.current = controller;
-      try {
-        const result = await streamChat(
-          {
-            session_id: sessionId,
-            message: user.text,
-            ...(user.board ? { board: user.board } : {}),
+  const startTurn = useCallback(
+    (user: UserItem, retry: boolean) => {
+      void runTurn(
+        {
+          sessionId: () => stateRef.current.sessionId,
+          dispatch,
+          onStart: (controller) => {
+            abortRef.current = controller;
           },
-          (event) => {
-            dispatch({ type: 'event', event, partId: localId('p') });
+          onEvent: (event) => {
             if (event.event === 'board') for (const listener of boardListeners.current) listener(event.data);
           },
-          controller.signal,
-        );
-        setConnection('ok');
-        // The backend is back: fetch the profile if the launch check missed it.
-        if (profileRef.current === null) loadProfile();
-        if (!result.completed) dispatch({ type: 'stream_closed_early' });
-      } catch (error) {
-        if (controller.signal.aborted) {
-          dispatch({ type: 'stream_closed_early' });
-        } else if (error instanceof ApiError && error.code === 'not_found' && sessionId !== null) {
-          // The backend no longer has this conversation (its state was reset): carry on in a new one.
-          dispatch({ type: 'session_lost', noticeId: localId('n'), now: new Date().toISOString() });
-          resend = true;
-          newConversation = true;
-          continue;
-        } else if (error instanceof ApiError) {
-          if (error.code === 'unavailable') setConnection('unreachable');
-          dispatch({ type: 'turn_failed', code: error.code, message: error.message });
-        } else {
-          const message =
-            error instanceof ChatProtocolError
-              ? error.message
-              : "Something went wrong while reading the coach's reply.";
-          dispatch({ type: 'event', event: { event: 'error', data: { code: 'internal', message } }, partId: localId('p') });
-        }
-      } finally {
-        if (abortRef.current === controller) abortRef.current = null;
-      }
-      return;
-    }
-  }, [loadProfile]);
+          onReach: (reached) => {
+            setConnection(reached ? 'ok' : 'unreachable');
+            // The backend is back: fetch the profile if the launch check missed it.
+            if (reached && profileRef.current === null) loadProfile();
+          },
+        },
+        user,
+        retry,
+      ).finally(() => {
+        abortRef.current = null;
+      });
+    },
+    [loadProfile],
+  );
 
   const send = useCallback(
     (text: string, board?: BoardState | null, about?: string | null) => {
@@ -198,10 +172,10 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
         board: board ?? null,
         about: about ?? null,
       };
-      void runTurn(user, false);
+      startTurn(user, false);
       return true;
     },
-    [runTurn],
+    [startTurn],
   );
 
   const sendAnswer = useCallback(
@@ -216,10 +190,10 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
         about,
         answer: note,
       };
-      void runTurn(user, false);
+      startTurn(user, false);
       return true;
     },
-    [runTurn],
+    [startTurn],
   );
 
   const subscribeBoardEvents = useCallback((listener: (event: BoardEvent) => void) => {
@@ -234,8 +208,8 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
     const retryOf = current.error?.retryOf;
     if (!retryOf || current.turn.status !== 'idle') return;
     const user = current.items.find((item): item is UserItem => item.kind === 'user' && item.id === retryOf);
-    if (user) void runTurn(user, true);
-  }, [runTurn]);
+    if (user) startTurn(user, true);
+  }, [startTurn]);
 
   const stop = useCallback(() => {
     const current = stateRef.current;

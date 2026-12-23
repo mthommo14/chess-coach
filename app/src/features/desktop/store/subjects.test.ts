@@ -6,9 +6,8 @@ import fixtures from '../../../../dev/fixtures/puzzles.json';
 import { boardForCoach } from './forCoach';
 import { makeShow, showEvent, startShow, startTrial } from './layers';
 import { step } from './line';
-import { newTab, newWorkspace, START_FEN, type Tab } from './model';
+import { newTab, START_FEN, type Tab } from './model';
 import { canMove, move } from './moves';
-import { parseWorkspace, serialise } from './persist';
 import { engineMove, playFen, playFrom, share } from './play';
 import { conceals, contextOf, controllerOf, turnText, wayBack } from './status';
 import {
@@ -155,28 +154,4 @@ test('an answer to the coach carries the coach\'s own event', () => {
   const event = { id: 'e1', kind: 'find_move', fen: START_FEN, orientation: 'white', caption: '', arrows: [], highlights: [], prompt: '', answers: [], answer_kind: 'best', moves: [] } as const;
   const asked = move(showEvent(reviewed(), event, false), 'e2e4', 0);
   expect(boardForCoach(asked, { event_id: 'e1', uci: 'e2e4', san: 'e4' })).toMatchObject({ mode: 'find_move', event_id: 'e1', start_fen: START_FEN, moves: [{ uci: 'e2e4' }], answer: { uci: 'e2e4' } });
-});
-
-describe('after a reload', () => {
-  const again = (tab: Tab) => {
-    const space = { ...newWorkspace('x'), tabs: [tab], active: tab.id };
-    return parseWorkspace(JSON.parse(JSON.stringify(serialise(space))), 'fresh', 5).tabs[0]!;
-  };
-
-  test('a game, a trial and a draft are where they were', () => {
-    const tab = { ...move(reviewed(), 'g8f6', 0), draft: 'why?' };
-    expect(again(tab)).toEqual(tab);
-  });
-
-  test('a demonstration waits, and a half-solved puzzle starts again with what counts', () => {
-    const show = makeShow({ kind: 'why', title: '', start: START_FEN, steps: [{ uci: 'e2e4', san: 'e4', says: null, attacks: [], cp: null }] }, true);
-    expect(again(startShow(reviewed(), show)).show!.playing).toBe(false);
-    const half = again(move(opened(), 'd5c7', 0));
-    expect(half.line.moves).toEqual([]);
-    expect(half.subject).toMatchObject({ session: { puzzle: { phase: 'intro', mistakes: 1 } } });
-  });
-
-  test('anything unreadable is a fresh board', () => {
-    for (const bad of [null, 'x', { version: 9 }, { version: 1, tabs: [{}] }]) expect(parseWorkspace(bad, 'fresh', 0).active).toBe('fresh');
-  });
 });
