@@ -141,7 +141,9 @@ export function entriesOf(items: readonly TranscriptItem[], told: readonly Told[
     }
     const about = placeOf(item, told);
     const remark = item.kind === 'assistant' && !asked;
-    place = about ?? (remark ? told.length - 1 : place);
+    // A question about another board, such as the game beside the puzzles, is the newest thing in the talk.
+    const elsewhere = item.kind === 'user' && item.board !== null;
+    place = about ?? (remark || elsewhere ? told.length - 1 : place);
     asked = item.kind === 'user';
     const here = after[place] ?? rest;
     // A word on a puzzle stays with what was said of it, and the news stands under both.

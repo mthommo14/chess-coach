@@ -125,6 +125,14 @@ test('news that is about no board stands at the end, and not beside the last rem
   expect(entriesOf([remark, news], [at(0), at(1)]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'remark', 'p1', 'news']);
 });
 
+test('a question about another board stands at the end with its answer, and not at the puzzle that was spoken of before', () => {
+  const at = (ply: number): Told => ({ id: `p${ply}`, spot: { kind: 'ply', ply, fen: `fen${ply}`, flip: false }, parts: [] });
+  const remark = { ...item([text('You found it in the end.')]), id: 'remark', board: { fen: 'x', puzzle: { puzzle_id: 'p', index: 0, status: 'solved', wrong_moves: [] } } } as unknown as AssistantItem;
+  const asks = { kind: 'user', id: 'asks', text: 'Which of my moves cost the most?', createdAt: '', board: { fen: 'the game' } } as unknown as UserItem;
+  const answer = { ...item([text('The rook to f3.')]), id: 'answer' };
+  expect(entriesOf([remark, asks, answer], [at(0), at(1)]).map((entry) => (entry.kind === 'told' ? entry.row.id : entry.item.id))).toEqual(['p0', 'remark', 'p1', 'asks', 'answer']);
+});
+
 test('the tools that are left out are tools of the server', () => {
   const server = readFileSync(join(__dirname, '../../../../../engine/src/chess_coach/coach/tools.py'), 'utf8');
   const labels = server.slice(server.indexOf('LABELS = {'), server.indexOf('SEARCH_SECONDS'));
