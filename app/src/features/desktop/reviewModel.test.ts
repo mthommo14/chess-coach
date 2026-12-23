@@ -1,4 +1,4 @@
-import type { GameReview, ReviewMove } from '@/api/types';
+import type { ReviewMove } from '@/api/types';
 
 import { gradeName, gradeOf, isBad, isMarked, nextStop, previousStop } from './reviewModel';
 

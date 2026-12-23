@@ -195,7 +195,7 @@ def test_a_clue_goes_by_the_answer_of_the_puzzle(monkeypatch):
     for uci in ("h5f7", "e8f7"):
         later.push_uci(uci)
     then = shown(mode="puzzle", puzzle=puzzle, fen=later.fen())
-    assert first.opening("a hint?", then).startswith("It is not a check or a capture.")
+    assert first.opening("a hint?", then).startswith("The move to find is not a check or a capture.")
     # Somewhere the answer never goes there is nothing to go by, and once it is solved there is no secret.
     away = shown(mode="puzzle", puzzle=puzzle, fen=chess.STARTING_FEN)
     assert first.opening("a hint?", away) == ""

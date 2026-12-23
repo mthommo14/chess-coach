@@ -210,7 +210,7 @@ def test_a_clue_is_about_the_move_looked_for_now_and_not_an_earlier_miss(stockfi
     missed = {"fen": start, "uci": "f3h5", "san": "Qh5"}
     solving = {"set_id": None, "puzzle_id": PUZZLE, "index": 0, "status": "solving", "wrong_moves": [missed]}
     first = board.parse_state(board_json(mode="puzzle", puzzle=solving, start_fen=start, fen=start))
-    assert board.clue(first).startswith("It is not a check or a capture.")
+    assert board.clue(first).startswith("The move to find is not a check or a capture.")
     second = board.parse_state(board_json(mode="puzzle", puzzle=solving, start_fen=start, fen=now))
     assert board.clue(second) == "You have a check. Look where it leads."
     # And what must not be told is the move of this position too.

@@ -328,7 +328,7 @@ def attempt(walk_id: str, text: str) -> dict:
     keeps = knowledge.as_good(b) if goal else None
     if keeps and move.uci() in keeps:
         does = "wins too" if goal == "win" else "holds the draw too"
-        return _tried("good", f"{_san(b, move)} {does}. This lesson goes another way. {_clue(here)}", place,
+        return _tried("good", f"{_san(b, move)} {does}. This lesson goes another way. {_with_clue(here)}", place,
                       highlights=piece)  # fmt: skip
     try:
         found = _runs_into(b, move)
@@ -336,7 +336,7 @@ def attempt(walk_id: str, text: str) -> dict:
         found = None
     if found is None and not keeps:
         _missed(here)
-        return _tried("wrong", f"{_san(b, move)} is not the move here. {_clue(here)}", place, highlights=piece)
+        return _tried("wrong", f"{_san(b, move)} is not the move here. {_with_clue(here)}", place, highlights=piece)
     seen = found is not None and found["win_before"] - found["win_after"] > AS_GOOD
     if not seen and not keeps:
         return _tried("good", _also_good(here, _san(b, move)), place, highlights=piece)
@@ -347,7 +347,7 @@ def attempt(walk_id: str, text: str) -> dict:
     if seen and not (keeps and found["comment"].startswith(commentary.ONLY_HOW_BAD)):
         says += f" {facts.sentence(found['comment'])}"
     if place["tries"] > 1:
-        says += f" {_clue(here, more=True)}"
+        says += f" {_with_clue(here, more=True)}"
     return _tried("wrong", says, place, line=found["line"] if seen else None, highlights=piece)
 
 
@@ -390,8 +390,15 @@ def _also_good(here: _Here, san: str) -> str:
     """For a sound move that is not the lesson's: a gambit's own move is often the worse one."""
     about = here.part["id"] == "moves" and here.step.end == len(here.part["moves"]) - 1
     if about and here.plan["win"] is not None and here.plan["win"] < SOUND:
-        return f"{san} is the safer move. This opening asks for a bolder one. {_clue(here)}"
-    return f"{san} is a good move too. This lesson goes another way. {_clue(here)}"
+        return f"{san} is the safer move. This opening asks for a bolder one. {_with_clue(here)}"
+    return f"{san} is a good move too. This lesson goes another way. {_with_clue(here)}"
+
+
+def _with_clue(here: _Here, *, more: bool = False) -> str:
+    """The clue that comes with what is said about a move. A hint that is asked for after it goes a step further."""
+    here.place["clues"] = max(here.place["clues"], 2 if more else 1)
+    state.save_walk_place(here.walk["id"], here.place)
+    return _clue(here, more=more)
 
 
 def _clue(here: _Here, *, more: bool = False) -> str:

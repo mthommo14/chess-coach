@@ -249,7 +249,7 @@ def test_what_a_piece_was_in_danger_from():
         ("6k1/5ppp/8/8/8/n7/5PPP/R1B3K1 w - - 0 1", "a1a3", "Look at everything you can take."),
         ("6k1/5ppp/8/8/8/n7/5PPP/R5K1 w - - 0 1", "a1a3", "There is one thing you can take."),
         ("6k1/5ppp/8/8/8/8/4rPPP/R5K1 b - - 0 1", "e2e1", "You have a check."),
-        ("r5k1/5ppp/8/8/8/2n5/1B3PPP/R5K1 b - - 0 1", "a8d8", "It is not a check or a capture. "),
+        ("r5k1/5ppp/8/8/8/2n5/1B3PPP/R5K1 b - - 0 1", "a8d8", "The move to find is not a check or a capture. "),
         ("4r1k1/5ppp/8/8/8/8/5PPP/4K3 w - - 0 1", "e1d1", "You are in check."),
     ],
 )  # fmt: skip

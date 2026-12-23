@@ -284,6 +284,15 @@ def test_clues_come_a_little_at_a_time(stockfish):
     assert "It was" not in walks.go(walk["id"], "next")["says"]
 
 
+def test_a_hint_goes_further_than_the_clue_that_came_with_a_move(stockfish):
+    """It said again, word for word, what stood under the answer to the move."""
+    walk = at_the_question()
+    said = walks.attempt(walk["id"], "Nc3")
+    assert said["result"] == "good" and said["says"].endswith("Take space in the middle.")
+    hint = walks.help(walk["id"])
+    assert hint["says"] not in said["says"] and hint["highlights"] == ["e4"]
+
+
 # ---------- for whom ----------
 
 

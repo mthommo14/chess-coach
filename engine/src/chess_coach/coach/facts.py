@@ -291,7 +291,7 @@ def clue(board: chess.Board, best: chess.Move, *, more: bool = False) -> str:
         )  # fmt: skip
     else:
         attacked, saved = exchange.threats(board, best), exchange.saves(board, best)
-        said = "It is not a check or a capture. "
+        said = "The move to find is not a check or a capture. "
         if exchange.threatens_mate(board, best):
             said += "Look for a move that threatens mate."
         elif len(attacked) > 1:
