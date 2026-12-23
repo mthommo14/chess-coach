@@ -1,8 +1,10 @@
 // How the app looks and how the coach behaves. Every choice shows on the board beside it at once.
-import { evaluationFor, PIECE_SETS, setAppearance, useAppearance, type PieceSet } from '../../appearance';
+import { evaluationFor, PIECE_SETS, setAppearance, useAppearance, wornColor, type PieceSet } from '../../appearance';
 import { PieceImage } from '../../board/pieces';
 import { usePlayer } from '../../drive/data';
 import { Mini } from '../../Mini';
+import { tintOf } from '../../store/threads';
+import { useWorkspace } from '../../store/workspace';
 import { THREAD_COLORS, type ThreadColor } from '../../threads';
 import { Figurine, pickByKey, Segment } from '../../ui';
 import { Section, Setting } from '../Page';
@@ -27,6 +29,8 @@ export function Looks() {
   const level = usePlayer().data?.level.name ?? null;
   const boardAt = BOARDS.indexOf(look.board);
   const pieceAt = PIECE_SETS.indexOf(look.pieces);
+  // The page has no colour, and pieces are looked at on the squares of the board beside it.
+  const worn = wornColor(look, tintOf(useWorkspace()));
   return (
     <>
       <Section title="Board colours">
@@ -46,7 +50,7 @@ export function Looks() {
         <div className="pieces" role="radiogroup" aria-label="Pieces" onKeyDown={(event) => pickByKey(event, pieceAt, PIECE_SETS.length, (index) => setAppearance({ pieces: PIECE_SETS[index]! }), across(event.currentTarget))}>
           {PIECE_SETS.map((set) => (
             <button key={set} type="button" role="radio" aria-checked={set === look.pieces} tabIndex={set === look.pieces ? 0 : -1} onClick={() => setAppearance({ pieces: set })}>
-              <span>
+              <span data-thread={worn}>
                 <PieceImage code="wN" set={set} />
                 <PieceImage code="bK" set={set} />
               </span>
