@@ -284,6 +284,10 @@ def _wrong(board: Board) -> list[str]:
     first, last = board.positions[0], board.positions[-1]
     if not first.is_valid():
         return [f"{board.start} is not a legal position"]
+    if signs := [
+        f"{san} should be {m['san']}" for san, m in zip(board.moves, board.line, strict=True) if san != m["san"]
+    ]:
+        return signs
     if board.claim is None:
         return []
     if not _CLAIM.fullmatch(board.claim):

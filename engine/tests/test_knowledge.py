@@ -48,6 +48,7 @@ def _note(header: str = "", body: str = "One idea.") -> knowledge.Note:
         ("`start` | illegal e4 | It is legal.", "is not illegal e4"),
         ("`start` | mate | 1.f3 e5 2.g4 Qh4# | Fool's mate.", None),
         ("`start` | mate | 1.f3 e5 | No mate.", "is not mate"),
+        ("`start` | equal | 1.e4+ e5 | No check.", "e4+ should be e4"),
         ("`start` | brilliant | No such claim.", "unknown claim"),
         ("`8/8/8/8/8/8/8/K7 w - - 0 1` | draw | No black king.", "not a legal position"),
         ("`8/8/8/8/8/8/8/K1k5 w - - 0 1` | dead | Two kings.", None),
