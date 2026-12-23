@@ -39,7 +39,11 @@ An id that nobody has gets `404` with `not_found`.
 - The Lichess library, the opening book and the coach's daily spending limit are shared.
   With more than one player, what is spent on one of them can be at most 60% of the limit, so that nobody's day is used up by another.
 - Everyone who is signed in can choose any player.
-- `GET /api/health`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
+- `GET /api/health`, everything under `/api/players`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
+  `/api/player`, without the s, is about the one the header names.
+- A new installation has nobody: `players` is empty, a request about a player gets `404` with `not_found`, and the app shows its first visit.
+  The usual player is only there when they are set up in `.local/player.json` or the environment.
+  When `main` is not in the list, the app names the player it shows in every request.
 - The app keeps the choice in the browser and sends the header with every request.
   Changing it loads the page again, and what the app keeps in the browser is kept for each player apart.
 
@@ -67,6 +71,74 @@ Every non-2xx response has this body:
 ```json
 { "uci": "g1f3", "san": "Nf3" }
 ```
+
+### Player
+
+```json
+{
+  "id": "main",
+  "site": "chess.com",
+  "username": "example_player",
+  "name": "Alex",
+  "time_zone": "Australia/Perth",
+  "time_class": "rapid",
+  "added_here": false
+}
+```
+
+- `site` is `chess.com`, `lichess`, or `null` for someone who plays without an account, whose `username` is `""`.
+- `name` is what the coach calls them, or `null`.
+  Someone without an account always has a name.
+- `time_class` is `rapid`, `blitz` or `bullet`: the kind of game their numbers are about.
+  It is what they play most when they are added, and `rapid` for the usual player.
+  Where this file says rapid games about the profile, the progress, the strength and the games that wait, it means games of this kind.
+- `added_here` is `true` for a player who was added in the app, and only they can be removed there.
+
+### Level
+
+How well a player plays, for everything that has to suit them: how the coach explains, how hard the puzzles are, and which step of Stockfish to offer.
+
+```json
+{ "name": "club", "source": "rating", "rating": 1134, "by_rating": "club" }
+```
+
+| `name` | Who | Rapid rating on Chess.com |
+|---|---|---|
+| `new` | Has never played, or is learning how the pieces move | only when they say so |
+| `beginner` | Knows the rules | under 1000 |
+| `club` | Plays regularly | 1000 to 1599 |
+| `strong` | A strong club or tournament player | 1600 to 2199 |
+| `master` | A titled player or as good as one | 2200 and over |
+
+- `source` is `said` (the player chose it, which always wins), `rating` (from their account) or `unknown` (neither, and then the level is `beginner`).
+- `rating` is a whole number to work with, on Chess.com's rapid scale, and always there.
+  It is their own rating when that is inside the level, the nearest end of the level when they said a level their rating is outside of, and otherwise 400, 800, 1300, 1850 or 2350.
+  Show it only when `source` is `rating`.
+- `by_rating` is the level their account's rating would give, or `null`.
+- A rating from Lichess counts as 250 points less, because ratings there run higher.
+  That is a rough figure from what players of both report, so it can be a level out near an edge.
+- In the engine it is `config.level()`, which every module uses instead of looking at ratings itself.
+
+### PlayerDetails
+
+A `Player` plus:
+
+```json
+{
+  "level": Level,
+  "rating": { "site": "chess.com", "time_class": "rapid", "value": 1134 },
+  "games": 3590,
+  "analysed_games": 230,
+  "fetched_at": "2026-12-20T03:15:00Z",
+  "saved": { "puzzle_sets": 14, "attempts": 120, "chats": 9, "lessons": 3, "notes": 6 },
+  "job": null
+}
+```
+
+- `rating` is their newest rating of their `time_class`, or of another kind when they have none in it, or `null`.
+- `games` and `analysed_games` count every standard game that is here.
+- `saved` is what would go with the player when they are removed, for the warning.
+- `job` is their `first` or `refresh` job that is queued or running, or `null`.
 
 ### Puzzle
 
@@ -526,12 +598,16 @@ Long work in the background.
   "done": 0,
   "total": 0,
   "error": null,
+  "ready": null,
   "created_at": "2026-12-20T03:15:00Z",
   "updated_at": "2026-12-20T03:16:10Z"
 }
 ```
 
-- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones) or `game` (analyse one game).
+- `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
+  `first` starts by itself when a player with an account is added.
+  It fetches their newest games, then analyses the newest few in full, which takes a minute or two, and works out their mistakes and puzzles, so every screen has something on it; then it does the same for the rest of their newest 40, ten at a time.
+  After each part the screens can be read again: `ready` on the job counts the analysed games that are on them, and is `null` for other jobs.
 - `status` is `queued`, `running`, `done` or `failed`.
 - `step` says what is happening in words for the player.
   A finished refresh that had no games to look at says so there, such as "There are no rapid games in the last 7 days, only 2 blitz."
@@ -583,8 +659,10 @@ Returns `200`:
   "hosted": false,
   "signed_in": true,
   "players": [
-    { "id": "main", "username": "example_player", "name": "Alex", "time_zone": "Australia/Perth" },
-    { "id": "friend", "username": "example_friend", "name": null, "time_zone": "Australia/Perth" }
+    { "id": "main", "site": "chess.com", "username": "example_player", "name": "Alex",
+      "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": false },
+    { "id": "p7k2m9x4qd", "site": null, "username": "", "name": "Sam",
+      "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": true }
   ],
   "counts": {
     "games": 3590,
@@ -599,10 +677,11 @@ Returns `200`:
 
 `claude` is `ready` or `unavailable`.
 This endpoint needs no auth so the dev script can poll it.
-`hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games.
+`hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games, adding and removing players, and changing a name.
 `signed_in` is always `true` when `hosted` is `false`.
 On the hosted copy it says whether this browser has a session, and until it does `counts` is `null` and `players` is empty.
-`players` lists whose games are here, the usual player first; the app offers a switch when there is more than one.
+`players` lists each [`Player`](#player) who is here, the usual player first and then in the order they came; the app offers a switch when there is more than one.
+It is empty when nobody has been set up yet, and then the app shows its first visit.
 `time_zone` is the IANA name of the zone their days and times are shown in.
 `counts` is about the usual player.
 
@@ -645,6 +724,90 @@ Ending it also ends every session it made; a link that only expires leaves them 
 Ends the session and removes the cookie.
 Returns `{ "ok": true }`.
 
+### POST /api/players/look-up
+
+Whether an account exists, and who it is, before anything is added.
+Request: `{ "site": "chess.com", "username": "example_friend" }`, where `site` is `chess.com` or `lichess`.
+An `@` or a profile address instead of the bare name is understood.
+
+```json
+{
+  "site": "chess.com",
+  "username": "example_friend",
+  "name": "Sam Example",
+  "title": null,
+  "url": "https://www.chess.com/member/example_friend",
+  "joined_at": "2021-03-01T10:00:00Z",
+  "last_online_at": "2026-12-20T03:15:00Z",
+  "ratings": { "rapid": 1134, "blitz": 980, "bullet": null, "daily": null },
+  "level": "club",
+  "player_id": null
+}
+```
+
+- `name` and `title` are what the account shows to everyone, or `null`.
+- `ratings` has `null` for a kind they have not played.
+- `level` is the `name` of the level these ratings give, or `null` without any.
+- `player_id` is the player here who has this account already, or `null`.
+- `404` with `not_found` when there is no such account, `400` with `bad_request` when it was closed or the name cannot be one, `429` with `too_many` when the site asks us to slow down, and `503` with `unavailable` when it does not answer.
+
+### POST /api/players
+
+Adds a player and returns their `PlayerDetails`.
+Send either an account or a name:
+
+```json
+{ "site": "chess.com", "username": "example_friend", "name": null, "level": null, "time_zone": "Europe/London" }
+```
+
+```json
+{ "site": null, "username": null, "name": "Sam", "level": "new", "time_zone": "Europe/London" }
+```
+
+- `time_zone` is the browser's own IANA name, and may be left out.
+- `name` is at most 40 characters.
+  With an account it may be `null`; then the coach uses no name.
+- `level` is a `name` from [`Level`](#level), or `null` to go by the rating.
+  Without an account it is needed.
+- With an account, the job `first` has been started and is in `job`.
+- The errors are those of `look-up`, and `409` with `conflict` when the account is already here.
+- Players are kept in the data folder of this computer, each in a folder of their own.
+  Like removing and restoring one, it answers `503` with `unavailable` on the hosted copy.
+
+### GET /api/player
+
+The `PlayerDetails` of the player the request is about.
+
+### PATCH /api/player
+
+Changes the player the request is about, and returns their `PlayerDetails`.
+Send only what changes:
+
+```json
+{ "name": "Sam", "level": "beginner", "time_zone": "Europe/London", "time_class": "blitz" }
+```
+
+- `level: null` goes back to the rating, and `name: null` to no name.
+- `{ "site": "chess.com", "username": "example_friend" }` gives an account to a player who had none, and starts their `first` job.
+  A player who has an account keeps it: `409` with `conflict`.
+- `level` can be changed on the hosted copy too; anything else gets `503` with `unavailable` there.
+- The usual player can be changed like any other.
+  Their file in `.local` is left as it is, and what was changed in the app is used instead of it.
+
+### DELETE /api/player
+
+Removes the player the request is about, with everything saved for them, and stops their jobs.
+Returns `{ "id": "p7k2m9x4qd", "backup": "..." }`, where `backup` is the folder everything was moved to.
+
+- Nothing is erased: the folder stays there until someone deletes it by hand.
+- The app says beforehand what goes, from `saved` and `games` in `PlayerDetails`, and offers to undo it afterwards.
+- A player who was not added in the app gets `409` with `conflict`.
+
+### POST /api/players/restore
+
+Request: `{ "id": "p7k2m9x4qd" }`.
+Puts a removed player back as they were and returns their `PlayerDetails`, or `404`.
+
 ### GET /api/profile
 
 Returns `200`:
@@ -655,6 +818,7 @@ Returns `200`:
     "username": "example_player",
     "name": "Alex",
     "rapid_rating": 1134,
+    "level": Level,
     "analysed_games": 230,
     "analysed_from": "2026-10-01T01:10:30Z",
     "analysed_to": "2026-12-19T12:00:00Z"
@@ -673,6 +837,7 @@ Returns `200`:
 - `player.name` is what the coach calls the player, or `null` when no name is set.
 - `clusters` is a list of `Cluster`, largest `share_of_loss` first.
 - `suggestions` is 3 or 4 starter prompts for the empty chat screen, worded the way the player would ask, built from his most played opening and his clusters.
+  A player with no analysed games gets ones that suit their level.
 
 ### POST /api/chat
 
@@ -873,6 +1038,54 @@ Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_
 
 Returns the `GameReview`, or `404` when it is not one of the player's games.
 
+### POST /api/games/read
+
+Reads a game that was pasted: a PGN, or the address of a game on Chess.com or Lichess.
+Nothing is stored, so the app can put it on the board at once.
+Request: `{ "text": "...", "whose": null }`, with up to 200,000 characters.
+
+```json
+{
+  "id": null,
+  "from": "pgn",
+  "white": "Alex",
+  "black": "Sam",
+  "result": "1-0",
+  "date": "2026.12.20",
+  "event": "Club night",
+  "time_control": null,
+  "yours": null,
+  "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+  "moves": [{ "uci": "e2e4", "san": "e4" }],
+  "pgn": "...",
+  "more": 0
+}
+```
+
+- `id` is filled when the game is already one of the player's games, and the app opens its review instead.
+- `from` is `pgn`, `chess.com` or `lichess`.
+- `yours` is `white` or `black` when the player's username is on that side, and `null` otherwise.
+- `more` is how many further games were in the text; only the first is read.
+- Header values that are missing or `?` are `null`.
+- Chess.com's public interface cannot look a game up by its address.
+  One of the player's own recent games is found, and with `whose`, one player's Chess.com username, one of that player's games of the last three months.
+  Any other gets `404` with `not_found` and a message that says how to copy the PGN on Chess.com.
+- What cannot be read gets `400` with `bad_request` and a message that says where, such as "Move 14 for Black, Nxf9, cannot be played there."
+
+### POST /api/games
+
+Keeps a game that was read, and starts the job that analyses it.
+Request: `{ "pgn": "...", "side": "white", "yours": true }`, with the `pgn` from `read`.
+Returns `{ "id": "pgn3f9a1c22b7d0", "job": Job }`.
+
+- `side` is whose eyes the review is written for.
+- `yours` says whether the player played it.
+  Only then is it in the list of games and counts for their mistakes, puzzles and progress; any other game can be reviewed by its `id` and changes nothing else.
+- The same game kept again is the same `id`, with the newest `side` and `yours`.
+- Only standard chess from the usual starting position can be kept, or the answer is `400`.
+- The hosted copy answers `503` with `unavailable`.
+
 ### POST /api/games/{id}/try
 
 Another try at one move of a reviewed game.
@@ -1066,10 +1279,55 @@ A comparison takes a few seconds the first time, and up to about 20 for a long g
   },
   "clock": { "seconds": 360, "move": 20, "eligible": 7, "met": 4 },
   "goals": [],
-  "checks": []
+  "checks": [],
+  "time_class": "rapid",
+  "over_time": {
+    "games_each": 20,
+    "blocks": [
+      { "from": "2026-11-02T10:00:00Z", "to": "2026-11-20T10:00:00Z", "games": 20, "accuracy": 71.4, "margin": 3.1,
+        "mistakes_per_game": 3.2, "affected": 9 },
+      { "from": "2026-11-21T10:00:00Z", "to": "2026-12-19T10:00:00Z", "games": 20, "accuracy": 74.0, "margin": 2.8,
+        "mistakes_per_game": 2.7, "affected": 6 }
+    ],
+    "change": "unclear",
+    "says": "Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does.",
+    "games": [{ "id": "143211223344", "ended_at": "2026-12-19T10:00:00Z", "accuracy": 74.2 }]
+  },
+  "puzzles": {
+    "tried": 64,
+    "first_try": 38,
+    "rate": 0.59,
+    "enough": 10,
+    "themes": [{ "theme": "fork", "title": "Fork", "tried": 12, "first_try": 5, "rate": 0.42 }]
+  },
+  "lessons": {
+    "lines": 9,
+    "learned": 4,
+    "due": [{ "lesson_id": "lesson_01JFZ3M0XK", "title": "The Vienna Gambit", "line_id": "l2", "name": "Main line",
+              "last_at": "2026-12-12T03:15:00Z", "last_mistakes": 1 }],
+    "next_due_at": "2026-12-27T03:15:00Z"
+  },
+  "days": { "last_28": [false, true], "this_week": 3, "in_a_row": 2 }
 }
 ```
 
+- `over_time` cuts the analysed games into groups of `games_each`, counted back from the newest, at most six, oldest first; games that do not fill a group are left out, so `blocks` is empty below 20 games.
+  `accuracy` is the average of the games and `margin` is half of its 95% range.
+  `affected` is how many of the games have the mistake named in `trend`.
+  `change` is `better`, `worse` or `unclear`, from the accuracy of the last two groups, and `null` with fewer than two.
+  It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
+  `games` are the newest 120 with their accuracy, oldest first, for a chart of dots.
+- `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
+  `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
+  `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is or where it comes from.
+- `lessons` is about the lines of the opening lessons.
+  A line is learned when its last drill had no mistakes.
+  It is due again 1, 3, 7, 16, 35 and then every 75 days after that drill, one step for each day it was drilled without a mistake since the last mistake; a line whose last drill had mistakes is due the next day.
+  `due` is the longest waiting first, and lines that were never drilled are not in it.
+  `next_due_at` is when the next of the others is due, or `null`.
+- `days` are days in the player's time zone with a finished puzzle, a drill, a practice game or a question to the coach.
+  `last_28` ends with today, `this_week` counts the last 7, and `in_a_row` counts back from today, or from yesterday when there is nothing today yet.
+  It is there to look back on: the app shows `in_a_row` from 2 up, and never warns that it could end.
 - `mistakes` is sorted by `points_lost`, and `games` counts distinct games, so it can be put over `analysed_games`.
 - `trend.recent` and `trend.previous` are `{ "games": 20, "affected": 7 }` for the last 20 games and the 20 before them, and `null` until that many are analysed.
   The app must not claim a change from one group.
