@@ -48,6 +48,8 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
   const { scroller, list, away, toEnd } = useFollow(chat.items.findLast((item) => item.kind === 'user')?.id ?? null);
   const keys = useTalkKeys(list);
   const said = useSaid(chat);
+  const last = chat.items.at(-1);
+  const thinks = last?.kind === 'assistant' && last.status === 'streaming';
   const told = useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : [])));
   const now = nowOf(entries, around.onBoard);
   return (
@@ -68,9 +70,9 @@ export function Talk({ chat, entries, choices, ...around }: Around & {
       </div>
       {away ? <IconBtn icon="arrow-down" label="To the newest words" className="newest" onClick={toEnd} /> : null}
       <p className="sr-only" aria-live="polite">
-        {said}
+        {thinks ? 'The coach is thinking.' : said}
         {/* Of its own, so that the words are not read once more when the answers go. */}
-        <span>{said && choices ? ` ${spokenChoices(choices)}` : ''}</span>
+        <span>{said && choices && !thinks ? ` ${spokenChoices(choices)}` : ''}</span>
       </p>
       <p className="sr-only" aria-live="polite">{told}</p>
     </>

@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Icon } from '../Icon';
+import { showToast } from '../toast';
 import { MenuBtn, type MenuItem } from '../ui';
 
 const MOST_HEIGHT = 144;
@@ -35,7 +36,10 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onSt
   const field = useRef<HTMLTextAreaElement>(null);
   const empty = value.trim() === '';
   const send = () => {
-    if (state !== 'ready') return;
+    if (state !== 'ready') {
+      if (!empty) showToast('The coach is still answering. What you wrote stays here.');
+      return;
+    }
     if (empty) field.current!.focus();
     else onSend();
   };
