@@ -368,7 +368,7 @@ def _puzzle_asks(parsed: BoardState) -> tuple[chess.Board, chess.Move] | None:
     puzzle = stored_puzzle(p)
     if puzzle is None:
         return None
-    b, at = chess.Board(puzzle["fen"]), key(parsed.wrong[-1][0] if parsed.wrong else parsed.screen)
+    b, at = chess.Board(puzzle["fen"]), key(parsed.screen)  # a wrong try never stays on it
     for m in puzzle["solution"] or puzzle["acceptable"][:1]:
         if key(b) == at:
             return b, chess.Move.from_uci(m["uci"])
