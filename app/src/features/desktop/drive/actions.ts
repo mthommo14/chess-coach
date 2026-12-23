@@ -172,6 +172,13 @@ export function openGame(game: Parameters<typeof gameBoard>[1] & Pick<GameSummar
 }
 
 export const openSet = (set: { readonly id: string; readonly title?: string | null }) => open(setBoard(newId(), set.id, set.title ?? null));
+/** A puzzle that has no set yet. When the page shows it already, it stays on its board. */
+export function beginPuzzle(board: Board) {
+  const space = workspace.get();
+  const [seen, next] = [threads.boardOnShow(space).subject, board.subject];
+  if (threads.isLooking(space) && seen.kind === 'puzzles' && next.kind === 'puzzles' && seen.id === next.id) settle();
+  else open(board);
+}
 export const openLesson = (lesson: Parameters<typeof lessonBoard>[1]) => open(lessonBoard(newId(), lesson));
 export const openAiGame = (id: string, title: string) => open(aiBoard(newId(), { id, title }));
 /** A lesson that was left half way, where it was. */

@@ -1,0 +1,31 @@
+/* The page of puzzles. */
+
+.puzzles h1:focus {
+  outline: 0;
+}
+.puzzles .notice {
+  margin-top: 16px;
+}
+.puzzles .rule {
+  max-width: 640px;
+  margin-bottom: 14px;
+  color: var(--ink-3);
+}
+/* The buttons of a section stand under its head, over its rows. */
+.puzzles .acts.first {
+  margin: 0 0 8px;
+}
+.puzzles .all {
+  margin: 4px 0 0 -8px;
+}
+.wish {
+  max-width: 640px;
+  margin-top: 12px;
+}
+.wish .set > .select {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.found {
+  margin-top: 20px;
+}

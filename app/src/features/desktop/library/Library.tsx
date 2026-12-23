@@ -7,12 +7,12 @@ import { Encyclopedia } from './Encyclopedia';
 import { GamesLibrary } from './GamesLibrary';
 import { Lessons } from './Lessons';
 import { ProgressLibrary } from './ProgressLibrary';
-import { SetsLibrary } from './SetsLibrary';
+import { Puzzles } from './Puzzles';
 import { You } from './You';
 
 const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
   games: GamesLibrary,
-  puzzles: SetsLibrary,
+  puzzles: Puzzles,
   lessons: Lessons,
   ai: AiGames,
   encyclopedia: Encyclopedia,
@@ -21,7 +21,7 @@ const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
 };
 
 /** Those that are made of `Page`, which has its own room around it. The others get it here until they are, and then this goes. */
-const WHOLE: ReadonlySet<LibraryView> = new Set(['ai', 'lessons', 'encyclopedia']);
+const WHOLE: ReadonlySet<LibraryView> = new Set(['puzzles', 'ai', 'lessons', 'encyclopedia']);
 
 export function Library({ view }: { readonly view: LibraryView }) {
   const Page = PAGES[view];
