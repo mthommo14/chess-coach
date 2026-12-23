@@ -696,6 +696,23 @@ def build_training_set(args: dict, session_id: str | None) -> dict:
     return out
 
 
+def _no_harder(args: dict, session_id: str | None) -> dict:
+    """For the coach, `level` only makes a set easier. Asked for easy puzzles by somebody new to chess it once chose
+    "beginner", which is a step above them. Harder ones are `harder`."""
+    steps, wanted = list(level.STEPS), args.get("level")
+    above = wanted and steps.index(wanted) >= steps.index(config.level().name)
+    return build_training_set(args | {"level": None if above else wanted}, session_id)
+
+
+def _near_the_player(args: dict) -> dict:
+    """A search by hand that names no rating is for the player, and not for anybody at all."""
+    named = args.get("rating_min") is not None or args.get("rating_max") is not None
+    low, high = training.rating_band()
+    return search_library_puzzles(args if named else args | {"rating_min": low, "rating_max": high}) | (
+        {} if named else {"ratings": f"{low} to {high}, which suits the player"}
+    )
+
+
 def find_brilliant_moves(args: dict) -> dict:
     played = args.get("which", "played") == "played"
     found, count = brilliant_games.newest(played, args.get("limit", 5)), brilliant_games.count(played)
@@ -1102,7 +1119,7 @@ SPECS: list[Spec] = [
     Spec(
         "search_library_puzzles",
         "Random Lichess library puzzles within the filters (a new random pick on every call). Themes must all be "
-        "present. Returns how many puzzles match in total.",
+        "present. Without a rating they suit the player. Returns how many puzzles match in total.",
         {
             "type": "object",
             "properties": {
@@ -1116,7 +1133,7 @@ SPECS: list[Spec] = [
             },
         },
         annotations=READ_ONLY,
-        run=lambda args, _: search_library_puzzles(args),
+        run=lambda args, _: _near_the_player(args),
     ),
     Spec(
         "list_openings",
@@ -1449,15 +1466,25 @@ SPECS: list[Spec] = [
                 "themes": _STR_LIST | {"description": "Lichess theme names, all required"},
                 "opening": {"type": "string"},
                 "source": {"type": "string", "enum": ["mix", "mine", "library"], "description": "default mix"},
-                "harder": {"type": "integer", "minimum": -2, "maximum": 4, "description": "each step is 200 points"},
-                "level": {"type": "string", "enum": list(training.LEVELS), "description": "default the player's own"},
+                "harder": {
+                    "type": "integer",
+                    "minimum": -2,
+                    "maximum": 4,
+                    "description": "steps of 200 points from what suits them; above 0 only when they ask for harder",
+                },
+                "level": {
+                    "type": "string",
+                    "enum": list(training.LEVELS),
+                    "description": "a step below the player's own, for somebody else or when they name it. Leave it "
+                    "out for puzzles that suit them, also when they ask for easy ones",
+                },
                 "brilliant": {"type": "string", "enum": ["any", *brilliant.KINDS], "description": "kind of sacrifice"},
                 "again": {"type": "boolean", "description": "only puzzles that went wrong some days ago"},
                 "title": {"type": "string", "description": "a few words"},
             },
         },
         annotations=WRITES,
-        run=build_training_set,
+        run=_no_harder,
     ),
     Spec(
         "find_brilliant_moves",
@@ -1577,8 +1604,8 @@ SPECS: list[Spec] = [
                     "type": "integer",
                     "minimum": 1,
                     "maximum": max(play.LEVELS),
-                    "description": "1 is weakest and plays like a beginner; without it, the step nearest the player. "
-                    "Levels are not ratings.",
+                    "description": "only when they name a step or ask for easier or harder; without it, the step "
+                    "nearest the player. 1 is weakest and plays like a beginner. Levels are not ratings.",
                 },
                 "clock": {
                     "type": "object",

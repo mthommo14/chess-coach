@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from chess_coach import comeback, level, queries, state, training
+from chess_coach.coach import tools
 
 MISSED = "mine:1:7:missed_chance"
 
@@ -261,6 +262,32 @@ def test_ideas_are_mixed_when_there_are_enough_to_choose_from():
     others = [_puzzle("p", 1000, ("pin",)), _puzzle("m", 1000, ("mateIn2", "mate")), _puzzle("x", 1000)]
     chosen = training._varied(forks + others, 6, training.Wish())
     assert [p["id"] for p in chosen] == ["f0", "f1", "p", "m", "x", "f2"]
+
+
+def asked_by_the_coach(name: str, args: dict) -> dict:
+    payload, ok = tools.call(next(s for s in tools.specs("app") if s.name == name), args, "s1", board=True)
+    assert ok, payload
+    return payload
+
+
+def test_the_coach_makes_nothing_harder_than_suits_the_player_by_naming_a_level(ready, monkeypatch):
+    """A child who had said "I am new" asked for easy puzzles, and the coach chose the level "beginner"."""
+    bands, three = [], pick(3, themes=["mateIn1"], harder=-1)
+    monkeypatch.setattr(training, "pick", lambda wish: bands.append(wish.band) or three)
+    level.say("new")
+    for args in ({}, {"level": "beginner"}, {"level": "master"}, {"level": "new"}, {"harder": 1}):
+        asked_by_the_coach("build_training_set", args)
+    assert bands == [(549, 949)] * 4 + [(749, 1149)]
+    level.say("club")
+    asked_by_the_coach("build_training_set", {"level": "beginner"})
+    assert bands[-1] == training.LEVELS["beginner"]
+
+
+def test_a_search_by_hand_suits_the_player_too(ready):
+    level.say("new")
+    found = asked_by_the_coach("search_library_puzzles", {"limit": 25})
+    assert found["ratings"].startswith("549 to 949") and all(549 <= p["rating"] <= 949 for p in found["puzzles"])
+    assert "ratings" not in asked_by_the_coach("search_library_puzzles", {"rating_min": 1200})
 
 
 def test_the_puzzles_follow_the_level_the_player_says_they_have(ready):
