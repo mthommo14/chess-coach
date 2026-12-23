@@ -110,6 +110,24 @@ A model does not answer the same way twice.
 | Dollars for 1,000 answers | 0.23 | 0.23 | 0.48 | 0.27 |
 | Who answered | not recorded | PrimeIntellect | Relace and PrimaLabs | Fireworks, 481 of 482 calls |
 
+Two more runs of the same questions at the end of the night, both with DeepSeek and everything above:
+
+| | `5beca4f`, on a slow morning of the provider | `1f10b93`, a faster provider first and more time to read |
+|---|---|---|
+| Every check by code held | 141 of 178 (79%) | 149 (84%, 78 to 88) |
+| All five marks of the judge | 39% | 31% |
+| True | 79% | 83% |
+| Answers what was asked | 93% | 86% |
+| The real reason | 67% | 64% |
+| Right for the level | 86% | 81% |
+| Teaches | 62% | 58% |
+| Seconds, median | 15.8 | 6.8 |
+| Answers that nobody had time to read again | 48 | 0 |
+
+- Next to the last column above, only the checks by code (84% from 72%) and "answers what was asked" (86% from 77%) are more than luck.
+- The two runs differ by up to 8 points in the marks of the judge, with nearly the same code.
+  So a change of a few points on these questions says nothing.
+
 - **Better tools with the same model: the gain could be luck** (0.10 by code, 0.22 for the judge), though every mark moved the same way.
 - **The other model: it is not** (0.01 by code, under 0.005 for every mark of the judge).
 - **The last column: false answers went from 26 in 100 to 12, and that is not luck** (under 0.005).
