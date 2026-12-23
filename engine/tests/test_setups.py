@@ -5,7 +5,7 @@ import random
 import chess
 import pytest
 
-from chess_coach import queries
+from chess_coach import path, queries
 from chess_coach.coach import setups
 
 ROOKS = "8/5pk1/6p1/8/1P6/5KP1/R7/1r6 w - - 0 1"
@@ -43,6 +43,12 @@ def test_one_that_does_not_hold_is_never_given(library, monkeypatch):
 def test_what_there_is_not_is_said(kind, goal):
     with pytest.raises(setups.SetupError):
         setups.find(kind, goal)
+
+
+def test_the_game_with_pawns_only_is_the_one_of_the_path():
+    found = setups.find("pawn_game")
+    of_the_path = path.step("pawn")["play"][0]
+    assert (found.fen, found.color, found.goal) == (of_the_path["fen"], of_the_path["color"], of_the_path["until"])
 
 
 @pytest.mark.parametrize("kind", setups.MATES)

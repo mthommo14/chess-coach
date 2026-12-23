@@ -1918,7 +1918,9 @@ SPECS: list[Spec] = [
                 "game_id": {"type": "string"},
                 "ply": {"type": "integer", "minimum": 1, "description": "the position before this move"},
                 "fen": {"type": "string", "description": "a FEN from a tool, or the one on the player's board"},
-                "endgame": {"type": "string", "enum": list(setups.KINDS), "description": "in place of a position"},
+                "endgame": {"type": "string", "enum": list(setups.KINDS), "description":
+                            "in place of a position. pawn_game: a mini game with only pawns and kings, for a child or "
+                            "a beginner; the first to make a queen wins"},
                 "goal": {"type": "string", "enum": list(setups.GOALS), "description": "of the endgame, default win"},
                 "place": {"type": "string", "enum": ["here", "second"], "description": "second: on a second board"},
                 "color": _SIDE | {"description": "default the player's side"},

@@ -31,7 +31,8 @@ MATES = {  # as the coach asks for it: (what you mate with, the pieces)
     "two_bishops_mate": ("two bishops", (chess.BISHOP, chess.BISHOP)),
     "bishop_knight_mate": ("bishop and knight", (chess.BISHOP, chess.KNIGHT)),
 }
-KINDS = (*ENDGAMES, *MATES)
+PAWN_GAME = "pawn_game"
+KINDS = (*ENDGAMES, *MATES, PAWN_GAME)
 
 LOOKED_AT = 12  # positions from the library that Stockfish may turn down
 POPULAR = 80
@@ -57,6 +58,8 @@ def find(kind: str, goal: str = "win") -> Setup:
     """A new position each time, with the player to move."""
     if kind not in KINDS or goal not in GOALS:
         raise SetupError(f"There is an endgame for each of these: {', '.join(KINDS)}; to {' or '.join(GOALS)}.")
+    if kind == PAWN_GAME:  # nobody has to win it: it is a first game for a child, and the path has it too
+        return Setup("A game with pawns only", "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1", "white", "queen")
     if kind in MATES:
         if goal != "win":
             raise SetupError("A basic mate is there to be won.")
