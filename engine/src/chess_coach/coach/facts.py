@@ -435,6 +435,8 @@ class Told:
     again: bool = False  # the piece that moved is attacked, and moves again in the line
     mate: bool = False  # Stockfish sees a mate, and the line is on the way to it
     scores: tuple[str, str] = ("", "")  # before the move and after it, as `score` gives them
+    mated: str = ""  # why the king is mated, when the line ends in mate (`mated.how`)
+    better_mated: str = ""  # the same for the better move
 
 
 _DOES = re.compile(r"\b(?:takes|attacks|threatens) .*?(?=, check|$)")
@@ -518,9 +520,19 @@ def answer(t: Told, voice: Voice) -> str:
     else:
         stands = f"{before.replace(' are ', ' were ', 1).replace(' is ', ' was ', 1)} before it; now {after}"
     out = [reason(t, voice), f"{capital(stands)}{_at_the_end(t, voice)}."]
+    if t.mated:  # who is better, and the count, say nothing any more
+        out = [f"{t.move} is checkmate." if len(t.follows) == 1 else _to_the_mate(out[0], t.follows), t.mated]
     if t.better and not t.fine:
-        out.append(better(t))
-    return " ".join(out)
+        out += [better(t), t.better_mated]
+    return " ".join(x for x in out if x)
+
+
+def _to_the_mate(said: str, follows: list[str]) -> str:
+    """`5...Bxd1 allows mate in 2: 6.Bxf7+ Ke7 7.Nd5#.` To count a mate does not say how."""
+    moves = [step.partition(":")[0] for step in follows[1:]]
+    line = " ".join(m.partition("...")[2] if i and "..." in m else m for i, m in enumerate(moves))
+    whole = re.search(r"\bmate in \d+(?=[.,])", said)
+    return f"{said[: whole.end()]}: {line}." if whole else f"{said} It ends in mate: {line}."
 
 
 def better(t: Told) -> str:

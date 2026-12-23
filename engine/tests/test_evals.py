@@ -125,8 +125,8 @@ def test_a_conversation_is_written_down_as_the_player_and_the_model_had_it(cheap
         ("You won. Sure?", "Yes."),
     ]
     assert [(c.name, c.args, c.turn, c.failed) for c in talk.calls] == [("list_games", {"limit": 1}, 1, False)]
-    # Three calls for the answers, and one for each question to ask whether the notes know it.
-    assert talk.calls[0].result["games"] and talk.providers == {"ExampleHost": 5} and talk.usage["output_tokens"] == 100
+    # Three calls for the answers, and for each question one to ask whether the notes know it and one to read it again.
+    assert talk.calls[0].result["games"] and talk.providers == {"ExampleHost": 7} and talk.usage["output_tokens"] == 140
     assert [m["role"] for m in sent[2]["messages"]][-3:] == ["tool", "assistant", "user"]  # one conversation
 
 

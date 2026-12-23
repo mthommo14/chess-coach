@@ -16,7 +16,7 @@ import chess.engine
 from chess_coach import commentary, db, events, exchange, level, queries, words
 from chess_coach.analyse import classify
 from chess_coach.coach import board as practice
-from chess_coach.coach import engine, facts
+from chess_coach.coach import engine, facts, mated
 from chess_coach.config import coach_db
 from chess_coach.stockfish import MATE_CP, win_pct
 
@@ -225,6 +225,8 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         "who_is_better": "",
         "now": "",
     }
+    if why := _mated(line_boards[-1], voice):
+        out["why_it_is_mate"] = why
     first = chess.WHITE if voice.player is None else voice.player
     lost = exchange.balance(start, mover) - exchange.balance(line_boards[-1], mover)
     won = exchange.haul(start, line_boards[-1], not mover) if lost > 0 and not _in_a_trade(line_boards[-1]) else None
@@ -236,7 +238,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         won=won,
         again=bool(because) and bool(re.search(rf"attacks .*\bon {chess.square_name(move.to_square)}\b", because))
         and played[2:3] != [] and played[2].startswith(chess.square_name(move.to_square)),
-        mate=abs(cp_after) >= MATE_FROM, scores=scores,
+        mate=abs(cp_after) >= MATE_FROM, scores=scores, mated=_mated(line_boards[-1], voice),
     )  # fmt: skip
     practice.remember(session_id, line_boards)
     if solving:
@@ -254,7 +256,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         line = _told(start, line, asked=asked, quiet=not facts.wins_or_loses(said))
         about = replace(
             about, better=words.numbered(start.fen(), [best.uci()]), better_why=said,
-            better_wins=soon,
+            better_wins=soon, better_mated=_mated(_boards(start, line)[-1], voice),
             refutes=_refutes(start, after, best, reply, loses=lost > 0 and not said) if cp_before < MATE_FROM else None,
         )  # fmt: skip
         out["better"] = _better(about, start, line, sign * cp_before, voice, session_id)
@@ -275,6 +277,10 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     return out
 
 
+def _mated(end: chess.Board, voice: facts.Voice) -> str:
+    return mated.how(end, voice) if end.is_checkmate() else ""
+
+
 def _better(about: facts.Told, start: chess.Board, line: list[str], cp: int, voice: facts.Voice,
             session_id: str | None) -> dict:  # fmt: skip
     """The better move, told as the one asked about is. `cp` is White's."""
@@ -287,7 +293,7 @@ def _better(about: facts.Told, start: chess.Board, line: list[str], cp: int, voi
         "what_follows": facts.line(start, line, voice),
         "count": facts.change(start, boards[-1], voice),
         "how_it_ends": _end(boards[-1], cp, voice),
-    }
+    } | ({"why_it_is_mate": about.better_mated} if about.better_mated else {})
 
 
 def _moves(ucis: list[str]) -> list[chess.Move]:

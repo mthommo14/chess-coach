@@ -25,7 +25,7 @@ import httpx
 from chess_coach import state
 from chess_coach.coach import board as practice
 from chess_coach.coach import first as rules
-from chess_coach.coach import known, proof, ready, tools
+from chess_coach.coach import known, proof, ready, reread, tools
 from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
     AssistantMessage,
@@ -220,6 +220,7 @@ class OpenRouterClient:
                     self._aside = [{"role": "assistant", "content": said}] if said else []
                     self._aside.append({"role": "user", "content": problem})
                     continue
+                text = await self._reread(text)
                 self._new.append({"role": "assistant", "content": text})
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())
                 break
@@ -242,16 +243,9 @@ class OpenRouterClient:
         """The checked answer to a question the notes know, once the model has said which one it is. The note is read
         first, for what they ask after it. When it has to be put in other words, for somebody who writes in another
         language or has said how they want to be spoken to, the model gets the note and says it."""
-        turns = [i for i, m in enumerate(self._messages) if m["role"] == "user"]
-        before = None
-        if turns:
-            asked, said = self._messages[turns[-1]], self._messages[-1]
-            before = (asked.get("question") or asked["content"], said.get("content") or "")
+        asked = known.asked(self._question, self._before(), on_the_board=self._on_the_board)
         body = self._body(
-            [
-                {"role": "system", "content": known.instructions()},
-                {"role": "user", "content": known.asked(self._question, before, on_the_board=self._on_the_board)},
-            ],
+            [{"role": "system", "content": known.instructions()}, {"role": "user", "content": asked}],
             effort="none", most=known.MAX_TOKENS,
         )  # fmt: skip
         try:
@@ -267,6 +261,42 @@ class OpenRouterClient:
         if not in_english or await asyncio.to_thread(state.list_memory, "preference", limit=1):
             return ""
         return "\n\n".join(k.answer for k in found)
+
+    async def _reread(self, text: str) -> str:
+        """The answer once more, before the player gets it: a second call holds every sentence to the board and to
+        what the tools said (`reread.py`), and puts right what is not so. When nobody reads it in time, it stays as it
+        is. Words that rest on no tool and no board, such as a kind word, are not read again."""
+        results = proof.results(self._new) or proof.results(self._messages[self._last_turn() :])
+        if not results and not self._on_the_board:
+            return text
+        side, prompt = practice.player_side(self.session_id), self._new[0]["content"]
+        asked = reread.asked(self._question, self._before(), side, prompt, results, text)
+        body = self._body(
+            [{"role": "system", "content": reread.SYSTEM}, {"role": "user", "content": asked}],
+            effort="low", most=reread.MAX_TOKENS,
+        )  # fmt: skip
+        try:
+            async with asyncio.timeout(reread.PATIENCE):
+                reply = await self._send(body)
+        except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
+            log.warning("Nobody read the answer again: %r", err)
+            return text
+        found = reread.wrong(reply["content"] or "", text)
+        if not found or self._stop.is_set():
+            return text
+        self.sent_back.append((text, "\n".join(f"- {why}: {said}" for said, why, _ in found)))
+        return self._proof(reread.put_right(text, found), last=True)[0]
+
+    def _last_turn(self) -> int:
+        """Where the turn before this one begins."""
+        return next((i for i in reversed(range(len(self._messages))) if self._messages[i]["role"] == "user"), 0)
+
+    def _before(self) -> tuple[str, str] | None:
+        """What they asked before this, and what they were told."""
+        if not self._messages:
+            return None
+        asked, said = self._messages[self._last_turn()], self._messages[-1]
+        return asked.get("question") or asked["content"], said.get("content") or ""
 
     async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
         """Run the tools of one reply. The app gets everything they return; the model does not get the board, which

@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from chess_coach import knowledge, state
-from chess_coach.coach import chat, first, known, openrouter, proof, tools
+from chess_coach.coach import chat, first, known, openrouter, proof, reread, tools
 from tests import world
 from tests.chat_fakes import parse_stream
 
@@ -37,6 +37,15 @@ class Number(str):
     """A reply to that. Without one among the replies the model says 0: none of them."""
 
 
+def rereads(messages: list[dict]) -> bool:
+    """Whether a call holds an answer to the board, before the player gets it."""
+    return messages[0]["content"] == reread.SYSTEM
+
+
+class Reading(str):
+    """A reply to that. Without one among the replies the model finds nothing wrong."""
+
+
 @pytest.fixture
 def server(chat_client, monkeypatch):
     """The app with the coach on OpenRouter. `replies` are handed out in order, `sent` is what was asked."""
@@ -44,8 +53,9 @@ def server(chat_client, monkeypatch):
 
     def answer(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        if sorts(body["messages"]):
-            said = replies.pop(0) if replies and isinstance(replies[0], Number) else "0"
+        if sorts(body["messages"]) or rereads(body["messages"]):
+            kind, said = (Number, "0") if sorts(body["messages"]) else (Reading, "OK")
+            said = replies.pop(0) if replies and isinstance(replies[0], kind) else said
             return (
                 httpx.Response(503) if said == "fails" else httpx.Response(200, text=stream({"content": said}, cost=0))
             )
@@ -216,6 +226,49 @@ def test_what_is_still_wrong_the_second_time_is_cut(server):
     replies += [stream({"content": "Rxh7 wins."}), stream({"content": "Look at every capture first. Rxh7 wins."})]
     events = ask(client, "How did my last game go?")
     assert "".join(d["text"] for n, d in events if n == "text_delta") == "Look at every capture first."
+
+
+SCHOLARS = ["e4", "e5", "Qh5", "Nc6", "Bc4"]
+
+
+def _asked_about_nf6(server, *more: str) -> list[tuple[str, dict]]:
+    client, replies, _ = server
+    replies += [
+        stream(*asks("explain_move", json.dumps({"moves": SCHOLARS, "move": "Nf6"}))),
+        stream({"content": "It leaves f7 unguarded. Next time look at what their queen can take."}),
+        *more,
+    ]
+    return ask(client, "explain to me how the queen got me so fast")
+
+
+def _said(events: list[tuple[str, dict]]) -> str:
+    return "".join(d["text"] for n, d in events if n == "text_delta")
+
+
+def test_an_answer_that_the_board_does_not_bear_out_is_put_right(server):
+    """Everything in it could be true, so that no rule finds it: the king guards f7."""
+    fixed = "Their bishop guards the queen on f7, so your king cannot take her."
+    events = _asked_about_nf6(server, Reading(f"1 | the king on e8 guards f7 | {fixed}"))
+    assert _said(events) == f"{fixed} Next time look at what their queen can take."
+
+
+@pytest.mark.parametrize("reply", ["OK", "fails", "1 | wrong", "7 | no such sentence | Something else."])
+def test_an_answer_stays_as_it_is_when_nothing_is_found_or_nobody_reads_it(server, reply):
+    events = _asked_about_nf6(server, Reading(reply))
+    assert _said(events) == "It leaves f7 unguarded. Next time look at what their queen can take."
+
+
+def test_a_sentence_with_nothing_true_to_say_is_left_out_and_a_made_up_move_does_not_get_in(server):
+    assert _said(_asked_about_nf6(server, Reading("1 | not so | -"))) == "Next time look at what their queen can take."
+    events = _asked_about_nf6(server, Reading("1 | not so | Then 9.Rxh7 wins."))
+    assert _said(events) == "Next time look at what their queen can take."
+
+
+def test_words_that_rest_on_no_tool_and_no_board_are_not_read_again(server):
+    client, replies, _ = server
+    replies += [stream({"content": "You are welcome."}), Reading("1 | not so | -")]
+    assert _said(ask(client, "thanks, that was kind of you to say to me")) == "You are welcome."
+    assert len(replies) == 1
 
 
 def test_an_empty_answer_is_asked_for_again_and_never_shown(server):
