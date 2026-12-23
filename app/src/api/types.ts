@@ -184,6 +184,14 @@ export interface NewPlayer {
   readonly time_zone: string | null;
 }
 
+/** Somebody who was removed and can be brought back. */
+export interface RemovedPlayer {
+  readonly id: string;
+  readonly name: string | null;
+  readonly username: string;
+  readonly site: PlayerSite | null;
+}
+
 /** Only what changes. */
 export type PlayerChange =
   | { readonly name?: string | null; readonly level?: LevelName | null; readonly time_zone?: string; readonly time_class?: TimeClass }

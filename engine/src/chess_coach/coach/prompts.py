@@ -95,7 +95,7 @@ def _always(who: str, surface: str, surface_title: str) -> str:
 
 def app_prompt() -> str:
     prompt = _always("who", "rules/board", "The Practice board")
-    return f"{prompt}\n\n# This copy of the app\n\n{_read('rules/hosted')}" if hosted() else prompt
+    return f"{prompt}\n\n# This copy of the app\n\n{_read('rules/hosted' if hosted() else 'rules/local')}"
 
 
 def rules_for_text_chat() -> str:

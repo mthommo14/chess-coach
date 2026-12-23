@@ -1108,6 +1108,16 @@ Returns `{ "id": "p7k2m9x4qd", "backup": "..." }`, where `backup` is the folder 
 - The app says beforehand what goes, from `saved` and `games` in `PlayerDetails`, and offers to undo it afterwards.
 - A player who was not added in the app gets `409` with `conflict`.
 
+### GET /api/players/removed
+
+Who was removed and can still be brought back, the last one first.
+
+```json
+{ "players": [{ "id": "p7k2m9x4qd", "name": "Sam", "username": "", "site": null }] }
+```
+
+The hosted copy has none.
+
 ### POST /api/players/restore
 
 Request: `{ "id": "p7k2m9x4qd" }`.

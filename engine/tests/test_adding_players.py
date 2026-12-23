@@ -101,6 +101,7 @@ def test_just_let_me_play_takes_no_name_and_the_coach_uses_none(client, body):
         assert client.get(path, headers=as_(guest)).status_code == 200, path
     with config.playing_as(players.find(guest["id"])):
         assert "have not been told the player's name" in prompts.app_prompt()
+        assert 'added in the app: "You", then "Another player"' in prompts.app_prompt()  # and not sent to a sign-in
     named = client.patch("/api/player", headers=as_(guest), json={"name": "Sam"}).json()
     assert (named["id"], named["name"]) == (guest["id"], "Sam")
     with config.playing_as(players.find(guest["id"])):
@@ -206,7 +207,10 @@ def test_removing_keeps_everything_and_can_be_undone(client):
     assert (folder / "state.sqlite").exists()
     assert [p["id"] for p in client.get("/api/health").json()["players"]] == ["main"]
     refused(client.get("/api/puzzle-sets", headers=as_(sam)), 404, "not_found")
+    listed = {"id": sam["id"], "name": "Sam", "username": "", "site": None}
+    assert client.get("/api/players/removed").json() == {"players": [listed]}
     back = client.post("/api/players/restore", json={"id": sam["id"]}).json()
+    assert client.get("/api/players/removed").json() == {"players": []}
     assert back["name"] == "Sam" and back["saved"]["puzzle_sets"] == 1
     for unknown in (sam["id"], "p0000000000", "../../x", "main"):
         refused(client.post("/api/players/restore", json={"id": unknown}), 404, "not_found")

@@ -51,6 +51,7 @@ import type {
   ProgressReport,
   Puzzle,
   PuzzleSet,
+  RemovedPlayer,
   PuzzleSetSummary,
   PuzzleStarts,
   ReadGame,
@@ -286,6 +287,7 @@ export const api = {
   deleteKept: (id: string) => requestJson<OkResponse>(`/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** Nothing is erased: `restorePlayer` brings them back. */
   removePlayer: () => requestJson<{ id: string }>('/player', { method: 'DELETE' }),
+  removedPlayers: () => requestJson<{ players: RemovedPlayer[] }>('/players/removed'),
   restorePlayer: (id: string) => post<PlayerDetails>('/players/restore', { id }),
   /** Whether an account exists, and who it is, before anything is added. */
   lookUp: (site: PlayerSite, username: string, signal?: AbortSignal) => post<Account>('/players/look-up', { site, username }, signal),

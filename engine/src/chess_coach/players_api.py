@@ -104,6 +104,10 @@ def router() -> APIRouter:
         with config.playing_as(made):
             return details()
 
+    @r.get("/players/removed")
+    def removed() -> dict:
+        return {"players": players.removed()}
+
     @r.post("/players/restore")
     def restore(body: RestoreIn) -> dict:
         try:

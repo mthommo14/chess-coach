@@ -274,7 +274,23 @@ def remove() -> dict:
         raise PlayerConflictError("This player is set up in a file on this computer and can only be removed there.")
     jobs.stop_all()
     os.replace(chosen.data / "player.json", chosen.data / _REMOVED)
+    os.utime(chosen.data / _REMOVED)  # `removed` goes by it
     return {"id": chosen.id, "backup": str(chosen.data)}
+
+
+def removed() -> list[dict]:
+    """Who was removed and can still be brought back, the last one first."""
+    if config.hosted():
+        return []
+    found = []
+    for path in _folder("").glob(f"*/{_REMOVED}"):
+        try:
+            one = json.loads(path.read_text(encoding="utf-8"))
+            who = {"id": path.parent.name, "name": one["name"], "username": one["username"], "site": one["site"]}
+            found.append((path.stat().st_mtime_ns, who))
+        except (ValueError, TypeError, KeyError, OSError) as err:
+            log.warning("%s cannot be read: %s", path, type(err).__name__)
+    return [who for _, who in sorted(found, key=lambda f: f[0], reverse=True)]
 
 
 def restore(player_id: str) -> Player:

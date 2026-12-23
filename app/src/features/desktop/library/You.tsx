@@ -24,6 +24,7 @@ import { Change } from './you/Change';
 import { InMind } from './you/InMind';
 import { Looks } from './you/Looks';
 import { Remove } from './you/Remove';
+import { Removed } from './you/Removed';
 import { detailOf, fetchingWords, gamesWords, LEVEL_NAME, levelWords } from './you/words';
 
 const CHANGE = 'change';
@@ -97,6 +98,7 @@ function Mine() {
         <Section title="More">
           <Rows label="More" rows={rows} />
         </Section>
+        {hosted ? null : <Removed />}
       </Page>
       {removing && player ? <Remove player={player} others={others} onClose={() => setRemoving(false)} /> : null}
     </>
