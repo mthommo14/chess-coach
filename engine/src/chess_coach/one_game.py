@@ -2,7 +2,8 @@
 
 Several Stockfish processes share the positions of the game. A scan at depth 10 says which moves are in doubt
 (`triage`). Those are searched first, in the order of the game, so the moments of a review are there one after another.
-Then the rest follows, and in the end every position was searched at the depth of all other analysed games.
+Then the rest follows, and in the end every position was searched at the depth of all other analysed games. As in those,
+the marked moves of an ending are searched deeper still, and are only told when that is done.
 
 `add` puts the game into the tables beside the others, and works nothing out again about those.
 """
@@ -40,18 +41,38 @@ def look(game: dict, workers: int, on_news: News, on_progress: analyse.Progress)
             return analyse.move_rows(game, nodes, positions, evals, depths)
 
         doubtful = quick.positions_of(triage.flagged(rows()))
-        order = [*doubtful, *(i for i in range(len(positions)) if i not in doubtful)]
-        waiting, trusted = set(doubtful), 0
-        searches = {search(i, DEPTH): i for i in order}
-        for done, found in enumerate(concurrent.futures.as_completed(searches)):
-            i = searches[found]
-            evals[i], depths[i] = found.result(), DEPTH
-            waiting.discard(i)
-            on_progress(done, len(nodes))  # there is one position more than there are moves
-            # A move needs the position before it and the one after.
-            if (now := max(0, min(waiting, default=len(positions)) - 1)) > trusted:
-                trusted = now
-                on_news(rows(), trusted)
+        waiting, deep, trusted = set(doubtful), set(), 0
+
+        def settled() -> int:
+            """How many moves nothing will be changed about. A move needs the position before it and the one after."""
+            now = max(0, min(waiting, default=len(positions)) - 1)
+            if now > trusted and (again := triage.endings(rows(), deep)):
+                return min(now, max(0, again[0] - 1))
+            return now
+
+        def dig(some: list[int], depth: int) -> None:
+            nonlocal trusted
+            searches = {search(i, depth): i for i in some}
+            for found in concurrent.futures.as_completed(searches):
+                i = searches[found]
+                evals[i], depths[i] = found.result(), DEPTH  # a row has the depth that every game has at the least
+                waiting.discard(i)
+                if depth > DEPTH:
+                    deep.add(i)
+                # There is one position more than there are moves.
+                on_progress(max(0, depths.count(DEPTH) - 1), len(nodes))
+                if (now := settled()) > trusted:
+                    trusted = now
+                    on_news(rows(), trusted)
+
+        def dig_in_endings() -> None:
+            while again := triage.endings(rows(), deep):
+                dig(again, triage.ENDING_DEPTH)
+
+        dig(doubtful, DEPTH)
+        dig_in_endings()
+        dig([i for i in range(len(positions)) if depths[i] < DEPTH], DEPTH)
+        dig_in_endings()
         return rows()
 
 

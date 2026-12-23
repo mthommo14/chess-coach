@@ -652,6 +652,7 @@ One move of an opening lesson's line.
 - `by` is `you` for a move of the side the player plays in the lesson and `opponent` for the other side's.
 - `note` is one or two short sentences from the coach on the idea of the move, or `null`.
 - `win` is the player's win chance from 0 to 100 after the move, from Stockfish at depth 18.
+  With few pieces left (a rook and a bishop each, or less) the marked moves were searched again at depth 22, with the move before them by the same side, so that the mark stands at the move that threw the game away.
 - `games` is how many of his games as the lesson's side reached the position before this move, in any move order.
   `popularity` is the share of those games, from 0 to 1, that played this move there, or `null` when `games` is 0.
   The Lichess opening explorer needs an account, so these counts come from his own games only, and a share of 3 games is a share of 3 games.

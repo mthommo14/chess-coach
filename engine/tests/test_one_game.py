@@ -123,6 +123,37 @@ def test_what_is_told_of_a_game_is_settled_and_grows_from_its_start(monkeypatch)
     assert [ply for _, ply in seen[:15]] == list(range(15)) and sorted(ply for _, ply in seen[15:]) == list(range(15))
 
 
+# Both sides move their kings with rooks on the board, so that it is an ending from the first move.
+KINGS = """[SetUp "1"]
+[FEN "8/8/4k3/8/8/4K3/4R3/3r4 w - - 0 60"]
+
+60. Kf3 Kf6 61. Kg3 Kg6 62. Kh3 Kh6 63. Kg3 Kg6 0-1
+"""
+
+
+@pytest.mark.parametrize("alone", [True, False])
+def test_in_an_ending_the_mark_stands_at_the_move_that_threw_the_game_away(monkeypatch, alone):
+    """Depth 18 saw the loss a move late, and called a move a mistake after which nothing had changed."""
+    seen, news = [], []
+
+    def look(_engine, board, depth, _game_id):
+        n = 2 * (board.fullmove_number - 60) + (board.turn == chess.BLACK)
+        seen.append((depth, n))
+        return (0 if n < (3 if depth == triage.ENDING_DEPTH else 5) else -500), None, []
+
+    monkeypatch.setattr(analyse, "evaluate", look)
+    game = games.game(pgn=KINGS)
+    if alone:
+        rows = one_game.look(game, 1, lambda so_far, n: news.append(so_far[:n]), lambda *_: None)
+    else:
+        rows = analyse.analyse_game(None, game, one_game.DEPTH)
+    assert [r["san"] for r in rows if r["cls"] == "Blunder"] == ["Kg3"] and rows[2]["cls"] == "Blunder"
+    assert sorted(n for depth, n in seen if depth == triage.ENDING_DEPTH) == [0, 1, 2, 3, 4, 5]  # and none twice
+    assert {r["depth"] for r in rows} == {one_game.DEPTH}  # the least that every game has
+    for told in news:
+        assert [r["cls"] for r in told] == [r["cls"] for r in rows[: len(told)]]
+
+
 def test_the_review_can_be_read_while_it_grows(client, no_later_steps, monkeypatch):
     read, show = [], jobs._show
 

@@ -194,6 +194,11 @@ The trained models save one or two moves in a hundred, which is inside the noise
 The rest is searched at depth 18 after that, so in the end the game is like any other.
 Meanwhile `review.py` shows as much of the review as will stay.
 
+With few pieces left (16 points without pawns: a rook and a bishop each) depth 18 can see a loss a move or two after the move that caused it.
+So in every analysed game the marked moves of such an ending are searched again at depth 22, with the move before them by the same side, until no mark moves any more (`triage.endings`).
+That is about four positions in a game.
+Games that were analysed before keep their marks.
+
 `one_game.add` then puts the rows of this one game into the tables, which takes a second.
 Building the tables of all games again takes ten for a player with thousands, and gives the same rows, which `tests/test_one_game.py` checks.
 Measured on a busy laptop with 3,700 games in the tables, a game of 45 plies had its first moment after 7 seconds and its whole review after 16; with one Stockfish and all tables built again it was over a minute.

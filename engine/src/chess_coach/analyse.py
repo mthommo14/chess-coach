@@ -26,7 +26,7 @@ import chess
 import chess.engine
 import chess.pgn
 
-from chess_coach import exchange, stockfish
+from chess_coach import exchange, stockfish, triage
 from chess_coach.collect import played_in
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
@@ -161,13 +161,22 @@ def read_positions(game: dict) -> tuple[list[chess.pgn.ChildNode], list[chess.Bo
 
 
 def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None) -> list[dict]:
+    """The rows of a game. Every position was searched at `depth` at the least, which is what the rows say, and some of
+    an ending deeper (`triage.endings`)."""
     nodes, positions = read_positions(game)
     evals = []
     for i, b in enumerate(positions):
         evals.append(evaluate(engine, b, depth, game["game_id"]))
         if on_move and i:
             on_move(i, len(nodes))
-    return move_rows(game, nodes, positions, evals, [depth] * len(positions))
+    deep: set[int] = set()
+    rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
+    while again := triage.endings(rows, deep):
+        for i in again:
+            evals[i] = evaluate(engine, positions[i], triage.ENDING_DEPTH, game["game_id"])
+        deep.update(again)
+        rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
+    return rows
 
 
 def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list, depths: list[int]) -> list[dict]:
