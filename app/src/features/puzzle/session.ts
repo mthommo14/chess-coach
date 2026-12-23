@@ -76,7 +76,7 @@ export function actOnSession(session: PuzzleSession, action: PuzzleAction): Puzz
       const { result, first_try: firstTry, mistakes, hints } = attempt;
       progress = {
         ...progress,
-        results: { ...progress.results, [attempt.puzzle_id]: { result, firstTry, mistakes, hints, revealed: puzzle.revealed } },
+        results: { ...progress.results, [attempt.puzzle_id]: { result, firstTry, mistakes, hints, revealed: puzzle.revealed, at: puzzle.finishedAt! } },
       };
     }
   }

@@ -1,12 +1,14 @@
 // What the workspace reads from the server, each under one name so that every part shares it. A null id loads nothing.
 import { api } from '@/api/client';
-import type { PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
+import type { LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
+import { settleAttempts } from '@/features/puzzle/attemptQueue';
 
 import { useResource } from '../resource';
 import type { Board, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
-import { missOf } from '../store/subjects';
+import { missOf, wantsMore } from '../store/subjects';
 import { activeThread } from '../store/threads';
+import { waitingOf } from '../store/waiting';
 import { useWorkspace } from '../store/workspace';
 
 const idOf = ({ subject }: Board, kind: Exclude<Subject['kind'], 'play'>): string | null => (subject.kind === kind ? subject.id : null);
@@ -19,7 +21,8 @@ const useOne = <T>(kind: string, id: string | null, load: (id: string) => Promis
 export const useGame = (id: string | null) => useOne('game', id, api.game);
 export const useReview = (board: Board) => useGame(idOf(board, 'game'));
 export const useLesson = (board: Board) => useLessonOf(idOf(board, 'lesson'));
-export const useSet = (board: Board) => useOne('set', idOf(board, 'puzzles'), api.puzzleSet);
+/** One that waits for its first move has no set yet. */
+export const useSet = (board: Board) => useOne('set', waitingOf(board) ? null : idOf(board, 'puzzles'), api.puzzleSet);
 export const useWalk = (board: Board) => useOne('walk', idOf(board, 'walk'), api.walk);
 export const useAiGame = (board: Board) => useOne('ai-game', idOf(board, 'ai'), api.aiGame);
 export const useNote = (id: string | null) => useOne('note', id, api.note);
@@ -31,6 +34,16 @@ export function useMiss(board: Board) {
   const miss = missOf(board);
   return useResource(miss && missKey(miss), () => api.wrongMove(miss?.fen ?? '', miss?.uci ?? ''));
 }
+
+/** The next puzzle of a practice without an end. The server chooses it by how the ones before it went, so those go first. */
+export function useMorePuzzles(board: Board) {
+  const wants = wantsMore(board);
+  return useResource(wants && moreKey(wants), async () => {
+    await settleAttempts();
+    return api.morePuzzles(wants!.set, wants!.have);
+  });
+}
+export const moreKey = ({ set, have }: { readonly set: string; readonly have: number }) => `more:${set} ${have}`;
 
 // ---------- the threads ----------
 
@@ -51,6 +64,8 @@ export const useWalks = () => useResource('walks', () => api.walks());
 export const useAiGames = () => useResource('ai-games', () => api.aiGames());
 export const useAiPlayers = () => useResource('ai-players', () => api.aiPlayers());
 export const useBrilliant = () => useResource('brilliant', () => api.brilliant());
+/** A puzzle to begin with for each idea and each kind of brilliant move, at a level or at the player's own. */
+export const useStarts = (level: LevelName | null) => useResource(`starts:${level ?? ''}`, () => api.trainingStarts(level));
 export const useEncyclopedia = () => useResource('encyclopedia', () => api.encyclopedia());
 export const useProgress = () => useResource('progress', () => api.progress());
 

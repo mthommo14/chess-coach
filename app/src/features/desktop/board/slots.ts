@@ -141,12 +141,18 @@ export interface Pips {
   readonly count: string;
 }
 
+/** A practice without an end shows the last of them. */
+const LATELY = 12;
+
 export function pipsOf(session: Pick<PuzzleSession, 'set' | 'index' | 'progress' | 'puzzle'>): Pips {
   const { set, index, progress, puzzle } = session;
+  // One by itself has nothing to count.
+  if (set.puzzles.length === 1 && !set.endless) return { pips: [], now: -1, count: '' };
   const results = set.puzzles.map((one) => progress.results[one.id]);
   const pips = results.map((result): Pip => (!result ? 'open' : result.firstTry ? 'yes' : 'no'));
   const done = pips.filter((pip) => pip !== 'open').length;
   const over = !puzzle || puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped';
-  const count = over && done > 0 ? `${pips.filter((pip) => pip === 'yes').length} of ${done} solved first time` : `Puzzle ${Math.min(index + 1, pips.length)} of ${pips.length}`;
-  return { pips, now: index < pips.length ? index : -1, count };
+  const count = over && done > 0 ? `${pips.filter((pip) => pip === 'yes').length} of ${done} solved first time` : `Puzzle ${set.endless ? index + 1 : `${Math.min(index + 1, pips.length)} of ${pips.length}`}`;
+  const from = set.endless ? Math.max(0, pips.length - LATELY) : 0;
+  return { pips: pips.slice(from), now: index < pips.length && index >= from ? index - from : -1, count };
 }

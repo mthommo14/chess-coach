@@ -5,6 +5,7 @@ import { tryMove } from './layers';
 import type { Board } from './model';
 import { isAgainst, isPlaying, mayPlay, playMove } from './play';
 import { actOnPuzzle, aiMove, drillOf, drillTry, isMyAiMove, noteTry, sessionOf } from './subjects';
+import { waitingOf, waitingTry } from './waiting';
 import { phaseOf, walkTry } from './walk';
 
 /** Whether the piece the player picks up can go anywhere. */
@@ -19,6 +20,7 @@ export function canMove(board: Board): boolean {
     case 'game':
       return subject.ready;
     case 'puzzles': {
+      if (subject.waits) return subject.waits.tried === null;
       const puzzle = subject.session?.puzzle;
       if (!puzzle) return false;
       return puzzle.phase === 'solving' ? atEnd : puzzle.phase === 'solved' || puzzle.phase === 'failed' || puzzle.phase === 'skipped';
@@ -43,6 +45,7 @@ export function move(board: Board, uci: string, now: number): Board {
   const { subject, line } = board;
   const atEnd = line.cursor === line.moves.length;
   if (isPlaying(board) && atEnd) return playMove(board, uci, now);
+  if (waitingOf(board)) return waitingTry(board, uci);
   if (sessionOf(board)?.puzzle?.phase === 'solving') return actOnPuzzle(board, { type: 'move', uci, now });
   if (phaseOf(board) === 'asking') return walkTry(board, uci);
   if (isMyAiMove(board)) return aiMove(board, uci);

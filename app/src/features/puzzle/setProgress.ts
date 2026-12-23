@@ -12,6 +12,8 @@ export interface LocalResult {
   readonly hints: number;
   /** The solution was shown, by the button or by the coach. */
   readonly revealed?: boolean;
+  /** When it was finished, in milliseconds. */
+  readonly at?: number;
 }
 
 /** What has already happened in a puzzle that was left before it was finished. */

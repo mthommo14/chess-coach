@@ -12,20 +12,20 @@ import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { reducedMotion } from '../motion';
 import { sidesIn } from '../library/ai/sides';
-import { invalidate, peek } from '../resource';
+import { invalidate, peek, reload } from '../resource';
 import { endTrial, judge, leaveShow, makeShow, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, triedFirst } from '../store/layers';
 import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, isPlaying, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
-import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playSetAgain, puzzleAgain, sessionOf, setBoard } from '../store/subjects';
+import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
-import { missKey } from './data';
+import { missKey, moreKey } from './data';
 import { bestShow, missShow, replyShow, triedShow, whyShow } from './shows';
 import { goWalk, helpInWalk, messageOf, nextInWalk, startWalk, tell, tryInWalk } from './walks';
 
@@ -341,7 +341,14 @@ export function skip() {
 }
 
 export const openPuzzleAt = (index: number) => change((board) => openPuzzle(board, index, now()));
-export const nextPuzzle = () => openPuzzleAt((sessionOf(workspace.onShow())?.index ?? 0) + 1);
+export function nextPuzzle() {
+  const board = workspace.onShow();
+  const session = sessionOf(board);
+  const wants = wantsMore(board);
+  // The next one was asked for already, and has not come.
+  if (wants && !session?.puzzle) reload(moreKey(wants));
+  else openPuzzleAt((session?.index ?? 0) + 1);
+}
 /** The puzzle on the board once more, the whole set when it is over, or the move of the game on the board. */
 export function tryAgain() {
   const { subject, line } = workspace.onShow();

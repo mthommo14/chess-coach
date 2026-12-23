@@ -8,6 +8,7 @@ import { drillTurn, type Drill } from '../drill';
 import { lineFrom, shownFen } from './line';
 import { START_FEN, type Board, type Line, type Thread } from './model';
 import { drillOf, sessionOf } from './subjects';
+import { waitingOf } from './waiting';
 import { walkOf } from './walk';
 
 const told = (moves: Line['moves']): BoardMove[] => moves.map(({ uci, san, by }) => ({ uci, san, by }));
@@ -56,6 +57,11 @@ export function boardForCoach(board: Board, around: Around | null = null, answer
   if (show?.event) return { ...base, mode: show.steps.length > 0 ? 'line' : 'position', event_id: show.event, ...layer! };
   if (trial?.find) return { ...base, mode: 'find_move', event_id: trial.find.id, ...layer! };
 
+  const waits = waitingOf(board);
+  if (waits) {
+    const puzzle = { set_id: null, puzzle_id: waits.puzzle, index: 0, status: 'solving', wrong_moves: [], hints: 0, revealed: false } as const;
+    return { ...base, mode: 'puzzle', puzzle, ...(layer ?? { start_fen: line.start, moves: told(line.moves) }) };
+  }
   const session = sessionOf(board);
   if (session) {
     const { puzzle } = session;

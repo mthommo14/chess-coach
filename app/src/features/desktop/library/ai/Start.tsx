@@ -48,15 +48,17 @@ export function Start({ players: { can_start: can, why_not: why, players, effort
   };
   const side = (color: keyof Sides) => {
     const chosen = players.find(({ id }) => id === sides[color]) ?? players[0]!;
-    const group = (which: Player['kind']) =>
-      players
-        .filter(({ kind }) => kind === which)
-        .map(({ id, name }, index): MenuItem => ({ id, label: name, more: ENDS[id], head: index === 0 ? HEADS[which] : undefined, on: id === chosen.id, run: () => setSides(choose(sides, color, id)) }));
+    const item = ({ id, name, kind }: Player, index: number): MenuItem => ({
+      id,
+      label: name,
+      more: ENDS[id],
+      head: players[index - 1]?.kind === kind ? undefined : HEADS[kind],
+      on: id === chosen.id,
+      run: () => setSides(choose(sides, color, id)),
+    });
     const long = efforts.map((one, index): MenuItem => ({ id: `effort ${one}`, label: EFFORTS[one] ?? one, head: index === 0 ? 'How long both think' : undefined, on: one === effort, run: () => setEffort(one) }));
-    // The ten steps of Stockfish come last, so that everything else is in sight.
-    const items = [...group('you'), ...group('claude'), ...(chosen.kind === 'claude' ? long : []), ...group('stockfish')];
     return (
-      <MenuBtn title={`Who has ${colorName(color)}`} bare className="pick" items={items}>
+      <MenuBtn title={`Who has ${colorName(color)}`} bare className="pick" items={[...players.map(item), ...(chosen.kind === 'claude' ? long : [])]}>
         <small>
           <SideSquare color={color} />
           {colorName(color)}

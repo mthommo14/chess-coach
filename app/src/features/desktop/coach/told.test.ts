@@ -65,7 +65,7 @@ describe('puzzles', () => {
   });
   const set = { id: 's', rationale: 'Three on the same idea.', puzzles: [puzzle('a'), puzzle('b'), puzzle('c')] } as unknown as PuzzleSet;
   const at = (index: number, results: Results) =>
-    board({ kind: 'puzzles', id: 's', title: null, count: 3, done: 0, resume: null, session: sessionAt({ set, progress: { version: 1, results: results as never } }, index, 0) });
+    board({ kind: 'puzzles', id: 's', title: null, count: 3, done: 0, resume: null, waits: null, session: sessionAt({ set, progress: { version: 1, results: results as never } }, index, 0) });
 
   test('each one is explained once it is over, and nothing is said about the one on the board', () => {
     const one = at(2, { a: { result: 'solved', firstTry: true }, b: { result: 'failed', firstTry: false } });
@@ -103,16 +103,6 @@ test('a game between AIs says each move with its side, its reason and what was r
   expect(first).toMatchObject({ speaker: { color: 'white', name: 'Opus 5.5', seconds: 4 }, parts: ['1.e4 I take the centre.'], note: 'Tried Nd5 first, which is not allowed.' });
   expect(second).toMatchObject({ speaker: { color: 'black', name: 'Opus 5.6', seconds: null }, parts: ['1...c6'], note: null });
   expect(standsOf(one, { ...NOTHING, ai })!.parts).toEqual(['Checkmate. Opus 5.6 beat Opus 5.5. It turned on 2.d4. One game does not show who is stronger.']);
-});
-
-test('two Stockfishes say nothing, so only the moves that cost something have a row', () => {
-  const ai = {
-    status: 'done', result: '*', ended_by: 'stopped', turning_ply: null, start_fen: START_FEN, white: { id: 'stockfish-1', name: 'Stockfish, step 1' }, black: { id: 'stockfish-2', name: 'Stockfish, step 2' },
-    moves: [{ san: 'e4', said: '', seconds: 0.4, refused: [], label: 'Best', comment: 'Fine.' }, { san: 'c6', said: '', seconds: 0.3, refused: [], label: 'Blunder', comment: 'Loses a pawn.', best: 'e5' }],
-  } as unknown as AiGame;
-  const rows = toldOf(board({ kind: 'ai', id: 'x', title: '', status: 'done', mine: null }), { ...NOTHING, ai });
-  expect(words(rows)).toEqual([expect.stringMatching(/^Stockfish does not say why/), '1...c6']);
-  expect(rows[1]).toMatchObject({ speaker: { name: 'Stockfish, step 2', seconds: null }, note: 'Stockfish: Loses a pawn. 1...e5 was better.' });
 });
 
 test('an opening begins with what it is, and where the player leaves it', () => {

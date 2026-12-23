@@ -9,7 +9,7 @@ import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { isThreadColor, nextColor } from '../threads';
 import { count, fields, flag, known, list, oneOf, text } from './check';
 import { hold } from './line';
-import { newBoard, PLAY, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
@@ -72,6 +72,16 @@ const LEVELS = 10;
 
 const readMove = (value: unknown): Move | null => (text(fields(value).uci) && text(fields(value).san) ? (value as Move) : null);
 
+/** A move that waited for its set is made again when the page is, and so is a set that could not be made. */
+function readWaits(value: unknown): Waiting | null {
+  const stored = fields(value);
+  const puzzle = text(stored.puzzle);
+  const last = fields(stored.last);
+  const [from, to] = [text(last.from), text(last.to)];
+  if (puzzle === null) return null;
+  return { puzzle, last: from && to ? { from, to } : null, makes: stored.makes ? (stored.makes as Waiting['makes']) : null, tried: text(stored.tried), failed: false };
+}
+
 function readWalk(value: unknown, id: string): Walk | null {
   const walk = fields(value);
   return walk.id === id && readEvent(walk.board) && Array.isArray(walk.parts) && text(walk.status) && text(walk.how) ? (value as Walk) : null;
@@ -113,7 +123,7 @@ function readSubject(value: unknown): Subject | null {
         toSee: list(stored.toSee).filter((ply) => typeof ply === 'number'),
       };
     case 'puzzles':
-      return { kind: 'puzzles', id, title, count: count(stored.count), done: count(stored.done), session: null, resume: readResume(stored.resume) };
+      return { kind: 'puzzles', id, title, count: count(stored.count), done: count(stored.done), session: null, resume: readResume(stored.resume), waits: readWaits(stored.waits) };
     case 'lesson':
       return { kind: 'lesson', id, name: text(stored.name), count: count(stored.count), done: count(stored.done), branch: text(stored.branch), drill: readDrill(stored.drill) };
     case 'walk': {

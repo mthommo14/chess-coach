@@ -23,7 +23,7 @@ test('a lesson asks how, then for a move, and otherwise for anything', () => {
 test('a puzzle offers a clue until it is over, and then the reason', () => {
   const puzzle = { id: 'a', kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }] };
   const set = { id: 's', puzzles: [puzzle] } as unknown as PuzzleSet;
-  const puzzles = (results: object): Subject => ({ kind: 'puzzles', id: 's', title: null, count: 1, done: 0, resume: null, session: sessionAt({ set, progress: { version: 1, results: results as never } }, 0, 0) });
+  const puzzles = (results: object): Subject => ({ kind: 'puzzles', id: 's', title: null, count: 1, done: 0, resume: null, waits: null, session: sessionAt({ set, progress: { version: 1, results: results as never } }, 0, 0) });
   expect(at(puzzles({}))).toBe('Ask for a clue');
   expect(at(puzzles({ a: { result: 'solved', firstTry: true, mistakes: 0, hints: 0 } }))).toBe('Ask why it works');
 });

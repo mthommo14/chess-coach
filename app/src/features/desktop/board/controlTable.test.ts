@@ -60,7 +60,7 @@ describe('a puzzle', () => {
   test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('See how it went (ink) | Try it again'));
   test('the set is over, or not here yet', () => {
     expect(row(puzzle(null, 2))).toBe('Once more (ink) | ');
-    expect(row(board({ kind: 'puzzles', session: null }))).toBe(' | ');
+    expect(row(board({ kind: 'puzzles', session: null, waits: null }))).toBe(' | ');
   });
 });
 

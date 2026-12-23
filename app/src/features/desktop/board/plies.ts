@@ -3,6 +3,7 @@ import type { GameReview } from '@/api/types';
 
 import { gradeOf, worthMarking, type Grade } from '../reviewModel';
 import type { Board, Line } from '../store/model';
+import { brilliantAt } from '../store/subjects';
 
 export interface Ply {
   /** How many moves are on the board after it. */
@@ -36,7 +37,8 @@ export function gradesFor(board: Board, review: GameReview | null, labels: reado
       return move ? gradeOf(move) : null;
     };
   }
-  return (index) => labels[index] ?? null;
+  const brilliant = brilliantAt(board);
+  return (index) => (index + 1 === brilliant ? 'brilliant' : (labels[index] ?? null));
 }
 
 /** Before anything has happened the line can be a sentence. It never says what is not so, and nothing while the moves are on their way. */
@@ -56,6 +58,7 @@ export function sentenceFor(board: Board): string | null {
     case 'note':
       return (subject.answer ? subject.question : subject.text) || null;
     case 'puzzles':
+      return subject.waits ? 'This is live. Make your move, or pick another one.' : null;
     case 'walk':
       return null;
   }

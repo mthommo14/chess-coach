@@ -6,13 +6,7 @@ import type { Act, Control, ControlRow } from './controlTable';
 import { setPen, usePen } from './pen';
 
 /** The buttons under the board. Turning it and drawing on it are always at the right, whatever else there is. */
-export function Drive({ row, names, onAct, onTurn }: {
-  readonly row: ControlRow;
-  /** Who has each side now, for the one who takes the other. */
-  readonly names: { readonly white: string; readonly black: string } | null;
-  readonly onAct: (act: Act) => void;
-  readonly onTurn: () => void;
-}) {
+export function Drive({ row, onAct, onTurn }: { readonly row: ControlRow; readonly onAct: (act: Act) => void; readonly onTurn: () => void }) {
   const pen = usePen();
   const root = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
@@ -29,7 +23,7 @@ export function Drive({ row, names, onAct, onTurn }: {
       ))}
       <span className="grow" />
       {row.right.map((control) => (
-        <One key={keyOf(control)} control={control} names={names} onAct={onAct} />
+        <One key={keyOf(control)} control={control} onAct={onAct} />
       ))}
       <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} />
       <IconBtn className="turn" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={onTurn} />
@@ -40,16 +34,16 @@ export function Drive({ row, names, onAct, onTurn }: {
 /** Pause, go on and play are one button that changes, so the focus stays on it. */
 const keyOf = ({ act, look }: Control) => (look === 'main' ? 'main' : act);
 
-function One({ control, names = null, onAct }: { readonly control: Control; readonly names?: { readonly white: string; readonly black: string } | null; readonly onAct: (act: Act) => void }) {
+function One({ control, onAct }: { readonly control: Control; readonly onAct: (act: Act) => void }) {
   const { act, look, label, icon, hotkey, off } = control;
-  if (act === 'sides' && !off) {
+  if (act === 'sides') {
     return (
       <MenuBtn
         title="From the move on the board"
         className="btn quiet"
         items={[
-          { id: 'white', label: 'Play White', more: names ? `against ${names.black}` : undefined, run: () => onAct('white') },
-          { id: 'black', label: 'Play Black', more: names ? `against ${names.white}` : undefined, run: () => onAct('black') },
+          { id: 'white', label: 'Play White', run: () => onAct('white') },
+          { id: 'black', label: 'Play Black', run: () => onAct('black') },
         ]}
       >
         {icon ? <Icon name={icon} /> : null}
@@ -57,11 +51,8 @@ function One({ control, names = null, onAct }: { readonly control: Control; read
       </MenuBtn>
     );
   }
-  const press = () => {
-    if (!off && act !== 'sides') onAct(act);
-  };
   if (look === 'step' || look === 'main') {
-    return <IconBtn main={look === 'main'} className={control.far ? 'far' : ''} size={act === 'back' || act === 'on' ? 20 : 18} icon={icon!} label={label} hotkey={hotkey} disabled={off} onClick={press} />;
+    return <IconBtn main={look === 'main'} className={control.far ? 'far' : ''} size={act === 'back' || act === 'on' ? 20 : 18} icon={icon!} label={label} hotkey={hotkey} disabled={off} onClick={() => onAct(act)} />;
   }
   const enter = hotkey === 'Enter';
   return (
@@ -73,7 +64,7 @@ function One({ control, names = null, onAct }: { readonly control: Control; read
       data-tip={hotkey && !enter ? label : undefined}
       data-key={enter ? undefined : hotkey}
       aria-disabled={off || undefined}
-      onClick={press}
+      onClick={off ? undefined : () => onAct(act)}
     >
       {label}
     </Btn>

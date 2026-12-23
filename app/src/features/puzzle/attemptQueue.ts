@@ -28,6 +28,9 @@ async function kept(): Promise<QueuedAttempt[]> {
 export const submitAttempt = (attempt: AttemptRequest): Promise<void> => submit({ attempt });
 export const submitDrill = (drill: LessonProgressRequest): Promise<void> => submit({ drill });
 
+/** Results on their way into the queue. */
+let joining: Promise<unknown> = Promise.resolve();
+
 /** Changes what is kept, with no other window of the browser changing it at the same time. */
 async function change(how: (queue: readonly QueuedAttempt[]) => readonly QueuedAttempt[]): Promise<void> {
   const write = async () => writeJson(KEY, how(await kept()));
@@ -39,9 +42,18 @@ async function change(how: (queue: readonly QueuedAttempt[]) => readonly QueuedA
 
 async function submit(result: Omit<QueuedAttempt, 'id'>): Promise<void> {
   const queued = { id: localId('att'), ...result };
-  await change((queue) => [...queue, queued]);
+  const joined = change((queue) => [...queue, queued]);
+  joining = Promise.allSettled([joining, joined]);
+  await joined;
   if (!(await kept()).some((one) => one.id === queued.id)) unkept = [...unkept, queued];
   // A flush already running may have read the queue before this attempt joined it.
+  if (flushing) await flushing;
+  await flushAttempts();
+}
+
+/** For what is decided by the results so far: also one that came a moment ago is sent, if the server can be reached. */
+export async function settleAttempts(): Promise<void> {
+  await joining;
   if (flushing) await flushing;
   await flushAttempts();
 }

@@ -1,4 +1,4 @@
-import { aiBoard, aiLoaded, aiTitle } from '../store/subjects';
+import { aiBoard, aiLoaded } from '../store/subjects';
 import { newWorkspace } from '../store/threads';
 import { conceals, stripOf } from '../store/status';
 import type { AiGame } from '@/api/types';
@@ -37,15 +37,6 @@ describe('beside the board', () => {
   test('why it waits', () => expect(strip(game({ status: 'paused', pause: { why: 'trouble', message: 'Claude did not answer.' } }))[0]).toBe('Claude did not answer.'));
   test('how it ended', () => expect(strip(game({ status: 'done', result: '1-0', ended_by: 'checkmate' }))[0]).toBe('Checkmate. Opus 5.6 won'));
   test('nobody won', () => expect(strip(game({ status: 'done', result: '1/2-1/2', ended_by: 'stalemate' }))[0]).toBe('Stalemate'));
-});
-
-test('what a game is called', () => {
-  const title = (white: AiGame['white'], black: AiGame['white']) => aiTitle({ white, black });
-  const [opus, three, seven, you] = [side('claude-a', 'Opus 5.6'), side('stockfish-3', 'Stockfish, step 3'), side('stockfish-7', 'Stockfish, step 7'), side('you', 'You')];
-  expect(title(opus, three)).toBe('Opus 5.6 against Stockfish, step 3');
-  expect(title(three, seven)).toBe('Stockfish, step 3 against step 7');
-  expect(title(you, opus)).toBe('You against Opus 5.6');
-  expect(title(opus, you)).toBe('Opus 5.6 against you');
 });
 
 test('who plays in it is not told how they stand until it is over', () => {

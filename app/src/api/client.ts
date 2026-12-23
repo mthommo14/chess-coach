@@ -36,6 +36,7 @@ import type {
   Lesson,
   LessonProgressRequest,
   LessonSummary,
+  LevelName,
   NewPlayer,
   Note,
   OkResponse,
@@ -45,8 +46,10 @@ import type {
   PlayerSite,
   Profile,
   ProgressReport,
+  Puzzle,
   PuzzleSet,
   PuzzleSetSummary,
+  PuzzleStarts,
   StockfishStep,
   Strength,
   TrainingOptions,
@@ -234,6 +237,8 @@ export const api = {
     (await requestJson<{ sets: PuzzleSetSummary[] }>('/puzzle-sets', { signal })).sets,
   puzzleSet: (id: string, signal?: AbortSignal) =>
     requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`, { signal }),
+  /** What an endless set has after the first `have` puzzles. It gets another when there is none. */
+  morePuzzles: async (id: string, have: number) => (await post<{ puzzles: Puzzle[] }>(`/puzzle-sets/${encodeURIComponent(id)}/more`, { have })).puzzles,
   postAttempt: (attempt: AttemptRequest) =>
     requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
   chat: async (sessionId: string, signal?: AbortSignal) =>
@@ -296,6 +301,7 @@ export const api = {
   /** Skips a step of the path, or takes it up again. The answer is the whole path. */
   skipStep: (id: string, skipped: boolean) => requestJson<Path>(`/path/${encodeURIComponent(id)}`, { method: 'PATCH', body: { skipped } }),
   trainingOptions: (signal?: AbortSignal) => requestJson<TrainingOptions>('/training-options', { signal }),
+  trainingStarts: (level: LevelName | null, signal?: AbortSignal) => requestJson<PuzzleStarts>(`/training-starts${level ? `?level=${level}` : ''}`, { signal }),
   trainingPatterns: async (signal?: AbortSignal) =>
     (await requestJson<{ patterns: TrainingPattern[] }>('/training-options', { signal })).patterns,
   tryMove: (game: string, ply: number, move: string) =>

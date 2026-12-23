@@ -33,8 +33,7 @@ import { Strip } from './Strip';
 /** The buttons of the board on show. A phone on its side has them over the talk. */
 export function Controls() {
   const board = useBoard();
-  const { data: ai } = useAiGame(board);
-  return <Drive row={controlsOf(board, factsOf(board, useReview(board).data))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
+  return <Drive row={controlsOf(board, factsOf(board, useReview(board).data))} onAct={act} onTurn={flip} />;
 }
 
 export function Stage({ size }: { readonly size: number }) {

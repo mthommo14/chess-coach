@@ -44,7 +44,7 @@ function readSubject(value: unknown): Subject | null {
     case 'puzzles': {
       const session = fields(stored.session);
       const { puzzle: _, ...puzzle } = fields(session.puzzle);
-      return { kind: 'puzzles', id, ...countsOf(session), session: null, resume: readResume({ index: session.index, puzzle, pending: session.pendingAttempt }) };
+      return { kind: 'puzzles', id, ...countsOf(session), session: null, resume: readResume({ index: session.index, puzzle, pending: session.pendingAttempt }), waits: null };
     }
     case 'lesson':
       return { kind: 'lesson', id, name: text(stored.name), count: 0, done: 0, branch: text(stored.branch), drill: readDrill(stored.drill) };

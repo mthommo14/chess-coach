@@ -7,7 +7,7 @@ import { watchedAt } from './watching';
 
 const puzzle = (id: string) => ({ id, kind: 'tactic', fen: START_FEN, orientation: 'white', lead_in: null, fen_before_lead_in: null, solution: [{ uci: 'e2e4', san: 'e4' }], acceptable: [], refutation: [], explanation: '' });
 const set = { id: 's', puzzles: [puzzle('a'), puzzle('b')] } as unknown as PuzzleSet;
-const at = (index: number): Board => newBoard('b', { kind: 'puzzles', id: 's', title: null, count: 2, done: 0, resume: null, session: sessionAt({ set, progress: { version: 1, results: {} } as never }, index, 0) });
+const at = (index: number): Board => newBoard('b', { kind: 'puzzles', id: 's', title: null, count: 2, done: 0, resume: null, waits: null, session: sessionAt({ set, progress: { version: 1, results: {} } as never }, index, 0) });
 const act = (board: Board, action: Parameters<typeof actOnPuzzle>[1]) => actOnPuzzle(board, action);
 
 test('there is something new to look at after each try, at the end of a puzzle and at the end of the set', () => {

@@ -12,6 +12,7 @@ import type {
   GameOutcome,
   Move,
   TimeClass,
+  TrainingSetRequest,
   TriedMove,
   Walk,
   WalkReply,
@@ -19,7 +20,7 @@ import type {
   WatchReason,
 } from '@/api/types';
 import type { ChatState } from '@/features/chat/chatReducer';
-import type { PlayedMove, PuzzleState } from '@/features/puzzle/puzzleMachine';
+import type { LastMove, PlayedMove, PuzzleState } from '@/features/puzzle/puzzleMachine';
 import type { PuzzleSession } from '@/features/puzzle/session';
 
 import type { Risk } from '../board/play/risk';
@@ -81,6 +82,20 @@ export interface GameSubject {
   readonly toSee: readonly number[];
 }
 
+/** A puzzle on the board before there is a set with it (`waiting.ts`). */
+export interface Waiting {
+  /** The server's name for it. */
+  readonly puzzle: string;
+  /** The move that led to it. */
+  readonly last: LastMove | null;
+  /** The set that it begins. Null for the brilliant move of the day, which has one of its own. */
+  readonly makes: TrainingSetRequest | null;
+  /** The player's move, until the set is here to say what it is worth. */
+  readonly tried: string | null;
+  /** The set could not be made. Another move asks for it again. */
+  readonly failed: boolean;
+}
+
 export interface PuzzlesSubject {
   readonly kind: 'puzzles';
   readonly id: string;
@@ -91,6 +106,7 @@ export interface PuzzlesSubject {
   readonly session: PuzzleSession | null;
   /** Where the player was, for when the set has been fetched again. */
   readonly resume: { readonly index: number; readonly puzzle: Omit<PuzzleState, 'puzzle'> | null; readonly pending: AttemptRequest | null } | null;
+  readonly waits: Waiting | null;
 }
 
 /** An opening lesson with lines to drill. */

@@ -95,7 +95,7 @@ export function Pips({ pips, now, count }: Pipped) {
   const said = (pip: 'yes' | 'no' | 'open') => pips.filter((one) => one === pip).length;
   return (
     <>
-      {pips.length <= MOST ? (
+      {pips.length > 0 && pips.length <= MOST ? (
         <div className={`pips${pips.length > NARROW ? ' many' : ''}`} role="img" aria-label={`${said('yes')} solved first time, ${said('no')} not, ${said('open')} to come`}>
           {pips.map((pip, index) => (
             <i key={index} className={`pip ${pip}${index === now ? ' on' : ''}`} />

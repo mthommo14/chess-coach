@@ -1,0 +1,102 @@
+import type { Puzzle, PuzzleSet } from '@/api/types';
+import { playUci } from '@/features/puzzle/puzzleMachine';
+
+import { sentenceFor } from '../board/plies';
+import { boardForCoach } from './forCoach';
+import { shownFen, shownMove } from './line';
+import { START_FEN } from './model';
+import { canMove, move } from './moves';
+import { conceals, isLoading, stripOf } from './status';
+import { brilliantAt, morePuzzles, sessionOf, wantsMore } from './subjects';
+import { waitingBegun, waitingBoard, waitingFailed, waitingOf } from './waiting';
+
+const after = (fen: string, uci: string) => playUci(fen, uci)!.fen;
+/** Black has played f6 and g5, and White has mate in one. */
+const BEFORE = after(after(after(START_FEN, 'e2e4'), 'f7f6'), 'd2d4');
+const MATE = after(BEFORE, 'g7g5');
+const puzzle = (id: string, more: Partial<Puzzle> = {}) =>
+  ({ id, kind: 'tactic', source: 'lichess', themes: ['mateIn1'], fen: MATE, orientation: 'white', lead_in: { uci: 'g7g5', san: 'g5' }, fen_before_lead_in: BEFORE, solution: [{ uci: 'd1h5', san: 'Qh5#' }], acceptable: [], refutation: [], explanation: '', ...more }) as unknown as Puzzle;
+const set = (...puzzles: Puzzle[]) => ({ id: 's', title: 'Mates', count: puzzles.length, attempted: 0, solved_first_try: 0, puzzles }) as unknown as PuzzleSet;
+const board = () => waitingBoard('b', 'Mate in one', { puzzle_id: 'lichess:a', fen: MATE, orientation: 'white', last_move: 'g7g5' }, { count: 10, theme: 'mateIn1', first: 'lichess:a' });
+
+test('it stands on the board with the move that led to it, ready for a move, and tells nothing', () => {
+  const waits = board();
+  expect(shownFen(waits)).toBe(MATE);
+  expect(shownMove(waits)).toEqual({ from: 'g7', to: 'g5' });
+  expect(canMove(waits)).toBe(true);
+  expect(isLoading(waits)).toBe(false);
+  expect(conceals(waits)).toBe(true);
+  expect(stripOf(waits)).toMatchObject({ left: 'White to play', right: null });
+  expect(sentenceFor(waits)).toBe('This is live. Make your move, or pick another one.');
+});
+
+test('the move stays on the board until the set is here, and there is no second one', () => {
+  const tried = move(board(), 'd1h5', 1);
+  expect(waitingOf(tried)?.tried).toBe('d1h5');
+  expect(shownMove(tried)).toEqual({ from: 'd1', to: 'h5' });
+  expect(canMove(tried)).toBe(false);
+  expect(conceals(tried)).toBe(true);
+  expect(move(tried, 'e4e5', 2)).toBe(tried);
+});
+
+test('the right move solves the puzzle as soon as the set is here', () => {
+  const begun = waitingBegun(move(board(), 'd1h5', 1), set(puzzle('lichess:a'), puzzle('lichess:b')), 5);
+  expect(begun.id).toBe('b');
+  expect(begun.subject).toMatchObject({ id: 's', title: 'Mates', count: 2, done: 1, waits: null });
+  expect(sessionOf(begun)).toMatchObject({ index: 0, puzzle: { phase: 'solved' }, pendingAttempt: { puzzle_id: 'lichess:a', first_try: true } });
+});
+
+test('a wrong one is taken back and counts, and the position does not change', () => {
+  const begun = waitingBegun(move(board(), 'a2a3', 1), set(puzzle('lichess:a')), 5);
+  expect(shownFen(begun)).toBe(MATE);
+  expect(shownMove(begun)).toEqual({ from: 'g7', to: 'g5' });
+  expect(sessionOf(begun)?.puzzle).toMatchObject({ phase: 'solving', mistakes: 1, wrongMoves: [{ uci: 'a2a3' }] });
+});
+
+test('begun without a move it waits for the first', () => {
+  const begun = waitingBegun(board(), set(puzzle('lichess:a')), 5);
+  expect(shownFen(begun)).toBe(MATE);
+  expect(sessionOf(begun)?.puzzle).toMatchObject({ phase: 'solving', mistakes: 0 });
+});
+
+test('a set that begins with something else does not count the move', () => {
+  const begun = waitingBegun(move(board(), 'a2a3', 1), set(puzzle('lichess:x', { fen: START_FEN, lead_in: null, fen_before_lead_in: null })), 5);
+  expect(sessionOf(begun)?.puzzle).toMatchObject({ phase: 'solving', mistakes: 0 });
+});
+
+test('without a set the move is taken back, and the next one asks again', () => {
+  const failed = waitingFailed(move(board(), 'd1h5', 1));
+  expect(waitingOf(failed)).toMatchObject({ tried: null, failed: true });
+  expect(shownFen(failed)).toBe(MATE);
+  expect(waitingOf(move(failed, 'd1h5', 2))).toMatchObject({ tried: 'd1h5', failed: false });
+});
+
+test('the coach is told which puzzle it is and that it is not solved', () => {
+  expect(boardForCoach(board())).toMatchObject({ mode: 'puzzle', fen: MATE, moves: [], puzzle: { set_id: null, puzzle_id: 'lichess:a', status: 'solving' } });
+});
+
+describe('a practice without an end', () => {
+  const begun = (...puzzles: Puzzle[]) => waitingBegun(board(), { ...set(...puzzles), endless: true }, 5);
+
+  test('asks for the next puzzle when the last one is done, and not before', () => {
+    const solving = begun(puzzle('lichess:a'));
+    expect(wantsMore(solving)).toBeNull();
+    const solved = move(solving, 'd1h5', 6);
+    // Its result goes to the server first.
+    expect(wantsMore(solved)).toBeNull();
+    const session = sessionOf(solved)!;
+    const saved = { ...solved, subject: { ...solved.subject, session: { ...session, pendingAttempt: null } } } as typeof solved;
+    expect(wantsMore(saved)).toEqual({ set: 's', have: 1 });
+    const grown = morePuzzles(saved, [puzzle('lichess:b')], 1, 7);
+    expect(sessionOf(grown)).toMatchObject({ index: 0, set: { count: 2 } });
+    expect(grown.subject).toMatchObject({ count: 0, done: 1 });
+    // The same answer twice changes nothing.
+    expect(morePuzzles(grown, [puzzle('lichess:b')], 1, 8)).toBe(grown);
+  });
+});
+
+test('a brilliant move has its mark once the puzzle is over, and not a moment before', () => {
+  const solving = waitingBegun(board(), set(puzzle('lichess:a', { brilliant: { kind: 'queen' } as never })), 5);
+  expect(brilliantAt(solving)).toBeNull();
+  expect(brilliantAt(move(solving, 'd1h5', 6))).toBe(2);
+});

@@ -16,19 +16,23 @@ import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
 import { stepOf } from '../engine/steps';
 import { resumeJobs } from '../jobs';
 import { openingLine } from '../lessonModel';
-import { invalidate } from '../resource';
+import { invalidate, reload } from '../resource';
 import { goingOf, goOnOne } from '../store/going';
 import { pauseShow, scoreStep } from '../store/layers';
 import { hold } from '../store/line';
 import type { Board } from '../store/model';
 import { engineMove, owesMove, playFen } from '../store/play';
-import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, sessionOf, setLoaded } from '../store/subjects';
-import { useBoard, useThread, workspace } from '../store/workspace';
+import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, morePuzzles, sessionOf, setLoaded, wantsMore } from '../store/subjects';
+import { isLooking } from '../store/threads';
+import { waitingOf } from '../store/waiting';
+import { useBoard, useThread, useWorkspace, workspace } from '../store/workspace';
+import { showToast } from '../toast';
 import { changeDrill } from './actions';
 import { useAiFollowing } from './aiGames';
-import { useLesson, useReview, useSet, useSteps, useStrength, useWalk } from './data';
+import { moreKey, useLesson, useMorePuzzles, useReview, useSet, useSteps, useStrength, useWalk } from './data';
 import { looksFor } from './evaluation';
 import { useServerWatch } from './serverWatch';
+import { beginWaiting } from './waiting';
 import { goWalk, showWalk } from './walks';
 
 const { change } = workspace;
@@ -38,7 +42,9 @@ export function Drivers() {
   useLoading(board);
   useLooking(board);
   useGoing(board);
+  useBeginning(board);
   usePuzzle(board);
+  useNextOne(board);
   useWatching();
   useDrill(board);
   useOpponent(board);
@@ -155,6 +161,17 @@ function useGoing(board: Board) {
   }, [at, ms, does, id]);
 }
 
+/** A puzzle that stood on a page of the library is in a thread now, so the set that begins with it is made. */
+function useBeginning(board: Board) {
+  const looking = isLooking(useWorkspace());
+  const waits = waitingOf(board);
+  const due = waits !== null && !waits.failed && !looking;
+  const { id } = board;
+  useEffect(() => {
+    if (due) void beginWaiting(id);
+  }, [due, id]);
+}
+
 const PUZZLE_MS = { intro: 500, replying: 400, revealing: 800 } as const;
 
 function usePuzzle(board: Board) {
@@ -182,10 +199,26 @@ function usePuzzle(board: Board) {
   useEffect(() => {
     if (!attempt) return;
     void submitAttempt(attempt).then(() => {
-      for (const kind of ['sets', 'path', 'brilliant']) invalidate(kind);
+      for (const kind of ['sets', 'path', 'brilliant', 'starts', 'progress']) invalidate(kind);
     });
     change(attemptSaved, id);
   }, [attempt, id]);
+}
+
+/** A practice without an end gets its next puzzle while the last one is still looked at. */
+function useNextOne(board: Board) {
+  const { id } = board;
+  const { data, error } = useMorePuzzles(board);
+  const wants = wantsMore(board);
+  const key = wants && moreKey(wants);
+  const have = wants?.have ?? 0;
+  const waits = key !== null && sessionOf(board)?.puzzle === null;
+  useEffect(() => {
+    if (key !== null && data) change((now) => morePuzzles(now, data, have, Date.now()), id);
+  }, [key, data, have, id]);
+  useEffect(() => {
+    if (waits && error) showToast(error, { tone: 'error', action: { label: 'Try again', run: () => reload(key) } });
+  }, [waits, error, key]);
 }
 
 const DRILL_MS = 450;

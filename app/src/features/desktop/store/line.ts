@@ -49,7 +49,8 @@ export function shownMove(board: Board): LastMove | null {
     return step ? ends(step.uci) : null;
   }
   const move = board.trial ? (board.trial.line.moves[board.trial.line.cursor - 1] ?? board.trial.before) : before(board);
-  return move ? ends(move.uci) : null;
+  if (move) return ends(move.uci);
+  return board.subject.kind === 'puzzles' && board.line.cursor === 0 ? (board.subject.waits?.last ?? null) : null;
 }
 
 /** The line the board's own arrows step through. */

@@ -5,6 +5,7 @@ import { drillHint } from '../drill';
 import { gradeOf, isMarked, worthMarking, type Grade } from '../reviewModel';
 import { isAsked } from '../store/layers';
 import type { Board } from '../store/model';
+import { brilliantAt } from '../store/subjects';
 
 export interface Overlay {
   readonly grade: Grade | null;
@@ -29,7 +30,8 @@ const badge = (grade: Grade | null): Grade | null => (grade && worthMarking(grad
 const same = (a: BoardArrow) => (b: BoardArrow) => a.from === b.from && a.to === b.to;
 
 /** What the board says by itself, before a hint and Stockfish's arrows. */
-function own({ show, trial, subject, line, retry }: Board, { review, label }: Known): Overlay {
+function own(board: Board, { review, label }: Known): Overlay {
+  const { show, trial, subject, line, retry } = board;
   if (show) {
     const step = show.steps[show.at - 1];
     if (!step) return { ...NOTHING, arrows: show.arrows, squares: show.highlights };
@@ -49,7 +51,7 @@ function own({ show, trial, subject, line, retry }: Board, { review, label }: Kn
       return { ...NOTHING, grade: badge(label && gradeOf({ label, mark: null })) };
     case 'puzzles': {
       const square = subject.session?.puzzle?.hintSquare;
-      return square ? { ...NOTHING, squares: [square] } : NOTHING;
+      return { ...NOTHING, grade: line.cursor === brilliantAt(board) ? 'brilliant' : null, squares: square ? [square] : [] };
     }
     case 'lesson': {
       const hint = subject.drill && drillHint(subject.drill);

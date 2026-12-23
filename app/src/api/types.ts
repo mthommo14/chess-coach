@@ -116,6 +116,8 @@ export interface PuzzleSetSummary {
   /** The set's first position, for a small board beside it. An older backend leaves both out. */
   readonly first_fen?: string | null;
   readonly orientation?: Color | null;
+  /** It gets another puzzle whenever the last one is done, and `count` is how many it has had. */
+  readonly endless?: boolean;
 }
 
 export interface PuzzleSet extends PuzzleSetSummary {
@@ -416,7 +418,8 @@ export interface WrongMove extends Move {
 export type BoardPuzzleStatus = 'solving' | 'solved' | 'failed' | 'skipped' | 'summary';
 
 export interface BoardPuzzle {
-  readonly set_id: string;
+  /** Null while the puzzle is on the board of the library, before there is a set with it. */
+  readonly set_id: string | null;
   readonly puzzle_id: string | null;
   readonly index: number;
   readonly status: BoardPuzzleStatus;
@@ -722,6 +725,12 @@ export type TrainingSetRequest =
       readonly harder?: number;
       /** That level's ratings in place of the player's own. */
       readonly level?: LevelName;
+      /** Only puzzles whose answer is a brilliant move of this kind. */
+      readonly brilliant?: BrilliantKind | 'any';
+      /** The puzzle to begin with, because the player has its position in front of them. */
+      readonly first?: string;
+      /** Practice that goes on for as long as the player likes. */
+      readonly endless?: boolean;
       /** Only the puzzles that are due to come back. */
       readonly again?: boolean;
       /** A move the player has just looked at, whose puzzles are left out. */
@@ -737,8 +746,24 @@ export interface TrainingPattern {
 
 export interface TrainingOptions {
   readonly patterns: readonly TrainingPattern[];
-  /** The puzzles that went wrong and come back: how many are due now, and when the next one is. */
-  readonly again: { readonly due: number; readonly next_at: IsoTimestamp | null };
+  /** The puzzles that went wrong and come back: how many are due now, when the next one is, and how long each waits at first. */
+  readonly again: { readonly due: number; readonly next_at: IsoTimestamp | null; readonly after_days: number };
+}
+
+/** A puzzle nobody has solved yet, as it stands on the board: nothing in it tells the answer. */
+export interface PuzzleStart {
+  readonly puzzle_id: string;
+  readonly fen: string;
+  readonly orientation: Color;
+  readonly rating: number | null;
+  /** The move that led to it, in UCI. */
+  readonly last_move: string | null;
+}
+
+/** One to begin with for each kind of brilliant move and each theme that has any at the level. */
+export interface PuzzleStarts {
+  readonly kinds: Readonly<Partial<Record<BrilliantKind, PuzzleStart>>>;
+  readonly themes: Readonly<Record<string, PuzzleStart>>;
 }
 
 /** Something a step of the path opens. `start` has all that it takes. */
@@ -1050,14 +1075,7 @@ export interface BrilliantPage {
     readonly kinds: Readonly<Partial<Record<BrilliantKind, number>>>;
   }[];
   readonly level: LevelName;
-  readonly today: {
-    readonly date: string;
-    readonly fen: string;
-    readonly orientation: Color;
-    readonly rating: number;
-    readonly set_id: string | null;
-    readonly result: AttemptResult | null;
-  } | null;
+  readonly today: (PuzzleStart & { readonly date: string; readonly set_id: string | null; readonly result: AttemptResult | null }) | null;
   readonly tried: number;
   readonly solved_first_try: number;
   readonly mine: {

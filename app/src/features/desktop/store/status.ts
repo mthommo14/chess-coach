@@ -48,7 +48,7 @@ export function isLoading({ subject }: Board): boolean {
     case 'game':
       return !subject.ready;
     case 'puzzles':
-      return subject.session === null;
+      return subject.session === null && subject.waits === null;
     case 'lesson':
       return subject.branch === null;
     case 'walk':
@@ -154,7 +154,9 @@ export function stripOf(board: Board, { review = null, ai = null }: { readonly r
       if (board.retry !== null) return strip(`Your move again, in place of ${nameAt(line, board.retry)}`, null);
       return strip(review?.opponent ?? subject.opponent ?? 'Your game');
     case 'puzzles': {
-      const { session } = subject;
+      const { session, waits } = subject;
+      if (waits) return strip(`${colorName(board.side)} to play`, waits.tried ? fact('Looking at your move') : null, board.side);
+      if (session?.set.endless && !session.puzzle) return strip('The next one is on its way', null);
       if (!session?.puzzle) return strip(session ? `${subject.done} of ${subject.count} done` : LOADING.puzzles, null);
       return { who, side: null, ...aboutPuzzle(session.puzzle, missOf(board) !== null) };
     }
@@ -214,7 +216,7 @@ export function contextOf(board: Board): string {
       return last ?? 'Starting position';
     case 'puzzles': {
       const { session } = subject;
-      return session?.puzzle ? `Puzzle ${session.index + 1}, ${toMove(shownFen(board))}` : (subject.title ?? 'Puzzles');
+      return session?.puzzle ? `Puzzle ${session.index + 1}, ${toMove(shownFen(board))}` : (subject.waits ? toMove(shownFen(board)) : (subject.title ?? 'Puzzles'));
     }
     case 'lesson':
       return about(subject.name ?? 'Lesson');

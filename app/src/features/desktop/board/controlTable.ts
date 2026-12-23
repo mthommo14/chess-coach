@@ -64,6 +64,8 @@ const steps = ({ can }: Facts, main: Control | null): Control[] => [
 /** A game that is over is played through, from its start again when it stands at its end. */
 const runs = ({ line }: Board, { playing }: Facts): Control => (playing ? STOP : off(PLAY, line.moves.length === 0));
 
+const NEXT: Control = { act: 'next', look: 'ink', label: 'Next puzzle', hotkey: 'Enter' };
+
 export function controlsOf(board: Board, facts: Facts): ControlRow {
   const { subject, line, show } = board;
 
@@ -95,11 +97,12 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const phase = session?.puzzle?.phase;
       if (!session) return { left: [], right: [] };
       // The set has been played through.
+      if (!phase && session.set.endless) return { left: [NEXT], right: [] };
       if (!phase) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
       if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
-        const last = session.index >= session.set.puzzles.length - 1;
+        const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
         return {
-          left: [{ act: 'next', look: 'ink', label: last ? 'See how it went' : 'Next puzzle', hotkey: 'Enter' }],
+          left: [last ? { ...NEXT, label: 'See how it went' } : NEXT],
           right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }],
         };
       }

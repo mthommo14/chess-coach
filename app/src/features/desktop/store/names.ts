@@ -48,6 +48,15 @@ function nameOf(board: Board): string | null {
   }
 }
 
+/** What its tab says: a puzzle goes by its number, because the thread has the name of the set. */
+function tabOf(board: Board): string | null {
+  const { subject } = board;
+  if (subject.kind !== 'puzzles' || subject.count === 1) return nameOf(board);
+  const { session, resume } = subject;
+  const index = session ? (session.puzzle ? session.index : null) : (resume?.index ?? null);
+  return index === null || (subject.count > 0 && index >= subject.count) ? nameOf(board) : `Puzzle ${index + 1}`;
+}
+
 /** Two AIs are playing on it at this moment. */
 const isLive = ({ subject }: Board): boolean => subject.kind === 'ai' && subject.status === 'playing' && subject.mine === null;
 
@@ -55,7 +64,7 @@ const isLive = ({ subject }: Board): boolean => subject.kind === 'ai' && subject
 export function boardNames(boards: readonly Board[]): readonly string[] {
   const seen = new Map<string, number>();
   return boards.map((board) => {
-    const name = board.name ?? (isLive(board) ? 'Live' : nameOf(board)) ?? 'Board';
+    const name = board.name ?? (isLive(board) ? 'Live' : tabOf(board)) ?? 'Board';
     const count = (seen.get(name) ?? 0) + 1;
     seen.set(name, count);
     return count === 1 ? name : `${name} ${count}`;
@@ -83,7 +92,9 @@ export function aboutOf(thread: Thread, now: Date = new Date()): string {
       if (subject.toSee.length > 0) return `${plural(subject.toSee.length, 'moment')} to look at`;
       return subject.endedAt ? `Game, ${dayText(subject.endedAt, now)}` : 'Game';
     case 'puzzles':
-      return subject.count > 0 ? `Puzzles, ${subject.done} of ${subject.count} done` : 'Puzzles';
+      // A practice without an end has no count.
+      if (subject.count === 0) return subject.done > 0 ? `Puzzles, ${subject.done} done` : 'Puzzles';
+      return subject.count > 1 ? `Puzzles, ${subject.done} of ${subject.count} done` : 'Puzzle';
     case 'lesson':
       return subject.done > 0 ? `Lesson, ${subject.done} of ${subject.count} done` : 'Lesson';
     case 'walk': {

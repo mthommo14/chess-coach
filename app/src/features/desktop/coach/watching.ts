@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { api } from '@/api/client';
 import type { WatchAnswer } from '@/api/types';
-import { flushAttempts } from '@/features/puzzle/attemptQueue';
+import { settleAttempts } from '@/features/puzzle/attemptQueue';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import { tellWords } from '../drive/walks';
@@ -61,7 +61,7 @@ export function useWatching() {
     };
     const ask = async () => {
       // The word at the end of a set counts what has arrived.
-      await flushAttempts();
+      await settleAttempts();
       const [now, home] = [workspace.board(boardId), workspace.thread(id)];
       const session = now && sessionOf(now);
       if (over || !now || !home || !session) return;

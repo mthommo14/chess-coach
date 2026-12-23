@@ -1,5 +1,5 @@
 // Boards with something on them: a finished game, a puzzle set, an opening lesson, a game between AIs, a note. Pure.
-import type { AiGame, GameReview, GameSummary, Lesson, LessonLine, Note, NoteBoard, PuzzleSet } from '@/api/types';
+import type { AiGame, GameReview, GameSummary, Lesson, LessonLine, Note, NoteBoard, Puzzle, PuzzleSet } from '@/api/types';
 import { createPuzzleState, isFinished, type PuzzleAction } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
@@ -46,21 +46,22 @@ export function gameLoaded(board: Board, review: GameReview, ply?: number): Boar
 export const sessionOf = (board: Board): PuzzleSession | null => (board.subject.kind === 'puzzles' ? board.subject.session : null);
 
 export const setBoard = (id: string, set: string, title: string | null = null): Board =>
-  newBoard(id, { kind: 'puzzles', id: set, title, count: 0, done: 0, session: null, resume: null });
+  newBoard(id, { kind: 'puzzles', id: set, title, count: 0, done: 0, session: null, resume: null, waits: null });
 
 const withSession = (session: PuzzleSession): PuzzlesSubject => ({
   kind: 'puzzles',
   id: session.set.id,
   title: session.set.title,
-  count: session.set.puzzles.length,
+  count: session.set.endless ? 0 : session.set.puzzles.length,
   // Played somewhere else, only the server's count is known.
   done: Math.max(Object.keys(session.progress.results).length, session.progress.restarted ? 0 : Math.min(session.set.attempted, session.set.puzzles.length)),
   session,
   resume: null,
+  waits: null,
 });
 
 /** Shows a session's puzzle on its board. On the summary the board keeps the position it had. */
-function withPuzzle(board: Board, session: PuzzleSession): Board {
+export function withPuzzle(board: Board, session: PuzzleSession): Board {
   const { puzzle } = session;
   const clean = { ...board, subject: withSession(session), trial: null, show: null, last: null, revealed: false };
   if (!puzzle) return clean;
@@ -89,6 +90,34 @@ export function openPuzzle(board: Board, index: number, now: number): Board {
   if (!session) return board;
   const next = Math.min(index, session.set.puzzles.length);
   return next <= furthestIndex(session.set, session.progress) ? withPuzzle(board, sessionAt(session, next, now)) : board;
+}
+
+/** The last puzzle of a practice without an end is done, so there is to be another after the ones it has. */
+export function wantsMore(board: Board): { readonly set: string; readonly have: number } | null {
+  const session = sessionOf(board);
+  if (!session?.set.endless || session.pendingAttempt) return null;
+  const { id, puzzles } = session.set;
+  const last = puzzles.at(-1);
+  return session.index >= puzzles.length || (last && session.progress.results[last.id]) ? { set: id, have: puzzles.length } : null;
+}
+
+/** Puzzles the server had after the first `have`. Who was waiting for the next one gets it. */
+export function morePuzzles(board: Board, more: readonly Puzzle[], have: number, now: number): Board {
+  const session = sessionOf(board);
+  if (!session || session.set.puzzles.length !== have || more.length === 0) return board;
+  const grown = { ...session, set: { ...session.set, puzzles: [...session.set.puzzles, ...more], count: have + more.length } };
+  return session.puzzle ? { ...board, subject: withSession(grown) } : withPuzzle(board, sessionAt(grown, session.index, now));
+}
+
+/**
+ * How many moves were on the board after the brilliant one, once the puzzle is over and it was played: before that, not
+ * even that there is one is told.
+ */
+export function brilliantAt(board: Board): number | null {
+  const state = sessionOf(board)?.puzzle;
+  if (!state?.puzzle.brilliant || !isFinished(state)) return null;
+  const at = state.puzzle.lead_in ? 1 : 0;
+  return board.line.moves[at]?.uci === state.puzzle.solution[0]?.uci ? at + 1 : null;
 }
 
 /** The puzzle on the board from its beginning. The first result stays the one that counts. */
@@ -210,11 +239,7 @@ export const aiBoard = (id: string, game: { readonly id: string; readonly title:
 /** Which side the player has in it, or null when they only watch. */
 export const aiSide = (game: Pick<AiGame, 'white' | 'black'>): Board['side'] | null => (game.white.id === 'you' ? 'white' : game.black.id === 'you' ? 'black' : null);
 
-/** "Opus 5.5 against Opus 5.6", and "Stockfish, step 3 against step 7". */
-export const aiTitle = ({ white, black }: Pick<AiGame, 'white' | 'black'>): string => {
-  const [step] = white.id.startsWith('stockfish-') ? (/step \d+$/.exec(black.name) ?? []) : [];
-  return `${white.name} against ${black.id === 'you' ? 'you' : (step ?? black.name)}`;
-};
+export const aiTitle = ({ white, black }: Pick<AiGame, 'white' | 'black'>): string => `${white.name} against ${black.id === 'you' ? 'you' : black.name}`;
 
 /** The player has a side in it and it is not over, so nobody tells them how they stand. */
 export const isMyAiGame = ({ subject }: Pick<Board, 'subject'>): boolean => subject.kind === 'ai' && subject.mine !== null && subject.status !== 'reviewing' && subject.status !== 'done';

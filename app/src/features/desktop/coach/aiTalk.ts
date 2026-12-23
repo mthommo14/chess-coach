@@ -21,10 +21,6 @@ export function noteOn({ refused, label, comment, best, san }: AiMove, fen: stri
   );
 }
 
-/** Nobody in it says why they move, so a row for every move would say nothing. */
-export const isSilent = ({ white, black }: Pick<AiGame, 'white' | 'black'>): boolean => [white, black].every(({ id }) => id.startsWith('stockfish-'));
-export const SILENT = 'Stockfish does not say why it plays a move. When the game is over, the moves that cost something stand here.';
-
 /** How the game came out, once Stockfish has looked at all of it. */
 export function endOf(game: AiGame, line: Pick<Line, 'start' | 'moves'>): string | null {
   if (game.status !== 'done') return null;
