@@ -14,6 +14,9 @@ const SIDEWAYS_MAX_HEIGHT = 480;
 /** Up to this height a phone leaves out the strip and the line of moves. */
 const SMALL_MAX_HEIGHT = 640;
 
+/** Up to this height the first visit has a smaller board, so that all four answers are seen. `first.css` has the same. */
+const FIRST_MAX_HEIGHT = 720;
+
 /** One of Stockfish's lines over the strip. */
 const LINE = 20;
 
@@ -63,7 +66,7 @@ export function layoutOf(width: number, height: number, { typing = null, first =
       return { ...phone, kind: 'side', board, sheet: width - board - 20 - MARGIN, low: true };
     }
     const low = height <= SMALL_MAX_HEIGHT;
-    return { ...phone, kind: 'phone', board: first && low ? 224 : squares(Math.min(width - 6, Math.max(height - 416 - lines, 264))), low };
+    return { ...phone, kind: 'phone', board: first && height <= FIRST_MAX_HEIGHT ? 224 : squares(Math.min(width - 6, Math.max(height - 416 - lines, 264))), low };
   }
   const low = height <= LOW_MAX_HEIGHT;
   const around = (low ? 184 : 228) + lines;

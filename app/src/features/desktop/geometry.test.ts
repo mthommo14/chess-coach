@@ -52,5 +52,6 @@ test('the keyboard and the first visit make the board of a phone smaller', () =>
   expect(layoutOf(390, 844, { typing: 500 }).board).toBe(320);
   expect(layoutOf(390, 844, { typing: 250 }).board).toBe(160);
   expect(layoutOf(320, 568, { first: true }).board).toBe(224);
+  expect(layoutOf(390, 664, { first: true }).board).toBe(224);
   expect(layoutOf(390, 844, { first: true }).board).toBe(384);
 });

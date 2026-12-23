@@ -165,7 +165,7 @@
     line-height: 27px;
   }
 }
-@media (max-width: 900px) and (max-height: 640px) {
+@media (max-width: 900px) and (max-height: 720px) {
   .app.first .under-it {
     display: none;
   }
