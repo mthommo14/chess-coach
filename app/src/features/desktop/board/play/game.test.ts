@@ -1,7 +1,7 @@
 /** A game at this board from its first move to its end: the rules of the store, and what is said, asked and kept of it. */
 import { DEFAULT_APPEARANCE } from '../../appearance';
 import { howItEnded, conceals, stripOf } from '../../store/status';
-import { START_FEN, type Board } from '../../store/model';
+import { freeBoard, START_FEN, type Board } from '../../store/model';
 import { move } from '../../store/moves';
 import {
   clockOff,
@@ -166,6 +166,11 @@ describe('two people at one board', () => {
     expect(howItEnded(resign(plays(two(), 'e2e4')))).toBe('Black gave up. White won');
     expect(playAgain(mated, 'next')).toMatchObject({ line: { moves: [] }, opponent: null, subject: { people: { turns: false }, game: 'next' } });
   });
+});
+
+test('playing again after a game that began on the free board is a game against Stockfish at once', () => {
+  const again = playAgain(plays(freeBoard('b'), MATE), 'next');
+  expect([isGame(again), again.line.moves.length, again.subject]).toMatchObject([true, 0, { label: 'Against Stockfish', game: 'next' }]);
 });
 
 describe('in words', () => {

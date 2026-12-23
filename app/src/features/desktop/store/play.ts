@@ -138,7 +138,8 @@ export function playAgain(board: Board, game: string): Board {
   if (!play) return board;
   return change(
     board,
-    { resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
+    // One that began with a move on the free board has a name from now on, or without its moves it would count as nothing.
+    { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
     { orientation: board.side, trial: null, show: null, last: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
   );
 }
