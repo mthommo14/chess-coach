@@ -35,8 +35,7 @@ test('a finger that scrolls the page beside it closes it, and one that scrolls t
   const hide = jest.fn();
   Object.assign(HTMLElement.prototype, { hidePopover: hide });
   opens(false);
-  // This is what the browser says when it takes a touch for scrolling.
-  const scrolls = (on: Element) => doing(() => on.dispatchEvent(new Event('pointercancel', { bubbles: true })));
+  const scrolls = (on: Element) => doing(() => on.dispatchEvent(new Event('touchmove', { bubbles: true })));
   scrolls(page.box.querySelector('[role="menuitem"]')!);
   expect(hide).not.toHaveBeenCalled();
   scrolls(document.body);

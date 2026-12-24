@@ -291,14 +291,15 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
       onBeforeToggle={(event) => {
         if (event.newState !== 'open') return lift.current?.();
         const lower = layOver(() => listRef.current?.hidePopover());
-        // A finger that begins to scroll the page is no press outside to the browser, and the menu stayed over what went by.
-        const onScroll = ({ target }: PointerEvent) => {
+        // A finger that scrolls the page or pulls the coach's sheet is no press outside to the browser, and the menu stayed
+        // where it was, over what went by.
+        const onMove = ({ target }: TouchEvent) => {
           if (!listRef.current?.contains(target as Node)) listRef.current?.hidePopover();
         };
-        document.addEventListener('pointercancel', onScroll);
+        document.addEventListener('touchmove', onMove, { capture: true, passive: true });
         lift.current = () => {
           lower();
-          document.removeEventListener('pointercancel', onScroll);
+          document.removeEventListener('touchmove', onMove, true);
         };
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
