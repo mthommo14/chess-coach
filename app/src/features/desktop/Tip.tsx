@@ -41,7 +41,8 @@ export function Tip() {
     let pressed = '';
     const placeOf = ({ clientX, clientY }: PointerEvent) => `${clientX} ${clientY}`;
     const onOver = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch' && placeOf(event) !== pressed) show(event, WAIT_MS);
+      // While something is pulled the browser says again and again that the pointer has come to it, and nobody asks what it does.
+      if (event.pointerType !== 'touch' && !event.buttons && placeOf(event) !== pressed) show(event, WAIT_MS);
     };
     const onDown = (event: PointerEvent) => {
       pressed = placeOf(event);
