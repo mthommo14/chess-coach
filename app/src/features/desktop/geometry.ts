@@ -377,7 +377,7 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
   const { list, talk, score } = plan.things;
   const listed = Boolean(list && !list.away);
   const from = listed ? list!.x + list!.w + GAP : GAP;
-  const h = H - TOP - 12;
+  const h = H - UNDER - TOP;
   const tallest = h - 68 - 26 - EDGE - 172;
   // As much of the table is seen at the right of the page as at the left of the list.
   const w = Math.min(W - (listed ? list!.x : GAP) - from, Math.max(1640, tallest + WORDS));
@@ -397,8 +397,9 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
       gripList: plan.things.gripList,
       talk: talk && off(talk, moved.talk.side, W),
       score: score && off(score, plan.stacked ? moved.talk.side : moved.score.side, W),
-      // Under the smallest boards it is wider than they are, and still lies on the page.
-      pill: { x: Math.max(leaf.x + 12, Math.round(board.x + (b - span) / 2)), y: H - 12 - PILL - 6, w: span, h: PILL },
+      // Under the smallest boards it is wider than they are, and still lies on the page. It is as far from the foot of the
+      // page as the text box is.
+      pill: { x: Math.max(leaf.x + 12, Math.round(board.x + (b - span) / 2)), y: leaf.y + leaf.h - 12 - PILL, w: span, h: PILL },
     },
   };
 }

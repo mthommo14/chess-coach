@@ -221,6 +221,16 @@ test('a page has the board on it at the left, and only the list stays beside it'
   expect(at(390, 844, { page: 'none' }).things.board!.away).toBe(true);
 });
 
+test('a page ends on the line of the list beside it, and its bar stands as far over that as its text box, on one line with it', () => {
+  // styles/library.css keeps the text box 12 over the foot of the page, and both are as high.
+  for (const [width, height] of [[1100, 800], [1440, 900], [1920, 945], [1920, 1080], [2560, 1440]] as const) {
+    const { leaf, pill, list } = at(width, height, { page: 'board' }).things;
+    const foot = leaf!.y + leaf!.h;
+    if (!list!.away) expect(foot).toBe(list!.y + list!.h);
+    expect(foot - (pill!.y + pill!.h)).toBe(12);
+  }
+});
+
 test('a phone gives a board that is worked on its width, with its pieces and what begins from it under it, and a table changes nothing for it', () => {
   // The trays are as large as the squares, up to 72, so a tablet has them higher.
   for (const [width, height, least, under] of [[390, 844, 384, 205], [390, 664, 320, 205], [360, 640, 280, 205], [320, 568, 216, 205], [768, 1024, 576, 261], [820, 1180, 720, 261]] as const) {
