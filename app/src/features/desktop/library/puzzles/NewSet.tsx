@@ -42,9 +42,9 @@ function useFirst(wish: Wish) {
   const mistake = report?.mistakes.find(({ pattern }) => wish.about === `pattern:${pattern}`);
   const request = requestOf(wish, puzzle);
   const known = starts.data || starts.error;
-  const sight: Sight | null = puzzle
+  const sight: Sight | undefined = puzzle
     ? { id: JSON.stringify(request), boards: () => [waitingBoard(newId(), 'New puzzles', puzzle, request)] }
-    : (mistake && newestSight(mistake)) || (known ? { id: 'none', boards: () => [positionBoard(newId(), START_FEN)] } : null);
+    : (mistake && newestSight(mistake)) || (known ? { id: 'none', boards: () => [positionBoard(newId(), START_FEN)] } : undefined);
   const { shown } = useSight('puzzles', sight);
   const [title, about] = puzzle
     ? [`${colorName(puzzle.orientation)} to move`, 'The set begins with this one.']

@@ -19,6 +19,7 @@ import {
   isUntouched,
   layBeside,
   lookAt,
+  lookAway,
   makeThread,
   moveBoard,
   newThread,
@@ -296,9 +297,16 @@ describe('a page of the library', () => {
     expect(boardOnShow(closeLibrary(looking())).id).toBe('b-1');
   });
 
-  test('keeps its board from one of its places to another until something else is shown, and another page begins without one', () => {
+  test('keeps its board on the way to another place or another page until something else is shown, or there is nothing to show', () => {
     expect(boardOnShow(openLibrary(looking(), 'games', 'one')).id).toBe('b-2');
-    expect(openLibrary(looking(), 'puzzles').look).toBeNull();
+    const other = openLibrary(looking(), 'puzzles');
+    expect(boardOnShow(other).id).toBe('b-2');
+    expect(boardOnShow(lookAt(other, [game('3')])).id).toBe('b-3');
+    expect(boardOnShow(lookAway(other)).id).toBe('b-1');
+    // Its own stays, whatever part of it is open.
+    expect(boardOnShow(lookAway(openLibrary(looking(), 'games', 'one'))).id).toBe('b-2');
+    // And from the table there is that of the thread.
+    expect(boardOnShow(openLibrary(closeLibrary(other), 'games')).id).toBe('b-1');
   });
 
   test('wears one colour whatever is pointed at, and it is that of the thread which begins there', () => {

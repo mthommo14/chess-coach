@@ -47,9 +47,9 @@ export function noteThing(note: NoteSummary, does: 'teach' | 'read', detail: str
   };
 }
 
-/** `next` is what the page begins with, and lies on the board first. */
-export function useThings(view: LibraryView, things: readonly Thing[], next: Thing | undefined) {
-  const { shown, point } = useSight(view, next?.sight ?? null);
+/** `next` is what the page begins with, and lies on the board first. Null when there is nothing, and undefined until that is known. */
+export function useThings(view: LibraryView, things: readonly Thing[], next: Thing | null | undefined) {
+  const { shown, point } = useSight(view, next && next.sight);
   const on = things.find(({ id }) => id === (shown ?? next?.id));
   return {
     shown,

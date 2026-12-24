@@ -31,7 +31,7 @@ export function OneNote({ id, back }: { readonly id: string; readonly back?: str
   const { data, error, missing } = useNote(id);
   const book = useEncyclopedia().data;
   const topic = book?.topics.find((one) => one.id === id.split('/')[0]);
-  useSight('encyclopedia', data && data.boards.length > 0 ? noteSight(id) : null);
+  useSight('encyclopedia', data ? (data.boards.length > 0 ? noteSight(id) : null) : undefined);
   const known = data ?? topic?.notes.find((one) => one.id === id);
   return (
     <>

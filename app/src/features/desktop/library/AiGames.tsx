@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import type { AiGame, AiGameRow } from '@/api/types';
 
 import { evaluationFor, useAppearance } from '../appearance';
-import { lookAt, openAiGame, tellAiGame } from '../drive/actions';
+import { lookAt, lookAway, openAiGame, tellAiGame } from '../drive/actions';
 import { useAiGames, useAiPlayers, usePlayer } from '../drive/data';
 import { analysisOf, useEngine } from '../engine/engine';
 import { invalidate, peek, provide, reload, useResource } from '../resource';
@@ -65,14 +65,15 @@ function All() {
   const games = data?.games ?? [];
   const lead = leadGame(games);
   const first = lead ?? games[0] ?? null;
-  const empty = space.look === null;
+  const [known, empty] = [data !== null, space.look === null];
   const firstId = first?.id ?? null;
   // Before anything is drawn, so that the board of the thread is not seen for a moment.
   useLayoutEffect(() => {
     if (first) lookAt([boardFor(first)]);
+    else if (known) lookAway();
     // The game itself changes with every look at the list, and the board follows it by itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstId, empty]);
+  }, [firstId, empty, known]);
 
   if ((!data && !error) || (!players.data && !players.error)) return <Page name="AI games"><Skeleton label="Loading the games" rows={4} /></Page>;
   if (!data && !players.data) {

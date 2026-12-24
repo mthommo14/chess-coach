@@ -131,7 +131,7 @@ function Browse({ book, error, topic: id, finding, onNote }: {
   const groups = !ready || looking ? [] : topic ? groupsOf(topic.notes).map(({ title, notes }) => ({ title, things: notes.map((note) => thingOf(note)) })) : id === null ? startsWith(book.topics, { path: path.data, games: (newest.data?.games ?? []).filter((game) => game.yours), rank: rankOf(player.data?.level.name ?? null), day }).map(({ title, offers }) => ({ title, things: offers.map(({ note, detail }) => thingOf(note, detail)) })) : [];
   // A note can stand in two parts of the start, and is the same thing in both.
   const things = [...found, ...groups.flatMap((group) => group.things)];
-  const { choices, see, under } = useThings('encyclopedia', things, things.find((thing) => thing.sight));
+  const { choices, see, under } = useThings('encyclopedia', things, things.find((thing) => thing.sight) ?? (ready && !looking ? null : undefined));
 
   return (
     <Page name={id === null ? 'Encyclopedia' : undefined} lead={id === null ? undefined : (topic?.title ?? 'A topic')}>

@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { useSite } from '@/api/site';
 import type { GameReview, GameRow, GameSummary, Job } from '@/api/types';
 
-import { goThroughIt, lookAt, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
+import { goThroughIt, lookAt, lookAway, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
 import { useGame, usePlayer } from '../drive/data';
 import { EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
 import { Icon } from '../Icon';
@@ -45,10 +45,11 @@ const STAY_MS = 160;
 type Shown = GameRow | GameHere;
 const isHere = (one: Shown): one is GameHere => 'thread' in one;
 
-/** Shows the first game until another is pointed at. */
-function useBoardOf(first: Shown | null) {
+/** Shows the first game until another is pointed at. It is null when there is none, and undefined until that is known. */
+function useBoardOf(first: Shown | null | undefined) {
   const [pointed, setPointed] = useState<Shown | null>(null);
-  const shown = pointed ?? first;
+  const shown = pointed ?? first ?? null;
+  const none = pointed === null && first === null;
   const here = shown && isHere(shown) ? shown : null;
   const game = shown && !isHere(shown) ? shown : null;
   const id = here?.board.id ?? game?.id ?? null;
@@ -63,9 +64,10 @@ function useBoardOf(first: Shown | null) {
   useLayoutEffect(() => {
     if (here) lookAt([endHere(here, newId())]);
     else if (game) lookAt([boardFor(game, review)]);
+    else if (none) lookAway();
     // Only another game, or its moves, change what is on show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, review, empty]);
+  }, [id, review, empty, none]);
   return { shown, id, point: setPointed };
 }
 
@@ -88,7 +90,7 @@ export function Games() {
   const others = useGamePage(NOT_COUNTED, none ? 0 : null);
   const other = others.data?.games[0] ?? null;
   const here = gamesHere(useWorkspace().threads);
-  const board = useBoardOf(left.game ?? newest ?? here[0] ?? other);
+  const board = useBoardOf(left.game ?? newest ?? here[0] ?? other ?? (none && others.data ? null : undefined));
 
   const failed = error && !data ? { why: error, key: pageKey(EVERY, 0) } : others.error && !others.data ? { why: others.error, key: pageKey(NOT_COUNTED, 0) } : null;
   // Whoever has only games against Stockfish is not told first that there are none.

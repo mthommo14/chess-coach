@@ -282,6 +282,7 @@ export function teach(source: LessonSource, title: string, how?: WalkHow, about:
 export const visit = (view: LibraryView, at: string | null = null) => update((space) => threads.openLibrary(space, view, at));
 export const leaveLibrary = () => update(threads.closeLibrary);
 export const lookAt = (boards: readonly Board[], active?: string) => update((space) => threads.lookAt(space, boards, active));
+export const lookAway = () => update(threads.lookAway);
 
 // ---------- on the board ----------
 

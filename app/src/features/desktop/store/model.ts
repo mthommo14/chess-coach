@@ -399,10 +399,16 @@ export interface Carried {
 
 export type LibraryView = 'play' | 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';
 
-/** What the open page of the library shows on the board. */
+/** Boards of which one is on show. */
 export interface Look {
   readonly boards: readonly Board[];
   readonly active: string;
+}
+
+/** What a page of the library shows on the board. */
+export interface PageLook extends Look {
+  /** The page that has put it there. Another one can be open already, whose own is still on its way. */
+  readonly of: LibraryView;
 }
 
 export interface Workspace {
@@ -415,7 +421,7 @@ export interface Workspace {
   readonly library: LibraryView | null;
   /** The one thing that page has open, such as a note's id. */
   readonly at: string | null;
-  readonly look: Look | null;
+  readonly look: PageLook | null;
   /** What is typed on a page of the library. In a thread it belongs to the thread. */
   readonly draft: string;
   /** The conversations the server has, the newest first. Those that no thread here belongs to are threads in the list too. */

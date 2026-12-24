@@ -138,7 +138,7 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
   const things: readonly Thing[] = [...every, ...firsts, ...shelves.flatMap((shelf) => shelf.things)];
   const wanted = lead.kind === 'walk' ? lead.walk.id : lead.kind === 'step' ? placeOf(lead.step.id) : lead.kind === 'due' ? lead.due.lesson_id : null;
   const next = things.find(({ id }) => id === wanted) ?? (lead.kind === 'walk' ? walkThing(lead.walk) : undefined);
-  const { shown, choices, see, begin: starts, under } = useThings('lessons', next && !things.includes(next) ? [...things, next] : things, next);
+  const { shown, choices, see, begin: starts, under } = useThings('lessons', next && !things.includes(next) ? [...things, next] : things, next ?? null);
 
   const beginning =
     first.length > 0 && row.length === 0 ? (

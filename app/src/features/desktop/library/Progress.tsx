@@ -125,7 +125,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
   }));
 
   const things: readonly Thing[] = [...mistakes, ...dots, ...begun, ...phases, ...ideas];
-  const { shown, choices, see, begin, under } = useThings('progress', things, mistakes.find(({ id }) => id === lead.mistake?.pattern) ?? dots.at(-1) ?? begun[0]);
+  const { shown, choices, see, begin, under } = useThings('progress', things, mistakes.find(({ id }) => id === lead.mistake?.pattern) ?? dots.at(-1) ?? begun[0] ?? null);
   const days = daysWords(report.days_in_a_row);
   const counted = lead.does === 'kind' ? null : countedOnly(report, player);
   return (

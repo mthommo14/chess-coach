@@ -164,7 +164,7 @@ function Choices({ page, starts, again, sets, open }: {
   });
 
   const things: readonly Thing[] = [...puzzles, ...ofToday, ...back, ...fromGames, ...motifs, ...kinds, ...rows];
-  const { choices, see, begin, under } = useThings('puzzles', things, puzzles[at] ?? things[0]);
+  const { choices, see, begin, under } = useThings('puzzles', things, puzzles[at] ?? things[0] ?? (counting ? undefined : null));
   const status = open && setStatus(open.summary, open.progress);
   const lead = status ? setLead(open.summary, status.total, status.kind === 'new' ? 0 : status.done, status.kind === 'new' ? 0 : status.firstTry) : leadOf(page, again);
   const missing = today === null && motifs.length === 0;

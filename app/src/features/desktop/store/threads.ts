@@ -5,7 +5,7 @@ import { IDLE_TURN, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 import { plainName } from '../format';
 import { nextColor, type ThreadColor } from '../threads';
 import { hold } from './line';
-import { freeBoard, type Board, type LibraryView, type Look, type Pair, type Subject, type Thread, type Workspace } from './model';
+import { freeBoard, type Board, type LibraryView, type Look, type PageLook, type Pair, type Subject, type Thread, type Workspace } from './model';
 import { hasBegun } from './play';
 import { keptItems, pendingOf } from './words';
 
@@ -24,7 +24,7 @@ export const boardOf = (place: Pick<Look, 'boards' | 'active'>): Board => place.
 export const homeOf = (space: Workspace, board: string): Thread | null => space.threads.find((thread) => thread.boards.some((one) => one.id === board)) ?? null;
 
 /** Whether the board on show belongs to the open page of the library. */
-export const isLooking = (space: Workspace): space is Workspace & { readonly look: Look } => space.library !== null && space.look !== null;
+export const isLooking = (space: Workspace): space is Workspace & { readonly look: PageLook } => space.library !== null && space.look !== null;
 
 /** The board on show, and the others beside it: the page's own while the library shows some, otherwise the thread's. */
 export const placeOf = (space: Workspace): Look => (isLooking(space) ? space.look : activeThread(space));
@@ -328,16 +328,19 @@ export const renameBoard = (space: Workspace, id: string, name: string): Workspa
 // ---------- the library ----------
 
 /**
- * Opens a page of the library, or another thing on the open one. What the thread was playing waits. On the same page the
- * board stays as it is until there is something else to show, or that of the thread would be seen in between.
+ * Opens a page of the library, or another thing on the open one. What the thread was playing waits. From one page to the
+ * next the board stays as it is until there is something else to show, or that of the thread would be seen in between.
  */
 export function openLibrary(space: Workspace, library: LibraryView, at: string | null = null): Workspace {
   if (space.library === library && space.at === at) return space;
-  return { ...changeThread(space, space.active, paused), library, at, look: space.library === library ? space.look : null };
+  return { ...changeThread(space, space.active, paused), library, at };
 }
 
 export const closeLibrary = (space: Workspace): Workspace => (space.library ? openThread(space, space.active) : space);
 
 /** What the open page shows on the board. */
 export const lookAt = (space: Workspace, boards: readonly Board[], active = boards[0]?.id): Workspace =>
-  space.library === null ? space : { ...space, look: active === undefined ? null : { boards, active } };
+  space.library === null ? space : { ...space, look: active === undefined ? null : { of: space.library, boards, active } };
+
+/** The open page has nothing of its own to show, so what the page before it had on the board goes. */
+export const lookAway = (space: Workspace): Workspace => (space.look === null || space.look.of === space.library ? space : { ...space, look: null });

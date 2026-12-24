@@ -14,7 +14,7 @@ export function Found() {
   const { data, error } = useBrilliant();
   const found = data?.mine.found;
   const first = found?.moves[0];
-  const { shown, point } = useSight('puzzles', first ? foundSight(first) : null);
+  const { shown, point } = useSight('puzzles', first ? foundSight(first) : data ? null : undefined);
   const moves = (found?.moves ?? []).map((move) => ({ move, sight: foundSight(move) }));
   return (
     <>

@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import type { Lesson, LessonLine, LessonSummary, Picture, WalkSummary } from '@/api/types';
 
-import { lookAt } from '../drive/actions';
+import { lookAt, lookAway } from '../drive/actions';
 import { openingLine } from '../lessonModel';
 import { readOnce } from '../resource';
 import type { Board, LibraryView } from '../store/model';
@@ -27,33 +27,37 @@ export interface Sight {
  */
 export async function showSight(view: LibraryView, sight: Sight, still: () => boolean): Promise<boolean> {
   const { at } = workspace.get();
-  let boards;
+  let boards: readonly Board[] = [];
   try {
     boards = await sight.boards();
   } catch {
-    return false; // The page itself says what is wrong with the server.
+    // The page itself says what is wrong with the server.
   }
   const now = workspace.get();
-  if (!still() || now.library !== view || now.at !== at || boards.length === 0) return false;
-  lookAt(boards);
-  return true;
+  if (!still() || now.library !== view || now.at !== at) return false;
+  if (boards.length === 0) lookAway();
+  else lookAt(boards);
+  return boards.length > 0;
 }
 
 /**
  * Shows `first` until something else is pointed at. A board comes up only once it is here, so there is never an empty
- * one in between, and only the last thing that was pointed at counts. `shown` is the row the board belongs to.
+ * one in between, and only the last thing that was pointed at counts. `shown` is the row the board belongs to. `first` is
+ * null when the page has nothing to show, and undefined as long as it does not know: until then the board of the page
+ * before stays.
  */
-export function useSight(view: LibraryView, first: Sight | null) {
+export function useSight(view: LibraryView, first: Sight | null | undefined) {
   const wanted = useRef<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const point = async (sight: Sight) => {
     wanted.current = sight.id;
     if (await showSight(view, sight, () => wanted.current === sight.id)) setShown(sight.id);
   };
-  const id = first?.id;
+  const id = first && first.id;
   // Before anything is drawn, so that the board of the thread is not seen for a moment.
   useLayoutEffect(() => {
     if (first) void point(first);
+    else if (first === null) lookAway();
     // Only something else to begin with changes the board, and not that the page was drawn again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);

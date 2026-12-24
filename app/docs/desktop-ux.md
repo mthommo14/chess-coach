@@ -343,7 +343,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   The thread then begins with the lesson: what the page had on its board waits there for the first step, without a word of Stockfish beside it (`walkToCome` in `store/walk.ts`).
 - The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
   Any other way to a page begins at its top, and only Games keeps its row and its list then too.
-- From one place of the pages to another the board stays where it lies and only shows something else.
+- From one place of the pages to another the board stays where it lies and only shows something else: what the page before had on it until the next one has something of its own, or says that it has nothing.
   It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
 - All boards of a page, the small ones and the one beside them, lie in one wood: that of the thread which begins there (`colorToCome` in `store/threads.ts`).
   What has a thread already has that thread's wood once it is opened, and a list that is gone through does not change its colour on the way.
