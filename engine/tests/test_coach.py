@@ -224,7 +224,7 @@ def test_system_prompt_rules():
         "Be honest about small samples",
         "under 35 words",
         "No headings",
-        "No offers and no closing question",
+        "No closing offer",
         "do not list the moves",
         "Every position and move on the board comes from a tool, a game, a puzzle or the block",
     ):
