@@ -35,7 +35,7 @@ Looked up for this question in your checked notes, as `search_knowledge` would.
 With passages that Jev chose.
 
 ```
-These answer it. Say what they say to this question: the answer, its reason, and the test or the square to look for. `read_knowledge` with a note's id has the rest of the note and its boards.
+These answer it. `read_knowledge` with a note's id has the rest of the note and its boards.
 ```
 
 ## Words: nobody chose them
