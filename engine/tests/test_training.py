@@ -111,7 +111,7 @@ def test_theme_names_read_as_words():
     [
         ("mine", True, "Choose Both"),
         ("mine", False, "own games has a puzzle like that yet.$"),
-        ("library", False, "not installed"),
+        ("library", False, "puzzle library is not on this computer"),
         ("library", True, "wider theme"),
     ],
 )

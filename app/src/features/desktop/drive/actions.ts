@@ -639,9 +639,7 @@ export function choose(choice: Choice) {
   if (!start && !begins) return void ask(choice.message);
   const { id, choices } = workspace.active();
   tell(id, [mine(choice.message)], { choices: null });
-  void (begins ? beginIn(id, begins) : startWalk(id, start!)).then((started) => {
-    if (!started) workspace.changeThread((thread) => ({ ...thread, choices: thread.choices ?? choices }), id);
-  });
+  void beginIn(id, choice, choices);
 }
 
 export const stop = () => stopIn(workspace.active().id);

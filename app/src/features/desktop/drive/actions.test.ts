@@ -19,6 +19,8 @@ const mockApi = {
   jobs: jest.fn(),
   deleteChat: jest.fn(),
   restoreChat: jest.fn(),
+  makeTrainingSet: jest.fn(),
+  startWalk: jest.fn(),
 };
 jest.mock('@/api/client', () => ({ ...jest.requireActual<object>('@/api/client'), streamChat: (...args: unknown[]) => mockStream(...args) as unknown, api: mockApi }));
 jest.mock('../engine/engine', () => ({ engine: { play: jest.fn(), look: jest.fn(), rest: jest.fn() }, useEngine: jest.fn() }));
@@ -64,6 +66,44 @@ const thread = (on = page) => on.run(({ workspace }) => workspace.active());
 const asks = (words = 'Why?') => page.run(({ askIn }) => askIn(thread().id, words));
 const toast = () => page.run((app) => app.toast())!;
 const words = () => thread().chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
+
+describe('an answer that cannot be begun', () => {
+  const puzzles = { label: 'Give me a few puzzles', message: 'Give me a few puzzles.', detail: null, start: null, begins: { kind: 'puzzles', request: { count: 5 } } } as const;
+  const game = { label: 'Play a game with me', message: 'Play a game with me.', detail: null, start: null, begins: { kind: 'play', opponent: 1 } } as const;
+  const press = async (code: 'bad_request' | 'unavailable', message: string) => {
+    mockApi.makeTrainingSet.mockRejectedValue(page.run(({ ApiError }) => new ApiError(code, message, null)));
+    page.run(({ workspace, choose }) => {
+      workspace.changeThread((now) => ({ ...now, choices: { prompt: null, options: [puzzles, game] } }));
+      choose(puzzles);
+    });
+    await wait();
+  };
+  const offered = () => thread().choices?.options.map(({ label }) => label);
+
+  it('is answered by the coach, who offers what is left', async () => {
+    await press('bad_request', 'The puzzle library is not on this computer.');
+    expect(words()).toEqual(['Give me a few puzzles.', 'The puzzle library is not on this computer.']);
+    expect(offered()).toEqual(['Play a game with me']);
+  });
+
+  it('is answered the same way when it is a lesson', async () => {
+    mockApi.startWalk.mockRejectedValue(page.run(({ ApiError }) => new ApiError('unavailable', 'The opening book is not here yet.', 503)));
+    const lesson = { label: 'Teach me an opening', message: 'Teach me an opening.', detail: null, start: { opening: 'Vienna Game', how: 'together' } } as const;
+    page.run(({ workspace, choose }) => {
+      workspace.changeThread((now) => ({ ...now, choices: { prompt: null, options: [lesson, game] } }));
+      choose(lesson);
+    });
+    await wait();
+    expect(words()).toEqual(['Teach me an opening.', 'The opening book is not here yet.']);
+    expect(offered()).toEqual(['Teach me an opening', 'Play a game with me']);
+  });
+
+  it('is offered again when it may work the next time', async () => {
+    await press('unavailable', 'ChessBrain does not answer.');
+    expect(words().at(-1)).toBe('ChessBrain does not answer.');
+    expect(offered()).toEqual(['Give me a few puzzles', 'Play a game with me']);
+  });
+});
 
 test('a move that was lined up is made on its own board, and the player stays at the one beside it', () => {
   page.run(({ playOnBoard, addBoard, workspace }) => {

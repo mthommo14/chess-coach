@@ -54,13 +54,18 @@ export function showWalk(board: string, walk: Walk, again = false) {
   tell(home.id, step ? [step] : [], { choices: walk.choices && asChoices(walk.choices) });
 }
 
-/** Starts a lesson in a thread. False when the server could not. */
+/** Begins a lesson in a thread. */
+export async function beginWalk(thread: string, request: WalkRequest) {
+  const walk = await api.startWalk({ ...request, session_id: workspace.thread(thread)?.chat.sessionId ?? null });
+  const board = walkBoard(newId(), walk);
+  workspace.update((space) => putBoard(space, thread, board));
+  showWalk(board.id, walk);
+}
+
+/** The same. False when the server could not, and then the player has been told why. */
 export async function startWalk(thread: string, request: WalkRequest): Promise<boolean> {
   try {
-    const walk = await api.startWalk({ ...request, session_id: workspace.thread(thread)?.chat.sessionId ?? null });
-    const board = walkBoard(newId(), walk);
-    workspace.update((space) => putBoard(space, thread, board));
-    showWalk(board.id, walk);
+    await beginWalk(thread, request);
     return true;
   } catch (error) {
     showToast(messageOf(error), { tone: 'error' });
