@@ -3,7 +3,7 @@
 import type { BoardEvent, LineMove, Picture, Walk, WalkReply } from '@/api/types';
 import { samePlace } from '@/features/puzzle/session';
 
-import { extend, fenAt, lineFrom } from './line';
+import { endFen, extend, lineFrom } from './line';
 import { newBoard, type Board, type Choices, type Thread, type WalkSubject } from './model';
 
 /**
@@ -180,11 +180,8 @@ export function openStep(board: Board): string | null {
   return status === 'going' && event.kind === 'find_move' ? event.id : null;
 }
 
-/** Where the question is asked and its move is made. The player can be looking back from there. */
-const fenAsked = ({ line }: Board): string => fenAt({ ...line, cursor: line.moves.length });
-
-/** What an answer marks, on the end of the line that is on the board. */
-const marksOf = (board: Board, { arrows, highlights }: WalkReply) => (arrows.length + highlights.length > 0 ? { fen: fenAsked(board), arrows, squares: highlights } : null);
+/** What an answer marks. The question stands at the end of the line, and the player can be looking back from there. */
+const marksOf = ({ line }: Board, { arrows, highlights }: WalkReply) => (arrows.length + highlights.length > 0 ? { fen: endFen(line), arrows, squares: highlights } : null);
 
 /** What came of it. Only the lesson's own move stays on the board. */
 export function walkTried(board: Board, uci: string, reply: WalkReply): Board {
@@ -205,7 +202,7 @@ export function untried(board: Board): Board {
 export function walkHelped(board: Board, reply: WalkReply): Board {
   if (!openStep(board)) return board;
   if (reply.result !== 'shown') return set(board, { reply }, { clue: marksOf(board, reply) });
-  const answer = lineFrom(fenAsked(board), reply.line, 'coach').moves.map((move, index) => ({ ...move, note: reply.line[index]!.says }));
+  const answer = lineFrom(endFen(board.line), reply.line, 'coach').moves.map((move, index) => ({ ...move, note: reply.line[index]!.says }));
   return set(board, { reply, going: true, from: board.line.moves.length }, { line: { ...board.line, moves: [...board.line.moves, ...answer] }, clue: null });
 }
 

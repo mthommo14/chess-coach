@@ -2,7 +2,7 @@
 import type { Color, EncyclopediaFound, LevelName, Note, NoteBoard, NoteSummary } from '@/api/types';
 
 import { plural } from '../../format';
-import { fenAt, lineFrom } from '../../store/line';
+import { endFen, lineFrom } from '../../store/line';
 import { START_FEN } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
@@ -101,7 +101,7 @@ export function playOut(note: Pick<Note, 'topic' | 'title' | 'opening' | 'boards
     const [board] = note.boards;
     if (!board || board.answer) return null;
     const line = lineFrom(board.start_fen, board.moves, 'lesson');
-    return { fen: fenAt({ ...line, cursor: line.moves.length }), color: board.orientation, goal: null, title: `${shortOpening(title)} against Stockfish`, detail: `You have ${board.orientation === 'white' ? 'White' : 'Black'}, from where the opening begins` };
+    return { fen: endFen(line), color: board.orientation, goal: null, title: `${shortOpening(title)} against Stockfish`, detail: `You have ${board.orientation === 'white' ? 'White' : 'Black'}, from where the opening begins` };
   }
   if (note.topic !== 'endgames') return null;
   for (const { start_fen: fen, verdict, moves } of note.boards) {

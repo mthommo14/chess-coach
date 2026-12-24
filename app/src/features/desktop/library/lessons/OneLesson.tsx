@@ -6,7 +6,7 @@ import { useLessonOf, useProgress } from '../../drive/data';
 import { firstSentences, plural } from '../../format';
 import { branchName, startHere } from '../../lessonModel';
 import { reload } from '../../resource';
-import { fenAt, lineFrom, moveName } from '../../store/line';
+import { endFen, lineFrom, moveName } from '../../store/line';
 import { colorName, START_FEN } from '../../store/model';
 import { Btn, Failed, Skeleton } from '../../ui';
 import { Back } from '../Back';
@@ -50,7 +50,7 @@ function Open({ lesson }: { readonly lesson: Lesson }) {
       id: line.id,
       sight: lineSight(lesson, line),
       // Where it leads, since they all begin alike.
-      fen: fenAt({ ...played, cursor: played.moves.length }),
+      fen: endFen(played),
       flip: lesson.side === 'black',
       title: line.name,
       detail: branchName(lesson, line),

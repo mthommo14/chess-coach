@@ -6,7 +6,7 @@ import { dayText, gameTitle } from '../format';
 import type { IconName } from '../Icon';
 import type { Scheme } from '../scheme';
 import { THEMES } from '../themes';
-import { fenAt, lineFrom } from '../store/line';
+import { endFen, lineFrom } from '../store/line';
 import { START_FEN, turnOf, type LibraryView } from '../store/model';
 import type { ThreadColor } from '../threads';
 import type { Answer } from './latest';
@@ -157,8 +157,7 @@ const ends = new WeakMap<Opening, { readonly fen: string; readonly flip: boolean
 function endOf(opening: Opening) {
   let end = ends.get(opening);
   if (!end) {
-    const line = lineFrom(START_FEN, opening.moves, 'engine');
-    const fen = fenAt({ ...line, cursor: line.moves.length });
+    const fen = endFen(lineFrom(START_FEN, opening.moves, 'engine'));
     ends.set(opening, (end = { fen, flip: turnOf(fen) === 'white' }));
   }
   return end;

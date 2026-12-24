@@ -5,7 +5,7 @@ import { INITIAL_CHAT_STATE, type ChatState, type TranscriptItem, type UserItem 
 import { count, fields, flag, known, list, oneOf, text, type Fields } from '@/lib/check';
 
 import { nextColor } from '../threads';
-import { newBoard, PLAY, type Board, type LibraryView, type Opponent, type Subject, type Thread } from './model';
+import { newBoard, PLAY, START_FEN, type Board, type LibraryView, type Opponent, type Subject, type Thread } from './model';
 import { positionBoard } from './play';
 import { COLORS, countsOf, OUTCOMES, readDrill, readItem, readLine, readMoves, readResume, readShow, readTrial } from './stored';
 import { isUntouched, makeThread } from './threads';
@@ -93,7 +93,7 @@ function readChat(value: unknown): Pick<Thread, 'chat' | 'cut' | 'words' | 'aske
 function boardOfChat(id: string, { items }: ChatState): Board {
   const state = items.findLast((item): item is UserItem & { readonly board: BoardState } => item.kind === 'user' && Boolean(item.board))?.board;
   const line = state ? readLine({ start: state.start_fen, moves: state.moves }) : null;
-  return line ? positionBoard(id, line.start, { line, side: state!.orientation, orientation: state!.orientation }) : positionBoard(id, 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+  return line ? positionBoard(id, line.start, { line, side: state!.orientation, orientation: state!.orientation }) : positionBoard(id, START_FEN);
 }
 
 /** Every thread that the row of version 1 makes. A board that cannot be read is left out. */

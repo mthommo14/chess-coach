@@ -4,7 +4,7 @@ import type { AiGame, Color, GameReview } from '@/api/types';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { plainName, plural } from '../format';
-import type { Board } from '../store/model';
+import { other, type Board } from '../store/model';
 import { isAgainst, isTwo, opponentStep } from '../store/play';
 
 export type Names = Readonly<Record<Color, string>>;
@@ -59,7 +59,7 @@ function countOf(fen: string, side: Color): Record<string, number> {
 
 /** The pieces that this side has taken since `start`, the queen first. A pawn that became a queen was not taken. */
 export function takenBy(side: Color, start: string, now: string): readonly PieceCode[] {
-  const them: Color = side === 'white' ? 'black' : 'white';
+  const them = other(side);
   const [had, has] = [countOf(start, them), countOf(now, them)];
   const became = ['Q', 'R', 'B', 'N'].reduce((sum, piece) => sum + Math.max(0, has[piece]! - had[piece]!), 0);
   return [...ORDER].flatMap((piece) => {
@@ -71,7 +71,7 @@ export function takenBy(side: Color, start: string, now: string): readonly Piece
 /** By how much this side is ahead, counted in pawns. Nothing where it is not. */
 export function aheadBy(side: Color, fen: string): number {
   const worth = (of: Color) => Object.entries(countOf(fen, of)).reduce((sum, [piece, count]) => sum + count * WORTH[piece]!, 0);
-  return Math.max(0, worth(side) - worth(side === 'white' ? 'black' : 'white'));
+  return Math.max(0, worth(side) - worth(other(side)));
 }
 
 /** "Has taken a rook and 2 pawns, 2 ahead", for who does not see the row of pieces. */

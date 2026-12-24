@@ -25,7 +25,7 @@ import { sidesIn } from '../library/ai/sides';
 import { invalidate, peek, readOnce, reload } from '../resource';
 import { judge, makeShow, outOf, pauseShow, playShow, retryMove, showEvent as laidOver, startShow, startTrial, tellBetter, triedFirst } from '../store/layers';
 import { fenIn, withoutFen } from '../store/fen';
-import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
+import { endFen, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
@@ -47,7 +47,7 @@ const now = () => Date.now();
 const failed = (error: unknown) => showToast(messageOf(error), { tone: 'error' });
 
 /** A demonstration starts by itself, unless the player wants less movement: then each step waits for a press. */
-export const plays = () => !reducedMotion();
+const plays = () => !reducedMotion();
 
 // ---------- threads ----------
 
@@ -735,5 +735,5 @@ export const showMoves = (start: string, moves: readonly Pick<LineMove, 'uci' | 
 /** What the last wrong try in a lesson runs into, over the step. */
 export function showTry() {
   const { subject, line } = workspace.onShow();
-  if (subject.kind === 'walk' && subject.reply) show(replyShow(fenAt({ ...line, cursor: line.moves.length }), subject.reply, plays()));
+  if (subject.kind === 'walk' && subject.reply) show(replyShow(endFen(line), subject.reply, plays()));
 }

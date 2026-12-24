@@ -14,6 +14,9 @@ export interface LastMove {
 
 export const fenAt = (line: Line): string => (line.cursor === 0 ? line.start : (line.moves[line.cursor - 1]?.fen ?? line.start));
 
+/** The position after the last move, also while an earlier one is looked back at. */
+export const endFen = ({ start, moves }: Pick<Line, 'start' | 'moves'>): string => moves.at(-1)?.fen ?? start;
+
 /** "19.Qxd4" or "19...Nf3+": a move with its number, from the position it was played in. */
 export const moveName = (fen: string, san: string): string => formatLine(fen, [{ uci: '', san }]);
 

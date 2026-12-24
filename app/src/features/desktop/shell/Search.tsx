@@ -16,7 +16,7 @@ import { openWhenMade } from '../drive/sets';
 import { messageOf } from '../drive/walks';
 import { refreshGames, useGames } from '../games';
 import { useScheme } from '../scheme';
-import { fenAt, lineFrom } from '../store/line';
+import { endFen, lineFrom } from '../store/line';
 import { other, START_FEN, turnOf, type LibraryView } from '../store/model';
 import { usePick } from '../store/pick';
 import { useBoard, workspace } from '../store/workspace';
@@ -43,8 +43,7 @@ const SEARCHES: Searches = {
 
 /** An opening belongs to the side that made its last move, and that is the side the player takes. */
 function playOpening(moves: readonly Move[], title: string) {
-  const line = lineFrom(START_FEN, moves, 'engine');
-  const fen = fenAt({ ...line, cursor: line.moves.length });
+  const fen = endFen(lineFrom(START_FEN, moves, 'engine'));
   playStockfish({ fen, color: other(turnOf(fen)), title });
 }
 
