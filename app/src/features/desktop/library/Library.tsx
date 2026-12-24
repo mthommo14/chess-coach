@@ -5,7 +5,7 @@ import { lastWasKey, toBoard } from '../shell/Skips';
 import type { LibraryView } from '../store/model';
 import { workspace } from '../store/workspace';
 import { AiGames } from './AiGames';
-import { titleIn } from './arrive';
+import { titleIn, toTitle } from './arrive';
 import { Encyclopedia } from './Encyclopedia';
 import { Games } from './Games';
 import { Lessons } from './Lessons';
@@ -33,9 +33,9 @@ export function Library({ view }: { readonly view: LibraryView }) {
     const [leaf, at] = [document.querySelector('.leaf'), document.activeElement];
     // Whoever goes through the list looks at one page after the other from there, and the way back has its own place.
     const stays = at?.closest('.side, .leaf') || (!lastWasKey() && !at?.closest('#board'));
-    // Not to the title of a page that is loading, which goes when the page is here.
-    if (leaf && !stays) ((leaf.querySelector('.skeleton') ? null : titleIn(leaf)) ?? leaf.querySelector<HTMLElement>('.scroll'))?.focus({ preventScroll: true });
+    const giveUp = leaf && !stays ? toTitle(leaf, leaf.querySelector('.scroll')) : null;
     return () => {
+      giveUp?.();
       requestAnimationFrame(() => {
         if (document.activeElement !== document.body) return;
         const leaf = workspace.get().library && document.querySelector('.leaf');

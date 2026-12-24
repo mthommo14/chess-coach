@@ -33,6 +33,26 @@ export function titleIn(root: ParentNode): HTMLElement | null {
   return title;
 }
 
+/**
+ * Takes the focus to the title of a page. One that is still loading goes when the page is here, and would take the focus
+ * with it, so until then the arrow keys have the page to scroll. Gives back what gives it up.
+ */
+export function toTitle(root: ParentNode & Node, scroll: HTMLElement | null): () => void {
+  const isHere = () => {
+    if (root.querySelector('.skeleton')) return false;
+    (titleIn(root) ?? scroll)?.focus({ preventScroll: true });
+    return true;
+  };
+  if (isHere()) return () => undefined;
+  scroll?.focus({ preventScroll: true });
+  const waits = new MutationObserver(() => {
+    // Whoever has gone on meanwhile stays there.
+    if (document.activeElement !== scroll || isHere()) waits.disconnect();
+  });
+  waits.observe(root, { childList: true, subtree: true });
+  return () => waits.disconnect();
+}
+
 /** Goes to where a place was left, once what belongs there is here. Gives back what gives it up. */
 function goBackTo({ top, pressed, words }: Left, root: HTMLElement, scroll: HTMLElement | null): () => void {
   const isHere = () => {
@@ -75,10 +95,8 @@ export function useArrival(at: string | null, placeRef: RefObject<HTMLDivElement
     if (place) return goBackTo(place, root, scroll);
     if (from === undefined) return undefined;
     scroll?.scrollTo({ top: 0 });
-    // A title that is still loading goes when the page is here, and would take the focus with it.
-    // In a hand it stands beside the board, and not in the page.
-    ((root.querySelector('.skeleton') ? null : titleIn(root.closest('.leaf') ?? root)) ?? scroll)?.focus({ preventScroll: true });
-    return undefined;
+    // In a hand the title stands beside the board, and not in the page.
+    return toTitle(root.closest('.leaf') ?? root, scroll);
   }, [at, placeRef]);
   /** Goes around the page, before anything in it acts on the press. */
   return {

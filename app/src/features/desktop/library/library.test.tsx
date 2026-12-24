@@ -53,10 +53,13 @@ test('a page that a key opened has the focus on its title, from nowhere and from
   expect(opened(byKey).tagName).toBe('H1');
 });
 
-test('one that is still loading has it on what scrolls, because its title can go', () => {
+test('one that is still loading has it on what scrolls, and on its title once it is here', async () => {
   mockLoads = true;
   from();
   expect(opened(byKey).className).toBe('scroll');
+  drawn.box.querySelector('.skeleton')!.remove();
+  await Promise.resolve();
+  expect(document.activeElement!.tagName).toBe('H1');
 });
 
 test('it stays in the list, and where it was for somebody with a mouse', () => {
