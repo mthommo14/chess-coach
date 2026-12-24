@@ -221,7 +221,9 @@ def test_reset_state_empties_every_table_and_backs_up_first(data_dir, tmp_path):
     filled = dict.fromkeys(state.STATE_TABLES, 0) | filled
     assert state.counts() == filled
     copy = state.backup(tmp_path / "backups")
+    state.report_file().write_text("what they said")
     assert state.reset() == filled
+    assert not state.report_file().exists()
     assert state.counts() == dict.fromkeys(state.STATE_TABLES, 0)
     assert state.list_sets() == [] and state.attempts() == [] and state.get_chat_session("ses-1") is None
     assert state.get_board_event("board_1") is None

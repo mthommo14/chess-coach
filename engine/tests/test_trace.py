@@ -66,6 +66,17 @@ def test_it_is_deleted_with_the_conversation(server):
     assert trace.of(sid) == [] and state.counts()["turn_traces"] == 0
 
 
+def test_one_that_older_code_left_behind_goes_as_well(server):
+    client, replies, _ = server
+    replies += [stream({"content": "Hello."}), stream({"content": "Hello."})]
+    gone, kept = (ask(client, "Hi there coach")[0][1]["session_id"] for _ in range(2))
+    with state.connect() as con:
+        for table in ("chat_history", "chat_sessions"):
+            con.execute(f"DELETE FROM {table} WHERE session_id = ?", (gone,))
+    state.forget_chats("2000")
+    assert trace.of(kept) and state.counts()["turn_traces"] == 1
+
+
 def test_no_address_and_no_query_of_the_coach_gives_it_out(server):
     from chess_coach import server as app
 

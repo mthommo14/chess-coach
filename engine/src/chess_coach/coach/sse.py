@@ -41,7 +41,10 @@ TO_ITSELF = 80  # characters: words so short, and then a tool, are the coach tal
 MORE = re.compile(r"[.!?][\"')*]*\s+\S|\n")
 TO_THE_PLAYER = re.compile(r"\byou", re.I)
 # "Terms need search_knowledge first." may also stand before the answer with no tool between them.
-NAMES_A_TOOL = re.compile(r"^[^.!?\n]*\b[a-z]+(?:_[a-z]+)+\b[^.!?\n]*(?:[.!?]+\s+|\n+)")
+# Only the real names: "You beat chess_lover on Tuesday." is for the player.
+NAMES_A_TOOL = re.compile(
+    rf"^[^.!?\n]*\b(?:\w+__)?(?:{'|'.join(name for name in LABELS if '_' in name)})\b[^.!?\n]*(?:[.!?]+\s+|\n+)"
+)
 
 
 class Translator:
@@ -52,8 +55,9 @@ class Translator:
         self.block_streamed = False  # text deltas already sent for the current text block
         self.sent_text = False
         self.tool_since_text = False
-        self.said = 0  # characters of its words since it last looked something up
-        self.over = False  # it has answered and given its buttons, so what it writes now is the answer once more
+        self.said = ""  # its words since it last looked something up
+        self.after: str | None = None  # what it writes when it has answered and given its buttons, which may be the
+        # answer once more (`_held`)
         self.lines: lines.Reader | None = None  # plays the lines in a model's words through before they are passed on
         self.guard: unsolved.Guard | None = None  # keeps the move of an unsolved puzzle out of them
         self.waiting: str | None = None  # the first words of a text, until it is plain that they are for the player
@@ -67,9 +71,12 @@ class Translator:
         self.used_up_until: int | None = None  # when its plan can be used again, if it said that it cannot be now
 
     def _text(self, text: str) -> list[tuple[str, dict]]:
-        if not text or self.over:
+        if text and self.after is not None:
+            self.after += text
             return []
-        self.said += len(text)
+        if not text:
+            return []
+        self.said += text
         if self.sent_text and self.tool_since_text:
             text = "\n\n" + text.lstrip("\n")  # new paragraph after tool calls
         self.sent_text, self.tool_since_text = True, False
@@ -97,6 +104,11 @@ class Translator:
         if self.waiting and tool != "offer_choices":
             self.to_itself, self.waiting = self.waiting, None
         return self.whole()
+
+    def _held(self) -> list[tuple[str, dict]]:
+        """The words that came after its buttons, unless they say the same again."""
+        text, self.after = self.after, None
+        return self._text(text) if text and not _says_again(text, self.said) else []
 
     def feed(self, msg: Any) -> list[tuple[str, dict]]:
         out: list[tuple[str, dict]] = []
@@ -128,8 +140,11 @@ class Translator:
                 elif kind(block) == "ToolUseBlock":
                     name = short_name(block.name)
                     out += self._before(name)
-                    self.over = name == "offer_choices" and self.said > TO_ITSELF
-                    self.said = self.said if name == "offer_choices" else 0
+                    out += self._held()
+                    if name != "offer_choices":
+                        self.said = ""
+                    elif len(self.said) > TO_ITSELF:
+                        self.after = ""
                     self.open_tools[block.id] = name
                     self.tool_since_text = True
                     out.append(("tool_start", {"id": block.id, "name": name, "label": LABELS.get(name, "Working")}))
@@ -177,18 +192,24 @@ class Translator:
     def finish(self) -> list[tuple[str, dict]]:
         """Close tool calls that never got a result (for example after an interrupt), and give the last words and the
         buttons for what was said."""
-        out = self.whole()
+        out = self.whole() + ([] if self.interrupted else self._held())
         if not self.sent_text and not self.interrupted:
             out += self.whole(self.to_itself)
         out += [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
         self.open_tools.clear()
         if self.under and not self.interrupted:
-            self.tool_since_text, self.over = True, False  # a paragraph of its own
+            self.tool_since_text = True  # a paragraph of its own
             out += self._text(self.under)
         if self.choices and self.sent_text and not self.interrupted:
             out.append(("choices", self.choices))
         self.choices = None
         return out
+
+
+def _says_again(text: str, said: str) -> bool:
+    """Whether most of its words were said before."""
+    words, before = (set(re.findall(r"\w+", t.lower())) for t in (text, said))
+    return len(words & before) >= len(words) / 2
 
 
 def error_for_result(msg: ResultMessage, problem: str | None = None, used_up_until: int | None = None) -> dict:

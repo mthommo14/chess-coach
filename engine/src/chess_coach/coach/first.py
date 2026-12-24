@@ -5,6 +5,9 @@ work that out picks another position, another move or no tool at all once in a w
 So the plain questions are settled here: the line is on the board at once, and the model starts with the answer in front
 of it. "What now?" and "who is better?" are about the position itself, and are answered by the best move there and what
 follows it. A question that no rule knows is left to the model, which has all the tools.
+
+What a rule finds moves the player's board before anybody has read the question. So a rule has to be sure that it is
+about the board, and in doubt it runs nothing: that costs a few seconds, and a board that jumps costs their trust.
 """
 
 import contextlib
@@ -78,8 +81,11 @@ _PLAYED_ON = re.compile(
 
 # About the move they have just played, without its name: "free rook!! i took it and lost. why".
 _JUST_PLAYED = re.compile(
-    r"\bwhat (?:just |the hell )?happened\b|\bwhat did i do\b|\b(?:go|went|gone|what'?s) wrong\b|\bsuddenly\b"
-    r"|\bhow (?:is|was) (?:that|this|it) (?:a |such a )?(?:blunder|mistake|bad|draw)\b|\bwhy does (?:it|the \w+) say\b"
+    r"\bwhat (?:just |the hell )?happened\b|\bwhat did i do(?: (?:so |that was )?(?:wrong|bad))?(?: there| here)?\W*$"
+    r"|\b(?:go|went|gone|what'?s) wrong\b|\bsuddenly\b"
+    r"|\bhow (?:is|was) (?:that|this|it) (?:a |such a )?(?:blunder|mistake|bad|draw)\b"
+    r"|\bwhy does (?:it|the \w+) say\b.*(?:[-+]\s?\d|\?\?|\b(?:this|that|bad|wrong|blunder|mistake|inaccuracy|miss\w*"
+    r"|draw|los\w+|win\w*|brilliant|good|best|better|worse)\b)"
     r"|\bwhy (?:is|was) (?:it|that|this) (?:so |such )?(?:a )?(?:bad|blunder|mistake|inaccuracy|draw|losing|lost)\b"
     r"|\b(?:wrong|mistake|blunder|no good|not good)\b.*\bwhy\b"
     r"|\bi (?:just )?(?:took|take|lost|drew)\b.*(?:\bwhy\b|\?\?)", re.I
@@ -88,15 +94,20 @@ _JUST_PLAYED = re.compile(
 
 # About the position on the board and not about a move: what comes next, what to play, how it stands. The words after
 # "what should I play" say whether it is: "against the Sicilian" and "to get better" are not on the board.
-_NOW = r"(?= *[?!.]*$| (?:here|now|next|then|instead|from here|in this position|on this board|after (?:this|that))\b)"
+_NOW = (
+    r"(?=(?:,? (?:please|pls|plz|thanks|coach|mate|bro))?\W*$"
+    r"| (?:here|there|now|next|then|instead|from (?:here|there)|in (?:this|that) (?:position|spot)"
+    r"|on (?:this|the) board|after (?:this|that))\b)"
+)
 _COMES_NEXT = re.compile(
-    r"\bwhat(?:'?s| is)? (?:now|next|then)\b|\b(?:now|then) what\b"
+    r"\bwhat(?:'?s| is)? (?:now|next|then)(?= *(?:[?!.,]|$))|\b(?:now|then) what\b"
     r"|^\W*(?:(?:ok(?:ay)?|and|so|but)\W+)+(?:then|after (?:this|that|it))\W*$"
     r"|\bwhat (?:comes|happens|follows) (?:(?:now|next|then|here|after)(?= *[?!.]*$)|from here"
     r"|after (?:this|that|it)\b)"
-    r"|\bwhere (?:does|do|will|would|can) (?:it|this|that|things|the game|we|i) (?:all )?(?:go|lead|head)\b"
-    r"|\bhow (?:does|do|will|would|should) (?:it|this|that|things|the game|we|i) (?:go|carry) on\b"
-    r"|\bhow (?:does|do|will|would|should) (?:it|this|that|things|the game|we|i) (?:continue|go from here)\b", re.I
+    r"|\bwhere (?:does|do|will|would|can) (?:it|this|that|things|the game|we|i) (?:all )?(?:go|lead|head)"
+    rf"{_NOW}"
+    r"|\bhow (?:does|do|will|would|should) (?:it|this|that|things|the game|we|i) (?:(?:go|carry) on|continue|go)"
+    rf"{_NOW}", re.I
 )  # fmt: skip
 _TO_PLAY = re.compile(
     rf"\bwhat (?:should|shall|do|can|could|would|must) (?:i|we|you|he|she|they|white|black) (?:play|do|move|try){_NOW}"
@@ -104,14 +115,20 @@ _TO_PLAY = re.compile(
     rf"(?: for (?:me|us|him|her|them|white|black))?{_NOW}", re.I
 )  # fmt: skip
 _STANDS = re.compile(
-    r"\bwho(?:'?s| is)? (?:\w+ )?(?:better|winning|ahead|worse|losing)\b"
+    r"\bwho(?:'?s| is)? (?:\w+ )?(?:better|winning|ahead|worse|losing)(?: this| the game)?"
+    rf"(?:{_NOW}|,? (?:is it )?(?:white|black|me|him|her|them)\b)"
     rf"|\bam i (?:\w+ )?(?:better|winning|worse|losing|lost|ok(?:ay)?){_NOW}"
-    r"|\bis (?:this|it|that) (?:\w+ )?(?:winning|won|lost|losing|equal|level|even|drawn|a draw)\b"
-    r"|\b(?:is|how is|how'?s) (?:my|the|this) position\b|\bevaluat(?:e|ion)\b", re.I
+    r"|\bis (?:this|it|that) (?:\w+ )?(?:winning|won|lost|losing|equal|level|even|drawn|a draw)"
+    rf"(?: for (?:me|us|him|her|them|white|black)| or (?:not|\w+))?{_NOW}"
+    r"|\bhow(?:'?s| is| good is| bad is) (?:my|the|this) position\b"
+    r"|\bis (?:my|the|this) position (?:\w+ )?(?:good|better|best|ok(?:ay)?|fine|bad|worse|winning|won|lost|losing"
+    r"|equal|level|even|drawn|playable)\b"
+    rf"|\bevaluate (?:this|it|the position|the board|my position|here)(?: position| board)?{_NOW}"
+    rf"|\b(?:the|your) evaluation(?: of (?:this|it|the position|this position))?{_NOW}", re.I
 )  # fmt: skip
 _IS_GOOD = re.compile(
-    r"\b(?:is|was) (?:this|that|it)(?: move)? (?:a |any |really |still |actually )*"
-    r"(?:good|ok(?:ay)?|bad|fine|sound|right)(?: move| idea)?(?: for (?:me|us|white|black))?"
+    r"\b(?:is|was) (?:this|that|it)(?: move)? (?:a |any |the |really |still |actually )*"
+    r"(?:(?:good|ok(?:ay)?|bad|fine|sound)(?: move| idea)?|right (?:move|idea|plan))(?: for (?:me|us|white|black))?"
     rf"(?: or (?:not|bad)| at all)?{_NOW}", re.I
 )  # fmt: skip
 
@@ -119,10 +136,20 @@ _IS_GOOD = re.compile(
 # Asks for the better move or the win, about a move that was played: "Rb5+ only drew. Was it winning and how?"
 _BETTER = re.compile(
     r"\bwhat (?:should|could|must) (?:i|we|he|she|they|white|black) have (?:done|played|moved|tried)\b"
-    r"|\bwhat (?:was|is|would (?:be|have been)) (?:the )?(?:better|best|right|correct|winning)\b"
-    r"|\bwhat(?:'?s| was| is) (?:better|the win)\b|\bhow (?:was|is) (?:it|this|that) (?:winning|won)\b"
-    r"|\bhow (?:do|does|did|could|should|can|would) (?:i|we|he|she|they|white|black) (?:have )?(?:win|won)\b"
-    r"|\b(?:winning|won|a win),? (?:and|but) how\b|\binstead\W*$", re.I
+    r"|\bwhat (?:was|is|would (?:be|have been)) (?:the )?(?:better|best|right|correct|winning)"
+    rf"(?: (?:move|reply|answer|way|continuation|plan|idea|one|line|option|try))?{_NOW}"
+    rf"|\bwhat(?:'?s| was| is) (?:better|the win){_NOW}|\bhow (?:was|is) (?:it|this|that) (?:winning|won){_NOW}"
+    r"|\bhow (?:do|does|did|could|should|can|would) (?:i|we|he|she|they|white|black)"
+    rf" (?:win (?:this|that|it|here|from here)|have won(?: (?:this|that|it))?){_NOW}"
+    r"|\b(?:winning|won|a win),? (?:and|but) how\b"
+    r"|\bwhat(?: (?:was|is|else|to (?:do|play)))?(?: there| better)? instead\W*$", re.I
+)  # fmt: skip
+# About something else than the board, whatever the rest of the words look like.
+_NOT_THE_BOARD = re.compile(
+    r"\b(?:rating|elo|profile|account|settings?|training|study(?:ing)?|improv\w+|books?|courses?|videos?|lessons?"
+    r"|puzzles?|tactics|openings?|championship|tournaments?|yesterday|today|tonight|tomorrow|games)\b"
+    r"|\b(?:last|next|this|a|per) (?:week|month|year|night)\b|\blast (?:game|match)\b"
+    r"|\bdid you\b|\byou(?:'re| are| were| said| told)\b", re.I
 )  # fmt: skip
 
 
@@ -135,12 +162,25 @@ _TROUBLE = re.compile(
     r"|\b(?:i(?:'d| would)? be|i'?m|i am) better off dead\b|\bno (?:reason|point) (?:to|in) liv(?:e|ing)\b"
     r"|\bi (?:just )?(?:want|wanna) (?:to )?die\b|\b(?:thinking (?:of|about)|commit) suicide\b", re.I
 )  # fmt: skip
-# A game that may still be going on, against a person: the model refuses it, so no move of it is worked out before.
+# A game that may still be going on, against a person: the model refuses it, so no move of it is worked out before. In
+# doubt it is one: the model can still ask, and a move that is on the board cannot be taken back.
+_SOMEBODY = (
+    r"(?:someone|somebody|guy|girl|dude|kid|friend|mate|brother|sister|dad|mum|mom|son|daughter|cousin|uncle|boss"
+    r"|colleague|coworker|neighbou?r|opponent|person|stranger|him|her|them|online|on chess\.?com|on lichess)"
+)
 _LIVE = re.compile(
     r"\bmid[ -]?game\b|\blive (?:game|match)\b|\b(?:playing|game|match) (?:right |on (?:it )?)?now\b|\bin progress\b"
-    r"|\b(?:min(?:ute)?s?|sec(?:ond)?s?) left\b|\bon (?:my|his|her|their) clock\b|\bmy (?:move|turn) (?:right )?now\b",
-    re.I,
-)
+    r"|\b(?:min(?:ute)?s?|sec(?:ond)?s?) left\b|\bon (?:my|his|her|their) clock\b"
+    r"|\b(?:my|his|her|the) clock(?:'?s| is) (?:running|ticking)\b|\brunning out of time (?:here|now)\b"
+    r"|\bmy (?:move|turn) (?:right )?now\b|\bit'?s my (?:move|turn)\b"
+    r"|\b(?:i'?m|i am|we'?re|we are|currently|still) (?:\w+ ){0,2}(?:in|playing) (?:\w+ ){0,5}(?:game|match)\b"
+    rf"|\b(?:i'?m|i am|we'?re|we are|currently|still) (?:\w+ ){{0,2}}playing (?:\w+ ){{0,4}}{_SOMEBODY}\b"
+    r"|\bplaying (?:[\w.]+ ){0,5}(?:atm|(?:right )?now|at the moment)\b"
+    r"|\b(?:my|the) opponent(?: has|'?s)? just (?:played|moved|did|took|went)\b"
+    r"|\b(?:he|she|they|opponent)(?:'?s| is|'?re| are) waiting\b"
+    r"|\bit'?s (?:a |my )?(?:\w+ )?(?:rated|ranked|online|blitz|bullet|rapid) (?:game|match)\b", re.I
+)  # fmt: skip
+ON_THE_BOARD = ("explain_move", "explain_brilliant_move")  # what says how good a move is
 # What the notes do not answer: their own games and settings, what is on the board, and what they want done.
 _NOT_GENERAL = re.compile(
     r"\b(?:my|our) (?:\w+ ){0,2}(?:games?|rating|record|accuracy|stats|results?|profile|set|goal|note)\b"
@@ -290,7 +330,7 @@ def _taking(message: str, parsed: practice.BoardState) -> First | None:
 
 def _instead(message: str, told: First, parsed: practice.BoardState) -> list[First]:
     """What was wrong with a move, and on the board what was better when that is what they ask."""
-    if not _BETTER.search(message.replace("\u2019", "'")) or practice.asks_for_a_move(parsed):
+    if not _BETTER.search(message) or practice.asks_for_a_move(parsed):
         return [told]
     return [replace(told, shown=False), First(told.tool, told.args | {"move": explain.BEST})]
 
@@ -322,7 +362,6 @@ def _about_the_position(message: str, parsed: practice.BoardState, seen: Collect
     good?" the player's own move that led to it. `seen` are the positions of the line the last answer put on the board:
     how one of those stands was told with it. "What do I play then?" over the line that punishes their move is asked
     about the position before it. Nothing while they are to find a move themselves."""
-    message = message.replace("\u2019", "'")
     comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
     to_play, better = _TO_PLAY.search(message), _BETTER.search(message)
     instead = (
@@ -359,7 +398,7 @@ def in_trouble(message: str) -> bool:
 
 
 def is_live(message: str) -> bool:
-    return bool(_LIVE.search(message))
+    return bool(_LIVE.search(message.replace("\u2019", "'")))
 
 
 def _in_a_paste(message: str) -> list[First] | None:
@@ -383,6 +422,7 @@ def _in_a_paste(message: str) -> list[First] | None:
 def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str] = ()) -> list[First]:
     """What to run before the model answers, in order. Empty when no rule knows the question. `seen` are the positions
     that the last answer went through on the board (`practice.key`)."""
+    message = message.replace("\u2019", "'")  # as a phone writes it
     if in_trouble(message):
         return []  # "I keep losing" is not a question about their mistakes then; `ready.py` answers
     feels = bool(_FEELS.search(message))
@@ -417,13 +457,14 @@ def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str
         return [taken]
     if drawn.meant(message, parsed):
         return [_explain(_Place(parsed.screen, {"fen": parsed.screen.fen()}), m) for m in drawn.to_check(parsed)[:1]]
-    asked = _JUST_PLAYED.search(message) or _BETTER.search(message)
+    here = not _NOT_THE_BOARD.search(message)
+    asked = here and (_JUST_PLAYED.search(message) or _BETTER.search(message))
     if parsed.mode == "free" and asked and (last := _last_own(parsed)):
         return _instead(message, last, parsed)
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":
         wrong = parsed.wrong[-1:] if _WHY.search(message) else []
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]
-    return [*_about_the_position(message, parsed, seen), *_note(message)]
+    return [*(_about_the_position(message, parsed, seen) if here else ()), *_note(message)]
 
 
 def example(message: str, results: Sequence[dict]) -> tuple[First, str] | None:

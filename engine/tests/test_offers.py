@@ -46,6 +46,19 @@ def test_a_mistake_that_was_explained_offers_what_was_better_and_the_position_be
         assert offers.after("why was that bad", None, [("explain_move", BAD | other)]) is None
 
 
+def test_what_is_on_the_board_already_is_not_offered():
+    better = {"label": "Best", "position": FEN, "board": {"fen": FEN, "moves": [{"san": "c3"}]}}
+    told = [("explain_move", BAD), ("explain_move", better)]
+    assert labels(offers.after("what should i have played", None, told)) == ["Let me play it from there"]
+
+
+def test_there_is_one_button_to_practise_and_none_beside_a_set():
+    told = [("get_mistakes", {"work_on": "hung_material"}), ("get_mistakes", {"work_on": "missed_capture"})]
+    (option,) = offers.after("what should i work on", None, told)["options"]
+    assert option["label"] == "Practise this" and option["do"]["args"] == {"pattern": "missed_capture"}
+    assert offers.after("make me five puzzles", None, [*told, ("build_training_set", {"set": {}})]) is None
+
+
 def test_nothing_is_offered_where_something_goes_on():
     lesson = board.parse_state({"mode": "free", "start_fen": FEN, "fen": FEN, "walk": {"id": "walk_1"}})
     assert offers.after("How does the pawn move?", lesson, []) is None

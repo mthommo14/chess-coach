@@ -130,6 +130,19 @@ def test_waiting_for_a_job_ends_when_there_is_news(data_dir, monkeypatch):
     assert len(naps) == 3
 
 
+def test_nobody_waits_minutes_for_new_games(data_dir, monkeypatch):
+    """Asked for the last ten games, the coach once said nothing for five minutes while they were analysed."""
+    from chess_coach.coach import tools
+
+    job, _ = state.add_job("refresh", {"days": 7})
+    monkeypatch.setattr(jobs, "_alive", lambda *_: True)
+    state.update_job(job["id"], status="running", pid=os.getpid())
+    monkeypatch.setattr(tools.time, "sleep", lambda seconds: pytest.fail("it waited"))
+    for args in ({"job_id": job["id"], "wait": True}, {"wait": True}):
+        assert tools.job_status(args)["jobs"][0]["next"] == tools.NOT_WAITED_FOR
+    assert tools._job_text(jobs.get(job["id"]))["next"] == tools.NOT_WAITED_FOR
+
+
 def test_the_coach_is_not_told_of_a_job_that_died(built):
     from chess_coach import review
 

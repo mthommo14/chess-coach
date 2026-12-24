@@ -31,7 +31,6 @@ from chess_coach.coach import (
     again,
     board,
     direct,
-    explain,
     first,
     jev,
     lines,
@@ -63,6 +62,7 @@ UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
 SHORT = ANSWER.words("be short")
 LOOKED_UP = ANSWER.words("looked up already", "tool", "asked", "returned")
 EARLIER = 10  # turns: the lines told in these may be gone on with
+STILL_LIVE = 4  # turns: a game against somebody that was named in these may still be going on
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
 
 
@@ -133,22 +133,37 @@ def _ready(message: str, parsed: board.BoardState | None, session_id: str) -> di
         if parsed is not None:
             board.seat(parsed, session_id)
         ready = first.ready_for(message, parsed, {board.key(b) for b in again.last_line(session_id)})
-        ready["first"] = [f for f in ready["first"] if not _gives_away(f, session_id)]
+        live = _in_a_live_game(session_id)
+        ready["first"] = [
+            f for f in ready["first"]
+            if not (live and f.tool in first.ON_THE_BOARD) and not _gives_away(f, parsed, session_id)
+        ]  # fmt: skip
         return ready
     except Exception:  # the coach has all the tools and can look by itself
         log.exception("could not tell what the question needs")
         return {"question": message, "first": [], "opening": "", "look_up": None}
 
 
-def _gives_away(one: first.First, session_id: str) -> bool:
-    """Whether it asks for the best move where they are still looking for it."""
+def _in_a_live_game(session_id: str) -> bool:
+    """Whether they said a moment ago that they are in a game: "and what now?" is then about that game too."""
+    return any(first.is_live(turn["message"]) for turn in state.chat_turns(session_id)[-STILL_LIVE:])
+
+
+def _gives_away(one: first.First, parsed: board.BoardState | None, session_id: str) -> bool:
+    """Whether it says something of a move where they are still looking for one, other than of a move they have tried.
+    "Is it Qxf7?" must look the same whether it is or not."""
     fen = one.args.get("fen")
-    return one.args.get("move") == explain.BEST and fen is not None and board.is_solving(session_id, chess.Board(fen))
+    if parsed is None or fen is None or not board.is_solving(session_id, at := chess.Board(fen)):
+        return False
+    path = zip(parsed.path(), (move for move, _ in parsed.moves), strict=False)
+    tried = {at.san(move) for b, move in (*parsed.wrong, *path) if board.key(b) == board.key(at)}
+    return one.args.get("move") not in tried
 
 
 def _run(one: first.First, session_id: str) -> tuple[dict, bool]:
-    spec = next(s for s in tools.specs("app") if s.name == one.tool)
-    return tools.call(spec, one.args, session_id, board=one.shown)
+    # The tool of the same name for a chat without a board puts nothing on it.
+    spec = next(s for s in tools.specs("app" if one.shown else "mcp") if s.name == one.tool)
+    return tools.call(spec, one.args, session_id, board=True, ahead=True)
 
 
 def _told(ran: first.Ran) -> str:
@@ -457,13 +472,15 @@ class ChatManager:
             preparing = asyncio.create_task(self._prepare(turn, message, parsed, claudes is not None, emit))
             try:
                 await client.connect()
-                prompt, ready = await preparing
+                prompt, ready, ran = await preparing
                 if parsed is not None and (kept := board.unsolved_of(turn.session_id)):
                     tr.guard = unsolved.Guard(kept, message)
                 if turn.stopped.is_set():
                     return
                 turn.client = client
                 await client.query(prompt, **ready)
+                for one in ran:
+                    tools.have_told(one.first.tool, turn.session_id)
                 async for msg in _while_it_speaks(client.receive_response()):
                     trace.hear(msg)
                     await emit(tr.feed(msg))
@@ -497,8 +514,9 @@ class ChatManager:
 
     async def _prepare(
         self, turn: Turn, message: str, parsed: board.BoardState | None, remembers: bool, emit
-    ) -> tuple[str, dict]:
-        """What the coach is asked, and what `query` takes besides it. All that takes long is done at the same time."""
+    ) -> tuple[str, dict, list[first.Ran]]:
+        """What the coach is asked, what `query` takes besides it, and the tools that have run for it. All that takes
+        long is done at the same time."""
         ready = await turn.work(_ready, message, parsed, turn.session_id)
         looks = [f for f in ready["first"] if f.tool != "search_knowledge"]  # the notes are looked up beside them
         ran, notes, prompt, plays = await _together(
@@ -510,8 +528,8 @@ class ChatManager:
         told = prompt if paid else notes + "".join(_told(one) for one in ran) + prompt
         turn.translator.lines = await turn.work(_reader, told, ran, parsed, turn.session_id)
         if not paid:
-            return told, {}
-        return told, ready | {"first": [f for f in ready["first"] if f not in looks], "ran": ran}
+            return told, {}, ran
+        return told, ready | {"first": [f for f in ready["first"] if f not in looks], "ran": ran}, ran
 
     async def _look_first(self, turn: Turn, looks: list[first.First], emit) -> list[first.Ran]:
         """Run the tools that the question plainly needs, and put what they show on the board. One that did not work is
@@ -524,8 +542,11 @@ class ChatManager:
         for call, (payload, ok) in zip(calls, found, strict=True):
             result = messages.ToolResultBlock(call.id, tools.as_text(payload), not ok)
             await self._tell(turn, messages.UserMessage([result]), emit)
-        done = zip(calls, looks, found, strict=True)
-        return [first.Ran(call.id, one, payload) for call, one, (payload, ok) in done if ok]
+        done = [first.Ran(c.id, one, payload) for c, one, (payload, ok) in zip(calls, looks, found, strict=True) if ok]
+        for one in done[1:]:
+            if one.payload.get("how_to") == done[0].payload.get("how_to"):
+                one.payload.pop("how_to", None)  # the same job, whose notes are read once
+        return done
 
     async def _tell(self, turn: Turn, msg, emit) -> None:
         """A message that code says in the place of the coach."""

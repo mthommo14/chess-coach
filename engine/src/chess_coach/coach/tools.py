@@ -131,6 +131,12 @@ LABELS = {
 }
 SEARCH_SECONDS = 30.0  # for one position, as deep as that goes: the answer says how deep it was
 JOB_WAIT_SECONDS = 45  # under a minute, which is as long as some clients wait for one tool
+# A player who asked about their last ten games once looked at an empty answer for five minutes.
+NOT_WAITED_FOR = (
+    "This takes some minutes, so do not wait for it and do not call job_status again in this answer. Answer now from "
+    "the games that are analysed, say in one short sentence that the newest ones are being looked at and that they "
+    "can ask again in a few minutes."
+)
 # The fields of a tool's result that the app shows. Each becomes an event of the chat stream (`sse.py`).
 SHOWN = {
     **dict.fromkeys(("show_position", "show_line", "set_find_move", "explain_move", "find_thrown_games"), ("board",)),
@@ -784,6 +790,8 @@ def _job_text(job: dict) -> dict:
             "Answer the player now, from the first look, and say it is one. Do not wait for the full analysis: "
             "`review_game` has it in a few minutes, for when they ask more."
         )
+    elif job["status"] in ("queued", "running") and job["kind"] != "game":
+        out["next"] = NOT_WAITED_FOR
     elif job["status"] in ("queued", "running"):
         out["next"] = (
             "Still running. If the player is waiting for this, call job_status again with its job_id and wait true. "
@@ -831,7 +839,7 @@ def _wait_for_news(job_id: str) -> None:
 def job_status(args: dict) -> dict:
     try:
         running = [args["job_id"]] if args.get("job_id") else [j["id"] for j in jobs.active()][:1]
-        if args.get("wait") and running:
+        if args.get("wait") and running and jobs.get(running[0])["kind"] == "game":
             _wait_for_news(running[0])
         found = (
             [jobs.get(args["job_id"])] if args.get("job_id") else [jobs.get(j["id"]) for j in state.list_jobs(limit=3)]
@@ -1777,9 +1785,9 @@ SPECS: list[Spec] = [
     ),
     Spec(
         "job_status",
-        "How a background job is going, with its result. Leave job_id out for the latest jobs. With wait true it holds "
-        f"for up to {JOB_WAIT_SECONDS} seconds until there is something new, so a player who asked about a game can be "
-        "answered in the same turn.",
+        "How a background job is going, with its result. Leave job_id out for the latest jobs. While one game is "
+        f"analysed, wait true holds for up to {JOB_WAIT_SECONDS} seconds until there is something new, so a player who "
+        "asked about it can be answered in the same turn. Fetching new games takes minutes: do not wait for that.",
         {"type": "object", "properties": {"job_id": {"type": "string"}, "wait": {"type": "boolean"}}},
         annotations=READ_ONLY,
         run=lambda args, _: job_status(args),
@@ -2230,16 +2238,24 @@ MAX_TOLD = 200
 
 
 def _how_to(tool_name: str, session_id: str | None, *, board: bool) -> dict:
-    """The notes for this tool's job, the first time one of its tools runs in a conversation."""
+    """The notes for this tool's job, until the conversation has had them."""
     from chess_coach.coach import prompts
 
     job = prompts.job_of(tool_name)
     if session_id is None or job is None or job in _told.get(session_id, ()):
         return {}
+    return {"how_to": prompts.contract(job, board=board)}
+
+
+def have_told(tool_name: str, session_id: str | None) -> None:
+    """The coach has the notes for this tool's job, which come once in a conversation."""
+    from chess_coach.coach import prompts
+
+    if session_id is None or (job := prompts.job_of(tool_name)) is None:
+        return
     while len(_told) >= MAX_TOLD and session_id not in _told:
         _told.pop(next(iter(_told)))
     _told.setdefault(session_id, set()).add(job)
-    return {"how_to": prompts.contract(job, board=board)}
 
 
 def _kept_back(tool_name: str, payload: dict, session_id: str | None) -> dict | None:
@@ -2248,14 +2264,20 @@ def _kept_back(tool_name: str, payload: dict, session_id: str | None) -> dict | 
     return kept.kept_back() if kept and kept.told_by(payload) else None
 
 
-def call(spec: Spec, args: dict, session_id: str | None, *, board: bool = False) -> tuple[dict, bool]:
+def call(
+    spec: Spec, args: dict, session_id: str | None, *, board: bool = False, ahead: bool = False
+) -> tuple[dict, bool]:
     """Run a tool. Returns (payload, ok); whatever goes wrong comes back as a message, never as an exception.
 
-    `board` says whether the player has the app's board, which decides what the job's notes tell the coach."""
+    `board` says whether the player has the app's board, which decides what the job's notes tell the coach. `ahead` is
+    a call the app makes before the coach is there: the notes count as read when it says so (`have_told`)."""
     payload, ok = run(spec, args, session_id, board=board)
     if kept := _kept_back(spec.name, payload, session_id):
         payload, ok = kept, True
-    return _how_to(spec.name, session_id, board=board) | payload, ok
+    notes = _how_to(spec.name, session_id, board=board)
+    if not ahead:
+        have_told(spec.name, session_id)
+    return notes | payload, ok
 
 
 def run(spec: Spec, args: dict, session_id: str | None, *, board: bool) -> tuple[dict, bool]:

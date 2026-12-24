@@ -203,6 +203,20 @@ def test_an_answer_is_not_said_again_after_its_buttons():
     for before in (buttons, [*text_block_events(answer), *buttons, *tool_call("t2", "get_profile", {})]):
         assert "5...c6." in "".join(
             d["text"] for n, d in feed_all([*before, *again, result()]) if n == "text_delta")  # fmt: skip
+    # Nor is an answer lost that only comes after them.
+    first = "You have a choice here, and both are good for somebody who likes to attack the king early on."
+    later = "The first is the Italian: your bishop goes to c4 and looks at f7."
+    events = feed_all([*text_block_events(first), *buttons, *text_block_events(later), result()])
+    assert later in "".join(d["text"] for n, d in events if n == "text_delta")
+
+
+def test_a_name_with_an_underscore_is_not_a_tool():
+    for text in (
+        "You beat chess_lover on Tuesday with a fork on move 19. The rest was calm, and you kept the knight.",
+        "Your last game was against mr_rook_fan. You lost it on time in a winning position.",
+    ):
+        events = feed_all([*text_block_events(*[text[i : i + 9] for i in range(0, len(text), 9)]), result()])
+        assert "".join(d["text"] for n, d in events if n == "text_delta") == text
 
 
 def test_sse_format():

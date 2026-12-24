@@ -392,14 +392,23 @@ def forget_chats(before: str) -> None:
         gone = [r[0] for r in con.execute("SELECT session_id FROM chat_sessions WHERE deleted_at < ?", (before,))]
         for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
             con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
+        # Code from before the traces deletes a conversation without them.
+        con.execute(
+            "DELETE FROM turn_traces WHERE session_id NOT IN (SELECT session_id FROM chat_sessions) "
+            "AND session_id NOT IN (SELECT session_id FROM chat_history)"
+        )
     if gone:
-        with contextlib.suppress(OSError):  # there is none, or this is a hosted copy, whose files cannot be changed
-            report_file().unlink()
+        _forget_report()
 
 
 def report_file() -> Path:
     """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation in it does."""
     return shared_dir() / "heard.html"
+
+
+def _forget_report() -> None:
+    with contextlib.suppress(OSError):  # there is none, or this is a hosted copy, whose files cannot be changed
+        report_file().unlink()
 
 
 _TITLES = {
@@ -968,4 +977,5 @@ def reset() -> dict[str, int]:
     with connect() as con:
         con.isolation_level = None
         con.execute("VACUUM")
+    _forget_report()
     return before
