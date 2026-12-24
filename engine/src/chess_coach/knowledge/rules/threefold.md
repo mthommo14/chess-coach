@@ -10,7 +10,8 @@ It is the position that counts and not the moves, and the three times need not b
 The same side must be to move, and castling and en passant must be possible in the same way each time.
 Over the board you must claim it from the arbiter, before you touch a piece.
 After five times the game is drawn without a claim.
-Chess websites usually stop the game by themselves at the third.
+Chess.com stops the game by itself at the third time.
+On Lichess you press the button that appears, or let a setting claim it for you.
 If you are winning, watch for it: a repetition is the easiest way to give away half a point.
 
 ## Asked
@@ -25,7 +26,7 @@ If you are winning, watch for it: a repetition is the easiest way to give away h
   You can claim when the position has come up three times without that right.
 - How do I claim a draw by repetition?
   Over the board, call the arbiter when it is your turn and before you touch a piece, and say which move makes it three times.
-  Websites usually stop the game by themselves at the third time.
+  Chess.com stops the game by itself at the third time, and on Lichess you press the button that appears.
 - What happens if my draw claim is wrong?
   The game goes on, and your opponent gets two extra minutes in a slow game, or one in rapid and blitz.
   If you claimed with a move you were about to play, you must play it.
