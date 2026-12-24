@@ -7,6 +7,7 @@ import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, shortOpening, stateOf, ta
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
 import { gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
+import { walkBoard } from './walk';
 
 const thread = (board: Board, set: Partial<Thread> = {}) => makeThread('t', 'blue', [board], set);
 const game = () => gameBoard('g', { id: '1', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' });
@@ -29,6 +30,17 @@ describe('names', () => {
     // A thread that was given a name says nothing of what is on the board.
     expect(tabNames(thread(game(), { name: 'Sunday' }))).toEqual(['Lost to example_friend']);
     expect(tabNames(thread({ ...game(), name: 'Round 4' }))).toEqual(['Round 4']);
+  });
+
+  test('of a thread with one lesson after the other are those of the lesson that goes on', () => {
+    const pawn = walkBoard('a', { id: 'w1', title: 'The pawn' });
+    const both = makeThread('t', 'blue', [pawn, walkBoard('b', { id: 'w2', title: 'The rook' })]);
+    expect(titleOf(thread(pawn))).toBe('The pawn');
+    expect(tabNames(thread(pawn))).toEqual(['The lesson']);
+    expect(titleOf(both)).toBe('The rook');
+    expect(tabNames(both)).toEqual(['The pawn', 'The rook']);
+    // A game that the coach opened there is no lesson.
+    expect(titleOf(makeThread('t', 'blue', [pawn, game()]))).toBe('The pawn');
   });
 
   test('of a thread are what it is about, then the first question, and the player has the last word', () => {
