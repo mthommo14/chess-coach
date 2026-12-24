@@ -1,7 +1,7 @@
 """The one search over the shelf. It looks widely: a wrong passage among forty does no harm, because whoever asks
 chooses from them afterwards, and one that is missing cannot be chosen.
 
-Three ways look by themselves, and the places they give are added up (`_join`):
+Three ways look by themselves, and the places they give are added up (`join`), with the numbers of harness/1-find.md:
 
 - words: the search over the notes that the app has (`notesearch.py`), and the words of every passage in the store.
 - meaning: the vectors of the passages that are nearest to the question's (`vectors.py`).
@@ -11,18 +11,24 @@ A question that goes on from the last one ("and if he takes?") is looked for twi
 Without a store the notes are searched by their words, and without vectors so are the books.
 """
 
-from collections.abc import Iterable, Sequence
+import itertools
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from chess_coach import notesearch
+from chess_coach import harness, notesearch
 from chess_coach.shelf import passages, stems, vectors
 from chess_coach.shelf.passages import Passage
 from chess_coach.shelf.store import Store, store
 
-WAYS = ("words", "meaning", "position")
-SMOOTH = 60  # in 1 / (SMOOTH + place): how little the first places of one way count for more than the next ones
-PER_NOTE = 3  # passages of one note that the search over the notes brings in
-DEEP = 100  # places that each way gives
+FIND = harness.step("find")
+WAYS = {  # what a place counts for in each of them
+    "words": FIND.number("words"),
+    "meaning": FIND.number("meaning"),
+    "position": FIND.number("position"),
+}
+SMOOTH = FIND.count("smooth")
+PER_NOTE = FIND.count("of one note")
+DEEP = FIND.count("deep")
 
 
 @dataclass(frozen=True)
@@ -42,30 +48,42 @@ def find(
 ) -> list[Found]:
     """The passages that may help with a question, best first. `before` is the question and the answer that came before
     it, `key` the position on the board (`openings.key`), and `kinds` some of `passages.KINDS`, or all of them."""
-    asked = [query, f"{before[0]}\n{query}"] if before else [query]
     on = store()
-    ways = {
-        "words": _order(_join(found for text in asked for found in _by_words(on, text, kinds))),
-        "meaning": _order(_join(_by_meaning(on, asked, kinds))),
-        "position": _by_position(on, key, kinds) if key else [],
-    }
-    scores = _join(ways.values())
-    best = _order(scores)[:limit]
+    ways = look(on, query, before, key, kinds)
+    scores = weigh(ways)
+    best = order(scores)[:limit]
     texts = _texts(on, best)
     places = {name: {i: place for place, i in enumerate(ids, 1)} for name, ids in ways.items()}
     return [Found(texts[i], scores[i], {name: places[name].get(i) for name in WAYS}) for i in best if i in texts]
 
 
-def _join(lists: Iterable[Sequence[str]]) -> dict[str, float]:
+def look(
+    on: Store | None, query: str, before: tuple[str, str] | None, key: str | None, kinds: Sequence[str]
+) -> dict[str, list[str]]:
+    """What each of WAYS finds by itself, best first."""
+    asked = [query, f"{before[0]}\n{query}"] if before else [query]
+    return {
+        "words": order(join(found for text in asked for found in _by_words(on, text, kinds))),
+        "meaning": order(join(_by_meaning(on, asked, kinds))),
+        "position": _by_position(on, key, kinds) if key else [],
+    }
+
+
+def weigh(ways: Mapping[str, Sequence[str]]) -> dict[str, float]:
+    """What each passage gets from all WAYS together."""
+    return join((ways[name] for name in WAYS), WAYS.values())
+
+
+def join(lists: Iterable[Sequence[str]], counts: Iterable[float] = itertools.repeat(1)) -> dict[str, float]:
     """Reciprocal rank fusion: a passage gets more the nearer to the top it stands, and the more lists it is in."""
     scores: dict[str, float] = {}
-    for found in lists:
+    for found, much in zip(lists, counts, strict=False):
         for place, i in enumerate(found, 1):
-            scores[i] = scores.get(i, 0) + 1 / (SMOOTH + place)
+            scores[i] = scores.get(i, 0) + much / (SMOOTH + place)
     return scores
 
 
-def _order(scores: dict[str, float]) -> list[str]:
+def order(scores: dict[str, float]) -> list[str]:
     return sorted(scores, key=lambda i: (-scores[i], i))
 
 

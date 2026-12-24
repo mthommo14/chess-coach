@@ -15,20 +15,22 @@ from collections.abc import Sequence
 
 import httpx
 
-from chess_coach import state
+from chess_coach import harness, state
 from chess_coach.coach import paid
 
 log = logging.getLogger("chess_coach.shelf")
 
-MODEL = "qwen/qwen3-embedding-8b"
-DIMENSIONS = 1024  # of the 4096 it gives: it is made so that the first ones say the most
+FIND = harness.step("find")
+MODEL = FIND.setting("model")
+DIMENSIONS = FIND.count("numbers")  # the first ones: the model is made so that they say the most
 NAME = f"{MODEL} {DIMENSIONS}"  # the store says by it whose vectors it has
 USD_A_TOKEN = 0.01e-6
 PROVIDERS = {"sort": "latency"}
-ASKED = "Instruct: Given what a player wrote to a chess coach, find the passages that answer it\nQuery: "
-PATIENCE = 1.5  # seconds for a question
+ASKED = FIND.words("a question", "question")
+PATIENCE = FIND.number("wait")  # seconds for a question
 AT_ONCE = 64  # passages in one request, when the shelf is built
 BUILDING = 60.0  # seconds for one of those
+KEPT = 300.0  # seconds that the connection is held open between two questions
 
 _http: httpx.Client | None = None
 _opening = threading.Lock()
@@ -51,7 +53,7 @@ def of_questions(texts: Sequence[str]) -> list[tuple[float, ...]] | None:
 
 @functools.lru_cache(maxsize=256)
 def _of_questions(texts: tuple[str, ...]) -> list[tuple[float, ...]]:
-    return _ask([ASKED + text for text in texts], PATIENCE)[0]
+    return _ask([harness.fill(ASKED, question=text) for text in texts], PATIENCE)[0]
 
 
 def of_passages(texts: Sequence[str]) -> tuple[list[tuple[float, ...]], float]:
@@ -96,7 +98,7 @@ def _client() -> httpx.Client:
     global _http
     with _opening:
         if _http is None:
-            _http = httpx.Client()
+            _http = httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT))
         return _http
 
 

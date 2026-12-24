@@ -18,7 +18,7 @@ from chess_coach import config
 from chess_coach.shelf import passages, stems, vectors
 from chess_coach.shelf.passages import Passage
 
-TITLE, PATH, TEXT = 3, 1, 1  # what a word counts for there
+TITLE = 3  # what a word counts for in the title. Elsewhere it is 1
 FULL, LENGTH = 1.2, 0.5  # BM25: how soon more of a word stops counting, and how much a long passage loses
 WHOLE = 1000  # a weight is kept in thousandths
 TABLES = """
@@ -68,7 +68,7 @@ def made_from(passage: Passage) -> str:
 def weights(found: Sequence[Passage]) -> Iterator[tuple[str, int, int]]:
     """For each word of each passage: the word, the passage's number, and how well they fit (BM25)."""
     counted = [
-        (number, word, title * TITLE + path * PATH + text * TEXT)
+        (number, word, title * TITLE + path + text)
         for number, word, (title, path, text) in stems.count(((p.title, p.path, p.text) for p in found), 3)
     ]
     has: dict[str, int] = {}

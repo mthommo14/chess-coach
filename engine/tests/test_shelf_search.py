@@ -7,7 +7,8 @@ import httpx
 import pytest
 
 from chess_coach import knowledge, notesearch, openings, shelf
-from chess_coach.shelf import build, passages, stems, vectors
+from chess_coach.shelf import build, finding, passages, stems, vectors
+from evals import finding as benchmark
 
 A_BOOK = passages.Passage(
     "book:example-primer/1#0", "example-primer", "book", "Rooks belong behind passed pawns",
@@ -101,7 +102,7 @@ def made_up_vectors(monkeypatch):
 
     def make(texts, patience):
         asked.extend(texts)
-        return [_vector(text.removeprefix(vectors.ASKED)) for text in texts], 0.001
+        return [_vector(text.partition("Query: ")[2] or text) for text in texts], 0.001
 
     monkeypatch.setattr(vectors, "enabled", lambda: True)
     monkeypatch.setattr(vectors, "_ask", make)
@@ -118,7 +119,7 @@ def with_a_book(data_dir):
 
 def test_a_book_is_found_by_its_words_without_any_vector(with_a_book, capsys):
     build.run()
-    assert "725 passages from 2 sources" in capsys.readouterr().out
+    assert f"{len(passages.of_notes()) + 1} passages from 2 sources" in capsys.readouterr().out
     found = shelf.find("where does the rook go, behind the passed pawn?", kinds=("book",))
     assert [f.passage for f in found] == [A_BOOK]
     assert found[0].ranks == {"words": 1, "meaning": None, "position": None}
@@ -132,11 +133,18 @@ def test_the_meaning_finds_too_and_a_passage_that_both_find_comes_first(with_a_b
     assert [f.score for f in found] == sorted((f.score for f in found), reverse=True)
 
 
+def test_what_the_meaning_puts_first_counts_for_more_than_what_the_words_put_first():
+    ways = {"words": ["a", "b"], "meaning": ["c", "b"], "position": []}
+    assert finding.order(finding.weigh(ways)) == ["b", "c", "a"]
+    assert finding.order(finding.weigh(ways | {"position": ["a"]})) == ["a", "b", "c"]
+
+
 def test_no_vector_is_paid_for_twice(with_a_book, made_up_vectors, capsys):
     build.run()
     first = len(made_up_vectors)
+    assert first == len(passages.of_notes()) + 1
     build.run()
-    assert len(made_up_vectors) == first == 725
+    assert len(made_up_vectors) == first
     passages.write(passages.folder() / "example-primer.jsonl", [dataclasses.replace(A_BOOK, title="Rooks at work")])
     build.run()
     assert len(made_up_vectors) == first + 1
@@ -146,9 +154,10 @@ def test_a_question_that_goes_on_is_also_looked_for_with_the_last_one_in_front(w
     build.run()
     made_up_vectors.clear()
     before = ("what is the idea of the sicilian", "Black fights for d4 with a side pawn.")
-    found = shelf.find("and what do i play as white", before=before, limit=5)
-    assert made_up_vectors == [f"{vectors.ASKED}{q}" for q in ("and what do i play as white", f"{before[0]}\nand what do i play as white")]  # fmt: skip # noqa: E501
-    assert any(f.passage.note == "openings/sicilian" for f in found)
+    found = shelf.find("and what do i play as white", before=before)
+    asked = [text.partition("Query: ")[2] for text in made_up_vectors]
+    assert asked == ["and what do i play as white", f"{before[0]}\nand what do i play as white"]
+    assert next(f for f in found if f.ranks["words"] == 1).passage.note == "openings/sicilian"
 
 
 def test_when_the_vectors_do_not_come_the_words_go_on_alone(with_a_book, made_up_vectors, monkeypatch):
@@ -198,3 +207,9 @@ def test_nothing_is_sent_unless_it_was_turned_on(monkeypatch):
     monkeypatch.delenv("CHESS_COACH_MEANING", raising=False)
     monkeypatch.setattr(vectors, "_ask", lambda *a: pytest.fail("it asked"))
     assert vectors.of_questions(["how do i castle"]) is None
+
+
+def test_every_question_of_the_benchmark_has_a_passage_that_answers_it():
+    asked = benchmark.questions()
+    assert len({(one.text, one.before) for one in asked}) == len(asked) == 440
+    assert all(benchmark.right(one) for one in asked)

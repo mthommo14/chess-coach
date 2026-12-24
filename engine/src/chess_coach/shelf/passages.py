@@ -12,13 +12,13 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from chess_coach import config, openings
+from chess_coach import config, harness, openings
 from chess_coach.knowledge import TOPICS, Note, notes
 
 KINDS = ("note", "answer", "book", "wiki", "opening", "game")
 CHECKED = ("notes", "lines", "words")
 NOTES = "notes"  # the source of the coach's own
-MOST_WORDS = 220
+MOST_WORDS = harness.step("find").count("longest")
 _NEW_THOUGHT = re.compile(r"\n(?=- |\n)")  # a list or a new paragraph; inside one, each sentence has its line
 
 

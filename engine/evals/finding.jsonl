@@ -1,0 +1,440 @@
+{"bank": "rules-castle-rook-under-attack", "wants": ["Can I castle when my rook is attacked?", "note:rules/castling"]}
+{"bank": "rules-castle-long-b1-attacked", "wants": ["Can I castle queenside when the square next to the rook is attacked (b1 or b8)?", "note:rules/castling"]}
+{"bank": "rules-castle-king-went-back", "wants": ["I moved my king or rook and put it back. Can I castle?", "note:rules/castling"]}
+{"bank": "rules-pawn-first-move", "wants": ["How does a pawn move? Why does it sometimes go one square and sometimes two?", "note:rules/pawns"]}
+{"bank": "rules-pawn-blocked", "wants": ["Why can my pawn not take the piece right in front of it?", "note:rules/pawns"]}
+{"bank": "rules-second-queen", "wants": ["My pawn reached the other side. What can it become? Can I have two queens?", "note:rules/promotion"]}
+{"bank": "rules-queen-knight-move", "wants": ["How does the queen move? Can she move like a knight?", "note:pieces/queen", "note:first-steps/4-queen"]}
+{"bank": "rules-take-the-king", "wants": ["Can I take the king? Why does it not let me capture the king?", "note:rules/check-and-mate"]}
+{"bank": "rules-check-or-checkmate", "wants": ["What is the difference between check and checkmate?", "note:rules/check-and-mate", "note:first-steps/7-check-and-mate"]}
+{"bank": "rules-ways-out-of-check", "wants": ["I am in check. What am I allowed to do?", "note:rules/check-and-mate"]}
+{"bank": "rules-who-starts", "wants": ["Who moves first?", "note:rules/setting-up"]}
+{"bank": "rules-set-up-the-board", "wants": ["Which way round does the board go, and where do the queen and king stand?", "note:rules/setting-up"]}
+{"bank": "rules-pinned-piece-checks", "wants": ["Can a pinned piece still give check?", "note:rules/check-and-mate", "May a pinned piece move at all?"]}
+{"bank": "rules-threefold-not-in-a-row", "wants": ["Does threefold repetition have to be three times in a row?", "note:rules/threefold"]}
+{"bank": "rules-lone-knight", "wants": ["I had king and knight, or king and bishop, against a lone king. Why was it a draw?", "note:rules/not-enough-material"]}
+{"bank": "rules-flag-against-lone-king", "wants": ["I ran out of time but he only had a king. Why is it a draw?", "note:rules/flag-fall"]}
+{"bank": "rules-touch-move", "wants": ["If I touch a piece, do I really have to move it?", "note:rules/touch-move"]}
+{"bank": "rules-kings-side-by-side", "wants": ["Can two kings stand next to each other?", "note:pieces/king", "Can a king give check to the other king?"]}
+{"bank": "rules-resigning", "wants": ["How do I give up a game? Am I allowed to resign?", "note:rules/resigning"]}
+{"bank": "rules-two-knights-flag", "wants": ["King and two knights against a lone king, and the flag falls. Draw or loss?", "note:rules/flag-fall"]}
+{"bank": "rules-en-passant-forced", "wants": ["Is en passant forced? What if it is my only legal move?", "note:rules/en-passant"]}
+{"bank": "rules-repetition-and-en-passant", "wants": ["Is it the same position if en passant or castling was possible the first time?", "note:rules/threefold"]}
+{"bank": "rules-dead-position", "wants": ["The position is completely blocked and my time runs out. Do I lose?", "note:rules/flag-fall", "note:rules/not-enough-material"]}
+{"bank": "terms-fork", "wants": ["What is a fork?", "note:tactics/fork"]}
+{"bank": "terms-gambit", "wants": ["What is a gambit? Is it just giving away a pawn?", "note:openings/gambits"]}
+{"bank": "terms-fianchetto", "wants": ["What is a fianchetto, and how do you say it?", "note:terms/fianchetto"]}
+{"bank": "terms-hanging", "wants": ["What does hanging a piece mean? It says I hung a knight.", "note:terms/en-prise", "note:tactics/hanging-pieces"]}
+{"bank": "terms-exchange-sacrifice", "wants": ["What is an exchange sacrifice? Does it have to be on c3?", "note:strategy/exchange-sacrifice"]}
+{"bank": "terms-rank-and-file", "wants": ["What is a rank and what is a file?", "note:terms/ranks-files-diagonals"]}
+{"bank": "terms-notation", "wants": ["What does Nf3 mean? What do the letters in chess moves mean?", "note:rules/notation"]}
+{"bank": "terms-develop", "wants": ["What does it mean to develop your pieces? Where do they go?", "note:openings/principles", "Which pieces do I bring out first?"]}
+{"bank": "terms-prophylaxis", "wants": ["What is prophylaxis?", "note:strategy/prophylaxis"]}
+{"bank": "terms-elo", "wants": ["What is Elo, and how do ratings work?", "Is my rating good? Is 400, 1000 or 1500 good?", "note:tournaments/elo"]}
+{"bank": "terms-isolated-pawn", "wants": ["Is an isolated pawn good or bad?", "note:strategy/pawn-structure", "note:strategy/isolated-queen-pawn", "I have the isolated queen's pawn. What do I do with it?"]}
+{"bank": "terms-minor-pieces", "wants": ["Which are the minor and the major pieces?", "note:terms/minor-and-major-pieces"]}
+{"bank": "terms-minority-attack", "wants": ["What is the minority attack, and why attack with fewer pawns?", "note:strategy/minority-attack"]}
+{"bank": "terms-key-squares", "wants": ["What are corresponding squares, and how do they relate to the opposition?", "note:endgames/opposition", "note:endgames/key-squares"]}
+{"bank": "terms-novelty", "wants": ["When does a move count as a novelty?", "note:terms/theory"]}
+{"bank": "improve-just-learned", "wants": ["I know how the pieces move. What do I do now?", "note:training/study-plan-beginner"]}
+{"bank": "improve-stuck-at-800", "wants": ["I have been stuck at the same rating for months. What do I change?", "note:training/plateau", "How do I get from 800 to 1200?", "note:training/study-plan-improver"]}
+{"bank": "improve-one-thing", "wants": ["What one thing would make me better fastest?", "note:training/blunder-check"]}
+{"bank": "improve-puzzles-not-games", "wants": ["Why is my puzzle rating so much higher than my game rating?", "note:training/puzzle-habits"]}
+{"bank": "improve-which-time-control", "wants": ["Which time control should I play to improve? Is blitz bad?", "note:training/blitz-or-rapid"]}
+{"bank": "improve-master-calculation", "wants": ["How do I calculate better? I lose the position after a few moves.", "note:training/calculation", "I see the combination but miss the quiet move in it. How do I train that?"]}
+{"bank": "improve-kid", "wants": ["How do I start teaching chess to a child?"]}
+{"bank": "improve-lose-to-same-people", "wants": ["I beat everybody at home and lose online. Why?", "note:tournaments/online-ratings"]}
+{"bank": "improve-rating-dropped", "wants": ["My rating dropped a lot this week. What is happening?", "note:training/tilt"]}
+{"bank": "improve-better-in-month", "wants": ["I have a tournament in a few weeks. What do I practise?", "note:training/study-plan-improver"]}
+{"bank": "improve-am-i-good", "wants": ["Is my rating good? Is 400, 1000 or 1500 good?", "note:tournaments/elo"]}
+{"bank": "improve-memory", "wants": ["Do I need a good memory for chess?"]}
+{"bank": "improve-computer-play", "wants": ["Are bots as good as people to play against?", "note:training/blitz-or-rapid"]}
+{"bank": "improve-books", "wants": ["Which book should I read, or how do I learn without books?", "note:training/famous-games"]}
+{"bank": "improve-quit", "wants": ["I think about quitting chess.", "Am I too old to get good? Children beat me.", "note:training/adult-learners"]}
+{"bank": "habits-hang-pieces", "wants": ["Why do I keep giving pieces away, and how do I stop?", "note:training/blunder-check"]}
+{"bank": "habits-move-instantly", "wants": ["I move too fast without thinking. How do I stop?", "note:time/instant-moves"]}
+{"bank": "habits-scared-of-stronger", "wants": ["I freeze against higher-rated players. How do I play them?", "note:training/stronger-opponents"]}
+{"bank": "habits-change-openings", "wants": ["I change my opening after every loss. Is that bad?", "note:openings/learning"]}
+{"bank": "habits-only-attack", "wants": ["How do I attack the king? Why do my attacks run out?", "note:tactics/mating-attack"]}
+{"bank": "habits-premove", "wants": ["Should I use premoves?", "note:time/instant-moves"]}
+{"bank": "habits-superstition-lost-queen", "wants": ["I feel terrible after a blunder. How do I get over it?", "note:training/tilt"]}
+{"bank": "habits-check-every-check", "wants": ["Is it always good to give check?", "note:tactics/forcing-moves"]}
+{"bank": "habits-routine-before-game", "wants": ["What should I do right before a game?"]}
+{"bank": "habits-blame-luck", "wants": ["I only lose because of silly mistakes. Am I better than my rating?", "note:training/blunder-check"]}
+{"bank": "habits-look-both-colours", "wants": ["What short checklist can I use on every move?", "note:training/blunder-check"]}
+{"bank": "clock-budget-10-min", "wants": ["Where should my clock be at move 20? How do I divide my time?", "note:time/clock-budget"]}
+{"bank": "clock-time-trouble-what-to-do", "wants": ["I have only seconds left. What do I do?", "note:time/time-trouble"]}
+{"bank": "clock-dirty-flag", "wants": ["Is it unfair or rude to win on time?", "note:rules/flag-fall"]}
+{"bank": "clock-think-long-when", "wants": ["When should I take my time to think?", "note:time/clock-budget"]}
+{"bank": "clock-increment-strategy", "wants": ["Does added time for each move change how I should play?", "note:time/clock-budget"]}
+{"bank": "clock-slow-play-boring", "wants": ["Slow games are boring. Can I just play fast ones?", "note:training/blitz-or-rapid"]}
+{"bank": "clock-zeitnot-otb", "wants": ["I am always in time trouble. How do I fix it?", "note:time/time-trouble"]}
+{"bank": "history-first-champion", "wants": ["Who was the first world champion?", "note:people/world-champions", "note:people/steinitz"]}
+{"bank": "history-carlsen-why-not-champion", "wants": ["Why is Magnus Carlsen not world champion any more?", "note:people/carlsen"]}
+{"bank": "history-opera-game", "wants": ["What is the Opera Game, and why does every coach show it?", "note:games/opera-game"]}
+{"bank": "history-immortal-game", "wants": ["Why is it called the Immortal Game?", "note:games/immortal-game"]}
+{"bank": "history-polgar", "wants": ["Has a woman ever been among the top ten players?", "note:people/judit-polgar"]}
+{"bank": "history-fischer-who", "wants": ["Who is Bobby Fischer?", "note:people/fischer"]}
+{"bank": "history-queens-gambit-real", "wants": ["Is Beth Harmon from The Queen's Gambit a real person?", "note:people/fischer"]}
+{"bank": "history-where-chess-from", "wants": ["Who invented chess, and how old is it?", "note:people/history"]}
+{"bank": "history-queen-was-weak", "wants": ["Was the queen once a weak piece?", "note:people/history"]}
+{"bank": "history-chess960-why", "wants": ["What is Chess960 or freestyle chess, and what is the point of it?", "note:rules/chess960"]}
+{"bank": "app-what-engine", "wants": ["Which engine do you use, and how deep does it look?", "note:computers/this-app"]}
+{"bank": "app-is-it-you-or-stockfish", "wants": ["Do you really know chess, or do you make things up?", "note:computers/this-app"]}
+{"bank": "app-label-bands", "wants": ["What is the difference between an inaccuracy, a mistake and a blunder?", "note:computers/move-labels"]}
+{"bank": "app-why-no-games", "wants": ["Why is my newest game not here? Why do you show no games?", "note:computers/this-app"]}
+{"bank": "app-how-many-games", "wants": ["How many games do you need before you know my weaknesses?", "note:computers/this-app"]}
+{"bank": "app-play-against-computer", "wants": ["Can I play against you here?", "note:computers/this-app"]}
+{"bank": "app-level-elo", "wants": ["Which rating does a Stockfish level here have?", "note:computers/this-app"]}
+{"bank": "app-brilliant-rule", "wants": ["What is a brilliant move, and how do I get more of them?", "note:computers/brilliant-moves"]}
+{"bank": "app-delete-data", "wants": ["How do I delete my data?", "note:computers/this-app"]}
+{"bank": "app-share-friend", "wants": ["Can somebody else use this too?", "note:computers/this-app"]}
+{"bank": "app-ai-vs-ai", "wants": ["What are the AI games for?", "note:computers/this-app"]}
+{"bank": "app-coach-wrong", "wants": ["Do you really know chess, or do you make things up?", "note:computers/this-app"]}
+{"bank": "app-memory", "wants": ["Do you remember what we talked about before?", "note:computers/this-app"]}
+{"bank": "app-refresh-new-game", "wants": ["Why is my newest game not here? Why do you show no games?", "note:computers/this-app"]}
+{"bank": "app-colour-blind-eval", "wants": ["What is the bar beside the board?", "note:computers/evaluation"]}
+{"bank": "premise-queen-first", "wants": ["Should I bring my queen out early because she is the strongest?", "note:pieces/queen"]}
+{"bank": "premise-knight-better-closed", "wants": ["Are bishops better than knights? Should I give a bishop for a knight?", "note:pieces/bishop-or-knight"]}
+{"bank": "premise-16-moves", "wants": ["Do I have only 16 moves to mate a lone king? How many moves until it is a draw?", "note:rules/fifty-moves"]}
+{"bank": "premise-castling-loses-time", "wants": ["Is castling a waste of a move? Do I have to castle?", "When should I castle, and must I?", "note:strategy/king-safety"]}
+{"bank": "premise-engine-says-best-so-mine-bad", "wants": ["The engine wanted another move than mine. Was mine a mistake?", "note:computers/move-labels"]}
+{"bank": "premise-more-pieces-win", "wants": ["I had more points. Do I win on time?", "I ran out of time but he only had a king. Why is it a draw?", "note:rules/flag-fall"]}
+{"bank": "premise-gm-think-20-moves", "wants": ["Grandmasters see twenty moves ahead and I see two. Is that hopeless?", "note:training/calculation"]}
+{"bank": "premise-pin-illegal", "wants": ["May a pinned piece move at all?", "note:tactics/pin"]}
+{"bank": "premise-opening-wins", "wants": ["Is there an opening that wins by force?"]}
+{"bank": "premise-resign-rude", "wants": ["Is it rude to resign?", "note:rules/resigning"]}
+{"bank": "premise-london-boring-noob", "wants": ["Is the London System good? What is the idea?", "note:openings/london"]}
+{"bank": "premise-every-trade-good", "wants": ["When should I trade pieces? Is trading everything good?", "note:strategy/trades"]}
+{"bank": "premise-e4-e5-only", "wants": ["Is the Berlin boring? Is it a draw?", "note:openings/berlin"]}
+{"bank": "bad-h4-first", "wants": ["Is it bad to start with the pawns on the edge?", "note:openings/principles"]}
+{"bank": "openings-first-move-new", "wants": ["What do I play on the first move? How do I start a game?", "note:openings/principles", "note:openings/first-openings"]}
+{"bank": "openings-which-white-beginner", "wants": ["Which opening should I play as a beginner?", "note:openings/first-openings"]}
+{"bank": "openings-vienna-gambit-best-reply", "wants": ["How do I answer the Vienna Gambit?", "note:openings/vienna-gambit"]}
+{"bank": "openings-traxler", "wants": ["Is the Traxler sound?", "note:openings/traxler"]}
+{"bank": "openings-evans-idea", "wants": ["Is the Evans Gambit good?", "note:openings/evans-gambit"]}
+{"bank": "openings-danish", "wants": ["Is the Danish Gambit good?", "note:openings/danish-gambit"]}
+{"bank": "openings-smith-morra", "wants": ["Is the Smith-Morra Gambit good?", "note:openings/smith-morra"]}
+{"bank": "openings-kings-gambit-sound", "wants": ["Is the King's Gambit refuted? Is it any good?", "note:openings/kings-gambit"]}
+{"bank": "openings-qg-really-gambit", "wants": ["Is the Queen's Gambit a real gambit? Do I lose the pawn?", "note:openings/queens-gambit"]}
+{"bank": "openings-against-london", "wants": ["How do I play against the London as Black?", "note:openings/against-the-london"]}
+{"bank": "openings-french-bad-bishop", "wants": ["My light-squared bishop does nothing in the French. What do I do with it?", "note:openings/french"]}
+{"bank": "openings-najdorf-a6-why", "wants": ["Why does Black play ...a6 in the Najdorf?", "note:openings/najdorf"]}
+{"bank": "openings-berlin-boring", "wants": ["Is the Berlin boring? Is it a draw?", "note:openings/berlin"]}
+{"bank": "openings-marshall-avoid", "wants": ["Is the Marshall Attack sound? How do I avoid it?", "note:openings/marshall-attack"]}
+{"bank": "openings-budapest", "wants": ["Is the Budapest Gambit good?", "note:openings/budapest-gambit"]}
+{"bank": "openings-englund-punish", "wants": ["How do I beat the Englund Gambit?", "He plays 1...e5 against d4 and his queen takes my b2 pawn. What do I do?", "note:openings/englund-gambit"]}
+{"bank": "openings-prep-memorise", "wants": ["How many opening moves do I need to memorise?", "note:openings/learning"]}
+{"bank": "openings-transposition-term", "wants": ["What is a transposition? Can I reach an opening by other moves?", "note:terms/transposition"]}
+{"bank": "engine-m5", "wants": ["What does M5, #4 or \"mate in 5\" mean?", "note:computers/evaluation"]}
+{"bank": "engine-equal-two-pawns-up", "wants": ["I am ahead in material, but the engine says it is equal. Why?", "note:computers/evaluation"]}
+{"bank": "engine-changes-its-mind", "wants": ["The engine changed its best move after a while. Which do I trust?", "note:computers/engines"]}
+{"bank": "engine-human-move", "wants": ["Is the engine's best move any use to me if no human would play it?", "note:training/using-an-engine"]}
+{"bank": "engine-sac-won-but-blunder", "wants": ["My move was called a blunder, but I won with it. Does it matter?", "note:computers/move-labels"]}
+{"bank": "engine-missed-win-still-winning", "wants": ["It says mistake, but I am still winning. What is the problem?", "note:computers/move-labels"]}
+{"bank": "engine-line-ends-why", "wants": ["The engine shows a move I do not understand. How do I learn from it?", "note:training/using-an-engine"]}
+{"bank": "engine-loss-number", "wants": ["What is a good average loss in centipawns?", "note:computers/move-labels"]}
+{"bank": "engine-two-sites-differ", "wants": ["Two engines or two sites give different numbers. Which is right?", "note:computers/engines"]}
+{"bank": "engine-can-it-be-wrong", "wants": ["Can Stockfish be wrong?", "note:computers/engines"]}
+{"bank": "plans-iqp-white", "wants": ["I have the isolated queen's pawn. What do I do with it?", "note:strategy/isolated-queen-pawn"]}
+{"bank": "plans-minority-attack", "wants": ["What is the minority attack, and why attack with fewer pawns?", "note:strategy/minority-attack"]}
+{"bank": "plans-dragon-race", "wants": ["We castled on opposite sides. What is my plan?", "note:strategy/opposite-castling", "note:openings/dragon", "Is the Dragon good? What is the idea?"]}
+{"bank": "plans-trade-queens", "wants": ["When should I trade queens?", "note:strategy/trading-queens"]}
+{"bank": "plans-space-cramped", "wants": ["I am cramped. What do I do?", "note:strategy/space"]}
+{"bank": "plans-pawn-down", "wants": ["I am a pawn down in the middlegame. What should I aim for?", "How do I defend a bad position?", "note:strategy/defending"]}
+{"bank": "plans-open-file", "wants": ["Where do rooks go when there are open files?", "note:strategy/open-files", "Where should my rooks go? When do I use them?", "note:pieces/rook"]}
+{"bank": "plans-prophylaxis", "wants": ["How do I stop getting surprised by my opponent's plans?", "What is prophylaxis?", "note:strategy/prophylaxis"]}
+{"bank": "plans-after-development-new", "wants": ["What do I do after my pieces are out? How do I find a plan?", "note:strategy/making-a-plan"]}
+{"bank": "plans-convert-two-weaknesses", "wants": ["I am a little better but he holds everything. How do I press?", "note:strategy/two-weaknesses"]}
+{"bank": "move-stop-scholars", "wants": ["How do I stop the four-move checkmate?", "note:mates/scholars-mate", "He brings his queen out early against me. What do I do?"]}
+{"bank": "move-take-d5-scandi", "wants": ["What do I do against the Scandinavian as White?", "note:openings/scandinavian"]}
+{"bank": "move-recapture-which", "wants": ["Should I take back with the pawn towards the centre?"]}
+{"bank": "move-d4-d5-c4-black", "wants": ["What do I play against the Queen's Gambit as Black?", "note:openings/queens-gambit"]}
+{"bank": "tactics-spot-forks", "wants": ["How do I see knight forks before they happen to me?", "note:tactics/fork"]}
+{"bank": "tactics-pin-vs-skewer", "wants": ["What is a pin? What is the difference between a pin and a skewer?", "What is a skewer?", "note:tactics/skewer"]}
+{"bank": "tactics-count-attackers", "wants": ["How do I know if I can take something that is protected?", "note:tactics/counting"]}
+{"bank": "tactics-in-between", "wants": ["I counted the captures right and still lost a piece in the middle. What went wrong?", "What is a zwischenzug or in-between move?", "note:tactics/in-between-move"]}
+{"bank": "tactics-overloaded", "wants": ["What is an overloaded or overworked piece?", "note:tactics/overloading"]}
+{"bank": "tactics-new-what-is-tactic", "wants": ["What is a tactic? What does \"learn tactics\" mean?", "What is the difference between strategy and tactics?"]}
+{"bank": "tactics-discovered-explain", "wants": ["He moved one piece and another one attacked my queen. What is that?", "What is a discovered attack or a discovered check?", "note:tactics/discovered-attack"]}
+{"bank": "tactics-defend-mate-threat", "wants": ["They threaten mate next to my king. Do I have to move him?"]}
+{"bank": "tactics-rook-lift-master", "wants": ["I see the combination but miss the quiet move in it. How do I train that?", "note:training/calculation"]}
+{"bank": "tactics-loose-pieces", "wants": ["What does \"loose pieces drop off\" mean? What is a loose piece?", "note:tactics/hanging-pieces"]}
+{"bank": "brilliant-opera-finish", "wants": ["What is the Opera Game, and why does every coach show it?", "note:games/opera-game"]}
+{"bank": "brilliant-greek-gift-yes", "wants": ["When does the bishop sacrifice on h7 work?", "note:tactics/greek-gift"]}
+{"bank": "brilliant-greek-gift-no", "wants": ["When does the bishop sacrifice on h7 work?", "note:tactics/greek-gift"]}
+{"bank": "brilliant-how-get-more", "wants": ["What is a brilliant move, and how do I get more of them?", "note:computers/brilliant-moves"]}
+{"bank": "brilliant-was-not", "wants": ["Why did my sacrifice not get a brilliant?", "note:computers/brilliant-moves"]}
+{"bank": "endgames-queen-mate-how", "wants": ["How do I checkmate with a queen and king without stalemate?", "note:endgames/queen-mate"]}
+{"bank": "endgames-rook-mate-how", "wants": ["How do I checkmate with one rook and king?", "note:endgames/rook-mate"]}
+{"bank": "endgames-square-rule", "wants": ["How do I know if my king catches a pawn?", "note:endgames/square-of-the-pawn"]}
+{"bank": "endgames-square-example", "wants": ["How do I know if my king catches a pawn?", "note:endgames/square-of-the-pawn"]}
+{"bank": "endgames-wrong-bishop", "wants": ["I have a bishop and a pawn more and cannot win. Why?", "note:endgames/wrong-bishop"]}
+{"bank": "endgames-philidor", "wants": ["What is the Philidor position? How do I draw a rook ending a pawn down?", "note:endgames/philidor"]}
+{"bank": "endgames-lucena", "wants": ["What is the Lucena position? How do I win with a rook and a pawn on the seventh?", "What is building a bridge?", "note:endgames/lucena"]}
+{"bank": "endgames-outside-draw-ocb", "wants": ["Are endings with opposite-coloured bishops always a draw?", "note:endgames/opposite-bishops"]}
+{"bank": "endgames-bn-mate", "wants": ["How do I learn the mate with bishop and knight?", "note:endgames/bishop-and-knight-mate"]}
+{"bank": "endgames-zugzwang-reserve", "wants": ["What are spare moves in a pawn ending, and how do I use them?", "note:endgames/zugzwang"]}
+{"bank": "endgames-e2-pawn-first-move", "wants": ["King and pawn against king: do I move the king or the pawn first?", "note:endgames/opposition", "note:endgames/key-squares", "What are key squares?"]}
+{"bank": "review-only-losses", "wants": ["How do I go over my own games? Should I only look at the losses?", "note:training/reviewing-games"]}
+{"bank": "review-engine-first", "wants": ["Should I look at my game before or after switching the engine on?", "note:training/reviewing-games"]}
+{"bank": "follow-up-king-takes-guarded", "wants": ["Can my king take pieces? Even a protected one?", "note:pieces/king"]}
+{"bank": "follow-up-simpler", "wants": ["What is zugzwang?", "note:endgames/zugzwang"]}
+{"bank": "follow-up-pick-one", "wants": ["London or Queen's Gambit, which one for a beginner?", "note:openings/first-openings"]}
+{"bank": "follow-up-not-a-break", "wants": ["I keep losing. What do I do about a losing streak?", "note:training/tilt"]}
+{"bank": "follow-up-lichess-or-chesscom", "wants": ["Is my rating good? Is 400, 1000 or 1500 good?", "Why is my rating different on Lichess and Chess.com?", "note:tournaments/online-ratings"]}
+{"bank": "follow-up-resign-blitz", "wants": ["I lost my queen. Should I resign?", "note:rules/resigning"]}
+{"bank": "follow-up-the-other-one", "wants": ["What is the Philidor position? How do I draw a rook ending a pawn down?", "note:endgames/philidor"]}
+{"bank": "follow-up-switch-opening", "wants": ["I change my opening after every loss. Is that bad?", "note:openings/learning"]}
+{"q": "am i allowed to swap my king and tower when somebody is shooting at the tower", "level": "new", "wants": ["Can I castle when my rook is attacked?", "note:rules/castling"]}
+{"q": "the little guys at the front, can they ever come back home", "level": "new", "wants": ["Can pawns move or take backwards?", "note:rules/pawns"]}
+{"q": "my friend's soldier walked past mine and then i took it sideways, he says im cheating", "level": "new", "wants": ["He took my pawn without landing on it. Is that legal? What is en passant?", "When exactly can I take en passant?", "Is en passant a real rule? My friend says I made it up.", "note:rules/en-passant"]}
+{"q": "which side gets to go before the other", "level": "new", "wants": ["Who moves first?", "note:rules/setting-up"]}
+{"q": "is it a white corner or a black corner by my right hand", "level": "new", "wants": ["Which way round does the board go, and where do the queen and king stand?", "note:rules/setting-up"]}
+{"q": "he cant move anything but im not attacking his king. who won", "level": "new", "wants": ["What is stalemate, and why is it a draw?", "What is the difference between stalemate and checkmate?", "note:rules/stalemate", "note:first-steps/7-check-and-mate"]}
+{"q": "do i have to warn him when i attack his king", "level": "new", "wants": ["Do I have to say check?", "note:rules/check-and-mate"]}
+{"q": "how many ladies can i have on the board at the same time", "level": "new", "wants": ["My pawn reached the other side. What can it become? Can I have two queens?", "note:rules/promotion"]}
+{"q": "the horse thing hopping over my own guys, allowed?", "level": "new", "wants": ["How does the knight move? Can other pieces jump?", "note:pieces/knight", "note:first-steps/5-knight"]}
+{"q": "how do you actually win this game", "level": "new", "wants": ["How do you win a game of chess?", "note:rules/check-and-mate", "note:first-steps/7-check-and-mate"]}
+{"q": "what do the numbers and letters around the board mean", "level": "new", "wants": ["How do the squares get their names?", "note:rules/notation", "What is a rank and what is a file?", "note:terms/ranks-files-diagonals"]}
+{"q": "whats the round one with the cut in his hat and where does he go", "level": "new", "wants": ["How does the bishop move, and where does it belong?", "note:pieces/bishop", "note:first-steps/3-bishop"]}
+{"q": "which guys are worth the most, is there like a points list", "level": "new", "wants": ["What are the pieces worth?", "note:pieces/piece-values"]}
+{"q": "the site keeps snapping my piece back when i drop it", "level": "new", "wants": ["Why does the app or website not let me make my move?", "note:rules/illegal-moves"]}
+{"q": "whats the shortest game there can be", "level": "new", "wants": ["What is the fastest checkmate?", "note:mates/fools-mate"]}
+{"q": "can my king eat the thing thats checking him", "level": "new", "wants": ["Can the king get out of check by taking the piece?", "note:rules/check-and-mate", "Can my king take pieces? Even a protected one?"]}
+{"q": "my kid is five, is that too young and what do we begin with", "level": "new", "wants": ["How do I start teaching chess to a child?"]}
+{"q": "do i need to be a maths genius for this", "level": "new", "wants": ["Do I need to be clever, or good at maths, to play chess?"]}
+{"q": "i learnt the rules yesterday and lost 11 in a row, is that ok", "level": "new", "wants": ["I lose every game as a beginner. Is that normal?", "What are the most common beginner mistakes?", "note:training/study-plan-beginner", "I keep losing. What do I do about a losing streak?"]}
+{"q": "what do the little plus and hash signs mean behind a move", "level": "new", "wants": ["What do x, +, #, O-O and = mean in a list of moves?", "note:rules/notation"]}
+{"q": "i got to the end with a pawn and picked a horse by accident, is there ever a reason to do that on purpose", "level": "beginner", "wants": ["When should I promote to something other than a queen?", "note:tactics/underpromotion"]}
+{"q": "we just shuffled our kings back and forth, does it ever end", "level": "beginner", "wants": ["What is the fifty-move rule?", "note:rules/fifty-moves", "How do I claim a draw by repetition?", "note:rules/threefold", "In what ways can a game be a draw?", "note:rules/draws"]}
+{"q": "he stopped the clock and said i lost because i held my knight and then moved something else", "level": "beginner", "wants": ["If I touch a piece, do I really have to move it?", "note:rules/touch-move"]}
+{"q": "just me and a bishop left against a naked king and the game stopped", "level": "beginner", "wants": ["I had king and knight, or king and bishop, against a lone king. Why was it a draw?", "note:rules/not-enough-material"]}
+{"q": "time ran out for me but he had nothing left except the king, half a point each??", "level": "beginner", "wants": ["I ran out of time but he only had a king. Why is it a draw?", "note:rules/flag-fall"]}
+{"q": "does an attack count when the attacker is stuck in front of his own king", "level": "beginner", "wants": ["Can a pinned piece still give check?", "note:rules/check-and-mate", "May a pinned piece move at all?"]}
+{"q": "is it bad manners to throw in the towel", "level": "beginner", "wants": ["Is it rude to resign?", "note:rules/resigning"]}
+{"q": "i keep getting wiped out by queen and bishop right at the start", "level": "beginner", "wants": ["How do I stop the four-move checkmate?", "What is the Scholar's Mate?", "note:mates/scholars-mate", "Why does everybody attack f7?", "note:tactics/attacking-f7"]}
+{"q": "why does every youtube guy put the bishop looking at f7", "level": "beginner", "wants": ["Why does everybody attack f7?", "note:tactics/attacking-f7", "Why does the bishop go to c4 in the Italian?", "note:openings/italian"]}
+{"q": "he always comes out with the lady on move two", "level": "beginner", "wants": ["He brings his queen out early against me. What do I do?", "note:pieces/queen"]}
+{"q": "horse at the side of the board, my dad shouts at me for it", "level": "beginner", "wants": ["Why is a knight on the edge bad?", "note:pieces/knight"]}
+{"q": "what do i do with the towers they just sit in the corner all game", "level": "beginner", "wants": ["Where should my rooks go? When do I use them?", "note:pieces/rook", "Where do rooks go when there are open files?", "note:strategy/open-files"]}
+{"q": "got mated by a tower on the last line while my own pawns blocked me in", "level": "beginner", "wants": ["What is a back-rank mate, and how do I stop it?", "note:tactics/back-rank"]}
+{"q": "when one piece hits two of mine at the same time", "level": "beginner", "wants": ["What is a fork?", "How do I see knight forks before they happen to me?", "note:tactics/fork"]}
+{"q": "my knight cant move because the king is behind it, how do i get out of that", "level": "beginner", "wants": ["How do I use a pin, or get out of one?", "What is a pin? What is the difference between a pin and a skewer?", "note:tactics/pin"]}
+{"q": "everything i leave lying around gets eaten, how do i notice before", "level": "beginner", "wants": ["How do I spot pieces that are hanging?", "note:tactics/hanging-pieces", "Why do I keep giving pieces away, and how do I stop?", "note:training/blunder-check"]}
+{"q": "he has 2 guards on it and i have 2 attackers, do i win something", "level": "beginner", "wants": ["How do I know if I can take something that is protected?", "note:tactics/counting"]}
+{"q": "i have king and queen against his king and it ends in a draw every single time", "level": "beginner", "wants": ["How do I checkmate with a queen and king without stalemate?", "note:endgames/queen-mate", "I was winning and it ended in stalemate. How do I avoid that?"]}
+{"q": "two towers and a king against nothing, what is the method", "level": "beginner", "wants": ["How do I checkmate with two rooks?", "note:mates/ladder-mate"]}
+{"q": "my king runs after his pawn and i never know if ill make it", "level": "beginner", "wants": ["How do I know if my king catches a pawn?", "note:endgames/square-of-the-pawn"]}
+{"q": "should i shove the pawns in front of my castled guy to get some air", "level": "beginner", "wants": ["Should I push the pawns in front of my castled king?", "Should I play h3 to stop the pin on my knight?", "note:strategy/king-safety"]}
+{"q": "why does everyone fight about e4 and d4 squares", "level": "beginner", "wants": ["Why is the centre important?", "What is the centre, and which squares are it?", "note:strategy/center"]}
+{"q": "what do i learn first, some opening?", "level": "beginner", "wants": ["Which opening should I play as a beginner?", "note:openings/first-openings", "How much time should I spend on openings?", "note:training/studying-openings-less", "Do I have to study opening theory?", "I know how the pieces move. What do I do now?"]}
+{"q": "one opening for everything or a few of them", "level": "beginner", "wants": ["Should I learn one opening or many?", "note:openings/first-openings", "note:openings/learning"]}
+{"q": "he just mirrors everything i play", "level": "beginner", "wants": ["Can I copy my opponent's moves?", "note:openings/principles"]}
+{"q": "i move the same knight four times and then im behind, right?", "level": "beginner", "wants": ["Is it bad to move the same piece twice in the opening?", "note:openings/principles", "What is a tempo?", "note:terms/tempo"]}
+{"q": "how does 3 2 work, or 10 5, on the clock", "level": "beginner", "wants": ["What does 15+10 mean? What are blitz, rapid and bullet?", "note:tournaments/time-controls"]}
+{"q": "whats bullet", "level": "beginner", "wants": ["What does 15+10 mean? What are blitz, rapid and bullet?", "What is the difference between blitz, rapid and classical?", "note:tournaments/time-controls"]}
+{"q": "he offered me half a point, take it?", "level": "beginner", "wants": ["Should I accept a draw?", "note:tournaments/draw-offers"]}
+{"q": "how do i ask for a tie politely", "level": "beginner", "wants": ["How do I offer a draw?", "note:tournaments/draw-offers"]}
+{"q": "do i need to scribble all the moves down at a real event", "level": "beginner", "wants": ["note:tournaments/writing-moves-down", "What do I need to know for my first tournament?", "note:tournaments/first-tournament"]}
+{"q": "what do i bring on saturday, its my first proper event", "level": "beginner", "wants": ["What do I need to know for my first tournament?", "note:tournaments/first-tournament"]}
+{"q": "my hands shake at the board", "level": "beginner", "wants": ["How do I stop being nervous before or during a game?", "note:tournaments/first-tournament"]}
+{"q": "pretty sure that guy used a computer against me", "level": "beginner", "wants": ["What counts as cheating? I think my opponent cheated.", "note:tournaments/fair-play"]}
+{"q": "700 on lichess but 400 on the other one, which is the real me", "level": "beginner", "wants": ["Why is my rating different on Lichess and Chess.com?", "note:tournaments/online-ratings"]}
+{"q": "how come i only got 4 points for a win", "level": "beginner", "wants": ["How many points do I win or lose in a game?", "note:tournaments/elo"]}
+{"q": "what does it mean when it says minus three", "level": "beginner", "wants": ["What does the evaluation number mean, such as +1.5?", "note:computers/evaluation"]}
+{"q": "got 74 percent, is that rubbish", "level": "beginner", "wants": ["What does accuracy mean? Is 80 percent good?", "note:computers/accuracy"]}
+{"q": "played 95 percent and lost anyway lol", "level": "beginner", "wants": ["Why is my accuracy high in a game that I lost?", "note:computers/accuracy"]}
+{"q": "whats an engine even", "level": "beginner", "wants": ["What is the strongest chess engine? What is Stockfish?", "note:computers/engines"]}
+{"q": "could the best human win against his phone", "level": "beginner", "wants": ["Can a human beat a computer at chess?", "note:computers/engines", "note:games/deep-blue-kasparov"]}
+{"q": "i panic when the clock gets red", "level": "beginner", "wants": ["I have only seconds left. What do I do?", "note:time/time-trouble"]}
+{"q": "my finger is faster than my brain", "level": "beginner", "wants": ["I move too fast without thinking. How do I stop?", "note:time/instant-moves"]}
+{"q": "played ten more games after that loss at 2am and lost nine", "level": "beginner", "wants": ["Should I keep playing after a loss?", "I keep losing. What do I do about a losing streak?", "note:training/tilt"]}
+{"q": "started at 47, is there any point", "level": "beginner", "wants": ["Am I too old to get good? Children beat me.", "note:training/adult-learners"]}
+{"q": "does playing 30 blitz games a day teach me anything", "level": "beginner", "wants": ["Does playing a lot make me better by itself?", "Which time control should I play to improve? Is blitz bad?", "note:training/blitz-or-rapid"]}
+{"q": "how many tactics should i do each morning", "level": "beginner", "wants": ["How should I solve puzzles? How many a day?", "note:training/puzzle-habits"]}
+{"q": "i see the first move of the puzzle and just click it", "level": "beginner", "wants": ["Should I guess in puzzles or calculate to the end?", "How should I solve puzzles? How many a day?", "note:training/puzzle-habits"]}
+{"q": "what do those question marks after a move tell me", "level": "beginner", "wants": ["What do !, ?, !! and ?? mean after a move?", "note:rules/notation", "What is the difference between an inaccuracy, a mistake and a blunder?", "note:computers/move-labels"]}
+{"q": "the one with the queen giving up herself at the paris theatre", "level": "beginner", "wants": ["What is the Opera Game, and why does every coach show it?", "note:games/opera-game", "Who was Paul Morphy?", "note:people/morphy"]}
+{"q": "who is the strongest right now", "level": "beginner", "wants": ["Who is the best player in the world, or ever?", "note:people/carlsen", "Who is the world champion now?", "note:people/world-champions"]}
+{"q": "which country does this game come from", "level": "beginner", "wants": ["Who invented chess, and how old is it?", "note:people/history"]}
+{"q": "who's the champion at the moment", "level": "beginner", "wants": ["Who is the world champion now?", "note:people/world-champions"]}
+{"q": "is it a real person in that netflix show", "level": "beginner", "wants": ["Is Beth Harmon from The Queen's Gambit a real person?", "note:people/fischer"]}
+{"q": "how good do you need to be for GM", "level": "beginner", "wants": ["What is a grandmaster, and how do you become one?", "What do GM, IM and FM mean?", "note:tournaments/titles"]}
+{"q": "make the pieces look different", "level": "beginner", "wants": ["note:computers/find-your-way"]}
+{"q": "where do i turn off the noise", "level": "beginner", "wants": ["note:computers/find-your-way"]}
+{"q": "can my brother and me play on this laptop", "level": "beginner", "wants": ["note:computers/find-your-way"]}
+{"q": "my games arent showing up", "level": "beginner", "wants": ["Why is my newest game not here? Why do you show no games?", "note:computers/this-app", "note:computers/find-your-way"]}
+{"q": "i win a rook for two of my small pieces and the computer hates it", "level": "club", "wants": ["Are two pieces better than a rook and a pawn? Should I take twice on f7?", "note:pieces/two-pieces-for-a-rook"]}
+{"q": "he gave his queen for three little pieces, who's better", "level": "club", "wants": ["What is a queen worth against rooks or minor pieces?", "note:pieces/queen-imbalances"]}
+{"q": "horse or bishop when everything is locked up", "level": "club", "wants": ["Are bishops better than knights? Should I give a bishop for a knight?", "note:pieces/bishop-or-knight", "What is the difference between an open and a closed position?", "note:strategy/open-and-closed"]}
+{"q": "why do strong players refuse to give up both bishops", "level": "club", "wants": ["Why are two bishops good?", "note:pieces/bishop-pair"]}
+{"q": "when is a rook not worth five", "level": "club", "wants": ["When are the piece values wrong?", "note:pieces/when-the-values-lie"]}
+{"q": "instead of taking back he gave a check first and i was busted", "level": "club", "wants": ["What is a zwischenzug or in-between move?", "note:tactics/in-between-move"]}
+{"q": "my queen had to guard two things and fell apart", "level": "club", "wants": ["What is an overloaded or overworked piece?", "note:tactics/overloading"]}
+{"q": "i chase away the piece that protects and then grab, whats that called", "level": "club", "wants": ["What does removing the defender mean?", "note:tactics/removing-the-defender", "note:tactics/deflection"]}
+{"q": "my bishop went pawn hunting on a7 and never came home", "level": "club", "wants": ["How do I avoid getting a piece trapped?", "note:tactics/trapped-piece"]}
+{"q": "my knight is dead anyway, can it take something with it", "level": "club", "wants": ["note:tactics/desperado"]}
+{"q": "rook and bishop checking back and forth eating everything", "level": "club", "wants": ["note:tactics/windmill"]}
+{"q": "two checks at once from two pieces, can he block", "level": "club", "wants": ["What is a double check?", "note:tactics/double-check"]}
+{"q": "im lost but i can check him for ever", "level": "club", "wants": ["How do I save a lost game with perpetual check?", "note:tactics/perpetual-check", "Is perpetual check a draw?", "note:rules/draws"]}
+{"q": "that bishop takes h7 trick, when is it legit", "level": "club", "wants": ["When does the bishop sacrifice on h7 work?", "What is the Greek gift?", "note:tactics/greek-gift"]}
+{"q": "i throw everything at his king and then run out of steam", "level": "club", "wants": ["How do I attack the king? Why do my attacks run out?", "How many pieces do I need for an attack on the king?", "note:tactics/mating-attack"]}
+{"q": "knight mates the king who is stuffed in by his own stuff", "level": "club", "wants": ["What is a smothered mate?", "How does the smothered mate work?", "note:mates/smothered-mate"]}
+{"q": "two queens-side bishops criss cross mate name", "level": "club", "wants": ["note:mates/boden"]}
+{"q": "rook lands on h file after knight e7 check mate name?", "level": "club", "wants": ["note:mates/anastasia"]}
+{"q": "rooks both on the seventh munching", "level": "club", "wants": ["note:mates/blind-swine", "Why is a rook on the seventh rank strong?", "note:strategy/seventh-rank"]}
+{"q": "a piece up and i still manage to lose half of these", "level": "club", "wants": ["I am winning. How do I not throw it away?", "What do I do when I am ahead in material?", "note:endgames/converting"]}
+{"q": "im up a rook, swap everything off?", "level": "club", "wants": ["Should I trade pieces when I am ahead?", "What do I do when I am ahead in material?", "note:endgames/converting", "When should I trade pieces? Is trading everything good?", "note:strategy/trades"]}
+{"q": "which endings do i really need to know at 1300", "level": "club", "wants": ["Which endgames should I learn first?"]}
+{"q": "a pawn on the h file and his king sits in front", "level": "club", "wants": ["Why can I not win with a pawn on the edge?", "note:endgames/rook-pawn", "note:endgames/wrong-bishop"]}
+{"q": "rook goes in front of the runner or at its back", "level": "club", "wants": ["Where does the rook belong in a rook ending?", "note:endgames/rook-activity"]}
+{"q": "he only has a rook and im a pawn down with rooks, can i hold", "level": "club", "wants": ["What is the Philidor position? How do I draw a rook ending a pawn down?", "note:endgames/philidor", "Are rook endings always a draw?", "note:endgames/passive-rook", "note:endgames/short-side"]}
+{"q": "walk the king out or keep him home once queens are gone", "level": "club", "wants": ["When should my king come out?", "Is the king useful in the endgame?", "note:endgames/king-activity", "What should the king do in the opening and in the endgame?"]}
+{"q": "kings staring at each other and whoever moves loses", "level": "club", "wants": ["What is the opposition?", "note:endgames/opposition", "What is zugzwang?", "note:endgames/zugzwang"]}
+{"q": "every move i have makes it worse, is there a word for that", "level": "club", "wants": ["What is zugzwang?", "note:endgames/zugzwang"]}
+{"q": "3 pawns against 3 pawns no pieces, a pawn sac gets one through", "level": "club", "wants": ["note:endgames/breakthrough"]}
+{"q": "queen vs pawn on the seventh, do i win", "level": "club", "wants": ["Can a queen stop a pawn that is one step from promoting?", "note:endgames/queen-against-pawn"]}
+{"q": "2 horses and a king, winnable?", "level": "club", "wants": ["Can I win with two knights against a lone king?", "Can two knights give checkmate?", "note:endgames/two-knights"]}
+{"q": "bishops on different colours and im a pawn up, no progress", "level": "club", "wants": ["Are endings with opposite-coloured bishops always a draw?", "note:endgames/opposite-bishops"]}
+{"q": "a runner far away from everything else, how do i use him", "level": "club", "wants": ["note:endgames/outside-passed-pawn", "What is a passed pawn, and what do I do with it?", "note:strategy/passed-pawns"]}
+{"q": "4 pawns vs 3 on the queenside, so what", "level": "club", "wants": ["note:endgames/pawn-majority"]}
+{"q": "after move 12 i just shuffle", "level": "club", "wants": ["What do I do after my pieces are out? How do I find a plan?", "I never know what to do in the middlegame.", "note:strategy/making-a-plan", "What do I do when nothing is happening?", "note:strategy/piece-activity"]}
+{"q": "my bishop looks like a tall pawn", "level": "club", "wants": ["My bishop is stuck behind my own pawns. What is a bad bishop, and what do I do about it?", "note:strategy/good-and-bad-bishops"]}
+{"q": "a horse on d5 that nobody can kick, how do i get one", "level": "club", "wants": ["What is an outpost?", "note:strategy/outposts", "Where do knights belong?"]}
+{"q": "he recaptured with the pawn and now he has two on one line, is that a target", "level": "club", "wants": ["Are doubled pawns bad?", "note:strategy/doubled-pawns", "What is a pawn island? Are isolated and doubled pawns weak?"]}
+{"q": "kings on other wings, who gets there first", "level": "club", "wants": ["We castled on opposite sides. What is my plan?", "note:strategy/opposite-castling", "When can I push the pawns at his king?", "note:strategy/pawn-storm"]}
+{"q": "no air at all, all my pieces step on each other", "level": "club", "wants": ["I am cramped. What do I do?", "note:strategy/space"]}
+{"q": "im getting squashed, what do people do to survive", "level": "club", "wants": ["How do I defend a bad position?", "How do I come back from a lost position?", "note:strategy/defending", "I am cramped. What do I do?"]}
+{"q": "queens off or keep them when im attacking", "level": "club", "wants": ["When should I trade queens?", "note:strategy/trading-queens"]}
+{"q": "he didnt castle, how do i punish that", "level": "club", "wants": ["note:strategy/uncastled-king"]}
+{"q": "he has a passer on the sixth, help", "level": "club", "wants": ["How do I stop a passed pawn?", "note:strategy/passed-pawns", "note:strategy/blockade"]}
+{"q": "which of my pieces do i move when nothings going on", "level": "club", "wants": ["Which of my pieces should I improve?", "What do I do when nothing is happening?", "note:strategy/piece-activity"]}
+{"q": "pawn lever, whats that", "level": "club", "wants": ["What is a pawn break?", "note:strategy/pawn-breaks"]}
+{"q": "he plays c6 against everything and i get nothing", "level": "club", "wants": ["What do I play against the Caro-Kann as White?", "note:openings/caro-kann"]}
+{"q": "closed e6 thing with the bad bishop as white, what plan", "level": "club", "wants": ["How do I play against the French as White?", "note:openings/french-advance", "Is the French Defence good? What is the idea?", "note:openings/french"]}
+{"q": "knight jumps to g5 at move 4 and my f7 dies", "level": "club", "wants": ["What do I do when the knight jumps to g5 and attacks f7?", "note:openings/two-knights", "How do I stop the Fried Liver Attack?", "note:openings/fried-liver"]}
+{"q": "that nasty queen e7 e5 line after d4, he won my rook", "level": "club", "wants": ["He plays 1...e5 against d4 and his queen takes my b2 pawn. What do I do?", "How do I beat the Englund Gambit?", "note:openings/englund-gambit"]}
+{"q": "petroff with a pawn sac and traps, whats the antidote", "level": "club", "wants": ["How do I beat the Stafford Gambit?", "note:openings/stafford-gambit"]}
+{"q": "1 e4 c5 as white im lost in theory", "level": "club", "wants": ["What do I play against the Sicilian as White?", "note:openings/sicilian", "note:openings/alapin", "note:openings/closed-sicilian", "note:openings/smith-morra"]}
+{"q": "scandi as black, does queen a5 suck", "level": "club", "wants": ["Is the Scandinavian good?", "note:openings/scandinavian"]}
+{"q": "what do i answer d4 with, i hate it", "level": "club", "wants": ["What do I play against 1.d4?", "note:openings/against-d4"]}
+{"q": "bishop b5 stuff, spanish, how should black handle it", "level": "club", "wants": ["What do I do as Black against the Ruy Lopez?", "note:openings/ruy-lopez"]}
+{"q": "friend says kings gambit is garbage", "level": "club", "wants": ["Is the King's Gambit refuted? Is it any good?", "note:openings/kings-gambit"]}
+{"q": "sharp sicilian with the fianchetto, whats it about", "level": "club", "wants": ["Is the Dragon good? What is the idea?", "note:openings/dragon"]}
+{"q": "he goes off book on move 4 and i know nothing", "level": "club", "wants": ["What do I do when my opponent leaves the opening I know?", "note:openings/learning"]}
+{"q": "how long a line do i have to cram", "level": "club", "wants": ["How many opening moves do I need to memorise?", "note:openings/learning"]}
+{"q": "bot openings where the king walks on move 2", "level": "club", "wants": ["What is the Bongcloud?", "note:openings/bongcloud"]}
+{"q": "white throws a knight on move 4 in the four knights lol", "level": "club", "wants": ["note:openings/halloween-gambit"]}
+{"q": "knight g4 with h5 and if you take you get mated down the h file", "level": "club", "wants": ["note:openings/fishing-pole"]}
+{"q": "pawns all on the sixth rank both bishops fianchettoed name", "level": "club", "wants": ["note:openings/hippopotamus"]}
+{"q": "how do i use 15 minutes sensibly", "level": "club", "wants": ["Where should my clock be at move 20? How do I divide my time?", "How much time should I spend on each move?", "note:time/clock-budget"]}
+{"q": "i think 4 minutes on obvious moves", "level": "club", "wants": ["When should I take my time to think?", "How much time should I spend on each move?", "note:time/clock-budget", "I am always in time trouble. How do I fix it?"]}
+{"q": "tactics rating way over my playing strength", "level": "club", "wants": ["Why is my puzzle rating so much higher than my game rating?", "note:training/puzzle-habits"]}
+{"q": "been 1200 since forever", "level": "club", "wants": ["I have been stuck at the same rating for months. What do I change?", "note:training/plateau", "How do I get from 1200 to 1800?", "note:training/study-plan-club"]}
+{"q": "i hate looking at my lost games, do i really need to", "level": "club", "wants": ["How do I go over my own games? Should I only look at the losses?", "note:training/reviewing-games"]}
+{"q": "stockfish says a3 and i have no clue why", "level": "club", "wants": ["The engine shows a move I do not understand. How do I learn from it?", "note:training/using-an-engine"]}
+{"q": "one hour a day, how do i split it", "level": "club", "wants": ["How should I divide my study time?", "note:training/study-plan-improver"]}
+{"q": "playing someone 400 points above me on friday", "level": "club", "wants": ["I freeze against higher-rated players. How do I play them?", "note:training/stronger-opponents"]}
+{"q": "i cant picture the board two moves later", "level": "club", "wants": ["How do I learn to see the board in my head?", "note:training/visualisation", "How do I calculate better? I lose the position after a few moves.", "note:training/calculation"]}
+{"q": "good chess book?", "level": "club", "wants": ["Which book should I read, or how do I learn without books?", "note:training/famous-games"]}
+{"q": "gave up my rook brilliantly, no double exclam, robbed", "level": "club", "wants": ["Why did my sacrifice not get a brilliant?", "note:computers/brilliant-moves"]}
+{"q": "what separates ? from ??", "level": "club", "wants": ["What is the difference between an inaccuracy, a mistake and a blunder?", "note:computers/move-labels", "What do !, ?, !! and ?? mean after a move?"]}
+{"q": "the bar jumped but nothing was taken", "level": "club", "wants": ["What is the bar beside the board?", "What does the evaluation number mean, such as +1.5?", "note:computers/evaluation"]}
+{"q": "how do i get my game out as text", "level": "club", "wants": ["What are PGN and FEN?", "note:computers/pgn-and-fen"]}
+{"q": "does anyone know the perfect result with 7 men on the board", "level": "club", "wants": ["note:computers/tablebases"]}
+{"q": "same spot reached by another road, name?", "level": "club", "wants": ["What is a transposition? Can I reach an opening by other moves?", "note:terms/transposition"]}
+{"q": "im down a pawn but my pieces are great, whats that worth", "level": "club", "wants": ["What does compensation mean?", "note:terms/compensation"]}
+{"q": "the tal guy, sacrificing everything", "level": "club", "wants": ["note:people/tal"]}
+{"q": "cuban champion who made it look easy", "level": "club", "wants": ["note:people/capablanca"]}
+{"q": "octopus knight game kasparov", "level": "club", "wants": ["note:games/karpov-kasparov"]}
+{"q": "the game where kasparov's rook sac dragged the king across the board", "level": "club", "wants": ["note:games/kasparov-topalov"]}
+{"q": "13 year old who gave his queen away in new york", "level": "club", "wants": ["note:games/game-of-the-century", "Who is Bobby Fischer?", "note:people/fischer"]}
+{"q": "computer that beat the human champ in the 90s", "level": "club", "wants": ["note:games/deep-blue-kasparov", "Can a human beat a computer at chess?"]}
+{"q": "who was that woman that beat kasparov", "level": "club", "wants": ["Has a woman ever been among the top ten players?", "note:people/judit-polgar", "Who is the best woman chess player ever?"]}
+{"q": "rook vs bishop no pawns, theoretical result?", "level": "strong", "wants": ["note:endgames/rook-against-bishop"]}
+{"q": "my king is cut off on the d file, how many files does the attacker need", "level": "strong", "wants": ["note:endgames/cut-off-king", "note:endgames/lucena", "What is the Lucena position? How do I win with a rook and a pawn on the seventh?"]}
+{"q": "which side does the defending king step to when the f pawn is on the sixth", "level": "strong", "wants": ["note:endgames/short-side", "note:endgames/philidor"]}
+{"q": "holding R vs R+a pawn with the rook on the side", "level": "strong", "wants": ["note:endgames/vancura"]}
+{"q": "losing a tempo with the king so he has to move", "level": "strong", "wants": ["note:endgames/triangulation"]}
+{"q": "king runs diagonally to catch a pawn and support his own", "level": "strong", "wants": ["note:endgames/reti-manoeuvre"]}
+{"q": "knight endings, similar to pure king and pawn ones or not", "level": "strong", "wants": ["note:endgames/knight-endgames"]}
+{"q": "bishops of the same complex, extra pawn, how to hold", "level": "strong", "wants": ["note:endgames/same-colour-bishops"]}
+{"q": "passive with the rook on the first rank, when does it hold", "level": "strong", "wants": ["note:endgames/passive-rook"]}
+{"q": "Q v R technique, third-rank defence", "level": "strong", "wants": ["note:endgames/queen-against-rook"]}
+{"q": "connected passers against a lone rook", "level": "strong", "wants": ["note:endgames/rook-against-pawns"]}
+{"q": "queen ending: pawn count or how far the runner is", "level": "strong", "wants": ["note:endgames/queen-endgames"]}
+{"q": "building an impregnable setup a piece down", "level": "strong", "wants": ["What is a fortress?", "note:endgames/fortress"]}
+{"q": "c4 and e4 clamp against the sicilian, how does black break", "level": "strong", "wants": ["note:strategy/maroczy-bind"]}
+{"q": "c and d pawns side by side on an open board, asset or liability", "level": "strong", "wants": ["What are hanging pawns?", "note:strategy/hanging-pawns"]}
+{"q": "a6 b6 d6 e6 setup, what is black waiting for", "level": "strong", "wants": ["note:strategy/hedgehog"]}
+{"q": "rook for knight on c3 in the open sicilian, long term justification", "level": "strong", "wants": ["What is an exchange sacrifice? Does it have to be on c3?", "note:strategy/exchange-sacrifice"]}
+{"q": "f5 e6 d5 c6 wall, how do i crack it", "level": "strong", "wants": ["note:strategy/stonewall"]}
+{"q": "which pawn of the chain do i hit, the base?", "level": "strong", "wants": ["note:strategy/pawn-chains"]}
+{"q": "all my dark squares are rotting after i gave the g7 bishop", "level": "strong", "wants": ["note:strategy/colour-complexes"]}
+{"q": "put a knight in front of the isolani", "level": "strong", "wants": ["note:strategy/blockade", "I have the isolated queen's pawn. What do I do with it?", "note:strategy/isolated-queen-pawn"]}
+{"q": "he is solid everywhere, i have a small plus and no targets", "level": "strong", "wants": ["I am a little better but he holds everything. How do I press?", "note:strategy/two-weaknesses"]}
+{"q": "anticipating the opponents ideas petrosian style", "level": "strong", "wants": ["What is prophylaxis?", "How do I stop getting surprised by my opponent's plans?", "note:strategy/prophylaxis", "note:people/petrosian"]}
+{"q": "b4 b5 plan in the carlsbad", "level": "strong", "wants": ["What is the minority attack, and why attack with fewer pawns?", "note:strategy/minority-attack"]}
+{"q": "catalan long term pressure or do i just get the pawn back", "level": "strong", "wants": ["What is the idea of the Catalan?", "note:openings/catalan"]}
+{"q": "gruenfeld exchange, how does black justify giving the centre", "level": "strong", "wants": ["What is the idea of the Grunfeld?", "note:openings/grunfeld"]}
+{"q": "b5 pawn sac in the benoni structure for a and b file play", "level": "strong", "wants": ["note:openings/benko-gambit"]}
+{"q": "bb4 pinning c3, does black always give the bishop", "level": "strong", "wants": ["What is the idea of the Nimzo-Indian?", "note:openings/nimzo-indian"]}
+{"q": "semi slav vs slav, where is the c8 bishop going", "level": "strong", "wants": ["Is the Slav good? What is the difference from the Semi-Slav?", "note:openings/slav"]}
+{"q": "d5 gambit in the closed spanish after c3", "level": "strong", "wants": ["Is the Marshall Attack sound? How do I avoid it?", "note:openings/marshall-attack", "note:games/capablanca-marshall"]}
+{"q": "4 Ng5 Bc5 lunacy", "level": "strong", "wants": ["Is the Traxler sound?", "note:openings/traxler"]}
+{"q": "kid: do i go for the kingside no matter what", "level": "strong", "wants": ["Is the King's Indian good? What is the idea?", "note:openings/kings-indian"]}
+{"q": "wijk aan zee anand black bishops brilliancy vs aronian", "level": "strong", "wants": ["note:games/aronian-anand"]}
+{"q": "bh3 out of nowhere in an ending, shirov", "level": "strong", "wants": ["note:games/topalov-shirov"]}
+{"q": "zugzwang with a full board copenhagen", "level": "strong", "wants": ["note:games/immortal-zugzwang"]}
+{"q": "1900 and stuck, what changes at this point", "level": "strong", "wants": ["How do I get better above 1800?", "note:training/study-plan-expert", "I have been stuck at the same rating for months. What do I change?", "note:training/plateau"]}
+{"q": "how do i train to go deeper without the line dissolving", "level": "strong", "wants": ["How do I calculate better? I lose the position after a few moves.", "note:training/calculation"]}
+{"q": "centipawn loss 38, reasonable for 1800?", "level": "strong", "wants": ["What is a good average loss in centipawns?", "note:computers/move-labels"]}
+{"q": "engine flips between two moves the longer it runs", "level": "strong", "wants": ["The engine changed its best move after a while. Which do I trust?", "note:computers/engines"]}
+{"q": "does 0.00 mean dead drawn", "level": "strong", "wants": ["What does 0.00 mean?", "note:computers/evaluation"]}
+{"q": "bishop and knight mate, w manoeuvre, keep forgetting it", "level": "master", "wants": ["How do I learn the mate with bishop and knight?", "note:endgames/bishop-and-knight-mate"]}
+{"q": "mined squares in blocked pawn endings", "level": "master", "wants": ["What are corresponding squares, and how do they relate to the opposition?", "note:endgames/opposition", "note:endgames/triangulation"]}
+{"q": "claiming a repetition when castling rights changed in between", "level": "master", "wants": ["Is it the same position if en passant or castling was possible the first time?", "note:rules/threefold"]}
+{"q": "flag fell, opponent has only a knight, but i have a pawn, result under fide", "level": "master", "wants": ["He ran out of time and I had only a king left. Did I win?", "I ran out of time but he only had a king. Why is it a draw?", "note:rules/flag-fall", "note:rules/not-enough-material"]}
+{"q": "solid with black against e4 when a draw is fine", "level": "master", "wants": ["Is the Berlin boring? Is it a draw?", "note:openings/berlin", "Is the Petrov good? What is the trap in it?", "note:openings/petrov", "note:openings/against-e4"]}
+{"q": "preparing for one opponent the evening before, what is worth doing", "level": "master", "wants": ["What should I do right before a game?", "note:training/stronger-opponents"]}
+{"q": "warum darf mein könig nicht rochieren", "level": "beginner", "wants": ["How do I castle, and what has to be true for it?", "Can I castle out of check, or through an attacked square?", "note:rules/castling"]}
+{"q": "como evito perder mis piezas todo el tiempo", "level": "beginner", "wants": ["Why do I keep giving pieces away, and how do I stop?", "note:training/blunder-check", "How do I spot pieces that are hanging?", "note:tactics/hanging-pieces"]}
+{"q": "c'est quoi la prise en passant", "level": "beginner", "wants": ["He took my pawn without landing on it. Is that legal? What is en passant?", "When exactly can I take en passant?", "note:rules/en-passant"]}
+{"q": "was ist eine gabel beim schach", "level": "beginner", "wants": ["What is a fork?", "note:tactics/fork"]}
+{"q": "qual é a melhor defesa contra e4", "level": "club", "wants": ["What do I play against 1.e4?", "note:openings/against-e4"]}
+{"q": "как выиграть ладейный эндшпиль с лишней пешкой", "level": "club", "wants": ["What is the Lucena position? How do I win with a rook and a pawn on the seventh?", "note:endgames/lucena", "Where does the rook belong in a rook ending?", "note:endgames/rook-activity"]}
+{"q": "wie spiele ich gegen das londoner system", "level": "club", "wants": ["How do I play against the London as Black?", "note:openings/against-the-london"]}
+{"q": "come si muove il cavallo", "level": "new", "wants": ["How does the knight move? Can other pieces jump?", "note:pieces/knight", "note:first-steps/5-knight"]}
+{"q": "cuándo debo cambiar las damas", "level": "club", "wants": ["When should I trade queens?", "note:strategy/trading-queens"]}
+{"q": "hoe geef ik mat met koning en toren", "level": "beginner", "wants": ["How do I checkmate with one rook and king?", "note:endgames/rook-mate"]}
+{"q": "and if the tower already moved?", "before": ["how do i castle", "Move the king two squares towards a rook, and the rook hops to its other side."], "level": "beginner", "wants": ["I moved my king or rook and put it back. Can I castle?", "note:rules/castling"]}
+{"q": "and through check?", "before": ["can i castle when my rook is attacked", "You can castle with the rook under attack. The rule is only about the king."], "level": "beginner", "wants": ["Can I castle out of check, or through an attacked square?", "note:rules/castling"]}
+{"q": "ok and the other way round, he runs out and i only have a king", "before": ["i ran out of time and he only had a king, why a draw", "Because he could not have mated you with a king alone."], "level": "beginner", "wants": ["He ran out of time and I had only a king left. Did I win?", "note:rules/flag-fall"]}
+{"q": "whats the difference to a skewer then", "before": ["what is a pin", "A pinned piece cannot move without exposing something more valuable behind it."], "level": "beginner", "wants": ["What is a pin? What is the difference between a pin and a skewer?", "What is a skewer?", "note:tactics/skewer", "note:tactics/pin"]}
+{"q": "how do i do it with only one of them", "before": ["how do i mate with two rooks", "Two rooks mate a lone king without help: one holds a row and the other gives check on the next."], "level": "beginner", "wants": ["How do I checkmate with one rook and king?", "note:endgames/rook-mate"]}
+{"q": "and if he takes twice on f7?", "before": ["knight and bishop both aim at f7 in the italian, is that a good trade for me", "Two pieces are usually better than a rook and a pawn in the middlegame."], "level": "club", "wants": ["Are two pieces better than a rook and a pawn? Should I take twice on f7?", "note:pieces/two-pieces-for-a-rook"]}
+{"q": "what about for the defender", "before": ["how do i win rook and pawn against rook", "Build a bridge: that is the Lucena position."], "level": "club", "wants": ["What is the Philidor position? How do I draw a rook ending a pawn down?", "note:endgames/philidor"]}
+{"q": "why not just take it", "before": ["what do i do against the queens gambit", "Hold the centre with e6 or c6."], "level": "club", "wants": ["Is the Queen's Gambit a real gambit? Do I lose the pawn?", "note:openings/queens-gambit", "note:openings/queens-gambit-accepted"]}
+{"q": "is it any good for black though", "before": ["what is 1.e4 c6 called", "That is the Caro-Kann Defence."], "level": "club", "wants": ["Is the Caro-Kann good? What is the idea?", "note:openings/caro-kann"]}
+{"q": "and what do i play as white", "before": ["whats the idea behind the sicilian", "Black fights for d4 with a side pawn and keeps both centre pawns."], "level": "club", "wants": ["What do I play against the Sicilian as White?", "note:openings/sicilian", "note:openings/alapin", "note:openings/closed-sicilian", "note:openings/smith-morra"]}
+{"q": "which one is more fun", "before": ["whats the difference between the london and the jobava london", "The Jobava puts a knight on c3 instead of building with c3."], "level": "club", "wants": ["note:openings/jobava-london", "note:openings/london"]}
+{"q": "can it jump too", "before": ["how does the bishop move", "It moves any distance along a diagonal."], "level": "new", "wants": ["How does the knight move? Can other pieces jump?", "How does the bishop move, and where does it belong?", "note:pieces/bishop", "note:first-steps/3-bishop"]}
+{"q": "and when he cant move but isnt attacked", "before": ["what is checkmate", "The king is attacked and cannot escape."], "level": "new", "wants": ["What is stalemate, and why is it a draw?", "What is the difference between stalemate and checkmate?", "note:rules/stalemate", "note:first-steps/7-check-and-mate"]}
+{"q": "so how many a day", "before": ["are puzzles good for me", "Yes, they train you to see tactics, when you solve them carefully."], "level": "beginner", "wants": ["How should I solve puzzles? How many a day?", "note:training/puzzle-habits"]}
+{"q": "and before the game, not during", "before": ["how do i stay calm when im playing", "Breathe out slowly, look at the board, and think about the next move only."], "level": "beginner", "wants": ["What should I do right before a game?", "note:tournaments/first-tournament"]}
+{"q": "what if im behind instead", "before": ["should i trade when im ahead", "Trade pieces and keep pawns."], "level": "club", "wants": ["Should I trade when I am behind?", "note:strategy/trades", "How do I defend a bad position?", "note:strategy/defending"]}
+{"q": "does that change with an increment", "before": ["where should my clock be at move 20 in a 10 minute game", "At about half."], "level": "club", "wants": ["Does added time for each move change how I should play?", "note:time/clock-budget"]}
+{"q": "did he ever lose it", "before": ["when did fischer win the title", "In 1972, against Spassky."], "level": "beginner", "wants": ["Who is Bobby Fischer?", "note:people/fischer"]}
+{"q": "and the first woman?", "before": ["who was the first world champion", "Wilhelm Steinitz, in 1886."], "level": "beginner", "wants": ["note:people/womens-champions", "Who is the best woman chess player ever?"]}
+{"q": "and against 1.d4", "before": ["what should i play against 1.e4", "Try 1...e5 or the Caro-Kann."], "level": "club", "wants": ["What do I play against 1.d4?", "note:openings/against-d4"]}
+{"q": "same if he has a second pawn on the other side?", "before": ["he defends the backward pawn and i cant get in", "One weakness can usually be defended."], "level": "strong", "wants": ["I am a little better but he holds everything. How do I press?", "note:strategy/two-weaknesses", "note:endgames/outside-passed-pawn"]}
+{"q": "and with a bishop instead", "before": ["can i mate with just a rook and king", "Yes. Your king has to walk with the rook."], "level": "beginner", "wants": ["note:endgames/two-bishops-mate", "How do I learn the mate with bishop and knight?", "note:endgames/bishop-and-knight-mate", "Which pieces are enough to give checkmate?", "I had king and knight, or king and bishop, against a lone king. Why was it a draw?", "note:rules/not-enough-material"]}
+{"q": "how do i stop it", "before": ["what is the fried liver", "White gives a knight on f7 to drag the king into the middle."], "level": "club", "wants": ["How do I stop the Fried Liver Attack?", "note:openings/fried-liver", "What do I do when the knight jumps to g5 and attacks f7?", "note:openings/two-knights"]}
+{"q": "does it work without the knight on f3", "before": ["whats the greek gift", "The bishop takes on h7 with check, the knight goes to g5 and the queen to h5."], "level": "club", "wants": ["When does the bishop sacrifice on h7 work?", "note:tactics/greek-gift"]}
+{"q": "but im already castled there", "before": ["can i push my g and h pawns to attack", "Yes, when your own king is on the other side."], "level": "beginner", "wants": ["Should I push the pawns in front of my castled king?", "note:strategy/king-safety", "When can I push the pawns at his king?", "note:strategy/pawn-storm"]}
+{"q": "what about the queen", "before": ["how does the rook move", "Any distance along a row or a column."], "level": "new", "wants": ["note:first-steps/4-queen", "How does the queen move? Can she move like a knight?", "note:pieces/queen"]}
+{"q": "and if it's only a mistake but i'm winning anyway", "before": ["whats a blunder", "A move that gives away a big part of your winning chance."], "level": "club", "wants": ["It says mistake, but I am still winning. What is the problem?", "note:computers/move-labels"]}
+{"q": "is that good", "before": ["my rating is 1050", "That is where you stand among the players of that site."], "level": "beginner", "wants": ["Is my rating good? Is 400, 1000 or 1500 good?", "note:tournaments/elo"]}
+{"q": "and with the pawn on the a-file", "before": ["how do i win with a rook and pawn against a rook", "Cut the king off and build a bridge."], "level": "strong", "wants": ["note:endgames/vancura", "Why can I not win with a pawn on the edge?", "note:endgames/rook-pawn"]}
+{"q": "who was better, him or carlsen", "before": ["who is kasparov", "Champion from 1985 and first in the rating list for most of twenty years."], "level": "beginner", "wants": ["Who is the best player in the world, or ever?", "note:people/carlsen", "note:people/kasparov"]}

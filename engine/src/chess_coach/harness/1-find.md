@@ -1,4 +1,14 @@
 ---
+deep: 100       # places that each way gives
+words: 0.5      # what a place counts for by words
+meaning: 1      # by meaning
+position: 1     # by position
+smooth: 20      # a place counts 1 / (smooth + place): with more, the first places stand out less
+of one note: 3  # passages of one note that the search over the notes may bring in
+wait: 2         # seconds that a question may wait for its numbers
+model: qwen/qwen3-embedding-8b  # who turns a text into numbers
+numbers: 1024   # how many of them are kept
+longest: 220    # words in one passage at the most
 ---
 # 1. Find
 
@@ -23,13 +33,20 @@ A question that goes on from the last one ("and if he takes?") is looked for twi
 **When it cannot work:** without the numbers for the meaning it goes by words and position, and without a shelf by the words of the notes.
 It never stops an answer.
 
+After a change of `model`, `numbers` or `longest`, `chess-coach shelf build` has to run again.
+Until then the search goes by words and position.
+`python -m evals.finding` says how often the right passage is found.
+
+## Words: a question
+
+Before the question goes to the small model.
+The passages go to it as they are.
+
+```
+Instruct: Given what a player wrote to a chess coach, find the passages that answer it
+Query: {{question}}
+```
+
 ## Still in the code
 
-- `shelf.finding.DEEP`: how many places each way gives
-- `shelf.finding.SMOOTH`: how little the first places count for more than the next ones
-- `shelf.finding.PER_NOTE`: how many passages of one note the search over the notes brings in
-- `shelf.vectors.MODEL`: who turns a text into numbers
-- `shelf.vectors.DIMENSIONS`: how many numbers are kept of each text
-- `shelf.vectors.ASKED`: the words before the question, for that model
-- `shelf.vectors.PATIENCE`: how many seconds it may take
-- `shelf.passages.MOST_WORDS`: how long a passage is at the most
+- `shelf.store.TITLE`: what a word counts for in the title of a passage
