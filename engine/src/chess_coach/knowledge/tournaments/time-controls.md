@@ -10,7 +10,7 @@ So 15+10 means fifteen minutes each, plus ten seconds a move.
 To compare two of them, add sixty times the second number: 15+10 is worth about twenty-five minutes.
 By that count over-the-board chess calls ten minutes or less blitz, more than ten and less than sixty rapid, and an hour or more standard or classical.
 Websites draw the lines a little differently, and call the very shortest games bullet.
-With an increment you can always finish a won game; without one the clock is a weapon.
+With an increment every move gives you a few seconds back, so a won game can usually be finished, though you can still run out of time; without one the clock is a weapon.
 
 ## Asked
 
