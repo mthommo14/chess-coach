@@ -323,7 +323,8 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       stay();
       // Away from the edges, because the answers to press come up from below a moment later.
       row.scrollIntoView({ block: !arrived ? 'nearest' : row.clientHeight > box.clientHeight / 2 ? 'start' : 'center' });
-      follow = arrived ? { on: left() <= AT_END, went: top() } : afterScroll(follow, top(), left());
+      if (arrived && left() > AT_END) return hold(row, row.offsetTop - top());
+      follow = arrived ? wentTo(top()) : afterScroll(follow, top(), left());
       note();
     },
     end: () => {

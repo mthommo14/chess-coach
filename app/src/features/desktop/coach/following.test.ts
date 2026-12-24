@@ -180,6 +180,23 @@ test('each thread keeps the place where the reader was', () => {
   expect(box.scrollTop).toBe(130);
 });
 
+test('a thread opens at the move on the board, also when what stands over it turns out to be lower than it was taken for', () => {
+  open('opens');
+  const now = row('now', 100, 'say');
+  row('after', 900, 'say');
+  now.scrollIntoView = () => void (box.scrollTop = now.offsetTop - 150);
+  talk.bring(now, true);
+  expect(now.offsetTop - box.scrollTop).toBe(150);
+  // The messages out of sight have a height by guess until the browser comes to them.
+  tall.set(list.children[1]!, 120);
+  jest.advanceTimersByTime(200);
+  expect(now.offsetTop - box.scrollTop).toBe(150);
+  // The reader is not held there.
+  scrolls(200);
+  jest.advanceTimersByTime(200);
+  expect(box.scrollTop).toBe(200);
+});
+
 test('a window of another width leaves who follows at the end, though the rows got taller', () => {
   open('width');
   wide = 400;
