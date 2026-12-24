@@ -65,6 +65,21 @@ const asks = (words = 'Why?') => page.run(({ askIn }) => askIn(thread().id, word
 const toast = () => page.run((app) => app.toast())!;
 const words = () => thread().chat.items.map((item) => (item.kind === 'assistant' ? item.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join('') : item.text));
 
+test('a move that was lined up is made on its own board, and the player stays at the one beside it', () => {
+  page.run(({ playOnBoard, addBoard, workspace }) => {
+    workspace.change((board) => ({ ...board, opponent: null }));
+    playOnBoard('e2e4');
+    addBoard('start');
+  });
+  const [first, second] = thread().boards.map((board) => board.id) as [string, string];
+  page.run(({ playOnBoard }) => playOnBoard('c7c5', first));
+  const moves = () => thread().boards.map((board) => board.line.moves.map((move) => move.san));
+  expect(moves()).toEqual([['e4', 'c5'], []]);
+  expect(thread().active).toBe(second);
+  page.run(({ playOnBoard }) => playOnBoard('d2d4'));
+  expect(moves()).toEqual([['e4', 'c5'], ['d4']]);
+});
+
 describe('a thread that is deleted while the coach answers', () => {
   let id: string;
   let tell!: Tell;

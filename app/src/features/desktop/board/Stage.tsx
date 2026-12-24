@@ -14,6 +14,7 @@ import { other, type Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { usePick } from '../store/pick';
 import { conceals, controllerOf, isLoading, isPicture, stripOf } from '../store/status';
+import { boardOnShow } from '../store/threads';
 import { useBoard } from '../store/workspace';
 import { DeskBoard } from './DeskBoard';
 import { Edge, Ranks } from './Edge';
@@ -84,9 +85,10 @@ function Position({ size }: { readonly size: number }) {
   const label = ai && !board.show && !board.trial ? (ai.moves[board.line.cursor - 1]?.label ?? null) : null;
   const over = overlayOf(board, { fen, review, label, engine: best ? best.split(' ') : [] });
   const ahead = aheadOf(board, ai);
+  const meant = usePick((space) => boardOnShow(space).id) === board.id;
   const glimpse = useGlimpse();
   // The board of the store waits under it. No hand comes to this one: a press anywhere ends it first.
-  const passing = glimpse && { fen: glimpse.fen, lastMove: glimpse.last, interactive: false, ahead: null, grade: null, arrows: [], squares: [], glimpse: true };
+  const passing = meant && glimpse && { fen: glimpse.fen, lastMove: glimpse.last, interactive: false, ahead: null, grade: null, arrows: [], squares: [], glimpse: true };
   return (
     <DeskBoard
       // Each board has its own selection and marks, and one does not glide into another.
@@ -98,7 +100,8 @@ function Position({ size }: { readonly size: number }) {
       course={courseOn(board)}
       solved={solvedOf(board)}
       interactive={!gone && ahead === null && canMove(board)}
-      onMove={playOnBoard}
+      // A move that was lined up is made when its turn comes, and the player can be at the board beside this one by then.
+      onMove={(uci) => playOnBoard(uci, board.id)}
       ahead={ahead}
       frame={gone || who === 'you' ? null : who}
       grade={over.grade}

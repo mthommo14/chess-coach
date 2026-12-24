@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useAppearance, wornColor } from '../appearance';
 import { newGame, setUp } from '../board/play/open';
 import { addBoard, closeBoard, deleteThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, visit } from '../drive/actions';
-import { hangBoard, hangThread, putAway, putBack } from '../drive/boards';
+import { hangBoard, hangThread, layBeside, putAway, putBack } from '../drive/boards';
 import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
 import { hangingBeside, hangingFirst } from '../store/hanging';
 import type { LibraryView } from '../store/model';
@@ -28,7 +28,7 @@ export function usePlaces() {
   return sidePlaces({ name: player ? player.name || player.username : null, games: player?.games ?? null, due: training?.again.due ?? null, live: Boolean(aiGames?.running) });
 }
 
-export function ThreadRail({ width, phone, worn, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly worn: ThreadColor; readonly onNew: () => void; readonly onAll: () => void }) {
+export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly beside: string | null; readonly worn: ThreadColor; readonly onNew: () => void; readonly onAll: () => void }) {
   const look = useAppearance();
   const looking = usePick(isLooking);
   const active = usePick((space) => boardOnShow(space).id);
@@ -43,6 +43,7 @@ export function ThreadRail({ width, phone, worn, onNew, onAll }: { readonly widt
       color={worn}
       boards={boards}
       active={active}
+      beside={beside}
       edit={
         looking
           ? undefined
@@ -50,6 +51,7 @@ export function ThreadRail({ width, phone, worn, onNew, onAll }: { readonly widt
               onRename: renameBoard,
               onClose: closeBoard,
               onHang: hangBoard,
+              onBeside: phone ? undefined : layBeside,
               onBack: putBack,
               onAdd: addBoard,
               canCopy,

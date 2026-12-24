@@ -1,5 +1,6 @@
 // A board comes forward from where it hangs, and the one before it goes back there. The boards on the table are things of
-// it (table/things.ts); the small ones say here where they hang, so that each way begins where the board is seen.
+// it (table/things.ts); the small ones say here where they hang, at the far edge or one step back among all of them, so that
+// each way begins where the board is seen.
 import { useLayoutEffect, useRef, type RefCallback } from 'react';
 
 import type { Rect } from '../../geometry';
@@ -10,16 +11,20 @@ import { drawn } from '../table/way';
 
 type OnTable = 'board' | 'beside';
 const TABLE: readonly OnTable[] = ['board', 'beside'];
+type Places = ReadonlyMap<string, Rect>;
+const NOWHERE: Places = new Map();
 /** A board that goes back is under the one that comes, and over the sheets. `page.css` has the others. */
 const UNDER = 19;
+/** From this many times its size its name would be as high as a hand. */
+const LARGE = 1.6;
 
 /** The small boards on the page by the ids of theirs, and where the edge has them. */
 const nodes = new Map<string, HTMLElement>();
-let hanging: ReadonlyMap<string, Rect> = new Map();
+let hanging: Places = NOWHERE;
 /** How far a finger has pulled the edge along. */
 let scrolled = () => 0;
-/** Where a board was seen as a hand pressed it or let it go: nearer the truth than where it hangs. */
-let seen: { readonly id: string; readonly place: Rect } | null = null;
+/** Where boards were seen as a hand pressed one or let it go, or as all of them went: nearer the truth than where they hang. */
+let seen: Places = NOWHERE;
 /** Those that are on their way to another place at the edge. */
 const going = new Map<string, Animation>();
 
@@ -48,6 +53,14 @@ function slide(id: string, node: HTMLElement, from: { readonly x: number; readon
 /** From the window to the edge, which a finger can have pulled along. */
 const alongside = ({ x, y }: Rect) => ({ x: x + scrolled(), y });
 
+/** For what is drawn next. Where something had lain there already nobody asks, so it is forgotten after that. */
+function remember(places: Places) {
+  seen = places;
+  setTimeout(() => {
+    if (seen === places) seen = NOWHERE;
+  });
+}
+
 export const cards = {
   /** `ref={cards.ref(id)}` makes an element the small board of this one. */
   ref(id: string): RefCallback<HTMLElement> {
@@ -65,18 +78,28 @@ export const cards = {
   },
   node: (id: string): HTMLElement | null => nodes.get(id) ?? null,
   /**
-   * The edge has laid them out. Those that hang somewhere else now go there, and a new one comes down over the edge of the
-   * window. The one in the hand is left alone. `along` is how far the edge is pulled along, and `by` how much of that is new.
+   * The edge has laid them out. Those that hang somewhere else now go there, a new one comes down over the edge of the
+   * window, and those that were seen somewhere else until now come from there. `lies` are on the table, and only their names
+   * are left here; the one in the hand is left alone. `along` is how far the edge is pulled along, and `by` how much of that
+   * is new.
    */
-  hang(places: ReadonlyMap<string, Rect>, held: string | null, along: () => number, by = 0) {
+  hang(places: Places, { lies, held, along, by }: { readonly lies: readonly (string | null)[]; readonly held: string | null; readonly along: () => number; readonly by: number }) {
     const before = hanging;
     hanging = places;
     scrolled = along;
     if (before.size === 0) return;
+    // More than the one that a hand let go: all of them come back to the edge.
+    const all = seen.size > 1;
     for (const [id, to] of places) {
-      const was = before.get(id);
       const node = nodes.get(id);
-      if (!node || id === held || (was && was.x + by === to.x)) continue;
+      if (!node || id === held) continue;
+      const from = all && !lies.includes(id) ? seen.get(id) : undefined;
+      if (from) {
+        cards.back(id, from);
+        continue;
+      }
+      const was = before.get(id);
+      if (was && was.x + by === to.x) continue;
       const { x, y } = going.has(id) ? drawnAt(node) : (was ?? { x: to.x - by, y: to.y - to.h });
       slide(id, node, { x: x + by, y }, to, LAY_MS);
     }
@@ -87,61 +110,71 @@ export const cards = {
     return place ? { ...place, x: place.x - scrolled() } : null;
   },
   /** The board that is on show now was seen here as it was pressed, and comes forward from there. */
-  comesFrom(place: Rect) {
-    const mine = { id: workspace.onShow().id, place };
-    seen = mine;
-    // React draws it before that, and where it had lain there already nobody has asked.
-    setTimeout(() => {
-      if (seen === mine) seen = null;
-    });
-  },
+  comesFrom: (place: Rect) => remember(new Map([[workspace.onShow().id, place]])),
+  /** All of them go somewhere else next, and each from where it is seen at this moment. */
+  leave: () => remember(new Map([...nodes].map(([id, node]) => [id, rectOf(node)]))),
+  /** Where this one was seen until now, if it has just left there. */
+  seenAt: (id: string): Rect | null => seen.get(id) ?? null,
   /** One is let go here, and goes back to the edge. */
   drop(id: string, from: Rect) {
     const node = nodes.get(id);
     const to = hanging.get(id);
     if (node && to) slide(id, node, alongside(from), to, DOWN_MS);
   },
-  /** The board that lay on the table here goes back to its place at the edge. */
+  /** The board that lay here goes back to its place at the edge. */
   back(id: string, from: Rect) {
     const node = nodes.get(id);
     const to = hanging.get(id);
     if (!node?.animate || !to || isStill()) return;
-    node.animate([{ transform: drawn({ ...alongside(from), s: from.w / to.w }), zIndex: UNDER }, { transform: drawn({ x: to.x, y: to.y, s: 1 }), zIndex: UNDER }], { duration: BACK_MS, easing: DRAWER });
-    // Its name would be as high as a hand while the board is still large.
+    const times = from.w / to.w;
+    node.animate([{ transform: drawn({ ...alongside(from), s: times }), zIndex: UNDER }, { transform: drawn({ x: to.x, y: to.y, s: 1 }), zIndex: UNDER }], { duration: BACK_MS, easing: DRAWER });
+    if (times < LARGE) return;
     for (const name of node.querySelectorAll('.lip, .whole-name')) name.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: BACK_MS, easing: 'linear' });
   },
 };
 
-/** `board` and `beside` are the ids of what lies on the table. To be used before `useTable`, which takes them there. */
-export function useForward(board: string, beside: string | null) {
-  const before = useRef<Readonly<Record<OnTable, string | null>> | null>(null);
-  /** Where the two hung before this change. */
-  const hung = useRef<Readonly<Record<string, Rect | null>>>({});
+type Lies = Readonly<Record<OnTable, string | null>>;
+/** What lay there, whether everything was one step back, and where the boards hung. */
+interface Before {
+  readonly lies: Lies;
+  readonly stepped: boolean;
+  readonly hung: Places;
+}
+
+/** What has come to the table comes from where it was seen, and what is gone from it goes back to its place. */
+function forward({ lies: was, stepped, hung }: Before, now: Lies, steps: boolean) {
+  // One step back the boards on the table only go where they are laid.
+  if (steps) return;
+  const lay = (name: OnTable): Rect | null => table.mover(name)?.seen() ?? table.plan()?.things[name] ?? null;
+  const places = { board: lay('board'), beside: lay('beside') };
+  for (const name of TABLE) {
+    const id = now[name];
+    if (id === null || (was[name] === id && !stepped)) continue;
+    const other = stepped ? undefined : TABLE.find((one) => was[one] === id);
+    const from = other ? places[other] : (cards.seenAt(id) ?? hung.get(id) ?? cards.placeOf(id));
+    if (from) table.from(name, from);
+  }
+  if (stepped) return;
+  for (const name of TABLE) {
+    const id = was[name];
+    const place = places[name];
+    if (id !== null && place && !TABLE.some((one) => now[one] === id)) cards.back(id, place);
+  }
+}
+
+const hungNow = (): Places => new Map([...hanging.keys()].map((id) => [id, cards.placeOf(id)!]));
+
+/**
+ * `board` and `beside` are the ids of what lies on the table, and `steps` whether that is seen from one step back. To be
+ * used before `useTable`, which takes them there.
+ */
+export function useForward(board: string, beside: string | null, steps: boolean) {
+  const before = useRef<Before | null>(null);
   useLayoutEffect(() => {
-    const now = { board, beside };
-    const was = before.current;
-    before.current = now;
-    const pressed = seen;
-    seen = null;
-    if (was) {
-      const lies = (name: OnTable): Rect | null => table.mover(name)?.seen() ?? table.plan()?.things[name] ?? null;
-      const places = { board: lies('board'), beside: lies('beside') };
-      for (const name of TABLE) {
-        const id = now[name];
-        if (id === null || was[name] === id) continue;
-        const other = TABLE.find((one) => was[one] === id);
-        const from = other ? places[other] : pressed?.id === id ? pressed.place : (hung.current[id] ?? cards.placeOf(id));
-        if (from) table.from(name, from);
-      }
-      for (const name of TABLE) {
-        const id = was[name];
-        const place = places[name];
-        if (id !== null && place && id !== board && id !== beside) cards.back(id, place);
-      }
-    }
+    if (before.current) forward(before.current, { board, beside }, steps);
     // Asked once more as it is left, when the edge has not been laid out for the next ones yet.
     return () => {
-      hung.current = Object.fromEntries([...hanging.keys()].map((id) => [id, cards.placeOf(id)]));
+      before.current = { lies: { board, beside }, stepped: steps, hung: hungNow() };
     };
-  }, [board, beside]);
+  }, [board, beside, steps]);
 }

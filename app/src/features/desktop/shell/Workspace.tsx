@@ -9,7 +9,6 @@ import { useAppearance, wornColor } from '../appearance';
 import { isSettingUp, newGame } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { hasSides } from '../board/sides';
-import { Stage } from '../board/Stage';
 import { Coach } from '../coach/Coach';
 import { Scoresheet } from '../coach/Scoresheet';
 import { focusComposer } from '../coach/TextBox';
@@ -20,12 +19,13 @@ import { useOver } from '../over';
 import { usePage } from '../page';
 import type { LibraryView } from '../store/model';
 import { titleOf } from '../store/names';
-import { usePick } from '../store/pick';
+import { usePick, usePickSame } from '../store/pick';
 import { wayBack } from '../store/status';
-import { activeThread, boardOnShow, isLooking, tintOf } from '../store/threads';
+import { activeThread, boardOnShow, isLooking, pairOf, tintOf } from '../store/threads';
 import { workspace } from '../store/workspace';
 import { Tip } from '../Tip';
 import { useForward } from './boards/forward';
+import { OnTable } from './boards/OnTable';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useFold } from './fold/fold';
 import { menu, useMenu } from './fold/menu';
@@ -71,6 +71,10 @@ export function Workspace() {
   const settingUp = usePick(isSettingUp);
   const names = usePick((space) => hasSides(boardOnShow(space)));
   const board = usePick((space) => boardOnShow(space).id);
+  // Two boards of the thread can lie beside each other, and one of them is on show. A phone has room for that one only.
+  const pair = usePickSame((space) => (space.library === null ? pairOf(activeThread(space)) : null));
+  const [left, right] = (phone ? null : pair) ?? [board, null];
+  const beside = left === board ? right : left;
   const place = usePick((space) => space.library ?? space.active);
   const thread = usePick((space) => titleOf(activeThread(space)));
   const places = usePlaces();
@@ -89,10 +93,10 @@ export function Workspace() {
 
   const moved = useKept();
   // The board of an open page has its place on a table. A phone has room for it only where one thing of the page is open.
-  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
+  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, two: right === null ? null : board === right ? 'r' : 'l', up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
-  useForward(board, null);
+  useForward(left, right, false);
   useTable(plan, lying, moved);
   useFold(plan, library, menuNow);
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };
@@ -153,26 +157,22 @@ export function Workspace() {
   };
   usePageKeys(acts);
   const kept = useFocusKept(board);
+  const lies = { two: right !== null, plan, worn, kept };
 
   return (
     // The page of the library leaves the board its room.
     <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-page={library ?? undefined} style={{ top: (typing ?? finding)?.top, ['--b' as string]: `${plan.size}px` }}>
       <ErrorBoundary root>
-        <Drivers />
+        <Drivers beside={beside} />
         <Skips onText={type} />
         {/* Where one is now, for who does not see that another thread or page has come. */}
         <span className="sr-only" role="status">{here.moved ? title : ''}</span>
-        {hold === 'side' ? null : <ThreadRail width={frame.width} phone={phone} worn={worn} onNew={begin} onAll={toggleList} />}
-        {/* A piece goes with the hand. The browser would carry off the text that is chosen on the page instead. */}
-        <main ref={thing('board')} className="stage" id="board" aria-label="Board" data-thread={worn} inert={listOver || things.board?.away} onDragStart={(event) => event.preventDefault()} {...kept}>
-          <div className="still" inert={up}>
-            <ErrorBoundary key={board}>
-              <Stage size={plan.size} names={plan.names} />
-            </ErrorBoundary>
-          </div>
+        {hold === 'side' ? null : <ThreadRail width={frame.width} phone={phone} beside={beside} worn={worn} onNew={begin} onAll={toggleList} />}
+        <OnTable at="board" id={left} meant={left === board} away={listOver || things.board?.away === true} under={up} {...lies}>
           {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={() => setRaised(false)} /> : null}
-        </main>
-        <Pill phone={phone} room={things.pill?.w ?? 0} boarded={lying.page !== 'none'} away={things.pill?.away === true} heard={inSight.talk && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
+        </OnTable>
+        {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={false} {...lies} />}
+        <Pill phone={phone} away={things.pill?.away === true} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
         {things.score ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>Scoresheet</h2>} />}

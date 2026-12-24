@@ -51,8 +51,11 @@
 .card.behind::before {
   content: none;
 }
+/* A button would put it in its middle, and the lip would lie over the last rank. */
 .card > .small-board {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
   border-radius: var(--r-mark) var(--r-mark) 0 0;
 }
 .lip,
@@ -155,6 +158,11 @@
   z-index: 19;
   border-radius: var(--r-board);
   background: var(--table-2);
+}
+/* The board that lies there would go back. */
+.room.over {
+  z-index: 21;
+  opacity: 0.7;
 }
 
 /* ---------- beside them ---------- */

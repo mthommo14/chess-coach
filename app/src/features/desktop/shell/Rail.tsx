@@ -94,15 +94,15 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
     const place = places.get(active);
     if (phone && place && shown.current !== active && (place.x < before || place.x + place.w > before + row.clientWidth - ROOM_FOR_ALL)) row.scrollLeft = place.x - 8;
     shown.current = active;
-    cards.hang(places, inHand, () => row.scrollLeft, row.scrollLeft - before);
-  }, [edge, inHand, phone, active]);
+    cards.hang(places, { lies: [active, beside], held: inHand, along: () => row.scrollLeft, by: row.scrollLeft - before });
+  }, [edge, inHand, phone, active, beside]);
 
   const inSight = new Set([...edge.own.map(({ id }) => id), ...edge.others.map(([first]) => first!.id)]);
   const waits = [...boards, ...threads.map((thread) => ({ id: thread.active, state: thread.state }))].some(({ id, state }) => !inSight.has(id) && CALLS.includes(state));
   return (
     <div ref={rail} className="rail" data-ground="table">
       <div className="along" style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
-        {held?.room ? <i className="room" style={{ left: held.room.at.x, top: held.room.at.y, width: held.room.at.w, height: held.room.at.h }} /> : null}
+        {held?.room ? <i className={`room${beside === null ? '' : ' over'}`} style={{ left: held.room.at.x, top: held.room.at.y, width: held.room.at.w, height: held.room.at.h }} /> : null}
         {edge.own.length > 0 ? <BoardTabs edge={edge} color={color} boards={own} active={active} beside={beside} edit={edit} hover={hover} onHeld={setHeld} onOpen={onBoard} /> : null}
         {edge.others.length > 0 ? <Threads edge={edge} threads={others} of={of} hover={hover} onHeld={setHeld} /> : null}
         <MenuBtn title="Something new" label="Something new" className="something-new" bare items={newItems({ edit, onNew, onPaste: () => setPasting(true) })}>

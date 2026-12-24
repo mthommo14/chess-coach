@@ -77,6 +77,8 @@ export const table = {
     return planOf(last.plan.frame, { ...last.lying, ...lying }, moved ?? last.moved);
   },
   mover: (name: Thing): Mover | null => movers.get(name) ?? null,
+  /** The board that is on show, where two lie beside each other. */
+  meant: (): 'board' | 'beside' => (last?.lying.two === 'r' ? 'beside' : 'board'),
   /** When it is laid next it comes from here: another board is on it, and was seen here until now. */
   from(name: Thing, seen: Rect) {
     starts.set(name, seen);

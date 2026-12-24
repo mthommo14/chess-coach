@@ -24,7 +24,7 @@ import { cut } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
 import { contextOf } from '../store/status';
 import { givesAway, helpedWith, lessonBoard, setBoard, tells } from '../store/subjects';
-import { boardOf, changeThread, openThread, putBoard, threadOf, touch } from '../store/threads';
+import { boardOf, changeThread, layBeside, openThread, putBoard, showBoard, threadOf, touch } from '../store/threads';
 import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
 import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, waitingFor, wordsFrom } from '../store/words';
 import { newId, workspace } from '../store/workspace';
@@ -384,7 +384,12 @@ function onBoard(turn: Turn, event: BoardEvent) {
     const { orientation } = event;
     const base = positionBoard(id, event.lead?.fen ?? event.fen, { name: cut(event.caption), side: orientation, orientation });
     if (turn.second && workspace.board(id)) change(() => base, id);
-    else turn.second = putBeside(turn, base);
+    else {
+      const first = turn.board;
+      turn.second = putBeside(turn, base);
+      // It lies beside the one it is to be seen with, unless the player has gone to another board in the meantime.
+      if (turn.board === id) update((space) => layBeside(showBoard(space, first), id, 'r'));
+    }
     change((board) => showEvent(board, event, plays(id)), id);
     return;
   }

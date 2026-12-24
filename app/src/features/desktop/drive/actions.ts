@@ -264,11 +264,12 @@ export const lookAt = (boards: readonly Board[], active?: string) => update((spa
 
 // ---------- on the board ----------
 
-/** A move by the player, whatever it means there. */
-export function playOnBoard(uci: string) {
+/** A move by the player, whatever it means there. `on` is a board that lies on the table, and otherwise it is the one on show. */
+export function playOnBoard(uci: string, on: string = workspace.onShow().id) {
   if (workspace.onShow().subject.kind === 'walk') lessonGoesOn();
   else settle();
-  const before = workspace.onShow();
+  // A page that gave way to the thread can have led to a board that was there already.
+  const before = workspace.board(on) ?? workspace.onShow();
   const { id } = before;
   const drilled = drillOf(before);
   if (drilled && !before.trial && drillTurn(drilled) === 'you' && before.line.cursor === before.line.moves.length) {

@@ -1,0 +1,39 @@
+/* Two boards beside each other: under each stands which it is. As high as `LABEL` in geometry.ts. */
+
+.which {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 34px;
+  color: var(--on-table-2);
+  font: var(--t-ui);
+}
+.which[data-meant] > b {
+  color: var(--on-table);
+}
+.which > b {
+  padding-bottom: 4px;
+  font: inherit;
+  font-weight: 600;
+}
+.which > button {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-control);
+  color: inherit;
+  font: var(--t-small);
+}
+.which > button:focus-visible {
+  outline-color: var(--lamp);
+}
+@media (hover: hover) {
+  .which > button:hover {
+    background: var(--press);
+    color: var(--on-table);
+  }
+}

@@ -557,6 +557,9 @@ describe('an answer that is read back goes on where it was left', () => {
     asks();
     await wait();
     expect(names()).toEqual([null, 'A rook']);
+    // The two are to be seen together, and the new one is the one that is meant.
+    expect(thread().pair).toEqual(thread().boards.map((board) => board.id));
+    expect(onShow().name).toBe('A rook');
     await comesBack([rook('one', 'A rook'), text('Look here.'), rook('two', 'And again')]);
     expect(names()).toEqual([null, 'And again']);
     expect(onShow().show).toMatchObject({ event: 'two' });

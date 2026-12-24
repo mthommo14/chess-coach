@@ -62,6 +62,19 @@ The boards of the open thread hang first, and then the other threads, the one us
 - The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
 - On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
 
+### Two boards beside each other
+
+- A board of the open thread that is pulled down off the edge lies beside the one on the table, at the side where it is let go.
+  The table makes room while it is still in the hand, and Escape or the way back up puts everything where it was.
+  "Put it beside" in its menu does the same, and so does the coach with a second board that belongs to the first.
+- Both can be played on and gone through, and a move is answered on either.
+  The one that was touched last is meant: the pill stands under it, its name is the brighter one, and the scoresheet and the coach speak of it.
+  What plays by itself only goes on there.
+- A third one takes the place of the one on its side, and another board of the thread lies there alone.
+  The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
+- "Put it back" under each hangs it up again, and the other one has the table for itself.
+- A phone shows one board at a time and has no room for this.
+
 ## Threads and boards
 
 A thread is a conversation and its boards.
@@ -174,7 +187,7 @@ It is the same build that analyses the games on the server.
 
 ## What goes on by itself
 
-At most one thing at a time, and only on the board on show: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
+At most one thing at a time, and only on the board on show, or on the one of two that is meant: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
 
 - A line of the coach that has a point stops there, with a dot under that move on the scoresheet, and the words are "Here is the point. Play on?".
   One without a point is played whole.

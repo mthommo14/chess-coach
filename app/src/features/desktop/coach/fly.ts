@@ -10,14 +10,17 @@ import { table } from '../shell/table/things';
 const PRINTED_UNTIL = 0.1;
 const BOARD_FROM = 0.55;
 
+/** The one on show, where two lie beside each other. */
+const BOARD = '#board .board-wrap';
+
 let landing: (() => void) | null = null;
 
 /** Where the squares of the board are, or are on their way to. */
 function squares(): Rect | null {
-  const board = document.querySelector('.app > .stage .board-wrap');
+  const board = document.querySelector(BOARD);
   if (!board) return null;
   const { left: x, top: y, width } = board.getBoundingClientRect();
-  const [seen, place] = [table.mover('board')?.seen(), table.plan()?.things.board];
+  const [seen, place] = [table.mover(table.meant())?.seen(), table.plan()?.things[table.meant()]];
   if (!seen || !place || seen.w === 0) return { x, y, w: width, h: width };
   const grows = place.w / seen.w;
   const w = width * grows;
@@ -28,7 +31,7 @@ const isSame = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b
 
 /** The board as it is now, as a picture that lies on it. Nothing in it can be pressed, read out or found. */
 function pictureOfBoard(): HTMLElement | null {
-  const board = document.querySelector<HTMLElement>('.app > .stage .board-wrap');
+  const board = document.querySelector<HTMLElement>(BOARD);
   if (!board?.parentElement) return null;
   const picture = board.cloneNode(true) as HTMLElement;
   picture.querySelector('.grid')?.remove();
@@ -66,7 +69,7 @@ export function fly(diagram: SVGElement, show: () => void) {
   const ms = msOf(diagram, '--fly');
   if (!app || !before || ms <= 1 || from.width === 0) return show();
   const was = pictureOfBoard();
-  const board = document.querySelector('.app > .stage .board-wrap');
+  const board = document.querySelector(BOARD);
   if (was) board!.after(was);
   show();
   let going: readonly Animation[] = [];

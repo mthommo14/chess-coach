@@ -1,6 +1,6 @@
 // What happens without a press: Stockfish looks at the board on show, a demonstration and a lesson play on, a puzzle and
 // a drill answer, the opponent moves, and what belongs to a board or a thread is read from the server. Each is one effect
-// over the store. Only the board on show plays or thinks, and nothing does while the page is hidden.
+// over the store. Only what lies on the table plays or thinks, and nothing does while the page is hidden.
 import { useEffect, useRef, useState } from 'react';
 
 import { onServerBack } from '@/api/server';
@@ -26,11 +26,12 @@ import { pauseShow, scoreStep } from '../store/layers';
 import { onReturn } from '../store/hands';
 import { hold } from '../store/line';
 import type { Board } from '../store/model';
+import { usePick } from '../store/pick';
 import { engineMove, owesMove, playFen } from '../store/play';
 import { actOnPuzzle, attemptSaved, drillAnswer, drillOf, gameLoaded, lessonLoaded, morePuzzles, sessionOf, setLoaded, wantsMore } from '../store/subjects';
 import { isLooking } from '../store/threads';
 import { waitingOf } from '../store/waiting';
-import { useBoard, useThread, useWorkspace, workspace } from '../store/workspace';
+import { OnBoard, useBoard, useThread, useWorkspace, workspace } from '../store/workspace';
 import { showToast } from '../toast';
 import { changeDrill } from './actions';
 import { useAiFollowing } from './aiGames';
@@ -44,24 +45,33 @@ import { goWalk, showWalk } from './walks';
 
 const { change } = workspace;
 
-export function Drivers() {
+/** `beside` is the id of the board that lies beside the one on show. */
+export function Drivers({ beside }: { readonly beside: string | null }) {
   const board = useBoard();
-  useLoading(board);
-  useLooking(board);
-  useGoing(board);
-  useBeginning(board);
-  usePuzzle(board);
-  useNextOne(board);
+  useLooking(board, usePick(() => (beside === null ? null : workspace.board(beside))));
+  // Near the player's level has to be known before the first move is made at it.
+  const level = useLevel();
   useWatching();
-  useDrill(board);
-  useOpponent(board);
-  usePlaying(board);
   useAiFollowing();
   useServerWatch();
   useWords();
   useComingBack();
   useEffect(() => carryOn(), []);
   useEffect(() => followAhead(readAhead), []);
+  return [board.id, beside].map((id) => id && <OnBoard key={id} value={id}><OneBoard level={level} goes={id === board.id} /></OnBoard>);
+}
+
+/** What happens on one board of the table. What plays on by itself only `goes` on the board on show, but a move is answered on either. */
+function OneBoard({ level, goes }: { readonly level: Level; readonly goes: boolean }) {
+  const board = useBoard();
+  useLoading(board);
+  useGoing(board, goes);
+  useBeginning(board);
+  usePuzzle(board);
+  useNextOne(board);
+  useDrill(board);
+  useOpponent(board, level);
+  usePlaying(board);
   return null;
 }
 
@@ -95,10 +105,13 @@ function useLoading(board: Board) {
 
 // ---------- Stockfish ----------
 
-function useLooking(board: Board) {
+/** At the two positions on the table first, and then at what is around each. */
+function useLooking(board: Board, beside: Board | null) {
   const { lines } = useAppearance();
   const looks = looksFor(board, useReview(board).data, lines);
-  const asked = JSON.stringify(looks);
+  const { data: review } = useReview(beside ?? board);
+  const others = beside ? looksFor(beside, review, lines) : [];
+  const asked = JSON.stringify([...looks.slice(0, 1), ...others.slice(0, 1), ...looks.slice(1), ...others.slice(1)]);
   useEffect(() => engine.look(JSON.parse(asked)), [asked]);
 
   // Each move of a line that is being shown keeps the score it was given first.
@@ -120,8 +133,10 @@ const REPLY_LEAST_MS = 450;
 /** So long the page waits to hear which step is nearest the player's own level. */
 const LEVEL_WAIT_MS = 3000;
 
+type Level = { readonly level: Strength['level'] | null } | null;
+
 /** The player's level, or no level at all when it does not come in time. */
-function useLevel(): { readonly level: Strength['level'] | null } | null {
+function useLevel(): Level {
   const { data, error } = useStrength();
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -132,11 +147,9 @@ function useLevel(): { readonly level: Strength['level'] | null } | null {
   return data ?? (late || error ? { level: null } : null);
 }
 
-function useOpponent(board: Board) {
+function useOpponent(board: Board, level: Level) {
   // They are read before a game begins, so that one goes on when the server does not.
   const steps = useSteps().data;
-  // Near the player's level has to be known before the first move is made at it.
-  const level = useLevel();
   const step = board.opponent === null ? null : stepOf(board.opponent, steps, level);
   const { status } = useEngine();
   const fen = owesMove(board) && step && status !== 'failed' ? playFen(board) : null;
@@ -162,9 +175,9 @@ function useOpponent(board: Board) {
 
 // ---------- what goes on by itself ----------
 
-function useGoing(board: Board) {
+function useGoing(board: Board, goes: boolean) {
   const { pace } = useAppearance();
-  const going = goingOf(board, pace);
+  const going = goes ? goingOf(board, pace) : null;
   const { id } = board;
   const [at, ms, does] = going ? [`${id} ${going.at}`, going.ms, going.does] : ['', 0, null];
   const since = useRef({ step: '', at: 0 });
