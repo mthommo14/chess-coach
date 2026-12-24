@@ -423,6 +423,7 @@ Two sides play a whole game while the player watches: Claude models on this mach
 - What the coach is told is in `src/chess_coach/coach/playbook/`, in small files whose [README](src/chess_coach/coach/playbook/README.md) explains the layers.
   The system prompt holds who the coach is, the rules that always hold and which tool each question starts with.
   How to do one job (review a game, build puzzles, teach an opening) comes with the first result of that job's tools, once in a conversation.
+- How an answer comes to be is in `src/chess_coach/harness/`, one file a step, from the search for material to the marking of the answer. Its [map](src/chess_coach/harness/MAP.md) says how to change a sentence or a number and see what it did.
 - Isolation: no built-in tools (`tools=[]`), no user, project or local settings, `CLAUDE.md` files or plugins (`setting_sources=[]` plus `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`), no skills (`skills=[]`), no other MCP servers or claude.ai connectors (`strict_mcp_config=True`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`), no auto memory (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`), `permission_mode="dontAsk"` so anything not pre-approved is denied, and a dedicated empty working directory, `<data>/coach_workdir/`.
   Claude Code still lists its bundled skill names and built-in plugins in the session metadata, but without the Skill or Agent tools the coach cannot use them.
 - Sessions: a conversation's first turn creates an Agent SDK session whose id is the `session_id` the app sees; later turns resume it.
