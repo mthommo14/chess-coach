@@ -320,6 +320,18 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - Below it are what costs most, the first moves the player meets most, as bars of won, drawn and lost with White and with Black, and the part of the game in which lost games turned.
 - What rests on fewer than twenty games says so.
 
+### AI games
+
+- While a game is played, the page begins with it: a sentence about who is winning, and both sides with their last move, why it was played and how long it took (`library/ai/Live.tsx`).
+  The side that thinks counts its seconds, and between the two lies the opinion of Stockfish, in the way the player has chosen to see it.
+- What a side says has the same lines however long it is, so nothing on the page moves when a move comes.
+- In a game of the player's own there is no opinion, because it would tell them how they stand.
+- Whoever starts a game chooses both sides and how long a model thinks, and reads what it takes before the button (`planOf` in `library/ai/words.ts`).
+  The minutes are those of the last games like it, once there are three.
+- "Who leads" is the table of a tournament over all finished games: a point for a win and a half for a draw.
+  A game of a player against itself does not count, and with fewer than twenty games each the page says that they do not show who is stronger.
+- Each finished game has its graph, and lies on the board at the move it turned on.
+
 ### Puzzles
 
 - The page begins with the set at hand, puzzle by puzzle, each with a mark for how it went.
@@ -356,6 +368,15 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - "Seen in your games" stands there only when there is a number for it: an opening by its name, and all else by the reason the path gives for it (`library/encyclopedia/mine.ts`).
 - At the end come how to practise it, what goes with it, and the notes before and after it in its topic.
   Where the moves of a game are from is said last and quietly.
+
+### You
+
+- The page has four parts beside its contents: the player, what the coach keeps in mind, looks and settings, and who plays here.
+- What is known about the player can be put right in the place where it is said.
+- What the coach keeps in mind is there in full, with a plan as a list of days in which today stands out.
+  It is changed by telling the coach in the box at the foot of the page.
+  It is deleted for good after a question, and the button that has the focus then is the one that keeps it.
+- Removing a player stands apart at the end of its part, says what goes with them, and can be undone in the same place.
 
 ## The menu, the search and the pages are one shape
 
