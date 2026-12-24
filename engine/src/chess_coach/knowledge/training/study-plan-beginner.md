@@ -1,7 +1,7 @@
 ---
 title: Your first months
 level: beginner
-keywords: I just learned the rules what next, new to chess, where do I start, beginner plan, how to improve as a beginner, first steps, how do I get better at chess, how many hours a day, just learned the rules, half an hour a day, 30 minutes a day training plan
+keywords: I just learned the rules what next, new to chess, where do I start, beginner plan, how to improve as a beginner, first steps, how do I get better at chess, how many hours a day, just learned the rules, half an hour a day, 30 minutes a day training plan, only 10 minutes a day, ten minutes a day, stuck at 300, rated 300, rated 400, how long to reach 1000, learn endgames or openings first
 related: training/blunder-check, endgames/queen-mate, mates/ladder-mate, openings/principles, training/puzzle-habits
 ---
 
@@ -38,3 +38,20 @@ Expect to lose a lot at first, because everybody does.
   Leaving pieces where they can be taken, bringing the queen out early, and forgetting what the other side threatens.
   The first costs the most games.
   Before each move, look what your opponent attacks now.
+- I have only ten minutes a day. What should I do?
+  Solve three to five puzzles, slowly and to the end.
+  Once or twice a week use the time for one slow game instead, and look at the moment that decided it.
+  Ten minutes every day does more than an hour now and then.
+- I am rated 300 and cannot get out. What do I do?
+  At this level nearly every game is lost by a piece that was free to take.
+  Before each move ask one question: can they take something now?
+  Play ten minutes or longer, and solve easy puzzles about free pieces.
+  Leave openings alone for now.
+- How long does it take to reach 1000?
+  For many it takes some months of steady play, and for others a year or more.
+  It depends on how often you play slowly and look at your mistakes.
+  Do not count the weeks: count the pieces you gave away in your last ten games.
+- Should I learn endgames or openings first?
+  Endgames, but only the simple ones: mate with a queen, mate with a rook, and bringing a pawn home.
+  For the opening the rules of thumb are enough: centre, pieces out, king safe.
+  You use both in every game, and long lines you never do.

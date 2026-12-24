@@ -1,7 +1,7 @@
 ---
 title: Reviewing your own games
 level: everyone
-keywords: analysis, post-mortem, learning from losses, look at my games, learn from my games, analyse my game, what do I do after a game, find my mistakes
+keywords: analysis, post-mortem, learning from losses, look at my games, learn from my games, analyse my game, what do I do after a game, find my mistakes, find my weaknesses, what are my weaknesses, chess journal, notebook, take notes on my games, chess diary
 patterns: quiet_mistake
 related: training/using-an-engine, computers/evaluation
 ---
@@ -25,6 +25,14 @@ The reason is what you can train, and the move itself rarely comes back.
   Find the first moment where the game changed, and say what you thought there.
   Ask what you missed: a threat, a loose piece, a better plan.
   One lesson per game is enough, and write it down.
+- How do I find out what my weaknesses are?
+  Take your last ten losses and write one word for each: free piece, tactic, opening, plan, endgame, clock.
+  The word that comes up most is your weakness.
+  Work on that alone for a month and count again.
+- Is a chess journal useful? How do I take notes on my games?
+  Yes, if it is short.
+  After each game write one line: the move that changed it, what you thought, and what you will check next time.
+  Read the last ten lines before you play, because the same mistake comes back more often than you expect.
 
 ## Practise
 

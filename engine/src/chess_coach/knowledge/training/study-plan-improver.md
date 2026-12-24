@@ -1,7 +1,7 @@
 ---
 title: Getting from about 800 to 1200
 level: improver
-keywords: how do I get better at chess, how to improve, reach 1000, reach 1200, study plan, what should I study, get better at chess, improve at chess, get to 1000, get to 1200
+keywords: how do I get better at chess, how to improve, reach 1000, reach 1200, study plan, what should I study, get better at chess, improve at chess, get to 1000, get to 1200, 20 40 40 rule, 20/40/40, one long game or many short, same opening all the time, deliberate practice, hours a day grandmaster
 related: training/blunder-check, training/reviewing-games, tactics/forcing-moves, endgames/opposition
 ---
 
@@ -32,3 +32,20 @@ If you have less time, drop the opening work first and the games last.
   It takes months to stop giving pieces away and years to get strong, and it differs a lot from one person to another.
   Steady short practice counts for more than long evenings.
   Play slow games, go over them, and solve a few puzzles most days.
+- What is the 20/40/40 rule?
+  A rule of thumb for club players: 20 percent of your study time on openings, 40 on the middlegame with tactics, and 40 on endings.
+  Nobody has proved the numbers.
+  What is right about it is that openings deserve the smallest part.
+- What is deliberate practice in chess?
+  Practice at one thing you cannot do yet, hard enough to be tiring, with an answer that tells you what was wrong.
+  Playing on and on is not that.
+  Ten puzzles just above your level, with every miss worked out again, are.
+- Is one long game a week better than a few short ones a day?
+  For learning, yes, if you go over it afterwards.
+  A long game shows how you think, and short ones show what you already know.
+  If you have the time, do both: one long game a week and a few of ten or fifteen minutes.
+- Should I always play the same opening?
+  Yes, for some months at least.
+  You meet the same positions again, so you learn from each game.
+  One opening for White and one answer each to 1.e4 and 1.d4 is enough.
+  Change when you are curious, and not because you lost twice.

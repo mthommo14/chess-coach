@@ -1,7 +1,7 @@
 ---
 title: Fast games or slow games?
 level: everyone
-keywords: is blitz bad for you, blitz vs rapid, bullet chess, which time control to improve, should I play blitz, is blitz bad, bullet, which time control to play
+keywords: is blitz bad for you, blitz vs rapid, bullet chess, which time control to improve, should I play blitz, is blitz bad, bullet, which time control to play, addicted to blitz, addicted to chess, stop playing blitz, play too much, one more game
 related: time/instant-moves, tournaments/time-controls, training/reviewing-games
 ---
 
@@ -29,3 +29,8 @@ If your slow games start to look like your fast ones, take a break from the fast
   Only slowly, because you repeat the same mistakes.
   One slow game that you go over afterwards teaches more than a row of quick ones.
   Write down one thing after each game and look for it in the next.
+- I am addicted to blitz. How do I stop?
+  Decide the number of games before you start, and close the page after the last one.
+  Take the app off your phone, or use a website blocker, which Lichess recommends too.
+  Put one slow game in the place of the evening's blitz.
+  If it hurts your sleep, work or friends, talk to somebody.

@@ -1,7 +1,7 @@
 ---
 title: The check before every move
 level: beginner
-keywords: routine, habit, thinking process, safety check, keep losing pieces, keep losing my queen, keep giving pieces away, careless mistakes, blunder every game, stop blundering
+keywords: routine, habit, thinking process, safety check, keep losing pieces, keep losing my queen, keep giving pieces away, careless mistakes, blunder every game, stop blundering, see the threat after I move, see it right after I let go, see my mistake right after
 patterns: hung_moved_piece, left_piece_hanging, allowed_tactic, walked_into_mate, lost_material
 themes: hangingPiece, defensiveMove
 related: tactics/hanging-pieces, tactics/forcing-moves
@@ -36,6 +36,10 @@ The third question has to be asked with the piece on its new square in your mind
   A blunder is a move that throws away a piece or the game.
   Most come from looking only at your own plan.
   After you have chosen a move, ask what they can check or take next, and only then play it.
+- I see the threat right after I let go of the piece. Why?
+  Because only then do you look at the board as it is now.
+  Do that look earlier: decide on your move, keep your hand away, and picture the piece on its new square.
+  Then ask what they can take or check, and only then move.
 
 ## Practise
 
