@@ -692,6 +692,10 @@ kbd {
   border-radius: var(--r-control);
   background: radial-gradient(120% 95% at 44% 38%, var(--table-hi), var(--table) 46%, var(--table-lo));
 }
+/* By night the four of them are nearly black, and in so small a picture they are one colour. Each has the two lighter tones of its table. */
+[data-theme='dark'] .little-table {
+  background: radial-gradient(120% 95% at 44% 38%, var(--table-3), var(--table-2));
+}
 .little-table > i {
   width: 24px;
   height: 43px;
