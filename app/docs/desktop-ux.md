@@ -498,7 +498,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - That a piece can be taken is asked over the text box, with its answers.
   The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.
 - In a game the bar has room for "Your move" and for "Stockfish is thinking" all the time (`among` in `shell/pillWords.ts`), so it does not grow and shrink with every move.
-  In a puzzle it has room for what there is to find and for "Not that one. Your move".
+  In a puzzle it has room for what there is to find, for "Not that one. Your move" and, where the answer has more than one move, for "Right. Your move".
 - On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
   That a piece was lost is said by the talk right over the bar, with "Take it back", and the bar keeps "Hint" and "Ask"; it says it itself while the moves stand in place of the talk.
   A page of a phone has no board in sight, so the board's buttons are not there either.

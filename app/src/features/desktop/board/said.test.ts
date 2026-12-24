@@ -31,7 +31,7 @@ describe('a puzzle', () => {
     const first = actOnPuzzle(begun, { type: 'move', uci: FORK.solution[0]!.uci, now: 1 });
     expect(said(first)).toBe('White, knight e7, check.');
     const second = actOnPuzzle(first, { type: 'auto_move_played', now: 2 });
-    expect(said(second)).toMatch(/^Black, king h8\. White to play/);
+    expect(said(second)).toBe('Black, king h8. Right. Your move.');
     expect(said(actOnPuzzle(second, { type: 'move', uci: FORK.solution[2]!.uci, now: 3 }))).toBe('White, knight takes c8. Solved.');
   });
 });

@@ -73,7 +73,7 @@ test('after a wrong try in a puzzle the words are others, and the buttons beside
   const asked = actOnPuzzle(setLoaded(setBoard('p', 's'), set, EMPTY_PROGRESS, 0), { type: 'lead_in_played', now: 0 });
   const missed = move(asked, 'd2d4', 0);
   expect([asked, missed].map((of) => read(of))).toEqual(['White to play', 'Not that one. Your move']);
-  for (const of of [asked, missed]) expect(words(of)).toMatchObject({ among: ['White to play', 'Not that one. Your move'] });
+  for (const of of [asked, missed]) expect(words(of)).toMatchObject({ among: ['White to play', 'Not that one. Your move', 'Right. Your move'] });
   expect(words(move(missed, 'e2e4', 0))).toEqual({ kind: 'words', text: 'Solved' });
 });
 

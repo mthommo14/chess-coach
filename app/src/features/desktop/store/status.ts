@@ -86,6 +86,8 @@ const NO_ENGINE = fact('Evaluation hidden until you solve it');
 const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
 
 const MISSED = 'Not that one. Your move';
+/** One move of the answer was found, and there are more. */
+const FOUND = 'Right. Your move';
 
 /** What there is to find in a puzzle, in words that fit at the head of the sheet of a phone 360 wide. */
 function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
@@ -98,10 +100,10 @@ function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'
 /** What is said beside the board from try to try, until the puzzle is over. */
 export function saidInPuzzle({ subject }: Board): readonly string[] {
   const { puzzle = null, set } = (subject.kind === 'puzzles' && subject.session) || {};
-  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED] : [];
+  return puzzle && set && !isFinished(puzzle) ? [asksFor(puzzle.puzzle, set.title), MISSED, FOUND] : [];
 }
 
-function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
+function aboutPuzzle({ puzzle, phase, ply, revealed }: PuzzleState, missed: boolean, set: string): Pick<Strip, 'left' | 'right'> {
   if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
     const { game, rating } = puzzle;
     const from = game ? fact(`Your game against ${game.opponent}, move ${game.move_no}`) : rating ? fact(`Puzzle rating ${rating}, from a real game`) : null;
@@ -109,7 +111,7 @@ function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, 
   }
   const right = revealed ? 'engine' : NO_ENGINE;
   if (phase === 'revealing') return { left: 'The answer', right };
-  return { left: missed ? MISSED : asksFor(puzzle, set), right };
+  return { left: missed ? MISSED : ply > 0 ? FOUND : asksFor(puzzle, set), right };
 }
 
 const HIDDEN = fact('Evaluation hidden while you play');
