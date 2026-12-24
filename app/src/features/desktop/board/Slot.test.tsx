@@ -1,6 +1,6 @@
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
-import { Tally } from './Slot';
+import { Graph, Tally } from './Slot';
 import type { TallyRow } from './slots';
 
 const ROWS: readonly TallyRow[] = [
@@ -15,6 +15,14 @@ let page: Drawn;
 afterEach(() => page.end());
 
 const rows = () => [...page.box.querySelectorAll('button')];
+
+test('the line at the move on the board comes with the shape of the game, and never stands there alone', () => {
+  const graph = (shares: readonly number[]) => <Graph course={{ shares, total: 2, moments: [], names: ['1.e4', '1...e5'] }} orientation="white" ply={2} onSeek={() => undefined} />;
+  page = draw(graph([50]));
+  expect(page.box.querySelector('.here')).toBeNull();
+  page.again(graph([50, 54, 52]));
+  expect(page.box.querySelector('svg + .here')).not.toBeNull();
+});
 
 test('each puzzle of a set says what it is and how it went, and the one on the board is marked', () => {
   page = draw(<Tally rows={ROWS} now={3} count="Puzzle 4 of 5" onOpen={() => undefined} />);

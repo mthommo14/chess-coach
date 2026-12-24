@@ -77,7 +77,7 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
       }}
     >
       <Shape shares={course.shares} total={total} flip={orientation === 'black'} />
-      <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} />
+      {isDrawn(course) ? <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} /> : null}
       {moments.map((one) => (
         <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
       ))}
@@ -85,9 +85,12 @@ export function Graph({ course, orientation, ply, onSeek }: { readonly course: C
   );
 }
 
+/** A game that has just ended has no shape yet, and the line of the move on the board would stand there alone. */
+const isDrawn = ({ shares, total }: Pick<Course, 'shares' | 'total'>) => shares.length > 1 && total > 0;
+
 /** Drawn once for a game, and not again with every step. */
 function Shape({ shares, total, flip }: { readonly shares: readonly number[]; readonly total: number; readonly flip: boolean }) {
-  if (shares.length < 2 || total === 0) return null;
+  if (!isDrawn({ shares, total })) return null;
   const line = shares.map((share, at) => `${at ? 'L' : 'M'}${((at / total) * 100).toFixed(2)} ${(flip ? share : 100 - share).toFixed(1)}`).join('');
   const end = (((shares.length - 1) / total) * 100).toFixed(2);
   return (
