@@ -342,7 +342,7 @@ class ChatManager:
         producer = asyncio.create_task(self._produce(turn, message, parsed, queue))
         beating = asyncio.create_task(self._keep_claim(turn)) if shared_state() else None
         try:
-            yield sse("session", {"session_id": session_id})
+            yield sse("session", {"session_id": session_id, "turn": turn.kept})
             while True:
                 try:
                     item = await asyncio.wait_for(queue.get(), timeout=PING_SECONDS)
@@ -395,7 +395,10 @@ class ChatManager:
             claudes = await turn.work(_claudes_own, turn.session_id)
             prompt = await turn.work(_prompt, message, parsed, turn.session_id, claudes is not None)
             ready = await turn.work(first.ready_for, message, parsed) if openrouter.enabled() else {}
-            trace.note("coach", model=openrouter.model() if openrouter.enabled() else model(), prompt=prompt)
+            plays = await turn.work(level.current)
+            trace.note(
+                "coach", model=openrouter.model() if openrouter.enabled() else model(), level=plays.name, prompt=prompt
+            )
             client = new_client(turn.session_id, claudes)
             await client.connect()
             turn.client = client

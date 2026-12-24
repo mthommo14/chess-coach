@@ -319,4 +319,13 @@ CREATE TABLE turn_traces (
 CREATE INDEX turn_traces_session ON turn_traces(session_id, id);
 """,
     ),
+    Migration(
+        12,
+        "what the player said about an answer",
+        """
+ALTER TABLE chat_history ADD COLUMN verdict TEXT;      -- helped, wrong or missed: not what was asked
+ALTER TABLE chat_history ADD COLUMN remark TEXT;       -- one line of the player's own words about it
+ALTER TABLE chat_history ADD COLUMN heard_at TEXT;
+""",
+    ),
 )

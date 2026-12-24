@@ -8,7 +8,8 @@ the turn has in `chat_history`, where the question and the answer are. It is del
 The steps, in the order they happened. Each has `step`, `at` (seconds since the question came) and, where it took any,
 `seconds` and `usd`:
 
-- `coach`     `model`: who answers. `prompt`: the question as the coach got it, with the board described before it.
+- `coach`     `model`: who answers. `level`: how well the player played then (`level.py`). `prompt`: the question as the
+              coach got it, with the board described before it.
 - `search`    `stream`, `query`, `found`: how many candidates came of it.
 - `items`     `stream`, and `items`: every candidate with `id`, `title`, `ranks`, `jev` (how sure it was that the answer
               needs it, or null when it was not asked), `taken`, `why` it was not, and `words`.

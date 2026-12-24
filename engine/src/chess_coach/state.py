@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from chess_coach import migrations
-from chess_coach.config import Player, data_dir, player, playing_as, shared_state, state_db
+from chess_coach.config import Player, data_dir, player, playing_as, shared_dir, shared_state, state_db
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -314,10 +314,23 @@ def turns_of(session_ids: list[str]) -> dict[str, list[dict]]:
         sql = f"SELECT * FROM chat_history WHERE session_id IN ({_marks(session_ids)}) ORDER BY id"
         for r in con.execute(sql, session_ids):
             out[r["session_id"]].append({
-                "message": r["message"], "board": json.loads(r["board_json"]) if r["board_json"] else None,
+                "id": r["id"], "message": r["message"],
+                "board": json.loads(r["board_json"]) if r["board_json"] else None,
                 "status": r["status"], "events": json.loads(r["events_json"]), "created_at": r["created_at"],
+                "heard": {"verdict": r["verdict"], "words": r["remark"]} if r["verdict"] else None,
             })  # fmt: skip
     return out
+
+
+def hear_about_turn(session_id: str, turn_id: int, verdict: str | None, words: str | None) -> bool:
+    """Keep what the player says about an answer, or with no verdict take it back. Whether there is such a turn."""
+    with connect() as con:
+        cur = con.execute(
+            "UPDATE chat_history SET verdict = ?, remark = ?, heard_at = ? WHERE id = ? AND session_id = "
+            "(SELECT session_id FROM chat_sessions WHERE session_id = ? AND deleted_at IS NULL)",
+            (verdict, words if verdict else None, now_iso() if verdict else None, turn_id, session_id),
+        )
+    return cur.rowcount == 1
 
 
 def _marks(values: list) -> str:
@@ -379,6 +392,14 @@ def forget_chats(before: str) -> None:
         gone = [r[0] for r in con.execute("SELECT session_id FROM chat_sessions WHERE deleted_at < ?", (before,))]
         for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
             con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
+    if gone:
+        with contextlib.suppress(OSError):  # there is none, or this is a hosted copy, whose files cannot be changed
+            report_file().unlink()
+
+
+def report_file() -> Path:
+    """What `chess-coach heard` writes. It repeats what players said, so it goes when a conversation in it does."""
+    return shared_dir() / "heard.html"
 
 
 _TITLES = {

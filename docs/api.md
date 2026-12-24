@@ -1192,7 +1192,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 
 | Event | Data | Meaning |
 |---|---|---|
-| `session` | `{ "session_id": "..." }` | Always first. |
+| `session` | `{ "session_id": "...", "turn": 17 }` | Always first. `turn` is the number of this question and its answer, for [`PUT .../heard`](#put-apichatsession_idturnsturnheard). |
 | `text_delta` | `{ "text": "..." }` | Append to the assistant's current message. Markdown. With an OpenRouter model the whole answer comes in one, after it has been checked, so the app shows that the coach is working until then. Claude's words come as it writes them: its first words wait until there are 80 letters, or a second sentence begins and they say "you", because short words before a tool are the coach talking to itself and are not sent. Its numbered lines are played through on the way: a move it copied wrongly is put right from what a tool returned, and a line that cannot be played ends before the first move that breaks it. A PGN from `write_pgn` comes last, as a code block of its own. |
 | `tool_start` | `{ "id": "...", "name": "search_my_puzzles", "label": "Searching your games" }` | A tool call began. `label` is short, present tense, and readable. |
 | `tool_end` | `{ "id": "...", "ok": true, "summary": "Found 23 of your puzzles" }` | The matching tool call finished. `summary` is a short result line in plain words, such as "Checked your mistakes", never a row count. A failed call says only that it did not work. |
@@ -1239,6 +1239,7 @@ The whole conversation, for an app that was closed, reloaded or cut off, or that
   "session_id": "5f0c1b1e-6c0e-4b57-9f0e-2f1f6f0f3c11",
   "turns": [
     {
+      "id": 17,
       "message": "What do I keep getting wrong?",
       "board": null,
       "status": "done",
@@ -1247,7 +1248,8 @@ The whole conversation, for an app that was closed, reloaded or cut off, or that
         { "event": "tool_end", "data": { "id": "t1", "ok": true, "summary": "Checked your mistakes" } },
         { "event": "text_delta", "data": { "text": "You leave pieces where they can be taken." } }
       ],
-      "created_at": "2026-12-23T03:15:00Z"
+      "created_at": "2026-12-23T03:15:00Z",
+      "heard": { "verdict": "missed", "words": "I meant in the opening" }
     }
   ]
 }
@@ -1260,8 +1262,29 @@ The whole conversation, for an app that was closed, reloaded or cut off, or that
 - `events` is what the stream sent for that turn, in order, without `session` and `done`, and with text that follows text joined into one `text_delta`.
   Feeding them to the code that reads the stream rebuilds the answer.
   It is empty while the turn is `running`: ask again every few seconds until it is not.
+- `id` is the number of the turn, the `turn` of its `session` event.
+- `heard` is what the player said about the answer, or `null`.
 - A conversation from before this route existed has only the turns since.
 - An unknown `session_id` gets `404` with `not_found`.
+
+### PUT /api/chat/{session_id}/turns/{turn}/heard
+
+Keeps what the player says about one answer, in the place of what they said about it before:
+
+```json
+{ "verdict": "missed", "words": "I meant in the opening" }
+```
+
+- `verdict` is `helped`, `wrong` (the answer is not right) or `missed` (it is not what was asked).
+  `null` takes back what was said, with its words.
+- `words` is one line of the player's own, at most 300 characters, or `null`.
+  Line breaks in it become spaces.
+
+Returns what is kept, `{ "heard": { "verdict": "missed", "words": "I meant in the opening" } }`, or `404` with `not_found` when the conversation is deleted or has no such turn.
+
+It is kept with the question and the answer, and is deleted with the conversation.
+The coach is not told.
+`chess-coach heard` puts it together with the questions in a file on the computer it runs on, and no address gives that file out.
 
 ### GET /api/chats
 
