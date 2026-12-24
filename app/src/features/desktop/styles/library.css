@@ -485,6 +485,14 @@
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
     gap: var(--s-4) var(--between);
   }
+  /* "Against" and a name have no room beside one another there, and only the start of the name was left. */
+  .thumb > .clip {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .filter {
     margin-block: -12px;
     padding-block: 12px;
