@@ -1,6 +1,4 @@
 /* The ground everything stands on. It is in a layer, so every rule of a component wins over it, whatever its weight. */
-@layer reset, old;
-
 html[data-theme][data-table] {
   background: var(--table);
 }

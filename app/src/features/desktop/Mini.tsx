@@ -47,14 +47,12 @@ const MARK = { 16: 1 / 2, 24: 2 / 3, 32: 3 / 4 } as const;
  * The board in miniature, in the wood of the thread around it: a flat tile with a mark for every piece. Four paths, so
  * forty of them cost nothing. A screen reader skips it, because a title is always beside it.
  */
-export function Mini({ fen, size = 32, flip = false, grey = false }: {
+export function Mini({ fen, size = 32, flip = false }: {
   readonly fen: string;
   /** 32 in rows, 24 beside words, 16 in tabs. From 40 on there is `SmallBoard`. */
   readonly size?: keyof typeof MARK;
   /** As Black sees it. */
   readonly flip?: boolean;
-  /** Nobody has talked about it yet. */
-  readonly grey?: boolean;
 }) {
   const side = MARK[size];
   const turn = (at: number) => (flip ? 7 - at : at);
@@ -65,7 +63,7 @@ export function Mini({ fen, size = 32, flip = false, grey = false }: {
       .map((one) => `M${turn(one.file)} ${turn(one.row)}h${side}v${side}h-${side}z`)
       .join('');
   return (
-    <svg className="mini" data-thread={grey ? 'plain' : undefined} width={size} height={size} viewBox="0 0 8 8" aria-hidden>
+    <svg className="mini" width={size} height={size} viewBox="0 0 8 8" aria-hidden>
       <path className="mini-light" d="M0 0h8v8H0z" />
       <path className="mini-dark" d={DARK} />
       <path className="mini-black" d={marks('b')} />
@@ -98,7 +96,7 @@ const lipOf = (side: number) => (side < 64 ? 3 : side < DRAWN_FROM ? 4 : Math.ro
  * A small board in the wood of the thread around it, with its front edge. `size` is its width, from 40 on, and is taken
  * down to whole pixels for each square. Without one it is as wide as its place, for choosing by eye.
  */
-export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = null, size, stamped = false, grey = false, className = '' }: {
+export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = null, size, stamped = false, className = '' }: {
   readonly fen: string;
   readonly flip?: boolean;
   /** The two squares of the last move, "e2e4", which are marked where the pieces are the player's own. */
@@ -109,15 +107,12 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
    * not for a board that begins its way larger than it ends.
    */
   readonly stamped?: boolean;
-  /** Nobody has talked about it yet. */
-  readonly grey?: boolean;
   readonly className?: string;
 }) {
   const { pieces } = useAppearance();
   const turn = (at: number) => (flip ? 7 - at : at);
   const placed = piecesOf(fen);
   const side = size && size - (size % 8);
-  const wood = grey ? 'plain' : undefined;
   if (side && side < DRAWN_FROM) {
     const wide = SQUARE * 8;
     const lip = lipOf(side);
@@ -127,7 +122,7 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
         .map((one) => `M${turn(one.file) * SQUARE} ${turn(one.row) * SQUARE}${SHAPES[one.code[1]!]}`)
         .join('');
     return (
-      <svg className={`small-board ${className}`} data-thread={wood} width={side} height={side + lip} viewBox={`0 0 ${wide} ${(wide * (side + lip)) / side}`} aria-hidden>
+      <svg className={`small-board ${className}`} width={side} height={side + lip} viewBox={`0 0 ${wide} ${(wide * (side + lip)) / side}`} aria-hidden>
         <path className="small-light" d={`M0 0h${wide}v${wide}H0z`} />
         <path className="small-dark" d={SMALL_DARK} />
         <path className="small-black" d={shapes('b')} />
@@ -148,14 +143,14 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
   );
   if (side && stamped) {
     return (
-      <span className={`small-board wide ${className}`} data-thread={wood} style={{ width: side }} aria-hidden>
+      <span className={`small-board wide ${className}`} style={{ width: side }} aria-hidden>
         <svg viewBox={viewBox}>{squares}</svg>
         <Stamped fen={fen} flip={flip} side={side} set={pieces} />
       </span>
     );
   }
   return (
-    <svg className={`small-board wide ${className}`} data-thread={wood} style={side ? { width: side } : undefined} viewBox={viewBox} aria-hidden>
+    <svg className={`small-board wide ${className}`} style={side ? { width: side } : undefined} viewBox={viewBox} aria-hidden>
       {squares}
       {placed.map((one) => (
         <image key={`${one.file}${one.row}`} href={pieceUrl(pieces, one.code)} x={turn(one.file)} y={turn(one.row)} width="1" height="1" />

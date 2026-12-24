@@ -1,8 +1,0 @@
-@layer reset, old;
-
-@layer old {
-  /* What the pages of the library from before the new design still use. It goes with the last of them. */
-  .cc .more {
-    margin-top: 18px;
-  }
-}

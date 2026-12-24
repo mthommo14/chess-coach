@@ -19,7 +19,6 @@ import './talk.css';
 import './score.css';
 import './first.css';
 import './sign-in.css';
-import './old.css';
 import './pull.css';
 import './play.css';
 import './ai.css';
