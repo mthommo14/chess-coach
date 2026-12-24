@@ -50,11 +50,13 @@
     width: 96px;
   }
 }
-/* Low in a hand there is room for four lines, and beside the board of a small phone on its side for no picture either. What
-   to press is in sight before anything is scrolled. */
-@media (max-height: 760px) {
-  .app[data-hold='phone'] > .sheet:not([data-up]) .first-way {
-    min-height: 100px;
+/* Low in a hand, and over a keyboard, there is often room for four lines, and beside the board of a small phone on its side
+   for no picture either. What to press is in sight before anything is scrolled. The height of the window does not say it: a
+   notch takes a line and a half of the sheet, and a wide phone has a larger board. */
+@container hand (max-height: 170px) {
+  .first-way {
+    /* What else is open begins under it and not with half a line in sight. */
+    min-height: calc(100cqh - var(--s-3));
     & > .its-board {
       display: none;
     }

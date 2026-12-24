@@ -113,9 +113,13 @@
   margin-top: 14px;
 }
 
-/* Paper over the ends of the talk in place of the mask of everything that scrolls (base.css), because that took the last
-   line while the sheet is low, and one that comes as it is pulled up costs a third of a second (talk.css). */
+/* What lies in it goes by the height that it has there (`hand`, in play.css). Paper over the ends of the talk in place of the
+   mask of everything that scrolls (base.css), because that took the last line while the sheet is low, and one that comes as
+   it is pulled up costs a third of a second (talk.css). */
 :where(.app[data-hold='phone']:not(.first) > .sheet) {
+  & > .middle {
+    container: hand / size;
+  }
   & > .middle > .scroll {
     mask-image: none;
   }

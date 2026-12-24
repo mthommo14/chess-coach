@@ -555,7 +555,8 @@ In a low window the pill is wider than the board, and goes aside for the talk an
   Over 700 high the question over them may have two lines, because what is asked stands at its end.
   From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
   Under 700 high the small diagram beside them waits until the sheet is up.
-  Under 760 high a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
+  Where the sheet has less than 170 between its head and its foot, a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
+  That goes by the sheet and not by the window (`hand` in `styles/pull.css`), because a notch and a wide board take room from it as a low window does.
 - A comma or a full stop after a move is never the first sign of a line (`tied` in `coach/moves.ts`).
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
 - What the glass keeps for itself, a notch or the bar at the foot, counts for the margins: nothing to press lies there, and the sheets go on under it (`Frame.safe` in `geometry.ts`).
