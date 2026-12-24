@@ -79,6 +79,9 @@ function follow(down: PointerEvent, node: HTMLElement, after: number, begin: () 
       event.stopPropagation();
       finish(false);
     }],
+    // No text is chosen on the way, and one that was chosen before is not carried off in place of the thing itself.
+    ['selectstart', (event: Event) => event.preventDefault()],
+    ['dragstart', (event: Event) => event.preventDefault()],
   ] as const;
   for (const [type, listener] of heard) document.addEventListener(type, listener as EventListener, true);
   return () => finish(false);
