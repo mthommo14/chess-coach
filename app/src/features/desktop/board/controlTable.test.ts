@@ -120,8 +120,10 @@ describe('against Stockfish', () => {
     expect(row(board({ ...PLAY, people: { turns: true } }, { opponent: null }))).toBe(' | ');
   });
   test('looking back', () => expect(row(board(PLAY, { line: at(1) }))).toBe(`${steps('')} | Go to now`));
-  test('over', () => expect(row(board(PLAY, { line: at(2) }), { over: true })).toBe('Play again (ink) | Go through it'));
-  test('and gone through', () => expect(row(board(PLAY, { line: at(0) }), { over: true })).toBe(`${steps('')} | Play again (ink)`));
+  test('over', () => expect(row(board(PLAY, { line: at(2) }), { over: true })).toBe('Again (ink) | Go through it, Other colour'));
+  test('and between two people nobody has a colour to change', () =>
+    expect(row(board({ ...PLAY, people: { turns: false } }, { line: at(2), opponent: null }), { over: true })).toBe('Again (ink) | Go through it'));
+  test('and gone through', () => expect(row(board(PLAY, { line: at(0) }), { over: true })).toBe(`${steps('')} | Again (ink)`));
   test('alone on a board, both sides move', () => {
     expect(row(board(PLAY, { line: at(2), opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back`);
     expect(row(board(PLAY, { opponent: null } as unknown as Partial<Board>))).toBe(`${steps('')} | Take back (off)`);

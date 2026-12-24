@@ -12,10 +12,10 @@ import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, isBest, momentsOf, tellsBetter } from '../reviewModel';
 import { fenAt, moveName } from '../store/line';
 import { colorName, START_FEN, turnOf, type Board, type GameSubject, type LessonSubject, type Opponent, type PlaySubject, type PuzzlesSubject, type Thread, type WalkSubject } from '../store/model';
-import { hasBegun, isAgainst, isTwo, playEnding, playFen, resultOf, winnerOf } from '../store/play';
+import { hasBegun, isAgainst, isTwo, playFen } from '../store/play';
 import { missOf, sessionOf } from '../store/subjects';
 import { endOf, isSilent, moverOf, noteOn, SILENT } from './aiTalk';
-import { mateWords } from './mate';
+import { endOfPlay } from './ended';
 import type { Told } from './messages';
 import { scoreWords } from './setEnd';
 
@@ -267,17 +267,3 @@ function aboutMiss(board: Board, miss: WrongMoveAnswer | null): Told | null {
   const { puzzle, wrongMoves } = sessionOf(board)!.puzzle!;
   return { id: 'stands', spot: null, parts: [aboutMove(moveName(last.fen, last.san), miss.comment)], tried: { puzzle: puzzle.id, count: wrongMoves.length } };
 }
-
-const ENDS = { won: 'You won this one.', lost: 'Stockfish won this one.', drew: 'Nobody won this one.' } as const;
-
-/** How a game against Stockfish or between two people came out, and after a checkmate of the player's own why it is one. */
-function endOfPlay(board: Board, level: LevelName | null): string | null {
-  const winner = isTwo(board) ? winnerOf(board) : null;
-  if (winner) return winner === 'nobody' ? ENDS.drew : `${colorName(winner)} won this one.`;
-  const result = isAgainst(board) ? resultOf(board) : null;
-  if (!result) return null;
-  if (playEnding(board) === 'resigned') return `You gave up at move ${playFen(board).split(' ')[5]}.`;
-  const why = result === 'won' ? mateWords(playFen(board), level) : null;
-  return why ? `${level === 'new' ? 'Checkmate, and the game is yours.' : ENDS.won} ${why}` : ENDS[result];
-}
-

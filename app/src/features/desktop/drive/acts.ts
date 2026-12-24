@@ -4,7 +4,7 @@ import type { GameReview } from '@/api/types';
 import type { Act, Facts } from '../board/controlTable';
 import { gradeOf, isBad } from '../reviewModel';
 import { canStep } from '../store/line';
-import type { Board, LibraryView } from '../store/model';
+import { other, type Board, type LibraryView } from '../store/model';
 import { isAgainst, isTwo, playEnding } from '../store/play';
 import { wayBack } from '../store/status';
 import { phaseOf } from '../store/walk';
@@ -54,7 +54,8 @@ const DOES: Record<Act, () => void> = {
   again: tryAgain,
   takeBack,
   resign,
-  playAgain,
+  playAgain: () => playAgain(),
+  otherColour: () => playAgain(other(workspace.onShow().side)),
   through: () => void goThroughIt(),
   close: endAiGame,
   white: () => void takeSide('white'),

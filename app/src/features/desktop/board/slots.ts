@@ -1,18 +1,19 @@
 // What a board is about, beside its moves: the parts of a lesson, the course of a game, or the puzzles of a set.
 // Pure. Which of them it is follows from the board alone and not from what has been loaded, so it never comes in later and
-// pushes the moves down.
+// pushes the moves down. Only the end of a game brings one, below the moves.
 import type { AiGame, GameReview, Walk } from '@/api/types';
 import type { PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex } from '@/features/puzzle/setProgress';
 
 import { barPercent, plyName } from '../format';
-import { moveName } from '../store/line';
+import { moveName, nameAt } from '../store/line';
 import { gradeName, gradeOf, type Grade } from '../reviewModel';
-import type { Board } from '../store/model';
+import { turnOf, type Board, type Line } from '../store/model';
 
 export type SlotKind = 'chapters' | 'graph' | 'tally' | null;
 
-export function slotOf({ subject, caption }: Pick<Board, 'subject' | 'caption'>): SlotKind {
+/** `over`: a game against Stockfish or between two people has ended on this board, and may be looked at. */
+export function slotOf({ subject, caption }: Pick<Board, 'subject' | 'caption'>, over = false): SlotKind {
   if (caption) return null;
   switch (subject.kind) {
     case 'walk':
@@ -24,6 +25,7 @@ export function slotOf({ subject, caption }: Pick<Board, 'subject' | 'caption'>)
       // One by itself has nothing to count.
       return subject.count === 1 ? null : 'tally';
     case 'play':
+      return over ? 'graph' : null;
     case 'lesson':
     case 'note':
       return null;
@@ -82,6 +84,12 @@ export function courseOfGame(review: Pick<GameReview, 'moves' | 'moments' | 'lin
   };
 }
 
+/** A graph has no holes: it ends where the first score is missing. */
+function upToGap(scores: readonly (number | null)[]): readonly number[] {
+  const end = scores.indexOf(null);
+  return (end === -1 ? scores : scores.slice(0, end)) as readonly number[];
+}
+
 /** The least a game that is still going on is drawn as wide as, so that there is room for what comes. */
 const ROOM = 60;
 
@@ -89,11 +97,9 @@ const ROOM = 60;
 export function courseOfAiGame(game: Pick<AiGame, 'moves' | 'status'>, found: readonly (number | null)[] = []): Course {
   const { moves, status } = game;
   const scores = moves.map((move, index) => move.eval_cp ?? found[index] ?? null);
-  const end = scores.indexOf(null);
-  const known = (end === -1 ? scores : scores.slice(0, end)) as number[];
   const over = status === 'done' || status === 'reviewing';
   return {
-    shares: [50, ...known.map(barPercent)],
+    shares: [50, ...upToGap(scores).map(barPercent)],
     total: over ? moves.length : Math.max(ROOM, Math.ceil((moves.length + 1) / 20) * 20 + 10),
     moments: moves.flatMap((move) => {
       const grade = move.label ? gradeOf({ label: move.label, mark: null }) : null;
@@ -101,6 +107,26 @@ export function courseOfAiGame(game: Pick<AiGame, 'moves' | 'status'>, found: re
     }),
     names: moves.map((move) => plyName(move.ply, move.san)),
   };
+}
+
+/** A smaller fall than this, in percent, turns no game. */
+const TURN = 20;
+
+/**
+ * A game that was just played here, as far as this browser has come: `found` has White's score after every move. Its one
+ * moment is the move that gave the most away, once all of them are known. They were looked at too quickly for more than that.
+ */
+export function courseOfPlay(line: Pick<Line, 'start' | 'moves'>, found: readonly (number | null)[]): Course {
+  const names = line.moves.map((_, index) => nameAt(line, index + 1)!);
+  const shares = [50, ...upToGap(found).map(barPercent)];
+  const course = { shares, total: names.length, moments: [], names };
+  if (shares.length <= names.length) return course;
+  const whiteBegins = turnOf(line.start) === 'white';
+  // How it stood before the first move is not known, so that one is not weighed.
+  const lost = names.map((_, index) => (index === 0 ? 0 : (shares[index]! - shares[index + 1]!) * ((index % 2 === 0) === whiteBegins ? 1 : -1)));
+  const most = Math.max(...lost);
+  const ply = lost.indexOf(most) + 1;
+  return most < TURN ? course : { ...course, moments: [{ ply, grade: 'blunder', name: `${names[ply - 1]!}, where it turned` }] };
 }
 
 /** The move at a place on the graph. A press on a moment or right beside it means the moment. */

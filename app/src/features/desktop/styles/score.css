@@ -217,6 +217,31 @@
   z-index: 1;
   transform: scale(1.4);
 }
+/* A game that ends makes room for its graph, and the graph is drawn from the first move to the last. */
+.score-in.ended > .moves ~ :not(.course) {
+  animation: make-room var(--slide) var(--drawer);
+}
+.score-in.ended .graph svg {
+  animation: draw-graph var(--draw) var(--steady) var(--slide) backwards;
+}
+.score-in.ended .graph .moment {
+  animation: draw-moment var(--quick) var(--out) calc(var(--slide) + var(--draw)) backwards;
+}
+@keyframes make-room {
+  from {
+    transform: translateY(88px);
+  }
+}
+@keyframes draw-graph {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes draw-moment {
+  from {
+    opacity: 0;
+  }
+}
 
 /* ---------- a set of puzzles, and the parts of a lesson ---------- */
 

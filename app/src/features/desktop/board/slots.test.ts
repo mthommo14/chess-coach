@@ -1,6 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
+import { lineFrom } from '../store/line';
 import { pliesOf, sentenceFor } from './plies';
-import { chaptersOf, courseOfAiGame, courseOfGame, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
 
 const review = {
   moves: [
@@ -18,6 +19,23 @@ test('which row a board has follows from what it is about, before anything is lo
   const kinds: Subject['kind'][] = ['walk', 'game', 'ai', 'puzzles', 'play', 'lesson', 'note'];
   expect(kinds.map((kind) => slotOf({ subject: { kind } as Subject }))).toEqual(['chapters', 'graph', 'graph', 'tally', null, null, null]);
   expect(slotOf({ subject: { kind: 'puzzles', count: 1 } as Subject })).toBeNull();
+  // A game that was played here gets its graph with its end.
+  expect(slotOf({ subject: { kind: 'play' } as Subject }, true)).toBe('graph');
+});
+
+describe('the course of a game that was played here', () => {
+  const line = lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
+  test('comes from the left, as far as it is known', () => {
+    const course = courseOfPlay(line, [-20, 10, null, -10_000]);
+    expect([course.shares.length, course.total, course.moments, course.names]).toEqual([3, 4, [], ['1.f3', '1...e5', '2.g4', '2...Qh4#']]);
+  });
+  test('and once it is whole it has the move that gave the most away', () => {
+    expect(courseOfPlay(line, [-60, -50, -9999, -10_000]).moments).toEqual([{ ply: 3, grade: 'blunder', name: '2.g4, where it turned' }]);
+    // The same numbers after a start with Black to move are the other side's.
+    const black = lineFrom('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', ['f7f6', 'd2d4', 'g7g5'].map((uci) => ({ uci })), 'me');
+    expect(courseOfPlay(black, [80, 90, 9999]).moments).toEqual([{ ply: 3, grade: 'blunder', name: '2...g5, where it turned' }]);
+  });
+  test('a game in which nobody gave much away has none', () => expect(courseOfPlay(line, [10, 20, 0, 15]).moments).toEqual([]));
 });
 
 test('the parts of a lesson are as full as the player has come', () => {

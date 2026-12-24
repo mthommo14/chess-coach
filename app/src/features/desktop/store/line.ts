@@ -148,11 +148,23 @@ export function endingOf(line: Line): Ending | null {
   return ending;
 }
 
-function endOf(line: Line): Ending | null {
+/** The line played up to its cursor, which is what repetition and fifty quiet moves are counted from. */
+function playedOut(line: Line): Chess {
   const chess = new Chess(line.start);
   for (const { uci } of line.moves.slice(0, line.cursor)) {
     chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci.length > 4 ? { promotion: uci[4]! } : {}) });
   }
+  return chess;
+}
+
+/** Why the last position of a line is a draw, when somebody still has a move there. */
+export function drawnBy(line: Line): 'material' | 'repetition' | 'fifty' | null {
+  const chess = playedOut({ ...line, cursor: line.moves.length });
+  return chess.isInsufficientMaterial() ? 'material' : chess.isThreefoldRepetition() ? 'repetition' : chess.isDrawByFiftyMoves() ? 'fifty' : null;
+}
+
+function endOf(line: Line): Ending | null {
+  const chess = playedOut(line);
   if (chess.isCheckmate()) return 'checkmate';
   if (chess.isStalemate()) return 'stalemate';
   return chess.isDraw() || chess.isThreefoldRepetition() ? 'draw' : null;

@@ -1,16 +1,19 @@
 // What the board is about, on the yellow copy: the two sides with what they took and their clocks, the moves between them,
 // what Stockfish thinks, and how the game went. For a set of puzzles it has their list, and for a lesson its parts.
+import { useState } from 'react';
+
 import type { AiGame, GameReview } from '@/api/types';
 
 import { hasSides } from '../board/sides';
 import { SideLine } from '../board/SideLine';
 import { gradesFor, sentenceFor } from '../board/plies';
 import { Chapters, Graph, Tally } from '../board/Slot';
-import { chaptersOf, courseOfAiGame, courseOfGame, slotOf, tallyOf, tallyToCome } from '../board/slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, slotOf, tallyOf, tallyToCome } from '../board/slots';
 import { useAppearance } from '../appearance';
 import { goPart, goTo, openPuzzleAt, stepTo } from '../drive/actions';
 import { useAiGame, useReview } from '../drive/data';
-import { analysisOf, useEngine } from '../engine/engine';
+import { scoresOf, wasPlayed } from '../drive/evaluation';
+import { useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
 import { other, type Board } from '../store/model';
 import { conceals } from '../store/status';
@@ -23,10 +26,14 @@ export function Scoresheet() {
   const board = useBoard();
   const { data: review } = useReview(board);
   const { data: ai } = useAiGame(board);
-  const slot = slotOf(board);
+  const over = wasPlayed(board);
+  const slot = slotOf(board, over);
   const sides = hasSides(board);
+  // Whether the game ended in front of the player, and was not over already when its board came.
+  const [seen, setSeen] = useState({ id: board.id, over, ended: false });
+  if (seen.id !== board.id || seen.over !== over) setSeen({ id: board.id, over, ended: over && seen.id === board.id });
   return (
-    <div className="score-in">
+    <div className={`score-in${seen.ended ? ' ended' : ''}`}>
       {slot === 'tally' || slot === 'chapters' ? <About board={board} /> : null}
       {sides ? <SideLine side={other(board.orientation)} /> : null}
       <Moves board={board} review={review} ai={ai} />
@@ -55,16 +62,16 @@ function About({ board }: { readonly board: Board }) {
 /** Its place is there before the game is, so that nothing moves when that comes. */
 function Course({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
   const { cursor } = board.line;
-  if (board.subject.kind === 'ai') return <div className="course">{ai ? <AiCourse board={board} ai={ai} /> : null}</div>;
+  const { kind } = board.subject;
+  if (kind === 'ai' || kind === 'play') return <div className="course">{kind === 'play' || ai ? <FoundCourse board={board} ai={ai} /> : null}</div>;
   return <div className="course">{review && review.moves.length > 0 ? <Graph course={courseOfGame(review)} orientation={board.orientation} ply={cursor} onSeek={goTo} /> : null}</div>;
 }
 
-/** A game that is still going on has only what Stockfish has found here. */
-function AiCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame }) {
+/** A game between AIs that goes on has only what Stockfish has found here, and so has one that was just played: its graph draws itself. */
+function FoundCourse({ board, ai }: { readonly board: Board; readonly ai: AiGame | null }) {
   const engine = useEngine();
   const { lines } = useAppearance();
-  const { moves, cursor } = board.line;
   // Who plays in it is not told how they stand.
-  const found = conceals(board) ? [] : moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? null);
-  return <Graph course={courseOfAiGame(ai, found)} orientation={board.orientation} ply={cursor} onSeek={goTo} />;
+  const found = conceals(board) ? [] : scoresOf(board, engine, lines);
+  return <Graph course={ai ? courseOfAiGame(ai, found) : courseOfPlay(board.line, found)} orientation={board.orientation} ply={board.line.cursor} onSeek={goTo} />;
 }

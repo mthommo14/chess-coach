@@ -6,6 +6,7 @@ import { playUci } from '@/features/puzzle/puzzleMachine';
 import { analysisOf, FULL_DEPTH, STEP_DEPTH, type EngineState, type Look } from '../engine/engine';
 import { endingOf, isOver, shownFen, showStep } from '../store/line';
 import { turnOf, type Board } from '../store/model';
+import { isAgainst, isTwo, playEnding } from '../store/play';
 import { isMyAiGame } from '../store/subjects';
 
 const MATED = 10_000;
@@ -88,16 +89,25 @@ export function evaluationOf(board: Board, engine: EngineState, review: GameRevi
 /** Longer games keep the end of their graph empty until the server has gone through them: the engine remembers no more. */
 const COURSE = 240;
 
-/** A game between AIs that is still going on gets its graph from the engine here, from the start on, when it has nothing else to do. */
+/** A game that has ended on this board, against Stockfish or between two people. */
+export const wasPlayed = (board: Board): boolean => (isAgainst(board) || isTwo(board)) && board.line.moves.length > 0 && playEnding(board) !== null;
+
+/** White's score after every move, as far as the engine here has come. The end of a game needs none. */
+export const scoresOf = ({ line }: Board, engine: EngineState, lines: number): (number | null)[] =>
+  line.moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? (isOver(fen) ? finalScore(fen) : null));
+
+/** What has no numbers from the server gets its graph from the engine here, from the start on: a game between AIs that goes on, and one that was just played. */
 function coursePositions(board: Board): Look[] {
   const { subject, line, trial } = board;
-  if (subject.kind !== 'ai' || subject.status === null || subject.status === 'done' || trial || isMyAiGame(board)) return [];
+  const live = subject.kind === 'ai' && subject.status !== null && subject.status !== 'done' && !isMyAiGame(board);
+  if (trial || !(live || wasPlayed(board))) return [];
   return line.moves.slice(0, COURSE).filter((move) => !isOver(move.fen)).map((move) => ({ fen: move.fen, lines: 1, depth: COURSE_DEPTH }));
 }
 
 /** The positions the engine has to look at for this board, the one on show first. */
 export function looksFor(board: Board, review: GameReview | null, lines: number): Look[] {
   const fen = shownFen(board);
+  const { line } = board;
   if (board.show) {
     const { show } = board;
     const ahead = [show.start, ...show.steps.map((step) => step.fen)];
@@ -110,6 +120,8 @@ export function looksFor(board: Board, review: GameReview | null, lines: number)
   if (isOver(fen)) return behind;
   const stored = storedFor(board, review);
   if (stored && stored.line.length > 0 && lines === 1) return [];
-  return [{ fen, lines, depth: FULL_DEPTH }, ...behind];
+  const here: Look = { fen, lines, depth: FULL_DEPTH };
+  // At the end of a game the question is how it went, and only after that what could be played there.
+  return wasPlayed(board) && line.cursor === line.moves.length ? [...behind, here] : [here, ...behind];
 }
 

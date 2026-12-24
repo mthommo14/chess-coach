@@ -132,15 +132,15 @@ export const isTakenBack = (board: Board): boolean => playOf(board)?.takenTo ===
 
 export const resign = (board: Board): Board => (isGame(board) ? change(board, { resigned: true, warning: null }, { trial: null, show: null, clue: null }) : board);
 
-/** The same position again. `game` is what the server will know the new game as. */
-export function playAgain(board: Board, game: string): Board {
+/** The same position again, with the same side or the other one. `game` is what the server will know the new game as. */
+export function playAgain(board: Board, game: string, side: Color = board.side): Board {
   const play = playOf(board);
   if (!play) return board;
   return change(
     board,
     // One that began with a move on the free board has a name from now on, or without its moves it would count as nothing.
     { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
-    { orientation: board.side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
+    { side, orientation: side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
   );
 }
 

@@ -5,7 +5,8 @@ import { FULL_DEPTH, STEP_DEPTH, type EngineState } from '../engine/engine';
 import { makeShow, startShow, tryMove } from '../store/layers';
 import { lineFrom, shownFen } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
-import { evaluationOf, looksFor } from './evaluation';
+import { gameFrom, resign } from '../store/play';
+import { evaluationOf, looksFor, scoresOf } from './evaluation';
 import { bestShow } from './shows';
 
 const MOVES = ['e2e4', 'e7e5', 'd1h5', 'g8f6'];
@@ -77,7 +78,24 @@ test('a finished game has its result for a score', () => {
   const mated: Board = { ...freeBoard('m'), line: { ...lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), () => 'me') } };
   const at = { ...mated, line: { ...mated.line, cursor: 4 } };
   expect(evaluationOf(at, NOTHING, null, 1)).toMatchObject({ cp: -10_000, status: 'over' });
-  expect(looksFor(at, null, 1)).toEqual([]);
+  expect(looksFor(at, null, 1).map(({ fen }) => fen)).not.toContain(shownFen(at));
+  expect(looksFor({ ...at, opponent: null }, null, 1)).toEqual([]);
+});
+
+test('a game that was just played draws its graph before anything else is looked at', () => {
+  const over = resign({ ...gameFrom('p', {}), line: { ...line, cursor: 4 } });
+  expect(looksFor(over, null, 1).map(({ fen, depth }) => [fen, depth])).toEqual([...[1, 2, 3, 4].map((ply) => [fenAfter(ply), 12]), [fenAfter(4), FULL_DEPTH]]);
+  // Whoever steps back wants to know about the position they are at.
+  expect(looksFor({ ...over, line: { ...line, cursor: 1 } }, null, 1)[0]).toMatchObject({ fen: fenAfter(1), depth: FULL_DEPTH });
+  // Nothing is worked out behind the back of somebody who plays, or alone.
+  const played = { ...gameFrom('p', {}), line: { ...line, cursor: 4 } };
+  for (const one of [played, { ...over, opponent: null }]) expect(looksFor(one, null, 1)).toHaveLength(1);
+});
+
+test('the scores of a game come as they are found, and its last one needs nobody', () => {
+  const mated = lineFrom(START_FEN, ['f2f3', 'e7e5', 'g2g4', 'd8h4'].map((uci) => ({ uci })), 'me');
+  const board: Board = { ...gameFrom('p', {}), line: mated };
+  expect(scoresOf(board, found(mated.moves[0]!.fen, -30, 'e7e5'), 1)).toEqual([-30, null, null, -10_000]);
 });
 
 test('with more than one line wanted the engine looks at an analysed game too', () => {

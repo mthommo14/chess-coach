@@ -103,6 +103,8 @@
   --forward: 320ms;
   /* A piece that was taken goes to the scoresheet, and a printed diagram to the board. */
   --fly: 340ms;
+  /* The graph of a game that has just ended is drawn from the first move to the last, once. */
+  --draw: 900ms;
   /* Words that come in. The one movement that stays when the player has asked for less of it. */
   --fade: 150ms;
 
@@ -181,6 +183,7 @@
     --fold-time: 1ms;
     --forward: 1ms;
     --fly: 1ms;
+    --draw: 1ms;
     --fade: 90ms;
     --slide-press: 1ms;
     --slide-step: 1ms;

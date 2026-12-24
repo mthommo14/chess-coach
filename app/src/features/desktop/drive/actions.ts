@@ -479,13 +479,13 @@ export function resign() {
   if (workspace.onShow() !== before) showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
-/** The same position against Stockfish once more, or the same line of a drill. */
-export function playAgain() {
+/** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. */
+export function playAgain(side?: Color) {
   const before = workspace.onShow();
   const drill = drillOf(before);
   if (drill) return drillLine(drill.line);
   const game = newId();
-  change((board) => again(board, game));
+  change((board) => again(board, game, side));
   if (before.line.moves.length === 0 || !(isAgainst(before) || isTwo(before))) return;
   const thread = workspace.active();
   // Between what was said of the last game and what will be said of this one.

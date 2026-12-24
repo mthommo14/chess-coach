@@ -7,7 +7,7 @@ import { isMyAiGame } from '../store/subjects';
 
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
-  | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'through'
+  | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'otherColour' | 'through'
   | 'close' | 'white' | 'black' | 'others' | 'reload';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
@@ -144,9 +144,12 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const two = subject.people !== null;
       if (board.opponent === null && !two) return { left: steps(facts, null), right: [back] };
       if (facts.over) {
-        const again: Control = { act: 'playAgain', look: 'ink', label: 'Play again', hotkey: 'Enter' };
+        const again: Control = { act: 'playAgain', look: 'ink', label: 'Again', hotkey: 'Enter' };
         // Who goes through it needs the steps, and gets them where they always are.
-        return looksBack ? { left: steps(facts, null), right: [again] } : { left: [again], right: [{ act: 'through', look: 'bare', label: 'Go through it' }] };
+        if (looksBack) return { left: steps(facts, null), right: [again] };
+        // Two people change places at the board by themselves.
+        const swap: Control[] = two ? [] : [{ act: 'otherColour', look: 'bare', label: 'Other colour', icon: 'contrast' }];
+        return { left: [again], right: [{ act: 'through', look: 'bare', label: 'Go through it' }, ...swap] };
       }
       if (looksBack) return { left: steps(facts, null), right: [NOW] };
       // Nothing to take back or to resign before the first move.
