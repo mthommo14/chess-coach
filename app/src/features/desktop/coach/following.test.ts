@@ -4,7 +4,7 @@ import { followTalk, type Following } from './following';
 
 // A page of the tests has no sizes, so the rows here have theirs by hand: the window shows 400 pixels, and each row stands
 // under the one before it.
-const SEEN = 400;
+let seen: number;
 
 let box: HTMLElement;
 let list: HTMLElement;
@@ -31,11 +31,13 @@ beforeEach(() => {
   wide = 600;
   box = document.body.appendChild(document.createElement('div'));
   list = box.appendChild(document.createElement('ol'));
-  size(box, 'clientHeight', () => SEEN);
+  seen = 400;
+  size(box, 'clientHeight', () => seen);
   size(box, 'clientWidth', () => wide);
-  size(box, 'scrollHeight', () => Math.max(SEEN, bottom(), SEEN + (Number(/\+ ([\d.]+)px/.exec(list.style.minHeight)?.[1]) || 0)));
+  size(box, 'scrollHeight', () => Math.max(seen, bottom(), seen + (Number(/\+ ([\d.]+)px/.exec(list.style.minHeight)?.[1]) || 0)));
   let at = 0;
-  Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => at, set: (to: number) => (at = Math.max(0, Math.min(to, box.scrollHeight - SEEN))) });
+  const reach = (to: number) => Math.max(0, Math.min(to, box.scrollHeight - seen));
+  Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => reach(at), set: (to: number) => (at = reach(to)) });
 });
 
 afterEach(() => {
@@ -109,6 +111,28 @@ test('what grows does not release it by itself, and the wheel downwards does not
   open('follows');
   act('wheel', { deltaY: 40 });
   grows(row('c', 40, 'say'), 90);
+  expect(box.scrollTop).toBe(690);
+});
+
+test('answers that fold away under it make the window taller, and that does not release it', () => {
+  seen = 340;
+  open('taller');
+  expect(box.scrollTop).toBe(660);
+  // The browser moves the talk to its new end and says that it was scrolled, before the page hears of the new size.
+  seen = 400;
+  scrolls(box.scrollTop);
+  expect(box.scrollTop).toBe(600);
+  resized();
+  grows(row('c', 40, 'say'), 90);
+  expect(box.scrollTop).toBe(690);
+});
+
+test('what the player does brings the newest words, also after going back up', () => {
+  open('does');
+  act('wheel', { deltaY: -40 });
+  scrolls(130);
+  row('c', 90, 'say');
+  talk.said();
   expect(box.scrollTop).toBe(690);
 });
 

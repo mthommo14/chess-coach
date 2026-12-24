@@ -55,7 +55,7 @@ interface Around {
 /** From so many messages on only those near the window are painted. See `data-long` in styles/talk.css. */
 const LONG = 60;
 
-export function Talk({ chat, read, entries, choices, answers, ...around }: Around & {
+export function Talk({ chat, read, entries, choices, answers, step, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
   readonly read: boolean;
   readonly chat: ChatState;
@@ -63,10 +63,12 @@ export function Talk({ chat, read, entries, choices, answers, ...around }: Aroun
   readonly entries: readonly Entry[];
   /** What the app says of the move the player has just tried, at the end of the talk. Null while there is none. */
   readonly answers: string | null;
+  /** The newest thing said in a lesson, which goes on only when the player does something. Null when this is none. */
+  readonly step: string | null;
   /** The answers to press, which are read out after the words. */
   readonly choices: Choices | null;
 }) {
-  const { scroller, list, away, toEnd } = useFollowing(chat.turn.startedAt, chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers);
+  const { scroller, list, away, toEnd } = useFollowing(chat.turn.startedAt, chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers, step);
   const keys = useTalkKeys(list);
   const said = useSaid(chat, read);
   const last = chat.items.at(-1);
@@ -152,14 +154,14 @@ function isLaidOver(): boolean {
 
 /**
  * Tells the talk on the page (following.ts) what has come. `asked` is the turn that runs, `mine` the newest thing the
- * player said, and `answers` a word on the move they have just tried.
+ * player said, `answers` a word on the move they have just tried, and `step` the newest thing said in a lesson.
  */
-function useFollowing(asked: string | null, mine: string | null, answers: string | null) {
+function useFollowing(asked: string | null, mine: string | null, answers: string | null, step: string | null) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [away, setAway] = useState(false);
   const following = useRef<Following>(null);
-  const known = useRef<{ asked: string | null; mine: string | null; answers: string | null }>(null);
+  const known = useRef<{ asked: string | null; mine: string | null; answers: string | null; step: string | null }>(null);
   // The talk is drawn for the thread on show, and anew for each.
   const [opens] = useState(() => ({ thread: workspace.get().active, news: answers !== null }));
   useLayoutEffect(() => {
@@ -169,12 +171,13 @@ function useFollowing(asked: string | null, mine: string | null, answers: string
   }, [opens]);
   useLayoutEffect(() => {
     const { current: before } = known;
-    known.current = { asked, mine, answers };
+    known.current = { asked, mine, answers, step };
     if (!before) return;
     if (asked !== null && asked !== before.asked) following.current!.sent(mine);
     else if (answers !== null && answers !== before.answers) following.current!.said();
+    else if (before.step !== null && step !== null && step !== before.step) following.current!.said();
     else if (before.mine === null && mine !== null) following.current!.came();
-  }, [asked, mine, answers]);
+  }, [asked, mine, answers, step]);
   const last = useRef<{ now: Element | null; count: number; over: boolean }>(null);
   // A step along the moves brings what was said there into view. What is new comes by the rules of follow.ts.
   useLayoutEffect(() => {

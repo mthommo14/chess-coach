@@ -39,7 +39,7 @@ export const rowsLeft = (thread: string): readonly string[] => {
 export interface Following {
   /** Something was sent: it goes to the top, and its answer has the room under it. */
   readonly sent: (row: string | null) => void;
-  /** The app has said something about a move the player has just made. */
+  /** The app has said something about what the player has just done. */
   readonly said: () => void;
   /** The words of the thread have come, after the page was there. */
   readonly came: () => void;
@@ -186,6 +186,8 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   // ---------- what the reader does ----------
 
   function onScroll() {
+    // When the answers under the talk fold away, the place where it stood is past its new end, and the browser moves it.
+    if (follow.on && follow.went > most()) follow = wentTo(top());
     const before = follow;
     follow = afterScroll(follow, top(), left());
     if (follow !== before) {

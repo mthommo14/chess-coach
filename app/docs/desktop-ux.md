@@ -271,7 +271,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
 - What was sent stands near the top, and its answer grows under it.
   A long answer stops there, so that it is read from its beginning.
 - Only the reader releases it: the wheel, a finger or a key that goes back up, the scroll bar, or marking words.
-  It follows again once they come to the end, or press "To the newest words".
+  It follows again once they come to the end, press "To the newest words", or go on with a lesson.
 - The place in each thread is kept until the page is closed.
 - In a window of another width the line that is being read stays where it is.
 - New words fade in, a move comes whole, and nothing is drawn more than once a frame.
