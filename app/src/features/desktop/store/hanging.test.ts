@@ -1,6 +1,6 @@
 import type { ChatSummary } from '@/api/types';
 
-import { hangingBeside, hangingOf } from './hanging';
+import { hangingBeside, hangingFirst, hangingOf } from './hanging';
 import { freeBoard, type Workspace } from './model';
 import { move } from './moves';
 import { gameBoard, setBoard } from './subjects';
@@ -50,6 +50,13 @@ test('a thread hangs where a hand has put it, and one that was put away is only 
   const away = hangAt(space(), 'b', PUT_AWAY);
   expect(ids(away)).toEqual(['c', 'far', 'a', 'b']);
   expect(hangingBeside(away, NOW).map((thread) => thread.id)).toEqual(['far', 'a']);
+});
+
+test('the one board of the open thread has the name of that, and the names of the boards come with a second one', () => {
+  const names = (now: Workspace) => hangingFirst(now, NOW).map((board) => board.name);
+  const lost = { ...space(), threads: [makeThread('b', 'teal', [game], { used: at(12) })], active: 'b' };
+  expect(names(lost)).toEqual(['Lost to example_friend']);
+  expect(names(addBoard(lost, 'b', move(freeBoard('try'), 'e2e4', 0)))).toEqual(['The game', 'Against Stockfish']);
 });
 
 test('over a page the open thread hangs with the others, as the way back to it', () => {

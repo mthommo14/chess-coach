@@ -4,6 +4,12 @@ const WAIT_MS = 500;
 /** This soon after the last one, the next comes at once. */
 const STILL_READING_MS = 300;
 
+/** A name that is cut has the whole of it in its tip. One that is not cut can be read already. */
+function isRead(target: HTMLElement): boolean {
+  const name = target.querySelector('.clip') ?? target;
+  return name.textContent === target.dataset.tip && !target.dataset.key && name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight + 1;
+}
+
 /** What a button does, and the key that does the same, a moment after the pointer or the focus rests on it. One for the whole page. */
 export function Tip() {
   const [on, setOn] = useState<HTMLElement | null>(null);
@@ -26,7 +32,7 @@ export function Tip() {
       if (!target || (from instanceof Node && target.contains(from))) return;
       hide();
       timer = setTimeout(() => {
-        if (!target.isConnected || !target.dataset.tip) return;
+        if (!target.isConnected || !target.dataset.tip || isRead(target)) return;
         showing = true;
         setOn(target);
       }, performance.now() - left < STILL_READING_MS ? 0 : after);

@@ -34,6 +34,7 @@ export function usePlaces() {
 export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { readonly width: number; readonly phone: boolean; readonly beside: string | null; readonly worn: ThreadColor; readonly onNew: () => void; readonly onAll: () => void }) {
   const look = useAppearance();
   const looking = usePick(isLooking);
+  const open = usePick((space) => space.active);
   const active = usePick((space) => boardOnShow(space).id);
   const canCopy = usePick((space) => !isUnsolved(boardOnShow(space)));
   const boards = usePickSame(hangingFirst);
@@ -51,7 +52,7 @@ export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { reado
         looking
           ? undefined
           : {
-              onRename: renameBoard,
+              onRename: boards.length === 1 ? (_, name) => renameThread(open, name) : renameBoard,
               onClose: closeBoard,
               onHang: hangBoard,
               onBeside: phone ? undefined : layBeside,

@@ -197,10 +197,16 @@ export function closeBoard(id: string) {
   if (!home || !board || home.boards.length < 2) return;
   update((space) => threads.closeBoard(space, id));
   if (threads.isBlank(board)) return;
-  // It hangs again where it hung.
+  // It hangs again where it hung, and is on show again if it was.
   const at = home.boards.indexOf(board);
+  const undo = () =>
+    update((space) => {
+      const on = threads.threadOf(space, home.id)?.active;
+      const back = threads.moveBoard(threads.addBoard(space, home.id, board), id, at);
+      return home.active === id || on === undefined ? back : threads.showBoard(back, on);
+    });
   // Among all the boards one of another thread can go, and that is said here as well.
-  showToast('Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: () => update((space) => threads.moveBoard(threads.addBoard(space, home.id, board), id, at)) } });
+  showToast('Closed.', { of: home.id === workspace.active().id ? home.id : null, action: { label: 'Undo', run: undo } });
 }
 
 // ---------- opening something, in the thread that has it already or in a new one ----------

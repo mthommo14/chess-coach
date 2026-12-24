@@ -3,7 +3,7 @@
 import type { ThreadColor } from '../threads';
 import { shownFen, shownMove } from './line';
 import type { Board, Thread, Workspace } from './model';
-import { aboutOf, boardNames, rowsOf, stateOn, tabNames, type ThreadState } from './names';
+import { aboutOf, boardNames, rowsOf, stateOn, tabNames, titleOf, type ThreadState } from './names';
 import { activeThread, boardOf, isUntouched, PUT_AWAY, threadOf } from './threads';
 
 export interface HungBoard {
@@ -57,10 +57,13 @@ export function hangingOf(space: Workspace, now: Date = new Date()): readonly Hu
   return [...all.filter(({ id }) => id === space.active), ...all.filter(({ id }) => id !== space.active)];
 }
 
-/** The boards that hang first: those of the open thread, or of a page. A page shows one board, and only where it has more of them is there something to choose. */
+/**
+ * The boards that hang first: those of the open thread, or of a page. One alone has the name of its thread, which is said
+ * nowhere else on a phone. A page shows one board, and only where it has more of them is there something to choose.
+ */
 export function hangingFirst(space: Workspace, now: Date = new Date()): readonly HungBoard[] {
   const thread = activeThread(space);
-  if (space.library === null) return hungBoards(thread, tabNames(thread), now);
+  if (space.library === null) return hungBoards(thread, thread.boards.length === 1 ? [titleOf(thread)] : tabNames(thread), now);
   const { look } = space;
   return look && look.boards.length > 1 ? hungBoards({ ...thread, ...look }, boardNames(look.boards), now) : [];
 }

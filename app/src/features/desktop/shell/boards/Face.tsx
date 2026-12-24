@@ -21,7 +21,7 @@ export function Face({ board, name, about, state, size, gone = false }: {
   readonly size: number;
   readonly gone?: boolean;
 }) {
-  const more = wordsOf(about === name ? null : about, state);
+  const more = [...new Set([about, state])].filter((words) => words && words !== name);
   return (
     <>
       {gone ? null : (
@@ -32,7 +32,7 @@ export function Face({ board, name, about, state, size, gone = false }: {
               <Calls state={state} />
               {name}
             </b>
-            {more ? <small>{more}</small> : null}
+            {more.map((words) => <small key={words}>{words}</small>)}
           </span>
         </>
       )}

@@ -47,6 +47,7 @@ While a hand pulls, the same plan is worked out for each frame without React, wh
 
 Only the front edge of a hanging board is seen, 27 high, with its name and a dot when something is to be seen or done there: a move of the player's, a new answer, a live game, or words that were not sent.
 The boards of the open thread hang first, and then the other threads, the one used last first, each with its other boards looking out from behind the one that comes forward.
+The one board of a thread has the name of the thread on its edge, and names of their own come with the second one.
 `shell/boards/edge.ts` works out where they hang, and `store/hanging.ts` what they are.
 
 - As many threads hang there as have room.

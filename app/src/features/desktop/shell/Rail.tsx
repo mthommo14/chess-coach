@@ -20,6 +20,7 @@ import { CALLS } from './Side';
 
 /** What can be done with the boards of a thread. */
 export interface BoardEdit {
+  /** One alone has the name of its thread, and names that. */
   readonly onRename: (id: string, name: string) => void;
   readonly onClose: (id: string) => void;
   /** Hangs it at another place among them, counted without itself. */
@@ -226,7 +227,7 @@ function BoardTabs({ edge, color, boards, active, beside, edit, hover, onHeld, o
           if (renaming === board.id) {
             return (
               <div key={board.id} ref={cards.ref(board.id)} className={`card${on ? ' on' : ''}`} style={styleOf(place)}>
-                <div className="lip"><Rename name={board.name} label="Name of this board" onDone={(name, byKey) => renamed(board.id, name, byKey)} /></div>
+                <div className="lip"><Rename name={board.name} label={many ? 'Name of this board' : 'Name of this thread'} onDone={(name, byKey) => renamed(board.id, name, byKey)} /></div>
               </div>
             );
           }
@@ -297,7 +298,9 @@ function Pulled({ set, children, hover, lies = false, onOpen, onMore, onMiddle, 
       onPointerUp={(event) => {
         if (!hover.lift()) return;
         stayed.current = true;
-        onMore?.(event.currentTarget);
+        // At the end of a press the browser closes every menu that was open in it, this one too if it came any sooner.
+        const button = event.currentTarget;
+        requestAnimationFrame(() => onMore?.(button));
       }}
       onClick={(event) => {
         if (isPulled() || stayed.current) return;

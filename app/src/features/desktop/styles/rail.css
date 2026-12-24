@@ -92,7 +92,7 @@
 .card:focus-visible {
   outline: 0;
 }
-.card:focus-visible > .lip {
+.card:focus-visible > :is(.lip, .whole-name) {
   outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
@@ -222,7 +222,10 @@
   touch-action: pan-x;
 }
 .app[data-hold='phone'] .card::before {
-  inset: 0 -3px -10px;
+  inset: 0 -3px -17px;
+}
+.app[data-hold='phone'] .something-new::after {
+  bottom: -16px;
 }
 .app[data-hold='phone'] > .rail > .all-boards {
   position: fixed;

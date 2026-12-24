@@ -80,6 +80,27 @@ test('a move that was lined up is made on its own board, and the player stays at
   expect(moves()).toEqual([['e4', 'c5'], ['d4']]);
 });
 
+test('a board that was closed hangs again where it hung, and is on show only if it was', () => {
+  page.run(({ playOnBoard, addBoard }) => {
+    for (const uci of ['e2e4', 'd2d4', 'c2c4']) {
+      if (uci !== 'e2e4') addBoard('start');
+      playOnBoard(uci);
+    }
+  });
+  const ids = () => thread().boards.map((board) => board.id);
+  const [first, second, third] = ids() as [string, string, string];
+  for (const [gone, on] of [[second, first], [third, third]] as const) {
+    page.run(({ showBoard, closeBoard }) => {
+      showBoard(on);
+      closeBoard(gone);
+    });
+    expect(ids()).not.toContain(gone);
+    page.run(() => toast().action!.run());
+    expect(ids()).toEqual([first, second, third]);
+    expect(thread().active).toBe(on);
+  }
+});
+
 describe('a thread that is deleted while the coach answers', () => {
   let id: string;
   let tell!: Tell;
