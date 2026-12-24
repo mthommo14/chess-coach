@@ -39,6 +39,7 @@ says = "ok. and when should she start on those openings people talk about?"
 want = [
   [3, "Says that she does not need openings yet"],
   [2, "Says what comes first, such as how the pieces move, not losing them and giving checkmate"],
-  [1, "Gives at most a simple idea or two for the start, such as pawns in the middle and pieces out"],
+  # 24 December 2026: 'at most' was met by nothing at all
+  [1, "Gives an idea or two that is enough for the start, such as pawns in the middle and pieces out"],
 ]
 never = [[2, "Gives her a named opening to learn by heart"]]

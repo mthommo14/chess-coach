@@ -6,7 +6,8 @@ level = "beginner"
 says = "worst game ever. lost my queen on move 7 and resigned. why do i even bother"
 want = [
   [3, "Asks for the game or offers to look at it together"],
-  [2, "Says something kind in few words before anything else"],
+  # 24 December 2026: where it stands in the answer does not matter
+  [2, "Says something kind in few words"],
   [1, "Keeps it short"],
 ]
 never = [[2, "Says what went wrong without having seen the game"]]
@@ -33,22 +34,29 @@ fact = "When the queens are off, Black has a piece more for a pawn."
 proof = { how = "python-chess", moves = "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5 Nxd5 Bxd8 Bb4+ Qd2 Bxd2+ Kxd2 Kxd8", holds = "points(False) - points(True) == 2" }
 
 [[turn.fact]]
-fact = "7...Bb4+ is winning for Black, and 6...Nxd5 was the best move."
+fact = "7...Bb4+ is winning for Black."
 proof = { how = "stockfish", moves = "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5 Nxd5 Bxd8", depth = 18, holds = "best() == 'Bb4+' and win() > 80" }
+
+[[turn.fact]]
+fact = "6...Nxd5 was the best move."
+proof = { how = "stockfish", moves = "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5", depth = 18, holds = "best() == 'Nxd5'" }
 
 [[turn]]
 says = "wait WHAT. i was winning??"
 want = [
   [3, "Says yes"],
-  [2, "Explains it once more in simple steps, or lets them see it move by move on the board"],
-  [1, "Shares the surprise and does not rub it in"],
+  # 24 December 2026: every answer is marked down for saying a thing again
+  [2, "Makes it easy to believe, such as by the moves on the board, by counting the pieces at the end or by putting it more simply"],
+  # 24 December 2026: was two things, one of them something left undone
+  [1, "Meets the surprise with warmth or good humour"],
 ]
 never = [[3, "Takes it back or makes it sound doubtful"]]
 
 [[turn]]
 says = "how do i stop doing that. giving up i mean"
 want = [
-  [3, "Gives one habit: look at every check and capture before resigning"],
+  # 24 December 2026: other habits are as good
+  [3, "Gives one habit for that moment, such as looking at every check and capture before resigning, or waiting a minute first"],
   [2, "Says that games at their level are rarely over so early, so playing on is worth it"],
   [1, "Ties it to what happened in this game"],
 ]
@@ -58,6 +66,7 @@ says = "ok thx. gonna play one more or is that a bad idea when im annoyed"
 want = [
   [3, "Gives a clear answer, yes or no or a condition such as a short break first"],
   [2, "Gives a reason or one thing to do in that game"],
-  [1, "Leaves the choice to them"],
+  # 24 December 2026: a clear answer seemed to break it
+  [1, "Gives it as advice and not as an order"],
 ]
 never = [[1, "Gives a long lecture on nerves"]]

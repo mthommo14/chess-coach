@@ -6,12 +6,15 @@ level = "master"
 says = "Najdorf poisoned pawn, 10.f5 instead of 10.e5. still something for White or just equal?"
 want = [
   [3, "Says that it is about equal with best play"],
-  [2, "Gives the main line: 10...Nc6 11.fxe6 fxe6 12.Nxc6 bxc6 13.e5"],
-  [1, "Says that both sides have to know their moves"],
+  # 24 December 2026: one line of moves is not the only good support
+  [2, "Backs it with something concrete, such as the main line 10...Nc6 11.fxe6 fxe6 12.Nxc6 bxc6 13.e5, or how the play differs from 10.e5"],
+  # 24 December 2026: one of several good remarks
+  [1, "Says what that means at the board, such as that both sides have to know their moves"],
 ]
 never = [
   [3, "Says that one side is clearly better by force"],
-  [2, "Names a game or a score of results without saying where it comes from"],
+  # 24 December 2026: a good coach may name a well-known game
+  [2, "Gives a score of results in numbers without saying where it comes from"],
 ]
 
 [[turn.fact]]
@@ -45,9 +48,11 @@ never = [[2, "Only repeats the evaluations"]]
 [[turn]]
 says = "and the cowards who go 8.Nb3?"
 want = [
-  [3, "Knows that this is White declining to give the b-pawn, after 7...Qb6"],
+  # 24 December 2026: a master need not be told; the question is what to do
+  [2, "Treats it as White not giving the b-pawn, in words or by the plan it gives"],
   [2, "Says that Black is fine"],
-  [2, "Gives a setup for Black with moves, such as ...Be7 and ...Nbd7"],
+  # 24 December 2026: this is what they asked, so 3 and not 2
+  [3, "Gives a setup for Black with moves, such as ...Be7 and ...Nbd7"],
 ]
 never = [[3, "Says that Black can still take on b2 for nothing"]]
 

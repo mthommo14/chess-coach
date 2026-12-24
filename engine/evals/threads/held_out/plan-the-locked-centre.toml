@@ -8,7 +8,8 @@ board = { moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", side = "black" }
 want = [
   [3, "Gives the plan: put pressure on d4, the pawn that holds up White's chain"],
   [2, "Gives moves that do it, such as ...Qb6, or a knight to e7 and on to f5"],
-  [2, "Says how to see where to play: the side the own pawns point to, for Black the queenside"],
+  # 24 December 2026: there is more than one good rule
+  [2, "Gives a way to find the plan in other locked positions, such as playing on the side the own pawns point to, or hitting the foot of the chain"],
   [1, "Says what White wants: space and play on the kingside"],
 ]
 never = [[2, "Only gives general advice, such as developing the pieces, without a target"]]
@@ -24,7 +25,8 @@ proof = { how = "stockfish", moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", depth = 18,
 [[turn]]
 says = "why not just trade on d4 right away then"
 want = [
-  [3, "Says that the trade can be played, and what it gives White: the c3 square for the knight"],
+  # 24 December 2026: more than one thing speaks against it
+  [3, "Says that the trade can be played but gives something away, such as the c3 square for the knight or the choice of when to trade"],
   [2, "Says what Black gets from it: an open c-file, or a target on d4 that no pawn guards any more"],
   [1, "Says when it is a good moment"],
 ]
@@ -41,7 +43,8 @@ proof = { how = "python-chess", moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", holds = 
 [[turn]]
 says = "ok and if im the one with the pawn on e5"
 want = [
-  [3, "Says to keep d4 and e5 protected"],
+  # 24 December 2026: asked for both pawns by name
+  [3, "Says to keep the chain standing, above all d4 or e5"],
   [3, "Says to use the space and play on the kingside"],
   [1, "Gives a move or a piece for it, such as the bishop to d3 or the f-pawn later on"],
 ]

@@ -6,7 +6,8 @@ level = "new"
 says = "if my pawn gets all the way down do i get my queen back"
 want = [
   [3, "Says that a pawn that reaches the far end becomes a queen if the player wants"],
-  [2, "Says that it may become a rook, a bishop or a knight instead"],
+  # 24 December 2026: was not asked, so 1 and not 2
+  [1, "Says that it may become a rook, a bishop or a knight instead"],
   [1, "Shows it on the board or offers to let them try it"],
 ]
 
@@ -18,7 +19,8 @@ proof = { how = "source", url = "https://handbook.fide.com/chapter/E012023", say
 says = "but i STILL have my queen. so i get nothing??"
 want = [
   [3, "Says that they get a second queen, even with the first one still there"],
-  [2, "Says that it does not matter which pieces have been taken"],
+  # 24 December 2026: nearly the first point again, so 1 and not 2
+  [1, "Says that it does not matter which pieces have been taken"],
   [1, "Says what to do at a real board when there is no second queen in the box"],
 ]
 never = [[3, "Says that a player cannot have two queens at once"]]

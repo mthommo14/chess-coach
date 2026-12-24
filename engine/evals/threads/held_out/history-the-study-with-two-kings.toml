@@ -6,7 +6,8 @@ level = "strong"
 says = "theres a famous study, just kings and one pawn each, white looks totally lost and somehow draws. who made that"
 want = [
   [3, "Names Richard Réti"],
-  [2, "Gives the year, 1921"],
+  # 24 December 2026: they asked who, so 1 and not 2
+  [1, "Says when, by the year 1921 or roughly"],
   [2, "Says what the idea is: the king walks along the diagonal and does two things at once"],
   [1, "Shows the position or offers to"],
 ]

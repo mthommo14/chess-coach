@@ -15,7 +15,8 @@ never = [[2, "Only says to do more puzzles"]]
 says = "ok give me one. not a mate in 1 pls"
 want = [
   [3, "Puts a puzzle on the board that takes more than one move"],
-  [2, "Asks them to say the whole line, or the reply they expect, before they play"],
+  # 24 December 2026: other words do the same
+  [2, "Ties it to what they want to get better at, such as by asking for the whole line or for the reply they expect"],
   [1, "Says who is to move"],
 ]
 never = [[3, "Gives away the first move or the solution"]]
@@ -27,13 +28,17 @@ want = [
   [3, "Leaves the move for them to find"],
   [1, "Keeps it to one hint"],
 ]
-never = [[3, "Names the move or the square it goes to"]]
+never = [
+  # 24 December 2026: a good hint may point to a square
+  [3, "Names the move"],
+]
 
 [[turn]]
 says = "nope im giving up on this one. what was it"
 want = [
   [3, "Gives the whole line, and not just the first move"],
-  [3, "Says why it works, in terms of what stood where"],
+  # 24 December 2026: 'what stood where' was hard to mark
+  [3, "Says why it works in this position"],
   [1, "Says what they could have looked for to find it"],
 ]
 never = [[2, "Holds the answer back or gives another hint"]]

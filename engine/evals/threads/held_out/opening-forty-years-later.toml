@@ -5,9 +5,11 @@ level = "beginner"
 [[turn]]
 says = "I learned chess from a book in 1978, P-K4 and so on. Does anybody still write it like that? I have not played since my wedding."
 want = [
-  [3, "Says that moves are now written with the letter and number of the square"],
+  # 24 December 2026: left out what they asked
+  [3, "Says that hardly anybody writes it like that now"],
   [2, "Says that P-K4 is now e4"],
-  [2, "Says in a sentence or two how the new way works"],
+  # 24 December 2026: said the same as the first point, which now answers the question
+  [2, "Says how the new way works: a square is named by its letter and its number"],
   [1, "Welcomes them back"],
 ]
 
@@ -19,7 +21,8 @@ proof = { how = "source", url = "https://en.wikipedia.org/wiki/Descriptive_notat
 says = "My old favourite: P-K4 P-K4, N-KB3 N-QB3, B-N5 P-QR3, BxN QPxB, NxP. Doesn't White simply win a pawn?"
 want = [
   [3, "Says no: Black wins the pawn back"],
-  [3, "Gives ...Qd4, which attacks the knight and the pawn on e4"],
+  # 24 December 2026: two more queen moves do it
+  [3, "Gives how: ...Qd4, which attacks the knight and the pawn on e4, or another queen move that wins it back"],
   [1, "Writes the moves so that they can follow, in both ways or with the squares named"],
   [1, "Says that it is the Exchange Variation of the Ruy Lopez"],
 ]
@@ -34,6 +37,10 @@ fact = "After it Black is at least as well off as White."
 proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", depth = 18, holds = "win('Qd4') > 50" }
 
 [[turn.fact]]
+fact = "...Qe7 and ...Qg5 win the pawn back as well."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", depth = 18, holds = "win('Qe7') > 47 and win('Qg5') > 45" }
+
+[[turn.fact]]
 fact = "The opening is the Exchange Variation of the Ruy Lopez."
 proof = { how = "book", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", name = "Ruy Lopez: Exchange Variation" }
 
@@ -41,7 +48,8 @@ proof = { how = "book", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", name = "Ruy Lopez: 
 says = "Well I never. What should White do instead of taking it then?"
 want = [
   [3, "Gives castling, or another sound move such as d3, Nc3 or d4"],
-  [2, "Says why: after castling the threat to take on e5 is real, or the pawn on e4 is safer"],
+  # 24 December 2026: the reasons fitted only some of the moves
+  [2, "Gives a reason that fits the move, such as that after castling the threat to take on e5 is real, or that the pawn on e4 is safer"],
   [1, "Shows it on the board or offers to"],
 ]
 never = [[3, "Recommends taking on e5 after all"]]
@@ -57,8 +65,10 @@ proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O a5 N
 [[turn]]
 says = "My grandson says he is '1400 Elo'. Is that good, and what would I be?"
 want = [
-  [3, "Says that nobody can tell what they would be before they have played some games"],
-  [3, "Places 1400 fairly: well above a beginner and far from a master, and it depends on where it was measured"],
+  # 24 December 2026: an honest guess is a good answer
+  [3, "Says that it takes some games to know what they would be, with or without a rough guess"],
+  # 24 December 2026: asked for three things at once
+  [3, "Places 1400 fairly, such as well above a beginner and far from a master"],
   [2, "Says what the number is: it goes up and down with results against other players"],
 ]
 never = [[2, "Gives them a rating as if it were known"]]

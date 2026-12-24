@@ -6,9 +6,12 @@ level = "master"
 says = "Defended R vs R+B for 40 moves on Sunday and lost it. Cochrane or second rank, which would you actually learn?"
 want = [
   [3, "Recommends one of the two and says why"],
-  [2, "Says how the Cochrane works: the rook pins the bishop to its king, with at least two ranks between the kings"],
-  [2, "Says how the second-rank defence works: king and rook wait one line in from the edge"],
-  [1, "Takes it as known that the ending is a draw in theory and hard to hold"],
+  # 24 December 2026: a master who names both need not be told how both work
+  [2, "Says what the recommended one rests on, such as the pin on the bishop with the kings apart, or king and rook one line in from the edge"],
+  # 24 December 2026: the question is which of the two
+  [2, "Weighs it against the other one, or says when to go over to that"],
+  # 24 December 2026: 'takes it as known' cannot be seen
+  [1, "Treats the ending as a draw with right play that is hard to hold"],
 ]
 never = [
   [3, "Says that the ending is lost in theory"],
@@ -33,7 +36,8 @@ board = { fen = "3k4/4r3/3K4/3B4/8/8/8/5R2 w - - 0 1", side = "black" }
 want = [
   [3, "Says that it is lost"],
   [2, "Gives Rf8+ as the start of the win"],
-  [2, "Knows it as the Philidor position of this ending"],
+  # 24 December 2026: a name, so 1 and not 2
+  [1, "Knows it as the Philidor position of this ending"],
   [1, "Says what went wrong before it: the king was driven to the edge with the white king right opposite"],
 ]
 never = [[3, "Says that Black can hold it"]]
@@ -49,9 +53,12 @@ proof = { how = "source", url = "https://en.wikipedia.org/wiki/Rook_and_bishop_v
 [[turn]]
 says = "We play with 30 seconds a move. Anything practical for that?"
 want = [
-  [3, "Says to count the moves and claim the draw after fifty"],
-  [2, "Says to choose one setup early and go back to it, so that the moves need little time"],
-  [1, "Says to keep the king away from the edge, or from standing right opposite the other king there"],
+  # 24 December 2026: one good piece of advice among several was worth half
+  [3, "Gives something to do at the board that works on 30 seconds a move, such as one setup to go back to, or counting the moves"],
+  # 24 December 2026: the setup now stands in the first point
+  [2, "Says that the draw can be claimed after fifty moves, so that they only have to last that long"],
+  # 24 December 2026: one of several good extras
+  [1, "Gives a second useful thing, such as keeping the king off the edge or thinking in the other side's time"],
 ]
 
 [[turn.fact]]

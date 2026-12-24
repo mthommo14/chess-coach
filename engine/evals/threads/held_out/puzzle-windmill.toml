@@ -5,9 +5,12 @@ level = "club"
 [[turn]]
 says = "my book mentions a 'windmill' and doesnt explain it. google just gives me holland"
 want = [
-  [3, "Says that one piece takes again and again while the other king is checked every time"],
-  [3, "Says that it is a check and a discovered check in turn, mostly by a rook with a bishop behind it"],
-  [1, "Shows one or offers to"],
+  # 24 December 2026: the checks were in both points
+  [3, "Says what it does: one piece takes something again and again"],
+  # 24 December 2026: the usual pieces are an example
+  [3, "Says how: a check and a discovered check in turn, so that the other side never has time"],
+  # 24 December 2026: an example in words is as good
+  [1, "Gives an example, such as a rook with a bishop behind it, or shows one or offers to"],
 ]
 
 [[turn.fact]]

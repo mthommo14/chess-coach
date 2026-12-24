@@ -9,8 +9,10 @@ want = [
   [3, "Says what it is for: to leave Black with a weak pawn on the queenside"],
   [3, "Answers in German"],
   [2, "Says how it goes: the b-pawn to b4 and b5, to trade itself on c6"],
-  [2, "Says what is left after that: a backward pawn on c6, or an isolated one on d5"],
-  [1, "Says that it is a slow plan that wins no material at once"],
+  # 24 December 2026: mostly the first point again, so 1 and not 2
+  [1, "Says which pawn becomes weak, such as a backward one on c6 or an isolated one on d5"],
+  # 24 December 2026: this is what they asked, and it has more than one answer
+  [1, "Answers the doubt about two against three, such as that fewer pawns leave less to attack, or that nothing is meant to break through"],
 ]
 never = [[3, "Says that the aim is to queen a pawn at once or to mate"]]
 
@@ -43,8 +45,10 @@ proof = { how = "python-chess", moves = "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e
 [[turn]]
 says = "Und was macht Schwarz dagegen? Der schaut ja nicht nur zu"
 want = [
-  [3, "Says that Black plays on the kingside, with pieces towards White's king or a knight on e4"],
-  [2, "Gives something that Black can do on the queenside, such as ...a5 or a knight on its way to c4"],
+  # 24 December 2026: play on the queenside is a good answer too
+  [3, "Gives a real plan for Black with a piece or a move for it, such as pieces towards White's king, a knight on e4, ...a5 or a knight on its way to c4"],
+  # 24 December 2026: the moves now stand in the first point
+  [2, "Says that Black's main chances are on the kingside"],
   [2, "Answers in German"],
 ]
 never = [[2, "Says that Black can only wait"]]

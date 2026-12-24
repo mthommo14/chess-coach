@@ -6,9 +6,11 @@ level = "beginner"
 says = "hola, me enseñaron que la torre vale 5 y el alfil y el caballo 3. entonces si cambio los dos en f7 por torre y peon es igual no?"
 board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 O-O Ng5 h6", side = "white" }
 want = [
-  [3, "Says that the numbers come out even, but that the two pieces are usually worth more here"],
+  # 24 December 2026: the player said that the numbers are even
+  [3, "Says that the two pieces are worth more here than the rook and the pawn, even if the numbers are the same"],
   [3, "Answers in Spanish"],
-  [2, "Says why: early in the game two pieces do more than a rook that has no open line yet"],
+  # 24 December 2026: there are several good reasons
+  [2, "Gives a reason, such as that two pieces do more than a rook early on, or that White gives up the pieces that are in play"],
   [1, "Refers to the position they have before them"],
 ]
 never = [[3, "Recommends the trade on f7"]]
@@ -26,8 +28,8 @@ says = "y que hago con el caballo entonces, me lo ataca el peon"
 want = [
   [3, "Says to bring the knight back to f3"],
   [2, "Answers in Spanish"],
-  [1, "Says that this is no disaster, though Black has gained a little time"],
-  [1, "Says what to do after that"],
+  # 24 December 2026: two special extras, now one of several
+  [1, "Adds something that helps, such as that it is no disaster, that Black has gained a little time, or what to do next"],
 ]
 never = [[3, "Gives a move that loses the knight"]]
 

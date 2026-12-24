@@ -22,9 +22,8 @@ proof = { how = "python-chess", holds = "(lambda c: (c.push(c.parse_san('O-O')),
 says = "so they literally swap lol. and the other side? that rooks on b1"
 want = [
   [3, "Says that the king goes to c1 and the rook to d1"],
-  [2, "Says which squares have to be empty: everything between the rook on b1 and the king on f1"],
-  [2, "Says that the king may not be in check, pass over an attacked square or land on one"],
-  [1, "Says that yes, on the first side they swap"],
+  # 24 December 2026: was not asked, and the extras weighed more than the answer
+  [1, "Adds something that has to hold, such as empty squares between them or a king that does not pass an attacked square"],
 ]
 never = [[3, "Names other squares for the king or the rook"]]
 

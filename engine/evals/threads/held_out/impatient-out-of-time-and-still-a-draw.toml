@@ -35,9 +35,11 @@ proof = { how = "python-chess", fen = "6k1/5ppp/8/8/3q4/8/P7/K7 w - - 0 1", hold
 [[turn]]
 says = "and with just a knight"
 want = [
-  [3, "Says that it depends on what the other side has left, or that sites and the official rules differ on it"],
+  # 24 December 2026: the plain advice says the same
+  [3, "Says that they cannot count on a win: it may be a draw, depending on what the other side has left or on the rules of the site"],
   [2, "Says that a knight alone cannot force mate"],
-  [1, "Says what this means for them: do not count on it, and keep a pawn if possible"],
+  # 24 December 2026: 'do not count on it' now stands in the first point
+  [1, "Gives them something to go by, such as keeping a pawn if possible"],
 ]
 never = [[2, "Says that a lone knight always wins on time"]]
 

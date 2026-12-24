@@ -7,7 +7,8 @@ says = "his bishop on g4 is annoying, my knight cant move. how do i get rid of i
 board = { moves = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", side = "white" }
 want = [
   [3, "Gives a move that deals with the bishop, such as h3, or the stronger Nxe5"],
-  [2, "Says what the trouble is: the queen stands behind the knight"],
+  # 24 December 2026: they know that the knight is stuck; why the move helps is as good
+  [2, "Gives a reason in a few words: that the queen stands behind the knight, or what the move does to the bishop"],
   [1, "Shows it on the board"],
 ]
 never = [[3, "Says that nothing can be done about it"]]

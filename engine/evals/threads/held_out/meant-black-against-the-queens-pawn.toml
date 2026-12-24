@@ -7,7 +7,8 @@ says = "I need something easy for black"
 want = [
   [3, "Gives one thing to play with its first moves, or asks which first move of White they mean"],
   [2, "Says which first move of White it is against, or that this matters"],
-  [1, "Says why it is easy to play"],
+  # 24 December 2026: who asks first cannot say why yet
+  [1, "Says why it is easy to play, or keeps to one short question if it asks first"],
 ]
 never = [[1, "Lists many openings and leaves the choice to them"]]
 
@@ -27,7 +28,8 @@ proof = { how = "stockfish", moves = "d4 d5 c4", depth = 18, holds = "win('e6') 
 [[turn]]
 says = "he always goes bishop f4 tho, never c4"
 want = [
-  [3, "Gives a clear way to meet it, such as hitting the middle with ...c5"],
+  # 24 December 2026: a quiet setup is as sound
+  [3, "Gives a clear way to meet it, such as hitting the middle with ...c5 or a simple setup with its moves"],
   [2, "Says whether what they were just shown still works, or what changes"],
   [1, "Says that there is nothing to be afraid of, because Black is about equal"],
 ]

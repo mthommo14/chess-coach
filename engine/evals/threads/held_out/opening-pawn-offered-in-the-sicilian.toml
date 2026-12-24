@@ -50,7 +50,8 @@ proof = { how = "python-chess", moves = "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 B
 [[turn]]
 says = "omg i played Nge5 :("
 want = [
-  [3, "Says that it missed a win and that the game went on about level, so nothing was lost by it"],
+  # 24 December 2026: the missed win was the answer before
+  [3, "Says that ...Nge5 is no disaster: the game is about level after it"],
   [2, "Gives them something to look for next time, such as what the attacked piece is guarding"],
   [1, "Is kind about it in few words"],
 ]
