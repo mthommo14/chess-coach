@@ -81,7 +81,7 @@ function stepsOf(board: Board): Facts['can'] {
   };
 }
 
-export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean): Facts {
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false): Facts {
   const { subject, line, retry, trial, show } = board;
   const move = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves[line.cursor - 1] : undefined;
   return {
@@ -93,5 +93,6 @@ export function factsOf(board: Board, review: GameReview | null, gone: boolean, 
     playing: board.runs,
     gone,
     failed,
+    down,
   };
 }

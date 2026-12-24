@@ -199,6 +199,7 @@ It is the same build that analyses the games on the server.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
 - It rests while the page is hidden.
 - When it did not start, its place on the scoresheet says "Stockfish did not start" with "Try again" under it, and in a game against it the words of the pill say it too.
+  "Hint" is pale then, because in a game it is Stockfish that gives the hints.
   It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
 - A game that was analysed on the server shows those numbers, so the review, the scoresheet and the edge of the board agree.
 - Scores are in pawns from White's side.
@@ -431,6 +432,8 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
   Let go, it goes on where it was pulled or thrown, and back after a pull too short to be meant.
 - The menu has the places with their letters, and beside them a picture of where the one that is meant leads, with one sentence that is true (`shell/glances.ts`): the last game where it turned, the puzzle that comes next, the next lesson.
   All of it is read as soon as somebody points at the button that opens the menu.
+- Where the keyboard of a phone leaves no room for all of that, only the names are there, and they scroll.
+- With the high contrast of the system the bar and the menu have an edge, because their own ground is taken away.
 - A mouse opens it when it goes down, and can go on to a place and be let go there.
 - A press beside it closes it and is not lost: it does what it was made on.
 

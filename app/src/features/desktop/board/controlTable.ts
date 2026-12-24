@@ -52,6 +52,8 @@ export interface Facts {
   readonly gone: boolean;
   /** What the board is about could not be read, and can be asked for again. */
   readonly failed: boolean;
+  /** The browser's Stockfish did not start. It gives the hints in a game against it. */
+  readonly down: boolean;
 }
 
 const HINT: Control = { act: 'hint', look: 'quiet', label: 'Hint', icon: 'lightbulb' };
@@ -153,9 +155,9 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       }
       if (looksBack) return { left: steps(facts, null), right: [NOW] };
       // Nothing to take back or to resign before the first move.
-      if (line.moves.length === 0) return { left: two ? [] : [HINT], right: [] };
+      if (line.moves.length === 0) return { left: two ? [] : [off(HINT, facts.down)], right: [] };
       return {
-        left: two ? [back] : [off(HINT, subject.warning !== null), back],
+        left: two ? [back] : [off(HINT, subject.warning !== null || facts.down), back],
         right: [{ act: 'resign', look: 'bare', label: 'Resign', icon: 'flag' }],
       };
     }

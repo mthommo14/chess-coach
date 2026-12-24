@@ -27,8 +27,9 @@ export function useSays(): Says {
   const gone = useGone(board);
   const failed = useFailed(board);
   const refused = useRefused(shownFen(board));
-  const row = controlsOf(board, factsOf(board, review, gone, failed !== null));
-  const strip = stripOf(board, { review, ai, gone, failed, down: useIsDown(), left });
+  const down = useIsDown();
+  const row = controlsOf(board, factsOf(board, review, gone, failed !== null, down));
+  const strip = stripOf(board, { review, ai, gone, failed, down, left });
   const still = board.caption && board.retry === null && !board.trial && !board.show && failed === null;
   return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai }), refused, row: still ? null : row };
 }

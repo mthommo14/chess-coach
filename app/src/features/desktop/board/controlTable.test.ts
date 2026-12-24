@@ -1,7 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, isMeant, type Control, type Facts } from './controlTable';
 
-const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false, failed: false };
+const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false, failed: false, down: false };
 const MOVES = [
   { uci: 'e2e4', san: 'e4', by: 'me', fen: '', note: null },
   { uci: 'e7e5', san: 'e5', by: 'engine', fen: '', note: null },
@@ -118,6 +118,10 @@ describe('against Stockfish', () => {
   test('before the first move there is nothing to take back or to resign', () => {
     expect(row(board(PLAY))).toBe('Hint | ');
     expect(row(board({ ...PLAY, people: { turns: true } }, { opponent: null }))).toBe(' | ');
+  });
+  test('without Stockfish nobody gives a hint', () => {
+    expect(row(board(PLAY, { line: at(2) }), { down: true })).toBe('Hint (off), Take back | Resign');
+    expect(row(board(PLAY), { down: true })).toBe('Hint (off) | ');
   });
   test('looking back', () => expect(row(board(PLAY, { line: at(1) }))).toBe(`${steps('')} | Go to now`));
   test('over', () => expect(row(board(PLAY, { line: at(2) }), { over: true })).toBe('Again (ink) | Go through it, Other colour'));
