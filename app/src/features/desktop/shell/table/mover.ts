@@ -41,7 +41,8 @@ interface Going {
   readonly ease: string;
 }
 
-export function makeMover(node: Node, scales: boolean): Mover {
+/** `scales` is for a board, and `middle` for what stands in the middle of its place. */
+export function makeMover(node: Node, scales: boolean, middle = false): Mover {
   let place: Place | null = null;
   /** The width that it was last drawn for. */
   let drawnFor = 0;
@@ -91,7 +92,7 @@ export function makeMover(node: Node, scales: boolean): Mover {
       settle(to);
       if (hand) return;
       if (before) go(to, before.way, before.ms, before.ease, passed);
-      else if (was && how === 'travel') go(to, wayFrom(was, to, scales), to.away ? AWAY_MS : LAY_MS, DRAWER);
+      else if (was && how === 'travel') go(to, wayFrom(was, to, scales, middle), to.away ? AWAY_MS : LAY_MS, DRAWER);
     },
     seen,
     hold(x, y) {
@@ -109,7 +110,7 @@ export function makeMover(node: Node, scales: boolean): Mover {
     come(from, ms, ease) {
       if (!place || hand) return;
       stop();
-      go(place, wayFrom(from, place, scales), ms, ease);
+      go(place, wayFrom(from, place, scales, middle), ms, ease);
     },
     end: stop,
   };

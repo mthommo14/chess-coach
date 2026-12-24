@@ -15,10 +15,12 @@ const nearer = (start: number, end: number) => (Math.abs(end) < Math.abs(start) 
 
 /**
  * From where a thing was to where it is now. A board is drawn larger or smaller on the way. A sheet has text on it, so it
- * has its new size at once, and goes there by the edge that has the shortest way.
+ * has its new size at once, and goes there by the edge that has the shortest way. What stands in the middle of its place, as
+ * the pill does, is seen there and not at an edge.
  */
-export function wayFrom(was: Rect, now: Rect, scales: boolean): Way {
+export function wayFrom(was: Rect, now: Rect, scales: boolean, middle = false): Way {
   if (scales) return { x: was.x - now.x, y: was.y - now.y, s: now.w > 0 ? was.w / now.w : 1 };
+  if (middle) return { x: was.x + was.w / 2 - now.x - now.w / 2, y: was.y - now.y, s: 1 };
   return { x: nearer(was.x - now.x, was.x + was.w - now.x - now.w), y: nearer(was.y - now.y, was.y + was.h - now.y - now.h), s: 1 };
 }
 

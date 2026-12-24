@@ -45,7 +45,7 @@ export function thing(name: Thing): RefCallback<HTMLElement> {
   if (known) return known;
   const ref: RefCallback<HTMLElement> = (node) => {
     if (!node) return undefined;
-    const mover = makeMover(node, SCALES.includes(name));
+    const mover = makeMover(node, SCALES.includes(name), name === 'pill');
     movers.set(name, mover);
     const place = plan?.things[name];
     if (place) mover.lay(place, 'now', true);
@@ -86,6 +86,7 @@ export const table = {
   take() {
     taken = true;
   },
+  isTaken: (): boolean => taken,
   /** Lays everything as in a draft: along with a pull, and on its way when something makes room for another. */
   lay: (draft: Plan, how: 'travel' | 'along') => lay(draft, how, false),
   /** Lays only some things, somewhere between two plans, as while a finger pulls. */

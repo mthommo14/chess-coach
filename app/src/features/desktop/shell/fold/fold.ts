@@ -9,15 +9,18 @@ import type { LibraryView } from '../../store/model';
 import { DRAWER, isStill, LAY_MS } from '../table/pace';
 import { thing } from '../table/things';
 import { isSame } from '../table/way';
+import { barSeen } from './grow';
 import { barBox, menuBox, pageBox } from './measure';
 import { menu, type MenuNow } from './menu';
 import { makeShape, type Box, type Pace, type Shape } from './shape';
 
-/** The pill grows into the menu and the menu into a page; a page folds back, and a menu. `tokens.css` has the same times. */
+/**
+ * The pill grows into the menu, and a menu folds back. `tokens.css` has the same times. Where the pill itself goes to
+ * another place meanwhile, to a page or back, the shape goes as it does: ahead of it, the pill would be seen beside it.
+ */
 const UNFOLD: Pace = { ms: 200, ease: 'cubic-bezier(0.2, 0.9, 0.25, 1.02)' };
-const TO_PAGE: Pace = { ms: LAY_MS, ease: DRAWER };
-const FOLD: Pace = { ms: 240, ease: DRAWER };
 const FOLD_MENU: Pace = { ms: 180, ease: DRAWER };
+const WITH_PILL: Pace = { ms: LAY_MS, ease: DRAWER };
 /**
  * The words of the menu come and go, and are gone before those of a page can be read under them. The ebony lifts from the
  * page and the board, so that no part of the window changes from one frame to the next. A page that folds is ebony before it
@@ -151,12 +154,15 @@ export const leafRef: RefCallback<HTMLElement> = (node) => {
 const windowOf = ({ frame: { width, height } }: Plan): Rect => ({ x: 0, y: 0, w: width, h: height });
 
 /** The menu comes, goes or stays. */
-function layMenu({ plan, menu: now }: State, was: MenuNow | null, still: boolean) {
+function layMenu({ plan, menu: now }: State, from: State | null, still: boolean) {
+  const was = from?.menu ?? null;
   const bar = barBox(plan, (now ?? was)?.width);
   if (!ebony || !bar) return;
   if (!now) {
     fade(parts.words, 0, still ? 0 : WORDS_MS);
-    return ebony.lay(bar, windowOf(plan), still ? null : FOLD_MENU);
+    const [here, there] = [from?.plan.things.pill, plan.things.pill];
+    const stays = !here || !there || isSame(here, there);
+    return ebony.lay(bar, windowOf(plan), still ? null : stays ? FOLD_MENU : WITH_PILL);
   }
   const to = menuBox(plan, now);
   if (!to) return;
@@ -190,7 +196,8 @@ function openPage(plan: Plan, was: State | null, still: boolean) {
     return one.shape.lay(to, to);
   }
   const folding = left;
-  const from = folding?.shape.seen() ?? (open ? ebony.seen() : null) ?? bar;
+  // The pill has another place on the page, and is seen where it was until now.
+  const from = folding?.shape.seen() ?? (open ? ebony.seen() : null) ?? (was && barBox(was.plan, barSeen())) ?? bar;
   const dusk = folding && getComputedStyle(duskOf(folding) ?? folding.node).opacity;
   drop(folding);
   if (gone) {
@@ -199,7 +206,7 @@ function openPage(plan: Plan, was: State | null, still: boolean) {
   }
   see(true, parts.shadow);
   one.shape.from(from);
-  one.shape.lay(to, to, TO_PAGE);
+  one.shape.lay(to, to, WITH_PILL);
   if (dusk !== null) return fade(duskOf(one), 0, TO_PAPER_MS, dusk);
   if (!open) {
     ebony.from(from);
@@ -207,7 +214,7 @@ function openPage(plan: Plan, was: State | null, still: boolean) {
     fade(parts.words, 0, 0);
     fade(parts.ebony, 1, 0);
   }
-  ebony.lay(to, windowOf(plan), TO_PAGE);
+  ebony.lay(to, windowOf(plan), WITH_PILL);
   fade(parts.words, 0, AWAY_MS);
   fade(parts.ebony, 0, TO_PAPER_MS);
 }
@@ -226,11 +233,11 @@ function closePage({ plan }: State, was: State, still: boolean) {
   const [board, picture] = [was.plan.things.board, left.node.querySelector<HTMLElement>(':scope > .last-board')];
   if (picture && board) Object.assign(picture.style, board.away ? { display: 'none' } : { left: `${board.x - place.x}px`, top: `${board.y - place.y}px` });
   left.shape.from(from);
-  left.shape.lay(bar, place, FOLD);
+  left.shape.lay(bar, place, WITH_PILL);
   const dusk = duskOf(left);
   if (dusk) fade(dusk, 1, TO_EBONY_MS, isFading(dusk) ? undefined : '0');
   // It had not become the page yet, so the ebony over it turns round as well.
-  if (!was.menu && isSeen(parts.ebony)) ebony?.lay(bar, windowOf(plan), FOLD);
+  if (!was.menu && isSeen(parts.ebony)) ebony?.lay(bar, windowOf(plan), WITH_PILL);
 }
 
 function follow(now: State) {
@@ -248,7 +255,7 @@ function follow(now: State) {
     if (leaf.shape.isGoing()) leaf.shape.lay(pageBox(plan)!, place);
     else leaf.shape.from(pageBox(plan)!);
   }
-  if (now.menu || (was?.menu && !opens)) layMenu(now, was?.menu ?? null, still);
+  if (now.menu || (was?.menu && !opens)) layMenu(now, was, still);
   gone = null;
 }
 

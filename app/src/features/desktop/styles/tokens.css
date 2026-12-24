@@ -102,9 +102,9 @@
   --put: 220ms;
   /* A hanging board comes down under the pointer. How long that rests before is in shell/table/pace.ts. */
   --hang: 130ms;
-  /* The pill grows into the menu, and folds back out of a page. A board comes forward, or all of them step back. */
+  /* The pill grows into the menu. A page folds back into it as long as everything on the table makes room (`--slide`). A
+     board comes forward, or all of them step back. */
   --unfold-time: 200ms;
-  --fold-time: 240ms;
   --forward: 320ms;
   /* A piece that was taken goes to the scoresheet, and a printed diagram to the board. */
   --fly: 340ms;
@@ -185,7 +185,6 @@
     --put: 1ms;
     --hang: 1ms;
     --unfold-time: 1ms;
-    --fold-time: 1ms;
     --forward: 1ms;
     --fly: 1ms;
     --draw: 1ms;

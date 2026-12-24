@@ -64,6 +64,15 @@ test('a board comes forward from where it hung, and is sent back from wherever i
   expect(went[1]!.to).toBe('translate(60px, 80px) scale(0.4)');
 });
 
+test('what stands in the middle of its place goes by that, however wide the next one is', () => {
+  const { node, went } = fake();
+  const mover = makeMover(node, false, true);
+  lay(mover, sheet(200, 800));
+  lay(mover, sheet(40, 500));
+  // The middle was at 600, and 350 is that of the new place.
+  expect(went[0]).toMatchObject({ from: 'translate(350px, 40px) scale(1)', to: 'translate(40px, 40px) scale(1)' });
+});
+
 test('where nothing has changed nothing is done, and what is asked for at once is there at once', () => {
   const { node, went, style } = fake();
   const mover = makeMover(node, false);

@@ -421,7 +421,14 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
 - On the way from the menu to a page both have the same edge and the ebony goes, so there is one shape in every frame.
 - React says what is open, and `fold.ts` takes the shape there from wherever it is seen.
   So it can be turned round at any moment, and the browser's Back does the same as the button.
+- Where the bar has another place on the page, it goes there by its middle, as long as the shape and the board take, so it is inside the shape in every frame.
 - By key everything is there at once.
+- A page brings its own colours, and the colour of the thread stays under it: a new one on the whole page would style everything on the table again in the frame in which the page begins to grow.
+- The board on the table is that of the thread again as soon as a page begins to fold, so the page folds with a picture of its own board on it.
+- On a phone a page without a board grows over the sheet, and the board of the thread goes back to the edge as it comes.
+- A finger pulls the menu out of the bar and pushes it back in (`shell/fold/pull.ts`).
+  It is as far open as it was pulled, and past its full height it follows with a quarter of the way.
+  Let go, it goes on where it was pulled or thrown, and back after a pull too short to be meant.
 - The menu has the places with their letters, and beside them a picture of where the one that is meant leads, with one sentence that is true (`shell/glances.ts`): the last game where it turned, the puzzle that comes next, the next lesson.
   All of it is read as soon as somebody points at the button that opens the menu.
 - A mouse opens it when it goes down, and can go on to a place and be let go there.

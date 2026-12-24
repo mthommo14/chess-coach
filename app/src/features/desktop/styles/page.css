@@ -31,8 +31,9 @@
 .app > .pill-place {
   z-index: 40;
 }
-/* On a phone the sheet is pulled up from under the pill, and the list lies over everything but that. */
-.app[data-hold='phone'] > .sheet {
+/* On a phone the sheet is pulled up from under the pill, and the list lies over everything but that. A page grows over the
+   sheet as well, which goes away under it. */
+.app[data-hold='phone']:not([data-page]) > .sheet {
   z-index: 22;
 }
 .app:not([data-hold='table']) > .side {
