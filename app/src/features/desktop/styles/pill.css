@@ -172,8 +172,10 @@
   display: grid;
   justify-items: center;
 }
+/* While an edge of the table is pulled the bar has not left anything out yet, and the words are cut rather than laid over the buttons. */
 .pill .told:has(> .unsaid) > span {
   grid-area: 1 / 1;
+  max-width: 100%;
 }
 .pill .unsaid {
   visibility: hidden;
