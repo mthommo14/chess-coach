@@ -333,10 +333,11 @@ export function mergeOrder(mine: readonly string[], seen: readonly string[], sto
   return [...mine, ...stored.filter((id) => !seen.includes(id) && !mine.includes(id))];
 }
 
-/** This window's threads after another has opened or deleted some. The one on show here stays. */
+/** This window's threads after another has opened or deleted some. The one on show here stays, and one that is there again needs no Undo. */
 export function follow(space: Workspace, seen: readonly string[], stored: readonly string[], thread: (id: string) => Thread | null): Workspace {
   const gone = (id: string) => id !== space.active && seen.includes(id) && !stored.includes(id);
   const added = known(stored.filter((id) => !seen.includes(id) && !space.threads.some((one) => one.id === id)).map(thread));
   const threads = [...space.threads.filter((one) => !gone(one.id)), ...added];
-  return threads.length === space.threads.length && added.length === 0 ? space : { ...space, threads };
+  if (threads.length === space.threads.length && added.length === 0) return space;
+  return { ...space, threads, closed: space.closed.filter((one) => !added.some(({ id }) => id === one.id)) };
 }

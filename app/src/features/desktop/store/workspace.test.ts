@@ -169,6 +169,20 @@ describe('two windows on the same threads', () => {
     expect(sans(active(second))).toEqual(['d4']);
   });
 
+  test('a deleted thread that the other goes on with is there again, and only once, also with Undo', () => {
+    const [first, second] = two();
+    const { id } = active(first);
+    goes(second, id);
+    deletes(first, 0);
+    settle();
+    plays(second, 'e7e5');
+    settle();
+    expect(lines(first)).toEqual([['d4'], ['e4', 'e5']]);
+    first.run(({ workspace, threads }) => workspace.update((space) => threads.reopenThread(space, id)));
+    settle();
+    for (const page of [first, second, browser.open(load)]) expect(lines(page).toSorted()).toEqual([['d4'], ['e4', 'e5']]);
+  });
+
   test('an answer that is read in one goes on there while the other turns the board', () => {
     const [first, second] = two();
     goes(second, active(first).id);
