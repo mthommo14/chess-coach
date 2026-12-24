@@ -940,7 +940,7 @@ kbd {
   .btn.pen:not(:disabled):hover {
     background: var(--pen-2);
   }
-  .btn.bare:not(:disabled):hover,
+  .btn.bare:not(:disabled, [aria-disabled='true']):hover,
   .ib:not(.main, [aria-disabled='true']):hover,
   .filter:hover {
     background: var(--press);
