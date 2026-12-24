@@ -1,7 +1,7 @@
 ---
 title: Machines that play chess
 level: everyone
-keywords: mechanical turk, the turk, chess machine, first chess computer, when did a computer first beat a world champion, alphazero, leela, neural network, deep blue, human against computer, can a human beat a computer
+keywords: mechanical turk, the turk, chess machine, first chess computer, when did a computer first beat a world champion, alphazero, leela, neural network, deep blue, human against computer, can a human beat a computer, chess robot, automaton, fake chess machine
 related: computers/engines, games/deep-blue-kasparov, games/deep-fritz-kramnik, people/kasparov
 ---
 

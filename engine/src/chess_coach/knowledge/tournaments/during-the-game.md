@@ -1,7 +1,7 @@
 ---
 title: What you may do during a tournament game
 level: beginner
-keywords: phone rings, late for the round, go to the toilet, leave the board, listen to music, headphones, earplugs, eat at the board, drink at the board, talk to my opponent, opponent keeps talking, distracting me, what to wear, dress code, arbiter, tournament rules, walk around
+keywords: phone rings, late for the round, go to the toilet, leave the board, listen to music, headphones, earplugs, eat at the board, drink at the board, talk to my opponent, opponent keeps talking, distracting me, what to wear, dress code, arbiter, tournament rules, walk around, earbuds, bathroom, restroom, opponent is late, opponent does not show up
 related: tournaments/first-tournament, tournaments/fair-play, tournaments/draw-offers, rules/touch-move
 ---
 

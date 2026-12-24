@@ -1,7 +1,7 @@
 ---
 title: Stuck at the same rating
 level: everyone
-keywords: plateau, not improving, stuck for months, rating not going up, no progress, rating dropped, rating does not go up, not improving any more, stuck, stuck at 1200, stuck at the same rating, get motivated again, chess is not fun any more, lost motivation, burnout, bored with chess
+keywords: plateau, not improving, stuck for months, rating not going up, no progress, rating dropped, rating does not go up, not improving any more, stuck, stuck at 1200, stuck at the same rating, get motivated again, chess is not fun any more, lost motivation, burnout, bored with chess, chess feels like work, tired of chess
 related: training/tilt, training/reviewing-games, training/study-plan-club
 ---
 

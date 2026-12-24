@@ -1,7 +1,7 @@
 ---
 title: Your first months
 level: beginner
-keywords: I just learned the rules what next, new to chess, where do I start, beginner plan, how to improve as a beginner, first steps, how do I get better at chess, how many hours a day, just learned the rules, half an hour a day, 30 minutes a day training plan, only 10 minutes a day, ten minutes a day, stuck at 300, rated 300, rated 400, how long to reach 1000, learn endgames or openings first
+keywords: I just learned the rules what next, new to chess, where do I start, beginner plan, how to improve as a beginner, first steps, how do I get better at chess, how many hours a day, just learned the rules, half an hour a day, 30 minutes a day training plan, only 10 minutes a day, ten minutes a day, stuck at 300, rated 300, rated 400, how long to reach 1000, learn endgames or openings first, 15 minutes a day, lunch break, little time, no time to study
 related: training/blunder-check, endgames/queen-mate, mates/ladder-mate, openings/principles, training/puzzle-habits
 ---
 

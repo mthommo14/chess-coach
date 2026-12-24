@@ -1,7 +1,7 @@
 ---
 title: The ages of chess
 level: everyone
-keywords: romantic chess, romantic era, soviet school of chess, soviet chess school, history of chess style, eras of chess, why were the soviets so good at chess
+keywords: romantic chess, romantic era, soviet school of chess, soviet chess school, history of chess style, eras of chess, why were the soviets so good at chess, chess in the old days, old style of chess, why did they sacrifice everything
 related: people/history, people/steinitz, people/botvinnik, people/nimzowitsch, games/immortal-game
 ---
 

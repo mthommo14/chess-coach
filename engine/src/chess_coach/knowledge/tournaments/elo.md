@@ -1,7 +1,7 @@
 ---
 title: How ratings work
 level: everyone
-keywords: how does elo work, elo rating, what is a good rating, rating points, average rating, k-factor, expected score, FIDE rating, how does a rating work, why did I lose so many points, k factor, what is a k-factor, rating floor, uscf, uscf and fide, us chess rating, sandbagging, percentile, above average, only won 1 point, average rating lichess
+keywords: how does elo work, elo rating, what is a good rating, rating points, average rating, k-factor, expected score, FIDE rating, how does a rating work, why did I lose so many points, k factor, what is a k-factor, rating floor, uscf, uscf and fide, us chess rating, sandbagging, percentile, above average, only won 1 point, average rating lichess, lose on purpose, lost on purpose, throw games
 related: tournaments/online-ratings, tournaments/titles, training/plateau
 ---
 

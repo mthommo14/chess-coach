@@ -1,7 +1,7 @@
 ---
 title: Magnus Carlsen
 level: everyone
-keywords: highest rating ever, best player in the world, why did carlsen give up the title, number one, carlsen iq, magnus carlsen iq, carlsen unbeaten
+keywords: highest rating ever, best player in the world, why did carlsen give up the title, number one, carlsen iq, magnus carlsen iq, carlsen unbeaten, best game of magnus carlsen, famous carlsen game
 related: games/carlsen-karjakin, people/world-champions, endgames/converting
 ---
 
@@ -25,3 +25,6 @@ Study him for endgames, and for the habit of playing on when others would agree 
 - What is Magnus Carlsen's IQ?
   Nobody outside knows, and the numbers you find on the internet have no source.
   Chess strength comes mostly from years of work and from patterns learnt early, so an IQ would tell you little about it.
+- What is Magnus Carlsen's best game?
+  The most famous one is his last rapid game against Sergey Karjakin in 2016, which kept him world champion.
+  He ended it with a queen sacrifice on h6, and either way of taking her is mate.

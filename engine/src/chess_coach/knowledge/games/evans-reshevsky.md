@@ -1,7 +1,7 @@
 ---
 title: The Swindle of the Century
 level: improver
-keywords: famous stalemate trick, stalemate trick, evans reshevsky, swindle of the century, stalemate trap in a famous game, eternal rook, desperado rook, saved by stalemate
+keywords: famous stalemate trick, stalemate trick, evans reshevsky, swindle of the century, stalemate trap in a famous game, eternal rook, desperado rook, saved by stalemate, greatest comeback, saved a lost position, lucky escape
 themes: defensiveMove
 patterns: endgame_slip
 related: rules/stalemate, strategy/defending, endgames/converting

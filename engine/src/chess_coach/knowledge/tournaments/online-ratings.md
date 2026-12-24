@@ -1,7 +1,7 @@
 ---
 title: Why ratings differ between sites
 level: everyone
-keywords: lichess rating higher than chess.com, compare ratings, online rating vs FIDE, convert rating, real rating, online rating against real rating, chess.com and lichess rating, question mark behind my rating, provisional rating, rapid higher than blitz, blitz lower than rapid
+keywords: lichess rating higher than chess.com, compare ratings, online rating vs FIDE, convert rating, real rating, online rating against real rating, chess.com and lichess rating, question mark behind my rating, provisional rating, rapid higher than blitz, blitz lower than rapid, ? behind my rating, rating with a question mark, question mark after my rating
 related: tournaments/elo
 ---
 

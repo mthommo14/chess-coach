@@ -1,7 +1,7 @@
 ---
 title: What chess players earn
 level: everyone
-keywords: how much money do chess players make, chess salary, live from chess, professional chess player, earn money with chess, prize money, chess as a job, make a living
+keywords: how much money do chess players make, chess salary, live from chess, professional chess player, earn money with chess, prize money, chess as a job, make a living, get rich, rich from chess
 related: tournaments/titles, tournaments/world-championship
 ---
 

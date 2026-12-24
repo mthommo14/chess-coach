@@ -1,7 +1,7 @@
 ---
 title: Starting as an adult
 level: everyone
-keywords: am I too old, learn chess at 30, learn at 50, adult improver, old age and chess, late starter, too old, starting late, learn chess as an adult, grandmaster at 25, become a grandmaster late, come back to chess after a break, returning to chess, 10 year break, long break
+keywords: am I too old, learn chess at 30, learn at 50, adult improver, old age and chess, late starter, too old, starting late, learn chess as an adult, grandmaster at 25, become a grandmaster late, come back to chess after a break, returning to chess, 10 year break, long break, haven't played for years, not played since school, start chess again, get back into chess
 related: training/study-plan-beginner, training/plateau
 ---
 

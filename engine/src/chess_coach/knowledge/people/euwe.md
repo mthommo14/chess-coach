@@ -1,7 +1,7 @@
 ---
 title: Max Euwe
 level: everyone
-keywords: euwe, dutch world champion, machgielis euwe, fide president
+keywords: euwe, dutch world champion, machgielis euwe, fide president, maths teacher, mathematics teacher
 related: games/euwe-alekhine, people/alekhine, people/world-champions
 ---
 
