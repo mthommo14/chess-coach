@@ -163,7 +163,13 @@ function giveWay(): () => void {
 
 /** For as long as the app is on show. The store writes the threads down first, as it was there first. */
 export function keepFirstScreen(): () => void {
-  const end = giveWay();
+  let isGone = false;
+  let end = () => undefined as void;
+  // The first screen hears that the app stands when the script is done. An app that draws itself twice in one go, as it does
+  // on a page of the library, is here before that.
+  void Promise.resolve().then(() => {
+    if (!isGone) end = giveWay();
+  });
   const onHidden = () => {
     if (document.visibilityState !== 'hidden') return;
     write();
@@ -174,6 +180,7 @@ export function keepFirstScreen(): () => void {
   // Not in the first moments, when there is enough to do.
   const timer = setTimeout(() => void keepPieces(), PIECES_MS);
   return () => {
+    isGone = true;
     end();
     clearTimeout(timer);
     window.removeEventListener('pagehide', write);

@@ -42,6 +42,13 @@ test('what is seen comes back as it was: the words, the drawings, what is typed,
   expect(drawn.querySelector('.list')!.scrollTop).toBe(70);
 });
 
+test('a drawing has everything that says how it is drawn: the holes in it, where its words stand, and what happens when it is stretched', () => {
+  const drawing =
+    '<svg viewBox="0 0 24 24" preserveAspectRatio="none"><path fill="currentColor" fill-rule="evenodd" d="M0 0h24v24h-24z"></path>' +
+    '<path d="M0 9h9" stroke-width="2" vector-effect="non-scaling-stroke"></path><text x="12" y="12" text-anchor="middle">??</text></svg>';
+  expect(again(drawing).innerHTML).toBe(drawing);
+});
+
 test('a piece in front of a move is a drawing within the style, with a mask of its own in it', () => {
   const style = `mask-image: url("data:image/svg+xml,${encodeURIComponent('<svg><mask id="cut"/><path mask="url(#cut)"/></svg>').replaceAll('(', '(')}"); width: 1em;`;
   const app = page('<b>12.<span class="fig"></span>e2</b>');

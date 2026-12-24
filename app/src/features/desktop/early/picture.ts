@@ -9,7 +9,7 @@ type Drawn = readonly unknown[];
 const SVG = 'http://www.w3.org/2000/svg';
 const TAGS = /^(a|article|aside|b|blockquote|br|button|canvas|circle|code|dd|div|dl|dt|ellipse|em|footer|form|g|h[1-6]|header|hr|i|image|img|input|kbd|label|li|line|main|nav|ol|option|p|path|polygon|polyline|pre|rect|s|section|select|small|span|strong|svg|table|tbody|td|text|textarea|th|thead|tr|u|ul)$/;
 /** What the styles ask an element for, and what a drawing is made of. `data-top` is how far something was scrolled. */
-const SAYS = /^(class|style|type|role|rows|placeholder|value|alt|src|href|inert|disabled|selected|width|height|viewBox|d|x|y|[xyr][12]|c[xy]|r[xy]?|points|transform|fill|opacity|stroke(-[a-z]+)*|aria-(busy|checked|current|disabled|expanded|invalid|pressed)|data-[a-z-]+)$/;
+const SAYS = /^(class|style|type|role|rows|placeholder|value|alt|src|href|inert|disabled|selected|width|height|viewBox|d|x|y|[xyr][12]|c[xy]|r[xy]?|points|transform|fill(-rule)?|text-anchor|vector-effect|preserveAspectRatio|opacity|stroke(-[a-z]+)*|aria-(busy|checked|current|disabled|expanded|invalid|pressed)|data-[a-z-]+)$/;
 /** For a hand, a screen reader or the tests. */
 const UNREAD = /^data-(tip|key|testid|square|fen|board|ahead|on)$/;
 /** A picture is one of ours, or drawn in the text itself. Nothing is ever fetched from somewhere else. */

@@ -19,6 +19,7 @@ const pass = async (ms: number) => {
 beforeEach(() => {
   jest.useFakeTimers();
   given = 0;
+  delete window.firstScreen;
   app = document.createElement('div');
   app.className = 'app';
   document.body.replaceChildren(app);
@@ -28,16 +29,18 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-/** The app has just drawn itself, and over it lies what was left. */
+/** The app has just drawn itself, and over it lies what was left. That hears of the app when the script is done, and no sooner. */
 function begin(inside: string) {
   app.innerHTML = LEFT;
-  window.firstScreen = { drawn: writePicture(app)!, give: () => (given += 1) };
+  const drawn = writePicture(app)!;
+  void Promise.resolve().then(() => (window.firstScreen = { drawn, give: () => (given += 1) }));
   app.innerHTML = inside;
   end = keepFirstScreen();
 }
 
-test('it goes in the same moment when the app begins with just that', () => {
+test('it goes in the same moment when the app begins with just that', async () => {
   begin(LEFT);
+  await pass(0);
   expect(given).toBe(1);
 });
 
