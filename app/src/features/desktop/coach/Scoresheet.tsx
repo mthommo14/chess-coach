@@ -18,7 +18,7 @@ import { gradeOf, type Grade } from '../reviewModel';
 import { other, type Board } from '../store/model';
 import { conceals } from '../store/status';
 import { useBoard } from '../store/workspace';
-import { branchOf } from './branch';
+import { branchOf, placeInOwn } from './branch';
 import { MoveRows } from './MoveRows';
 import { Stockfish } from './Stockfish';
 
@@ -46,7 +46,8 @@ export function Scoresheet() {
 
 function Moves({ board, review, ai }: { readonly board: Board; readonly review: GameReview | null; readonly ai: AiGame | null }) {
   const labels = (ai?.moves ?? []).map((move): Grade | null => (move.label ? gradeOf({ label: move.label, mark: null }) : null));
-  return <MoveRows line={board.line} branch={branchOf(board)} gradeAt={gradesFor({ ...board, trial: null, show: null }, review, labels)} tried={gradesFor(board, review, labels)} sentence={sentenceFor(board)} onGo={goTo} onTried={stepTo} />;
+  const line = { ...board.line, ...placeInOwn(board) };
+  return <MoveRows line={line} branch={branchOf(board)} gradeAt={gradesFor({ ...board, trial: null, show: null }, review, labels)} tried={gradesFor(board, review, labels)} sentence={sentenceFor(board)} onGo={goTo} onTried={stepTo} />;
 }
 
 /** The puzzles of a set, or the parts of a lesson. */

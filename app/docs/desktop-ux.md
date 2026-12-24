@@ -243,6 +243,8 @@ It is the same build that analyses the games on the server.
 
 At most one thing at a time, and only on the board on show, or on the one of two that is meant: a demonstration, the moves up to a question, a step of a lesson, or a game that is played through (`store/going.ts`).
 
+- What the coach shows stands on the scoresheet under the move that it leaves from.
+  Moves that the board has itself, as one that was laid for a line, are not there twice: the place in them goes on (`placeInOwn` in `coach/branch.ts`).
 - A line of the coach that has a point stops there, with a dot under that move on the scoresheet, and the words are "Here is the point. Play on?".
   One without a point is played whole.
 - While the answer of a puzzle plays there are Pause and the way on to the next puzzle, and no button that does nothing.

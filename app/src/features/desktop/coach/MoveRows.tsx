@@ -18,7 +18,8 @@ const PADDING = 6;
 type Graded = Grade | null;
 
 export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried }: {
-  readonly line: Pick<Line, 'start' | 'moves' | 'cursor'>;
+  /** `point`: the move that the coach shows it for, by its place from 1. */
+  readonly line: Pick<Line, 'start' | 'moves' | 'cursor'> & { readonly point?: number | null };
   readonly branch: Laid | null;
   /** How good a move of the line was, and one of the branch, by its place from 0. */
   readonly gradeAt: (index: number) => Graded;
@@ -30,7 +31,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
 }) {
   const list = useRef<HTMLOListElement>(null);
   const opened = useRef(false);
-  const { start, moves, cursor } = line;
+  const { start, moves, cursor, point = null } = line;
   const rows = rowsOf({ start, moves }, branch);
   // At the start of a branch the board shows the move that it left from.
   const inBranch = branch !== null && branch.at > 0;
@@ -100,6 +101,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
               <span key={one.ply}>
                 <Move cell={one} number={one.number} grade={tried(one.ply - 1)} on={inBranch && one.ply === branch!.at} stop={inBranch && one.ply === branch!.at} point={one.ply === branch!.point} onPress={onTried} />
               </span>
+            point={point !== null && inRow(row, point) ? point : 0}
             ))}
           </li>
         ),
@@ -109,25 +111,26 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
 }
 
 /** It is given words and numbers and no objects, so that one with the same moves as before is not drawn again. */
-const Pair = memo(function Pair({ number, ply, white, black, on, stop, grades, onGo }: {
+const Pair = memo(function Pair({ number, ply, white, black, on, stop, point, grades, onGo }: {
   readonly number: number;
   /** The place of White's move, also where Black's is the first. */
   readonly ply: number;
   readonly white: string | null;
   readonly black: string | null;
-  /** The move of this row that is on the board, and the one that the Tab key stops at; 0 is none of them. */
+  /** The move of this row that is on the board, the one that the Tab key stops at, and the point of the line; 0 is none of them. */
   readonly on: number;
   readonly stop: number;
   readonly grades: string;
   readonly onGo: (ply: number) => void;
 }) {
   const [forWhite, forBlack] = grades.split(' ').map((grade) => (grade || null) as Graded);
-  const move = (san: string | null, at: number, dots: string, grade: Graded = null) => (san === null ? <span /> : <Move cell={{ ply: at, san }} grade={grade} on={at === on} stop={at === stop} onPress={onGo} said={`${number}${dots} `} />);
+  const move = (san: string | null, at: number, dots: string, grade: Graded = null) => (san === null ? <span /> : <Move cell={{ ply: at, san }} grade={grade} on={at === on} stop={at === stop} point={at === point} onPress={onGo} said={`${number}${dots} `} />);
   return (
     <li>
       <span className="num" aria-hidden>{number}</span>
       {move(white, ply, '.', forWhite)}
       {move(black, ply + 1, '...', forBlack)}
+  readonly point: number;
     </li>
   );
 });
