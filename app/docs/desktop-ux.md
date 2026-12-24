@@ -42,6 +42,7 @@ Where the code and this page disagree, one of them has a mistake.
 Every thing registers itself with `ref={thing('talk')}` and is brought to its place by `shell/table/`, which alone writes a `transform`.
 Nothing else gives a thing on the table a place: another part asks for a change of the plan.
 While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
+The board is only stretched until then, and is drawn for its new size at the end (`data-pulls` in `stage.css`).
 
 ## The boards that hang at the edge
 
