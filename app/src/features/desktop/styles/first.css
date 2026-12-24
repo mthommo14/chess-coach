@@ -1,13 +1,17 @@
 /* The first visit, and signing in: a board beside one question at a time (shell/First.tsx, features/signin/). */
 
+/* On a phone the name stands over the board, in line with the words under it. A table has it at the head of the sheet. */
 .app.first > .brand {
   position: absolute;
   top: env(safe-area-inset-top, 0px);
-  left: 20px;
+  left: 16px;
   display: flex;
   align-items: center;
   height: 44px;
   color: var(--on-table);
+}
+.app.first > .sheet > .head {
+  height: 52px;
 }
 /* No pill lies over the foot of this one. */
 .app.first[data-hold='phone']:not([data-typing]) > .sheet {
@@ -25,8 +29,10 @@
 
 /* ---------- the question ---------- */
 
+.sheet > .head + .middle .hello {
+  padding-top: 28px;
+}
 .hello {
-  padding-top: 48px;
   animation: come var(--quick) var(--out);
 }
 @keyframes come {
@@ -117,25 +123,41 @@
 /* ---------- smaller ---------- */
 
 @media (max-height: 779px) {
-  .hello {
-    padding-top: 32px;
+  .sheet > .head + .middle .hello {
+    padding-top: 12px;
+  }
+  .hello > .starts {
+    margin-top: 14px;
   }
 }
-.app.first:not([data-hold='table']) {
+/* The answers come after the question here, and all of them are in sight. */
+.app.first:not([data-hold='table']) > .sheet {
   & .hello {
-    padding: 16px 16px 20px;
+    display: block;
+    padding: 18px 16px 8px;
   }
   & .hello > .about {
     margin-top: 2px;
   }
   & .hello > :is(.seg, .entry, .found) {
-    margin-top: 14px;
+    margin-top: 12px;
+  }
+  & .hello > .seg + .entry {
+    margin-top: 8px;
   }
   & .hello > .starts {
-    margin-top: 6px;
+    margin-top: 4px;
+  }
+  /* In sight without scrolling as well. */
+  & .hello > .back {
+    margin-top: -4px;
+  }
+  & .hello > .entry + .back {
+    margin-top: 0;
   }
   & .starts > .opt {
-    padding: 6px 8px;
+    min-height: 44px;
+    padding: 2px 8px;
   }
 }
 /* The keyboard is open: the question and its field have what the board leaves, and the other box waits. */
@@ -143,9 +165,6 @@
 .app.first[data-typing] > .brand,
 .app.first[data-typing] > .sheet:has(.hello :focus) > .foot,
 .app.first[data-hold='side'] :is(.under-it, .ranks) {
-  display: none;
-}
-.app.first[data-hold='side'] > .brand {
   display: none;
 }
 /* Four answers one under the other do not fit below the board of an upright tablet, and two beside two do. */
@@ -159,10 +178,10 @@
 /* On a low phone nothing stands under the board, and everything keeps to one line, so that there is room for the answers.
    geometry.ts has the same height. */
 @media (max-height: 720px) {
-  .app.first[data-hold='phone'] {
-    & .under-it {
-      display: none;
-    }
+  .app.first[data-hold='phone'] .under-it {
+    display: none;
+  }
+  .app.first[data-hold='phone'] > .sheet {
     & .hello {
       padding: 14px 16px 8px;
     }

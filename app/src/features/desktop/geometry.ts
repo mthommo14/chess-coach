@@ -496,8 +496,8 @@ export function between(a: Rect, b: Rect, share: number): Rect {
 /** Up to this height the first visit has a smaller board on a phone, so that all four answers are seen. `first.css` has the same. */
 const FIRST_LOW = 720;
 /** The name over the board, and the line under it. */
-const FIRST_NAME = 48;
-const FIRST_UNDER = 34;
+const FIRST_NAME = 44;
+const FIRST_UNDER = 32;
 /** What a question with its field needs over the keyboard of a phone, and the edge of the board with it. */
 const FIRST_TYPED = 368;
 

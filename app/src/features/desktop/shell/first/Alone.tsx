@@ -29,9 +29,11 @@ export function Alone({ board, under, foot, children }: {
   return (
     <div className="cc app first" data-hold={hold} data-typing={typing ? '' : undefined} style={typing ? { top: typing.top } : undefined}>
       {foot ? <Skips onText={focusComposer} /> : null}
-      <header className="brand" data-ground="table">
-        <Name />
-      </header>
+      {hold === 'phone' ? (
+        <header className="brand" data-ground="table">
+          <Name />
+        </header>
+      ) : null}
       <main ref={thing('board')} className="stage" id="board" aria-label="Board">
         <Ranks orientation="white" />
         {board(plan.size)}
@@ -39,6 +41,12 @@ export function Alone({ board, under, foot, children }: {
         <p className="under-it" data-ground="table" role="status">{under}</p>
       </main>
       <section ref={thing('talk')} className="sheet" data-ground="paper" data-hold={hold} aria-label="Coach">
+        {/* Where a thread will have its name. */}
+        {hold === 'table' ? (
+          <header className="head">
+            <Name />
+          </header>
+        ) : null}
         <div className="middle">
           <div className="scroll" tabIndex={-1}>{children}</div>
         </div>
