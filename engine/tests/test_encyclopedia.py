@@ -93,6 +93,7 @@ def test_the_search_takes_a_question_and_filters(client):
 
     out = ask("q=how does the horse move")
     assert out["notes"][0]["id"] == "pieces/knight" and len(out["notes"]) == 8 and out["openings"] == []
+    assert ask("q=my horse gets trapped")["notes"][0]["title"] == "Trapped pieces"
     assert {n["topic"] for n in ask("q=king&topic=endgames&limit=3")["notes"]} == {"endgames"}
     for wrong in ("q=", "q=king&limit=21", "q=king&topic=cooking", "q=king&level=genius", f"q={'a' * 301}"):
         assert client.get(f"/api/encyclopedia/search?{wrong}").status_code == 400
