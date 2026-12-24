@@ -23,15 +23,15 @@ export const FIRST_WISHES: Wishes = { against: 'near', side: 'white', turns: fal
  * and none of its moves. The number of a step says nothing to somebody who has not seen the others, and no rating was measured.
  */
 const PLAYS: Readonly<Record<number, string>> = {
-  1: 'A blunder every 4 moves',
-  3: 'A blunder every 8 moves',
-  5: 'A blunder every 30 moves',
-  7: 'A blunder every 100 moves',
+  1: '1 blunder in 4 moves',
+  3: '1 blunder in 8 moves',
+  5: '1 blunder in 30 moves',
+  7: '1 blunder in 100 moves',
   10: 'It gives nothing away',
 };
 
-/** "As many mistakes as you" is only so once enough of the player's own games were looked at. */
-const nearWords = (strength: Pick<Strength, 'confidence'> | null): string => (!strength ? '' : strength.confidence ? 'As many mistakes as you' : 'My best guess for you');
+/** "About as good as you" is only so once enough of the player's own games were looked at. */
+const nearWords = (strength: Pick<Strength, 'confidence'> | null): string => (!strength ? '' : strength.confidence ? 'About as good as you' : 'My best guess for you');
 
 /** Who can be played against. `strength` is what is known of the player's own. */
 export const againstWhom = (strength: Pick<Strength, 'confidence'> | null): readonly { readonly value: Against; readonly label: string; readonly detail: string }[] => [
