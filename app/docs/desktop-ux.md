@@ -458,7 +458,8 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - There is no other message over the board.
   Only over the text box of a phone, whose keyboard hides the bar, and on the pages of a first visit a message has a place of its own (`shell/Toaster.tsx`).
 - The time of a message begins when it can be read: not while the menu lies over it or something else is said, and not while the pointer or the focus is on it.
-- The bar grows to the length of the words from its middle and shrinks back, in 180 ms, and no word in it is moved or cut on the way (`shell/fold/grow.ts`).
+- The bar grows to the length of the words from its middle and shrinks back, in 180 ms (`shell/fold/grow.ts`).
+  What stands on it goes along, the further the nearer it is to an end, so that nothing in it lies over anything else on the way.
 - How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
   How the board stands never takes the place of a button, and a message that goes away again does.
   The light button and the round one always stay, because Enter and Space press them.

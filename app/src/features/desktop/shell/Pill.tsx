@@ -134,7 +134,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
             {after.map((control) => <One key={keyOf(control)} control={control} />)}
             {finds === null ? null : stepped ? <FindBoard phone={phone} /> : <Finds words={finds} />}
           </div>
-          <div className="ends" data-end="r" inert={open}>
+          <div className="ends" inert={open}>
             {right.map((control) => <One key={keyOf(control)} control={control} names={names} />)}
             {pencil ? <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} /> : null}
             {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
@@ -178,7 +178,7 @@ function useOpens() {
 function Burger({ open }: { readonly open: boolean }) {
   const opens = useOpens();
   return (
-    <button type="button" className="ib menu-of" data-end="l" aria-label={open ? 'Close the menu' : 'Menu and search'} aria-haspopup="dialog" aria-expanded={open} data-tip={open ? undefined : 'Menu and search'} data-key="/" data-ahead="menu" {...opens}>
+    <button type="button" className="ib menu-of" aria-label={open ? 'Close the menu' : 'Menu and search'} aria-haspopup="dialog" aria-expanded={open} data-tip={open ? undefined : 'Menu and search'} data-key="/" data-ahead="menu" {...opens}>
       <span className="burger" aria-hidden>
         <i />
         <i />

@@ -1,6 +1,6 @@
 // The bar is as long as what it says. When that becomes another length it grows or shrinks to it from its middle: its ground
-// goes there with the words cut to it, and what stands at its two ends goes along with them. Nothing in it is laid out more
-// than once.
+// goes there with the words cut to it, and what stands on it goes along, the further the nearer it is to an end, so that
+// nothing lies over anything else on the way. Nothing in it is laid out more than once.
 import { useLayoutEffect, useRef } from 'react';
 
 import { PILL } from '../../geometry';
@@ -18,7 +18,19 @@ let now: () => Box | null = () => null;
 /** How long the bar is seen to be, which is not its length while it grows, nor before it has been laid out for new words. */
 export const barSeen = (): number => now()?.w ?? 0;
 
-/** `root` is the bar with its ground and its words in it. `data-end` is on what stands at the left and at the right end. */
+/** So far from its ends stands what is in it. `pill.css` has the same. */
+const EDGE = 4;
+
+/**
+ * Where a thing with its middle at `middle` in a bar of `to` stands while that is seen as long as `from`: all of it nearer
+ * together or further apart, and nothing over an end. Measured from the middle of the bar.
+ */
+export function standsAt(middle: number, wide: number, from: number, to: number): number {
+  const most = Math.max(0, (from - wide) / 2 - EDGE);
+  return Math.min(most, Math.max(-most, (middle * from) / to));
+}
+
+/** `root` is the bar with its ground and its words in it. */
 export function useGrowing() {
   const root = useRef<HTMLDivElement>(null);
   /** Whether what was done last is there at once. Asked as it is done, because the new length is known a little later. */
@@ -31,7 +43,7 @@ export function useGrowing() {
     const words = bar.querySelector<HTMLElement>(':scope > .bar')!;
     const shape = makeShape(words, () => bar.querySelector<HTMLElement>(':scope > .ground'), () => shape.whole());
     now = shape.seen;
-    let ends: readonly Animation[] = [];
+    let parts: readonly Animation[] = [];
     let wide = 0;
     const observer = new ResizeObserver(() => {
       const from = shape.seen();
@@ -40,14 +52,16 @@ export function useGrowing() {
       const along = wide !== window.innerWidth || table.isTaken();
       wide = window.innerWidth;
       if (from && Math.abs(from.w - to.w) < 0.5 && !shape.isGoing()) return;
-      for (const one of ends) one.cancel();
-      ends = [];
+      for (const one of parts) one.cancel();
+      parts = [];
       shape.lay(to, to, along || still.current ? null : GROW);
       if (!from || !shape.isGoing()) return;
-      const by = from.x - to.x;
-      ends = [...words.querySelectorAll<HTMLElement>('[data-end]')].map((one) =>
-        one.animate([{ transform: `translateX(${one.dataset.end === 'l' ? by : -by}px)` }, { transform: 'none' }], { duration: GROW.ms, easing: GROW.ease }),
-      );
+      const { left, width } = bar.getBoundingClientRect();
+      parts = [...words.querySelectorAll<HTMLElement>('.menu-of, .mid > *, .ends > *')].map((one) => {
+        const it = one.getBoundingClientRect();
+        const middle = it.left + it.width / 2 - left - width / 2;
+        return one.animate([{ transform: `translateX(${standsAt(middle, it.width, from.w, to.w) - middle}px)` }, { transform: 'none' }], { duration: GROW.ms, easing: GROW.ease });
+      });
     });
     observer.observe(bar);
     return () => observer.disconnect();
