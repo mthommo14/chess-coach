@@ -1,0 +1,287 @@
+"""What the player asks about is on their board before the coach says a word, with the real Stockfish: which line it is
+for each kind of question, and "show me this", which needs no model at all."""
+
+import chess
+import pytest
+
+from chess_coach import state
+from chess_coach.coach import board, direct, engine, explain, first
+from tests import world
+from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
+from tests.test_board import board_json, state_puzzles
+from tests.test_openrouter import server, stream  # noqa: F401 - `server` is a fixture
+
+START = chess.STARTING_FEN
+TRAP = "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5"  # 5.Nxf7 loses the rook on h1
+LEGAL = "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6"  # 5.Nxe5 wins, and a quiet move only misses it
+CARO = "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5"
+PUZZLE = "mine:1:7:missed_chance"  # the queen mates on f7
+
+
+@pytest.fixture(autouse=True)
+def fresh_memory():
+    board.forget_all()
+    yield
+    board.forget_all()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def stop_engine():
+    yield
+    engine.close()
+
+
+def after(line: str, side: str = "white") -> dict:
+    """A free board on which these moves were played."""
+    b, moves = chess.Board(), []
+    for san in line.split():
+        moves.append({"uci": b.push_san(san).uci(), "by": "me"})
+    return board_json(moves=moves, fen=b.fen(), orientation=side)
+
+
+def solving(tried: str) -> dict:
+    """The puzzle on the board after a wrong try."""
+    made = state.create_set("Mates", "Because.", state_puzzles(PUZZLE), "s1")
+    puzzle = {"set_id": made["id"], "puzzle_id": PUZZLE, "index": 0, "status": "solving",
+              "wrong_moves": [{"fen": world.FEN, "uci": tried}]}  # fmt: skip
+    return board_json(mode="puzzle", puzzle=puzzle, start_fen=world.FEN, fen=world.FEN)
+
+
+def on_show(event: dict) -> dict:
+    """The board as the app sends it while a line of the coach is on it."""
+    b, moves = chess.Board(event["fen"]), []
+    for m in event["moves"][: event["point"] or None]:
+        b.push_uci(m["uci"])
+        moves.append({"uci": m["uci"], "by": "coach"})
+    return board_json(mode="line", event_id=event["id"], start_fen=event["fen"], moves=moves, fen=b.fen(),
+                      orientation=event["orientation"])  # fmt: skip
+
+
+def chat(client, message: str, sent: dict | None, session_id: str | None = None) -> list[tuple[str, dict]]:
+    body = {"session_id": session_id, "message": message, "board": sent}
+    return parse_stream(client.post("/api/chat", json=body).text)
+
+
+def names(events: list[tuple[str, dict]]) -> list[str]:
+    return [name for name, _ in events]
+
+
+def the(events: list[tuple[str, dict]], name: str) -> dict:
+    return next(data for n, data in events if n == name)
+
+
+def line(event: dict) -> list[str]:
+    return [m["san"] for m in event["moves"]]
+
+
+# ---------- which look-up a question needs ----------
+
+
+@pytest.mark.parametrize(
+    ("message", "asks"),
+    [
+        ("what now", "on"),
+        ("ok and what then?", "on"),
+        ("and after that", "on"),
+        ("and then?", "on"),
+        ("Where does it go from here?", "on"),
+        ("how does this go on", "on"),
+        ("what comes next", "on"),
+        ("what happens after that", "on"),
+        ("what should i play here", "best"),
+        ("what do i do", "best"),
+        ("what\u2019s the best move for white here?", "best"),
+        ("what can he do now", "best"),
+        ("who's better here", "best"),
+        ("am i winning?", "best"),
+        ("is my position ok", "best"),
+        ("is this good", "mine"),
+        ("was that a good move?", "mine"),
+        ("it says this is wrong but why, he was just standing there", "mine"),
+        ("is this good for me", "mine"),
+        ("what should i play against the sicilian", None),
+        ("what should i do to get better", None),
+        ("what do i do when he checks me", None),
+        ("what happens after castling", None),
+        ("then i went home", None),
+        ("whats the best way to study", None),
+        ("what is a fork", None),
+        ("is this app free", None),
+        ("thanks!", None),
+        ("i lost all my games today and have no clue what my problem is so what now, chess or no chess", None),
+    ],
+)
+def test_a_question_about_the_position_is_looked_up_there(built, message, asks):
+    parsed = board.parse_state(after(CARO, "black"))
+    fen = parsed.screen.fen()
+    wanted = {
+        "on": [first.First("explain_move", {"fen": fen, "move": explain.BEST, "ahead": first.GOES_ON_FOR})],
+        "best": [first.First("explain_move", {"fen": fen, "move": explain.BEST})],
+        "mine": [first.First("explain_move", {"fen": parsed.path()[-2].fen(), "move": "Bf5"})],
+        None: [],
+    }[asks]
+    assert [f for f in first.calls(message, parsed) if f.tool != "search_knowledge"] == wanted
+
+
+@pytest.mark.parametrize("message", ["what now", "who is better", "whats the best move", "is this good"])
+def test_nothing_is_looked_up_where_they_are_to_find_the_move(built, message):
+    assert first.calls(message, board.parse_state(board_json())) == []  # the start of a game says nothing
+    parsed = board.parse_state(solving("h5e5"))
+    assert all(f.args["move"] == "Qxe5+" for f in first.calls(message, parsed))
+
+
+def test_how_a_line_ends_was_told_with_it():
+    parsed = board.parse_state(after(CARO))
+    here = {board.key(parsed.screen)}
+    assert first.calls("so who is better?", parsed, here) == []
+    assert first.calls("and what then", parsed, here) != []
+
+
+def test_the_notes_are_asked_about_the_opening_as_well(built):
+    ready = first.ready_for("where does it go from here", board.parse_state(after(CARO)))
+    assert ready["look_up"].key and not ready["general"]  # beside the line, and never in its place
+
+
+# ---------- what is on the board ----------
+
+
+def test_a_bad_move_is_on_the_board_with_what_punishes_it(chat_client):
+    FakeClient.script = [*text_block_events("The queen takes on g2 and then the rook."), result()]
+    events = chat(chat_client, "why is Nxf7 not good here?", after(TRAP))
+    assert names(events)[:5] == ["session", "tool_start", "tool_end", "board", "text_delta"]
+    event = the(events, "board")
+    assert line(event)[:2] == ["Nxf7", "Qxg2"] and "Qxh1+" in line(event)[: event["point"]]
+    assert event["arrows"] == [{"from": "e5", "to": "f7", "tone": "bad"}]
+    # Claude has it before the question, and has nothing to look up.
+    prompt = FakeClient.instances[-1].prompt
+    assert "Your tool explain_move has run for this question already" in prompt and '"board"' not in prompt
+    assert prompt.index("5...Qxg2") < prompt.index("why is Nxf7 not good here?")
+    assert the(events, "choices")["options"][0]["label"] == "Show me what was better"
+
+
+def test_a_move_that_only_misses_something_comes_first_and_the_better_one_is_a_press_away(chat_client):
+    FakeClient.script = [*text_block_events("It is fine by itself, but the knight could take on e5."), result()]
+    events = chat(chat_client, "why is d3 not good here", after(LEGAL))
+    event = the(events, "board")
+    assert line(event)[0] == "d3" and len(line(event)) > 1 and event["point"] is None
+    assert "Misses" in event["caption"] and "Nxe5" not in event["caption"]
+    pressed = chat(chat_client, "Show me what was better.", on_show(event), events[0][1]["session_id"])
+    assert line(the(pressed, "board"))[0] == "Nxe5" and len(FakeClient.instances) == 1
+    assert the(pressed, "text_delta")["text"].startswith("5.Nxe5 is the best move.")
+
+
+def test_a_wrong_try_in_a_puzzle_is_on_the_board_and_the_answer_is_not(chat_client):
+    FakeClient.script = [*text_block_events("Their knight takes the queen."), result()]
+    sent = solving("h5e5")
+    events = chat(chat_client, "why is that not good?", sent)
+    event = the(events, "board")
+    assert line(event)[:2] == ["Qxe5+", "Nxe5"]
+    assert "Qxf7" not in FakeClient.instances[-1].prompt and "choices" not in names(events)
+
+    # "Show me" was taken for giving up, and played the solution.
+    session_id = events[0][1]["session_id"]
+    seen = chat(chat_client, "show me", on_show(event), session_id)
+    assert "board" not in names(seen) and "4.Qxe5+ Nxe5" in the(seen, "text_delta")["text"]
+    back = chat(chat_client, "show me this on the board", sent, session_id)
+    assert line(the(back, "board")) == line(event)
+    assert len(FakeClient.instances) == 1  # neither needs the coach
+    assert direct.find("show me the answer", board.parse_state(sent), session_id).tool == "puzzle_answer"
+
+
+def test_show_me_in_another_puzzle_is_about_that_one(chat_client):
+    FakeClient.script = [*text_block_events("Their knight takes the queen."), result()]
+    events = chat(chat_client, "why is that not good?", solving("h5e5"))
+    other = solving("h5e5")
+    other["puzzle"]["puzzle_id"] = "lichess:tst01"
+    assert direct.find("show me", board.parse_state(other), events[0][1]["session_id"]).tool == "puzzle_answer"
+
+
+def test_what_comes_next_goes_on_from_the_board(chat_client):
+    FakeClient.script = [*text_block_events("The knight steps back and hits the bishop."), result()]
+    events = chat(chat_client, "where does it go from here", after(CARO, "black"))
+    event = the(events, "board")
+    assert event["fen"] == after(CARO)["fen"] and event["orientation"] == "black" and len(line(event)) > 3
+    sent = on_show(event)
+    then = the(chat(chat_client, "and what then", sent, events[0][1]["session_id"]), "board")
+    assert then["fen"] == sent["fen"] and then["id"] != event["id"]
+
+
+def test_the_coach_is_asked_as_usual_when_nothing_could_be_looked_up(chat_client, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(first, "ready_for", broken)
+    FakeClient.script = [*text_block_events("Hello."), result()]
+    assert names(chat(chat_client, "what now", after(CARO))) == ["session", "text_delta", "done"]
+
+
+def test_the_cheap_coach_shows_it_too(server, built):  # noqa: F811
+    client, replies, sent = server
+    replies.append(stream({"content": "Their knight goes back and looks at your bishop."}))
+    events = chat(client, "where does it go from here", after(CARO, "black"))
+    assert names(events)[:5] == ["session", "tool_start", "tool_end", "board", "text_delta"]
+    assert [m["role"] for m in sent[0]["messages"]] == ["system", "user", "assistant", "tool"]
+    assert '"board"' not in sent[0]["messages"][-1]["content"]
+    # And it keeps the look-up in the talk, as if it had asked for it itself.
+    kept = state.chat_messages(events[0][1]["session_id"])
+    assert kept[1]["tool_calls"][0]["id"] == kept[2]["tool_call_id"] and kept[-1]["role"] == "assistant"
+
+
+# ---------- "show me this" ----------
+
+
+@pytest.mark.parametrize(
+    ("message", "shows"),
+    [
+        ("show me", True),
+        ("Show me this on the board", True),
+        ("can you show that on the board please", True),
+        ("show me the line", True),
+        ("put it on the board", True),
+        ("let me see it", True),
+        ("On the board please!", True),
+        ("how does that look?", True),
+        ("show me again", True),
+        ("play it out", True),
+        ("show me the answer", False),
+        ("show me the best move", False),
+        ("show me a fork", False),
+        ("show me the position", False),
+        ("draw", False),
+        ("i see", False),
+        ("put it off", False),
+    ],
+)
+def test_what_asks_to_see_the_last_answer(chat_client, message, shows):
+    FakeClient.script = [*text_block_events("The rook is lost."), result()]
+    session_id = chat(chat_client, "why is Nxf7 not good here?", after(TRAP))[0][1]["session_id"]
+    found = direct.find(message, board.parse_state(after(TRAP)), session_id)
+    assert (found is not None and found.tool == "show_again") == shows
+
+
+def test_a_line_that_is_on_the_board_is_not_drawn_twice(chat_client):
+    FakeClient.script = [*text_block_events("The rook is lost."), result()]
+    events = chat(chat_client, "why is Nxf7 not good here?", after(TRAP))
+    session_id, event = events[0][1]["session_id"], the(events, "board")
+    for _ in range(2):  # and not when they say it once more either
+        said = chat(chat_client, "show me this on the board", on_show(event), session_id)
+        assert "board" not in names(said)
+        assert the(said, "text_delta")["text"].startswith("It is on your board now: 5.Nxf7 Qxg2")
+    again = the(chat(chat_client, "show me again", on_show(event), session_id), "board")
+    assert line(again) == line(event) and again["id"] != event["id"]
+    assert len(FakeClient.instances) == 1
+
+
+def test_a_line_that_was_only_told_goes_on_the_board(chat_client):
+    FakeClient.script = [*text_block_events("Black has a trap: after 4.Nxe5 comes 4...Qg5, and 5.Nxf7 Qxg2."), result()]
+    asked = "what is the idea of the knight there"
+    session_id = chat(chat_client, asked, after("e4 e5 Nf3 Nc6 Bc4 Nd4"))[0][1]["session_id"]
+    event = the(chat(chat_client, "show me", after("e4 e5 Nf3 Nc6 Bc4 Nd4"), session_id), "board")
+    assert line(event) == ["Nxe5", "Qg5", "Nxf7", "Qxg2"] and all(m["note"] for m in event["moves"])
+
+
+def test_with_nothing_to_show_it_is_for_the_coach(chat_client):
+    assert direct.find("show me", board.parse_state(after(CARO)), "s1") is None
+    FakeClient.script = [*text_block_events("Take the centre."), result()]
+    session_id = chat(chat_client, "hi", None)[0][1]["session_id"]
+    assert direct.find("show me this on the board", None, session_id) is None

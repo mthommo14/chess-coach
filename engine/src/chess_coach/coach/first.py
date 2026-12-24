@@ -1,24 +1,27 @@
 """The tool a question plainly needs, chosen by rule and run before the model says a word.
 
 "Why is 14.Rhe1 not good here?" needs `explain_move` on that move in that position, every time. A model that has to
-work that out picks another position, another move or no tool at all once in a while, and costs a call to do it. So
-the plain questions are settled here, and the model starts with the answer in front of it. A question that no rule
-knows is left to the model, which has all the tools.
+work that out picks another position, another move or no tool at all once in a while, and takes some seconds to do it.
+So the plain questions are settled here: the line is on the board at once, and the model starts with the answer in front
+of it. "What now?" and "who is better?" are about the position itself, and are answered by the best move there and what
+follows it. A question that no rule knows is left to the model, which has all the tools.
 """
 
 import contextlib
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 import chess
 
 from chess_coach import brilliant, notesearch, openings
 from chess_coach.coach import board as practice
-from chess_coach.coach import drawn, known, proof, streams, typed
+from chess_coach.coach import drawn, explain, known, proof, streams, typed
 from chess_coach.words import numbered
 
 MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
+BRIEF = 14  # words: a longer message that has "what now" in it says more than that
+GOES_ON_FOR = 3  # moves by each side, for who asks where it goes from here
 
 _MOVE = re.compile(
     r"(?:(?P<number>\d{1,3})\s?(?P<dots>\.{3}|…|\.)\s?)?"
@@ -72,7 +75,38 @@ _JUST_PLAYED = re.compile(
     r"\bwhat (?:just |the hell )?happened\b|\bwhat did i do\b|\b(?:go|went|gone|what'?s) wrong\b|\bsuddenly\b"
     r"|\bhow (?:is|was) (?:that|this|it) (?:a |such a )?(?:blunder|mistake|bad|draw)\b|\bwhy does (?:it|the \w+) say\b"
     r"|\bwhy (?:is|was) (?:it|that|this) (?:so |such )?(?:a )?(?:bad|blunder|mistake|inaccuracy|draw|losing|lost)\b"
+    r"|\b(?:wrong|mistake|blunder|no good|not good)\b.*\bwhy\b"
     r"|\bi (?:just )?(?:took|take|lost|drew)\b.*(?:\bwhy\b|\?\?)", re.I
+)  # fmt: skip
+
+
+# About the position on the board and not about a move: what comes next, what to play, how it stands. The words after
+# "what should I play" say whether it is: "against the Sicilian" and "to get better" are not on the board.
+_NOW = r"(?= *[?!.]*$| (?:here|now|next|then|instead|from here|in this position|on this board|after (?:this|that))\b)"
+_COMES_NEXT = re.compile(
+    r"\bwhat(?:'?s| is)? (?:now|next|then)\b|\b(?:now|then) what\b"
+    r"|^\W*(?:(?:ok(?:ay)?|and|so|but)\W+)+(?:then|after (?:this|that|it))\W*$"
+    r"|\bwhat (?:comes|happens|follows) (?:(?:now|next|then|here|after)(?= *[?!.]*$)|from here"
+    r"|after (?:this|that|it)\b)"
+    r"|\bwhere (?:does|do|will|would|can) (?:it|this|that|things|the game|we|i) (?:all )?(?:go|lead|head)\b"
+    r"|\bhow (?:does|do|will|would|should) (?:it|this|that|things|the game|we|i) (?:go|carry) on\b"
+    r"|\bhow (?:does|do|will|would|should) (?:it|this|that|things|the game|we|i) (?:continue|go from here)\b", re.I
+)  # fmt: skip
+_TO_PLAY = re.compile(
+    rf"\bwhat (?:should|shall|do|can|could|would|must) (?:i|we|you|he|she|they|white|black) (?:play|do|move|try){_NOW}"
+    rf"|(?<!was the )\b(?:best|right|strongest) (?:move|reply|continuation|plan)"
+    rf"(?: for (?:me|us|him|her|them|white|black))?{_NOW}", re.I
+)  # fmt: skip
+_STANDS = re.compile(
+    r"\bwho(?:'?s| is)? (?:\w+ )?(?:better|winning|ahead|worse|losing)\b"
+    rf"|\bam i (?:\w+ )?(?:better|winning|worse|losing|lost|ok(?:ay)?){_NOW}"
+    r"|\bis (?:this|it|that) (?:\w+ )?(?:winning|won|lost|losing|equal|level|even|drawn|a draw)\b"
+    r"|\b(?:is|how is|how'?s) (?:my|the|this) position\b|\bevaluat(?:e|ion)\b", re.I
+)  # fmt: skip
+_IS_GOOD = re.compile(
+    r"\b(?:is|was) (?:this|that|it)(?: move)? (?:a |any |really |still |actually )*"
+    r"(?:good|ok(?:ay)?|bad|fine|sound|right)(?: move| idea)?(?: for (?:me|us|white|black))?"
+    rf"(?: or (?:not|bad)| at all)?{_NOW}", re.I
 )  # fmt: skip
 
 
@@ -138,6 +172,15 @@ _EXAMPLE = re.compile(r"\b(?:an|another|one|some) (?:more )?(?:real )?examples?\
 class First:
     tool: str
     args: dict
+
+
+@dataclass(frozen=True)
+class Ran:
+    """One of them that has run, and what it returned."""
+
+    id: str
+    first: First
+    payload: dict
 
 
 @dataclass(frozen=True)
@@ -237,6 +280,29 @@ def _last_own(parsed: practice.BoardState) -> First | None:
     return None
 
 
+def _about_the_position(message: str, parsed: practice.BoardState, seen: Collection[str]) -> list[First]:
+    """What a question about the position on the board needs: the best move there and what follows it, or for "is this
+    good?" the player's own move that led to it. `seen` are the positions of the line the last answer put on the board:
+    how one of those stands was told with it. Nothing while they are to find a move themselves."""
+    message = message.replace("\u2019", "'")
+    comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
+    if not (comes_next or stands or good or _TO_PLAY.search(message)) or len(message.split()) > BRIEF:
+        return []
+    if practice.asks_for_a_move(parsed) or practice.on_a_step(parsed) or parsed.screen.is_game_over():
+        return []
+    if parsed.screen.board_fen() == chess.STARTING_BOARD_FEN:
+        return []
+    if parsed.mode == "puzzle" and re.search(r"\b(?:next|now)\b", message, re.I):
+        return []  # they are done with it, and mean the next one
+    if good and parsed.mode == "free" and (last := _last_own(parsed)):
+        return [last]
+    at = practice.key(parsed.screen)
+    if (stands or good) and at in seen:
+        return []
+    names = next((p.names for p in _places(parsed) if practice.key(p.board) == at), {"fen": parsed.screen.fen()})
+    return [First("explain_move", {**names, "move": explain.BEST} | ({"ahead": GOES_ON_FOR} if comes_next else {}))]
+
+
 def _name_of(b: chess.Board, capture: chess.Move) -> str:
     return chess.piece_name(b.piece_type_at(capture.to_square) or chess.PAWN)  # nothing stands there en passant
 
@@ -271,8 +337,9 @@ def _in_a_paste(message: str) -> list[First] | None:
     return [_explain(place, move) for place, move in named[:1]]
 
 
-def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
-    """What to run before the model answers, in order. Empty when no rule knows the question."""
+def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str] = ()) -> list[First]:
+    """What to run before the model answers, in order. Empty when no rule knows the question. `seen` are the positions
+    that the last answer went through on the board (`practice.key`)."""
     if in_trouble(message):
         return []  # "I keep losing" is not a question about their mistakes then; `ready.py` answers
     if _THROWN.search(message):
@@ -308,7 +375,7 @@ def calls(message: str, parsed: practice.BoardState | None) -> list[First]:
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":
         wrong = parsed.wrong[-1:] if _WHY.search(message) else []
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]
-    return _note(message)
+    return [*_about_the_position(message, parsed, seen), *_note(message)]
 
 
 def example(message: str, results: Sequence[dict]) -> tuple[First, str] | None:
@@ -373,15 +440,16 @@ def _may_be_known(message: str, parsed: practice.BoardState | None, found: Seque
     return len(message.split()) <= known.LONGEST and _in_a_paste(message) is None
 
 
-def ready_for(message: str, parsed: practice.BoardState | None) -> dict:
+def ready_for(message: str, parsed: practice.BoardState | None, seen: Collection[str] = ()) -> dict:
     """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
-    found, told = calls(message, parsed), opening(message, parsed)
+    found, told = calls(message, parsed, seen), opening(message, parsed)
     general = _may_be_known(message, parsed, found, told)
     on_the_board = parsed is not None and parsed.screen.board_fen() != chess.STARTING_BOARD_FEN
+    # A note may know the opening on the board, whose next moves are looked up as well.
+    look_up = general or any(f.tool == "search_knowledge" or f.args.get("move") == explain.BEST for f in found)
     return {
         "question": message, "first": found, "opening": told, "general": general, "on_the_board": on_the_board,
-        "look_up": _to_look_up(message, openings.key(parsed.screen) if on_the_board else None)
-        if general or any(f.tool == "search_knowledge" for f in found) else None,
+        "look_up": _to_look_up(message, openings.key(parsed.screen) if on_the_board else None) if look_up else None,
         "secret": _secret(message, parsed),
     }  # fmt: skip
 
@@ -409,7 +477,7 @@ def _secret(message: str, parsed: practice.BoardState | None) -> str:
 
 def asked_for(first: First) -> str:
     """For the log and the tests: `explain_move 14.Rhe1`."""
-    if first.tool == "explain_move" and "fen" in first.args:
+    if first.tool == "explain_move" and "fen" in first.args and first.args["move"] != explain.BEST:
         b = chess.Board(first.args["fen"])
         return f"explain_move {numbered(b.fen(), [b.parse_san(first.args['move']).uci()])}"
     return " ".join([first.tool, *map(str, first.args.values())])

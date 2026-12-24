@@ -165,7 +165,7 @@ def test_a_question_whose_server_died_is_not_running_for_ever(client):
 
 
 def test_stop_ends_a_turn_whose_board_is_still_being_looked_at(client, monkeypatch):
-    """Stockfish may need seconds for the board, before there is a coach to stop."""
+    """Stockfish may need seconds for the board. The coach that got ready meanwhile is asked nothing and goes away."""
     looking, go_on = threading.Event(), threading.Event()
 
     def slow(*_):
@@ -183,7 +183,7 @@ def test_stop_ends_a_turn_whose_board_is_still_being_looked_at(client, monkeypat
     client.post(f"/api/chat/{sid}/interrupt")
     asking.join(3)
     try:
-        assert not asking.is_alive() and not FakeClient.instances
+        assert not asking.is_alive() and [(c.prompt, c.closed) for c in FakeClient.instances] == [(None, True)]
         assert [(t["status"], t["events"]) for t in read(client, sid)] == [("stopped", [])]
     finally:
         go_on.set()

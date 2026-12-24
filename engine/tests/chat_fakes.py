@@ -49,6 +49,8 @@ class FakeClient:
     def __init__(self, options):
         self.options = options
         self.interrupted = False
+        self.prompt = None
+        self.closed = False
         self.pausing = False  # everything before the first "pause" has been read
         FakeClient.instances.append(self)
 
@@ -73,7 +75,7 @@ class FakeClient:
         self.interrupted = True
 
     async def disconnect(self):
-        pass
+        self.closed = True
 
 
 def parse_stream(text: str) -> list[tuple[str, dict]]:

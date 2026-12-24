@@ -8,6 +8,8 @@
 - Later turns of a conversation resume its Claude session, whose id is kept with it. Claude Code stores a session as
   a file under ~/.claude/projects/ on this computer and deletes it after 30 days. When it is gone, the conversation
   goes on in a new session that is told what was said (`recap.py`).
+- Claude's program takes a second to start. Meanwhile the board is described and the tools that the question plainly
+  needs are run (`first.py`), so their line is on the player's board before the coach says a word.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import json
 import logging
 import os
 import uuid
@@ -23,6 +26,7 @@ from pathlib import Path
 
 from chess_coach import harness, level, state, turns
 from chess_coach.coach import (
+    again,
     board,
     direct,
     first,
@@ -54,6 +58,7 @@ MAX_TURNS = 30
 TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to stop
 UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
 SHORT = ANSWER.words("be short")
+LOOKED_UP = ANSWER.words("looked up already", "tool", "asked", "returned")
 EARLIER = 10  # turns: the lines told in these may be gone on with
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
 
@@ -119,18 +124,36 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
     return "\n\n".join(p for p in (*parts, message, short) if p)
 
 
-def _to_look_up(message: str, parsed: board.BoardState | None, session_id: str) -> streams.Asked | None:
-    asked = first.ready_for(message, parsed)["look_up"]
-    return asked and dataclasses.replace(asked, before=recap.before(session_id))
+def _ready(message: str, parsed: board.BoardState | None, session_id: str) -> dict:
+    """What the question needs (`first.ready_for`), with the tools told what is on the board."""
+    try:
+        if parsed is not None:
+            board.seat(parsed, session_id)
+        return first.ready_for(message, parsed, {board.key(b) for b in again.last_line(session_id)})
+    except Exception:  # the coach has all the tools and can look by itself
+        log.exception("could not tell what the question needs")
+        return {"question": message, "first": [], "opening": "", "look_up": None}
 
 
-async def _looked_up(turn: Turn, message: str, parsed: board.BoardState | None) -> str:
+def _run(one: first.First, session_id: str) -> tuple[dict, bool]:
+    spec = next(s for s in tools.specs("app") if s.name == one.tool)
+    return tools.call(spec, one.args, session_id, board=True)
+
+
+def _told(ran: first.Ran) -> str:
+    """What a tool returned, for Claude to have before the question."""
+    returned = {k: v for k, v in ran.payload.items() if k not in trace.FOR_THE_APP}
+    asked = json.dumps(ran.first.args, ensure_ascii=False)
+    return harness.fill(LOOKED_UP, tool=ran.first.tool, asked=asked, returned=tools.as_text(returned)) + "\n\n"
+
+
+async def _looked_up(turn: Turn, asked: streams.Asked | None) -> str:
     """What the notes say to the question, for Claude to have before it. A model from OpenRouter gets that as the result
     of its own tool (`openrouter.py`)."""
-    if openrouter.enabled() or not jev.enabled():
+    if openrouter.enabled() or not jev.enabled() or asked is None:
         return ""
-    asked = await turn.work(_to_look_up, message, parsed, turn.session_id)
-    context = await streams.gather(asked) if asked else None
+    before = await turn.work(recap.before, turn.session_id)
+    context = await streams.gather(dataclasses.replace(asked, before=before))
     if context is None:
         return ""
     context.given()
@@ -155,12 +178,7 @@ def _offers(message: str, parsed: board.BoardState | None, told: list[tuple[str,
         return None
 
 
-def _unsolved(parsed: board.BoardState, session_id: str) -> unsolved.Unsolved | None:
-    """The puzzle whose move must not be in the answer."""
-    return board.still_unsolved(board.puzzle_beneath(parsed, session_id))
-
-
-def _reader(prompt: str, parsed: board.BoardState | None, session_id: str) -> lines.Reader:
+def _reader(prompt: str, ran: list[first.Ran], parsed: board.BoardState | None, session_id: str) -> lines.Reader:
     """What plays the lines of the answer through, with every position this conversation has been about so far. More
     come with the results of the tools."""
     reader = lines.Reader()
@@ -169,7 +187,7 @@ def _reader(prompt: str, parsed: board.BoardState | None, session_id: str) -> li
         reader.stood([*parsed.path(), parsed.screen, *(b for b, _ in parsed.wrong)])
     for turn in state.chat_turns(session_id)[-EARLIER:]:
         reader.learn([turn["message"], *(e["data"] for e in turn["events"])])
-    reader.learn(prompt)
+    reader.learn([prompt, *(one.payload for one in ran)])
     return reader
 
 
@@ -192,6 +210,17 @@ async def _while_it_speaks(answer: AsyncIterator) -> AsyncIterator:
             except StopAsyncIteration:
                 return
         yield message
+
+
+async def _together(*doing) -> list:
+    """What each of them returns. When one fails the others are given up, and nothing of theirs comes later."""
+    tasks = [asyncio.ensure_future(one) for one in doing]
+    try:
+        return await asyncio.gather(*tasks)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 class TurnTakenError(RuntimeError):
@@ -413,23 +442,16 @@ class ChatManager:
             if await self._by_itself(turn, message, parsed, emit):
                 return
             claudes = await turn.work(_claudes_own, turn.session_id)
-            prompt = await turn.work(_prompt, message, parsed, turn.session_id, claudes is not None)
-            ready = await turn.work(first.ready_for, message, parsed) if openrouter.enabled() else {}
-            plays = await turn.work(level.current)
-            trace.note(
-                "coach", model=openrouter.model() if openrouter.enabled() else model(), level=plays.name, prompt=prompt
-            )
             client = new_client(turn.session_id, claudes)
-            looking = asyncio.create_task(_looked_up(turn, message, parsed))  # while the coach gets ready
-            await client.connect()
-            turn.client = client
+            preparing = asyncio.create_task(self._prepare(turn, message, parsed, claudes is not None, emit))
             try:
-                prompt = await looking + prompt
-                tr.lines = await turn.work(_reader, prompt, parsed, turn.session_id)
-                if parsed is not None and (kept := await turn.work(_unsolved, parsed, turn.session_id)):
+                await client.connect()
+                prompt, ready = await preparing
+                if parsed is not None and (kept := board.unsolved_of(turn.session_id)):
                     tr.guard = unsolved.Guard(kept, message)
                 if turn.stopped.is_set():
                     return
+                turn.client = client
                 await client.query(prompt, **ready)
                 async for msg in _while_it_speaks(client.receive_response()):
                     trace.hear(msg)
@@ -442,6 +464,8 @@ class ChatManager:
                             self.status = "ready"
                             tr.choices = tr.choices or await turn.work(_offers, message, parsed, tr.told)
             finally:
+                preparing.cancel()
+                await asyncio.gather(preparing, return_exceptions=True)
                 with contextlib.suppress(Exception):
                     await client.disconnect()
         except _StoppedError:
@@ -460,6 +484,43 @@ class ChatManager:
             await self._keep(turn)
             await queue.put(None)
 
+    async def _prepare(
+        self, turn: Turn, message: str, parsed: board.BoardState | None, remembers: bool, emit
+    ) -> tuple[str, dict]:
+        """What the coach is asked, and what `query` takes besides it. All that takes long is done at the same time."""
+        ready = await turn.work(_ready, message, parsed, turn.session_id)
+        looks = [f for f in ready["first"] if f.tool != "search_knowledge"]  # the notes are looked up beside them
+        ran, notes, prompt, plays = await _together(
+            self._look_first(turn, looks, emit), _looked_up(turn, ready["look_up"]),
+            turn.work(_prompt, message, parsed, turn.session_id, remembers), turn.work(level.current),
+        )  # fmt: skip
+        paid = openrouter.enabled()
+        trace.note("coach", model=openrouter.model() if paid else model(), level=plays.name, prompt=prompt)
+        told = prompt if paid else notes + "".join(_told(one) for one in ran) + prompt
+        turn.translator.lines = await turn.work(_reader, told, ran, parsed, turn.session_id)
+        if not paid:
+            return told, {}
+        return told, ready | {"first": [f for f in ready["first"] if f not in looks], "ran": ran}
+
+    async def _look_first(self, turn: Turn, looks: list[first.First], emit) -> list[first.Ran]:
+        """Run the tools that the question plainly needs, and put what they show on the board. One that did not work is
+        left to the coach, who may see how to ask it better."""
+        if not looks:
+            return []
+        calls = [messages.ToolUseBlock(f"first_{uuid.uuid4().hex[:12]}", one.tool, one.args) for one in looks]
+        await self._tell(turn, messages.AssistantMessage(calls, model=""), emit)
+        found = await _together(*(turn.work(_run, one, turn.session_id) for one in looks))
+        for call, (payload, ok) in zip(calls, found, strict=True):
+            result = messages.ToolResultBlock(call.id, tools.as_text(payload), not ok)
+            await self._tell(turn, messages.UserMessage([result]), emit)
+        done = zip(calls, looks, found, strict=True)
+        return [first.Ran(call.id, one, payload) for call, one, (payload, ok) in done if ok]
+
+    async def _tell(self, turn: Turn, msg, emit) -> None:
+        """A message that code says in the place of the coach."""
+        trace.hear(msg)
+        await emit(turn.translator.feed(msg))
+
     async def _by_itself(self, turn: Turn, message: str, parsed: board.BoardState | None, emit) -> bool:
         """Answer without the coach when the message plainly asks for one thing (`direct.py`). Whether that was done."""
         try:
@@ -472,16 +533,13 @@ class ChatManager:
         if do is None:
             return False
         call = direct.new_id()
-
-        async def tell(msg) -> None:
-            trace.hear(msg)
-            await emit(turn.translator.feed(msg))
-
-        await tell(messages.AssistantMessage([messages.ToolUseBlock(call, do.tool, do.args)], model=""))
+        use = messages.ToolUseBlock(call, do.tool, do.args)
+        await self._tell(turn, messages.AssistantMessage([use], model=""), emit)
         payload, ok = await turn.work(direct.run, do, parsed, turn.session_id)
-        await tell(messages.UserMessage([messages.ToolResultBlock(call, tools.as_text(payload), not ok)]))
+        result = messages.ToolResultBlock(call, tools.as_text(payload), not ok)
+        await self._tell(turn, messages.UserMessage([result]), emit)
         if ok:
-            await tell(messages.AssistantMessage([messages.TextBlock(payload["says"])], model=""))
+            await self._tell(turn, messages.AssistantMessage([messages.TextBlock(payload["says"])], model=""), emit)
             if openrouter.enabled():
                 said = [{"role": "user", "content": message}, {"role": "assistant", "content": payload["says"]}]
                 await asyncio.to_thread(state.add_chat_messages, turn.session_id, said)

@@ -28,7 +28,7 @@ from chess_coach import harness, state
 from chess_coach.coach import board as practice
 from chess_coach.coach import first as rules
 from chess_coach.coach import known, paid, proof, ready, reread, streams, tools, trace
-from chess_coach.coach.first import First
+from chess_coach.coach.first import First, Ran
 from chess_coach.coach.messages import (
     AssistantMessage,
     ResultMessage,
@@ -130,15 +130,18 @@ class OpenRouterClient:
 
     async def query(
         self, prompt: str, question: str, first: Sequence[First], opening: str,
-        *, general: bool = False, on_the_board: bool = False, look_up: streams.Asked | None = None, secret: str = "",
+        *, ran: Sequence[Ran] = (), general: bool = False, on_the_board: bool = False,
+        look_up: streams.Asked | None = None, secret: str = "",
     ) -> None:  # fmt: skip
-        """`prompt` is the player's `question` with the board described before it. `first` are the tools the question
-        plainly needs (`first.py`): they run before the model is asked. When they answer it, with `opening` before
-        them, the model is not asked at all (`ready.py`). A `general` question may have its answer in the notes
-        (`known.py`), and `look_up` is what to look for in them (`streams.py`). `secret` is the move a lesson or a
-        puzzle asks them for, which no answer may name."""
+        """`prompt` is the player's `question` with the board described before it. `ran` are the tools the question
+        plainly needs (`first.py`), which the chat has run already, and `first` those that are left to run here, before
+        the model is asked. When they answer it, with `opening` before them, the model is not asked at all (`ready.py`).
+        A `general` question may have its answer in the notes (`known.py`), and `look_up` is what to look for in them
+        (`streams.py`). `secret` is the move a lesson or a puzzle asks them for, which no answer may name."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt, "question": question}]
+        for one in ran:
+            self._new += [_asks(one.id, one.first), _returned(one.id, one.payload)]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
         self._aside = []
         # A few words in the middle of a conversation ("even if it is guarded?") only mean something after the rest of
@@ -159,7 +162,7 @@ class OpenRouterClient:
         status, failed = None, None
         try:
             habit = ""
-            if not self._first and (own := await self._example()):
+            if not self._first and len(self._new) == 1 and (own := await self._example()):
                 self._first, habit = [own[0]], own[1]
             looking = None if habit or not self._look_up else asyncio.create_task(self._from_the_notes(self._look_up))
             answers = await self._known() if self._general and not habit else ""
@@ -168,10 +171,8 @@ class OpenRouterClient:
             elif looking:
                 self._put_in(await looking)
             for first in self._first:
-                call = {"id": f"first_{uuid.uuid4().hex[:12]}", "type": "function",
-                        "function": {"name": first.tool, "arguments": json.dumps(first.args)}}  # fmt: skip
-                self._new.append({"role": "assistant", "content": None, "tool_calls": [call]})
-                async for piece in self._use([call]):
+                self._new.append(_asks(f"first_{uuid.uuid4().hex[:12]}", first))
+                async for piece in self._use(self._new[-1]["tool_calls"]):
                     yield piece
             proofs = 0
             earlier = proof.explained(self._messages)
@@ -271,12 +272,14 @@ class OpenRouterClient:
         return await streams.gather(dataclasses.replace(asked, before=self._before()), http=self._http)
 
     def _put_in(self, context: streams.Context | None) -> None:
-        """The passages that answer take the place of the note that the rules or `_known` would have the model read.
-        They come as the result of its own tool, so whatever checks an answer finds them where it finds the rest. It is
-        told as well that there are none, unless `_known` has named a note."""
+        """The passages that answer take the place of the note that the rules or `_known` would have the model read, and
+        of nothing else. They come as the result of its own tool, so whatever checks an answer finds them where it finds
+        the rest. It is told as well that there are none, unless `_known` has named a note."""
         named = any(f.tool == "read_knowledge" for f in self._first)
         if context and (context.passages or not named):
-            self._first, self._looked_up = [First("search_knowledge", {"query": self._question})], context
+            others = [f for f in self._first if f.tool not in ("read_knowledge", "search_knowledge")]
+            self._first = [*others, First("search_knowledge", {"query": self._question})]
+            self._looked_up = context
 
     async def _covers(self, answer: str) -> bool:
         """Whether the checked answer says what they asked. When nobody can tell, the coach words its own."""
@@ -338,8 +341,7 @@ class OpenRouterClient:
         return asked.get("question") or asked["content"], said.get("content") or ""
 
     async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
-        """Run the tools of one reply. The app gets everything they return; the model does not get the board, which
-        only repeats for the app what the rest of the result says in words."""
+        """Run the tools of one reply. The app gets everything they return."""
         asked, self._ready = [(c, *_arguments(c)) for c in calls], []
         yield AssistantMessage(
             content=[ToolUseBlock(id=c["id"], name=c["function"]["name"], input=args) for c, args, _ in asked],
@@ -347,9 +349,8 @@ class OpenRouterClient:
         )
         for c, args, problem in asked:
             payload, ok = await self._run(c["function"]["name"], args, problem)
-            told = {k: v for k, v in payload.items() if k not in trace.FOR_THE_APP}
             self._ready += [payload["says"]] if ok and payload.get("says") else []
-            self._new.append({"role": "tool", "tool_call_id": c["id"], "content": tools.as_text(told)})
+            self._new.append(_returned(c["id"], payload))
             result = ToolResultBlock(tool_use_id=c["id"], content=tools.as_text(payload), is_error=not ok)
             yield UserMessage(content=[result])
 
@@ -464,6 +465,19 @@ class OpenRouterClient:
         state.settle_spend(reserved, cost)
         trace.note("model", what=what, provider=provider, fresh=fresh, cached=cached, written=written, usd=cost,
                    seconds=seconds)  # fmt: skip
+
+
+def _asks(id: str, first: First) -> dict:
+    """A tool that code runs for the question, as the model would have asked for it."""
+    call = {"id": id, "type": "function", "function": {"name": first.tool, "arguments": json.dumps(first.args)}}
+    return {"role": "assistant", "content": None, "tool_calls": [call]}
+
+
+def _returned(id: str, payload: dict) -> dict:
+    """What a tool returned, as the model gets it. The board is not for it: that only repeats for the app what the rest
+    of the result says in words."""
+    told = {k: v for k, v in payload.items() if k not in trace.FOR_THE_APP}
+    return {"role": "tool", "tool_call_id": id, "content": tools.as_text(told)}
 
 
 def _sent(kept: list[dict]) -> list[dict]:

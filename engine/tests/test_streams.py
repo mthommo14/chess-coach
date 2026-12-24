@@ -171,7 +171,7 @@ def test_claude_has_it_before_the_question(chat_client, sure):
 def test_claude_is_let_go_when_the_player_stops_during_the_search(chat_client, sure, monkeypatch):
     left = []
 
-    async def stopped(turn, message, parsed):
+    async def stopped(turn, asked):
         raise chat._StoppedError
 
     async def disconnect(self):
