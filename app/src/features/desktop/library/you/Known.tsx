@@ -1,21 +1,21 @@
-// What the app knows about the player, to put right: the name, how well they play, the games that count and the account.
+// What the app knows about the player, to put right in the same place: the account their games come from, how well they
+// play, which games count and what they are called.
 import { startTransition, useOptimistic, useState, type FormEvent } from 'react';
 
 import { useSite } from '@/api/site';
 import type { PlayerDetails } from '@/api/types';
 import { changePlayer } from '@/features/players/change';
+import { signOut } from '@/features/signin/SignInGate';
 
-import { usePlayer } from '../../drive/data';
 import { messageOf } from '../../drive/walks';
+import { refreshGames } from '../../games';
 import { Icon } from '../../Icon';
-import { reload } from '../../resource';
+import { isGoing, useJobs } from '../../jobs';
 import { showToast } from '../../toast';
-import { Btn, Failed, Field, pickByKey, Segment, Skeleton } from '../../ui';
-import { Back } from '../Back';
-import { Page, Section } from '../Page';
+import { Btn, Field, pickByKey, Segment } from '../../ui';
+import { Section, Setting } from '../Page';
 import { Account } from './Account';
-import { useExampleBoard } from './board';
-import { accountWords, levelChoices, pickedLevel, speedChoices } from './words';
+import { accountWords, fetchingWords, levelChoices, pickedLevel, speedChoices } from './words';
 
 /** One change at a time. What goes wrong is said, and nothing has changed then. */
 function useChange() {
@@ -29,40 +29,47 @@ function useChange() {
   return { busy, change };
 }
 
-export function Change() {
-  useExampleBoard();
-  const { data: player, error } = usePlayer();
-  return (
-    <>
-      <Back view="you">You</Back>
-      <Page lead="What I know about you" about="It decides which puzzles and lessons you get, and how I explain things.">
-        {player ? <Known player={player} /> : error ? <Failed onRetry={() => reload('player')}>{error}</Failed> : <Skeleton label="Loading what I know about you" rows={6} />}
-      </Page>
-    </>
-  );
-}
+const leave = () => void signOut().catch(() => showToast('You are still signed in. Try again.', { tone: 'error' }));
 
-function Known({ player }: { readonly player: PlayerDetails }) {
+export function Known({ player }: { readonly player: PlayerDetails }) {
   const { hosted } = useSite();
   // The hosted copy keeps a level, and everything else is where the games are.
-  if (hosted) return <Level player={player} />;
+  if (hosted) {
+    return (
+      <>
+        <Level player={player} />
+        <Section title="Your account">
+          <Setting title={accountWords(player)}><Btn look="quiet" onClick={leave}>Sign out</Btn></Setting>
+        </Section>
+      </>
+    );
+  }
   return (
     <>
-      <Name key={player.name} player={player} />
-      <Level player={player} />
-      {player.site ? (
-        <>
-          <Kind player={player} />
-          <Section title="Your account" about="To look at somebody else's games, add another player.">
-            <p>{accountWords(player)}</p>
-          </Section>
-        </>
-      ) : (
+      {player.site ? <Games player={player} /> : (
         <Section title="Your account" about="I read your public games, and we go through the moments that decided them. No password needed.">
           <Account />
         </Section>
       )}
+      <Level player={player} />
+      <Name key={player.name} player={player} />
     </>
+  );
+}
+
+function Games({ player }: { readonly player: PlayerDetails }) {
+  const { busy, change } = useChange();
+  const job = useJobs().find(({ kind }) => kind !== 'game') ?? null;
+  const going = job !== null && isGoing(job);
+  return (
+    <Section title="Your games" about="Your rating, your progress and what to work on come from the games that count. The others are here all the same.">
+      <Setting title={accountWords(player)} about={fetchingWords(job, player.fetched_at)}>
+        <Btn look="quiet" icon="refresh-cw" busy={going} onClick={() => void refreshGames()}>Look for new games</Btn>
+      </Setting>
+      <Setting title="The games that count">
+        <Segment label="The games that count" value={player.time_class} options={speedChoices(player.site)} disabled={busy} onChange={(kind) => void change({ time_class: kind })} />
+      </Setting>
+    </Section>
   );
 }
 
@@ -75,13 +82,13 @@ function Name({ player }: { readonly player: PlayerDetails }) {
     if (given !== player.name) void change({ name: given });
   };
   return (
-    <Section title="Your name">
+    <Section title="What I call you">
       <form onSubmit={save}>
         <Field
           bare
-          label="Your name"
+          label="What I call you"
           placeholder="Your first name"
-          hint="What I call you. You can leave it empty."
+          hint="You can leave it empty."
           value={name}
           maxLength={40}
           autoComplete="given-name"
@@ -107,30 +114,21 @@ function Level({ player }: { readonly player: PlayerDetails }) {
       await change({ level });
     });
   return (
-    <Section title="How well you play">
+    <Section title="How well you play" about="It decides which puzzles and lessons you get, and how I explain things.">
       <div className="picks" role="radiogroup" aria-label="How well you play" onKeyDown={(event) => pickByKey(event, at, choices.length, (index) => pick(choices[index]!))}>
         {choices.map((choice, index) => {
           const { id, label, says } = choice;
           return (
-          <button key={id} type="button" className="row" role="radio" aria-checked={id === picked} tabIndex={index === Math.max(at, 0) ? 0 : -1} onClick={() => pick(choice)}>
-            <span className="grow">
-              <b>{label}</b>
-              <small>{says}</small>
-            </span>
-            {id === picked ? <Icon name="check" /> : null}
-          </button>
+            <button key={id} type="button" className="row" role="radio" aria-checked={id === picked} tabIndex={index === Math.max(at, 0) ? 0 : -1} onClick={() => pick(choice)}>
+              <span className="grow">
+                <b>{label}</b>
+                <small>{says}</small>
+              </span>
+              {id === picked ? <Icon name="check" /> : null}
+            </button>
           );
         })}
       </div>
-    </Section>
-  );
-}
-
-function Kind({ player }: { readonly player: PlayerDetails }) {
-  const { busy, change } = useChange();
-  return (
-    <Section title="The games that count" about="Your rating, your progress and what to work on come from these. The others are here all the same.">
-      <Segment label="The games that count" value={player.time_class} options={speedChoices(player.site)} disabled={busy} onChange={(kind) => void change({ time_class: kind })} />
     </Section>
   );
 }

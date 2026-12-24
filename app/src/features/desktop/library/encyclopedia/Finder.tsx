@@ -1,5 +1,5 @@
 // The box to look something up in, and what was found under it. The first thing found is one press of Enter away.
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 import { formatLine } from '@/features/puzzle/moveText';
 
@@ -83,11 +83,14 @@ export function Finder({ finding, label, examples = false, children, ...notes }:
           <p className="examples">
             Such as{' '}
             {EXAMPLES.map((example, index) => (
-              <span key={example}>
-                {index === EXAMPLES.length - 1 ? 'or ' : ''}
-                <button type="button" onClick={() => put(example)}>{example}</button>
-                {index < EXAMPLES.length - 1 ? ', ' : '.'}
-              </span>
+              <Fragment key={example}>
+                {index === 0 ? null : ' '}
+                <span>
+                  {index === EXAMPLES.length - 1 ? 'or ' : ''}
+                  <button type="button" onClick={() => put(example)}>{example}</button>
+                  {index < EXAMPLES.length - 1 ? ',' : '.'}
+                </span>
+              </Fragment>
             ))}
           </p>
         )}

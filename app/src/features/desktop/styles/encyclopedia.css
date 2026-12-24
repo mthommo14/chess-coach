@@ -19,6 +19,10 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
+/* No line begins with a comma. */
+.examples > span {
+  white-space: nowrap;
+}
 .examples button {
   color: var(--ink-2);
   font: inherit;

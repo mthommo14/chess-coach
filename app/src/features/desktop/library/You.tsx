@@ -1,104 +1,121 @@
-// The page about the player: who they are and how well they play, how the app looks and how the coach behaves. The board
-// beside it shows every choice at once.
-import { useRef, useState } from 'react';
+// The page about the player, in four parts: who they are and how well they play, what the coach keeps in mind about them,
+// how the app looks and behaves, and who else plays here. The board beside it shows every choice at once.
+import { useRef, useState, type ReactNode } from 'react';
 
 import { NEWCOMER_URL } from '@/api/player';
 import { useSite } from '@/api/site';
 import { calledOf, usePlayers } from '@/features/players/usePlayers';
-import { signOut } from '@/features/signin/SignInGate';
 
 import { visit } from '../drive/actions';
-import { usePlayer } from '../drive/data';
-import { refreshGames } from '../games';
-import { isGoing, useJobs } from '../jobs';
+import { useKept, usePlayer } from '../drive/data';
 import { reload } from '../resource';
 import { useWorkspace } from '../store/workspace';
-import { showToast } from '../toast';
-import { Btn, Failed } from '../ui';
+import { Btn, Failed, Skeleton } from '../ui';
 import { useArrival } from './arrive';
-import { Page, Rows, Section } from './Page';
+import { Page, Rows, Section, UnderBoard, WithContents } from './Page';
 import { useExampleBoard } from './you/board';
-import { Change } from './you/Change';
-import { InMind } from './you/InMind';
+import { InMind, keptCount } from './you/InMind';
+import { Known } from './you/Known';
 import { Looks } from './you/Looks';
 import { Remove } from './you/Remove';
 import { Removed } from './you/Removed';
-import { detailOf, fetchingWords, gamesWords, LEVEL_NAME, levelWords } from './you/words';
+import { detailOf, gamesWords, levelWords, removing } from './you/words';
 
-const CHANGE = 'change';
 /** Where the licences of everything in the app are, and what the app is. */
 const ABOUT = '/about.html';
 
-const leave = () => void signOut().catch(() => showToast('You are still signed in. Try again.', { tone: 'error' }));
+const PARTS = { you: null, mind: 'mind', looks: 'looks', players: 'players' } as const;
+type Part = keyof typeof PARTS;
+
+/** "change" is where other pages send somebody to put right what is known about them, which is the first part. */
+const partOf = (at: string | null): Part => (at === 'mind' || at === 'looks' || at === 'players' ? at : 'you');
 
 export function You() {
   const { at } = useWorkspace();
   const place = useRef<HTMLDivElement>(null);
-  const arrival = useArrival(at, place);
+  const part = partOf(at);
+  const arrival = useArrival(PARTS[part], place);
+  const { players, loaded } = usePlayers();
+  const { hosted } = useSite();
+  const kept = keptCount(useKept().data);
+  const chapters: readonly { readonly id: Part; readonly title: string; readonly count?: number }[] = [
+    { id: 'you', title: loaded ? calledOf(loaded) : 'You' },
+    { id: 'mind', title: 'What I keep in mind', count: kept || undefined },
+    { id: 'looks', title: 'Looks and settings' },
+    // The hosted copy is one player's.
+    ...(hosted ? [] : [{ id: 'players', title: 'Who plays here', count: players.length > 1 ? players.length : undefined } as const]),
+  ];
   return (
     <div ref={place} className="you" {...arrival}>
-      {at === CHANGE ? <Change /> : <Mine />}
+      <WithContents label="About you" chapters={chapters.map((chapter) => ({ ...chapter, current: chapter.id === part, onClick: () => visit('you', PARTS[chapter.id]) }))}>
+        <OnBoard key={part}>
+          {part === 'mind' ? <InMind /> : part === 'looks' ? <Settings /> : part === 'players' ? <Players /> : <Mine called={chapters[0]!.title} />}
+        </OnBoard>
+      </WithContents>
     </div>
   );
 }
 
-function Mine() {
+/** Each part puts the board there anew, which goes when the place does. */
+function OnBoard({ children }: { readonly children: ReactNode }) {
   useExampleBoard();
-  const { players, loaded, choose } = usePlayers();
-  const { hosted } = useSite();
-  const { data: player, error } = usePlayer();
-  const job = useJobs().find(({ kind }) => kind !== 'game') ?? null;
-  const [removing, setRemoving] = useState(false);
-  const others = players.filter(({ id }) => id !== loaded?.id);
-  const change = () => visit('you', CHANGE);
-  const look = () => {
-    if (!job || !isGoing(job)) void refreshGames();
-  };
+  return children;
+}
 
-  const rows = [
-    // Only this computer can fetch games.
-    ...(player?.site && !hosted ? [{ id: 'look', title: 'Look for new games', detail: fetchingWords(job, player.fetched_at), onClick: look }] : []),
-    ...(player ? [{ id: 'level', title: 'Your level', end: LEVEL_NAME[player.level.name], onClick: change }] : []),
-    // Who was set up by hand is taken away by hand.
-    ...(player?.added_here && !hosted ? [{ id: 'remove', title: 'Remove this player', detail: 'You can bring them back on this page', onClick: () => setRemoving(true) }] : []),
-    { id: 'about', title: 'About and licences', onClick: () => void window.open(ABOUT, '_blank', 'noopener') },
-    ...(hosted ? [{ id: 'out', title: 'Sign out', onClick: leave }] : []),
-  ];
+function Mine({ called }: { readonly called: string }) {
+  const { data: player, error } = usePlayer();
+  return (
+    <Page name={called} lead={player ? levelWords(player) : undefined} about={player ? gamesWords(player) : undefined}>
+      {player ? <Known player={player} /> : error ? <Failed onRetry={() => reload('player')}>{error}</Failed> : <Skeleton label="Loading what I know about you" rows={6} />}
+      <p className="licences"><a href={ABOUT} target="_blank" rel="noopener">About ChessBrain and its licences</a></p>
+    </Page>
+  );
+}
+
+const Settings = () => (
+  <Page lead="Looks and settings">
+    <UnderBoard title="Your board">Every change shows here at once.</UnderBoard>
+    <Looks />
+  </Page>
+);
+
+function Players() {
+  const { players, loaded, choose } = usePlayers();
+  const { data: player } = usePlayer();
+  const [asking, setAsking] = useState(false);
+  const others = players.filter(({ id }) => id !== loaded?.id);
   return (
     <>
       <Page
-        lead={loaded ? calledOf(loaded) : 'You'}
-        about={player ? [levelWords(player), gamesWords(player)].filter(Boolean).join(' ') : null}
-        acts={
-          <>
-            <Btn look="ink" onClick={change}>Change</Btn>
-            {hosted ? null : <Btn icon="users" onClick={() => window.location.assign(NEWCOMER_URL)}>Another player</Btn>}
-          </>
-        }
+        lead="Who plays here"
+        about="Everybody has their own games, puzzles, lessons and talks with me."
+        acts={<Btn look="ink" icon="plus" onClick={() => window.location.assign(NEWCOMER_URL)}>Add a player</Btn>}
       >
-        {!player && error ? <Failed onRetry={() => reload('player')}>{error}</Failed> : null}
-        {others.length > 0 ? (
-          <Section title="Who plays here">
-            <Rows
-              label="Who plays here"
-              rows={players.map((one) => ({
-                id: one.id,
-                title: one.name || one.username || (one.id === loaded?.id ? 'You' : 'Somebody without a name'),
-                detail: detailOf(one),
-                current: one.id === loaded?.id,
-                onClick: () => choose(one.id),
-              }))}
-            />
-          </Section>
+        <div className="who">
+          <Rows
+            label="Who plays here"
+            rows={players.map((one) => ({
+              id: one.id,
+              title: one.name || one.username || (one.id === loaded?.id ? 'You' : 'Somebody without a name'),
+              detail: detailOf(one),
+              end: one.id === loaded?.id ? 'Here now' : undefined,
+              current: one.id === loaded?.id,
+              onClick: () => choose(one.id),
+            }))}
+          />
+        </div>
+        <Removed />
+        {/* Who was set up by hand is taken away by hand. */}
+        {player?.added_here ? (
+          <div className="apart">
+            <Section title={removing(player).asks.replace('?', '')}>
+              <p>{removing(player).says}</p>
+              <Btn look="quiet" onClick={() => setAsking(true)}>Remove</Btn>
+            </Section>
+          </div>
         ) : null}
-        <InMind />
-        <Looks />
-        <Section title="More">
-          <Rows label="More" rows={rows} />
-        </Section>
-        {hosted ? null : <Removed />}
       </Page>
-      {removing && player ? <Remove player={player} others={others} onClose={() => setRemoving(false)} /> : null}
+      {asking && player ? <Remove player={player} others={others} onClose={() => setAsking(false)} /> : null}
     </>
   );
 }
