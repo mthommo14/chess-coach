@@ -396,7 +396,7 @@ export interface Carried {
   readonly parts: Parts;
 }
 
-export type LibraryView = 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';
+export type LibraryView = 'play' | 'games' | 'puzzles' | 'lessons' | 'ai' | 'encyclopedia' | 'progress' | 'you';
 
 /** What the open page of the library shows on the board. */
 export interface Look {

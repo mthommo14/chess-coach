@@ -134,6 +134,7 @@ export const useStrength = () => useResource<Strength>('strength', () => api.str
 
 /** What each page of the library reads when it opens. The games have lists of their own as well. */
 const PAGES: Record<LibraryView, readonly List[]> = {
+  play: ['player'],
   games: ['player'],
   puzzles: ['brilliant', 'sets:training', 'progress', 'sets'],
   lessons: ['walks', 'lessons', 'encyclopedia', 'path', 'progress', 'player'],

@@ -43,8 +43,8 @@ export interface Frame {
 
 /** What there is to lie on the table. */
 export interface Lying {
-  /** A page of the library is open, with a board of its own or without. */
-  readonly page?: 'board' | 'none' | null;
+  /** A page of the library is open, with a board of its own or without. `large` is worked on, so a phone gives it its width. */
+  readonly page?: 'board' | 'large' | 'none' | null;
   /** Two sides play on the board, and have names. */
   readonly names?: boolean;
   /** A second board lies beside it. This is the side of the one that is meant, and the pill stands under that one. */
@@ -140,6 +140,7 @@ const PHONE = {
   typed: 150,
   /** The board on a page. */
   onPage: 104,
+  underLarge: 200,
 } as const;
 
 export const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
@@ -355,15 +356,18 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   };
 
   if (page) {
-    const b = tablet ? 240 : PHONE.onPage;
-    const at: Rect = { x: W - 16 - b, y: top + 16, w: b, h: b + EDGE };
+    const large = page === 'large' && typing === null;
+    const b = large ? squares(Math.min(W - (tablet ? 2 * GAP : 0), H - top - 16 - EDGE - PHONE.underLarge - PILL - 2 * margin)) : tablet ? 240 : PHONE.onPage;
+    const at: Rect = large ? { x: Math.round((W - b) / 2), y: top + 8, w: b, h: b + EDGE } : { x: W - 16 - b, y: top + 16, w: b, h: b + EDGE };
+    // The page begins under a board that is worked on, and never slides over it.
+    const y = large ? at.y + at.h + 8 : top;
     return {
       frame,
       hold: 'phone',
       size: b,
       names: null,
       stacked: false,
-      things: { ...common, board: page === 'board' && typing === null ? at : off(at, 'r', W), leaf: { x: 0, y: top, w: W, h: H - top }, talk: { x: 0, y: full + 30, w: W, h: H - top, away: true }, score: null },
+      things: { ...common, board: page !== 'none' && typing === null ? at : off(at, 'r', W), leaf: { x: 0, y, w: W, h: H - y }, talk: { x: 0, y: full + 30, w: W, h: H - top, away: true }, score: null },
     };
   }
 

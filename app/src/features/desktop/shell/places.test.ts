@@ -21,9 +21,9 @@ test('somebody without a name yet is called You', () => {
 });
 
 test('a place has a fact only when there is one', () => {
-  expect(facts({})).toEqual([['Games', null], ['Puzzles', null], ['Lessons', null], ['AI games', null], ['Encyclopedia', null], ['Progress', null], ['You', null]]);
+  expect(facts({})).toEqual([['Play', null], ['Games', null], ['Puzzles', null], ['Lessons', null], ['AI games', null], ['Encyclopedia', null], ['Progress', null], ['You', null]]);
   expect(facts({ games: 0, due: 0 }).every(([, fact]) => fact === null)).toBe(true);
   expect(facts({ name: 'Alex', games: 1412, due: 4, live: true })).toEqual([
-    ['Games', '1,412'], ['Puzzles', '4 to repeat'], ['Lessons', null], ['AI games', '1 live'], ['Encyclopedia', null], ['Progress', null], ['Alex', null],
+    ['Play', null], ['Games', '1,412'], ['Puzzles', '4 to repeat'], ['Lessons', null], ['AI games', '1 live'], ['Encyclopedia', null], ['Progress', null], ['Alex', null],
   ]);
 });

@@ -21,6 +21,8 @@ import { aheadOf, courseOn, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
 import { refuse } from './refusal';
+import { isSettingUp } from './play/open';
+import { SetBoard } from './play/SetBoard';
 import { saidOn } from './said';
 import { SideLine } from './SideLine';
 import { listenForTouch } from './sound';
@@ -29,6 +31,9 @@ import { listenForTouch } from './sound';
 export function Stage({ size, names }: { readonly size: number; readonly names: Plan['names'] }) {
   const orientation = useBoard().orientation;
   useEffect(listenForTouch, []);
+  const settingUp = usePick(isSettingUp);
+  useEffect(listenForTouch, []);
+  if (settingUp) return <div className="on-stage"><Ranks orientation={orientation} /><SetBoard size={size} orientation={orientation} /></div>;
   return (
     <div className="on-stage" data-names={names ?? undefined}>
       {names ? <SideLine side={other(orientation)} /> : null}

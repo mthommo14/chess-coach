@@ -1,5 +1,5 @@
 import { START_FEN } from '../../store/model';
-import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, put, setupFrom, shift, toggle, type Setup } from './setup';
+import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, put, readSetup, setupFrom, shift, toggle, type Setup } from './setup';
 
 const KINGS: Setup = put(put(EMPTY, 'e1', 'wK'), 'e8', 'bK');
 
@@ -12,6 +12,13 @@ test('the pieces at home are the start of a game', () => {
 test('a position comes back as it was', () => {
   const fen = 'r3k2r/8/8/8/8/8/8/R3K2R b Kq - 0 1';
   expect(fenOf(setupFrom(fen))).toBe(fen);
+});
+
+test('a position is read from what was pasted, and nothing else is', () => {
+  expect(fenOf(readSetup('  4k3/8/8/8/8/8/8/4K2R   w K - 3 40 ')!)).toBe('4k3/8/8/8/8/8/8/4K2R w K - 0 1');
+  expect(readSetup('4k3/8/8/8/8/8/8/4K3')).toEqual(KINGS);
+  expect(readSetup('8/8/8/8/8/8/6p1/8 b')).toEqual({ pieces: { g2: 'bP' }, turn: 'black', lost: [] });
+  expect(['', '1. e4 e5', '4k3/8/8/8/8/8/4K3 w - - 0 1', '4k3/8/8/8/8/8/8/4K4 w - - 0 1', '4k3/8/8/8/8/8/8/4K3 x'].map(readSetup)).toEqual([null, null, null, null, null]);
 });
 
 test('a second king is the first one moved', () => expect(put(KINGS, 'g1', 'wK').pieces).toEqual({ g1: 'wK', e8: 'bK' }));

@@ -166,6 +166,7 @@ interface Ranked {
 
 /** The group with the best row comes first, and in each the best row. Two of each, and the rest behind one more, unless it is `open`. */
 function inOrder(ranked: readonly Ranked[], open: ReadonlySet<Group>): readonly Found[] {
+  play: [],
   const groups = GROUPS.flatMap((group) => {
     const rows = ranked.filter(({ row }) => row.group === group).sort((a, b) => b.fit - a.fit);
     return rows.length > 0 ? [{ group, rows }] : [];

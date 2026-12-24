@@ -78,7 +78,7 @@ test('it can be put right: then it counts as their own, on the same board', asyn
   await keepPasted(workspace.onShow());
   const { id } = workspace.onShow();
   toastNow()!.action!.run();
-  expect(useOpen()).toMatchObject({ what: 'keep', board: id });
+  expect(useOpen()).toMatchObject({ board: id });
   await keepRead(read(), { who: 'black', side: 'white', result: '0-1' }, id);
   expect(keepGame).toHaveBeenLastCalledWith({ pgn: PGN, side: 'black', yours: true, result: '0-1' });
   expect(workspace.onShow()).toMatchObject({ id, side: 'black', orientation: 'black', subject: { id: 'pgn1', players: null, opponent: 'Alex', outcome: 'won' } });
@@ -96,7 +96,7 @@ test('only a game that does not say how it ended is asked about first', async ()
   readGame.mockResolvedValue(read({ result: null }));
   await keepPasted(workspace.onShow());
   expect(keepGame).not.toHaveBeenCalled();
-  expect(useOpen()).toMatchObject({ what: 'keep', board: workspace.onShow().id, read: { result: null } });
+  expect(useOpen()).toMatchObject({ board: workspace.onShow().id, read: { result: null } });
 });
 
 test('one that is among their games already is that game', async () => {

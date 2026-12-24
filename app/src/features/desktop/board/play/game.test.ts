@@ -33,7 +33,7 @@ import { canLookThrough, keepGame, lookedAt, playedGame } from './kept';
 import { riskOf } from './risk';
 import { beginningOf, saidInGame } from './said';
 import { warningOffers, warns } from './warning';
-import { againstWhom, boardFor, FIRST_WISHES, isSetUp } from './wishes';
+import { againstWhom, boardFor, FIRST_WISHES, isSetUp, readWishes, wishWords } from './wishes';
 
 /** The player's moves and Stockfish's in turn, a second apart. */
 function plays(board: Board, moves: string, from = 0): Board {
@@ -115,7 +115,7 @@ describe('a hint', () => {
 });
 
 describe('the clock', () => {
-  const timed = () => boardFor('b1', { ...FIRST_WISHES, against: 3, clock: '5' }, null, 0);
+  const timed = () => boardFor('b1', { ...FIRST_WISHES, against: 3, clock: '5' }, 'white', null);
   const left = (board: Board) => (board.subject.kind === 'play' && board.subject.clock ? [board.subject.clock.white, board.subject.clock.black] : null);
 
   test('stands until the first move, and then each side uses its own time', () => {
@@ -135,7 +135,7 @@ describe('the clock', () => {
     const late = clockOff(clockOn(plays(timed(), 'e2e4 e7e5'), 2000), 400_000);
     expect([playEnding(late), resultOf(late), howItEnded(late)]).toEqual(['time', 'lost', 'Time is up. Stockfish won']);
     expect(owesMove(late) || isGame(late)).toBe(false);
-    const bare = { ...boardFor('b1', { ...FIRST_WISHES, against: 3, side: 'black', clock: '5' }, '8/8/8/8/4k3/8/4p3/4K3 b - - 0 1', 0) };
+    const bare = boardFor('b1', { ...FIRST_WISHES, against: 3, clock: '5' }, 'black', '8/8/8/8/4k3/8/4p3/4K3 b - - 0 1');
     const kings = clockOff(clockOn(plays(bare, 'e4f3'), 1000), 400_000);
     expect(playEnding(kings)).toBe('time');
     expect(winnerOf(kings)).toBe('black');
@@ -263,7 +263,7 @@ describe('what somebody wants of a new game', () => {
       'Balanced: 1 blunder in 30 moves',
       'Strong: 1 blunder in 100 moves',
       'Full: It gives nothing away',
-      'A person here: Same board',
+      'A person here: Two of you at one board',
     ]);
     // Before enough games were looked at, nobody has counted.
     expect(againstWhom({ confidence: null })[0]!.detail).toBe('My best guess for you');
@@ -272,9 +272,25 @@ describe('what somebody wants of a new game', () => {
 
   test('is on the board as it was asked for', () => {
     const fen = '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1';
-    expect(boardFor('b', { ...FIRST_WISHES, against: 7, side: 'black' }, fen, 0)).toMatchObject({ opponent: 7, side: 'black', orientation: 'black', line: { start: fen } });
-    expect([0.2, 0.8].map((chance) => boardFor('b', { ...FIRST_WISHES, side: 'either' }, null, chance).side)).toEqual(['white', 'black']);
-    expect(boardFor('b', { ...FIRST_WISHES, against: 'person', turns: true, clock: '10' }, null, 0)).toMatchObject({ opponent: null, subject: { people: { turns: true }, clock: clockFor('10') } });
+    expect(boardFor('b', { ...FIRST_WISHES, against: 7 }, 'black', fen)).toMatchObject({ opponent: 7, side: 'black', orientation: 'black', line: { start: fen } });
+    expect(boardFor('b', { ...FIRST_WISHES, against: 'person', turns: true, clock: '10' }, 'white', null)).toMatchObject({ opponent: null, subject: { people: { turns: true }, clock: clockFor('10') } });
+  });
+
+  test('of two people, whoever sits at the foot of the board has their pieces there, unless it turns with each move', () => {
+    const sits = (turns: boolean) => boardFor('b', { ...FIRST_WISHES, against: 'person', turns }, 'black', null).orientation;
+    expect([sits(false), sits(true)]).toEqual(['black', 'white']);
+  });
+
+  test('is said in one sentence before it begins', () => {
+    expect(wishWords(FIRST_WISHES, 'start')).toBe('Against Stockfish near your level, without a clock.');
+    expect(wishWords({ ...FIRST_WISHES, against: 3, clock: '5' }, 'here')).toBe('Against a gentle Stockfish, with 5 minutes each, from the position on your board.');
+    expect(wishWords({ ...FIRST_WISHES, against: 'person' }, 'own')).toBe('Two of you at one board, without a clock, from the position you set up.');
+  });
+
+  test('is the same as last time, and what the browser has wrong falls back alone', () => {
+    expect(readWishes({ against: 7, turns: true, clock: '10' })).toEqual({ against: 7, turns: true, clock: '10' });
+    expect(readWishes({ against: 'person', turns: 'yes', clock: 'forever' })).toEqual({ against: 'person', turns: false, clock: 'none' });
+    expect(readWishes(null)).toEqual(FIRST_WISHES);
   });
 
   test('begins from a position that was set up for it, and not from the end of the game before', () => {

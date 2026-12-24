@@ -176,6 +176,19 @@ test('a page has the board on it at the left, and only the list stays beside it'
   expect(at(390, 844, { page: 'none' }).things.board!.away).toBe(true);
 });
 
+test('a phone gives a board that is worked on its width, with the page under it, and a table changes nothing for it', () => {
+  for (const [width, height, least] of [[390, 844, 384], [360, 640, 280], [320, 568, 216], [820, 1180, 720]] as const) {
+    const { size, things } = at(width, height, { page: 'large' });
+    expect(size).toBeGreaterThanOrEqual(least);
+    expect(things.board!.away).toBeUndefined();
+    expect(things.leaf!.y).toBeGreaterThanOrEqual(things.board!.y + things.board!.h);
+    expect(things.pill!.y - things.leaf!.y).toBeGreaterThanOrEqual(190);
+  }
+  expect(at(390, 844, { page: 'large', typing: 400 }).things.board!.away).toBe(true);
+  expect(at(1440, 900, { page: 'large' })).toEqual(at(1440, 900, { page: 'board' }));
+  expect(at(844, 390, { page: 'large' })).toEqual(at(844, 390, { page: 'board' }));
+});
+
 test('two boards lie beside each other and are the same size, whichever is meant, and the pill stands under that one', () => {
   const [left, right] = [at(1440, 900, { two: 'l' }), at(1440, 900, { two: 'r' })];
   expect([left.things.board, left.things.beside]).toEqual([right.things.board, right.things.beside]);

@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useAppearance, wornColor } from '../appearance';
+import { isSettingUp, newGame } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { hasSides } from '../board/sides';
 import { Stage } from '../board/Stage';
@@ -68,6 +69,7 @@ export function Workspace() {
   const title = library === null ? thread : library === 'you' ? 'You' : (places.find((one) => one.view === library)?.label ?? thread);
 
   const [over, setOver] = useState<'search' | 'paste' | null>(null);
+  const settingUp = usePick(isSettingUp);
   const [raised, setRaised] = useRaised();
   /** The list of a phone lies over everything while it is open. On a table it is a sheet like the others. */
   const [listed, setListed] = useState(false);
@@ -78,7 +80,7 @@ export function Workspace() {
 
   const moved = useKept();
   // The board of an open page has its place on a table. A phone has room for it only where one thing of the page is open.
-  const lying: Lying = { page: library === null ? null : !phone || (looking && opened) ? 'board' : 'none', names, up, list: listOver, typing: typing?.height ?? null };
+  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
   useTable(plan, lying, moved);

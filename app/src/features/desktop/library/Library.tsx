@@ -8,11 +8,13 @@ import { AiGames } from './AiGames';
 import { Encyclopedia } from './Encyclopedia';
 import { Games } from './Games';
 import { Lessons } from './Lessons';
+import { Play } from './Play';
 import { Progress } from './Progress';
 import { Puzzles } from './Puzzles';
 import { You } from './You';
 
 const PAGES: Readonly<Record<LibraryView, ComponentType>> = {
+  play: Play,
   games: Games,
   puzzles: Puzzles,
   lessons: Lessons,

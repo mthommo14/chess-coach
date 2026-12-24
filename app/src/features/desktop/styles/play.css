@@ -1,4 +1,4 @@
-/* Beginning: the page of a new thread, a new game, a position that is set up by hand, and the clocks. */
+/* Beginning: the page of a new thread, the page of Play, a position that is set up by hand, and the clocks. */
 
 /* ---------- a new thread ---------- */
 
@@ -81,161 +81,217 @@
   color: var(--red);
 }
 
-/* ---------- a new game ---------- */
+/* ---------- the next game ---------- */
 
-.new-game,
-.set-up {
-  padding: 20px;
-}
-.new-game form {
+/* Pieces of the player's own set on two squares of their own board, each with its front edge. The king is what is pressed. */
+.kings {
   display: grid;
-  grid-template-columns: 256px 1fr;
-  gap: 0 24px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--s-4);
+  max-width: 640px;
+  margin-top: var(--s-5);
 }
-.new-game :is(h2, .acts) {
-  grid-column: 1 / -1;
+.king {
+  display: block;
+  min-width: 0;
+  text-align: center;
 }
+.king > span {
+  display: grid;
+  height: 128px;
+  place-items: center;
+  /* The edge at the front belongs to the tile and not to the square the king stands on. */
+  padding-bottom: 7px;
+  border-radius: var(--r-board);
+  background: var(--sq-dark);
+  box-shadow:
+    inset 0 -7px 0 var(--lip),
+    var(--shadow-small);
+  transition: scale var(--tap) var(--out);
+}
+.king.black > span {
+  background: var(--sq-light);
+}
+.king.either > span {
+  background: linear-gradient(90deg, var(--sq-dark) 50%, var(--sq-light) 0);
+}
+.king img {
+  grid-area: 1 / 1;
+  width: 104px;
+  height: 104px;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 24%));
+}
+/* One king, which is of both colours until it is pressed. */
+.king.either img {
+  filter: none;
+  clip-path: inset(0 50% 0 0);
+}
+.king.either img + img {
+  clip-path: inset(0 0 0 50%);
+}
+.king b {
+  display: block;
+  margin-top: 10px;
+  font: var(--t-head);
+}
+.king small {
+  display: block;
+  color: var(--ink-3);
+}
+.king:active > span {
+  scale: 0.97;
+}
+.king:focus-visible {
+  outline: 0;
+}
+.king:focus-visible > span {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* One of a few, each with what it is like. */
 .whom {
   display: grid;
-  align-content: start;
-  gap: 2px;
-  margin: 14px 0 0 -10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr));
+  gap: var(--s-1) var(--s-2);
+  max-width: 860px;
+  margin: 0 calc(-1 * var(--s-3));
 }
 .whom button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 36px;
-  padding: 0 10px;
+  min-height: 52px;
+  padding: 6px var(--s-3);
   border-radius: var(--r-row);
-  white-space: nowrap;
 }
 .whom b {
+  display: block;
   font: var(--t-ui);
 }
 .whom small {
+  display: block;
   color: var(--ink-3);
+}
+.whom button:active {
+  background: var(--press);
 }
 .whom [aria-checked='true'] {
   background: var(--pen-2);
-  box-shadow: inset 0 0 0 1.5px var(--pen);
 }
-.whom [aria-checked='true'] small {
+.whom [aria-checked='true'] b {
+  color: var(--pen);
+}
+.whom :is([aria-checked='true'], button:active) small {
   color: var(--ink-2);
 }
 .whom button:focus-visible {
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
-.new-game .how {
-  display: grid;
-  align-content: start;
-  min-height: 282px;
+.starts {
+  max-width: 860px;
 }
-.new-game .how > .asked:first-child {
-  margin-top: 14px;
-}
-.new-game .how > .set:first-child {
-  min-height: 0;
-  margin-top: 10px;
-}
-:is(.new-game, .set-up) .seg button {
-  padding: 0 10px;
+.play-page .set {
+  max-width: 640px;
 }
 
 /* ---------- a position by hand ---------- */
 
-.set-up {
-  width: fit-content;
-  max-width: calc(100vw - 16px);
-  margin-top: min(6vh, 60px);
-  /* Everything fits, and a piece that is dragged over the edge must not make it scroll. */
-  overflow: hidden;
-}
-.hands {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--size) 264px;
-  gap: 0 28px;
-  -webkit-touch-callout: none;
-}
-.hands > h2 {
-  grid-column: 1 / -1;
-  margin-bottom: 12px;
-}
-.there {
-  display: grid;
-  gap: 8px;
-}
-/* The pieces lie on a strip of the board, so that they stand out in the dark too. */
-.tray {
-  display: flex;
-  height: 44px;
-  padding: 2px;
-  border-radius: var(--r-control);
-  background: var(--sq-light);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.tray button {
-  display: grid;
-  flex: 1;
-  height: 40px;
-  place-items: center;
-  border-radius: var(--r-mark);
-  cursor: grab;
-}
-.tray img {
-  width: 34px;
-  height: 34px;
-  pointer-events: none;
-}
-.tray .off {
-  color: color-mix(in oklab, var(--mark) 85%, #000);
-  cursor: pointer;
-}
-.tray [aria-pressed='true'] {
-  background: color-mix(in oklab, var(--sq-dark) 45%, var(--sq-light));
-  box-shadow: inset 0 0 0 1.5px var(--pen);
-}
 .desk.ready {
   cursor: copy;
 }
 .desk.ready .pc.mine {
   cursor: inherit;
 }
-.set-up .how {
+/* Where the piece in the hand would stand. */
+.sq.over {
+  box-shadow: inset 0 0 0 4px rgb(255 255 255 / 80%);
+}
+.ghost.in-hand {
+  position: fixed;
+  z-index: 60;
+}
+/* The pieces lie on two strips of the board, as large as on it, so that they stand out in the dark too. */
+.trays {
+  --tray: max(44px, min(calc(var(--b) / 8), 72px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px var(--s-2);
+  max-width: calc(var(--tray) * 8);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.trays > div {
   display: flex;
-  flex-direction: column;
-  padding-top: 52px;
+  border-radius: var(--r-row);
+  background: var(--sq-light);
+}
+.trays > div:nth-child(2) {
+  background: var(--sq-dark);
+}
+.trays > div > button {
+  display: grid;
+  flex: 1;
+  height: var(--tray);
+  place-items: center;
+  border-radius: var(--r-row);
+  cursor: grab;
+}
+.trays img {
+  width: min(100%, var(--tray));
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%));
+}
+.trays > div > [aria-pressed='true'] {
+  background: rgb(255 255 255 / 38%);
+  box-shadow: inset 0 0 0 2.5px var(--mark);
+}
+.trays button:focus-visible {
+  outline-offset: -2px;
+}
+.trays > .off {
+  display: grid;
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-width: 72px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-row);
+  background: var(--sunk);
+  color: var(--ink-2);
+  font: var(--t-small);
+}
+.trays > .off[aria-pressed='true'] {
+  background: var(--pen-2);
+  box-shadow: inset 0 0 0 1.5px var(--pen);
+  color: var(--pen);
 }
 .fills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s-2);
 }
 .rights {
-  grid-template-columns: max-content max-content;
-  gap: 2px 12px;
-}
-.rights > b {
-  grid-column: 1 / -1;
-  margin-bottom: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 2px var(--s-5);
 }
 .rights button {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
+  gap: var(--s-2);
+  height: var(--low);
   color: var(--ink-2);
-  font: var(--t-small);
+  font: var(--t-ui);
   white-space: nowrap;
 }
 .rights i {
   display: grid;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   place-items: center;
   border-radius: var(--r-mark);
   box-shadow: inset 0 0 0 1.5px var(--ink-3);
@@ -244,97 +300,59 @@
   color: var(--ink);
 }
 .rights [aria-checked='true'] i {
-  background: var(--ink);
+  background: var(--key);
   box-shadow: none;
-  color: var(--sheet);
+  color: var(--on-key);
 }
-.rights button:disabled {
-  opacity: 0.4;
-}
-.wrong {
-  min-height: 54px;
-  margin-top: 14px;
-  color: var(--ink-2);
+.keys-of {
+  margin-top: var(--s-5);
+  color: var(--ink-3);
   font: var(--t-small);
 }
-.set-up .acts {
-  margin-top: auto;
+
+/* A phone has the board over the page at its full width, and the pieces under it stay while the rest goes up. */
+.app[data-hold='phone']:has(.set-board) > .leaf .on-leaf {
+  padding-top: 0;
+}
+.app:not([data-hold='table']):has(.set-board) > .leaf .foot {
+  display: none;
+}
+.play-page > .trays {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  max-width: none;
+  padding: var(--s-3) 16px var(--s-2);
+  background: var(--sheet);
 }
 
 @media (hover: hover) {
-  .whom button:not([aria-checked='true']):hover {
+  .whom button:not([aria-checked='true'], :active):hover {
     background: var(--sunk);
   }
-  .tray button:not([aria-pressed='true']):hover {
-    background: color-mix(in oklab, var(--sq-dark) 22%, var(--sq-light));
+  .whom button:hover small {
+    color: var(--ink-2);
+  }
+  .trays > div > button:not([aria-pressed='true']):hover {
+    background: rgb(255 255 255 / 20%);
+  }
+  .trays > .off:not([aria-pressed='true']):hover {
+    background: var(--press);
   }
 }
 
-/* A phone on its side: what does not fit is scrolled to. */
-@media (max-height: 640px) {
-  .new-game,
-  .set-up {
-    margin-top: 8px;
-  }
-  .set-up {
-    overflow-y: auto;
-  }
-}
 @media (max-width: 699px) {
-  .new-game,
-  .set-up {
-    padding: 16px;
+  .kings {
+    gap: var(--s-3);
   }
-  .new-game form {
-    grid-template-columns: 1fr;
+  .king > span {
+    height: 104px;
+  }
+  .king img {
+    width: 84px;
+    height: 84px;
   }
   .whom {
     grid-template-columns: 1fr 1fr;
-    margin: 10px -4px 0;
-  }
-  /* Two beside one another leave no room for the words beside the name. */
-  .whom button {
-    flex-direction: column;
-    align-items: start;
-    justify-content: center;
-    gap: 0;
-    height: 52px;
-  }
-  .whom button:last-child {
-    grid-column: 1 / -1;
-  }
-  .new-game .how {
-    min-height: 234px;
-  }
-  .set-up {
-    margin-top: 8px;
-    overflow-y: auto;
-  }
-  .hands {
-    grid-template-columns: var(--size);
-    justify-content: center;
-  }
-  .set-up .how {
-    padding-top: 8px;
-  }
-  .set-up .asked {
-    margin-top: 12px;
-  }
-  /* The three of them in one row, in reach however far the rest is scrolled. */
-  .set-up .acts {
-    position: sticky;
-    bottom: -16px;
-    gap: 4px;
-    margin-bottom: -16px;
-    padding: 6px 0 16px;
-    background: var(--sheet);
-    box-shadow: 0 -8px 8px var(--sheet);
-  }
-  .set-up .acts .btn {
-    padding: 0 10px;
-  }
-  .wrong {
-    min-height: 36px;
-    margin-top: 8px;
   }
 }

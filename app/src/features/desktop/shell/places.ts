@@ -13,6 +13,7 @@ export interface PlaceFacts {
 
 /** The library under the threads, in order. */
 export const sidePlaces = ({ name, games, due, live }: PlaceFacts): readonly { readonly view: LibraryView; readonly label: string; readonly icon: IconName; readonly fact: string | null }[] => [
+  { view: 'play', label: 'Play', icon: 'play', fact: null },
   { view: 'games', label: 'Games', icon: 'swords', fact: games ? games.toLocaleString('en') : null },
   { view: 'puzzles', label: 'Puzzles', icon: 'puzzle', fact: due ? `${due} to repeat` : null },
   { view: 'lessons', label: 'Lessons', icon: 'graduation-cap', fact: null },

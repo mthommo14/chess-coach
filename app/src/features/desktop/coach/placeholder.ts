@@ -5,6 +5,7 @@ import type { Board, Choices, LibraryView } from '../store/model';
 import { isGame, playEnding } from '../store/play';
 
 const LIBRARY: Record<LibraryView, string> = {
+  play: 'Or tell me what you want to play',
   games: 'Which game, or what about them?',
   puzzles: 'What do you want to practise?',
   lessons: 'What do you want to learn?',

@@ -48,7 +48,7 @@ const isColor = isOneOf<Color>('white', 'black');
 const MOVE = { uci: isText, san: isText };
 const isLine = isListOf(isWith<LineMove>({ ...MOVE, note: isMaybe(isText) }));
 const isPicture = isWith<Picture>({ fen: isFen, orientation: isColor, last_move: isMaybe(isWith<Move>(MOVE)) });
-const isAppPlace = isOneOf<AppPlace>('games', 'puzzles', 'lessons', 'ai', 'encyclopedia', 'progress', 'you', 'new_game', 'game_for_two', 'set_up');
+const isAppPlace = isOneOf<AppPlace>('play', 'games', 'puzzles', 'lessons', 'ai', 'encyclopedia', 'progress', 'you', 'new_game', 'game_for_two', 'set_up');
 
 const isSet = isWith<PuzzleSetSummary>({
   id: isText,

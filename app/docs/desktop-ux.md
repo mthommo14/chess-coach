@@ -216,6 +216,14 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
   Under it stands what else is open, and then what is worth doing today, each for a fact that is known of the player (`coach/ways.ts`).
 - When nothing is open it leads with the most pressing thing to do, and for somebody nothing is known of it says that the board is theirs.
   The pieces can be moved from the first moment, whatever is still on its way beside them.
+- A new game is two presses away from everywhere: Play, and a king (`library/Play.tsx`).
+  One sentence says what the game is like, which is as it was last time (`board/play/wishes.ts`), and everything that changes it stands under the kings.
+  A piece that is moved on the board beside the page begins it as well.
+- An opponent is chosen by how it plays and never by the number of a step.
+- A position is set up on the big board itself, on the same page (`board/play/SetBoard.tsx`), and the pieces to take lie under it.
+  They are dragged, or pressed and put down as often as wanted; the right button takes one away, and every key of the board works.
+  A phone has the board at its full width meanwhile, and the pieces stay under it while the rest of the page is scrolled.
+
 
 ## The search
 
@@ -346,9 +354,9 @@ What the coach says is read out once it is whole.
 | `store/` | The threads, their boards and every rule about them. Pure, but for `workspace.ts`, which holds and keeps them. |
 | `drive/` | What connects the store with the server and Stockfish: `actions.ts` is all that a view can do, `data.ts` all that it reads, `Drivers.tsx` what goes on by itself. |
 | `engine/` | Stockfish in the browser. |
-| `board/` | The board with its front edge, the table of the buttons that belong to it, and the windows for a new game and a position. |
+| `board/` | The board with its front edge, the table of the buttons that belong to it, and in `play/` what a game has besides its moves: what is wanted of the next one, the clocks, and the board a position is set up on. |
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
-| `library/` | Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
+| `library/` | Play, Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
 | `shell/` | The table with the rail, the pill, the list and the leaf, the search, the keys and the first visit. `shell/table/` moves what lies on the table. |
 | `take/` | Copying the game and the position, and the picture of the board. |
 | `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |

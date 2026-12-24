@@ -30,7 +30,7 @@ Players are added and removed on your own page: it says what goes before it remo
   Start at one you beat about half the time, and go up when you win three in a row.
 - Can I play against you here?
   You can play Stockfish here at ten levels, from the start or from any position.
-  Press the plus beside the text box, and I will talk about the game with you afterwards.
+  Go to "Play" and press a king, and I will talk about the game with you afterwards.
 - Why is my newest game not here? Why do you show no games?
   Games have to be fetched and analysed first, and only rapid games are looked at unless you ask for others.
   Go to "Games" and fetch the new ones.
@@ -57,5 +57,5 @@ Players are added and removed on your own page: it says what goes before it remo
   It fits a phone's browser as well as a big screen.
   When it runs on your own computer, only that computer can open it.
 - How do I make the computer easier?
-  Choose a lower step when you begin a new game with the plus beside the text box: 1 is the easiest and 10 the hardest.
-  Go up one step when you have won three in a row.
+  Choose an easier opponent under "Play" before you press a king: "My first games" is the easiest and "Full" the hardest.
+  Go up by one when you have won three in a row.

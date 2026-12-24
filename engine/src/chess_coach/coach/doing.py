@@ -208,8 +208,9 @@ def opening_puzzles(args: dict, session_id: str | None) -> dict:
 # ---------- the conversation ----------
 
 
-# The places of the app that an answer can open: its pages, and its windows for the board.
-PLACES = ("you", "games", "puzzles", "lessons", "ai", "encyclopedia", "progress", "new_game", "game_for_two", "set_up")
+# The places of the app that an answer can open: its pages, and a new game or a position to set up on the page of Play.
+PAGES = ("you", "play", "games", "puzzles", "lessons", "ai", "encyclopedia", "progress")
+PLACES = (*PAGES, "new_game", "game_for_two", "set_up")
 
 
 # The words of the buttons of `whats_next`. Under another label they are only copied, and would stand in the talk as
