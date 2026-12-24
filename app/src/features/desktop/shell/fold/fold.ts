@@ -169,7 +169,8 @@ function layMenu({ plan, menu: now }: State, was: MenuNow | null, still: boolean
   const fresh = !isSeen(parts.ebony);
   if (fresh) ebony.from(bar);
   see(true, parts.ebony, parts.words);
-  fade(parts.ebony, 1, fresh || still ? 0 : WORDS_MS);
+  // A page that still folds is ebony there already.
+  fade(parts.ebony, 1, fresh || still || left ? 0 : WORDS_MS);
   fade(parts.words, 1, still ? 0 : WORDS_MS, fresh ? '0' : undefined);
   // A finger says itself how far, and may have caught it on its way back.
   if (!now.held) ebony.lay(to, windowOf(plan), still ? null : UNFOLD);

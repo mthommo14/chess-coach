@@ -3,6 +3,10 @@
 
 .leaf {
   display: flex;
+  /* Until the table has laid it. What is on the page measures itself before that, and a list as high as all of its rows
+     would draw every one of them. */
+  width: 100%;
+  height: 100%;
   border-radius: var(--r-leaf);
   box-shadow: var(--shadow-sheet);
 }
