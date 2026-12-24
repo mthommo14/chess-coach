@@ -460,9 +460,21 @@
   .app[data-hold='table'] .score-in > .course,
   /* In a hand the names give way to the graph, so that three rows of moves are left over it. */
   .app:not([data-hold='table']) .score-in.finished > .side-line,
-  .score-in > .stockfish,
+  .score-in > .stockfish:not(:has(> .btn)),
   .score-in > .side-line > .taken {
     display: none;
+  }
+  /* When it did not start, the way to start it again stands nowhere else. */
+  .score-in > .stockfish:has(> .btn) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 0;
+    padding: 0 16px 10px 14px;
+  }
+  .stockfish > .btn {
+    margin-top: 0;
   }
   .score-in > .side-line {
     height: 32px;
