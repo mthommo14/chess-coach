@@ -11,14 +11,16 @@ Whether a chess statement is true is not asked here. That is for `judge.py`, whi
 import asyncio
 import json
 import re
+import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from evals import client, judge, money
+from evals import client, judge, money, threads
 from evals.threads import Point, Thread, points
 
 # How Jev and Claude are asked, and what their answers count. `labels.jsonl` and `python -m evals.threads agree` say how
 # well they mark with this wording; run it again after every change.
+LABELS = threads.HERE / "labels.jsonl"
 MET = 0.5  # from here on Jev's number is a yes
 NEVER_COSTS = 0.1  # for each weight of a thing that must not happen
 PATIENCE = 20  # seconds for Jev, for whom nobody waits here
@@ -78,9 +80,12 @@ def in_words(event: dict) -> str:
         case "choices":
             return f"buttons to press: {', '.join(o['label'] for o in data['options'])}"
         case "puzzle_set":
-            return f'a set of {data.get("count")} puzzles, "{data.get("title")}": {data.get("rationale") or ""}'.strip()
+            made = data["set"]
+            return f"a set of {made['count']} puzzles, \"{made['title']}\". {made['rationale'] or ''}".strip()
+        case "lesson":
+            return f"a lesson on the board, \"{data['lesson']['title']}\", with {data['lesson']['line_count']} lines"
         case "play":
-            return f"a position to play out against the computer: {data.get('title')}"
+            return f"a position to play out against the computer: {data['title']}"
         case other:
             return other.replace("_", " ")
 
@@ -198,3 +203,83 @@ async def of_talk(thread: Thread, talk: dict, marker: str, model: str) -> list[d
                 raise
             print(f"Claude's marks for {thread.name} could not be read, asking again: {err!r}"[:200], flush=True)
     raise AssertionError
+
+
+def of_run(run: str, marker: str) -> dict[str, float]:
+    """The score of each conversation of a run, as the mean of every time it was asked."""
+    found: dict[str, list[float]] = {}
+    known = threads.threads_by_name()
+    for key, turns in threads.kept_marks(run, marker).items():
+        name = key.rpartition(".")[0]
+        found.setdefault(name, []).append(of_thread([marks(known[name], i, yes) for i, yes in enumerate(turns)]))
+    return {name: statistics.mean(scores) for name, scores in sorted(found.items())}
+
+
+def spread(values: Sequence[float]) -> float:
+    """How far a mean of so many conversations may be off by the choice of conversations, 95 times of 100."""
+    return 1.96 * statistics.stdev(values) / len(values) ** 0.5 if len(values) > 1 else 0.0
+
+
+def in_a_line(run: str, marker: str) -> str:
+    scores = list(of_run(run, marker).values())
+    if not scores:
+        return f"{run}: nothing is marked by {marker} yet."
+    return (
+        f"{run}, marked by {marker}: {statistics.mean(scores):.2f} (give or take {spread(scores):.2f}) "
+        f"over {len(scores)} conversations"
+    )
+
+
+# ---------- how far to trust a marker ----------
+
+
+def labels() -> list[dict]:
+    """The answers that were marked by hand: `state` as `given` returns it, and `points`, each with `text`, `never`,
+    `yes`, and `why` where it was close."""
+    return [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines()]
+
+
+def agreement(pairs: Sequence[tuple[bool, bool]]) -> str:
+    """Of what was marked by hand as done, and of what was marked as not done, how much the marker sees the same way.
+    Apart, because most points are met, and a marker that always says yes would look good."""
+    yes, no = [b for a, b in pairs if a], [not b for a, b in pairs if not a]
+    same = sum(yes) + sum(no)
+    n = len(pairs)
+    by_chance = (len(yes) * sum(b for _, b in pairs) + len(no) * sum(not b for _, b in pairs)) / n**2
+    kappa = f"{(same / n - by_chance) / (1 - by_chance):.2f}" if by_chance < 1 else "none"
+    return f"{sum(yes)} of {len(yes)} | {sum(no)} of {len(no)} | {100 * same / n:.0f}% | {kappa}"
+
+
+async def agree(marker: str, model: str, times: int) -> str:
+    rows = labels()
+    gate = asyncio.Semaphore(3)
+
+    async def one(row: dict) -> dict[str, float]:
+        want, never = ([Point(p["text"], 1) for p in row["points"] if p["never"] == kind] for kind in (False, True))
+        async with gate:
+            if marker == "jev":
+                return await by_jev(row["state"], want, never)
+            return (await by_claude([row["state"]], [(want, never)], model))[0]
+
+    rounds = [await asyncio.gather(*(one(row) for row in rows)) for _ in range(times)]
+    out = ["| Points | Seen as done | Seen as not done | Together | Kappa |", "|---|---|---|---|---|"]
+    found = []
+    for i, row in enumerate(rows):
+        for kind in ("want", "never"):
+            own = [p for p in row["points"] if p["never"] == (kind == "never")]
+            found += [(row, p, [r[i][f"{kind}{k}"] for r in rounds]) for k, p in enumerate(own)]
+    for title, chosen in (("Things to do", [f for f in found if not f[1]["never"]]),
+                          ("Things not to do", [f for f in found if f[1]["never"]]), ("All", found)):  # fmt: skip
+        out.append(f"| {title} | {agreement([(p['yes'], got[0] >= MET) for _, p, got in chosen])} |")
+    if times > 1:
+        moved = [max(got) - min(got) for *_, got in found]
+        turned = sum(len({g >= MET for g in got}) > 1 for *_, got in found)
+        out += ["", f"Marked {times} times: a mark moves by {statistics.mean(moved):.3f} on average and by "
+                f"{max(moved):.2f} at the most, and {turned} of {len(found)} change between yes and no."]  # fmt: skip
+    out += ["", "Where they differ:"]
+    for row, p, got in found:
+        if (got[0] >= MET) != p["yes"]:
+            hand = f"by hand {'yes' if p['yes'] else 'no'}{', ' + p['why'] if p.get('why') else ''}"
+            what = f"{'NOT TO DO: ' if p['never'] else ''}{p['text']}"
+            out.append(f"- {row['thread']} {row['turn'] + 1}: {what} ({marker} {got[0]:.2f}, {hand})")
+    return "\n".join(out)

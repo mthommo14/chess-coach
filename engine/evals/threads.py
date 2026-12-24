@@ -1,13 +1,19 @@
 """Conversations with what a good answer to each message does, marked in shades and not as right or wrong.
 
-    uv run python -m evals.threads check                  every conversation can be read, and its facts hold
-    uv run python -m evals.run --door app --part threads  asks the coach all of them
+    uv run python -m evals.threads check                   every conversation can be read, and its facts hold
+    uv run python -m evals.run --door app --part threads   asks the coach all of them
+    uv run python -m evals.threads mark <run>              Jev marks the answers; `--by claude` does it on the login
+    uv run python -m evals.threads report <run> [<before>] one page to read, alone or beside an earlier run
+    uv run python -m evals.threads agree                   how well a marker agrees with the marks made by hand
+    uv run python -m evals.threads from-traces             the last kept conversation as the draft of a file
 
 A conversation is one TOML file in `evals/threads/tuning/` or `evals/threads/held_out/`; `evals/README.md` says how to
 write one. `evals/threads/always.toml` holds what every answer is held to.
 """
 
 import argparse
+import asyncio
+import json
 import sys
 import tomllib
 from collections import Counter
@@ -18,6 +24,7 @@ from pathlib import Path
 
 import chess
 
+from evals import client, money, world
 from evals.bank import prove
 from evals.bank_cases import set_level
 from evals.cases import Ask, Case
@@ -201,18 +208,123 @@ def _check(args: argparse.Namespace) -> None:
           f"and everything holds{'' if args.web else ' (public pages not read, that is --web)'}.")  # fmt: skip
 
 
+# ---------- marks ----------
+
+
+def talks(run: str) -> dict[tuple[str, int], dict]:
+    """The conversations of a run as they were kept, by their name and how often they were asked."""
+    known = {path.stem for folder in PARTS.values() for path in (HERE / folder).glob("*.toml")}
+    out = {}
+    for path in sorted((money.OUT / run).glob("*.json")):
+        name, _, n = path.stem.rpartition(".")
+        if name in known and n.isdigit():
+            out[name, int(n)] = json.loads(path.read_text(encoding="utf-8"))
+    return out
+
+
+def threads_by_name() -> dict[str, Thread]:
+    """Those to tune on and those kept apart. A run of either is marked in the same way."""
+    return {t.name: t for folder in PARTS.values() for t in load(folder)}
+
+
+def marks_file(run: str, marker: str) -> Path:
+    return money.OUT / run / f"marks-{marker}.json"
+
+
+def kept_marks(run: str, marker: str) -> dict[str, list[dict[str, float]]]:
+    path = marks_file(run, marker)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def _own_data() -> None:
+    """A data folder for what the markers keep, such as the money of the day."""
+    from chess_coach import state
+
+    data = money.OUT / "marking"
+    data.mkdir(parents=True, exist_ok=True)
+    world.use(data)
+    state.init()
+
+
+async def _mark_all(run: str, marker: str, model: str, workers: int, again: bool) -> None:
+    from evals import marking
+
+    done, found = {} if again else kept_marks(run, marker), threads_by_name()
+    gate = asyncio.Semaphore(workers)
+
+    async def one(name: str, n: int, talk: dict) -> None:
+        async with gate:
+            if (key := f"{name}.{n}") in done:
+                return
+            try:
+                done[key] = await marking.of_talk(found[name], talk, marker, model)
+            except client.Billed:
+                raise
+            except Exception as err:
+                print(f"NO  {key} could not be marked: {err!r}"[:200], flush=True)
+                return
+            marks_file(run, marker).write_text(json.dumps(done, indent=1), encoding="utf-8")
+            turns = [marking.marks(found[name], i, yes) for i, yes in enumerate(done[key])]
+            print(f"{marking.of_thread(turns):.2f}  {key}", flush=True)
+
+    await asyncio.gather(*(one(name, n, talk) for (name, n), talk in talks(run).items()))
+
+
+def _mark(args: argparse.Namespace) -> None:
+    from evals import marking
+
+    _own_data()
+    asyncio.run(_mark_all(args.name, args.by, args.model, args.workers, args.again))
+    print(marking.in_a_line(args.name, args.by))
+
+
+def _agree(args: argparse.Namespace) -> None:
+    from evals import marking
+
+    _own_data()
+    print(asyncio.run(marking.agree(args.by, args.model, args.times)))
+
+
+def _report(args: argparse.Namespace) -> None:
+    from evals import page
+
+    print(page.write(args.name, args.before))
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     do = ap.add_subparsers(required=True)
+
     one = do.add_parser("check", help="read every conversation and prove its facts")
     one.add_argument("folder", nargs="?", default="tuning", choices=list(PARTS.values()))
     one.add_argument("--only", default="", help="the beginning of a name")
     one.add_argument("--web", action="store_true", help="read the public pages that facts are quoted from too")
     one.set_defaults(run=_check)
+
+    marker = argparse.ArgumentParser(add_help=False)
+    marker.add_argument("--by", choices=["jev", "claude"], default="jev", help="jev costs money, claude is the login")
+    marker.add_argument("--model", default="claude-opus-5-6", help="for claude")
+    one = do.add_parser("mark", parents=[marker], help="mark the answers of a run")
+    one.add_argument("name")
+    one.add_argument("--workers", type=int, default=3)
+    one.add_argument("--again", action="store_true", help="also what is marked already")
+    one.set_defaults(run=_mark)
+
+    one = do.add_parser("agree", parents=[marker], help="a marker against the marks made by hand")
+    one.add_argument("--times", type=int, default=1, help="mark so often, to see how much the marks move")
+    one.set_defaults(run=_agree)
+
+    one = do.add_parser("report", help="one HTML page about a run")
+    one.add_argument("name")
+    one.add_argument("before", nargs="?", help="an earlier run to put beside it")
+    one.set_defaults(run=_report)
+
     args = ap.parse_args()
     args.run(args)
 
 
 if __name__ == "__main__":
-    main()
+    from evals import threads  # the module that the others import, and not a second copy of it
+
+    threads.main()
