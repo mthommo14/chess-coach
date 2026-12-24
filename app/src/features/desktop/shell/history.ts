@@ -35,6 +35,10 @@ let settling: ReturnType<typeof setTimeout> | undefined;
 let added = Number.NEGATIVE_INFINITY;
 /** The app is on show, and not a first visit. */
 let following = false;
+let returned = false;
+
+/** The place on show was come to by the browser's Back or Forward, and not by something that was pressed on the page. */
+export const wentBack = (): boolean => returned;
 
 const address = ({ spot }: Entry) => (spot ? addressOf(spot) : undefined);
 const fresh = () => ({ thread: localId('t'), board: newId() });
@@ -71,6 +75,7 @@ function settlePlace() {
     if (from.thread !== spot.thread) write({ ...here, spot });
     return;
   }
+  returned = false;
   const how = from ? stepTo(from, spot, before, space) : 'replace';
   if (how === 'back') return go(-covered - 1);
   // What led here lay over the page, and its entry becomes that of the new place.
@@ -106,6 +111,7 @@ function settleSoon() {
 /** The player went back or forward to this place. */
 function show(spot: Spot | null, way: number) {
   const there = spot && goTo(workspace.get(), spot, fresh(), Date.now());
+  returned = true;
   if (there) workspace.update(() => there);
   // A thread that was deleted is gone past, but never out of the app.
   else if (way !== 0 && here.at + way >= 0) go(way, 'on');

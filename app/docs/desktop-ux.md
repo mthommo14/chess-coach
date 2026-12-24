@@ -327,6 +327,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - From one place of the pages to another the board stays where it lies and only shows something else.
   It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
 - Small boards nobody has talked about yet lie in the wood that the next thread will get, as the board beside them does.
+- The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
+  Any other way to a page begins at its top, and only Games keeps its row and its list then too.
 - What is loading has the shape of what comes, so that nothing moves when it is here.
 - How many things stand beside one another is decided by the width of the page and not by that of the window.
 

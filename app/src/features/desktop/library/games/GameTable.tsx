@@ -97,7 +97,7 @@ export interface TableHandle {
 /** Room under the row one goes down to, for the foot of the page. */
 const FOOT = 28;
 
-export function GameTable({ asked, order, total, old, shown, jobs, start, onSort, onPoint, onOpen, onLeft, handle }: {
+export function GameTable({ asked, order, total, old, shown, jobs, start, back = false, onSort, onPoint, onOpen, onLeft, handle }: {
   /** The list that is here. */
   readonly asked: Asked;
   /** The order that was chosen, which can be on its way. */
@@ -109,6 +109,8 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, onSort
   readonly shown: string | null;
   readonly jobs: readonly Job[];
   readonly start: Place;
+  /** Somebody comes back from the game that was opened there, and goes on with the keys from its row. */
+  readonly back?: boolean;
   readonly onSort: (sort: GameSort) => void;
   readonly onPoint: (game: GameRow) => void;
   readonly onOpen: (game: GameRow) => void;
@@ -119,7 +121,7 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, onSort
   const [seen, setSeen] = useState({ from: Math.max(0, start.row - 8), to: Math.min(total, start.row + 24), two: false });
   const [at, setAt] = useState(Math.min(start.row, total - 1));
   /** The focus goes to the row one is at as soon as it is drawn. */
-  const [wanted, setWanted] = useState(false);
+  const [wanted, setWanted] = useState(back);
   const { gameAt, error, again } = useGameRows(asked, seen.from, seen.to);
   const row = seen.two ? ROW_OF_TWO : ROW;
 

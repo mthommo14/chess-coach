@@ -19,6 +19,7 @@ import { Btn, Failed, Skeleton } from '../ui';
 import { Live, type Judged } from './ai/Live';
 import { Standings } from './ai/Standings';
 import { Start } from './ai/Start';
+import { useArrival } from './arrive';
 import { finishedRow, isOpen, lastWords, leadGame, leadOf, openRow, overWords, standingsOf, standingWords } from './ai/words';
 import { Went } from './games/Went';
 import { dayWord } from './games/words';
@@ -51,6 +52,16 @@ const MORE = 40;
 const isOver = ({ status }: AiGameRow) => status === 'reviewing' || !isOpen({ status });
 
 export function AiGames() {
+  const place = useRef<HTMLDivElement>(null);
+  const arrival = useArrival(null, place);
+  return (
+    <div ref={place} {...arrival}>
+      <All />
+    </div>
+  );
+}
+
+function All() {
   const { data, error } = useAiGames();
   const players = useAiPlayers();
   const space = useWorkspace();

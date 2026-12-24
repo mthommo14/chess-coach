@@ -11,6 +11,7 @@ import { EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type 
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
+import { wentBack } from '../shell/history';
 import type { Board } from '../store/model';
 import { gameBoard, gameLoaded } from '../store/subjects';
 import { newId, useWorkspace, workspace } from '../store/workspace';
@@ -224,6 +225,7 @@ function All({ first, jobs, seen, add, board, children }: {
   const [asked, setAsked] = useState(first);
   const [typed, setTyped] = useState(first.words);
   const [start] = useState(left.place);
+  const [back] = useState(() => wentBack() && left.game !== null);
   const { data, error } = useGamePage(asked, 0);
   /** The list that stands there until the next one is here. */
   const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: string } | null>(null);
@@ -303,6 +305,7 @@ function All({ first, jobs, seen, add, board, children }: {
           shown={board.id}
           jobs={jobs}
           start={start}
+          back={back}
           onSort={(sort) => setAsked((now) => sortedBy(now, sort))}
           onPoint={board.point}
           onOpen={openGame}
