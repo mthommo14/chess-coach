@@ -150,6 +150,17 @@ def test_the_app_has_its_own_coach_again_afterwards():
         assert chat.new_client is before
 
 
+def test_only_one_version_has_the_apps_own_use_of_jev_whatever_is_set_outside(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "not-a-key")
+    monkeypatch.setenv("CHESS_COACH_JEV", "1")
+    on = set()
+    for name, version in VERSIONS.items():
+        with ladder._as(version, FORK):
+            on |= {name} if jev.enabled() else set()
+        assert jev.enabled()
+    assert on == {"app_jev"}
+
+
 def test_a_difference_of_few_questions_has_a_wide_range():
     same = [(True, True)] * 6 + [(False, False)] * 2
     assert ladder.difference([*same, (False, True), (False, True)])[0] == pytest.approx(20)

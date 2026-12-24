@@ -133,10 +133,12 @@ class Version:
     pick: Pick | None = None
     reads_all: bool = False  # every note stands in the fixed part of the prompt
     route: str = ""  # the providers to ask, where the usual ones would cost too much
+    switch: bool = False  # the app's own use of Jev, CHESS_COACH_JEV
 
 
 VERSIONS = {
     BASE: Version("As the app does it today: a checked answer word for word, or the best note by words"),
+    "app_jev": Version("The app with CHESS_COACH_JEV=1: Jev chooses when no checked answer fits", switch=True),
     "nothing": Version("Nothing put in: the model has only its tools", nothing),
     "best_three": Version("The best 3 passages of the joined search", best_three),
     "jev": Version("40 candidates of the joined search, of which Jev takes at most 2", chosen_by_jev),
@@ -302,9 +304,13 @@ def _without(answers: set[str]) -> Iterator[None]:
 @contextlib.contextmanager
 def _as(version: Version, row: dict) -> Iterator[None]:
     """The app's coach is this version, for one conversation."""
-    client_of_the_app, every, route = chat.new_client, run.EVERY, os.environ.get("CHESS_COACH_ROUTE", "")
+    client_of_the_app, every = chat.new_client, run.EVERY
+    outside = {
+        name: os.environ.get(name, "") for name in ("CHESS_COACH_JEV", "CHESS_COACH_MEANING", "CHESS_COACH_ROUTE")
+    }
+    os.environ["CHESS_COACH_JEV"] = "1" if version.switch else ""
     os.environ["CHESS_COACH_MEANING"] = "1"
-    os.environ["CHESS_COACH_ROUTE"] = version.route or route
+    os.environ["CHESS_COACH_ROUTE"] = version.route or outside["CHESS_COACH_ROUTE"]
     if version.pick or version.reads_all:
         chat.new_client = lambda session_id, _: Handed(session_id, version, row)
     if version.reads_all:
@@ -317,7 +323,7 @@ def _as(version: Version, row: dict) -> Iterator[None]:
         yield
     finally:
         chat.new_client, run.EVERY = client_of_the_app, every
-        os.environ["CHESS_COACH_ROUTE"] = route
+        os.environ.update(outside)
 
 
 # ---------- asking ----------
