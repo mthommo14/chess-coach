@@ -747,17 +747,24 @@
   & .foot {
     padding: 0 8px 8px;
   }
-  /* The answers stand two beside each other, so that more of what the coach said last can be read. */
+  /* The answers stand beside each other as far as their words let them, so that more of what the coach said last can be read.
+     They have no number here, so each has a ground of its own, which says that it can be pressed. */
   & .ask {
     padding: 8px 8px 4px;
   }
   & .opts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  & .opts > .opt:only-child {
-    grid-column: 1 / -1;
+  & .opts > .opt {
+    width: auto;
+    padding: 4px 14px;
+    border-radius: 22px;
+    background: var(--press);
+  }
+  & .opts > .opt.pressed {
+    background: var(--pen-2);
   }
   & .opt {
     min-height: 44px;
@@ -765,12 +772,6 @@
   & .type textarea {
     height: 44px;
     padding: 11px 6px;
-  }
-  & .own > .opts {
-    display: flex;
-  }
-  & .own .opt {
-    border-radius: 22px;
   }
   & .send {
     width: 44px;
@@ -810,7 +811,7 @@
       overflow-y: auto;
     }
     & .ask > h3 {
-      padding-bottom: 0;
+      padding-bottom: 4px;
     }
     & .ask > .again {
       display: block;
