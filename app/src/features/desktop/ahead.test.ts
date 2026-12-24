@@ -80,3 +80,18 @@ test('a page, a thread and a thing each lead to what they open with', async () =
   readAhead('thread:gone');
   readAhead('nothing:x');
 });
+
+test('the menu leads to all that the page of puzzles waits for, with the set that only the list of them names', async () => {
+  const none = new Promise<never>(() => undefined);
+  for (const name of ['trainingOptions', 'brilliant', 'walks', 'lessons', 'path', 'encyclopedia', 'progress', 'aiGames', 'player', 'games'] as const) jest.spyOn(api, name).mockReturnValue(none);
+  const [begun, starts] = [{ id: 's7', count: 10, attempted: 3, endless: false }, { kinds: {}, themes: {} }];
+  jest.spyOn(api, 'puzzleSets').mockResolvedValue([{ ...begun, id: 's6', attempted: 10 }, begun] as never);
+  jest.spyOn(api, 'trainingStarts').mockResolvedValue(starts);
+  const set = jest.spyOn(api, 'puzzleSet').mockClear().mockResolvedValue({ id: 's7' } as never);
+  readAhead('menu');
+  readAhead('page:puzzles');
+  await jest.advanceTimersByTimeAsync(0);
+  expect(peek('starts:')).toBe(starts);
+  expect(set.mock.calls).toEqual([['s7']]);
+  expect(peek('set:s7')).toEqual({ id: 's7' });
+});

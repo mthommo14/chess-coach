@@ -130,13 +130,15 @@ const spares = () => (globalThis.navigator as { connection?: { saveData?: boolea
 
 /**
  * Reads what somebody is about to open. It is the same as when they open it, except that nothing is said when it fails:
- * it is asked for again when they do. Only for what is plainly read, because they may never open it.
+ * it is asked for again when they do. Only for what is plainly read, because they may never open it. `then` is for what
+ * only the answer can name.
  */
-export function prefetch<T>(key: string, load: () => Promise<T>) {
+export function prefetch<T>(key: string, load: () => Promise<T>, then?: (data: T) => void) {
   if (serverNow().away || spares()) return;
   const entry = ensure(key, load);
   entry.load = load;
   if (entry.stale) fetchEntry(key, entry, true);
+  if (then) entry.coming.then(() => entry.value.data !== null && then(entry.value.data as T), () => undefined);
 }
 
 /** One thing, for whoever waits for it and does not draw it. It is read once, also when it is on its way already. */

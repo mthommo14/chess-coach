@@ -4,6 +4,7 @@ import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 
 import { aheadOfGames } from '../games';
+import { setAtHand } from '../library/puzzles/words';
 import { peek, prefetch, reload, useResource } from '../resource';
 import type { Board, LibraryView, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
@@ -148,9 +149,19 @@ const PAGES: Record<LibraryView, readonly List[]> = {
 function aheadOfPage(view: LibraryView) {
   for (const key of PAGES[view]) prefetch<unknown>(key, LISTS[key]);
   aheadOfGames(view);
-  // The ideas on the page of puzzles are for the player's own level, and on the page of progress for the level by name.
-  const level = view === 'puzzles' ? null : view === 'progress' ? peek<PlayerDetails>('player')?.level.name : undefined;
-  if (level !== undefined) prefetch(startsKey(level), () => api.trainingStarts(level));
+  if (view === 'puzzles') aheadOfPuzzles();
+  // The page of progress asks by the name of the level.
+  const level = view === 'progress' ? peek<PlayerDetails>('player')?.level.name : undefined;
+  if (level) prefetch(startsKey(level), () => api.trainingStarts(level));
+}
+
+/** The page of puzzles shows nothing before it has these: a puzzle for every idea, and the set to go on with. */
+function aheadOfPuzzles() {
+  prefetch(startsKey(null), () => api.trainingStarts(null));
+  prefetch('sets', LISTS.sets, (sets) => {
+    const hand = setAtHand(sets);
+    if (hand) readAhead(`set:${hand.id}`);
+  });
 }
 
 /** What the menu of the pill draws its pictures from, and what the search in it knows. */
@@ -159,6 +170,7 @@ const MENU: readonly List[] = ['sets:training', 'brilliant', 'sets', 'walks', 'l
 function aheadOfMenu() {
   for (const key of MENU) prefetch<unknown>(key, LISTS[key]);
   aheadOfGames('games');
+  aheadOfPuzzles();
 }
 
 /** Everything that is read one by one, by its kind. */
