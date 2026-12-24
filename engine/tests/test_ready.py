@@ -185,6 +185,10 @@ def test_the_best_move_is_called_that():
     )
 
 
+def test_who_is_better_is_said_of_the_position_when_the_best_move_was_looked_up():
+    assert ready.answer("who is better here", [TOLD | {"label": "Best"}]) == TOLD["who_is_better"]
+
+
 def test_two_moves_are_compared():
     said = "No, 9.Bh6 is worse. 9.Bh6 lets them win a bishop. 9.Bg5 allows 9...f6, which attacks your bishop on g5. " \
            "9.c3 was better than both: it protects your pawn on d4."  # fmt: skip

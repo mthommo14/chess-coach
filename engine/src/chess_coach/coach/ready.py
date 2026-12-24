@@ -239,6 +239,8 @@ def _field(question: str, told: dict) -> str | None:
     """A question about the move just explained, answered by the field that holds it."""
     if _WHO.search(question):
         who = told["who_is_better"]
+        if told["label"] == "Best":
+            return who  # the best move changes nothing about it, and they may not have asked about one
         return f"After {told['move']}, {who[0].lower()}{who[1:]}"
     if _LEFT.search(question):
         have = told["at_the_end"]
