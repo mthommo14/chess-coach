@@ -16,7 +16,7 @@ import { holdToast, letToastGo, pressToast, toastAt, useToast } from '../toast';
 import { Btn, IconBtn, MenuBtn, Notation } from '../ui';
 import { back, useBack } from './boards/back';
 import { FindBoard } from './boards/FindBoard';
-import { useGrowing } from './fold/grow';
+import { useGrowing, useMakesRoom } from './fold/grow';
 import { menu, useDrawnMenu, useMenu } from './fold/menu';
 import { usePulledMenu } from './fold/pull';
 import { givesFor, SHORT_HOME, type Bar } from './pillFit';
@@ -42,7 +42,7 @@ const leaveFocus = (event: MouseEvent) => {
 /** A finger has no right button to draw with, so there is a pencil where there is room for it. */
 const isFinger = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
-export function Pill({ phone, room, boarded, away, heard, onAsk }: {
+export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
   readonly phone: boolean;
   /** How wide its place is. */
   readonly room: number;
@@ -52,7 +52,9 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   readonly away: boolean;
   /** The talk is in sight. On a phone it says for itself that a piece was lost. */
   readonly heard: boolean;
-  /** Brings the text box, where there is none in sight. */
+  /** The sheet of a phone is up, with its text box right over the bar. */
+  readonly raised: boolean;
+  /** Brings the text box. */
   readonly onAsk: (() => void) | null;
 }) {
   const { library, active } = useWorkspace();
@@ -93,6 +95,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   const pencil = row === null ? null : pen ? 'on' : isFinger() ? 'off' : null;
   const finds = saying || left.length + right.length > 0 ? null : fieldWords(phone);
   const onTable = !onPage && !stepped;
+  // The way to the text box goes while that is in sight, and leaves its room to the others: nothing else comes or goes for it.
   const bar: Bar = { left, right, next, saying, finds, pencil, turn: row !== null, home: onTable ? null : HOME, ask: onAsk !== null && onTable, keys: !phone };
   const gives = givesFor(bar, room, textWidth);
 
@@ -112,6 +115,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
 
   const pulled = usePulledMenu();
   const root = useGrowing();
+  useMakesRoom(root, raised);
   const focused = useRef<Element | null>(null);
   // The button that was pressed is often gone after it, and the keyboard goes on with the one in its place: with the one
   // that goes on, and where there is none on the board, because a move is asked for.
@@ -140,7 +144,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
             {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
             {onTable ? null : <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={stepped ? back.leave : leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn>}
             {next ? <One key="next" control={next} /> : null}
-            {onAsk && onTable ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
+            {onAsk && onTable && !raised ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
           </div>
         </div>
       </div>

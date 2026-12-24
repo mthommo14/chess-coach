@@ -1,7 +1,7 @@
 // The bar is as long as what it says. When that becomes another length it grows or shrinks to it from its middle: its ground
 // goes there with the words cut to it, and what stands on it goes along, the further the nearer it is to an end, so that
 // nothing lies over anything else on the way. Nothing in it is laid out more than once.
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 import { PILL } from '../../geometry';
 import { isStill, QUICK } from '../table/pace';
@@ -28,6 +28,31 @@ const EDGE = 4;
 export function standsAt(middle: number, wide: number, from: number, to: number): number {
   const most = Math.max(0, (from - wide) / 2 - EDGE);
   return Math.min(most, Math.max(-most, (middle * from) / to));
+}
+
+/** Everything that stands on the bar. */
+const thingsOf = (bar: Element) => [...bar.querySelectorAll<HTMLElement>('.menu-of, .mid > *, .ends > *')];
+
+/**
+ * One button of the bar is there or not. When that changes, what is left goes to its new place from where it stood, in the
+ * time in which the bar grows, and what is new fades in.
+ */
+export function useMakesRoom(root: RefObject<HTMLElement | null>, there: boolean) {
+  const was = useRef(there);
+  const stood = useRef<ReadonlyMap<Element, number>>(new Map());
+  useLayoutEffect(() => {
+    const things = thingsOf(root.current!);
+    if (was.current !== there && !isStill()) {
+      for (const one of things) {
+        const from = stood.current.get(one);
+        one.animate?.(from === undefined ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateX(${from - one.offsetLeft}px)` }, { transform: 'none' }], { duration: GROW.ms, easing: GROW.ease });
+      }
+    }
+    was.current = there;
+    // Asked in the next frame, when it is known anyway.
+    const frame = requestAnimationFrame(() => (stood.current = new Map(things.map((one) => [one, one.offsetLeft]))));
+    return () => cancelAnimationFrame(frame);
+  });
 }
 
 /** `root` is the bar with its ground and its words in it. */
@@ -57,7 +82,7 @@ export function useGrowing() {
       shape.lay(to, to, along || still.current ? null : GROW);
       if (!from || !shape.isGoing()) return;
       const { left, width } = bar.getBoundingClientRect();
-      parts = [...words.querySelectorAll<HTMLElement>('.menu-of, .mid > *, .ends > *')].map((one) => {
+      parts = thingsOf(words).map((one) => {
         const it = one.getBoundingClientRect();
         const middle = it.left + it.width / 2 - left - width / 2;
         return one.animate([{ transform: `translateX(${standsAt(middle, it.width, from.w, to.w) - middle}px)` }, { transform: 'none' }], { duration: GROW.ms, easing: GROW.ease });
