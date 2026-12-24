@@ -20,7 +20,7 @@ import { Markdown } from './Markdown';
 import { answerOf, captionOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
 import { endOfLine, type KnownLine } from './moves';
 import { Plate, Print } from './Plate';
-import { placeIn } from './printed';
+import { placeIn, printedOf } from './printed';
 import { spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { troubleText } from './trouble';
 
@@ -362,7 +362,7 @@ function Line({ row, now, starts = false, writing = false, under, about, hands }
   // A step of a lesson is what the board is for already, so it has no more than its picture. Two AIs make a move with every
   // line, and that move can be pressed itself.
   const plate = event && !event.walk ? <Plate event={event} moves={moves} onShow={() => hands.show(spot!)} onMove={(at) => hands.stand(event, at)} onPlay={() => hands.replay(event)} /> : null;
-  const print = spot && !plate && !speaker ? <Print spot={spot} onShow={() => hands.show(spot)} /> : null;
+  const print = spot && !plate && !speaker ? <Print of={printedOf(spot, known.lines)} onShow={() => hands.show(spot)} /> : null;
   const said = plate && parts.length === 1 && parts[0] === captionOf(event!) ? [] : parts;
   return (
     <li className={`say${now ? ' now' : ''}${print ? ' beside' : ''}`} aria-current={now || undefined} data-row={row.id} data-starts={starts || undefined}>

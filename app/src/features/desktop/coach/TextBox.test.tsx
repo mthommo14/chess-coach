@@ -5,10 +5,12 @@ import { TextBox } from './TextBox';
 let page: Drawn;
 afterEach(() => page.end());
 
-function written(value: string) {
+const FEN = 'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1';
+
+function written(value: string, more: Partial<Parameters<typeof TextBox>[0]> = {}) {
   const onSend = jest.fn();
   const nothing = () => undefined;
-  page = draw(<TextBox value={value} placeholder="Ask the coach" state="ready" menu={[]} onWrite={nothing} onSend={onSend} onLater={nothing} onStop={nothing} onPaste={() => false} />);
+  page = draw(<TextBox {...more} value={value} placeholder="Ask the coach" state="ready" menu={[]} onWrite={nothing} onSend={onSend} onLater={nothing} onStop={nothing} onPaste={() => false} />);
   page.box.querySelector('textarea')!.focus();
   return onSend;
 }
@@ -19,6 +21,19 @@ test('Enter sends what is written, and with Shift it begins a new line', () => {
   expect(onSend).not.toHaveBeenCalled();
   expect(press('Enter')).toBe(false);
   expect(onSend).toHaveBeenCalledTimes(1);
+});
+
+test('a move that is typed is said on the button before it is played, with the board it leads to', () => {
+  const onSend = written('Nf3', { move: 'Nf3', position: { fen: FEN, flip: false } });
+  const send = page.box.querySelector('[type="submit"]')!;
+  expect(send.getAttribute('aria-label')).toBe('Play knight f3');
+  expect(page.box.querySelectorAll('.goes .small-board')).toHaveLength(1);
+  expect(press('Enter')).toBe(false);
+  expect(onSend).toHaveBeenCalledTimes(1);
+  page.end();
+  written('Is this good?');
+  expect(page.box.querySelector('[type="submit"]')!.getAttribute('aria-label')).toBe('Send');
+  expect(page.box.querySelector('.goes')).toBeNull();
 });
 
 test('the Enter that ends a word of a Japanese keyboard sends nothing, in Safari too', () => {

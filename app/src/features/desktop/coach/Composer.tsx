@@ -10,8 +10,9 @@ import { useDraft } from '../drive/data';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
 import { useViewport } from '../shell/viewport';
+import { shownFen } from '../store/line';
+import { START_FEN } from '../store/model';
 import { activeThread, boardOf } from '../store/threads';
-import type { Board } from '../store/model';
 import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
 import { showToast } from '../toast';
@@ -25,19 +26,12 @@ import { placeholderOf } from './placeholder';
 import { ServerLine } from './ServerLine';
 import { questionIn } from './spoken';
 import { backToText, TextBox } from './TextBox';
-import { offerTyped, playTyped, whyNotTyped } from './typed';
+import { offerTyped, playTyped, typedMove, whyNotTyped } from './typed';
 
 /** On a phone narrower than this the pill has no room for the two beside everything else. `pill.css` has the same, less its margins. */
 const PILL_WIDTH = 460;
 
 const STATES = { idle: 'ready', running: 'answering', stopping: 'stopping' } as const;
-
-/** What stands right over the sheet of a phone as a button is not offered in it once more. */
-function notTwice(offers: Offers | null, board: Board): Offers | null {
-  if (!offers || board.trial) return offers;
-  const options = offers.options.filter(({ act }) => act?.kind !== 'again');
-  return options.length > 0 ? { ...offers, options } : null;
-}
 
 /** `talk` is whether the talk is over it. What the coach asks belongs to that, and leaves the moves their room. */
 export function Composer({ talk, phone }: { readonly talk: boolean; readonly phone: boolean }) {
@@ -50,8 +44,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   const { width } = useViewport();
-  const own = lossOffers(known.lost, thread.chat.items) ?? offersOf(board, known, thread);
-  const byItself = phone ? notTwice(own, board) : own;
+  const byItself = lossOffers(known.lost, thread.chat.items) ?? offersOf(board, known, thread);
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
   const asked = choices && withLesson(choices, thread.chat.items);
@@ -97,15 +90,31 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
         ]
       : []),
   ];
+  const typed = library === null && !offerTyped(offers?.options ?? [], draft) ? typedMove(board, draft) : null;
+  const fen = typed?.fen ?? shownFen(board);
   return (
     <>
-      <TextBox value={draft} placeholder={placeholderOf(library, board, offers)} state={STATES[status]} menu={menu} onWrite={write} onSend={send} onLater={later} onStop={stop} onPaste={pasteBoard}>
+      <TextBox
+        value={draft}
+        placeholder={placeholderOf(library, board, offers)}
+        // Every question goes with the position on the board. The one that all games begin with says nothing.
+        position={library === null && fen !== START_FEN ? { fen, flip: board.orientation === 'black' } : null}
+        move={typed?.san}
+        state={STATES[status]}
+        menu={menu}
+        onWrite={write}
+        onSend={send}
+        onLater={later}
+        onStop={stop}
+        onPaste={pasteBoard}
+      >
         <ServerLine said={library === null ? (thread.chat.error?.kind ?? null) : null} />
         {library === null ? <AskName board={board} /> : null}
         <div role="status">{library === null && thread.later ? <div className="heed"><span>This goes to the coach after the answer.</span></div> : null}</div>
         <Choices
           key={library ?? thread.id}
           choices={offers}
+          own={offers !== null && offers === byItself}
           question={asked && offers === asked ? questionIn(thread.chat.items) : null}
           waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
           onChoose={choose}

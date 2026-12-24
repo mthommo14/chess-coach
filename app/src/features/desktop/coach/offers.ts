@@ -104,7 +104,8 @@ function beforeAnalysis({ id }: GameSubject, { review, job, analyses }: Known, p
   return options.length === 0 ? null : { prompt: null, options };
 }
 
-const MOST = 5;
+/** So many can be read at a glance. The coach can offer more, because it knows what it has asked. */
+const MOST = 3;
 
 /** On to the next moment, and after the last to the first that was not on the board yet. */
 function onward(toSee: GameSubject['toSee'], moments: readonly number[], ply: number): readonly Offer[] {
@@ -150,14 +151,14 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
   const idea = mine ? ideas.find(({ title }) => title === mistake) : undefined;
   return {
     prompt: !review.analysed ? `Moment ${at + 1}` : moments.length === 1 ? null : `Moment ${at + 1} of ${moments.length}`,
+    // Another go at one's own move is on the pill.
     options: [
-      ...(mine ? [again('Let me try this one again', ply)] : []),
       ...(mine && hasBetter(move) && !told.includes(ply) ? [better(ply)] : []),
       ...(wasAsked(items, fen, why.message) ? [] : [why]),
       ...on,
       ...(idea && !last ? [does('Puzzles on this idea', { kind: 'idea', pattern: idea.pattern, game: id, ply })] : []),
       ...(last ? afterGame(subject, review) : []),
-    ].slice(0, MOST),
+    ],
   };
 }
 
@@ -209,7 +210,7 @@ function afterTry({ trial, subject, from }: Board, review: GameReview | null): O
   const back = from === 'progress' ? [does('Back to Progress', { kind: 'progress' })] : [];
   if (isBest(grade) && !judged.played) {
     const next = on.length > 0 || !game || !review ? on : afterGame(game, review);
-    const options = [...back, ...next].slice(0, MOST);
+    const options = [...back, ...next];
     return options.length === 0 ? null : { prompt: null, options };
   }
   const move = review?.moves[ply - 1];
@@ -285,7 +286,7 @@ function aboutLesson({ drill, branch }: LessonSubject, lesson: Lesson): Offers |
   }
   const now = lesson.lines.find((line) => line.id === branch);
   const others = lesson.lines.filter((line) => line !== now);
-  return { prompt: null, options: [...(now ? [does('Let me play this line from memory', { kind: 'drill', line: now })] : []), ...others.slice(0, 2).map((line) => does(line.name, { kind: 'line', lesson, line })), all] };
+  return { prompt: null, options: [...(now ? [does('Let me play this line from memory', { kind: 'drill', line: now })] : []), ...others.slice(0, now ? 1 : 2).map((line) => does(line.name, { kind: 'line', lesson, line })), all] };
 }
 
 const COSTLY = 'Which of my moves cost the most?';
@@ -298,7 +299,8 @@ const backTo = ({ subject }: Board, from: Board): string => (from.subject.kind =
 
 /**
  * What the app offers on this board, until something is said. A lesson that waits on another board of the thread is
- * always one press away, and after the last puzzle of a set a game that was left for it. Null when there is nothing to add.
+ * always one press away, and after the last puzzle of a set a game that was left for it. Null when there is nothing to add,
+ * and three at most.
  */
 export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'boards' | 'active' | 'chat'>): Offers | null {
   if (board.show) return null;
@@ -310,10 +312,11 @@ export function offersOf(board: Board, known: Known, thread: Pick<Thread, 'board
     ...(lesson && lesson.id !== board.id ? [does(backTo(lesson, board), { kind: 'board', id: lesson.id })] : []),
     ...(game ? [does('Back to your game', { kind: 'board', id: game.id })] : []),
   ];
-  if (!set && back.length === 0) return offers;
+  const start = set ? [does('Start them', { kind: 'board', id: set.id })] : [];
   // Nobody is offered more of what waits already.
   const rest = (offers?.options ?? []).filter(({ label }) => !set || !label.startsWith('Three more'));
-  return { prompt: offers?.prompt ?? null, options: [...(set ? [does('Start them', { kind: 'board', id: set.id })] : []), ...rest, ...back] };
+  const options = [...start, ...rest.slice(0, Math.max(0, MOST - start.length - back.length)), ...back];
+  return options.length === 0 ? null : { prompt: offers?.prompt ?? null, options };
 }
 
 // ---------- a position ----------

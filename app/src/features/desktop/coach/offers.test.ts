@@ -27,9 +27,9 @@ const labels = (board: Board, items: readonly TranscriptItem[] = [], known = KNO
 test('a game is gone through from moment to moment', () => {
   expect(labels(at(0))).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2))).toEqual(['Moment 1 of 2', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here', 'Look at another game']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Puzzles from this game', 'Play it on from here']);
   // Opened at the last one, the others are still to be seen.
-  expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Let me try this one again', 'Why is it bad?', 'Show me moment 1']);
+  expect(labels(at(3))).toEqual(['Moment 2 of 2', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(1, { subject: { ...subject, toSee: [3] } }))).toEqual([null, 'Next moment']);
   expect(labels(at(4, { subject: { ...subject, toSee: [] } }))).toBeNull();
   expect(labels(at(4, { subject: { ...subject, toSee: [2] } }))).toEqual([null, 'Show me moment 1']);
@@ -40,12 +40,12 @@ test('while Stockfish is still looking, the moments that are there can be gone t
   const growing = { ...KNOWN, review: { ...review, analysed: false } as GameReview, job: { kind: 'game', status: 'running' } as Job };
   expect(labels(at(0), [], growing)).toEqual([null, 'Show me the first moment']);
   expect(labels(at(2), [], growing)).toEqual(['Moment 1', 'Why is it bad?', 'Next moment']);
-  expect(labels(at(3, { subject: { ...subject, toSee: [] } }), [], growing)).toEqual(['Moment 2', 'Let me try this one again', 'Why is it bad?']);
+  expect(labels(at(3, { subject: { ...subject, toSee: [] } }), [], growing)).toEqual(['Moment 2', 'Why is it bad?']);
 });
 
 test('the better move of my own slip is told when I ask for it', () => {
   const known = { ...KNOWN, review: { ...review, moves: review.moves.map((one) => ({ ...one, best: 'Nf3' })) } as GameReview };
-  expect(labels(at(3), [], known)).toEqual(['Moment 2 of 2', 'Let me try this one again', 'What was better?', 'Why is it bad?', 'Show me moment 1']);
+  expect(labels(at(3), [], known)).toEqual(['Moment 2 of 2', 'What was better?', 'Why is it bad?', 'Show me moment 1']);
   expect(labels(at(3, { subject: { ...subject, told: [3] } }), [], known)).not.toContain('What was better?');
   expect(labels(at(2), [], known)).not.toContain('What was better?');
 });
@@ -144,7 +144,7 @@ test('an opening lesson leads from one line to the next', () => {
   const [main, other, third] = [line('a', 'Main line', 1), line('b', 'If they play 3...d6'), line('c', 'If they take')];
   const known = { ...KNOWN, lesson: { id: 'vienna', lines: [main, other, third] } as unknown as Lesson };
   const on = (set: object) => newBoard('b', { kind: 'lesson', id: 'vienna', name: null, count: 3, done: 1, branch: 'a', drill: null, ...set } as Subject);
-  expect(labels(on({}), [], known)).toEqual([null, 'Let me play this line from memory', 'If they play 3...d6', 'If they take', 'All its lines']);
+  expect(labels(on({}), [], known)).toEqual([null, 'Let me play this line from memory', 'If they play 3...d6', 'All its lines']);
   expect(labels(on({ drill: startDrill(main!) }), [], known)).toBeNull();
   expect(labels(on({ drill: { ...startDrill(main!), at: 1 } }), [], known)).toEqual([null, 'Play the next one: If they play 3...d6', 'All its lines']);
 });

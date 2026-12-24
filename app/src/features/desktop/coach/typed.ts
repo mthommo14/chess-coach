@@ -50,6 +50,14 @@ export function playTyped(board: Board, text: string): string | null {
   return free || isMyMove(board) ? moveTyped(shownFen(board), text) : null;
 }
 
+/** What a typed move is called, and the position it leads to, for the text box to say before it is sent. */
+export function typedMove(board: Board, text: string): { readonly san: string; readonly fen: string } | null {
+  const uci = playTyped(board, text);
+  if (!uci) return null;
+  const { san, after } = new Chess(shownFen(board)).move(uci);
+  return { san, fen: after };
+}
+
 const SHAPE = /^([KQRBN]?)([a-h]?)([1-8]?)([a-h][1-8])[QRBN]?$/;
 /** A slip of the finger: written like a move, to a square that no board has. */
 const NOWHERE = /^[KQRBN]?[a-h]?[1-8]?([a-z]\d)$/i;

@@ -1,9 +1,11 @@
 // The one text box, with what it needs from outside given to it. coach/Composer.tsx joins it to the thread on show.
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { sayMove } from '../format';
 import { Icon } from '../Icon';
+import { SmallBoard } from '../Mini';
+import { Notation } from '../San';
 import { isComposing } from '../shell/keymap';
-
 import { MenuBtn, type MenuItem } from '../ui';
 
 const MOST_HEIGHT = 144;
@@ -19,9 +21,13 @@ export function backToText() {
   else (document.activeElement as HTMLElement | null)?.blur();
 }
 
-export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onLater, onStop, onPaste, children }: {
+export function TextBox({ value, placeholder, position = null, move = null, state, menu, onWrite, onSend, onLater, onStop, onPaste, children }: {
   readonly value: string;
   readonly placeholder: string;
+  /** What goes with the words: the position on the board, or the one that a typed move leads to. */
+  readonly position?: { readonly fen: string; readonly flip: boolean } | null;
+  /** The move that these words are. Sending it plays it. */
+  readonly move?: string | null;
   /** While the coach answers, sending gives way to stopping, and what is typed waits. */
   readonly state: 'ready' | 'answering' | 'stopping';
   /** Behind "+". */
@@ -71,7 +77,7 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onLa
             rows={1}
             aria-label="Ask the coach"
             aria-description={placeholder}
-            aria-keyshortcuts="/"
+            aria-keyshortcuts="A"
             placeholder={placeholder}
             enterKeyHint="send"
             autoComplete="off"
@@ -89,8 +95,17 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onLa
               send();
             }}
           />
+          {position ? (
+            <span className="goes" data-tip={move ? 'The board after it' : 'The coach sees this position'}>
+              <SmallBoard size={40} fen={position.fen} flip={position.flip} />
+            </span>
+          ) : null}
           {/* The focus stays in the text, so on a phone the keyboard stays up for what cannot be sent. */}
-          {state === 'ready' ? (
+          {state === 'ready' && move ? (
+            <button key="play" type="submit" className="send plays" aria-label={`Play ${sayMove(move)}`} data-tip="Play it on the board" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
+              Play <Notation san={move} />
+            </button>
+          ) : state === 'ready' ? (
             <button key="send" type="submit" className="send" aria-label="Send" data-tip="Send" data-key="Enter" onPointerDown={(event) => event.preventDefault()}>
               <Icon name="arrow-up" size={18} />
             </button>

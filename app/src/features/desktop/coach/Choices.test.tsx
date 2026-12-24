@@ -10,6 +10,13 @@ test('the question names the answers, and each says its number', () => {
   expect(renderToStaticMarkup(<Choices choices={null} onChoose={() => undefined} />)).toBe('');
 });
 
+test('what the app offers by itself is a row without numbers, and says its key when one points at it', () => {
+  const option = { label: 'Why is it bad?', message: 'Why is it bad?', detail: null, start: null };
+  const html = renderToStaticMarkup(<Choices own choices={{ prompt: null, options: [option] }} onChoose={() => undefined} />);
+  expect(html).not.toContain('<kbd');
+  expect(html).toContain('data-key="1"');
+});
+
 test('a question that stands in the words names the answers too, and is repeated for a low phone', () => {
   const choices = { prompt: null, options: [{ label: 'Play it for me', message: 'Play it for me.', detail: null, start: null }] };
   const html = renderToStaticMarkup(<Choices choices={choices} question="How would you like it?" waits onChoose={() => undefined} />);

@@ -68,21 +68,12 @@
 }
 /* Where a talk goes on after a night. */
 .day {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 6px;
+  padding-top: 8px;
   color: var(--ink-3);
-  font: var(--t-small);
+  font: var(--t-ui);
 }
-.day::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-.talk > .me > .day + .asks {
-  margin-top: 16px;
+.talk > li:first-child > .day {
+  padding-top: 0;
 }
 
 /* ---------- the words ---------- */
@@ -281,16 +272,23 @@
 .print-mark {
   fill: var(--last-light);
 }
+/* The same colours as on the board, a little thicker for the size. */
 .print-arrow {
-  --tone: var(--look);
-  fill: var(--tone);
-  opacity: 0.85;
+  color: var(--look);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.print-arrow.better {
-  --tone: var(--better);
+.print-arrow.good {
+  color: var(--better);
 }
-.print-arrow.threat {
-  --tone: var(--threat);
+.print-arrow.bad {
+  color: var(--threat);
+}
+.print-arrow > .tip {
+  fill: currentColor;
 }
 .spot {
   display: block;
@@ -591,11 +589,36 @@
 .opt.pressed small {
   color: var(--ink-2);
 }
+/* What the app offers by itself: one quiet row, and a second one only where the words need it. */
+.ask.own {
+  padding: 8px 8px 0;
+  border-bottom: 0;
+}
+.own > h3 {
+  padding: 2px 6px 6px;
+  color: var(--ink-3);
+  font: var(--t-small);
+}
+.own > .opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.own .opt {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--press);
+}
+.own .opt.pressed {
+  background: var(--pen-2);
+}
 .type {
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 6px 6px 6px 8px;
+  padding: 8px;
 }
 .type textarea {
   flex: 1;
@@ -627,6 +650,20 @@
 }
 .send:active {
   transform: scale(0.94);
+}
+/* The words are a move, and the button says which. */
+.send.plays {
+  display: block;
+  width: auto;
+  padding: 0 14px;
+  border-radius: 17px;
+  font: var(--t-ui);
+  white-space: nowrap;
+}
+/* The position that the words go with. It stands where a sent question has its own. */
+.goes {
+  flex: none;
+  margin: -4px 6px -3px 4px;
 }
 .send i {
   width: 12px;
@@ -691,10 +728,23 @@
     height: 44px;
     padding: 11px 6px;
   }
+  & .own > .opts {
+    display: flex;
+  }
+  & .own .opt {
+    border-radius: 22px;
+  }
   & .send {
     width: 44px;
     height: 44px;
     margin: 0;
+  }
+  & .send.plays {
+    width: auto;
+    border-radius: 22px;
+  }
+  & .goes {
+    margin-block: 0 1px;
   }
   & .newest {
     width: 44px;

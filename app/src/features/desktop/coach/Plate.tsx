@@ -8,12 +8,12 @@ import { Btn } from '../ui';
 import { Diagram } from './Diagram';
 import { fly } from './fly';
 import { Markdown, type Moves } from './Markdown';
-import { captionOf, type Spot } from './messages';
-import { movesOf, printedOf } from './printed';
+import { captionOf } from './messages';
+import { movesOf, printedOf, type Printed } from './printed';
 import { SaidMove } from './SaidMove';
 
 /** The diagram, as something to press: it flies to the board. */
-export function Print({ spot, onShow }: { readonly spot: Spot; readonly onShow: () => void }) {
+export function Print({ of, onShow }: { readonly of: Printed; readonly onShow: () => void }) {
   return (
     <button
       type="button"
@@ -22,7 +22,7 @@ export function Print({ spot, onShow }: { readonly spot: Spot; readonly onShow: 
       data-tip="Show it on the board"
       onClick={({ currentTarget }) => fly(currentTarget.querySelector('svg')!, onShow)}
     >
-      <Diagram of={printedOf(spot)} />
+      <Diagram of={of} />
     </button>
   );
 }
@@ -34,31 +34,30 @@ export function Plate({ event, moves, onShow, onMove, onPlay }: {
   readonly onShow: () => void;
   /** Goes to the position after so many of its moves. */
   readonly onMove: (at: number) => void;
-  /** Lets the coach play it on the board once more. */
+  /** Lets the coach play it on the board once more, or ask its question again. */
   readonly onPlay: () => void;
 }) {
-  const line = event.kind === 'find_move' ? [] : movesOf(event);
+  const asks = event.kind === 'find_move';
+  const line = asks ? [] : movesOf(event);
   return (
     <div className="plate" role="group" aria-label="A position">
-      <Print spot={{ kind: 'event', event }} onShow={onShow} />
+      <Print of={printedOf({ kind: 'event', event })} onShow={onShow} />
       <div className="plate-says">
         <Markdown text={captionOf(event)} moves={moves} />
         {line.length > 0 ? (
-          <>
-            <p className="plate-line">
-              {line.map(({ number, san, at, fen, last }) => (
-                // The spaces are for whoever copies them. A number stays with its move at the end of a line.
-                <Fragment key={at}>
-                  <span className="plate-move">
-                    {number ? <i>{number}</i> : null}
-                    <SaidMove number="" san={san} fen={fen} last={last} onPress={() => onMove(at)} />
-                  </span>{' '}
-                </Fragment>
-              ))}
-            </p>
-            <Btn look="pen" low icon="play" onClick={onPlay}>Play it</Btn>
-          </>
+          <p className="plate-line">
+            {line.map(({ number, san, at, fen, last }) => (
+              // The spaces are for whoever copies them. A number stays with its move at the end of a line.
+              <Fragment key={at}>
+                <span className="plate-move" data-tip={event.moves[at - 1]!.note ?? undefined}>
+                  {number ? <i>{number}</i> : null}
+                  <SaidMove number="" san={san} fen={fen} last={last} onPress={() => onMove(at)} />
+                </span>{' '}
+              </Fragment>
+            ))}
+          </p>
         ) : null}
+        {line.length > 0 || asks ? <Btn look="pen" low icon={asks ? 'board' : 'play'} onClick={onPlay}>{asks ? 'Try it' : 'Play it'}</Btn> : null}
       </div>
     </div>
   );

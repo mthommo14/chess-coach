@@ -4,7 +4,7 @@ import type { BoardArrow, BoardEvent } from '@/api/types';
 
 import { ends, type LastMove } from '../store/line';
 import { endOf, type Spot } from './messages';
-import { positionsOf } from './moves';
+import { positionsOf, type KnownLine } from './moves';
 import { halfOf } from './sheetRows';
 
 export interface Printed {
@@ -19,9 +19,15 @@ export interface Printed {
 /** How many of its moves an event plays by itself, which is where its diagram is taken. */
 export const pointIn = ({ moves, point }: BoardEvent): number => Math.min(moves.length, point ?? moves.length);
 
-/** The arrows and the squares of an event are about the position it begins with. */
-export function printedOf(spot: Spot): Printed {
-  if (spot.kind === 'ply') return { fen: spot.fen, flip: spot.flip, last: null, arrows: [], squares: [] };
+/** The move that led to a place in one of the lines. */
+function lastOf({ ply, fen }: Extract<Spot, { kind: 'ply' }>, lines: readonly KnownLine[]): LastMove | null {
+  const line = lines.find((one) => ply > 0 && positionsOf(one)[ply] === fen);
+  return line ? ends(line.moves[ply - 1]!.uci) : null;
+}
+
+/** The arrows and the squares of an event are about the position it begins with. `lines` are those of the boards. */
+export function printedOf(spot: Spot, lines: readonly KnownLine[] = []): Printed {
+  if (spot.kind === 'ply') return { fen: spot.fen, flip: spot.flip, last: lastOf(spot, lines), arrows: [], squares: [] };
   const { event } = spot;
   const at = pointIn(event);
   const last = at === 0 ? event.lead?.moves.at(-1) : event.moves[at - 1];

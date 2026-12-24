@@ -1,7 +1,7 @@
 import { freeBoard, START_FEN } from '../store/model';
 import { engineMove, playFen, playMove, positionBoard } from '../store/play';
 import type { Offer } from './offers';
-import { isAboutShown, moveTyped, offerTyped, playTyped, whyNotTyped } from './typed';
+import { isAboutShown, moveTyped, offerTyped, playTyped, typedMove, whyNotTyped } from './typed';
 
 test('a move is a move however it is written', () => {
   for (const text of ['e4', ' 1. e4 ', '1.e4', 'e2e4', 'e2-e4', 'E4', 'e4!']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
@@ -21,6 +21,12 @@ test('a move can be said in words', () => {
   expect(moveTyped(castle, 'castle queen side')).toBeNull();
   expect(moveTyped(castle, 'bishop takes f7')).toBe('c4f7');
   for (const text of ['play', 'play e4 or d4', 'move the king', 'is knight f3 good', 'knight to f3?']) expect(moveTyped(START_FEN, text)).toBeNull();
+});
+
+test('the text box knows what a typed move is called and where it leads, before it is sent', () => {
+  const board = freeBoard('b');
+  expect(typedMove(board, 'knight to f3')).toEqual({ san: 'Nf3', fen: 'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1' });
+  for (const text of ['', 'Nf4', 'is e4 good?']) expect(typedMove(board, text)).toBeNull();
 });
 
 /** A game against Stockfish, with White, after these moves. */

@@ -126,6 +126,7 @@
   /* The answers are one row that is pushed sideways, so that the coach's words have the most of the room. */
   & > .foot .opts {
     display: flex;
+    flex-wrap: nowrap;
     gap: 6px;
     min-width: 0;
     margin-right: -8px;
