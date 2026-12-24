@@ -101,7 +101,9 @@ function aboutPuzzles({ session }: PuzzlesSubject): readonly Told[] {
     if (!result) return [];
     // Without a word for it, what was said of a skipped one seems to be about the next.
     const words = result === 'skipped' ? 'Skipped.' : result === 'solved' ? `**Yes.** ${puzzle.explanation}` : `Here it is. ${formatLine(puzzle.fen, puzzle.solution)}`;
-    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen: puzzle.fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()] }];
+    const { fen, lead_in: lead, fen_before_lead_in: before, solution } = puzzle;
+    const line = lead && before ? { start: before, moves: [lead, ...solution] } : { start: fen, moves: solution };
+    return [{ id: `puzzle ${index}`, spot: { kind: 'ply', ply: index, fen, flip: puzzle.orientation === 'black' }, parts: [words.trim()], line }];
   });
   return [...(set.rationale ? [{ id: 'why', spot: null, parts: [set.rationale], begins: set.id }] : []), ...over];
 }

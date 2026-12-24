@@ -7,6 +7,8 @@ import { lineFrom } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type GameSubject, type Subject } from '../store/model';
 import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
+import { whereOf } from './messages';
+import { readMoves } from './moves';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
 const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
@@ -112,6 +114,16 @@ describe('puzzles', () => {
     const one = at(2, { a: { result: 'solved', firstTry: true }, b: { result: 'failed', firstTry: false } });
     expect(words(toldOf(one, NOTHING))).toEqual(['Three on the same idea.', '**Yes.** Why a works.', 'Here it is. 1.e4']);
     expect(standsOf(one, NOTHING)).toBeNull();
+  });
+
+  test('the moves told of one that is over can still be pressed when the next is on the board, also the mistake it came from', () => {
+    const [one, reply] = LINE.moves;
+    const mine = { ...puzzle('a'), fen: one!.fen, lead_in: { uci: one!.uci, san: one!.san }, fen_before_lead_in: START_FEN, solution: [{ uci: reply!.uci, san: reply!.san }], explanation: 'Your 1.e4 was a slip. Black goes on with 1...c6. Better was 1.d4.' };
+    const own = { ...set, puzzles: [mine, puzzle('b')] } as unknown as PuzzleSet;
+    const next = board({ kind: 'puzzles', id: 's', title: null, count: 2, done: 1, resume: null, waits: null, session: sessionAt({ set: own, progress: { version: 1, results: { a: { result: 'solved', firstTry: true } } as never } }, 1, 0) });
+    const told = toldOf(next, NOTHING)[1]!;
+    const { pieces } = readMoves(told.parts.map(String), [told.line!], whereOf(told.spot, null));
+    expect(pieces.flat().flatMap((piece) => (piece.kind === 'move' ? [piece.number + piece.san] : []))).toEqual(['1.e4', '1...c6', '1.d4']);
   });
 
   test('a skipped one has a word of its own, which tells no move', () => {

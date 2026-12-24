@@ -93,7 +93,7 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
       <div ref={scroller} className="scroll" tabIndex={-1}>
         <ol ref={list} className="talk" aria-label="The talk" data-long={entries.length > LONG || undefined} {...keys}>
           {entries.slice(from).map((entry, index) => {
-            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: around.lines, at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
+            if (entry.kind === 'told') return <Line key={entry.row.id} row={entry.row} starts now={isNow(entry.row, now)} about={{ lines: [...(entry.row.line ? [entry.row.line] : []), ...around.lines], at: whereOf(entry.row.spot, null) }} hands={around.hands} />;
             const { item } = entry;
             if (item.kind === 'notice') return <li key={item.id} className="aside" data-row={item.id} data-starts>{item.text}</li>;
             if (item.kind === 'user') return <Mine key={item.id} item={item} day={days.get(item.id) ?? null} />;

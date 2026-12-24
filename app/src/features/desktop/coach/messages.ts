@@ -33,6 +33,8 @@ export interface Told extends Row {
   readonly speaker?: { readonly color: Color; readonly name: string; readonly seconds: number | null };
   /** A quiet line under the words. */
   readonly note?: string | null;
+  /** The moves it tells of, where the board has gone on to something else: those of a puzzle that is over. */
+  readonly line?: KnownLine;
   /** The wrong try it is about: the puzzle, and how many there were with it. What was said after that try stands after it. */
   readonly tried?: { readonly puzzle: string; readonly count: number };
   /** The position a game ended in. What was asked about that stands after the end. */
