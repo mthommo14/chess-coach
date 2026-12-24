@@ -204,8 +204,9 @@
   padding: 0;
   font-weight: 600;
 }
-.told.bad {
-  color: var(--red);
+.told.bad,
+.told em {
+  color: var(--g);
 }
 
 @media (hover: hover) {

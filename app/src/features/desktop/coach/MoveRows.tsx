@@ -4,7 +4,7 @@
 import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { sayMove } from '../format';
-import { gradeName, GRADE_SYMBOL, isRed, type Grade } from '../reviewModel';
+import { gradeName, GRADE_SYMBOL, isColoured, type Grade } from '../reviewModel';
 import type { Line } from '../store/model';
 import { Notation } from '../ui';
 import type { Laid } from './branch';
@@ -144,14 +144,14 @@ function Move({ cell, number = '', said = number && `${number} `, grade, on, sto
       {number ? <span className="num" aria-hidden>{number}</span> : null}
       <button
         type="button"
-        className={`ply${on ? ' on' : ''}${grade && isRed(grade) ? ' bad' : ''}${point ? ' point' : ''}`}
+        className={`ply${symbol ? ` ${grade}` : ''}${on ? ' on' : ''}${grade && isColoured(grade) ? ' bad' : ''}${point ? ' point' : ''}`}
         aria-label={`${said}${sayMove(cell.san)}${grade && symbol ? `, ${gradeName(grade).toLowerCase()}` : ''}${point ? ', the point of the line' : ''}`}
         aria-current={on || undefined}
         tabIndex={stop ? 0 : -1}
         onClick={() => onPress(cell.ply)}
       >
         <Notation san={cell.san} />
-        {symbol ? <em className={grade!}>{symbol}</em> : null}
+        {symbol ? <em>{symbol}</em> : null}
       </button>
     </>
   );

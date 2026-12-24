@@ -54,13 +54,16 @@ const TEXT: readonly (readonly [string, readonly string[]])[] = [
   ['sheet', ['pen']],
   ['on-chosen', ['chosen']],
 ];
+/** Those that are neither red nor green. */
+const GRADES = ['brilliant', 'inaccuracy', 'mistake'];
 /** And besides that on paper and on the copy. */
 const WRITTEN: readonly (readonly [string, readonly string[]])[] = [
   ['ink-3', ['sunk', 'pen-2']],
   ['red', ['sheet', 'sunk']],
   ['ok', ['sheet', 'sunk']],
-  ['sheet', ['red']],
-  ...['brilliant', 'inaccuracy', 'mistake'].map((grade) => [grade, ['sheet']] as const),
+  // The move on the board stands on the colour of its grade.
+  ['sheet', ['red', 'mistake']],
+  ...GRADES.map((grade) => [grade, ['sheet', 'sunk']] as const),
 ];
 
 describe.each(['light', 'dark'])('%s', (theme) => {
@@ -75,7 +78,7 @@ describe.each(['light', 'dark'])('%s', (theme) => {
     expect(low(copy, [...TEXT, ...WRITTEN, ['on-key', ['key']]], 4.5)).toEqual([]);
 
     const ebony = { ...page, ...rule("[data-ground='ebony']") };
-    expect(low(ebony, [...TEXT, ['ink-3', ['sunk']], ['red', ['sheet']], ['ok', ['sheet']], ['on-key', ['key']]], 4.5)).toEqual([]);
+    expect(low(ebony, [...TEXT, ['ink-3', ['sunk']], ['red', ['sheet']], ['ok', ['sheet']], ...GRADES.map((grade) => [grade, ['sheet']] as const), ['on-key', ['key']]], 4.5)).toEqual([]);
 
     const top = { ...page, ...rule("[data-ground='table']") };
     expect(low(top, [...TEXT, ['ink', ['table-hi', 'table-lo']], ['red', ['sheet', 'table-hi']], ['ok', ['sheet', 'table-hi']], ['ink-3', ['table-hi', 'table-lo']]], 4.5)).toEqual([]);

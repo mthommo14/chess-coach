@@ -216,10 +216,10 @@ function Told({ saying }: { readonly saying: Saying }) {
   if (words.kind === 'start') return <span className="told move"><span>Start</span></span>;
   const { number, san, grade, bad } = words;
   return (
-    <span className={`told move${bad ? ' bad' : ''}`}>
+    <span className={`told move${grade ? ` ${grade}` : ''}${bad ? ' bad' : ''}`}>
       <span>{number}</span>
       <Notation san={san} />
-      {grade ? <span>{GRADE_SYMBOL[grade]}</span> : null}
+      {grade ? <em>{GRADE_SYMBOL[grade]}</em> : null}
     </span>
   );
 }

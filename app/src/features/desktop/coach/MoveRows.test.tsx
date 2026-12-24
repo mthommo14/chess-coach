@@ -91,6 +91,8 @@ test('a grade is said and marked', () => {
   const bad = page.box.querySelector('.ply.bad')!;
   expect(bad.getAttribute('aria-label')).toBe('2... knight c6, blunder');
   expect(bad.querySelector('em')!.textContent).toBe('??');
+  // The name of its grade brings its colour, which is the same on the board and on the graph.
+  expect(bad.classList.contains('blunder')).toBe(true);
 });
 
 test('a step draws the row that it leaves and the one that it comes to, and no other', () => {

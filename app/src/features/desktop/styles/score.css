@@ -72,14 +72,14 @@
   font-weight: 700;
 }
 .ply.bad {
-  color: var(--red);
+  color: var(--g);
 }
 .ply.on {
   background: var(--pen);
   color: var(--sheet);
 }
 .ply.on.bad {
-  background: var(--red);
+  background: var(--g);
 }
 .ply.on em {
   color: inherit;

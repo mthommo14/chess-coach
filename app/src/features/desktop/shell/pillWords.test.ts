@@ -30,7 +30,7 @@ test('in a game that is gone through it is the move on the board, and before the
   expect(read(board({ subject: GAME }))).toBe('example_friend');
 });
 
-test('a move that gave something away has its sign, and a mistake is red', () => {
+test('a move that gave something away has its sign, and a mistake is wholly in the colour of its grade', () => {
   const graded = (label: string) => ({ id: 'g_1', moves: [{ label: 'Best', mark: null }, { label, mark: null }] }) as unknown as GameReview;
   const review = graded('Blunder');
   const of = board({ subject: GAME, line: { ...moves('e2e4', 'f7f6'), cursor: 2 } });

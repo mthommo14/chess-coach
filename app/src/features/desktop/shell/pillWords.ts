@@ -4,14 +4,14 @@ import type { AiGame, GameReview } from '@/api/types';
 
 import type { Control } from '../board/controlTable';
 import { gradesFor } from '../board/plies';
-import { gradeOf, isRed, worthMarking, type Grade } from '../reviewModel';
+import { gradeOf, isColoured, worthMarking, type Grade } from '../reviewModel';
 import { nameAt } from '../store/line';
 import type { Board } from '../store/model';
 import { isAgainst, isGame, owesMove } from '../store/play';
 import { NO_STOCKFISH, saidInPuzzle, type Strip } from '../store/status';
 
 export type PillWords =
-  /** "20.Ne2??", in red where it is `bad`. */
+  /** "20.Ne2??", all of it in the colour of its grade where it is `bad`, and else only the sign. */
   | { readonly kind: 'move'; readonly number: string; readonly san: string; readonly grade: Grade | null; readonly bad: boolean }
   /** Before the first move of a game. It takes the place of a move, so that the steps beside it are where they will be. */
   | { readonly kind: 'start' }
@@ -44,5 +44,5 @@ export function pillWords(board: Board, strip: Strip, controls: readonly Control
   if (!move) return line.moves.length > 0 && (subject.kind === 'game' || subject.kind === 'ai') ? { kind: 'start' } : says(strip.left);
   const labels = (ai?.moves ?? []).map(({ label }): Grade | null => (label ? gradeOf({ label, mark: null }) : null));
   const grade = gradesFor(board, review, labels)(line.cursor - 1);
-  return { kind: 'move', number: nameAt(line, line.cursor)!.slice(0, -move.san.length), san: move.san, grade: grade && worthMarking(grade) ? grade : null, bad: grade !== null && isRed(grade) };
+  return { kind: 'move', number: nameAt(line, line.cursor)!.slice(0, -move.san.length), san: move.san, grade: grade && worthMarking(grade) ? grade : null, bad: grade !== null && isColoured(grade) };
 }

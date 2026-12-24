@@ -27,7 +27,7 @@ Each material means one thing, and is used for nothing else.
 | Ebony | What is in the hand or there for a moment: the pill, a menu, a tip. And the one main button of a sheet |
 | The wood of a board | Whose thread it is. Nothing else has that colour except the lip of its boards and the dot of its row |
 | Ballpoint blue | What can be pressed in a text, and what is chosen |
-| Red pencil | A mistake on the board. A page that could not load is told in plain ink |
+| Red pencil | A blunder, and an answer that was wrong. A mistake is orange and an inaccuracy yellow-brown, each the same on the board, the scoresheet, the graph and in the pill. A page that could not load is told in plain ink |
 | Green | A right answer, a better move |
 
 ## Type

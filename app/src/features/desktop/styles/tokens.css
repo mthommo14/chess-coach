@@ -219,7 +219,7 @@
   /* Ballpoint: what can be pressed in a text, and what is chosen. */
   --pen: #1d43ad;
   --pen-2: #e6ebfa;
-  /* Red pencil for mistakes, green for right. The grades between them are for moves. */
+  /* Red pencil for blunders, green for right. The grades between them are for moves. */
   --red: #b3261e;
   --red-2: #fbe8e5;
   --ok: #1c6b40;
@@ -524,6 +524,9 @@
   --pen-2: var(--ebony-2);
   --red: #ffab9e;
   --ok: #8ad8a6;
+  --brilliant: #6fd8de;
+  --inaccuracy: #ecc56a;
+  --mistake: #f5ab6c;
   --key: var(--on-ebony);
   --on-key: #16201b;
   --raised: var(--ebony-3);
