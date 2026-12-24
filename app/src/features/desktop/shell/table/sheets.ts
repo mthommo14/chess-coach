@@ -1,7 +1,7 @@
 // Putting a sheet away and bringing it back, by a button or a key. Only on a table: a phone has no room for sheets of its own.
 import { flushSync } from 'react-dom';
 
-import type { SheetName } from '../../geometry';
+import type { Moved, SheetName } from '../../geometry';
 import { toBoard } from '../Skips';
 import { kept, withSheet } from './kept';
 import { toggled } from './moving';
@@ -15,16 +15,17 @@ const sheet = (name: SheetName) => document.querySelector<HTMLElement>(`[data-sh
 const tongue = (name: SheetName) => document.querySelector<HTMLElement>(`[data-tongue="${name}"]`);
 
 /** Whoever was in it with the keyboard goes on at what brings it back, and the other way round. */
-function set(name: SheetName, open: boolean) {
+function set(name: SheetName, open: boolean, next = withSheet(kept.get(), name, open)) {
   const at = document.activeElement;
   const along = open ? at === tongue(name) : (sheet(name)?.contains(at) ?? false);
-  flushSync(() => kept.set(withSheet(kept.get(), name, open)));
+  flushSync(() => kept.set(next));
   // The list has no tongue: the menu brings it back, and its key.
   if (along) (open ? sheet(name)?.querySelector<HTMLElement>('.put-away') : (tongue(name) ?? toBoard()))?.focus({ preventScroll: true });
 }
 
 export const putAway = (name: SheetName) => set(name, false);
-export const bringBack = (name: SheetName) => set(name, true);
+/** `as` is how a hand has laid it, and without that it lies as it did. */
+export const bringBack = (name: SheetName, as?: Moved) => set(name, true, as);
 
 /** On a page of the library only the list lies there. */
 const isThere = (name: SheetName) => {

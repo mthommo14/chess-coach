@@ -183,6 +183,32 @@ test('a sheet that is pulled so narrow that it goes comes back when the hand tur
   expect(kept.get().talk).toEqual({ ...UNMOVED.talk, open: false });
 });
 
+test('a sheet that was put away is pulled in again by what looks out of it, and goes back with a hand that turns round', () => {
+  doing(() => toggleSheet('talk'));
+  const [before, board] = [kept.get(), place(find('main'))];
+  const tongue = find('[data-tongue="talk"]');
+  // Its edge is under the hand, and the board makes room when it is wide enough to be read.
+  pull(tongue, [1434, 170], [1340, 170]);
+  expect(sheet('talk').hasAttribute('data-away')).toBe(false);
+  expect([place(sheet('talk'))[0], place(find('main'))]).toEqual([1340, board]);
+  hand('pointermove', 1000, 170, 100);
+  frame();
+  expect(Math.abs(place(sheet('talk'))[0]! - 1000)).toBeLessThanOrEqual(1);
+  expect(place(find('main'))[0]).toBeLessThan(board[0]!);
+  expect(kept.get()).toBe(before);
+  // Back at the edge it is not wanted, and the end of the pull is no press.
+  hand('pointermove', 1430, 170, 100);
+  frame();
+  hand('pointerup', 1430, 170);
+  doing(() => tongue.click());
+  expect(kept.get()).toBe(before);
+  expect(sheet('talk').hasAttribute('data-away')).toBe(true);
+  pull(tongue, [1434, 170], [1000, 170]);
+  hand('pointerup', 1000, 170);
+  expect(kept.get().talk).toMatchObject({ open: true, side: 'r', w: Number.parseInt(sheet('talk').style.width, 10) });
+  expect(find('[data-tongue="talk"]')).toBeNull();
+});
+
 test('the arrow keys pull it as well, and Enter gives the best size', () => {
   const from = lies('talk');
   const grip = find('.grip');

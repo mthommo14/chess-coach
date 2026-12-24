@@ -159,6 +159,12 @@ html[data-scrolls] {
 .tongue {
   border-radius: 0 8px 8px 0;
   box-shadow: var(--shadow-sheet);
+  touch-action: none;
+}
+/* The hand has the whole sheet, and the names that stood beside the board are on it. */
+.tongue[data-held],
+.app:has(> .tongue[data-tongue='score'][data-held]) .stage .side-line {
+  opacity: 0;
 }
 .tongue.r {
   border-radius: 8px 0 0 8px;
