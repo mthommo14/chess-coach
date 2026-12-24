@@ -70,10 +70,10 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
 }) {
   const { scroller, list, away, toEnd } = useFollowing(chat.turn.startedAt, chat.items.findLast((item) => item.kind === 'user')?.id ?? null, answers, step);
   const keys = useTalkKeys(list);
-  const said = useSaid(chat, read);
   const last = chat.items.at(-1);
   // The message about a new player's games also goes on, and nobody has asked the coach for that.
   const thinks = last?.kind === 'assistant' && last.status === 'streaming' && chat.turn.status !== 'idle';
+  const said = useSaid(chat, read, thinks);
   // While ChessBrain is not running the question waits, and the line about that is read out.
   const { away: waits } = useServer();
   const newest = useOnce(!thinks ? said : waits ? '' : 'The coach is thinking.');
@@ -140,12 +140,15 @@ function useStands(): boolean {
   return stands;
 }
 
-/** What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened. */
-function useSaid(chat: ChatState, read: boolean): string {
+/**
+ * What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened, or
+ * when something else was asked: where no answer comes to that, the one before it would be read again.
+ */
+function useSaid(chat: ChatState, read: boolean, thinks: boolean): string {
   const done = chat.items.findLast((item): item is AssistantItem => item.kind === 'assistant' && item.status !== 'streaming');
   const [from, setFrom] = useState({ read, id: done?.id });
   // Words that were read from the server are old ones too.
-  if (read !== from.read) setFrom({ read, id: done?.id });
+  if (read !== from.read || (thinks && done?.id !== from.id)) setFrom({ read, id: done?.id });
   return done && done.id !== from.id ? spokenAnswer(done) : '';
 }
 
