@@ -23,7 +23,7 @@ import json
 import logging
 import os
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import chess
@@ -323,17 +323,17 @@ class Turn:
 
 class WhoPays:
     """Who pays for what Claude is asked, and the day's limit for it when that is an API key and not the plan. The
-    chat has one, and so has whatever else asks Claude through the SDK (`label.py`)."""
+    chat has one, and so has whatever else asks Claude through the SDK (`label.py`). `asks_claude` is False while
+    somebody else is asked, who has a limit of their own."""
 
-    def __init__(self) -> None:
+    def __init__(self, asks_claude: Callable[[], bool] = lambda: True) -> None:
+        self.asks_claude = asks_claude
         self.paid_by: str | None = None  # where Claude Code said its credential came from, in the last session
 
     def a_key(self) -> bool:
         """Whether Claude is paid for by an API key and not by the plan. The environment says so before the first
         call, and Claude Code says in every session where its credential came from."""
-        return not openrouter.enabled() and (
-            bool(os.environ.get("ANTHROPIC_API_KEY")) or self.paid_by not in ON_THE_PLAN
-        )
+        return self.asks_claude() and (bool(os.environ.get("ANTHROPIC_API_KEY")) or self.paid_by not in ON_THE_PLAN)
 
     @contextlib.asynccontextmanager
     async def set_aside(self, most: float) -> AsyncIterator[paid.Call | None]:
@@ -370,7 +370,7 @@ class ChatManager:
     def __init__(self) -> None:
         self.turns: dict[str, Turn] = {}
         self.status = "unknown"  # until `probe` or a question has shown whether the coach is "ready" or "unavailable"
-        self.pays = WhoPays()
+        self.pays = WhoPays(lambda: not openrouter.enabled())
         self._background: set[asyncio.Task] = set()  # wind-downs of turns whose app went away
 
     # ----- sessions -----
