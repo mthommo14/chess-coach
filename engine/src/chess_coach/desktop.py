@@ -228,6 +228,7 @@ def router() -> APIRouter:
         time_class: Literal["rapid", "blitz", "bullet", "daily", "all"] | None = None,
         q: Annotated[str, Query(max_length=100)] = "",
         yours: bool = True,
+        analysed: bool | None = None,
         sort: Literal[tuple(review.SORTS)] = "played",
         order: Literal["asc", "desc"] = "desc",
         limit: int = 20,
@@ -237,8 +238,8 @@ def router() -> APIRouter:
             raise ApiError(400, "bad_request", "limit is 1 to 100 and offset is 0 to 1,000,000.")
         kind = time_class or ("all" if q.strip() or not yours else config.time_class())
         with db.connect():  # opening the file is most of the work, and while it is open the others share it
-            found, total = review.list_games(limit, offset, None if kind == "all" else kind, None, outcome, q, yours,
-                                             sort, order == "asc")  # fmt: skip
+            found, total = review.list_games(limit, offset, None if kind == "all" else kind, analysed, outcome, q,
+                                             yours, sort, order == "asc")  # fmt: skip
             ids = [g["id"] for g in found]
             fresh, boards, graphs = review.freshness(), pictures.of_games(ids), review.graphs(ids)
         found = [g | {"board": boards[g["id"]], "graph": graphs.get(g["id"])} for g in found]

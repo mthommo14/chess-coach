@@ -30,7 +30,7 @@ from chess_coach import exchange, stockfish, triage
 from chess_coach.collect import played_in
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir, raw_dir, time_zone, username
 from chess_coach.lazy import pl, schemas
-from chess_coach.stockfish import ENGINE_NAME, MATE_CP, win_pct
+from chess_coach.stockfish import MATE_CP, SEARCHED_BY, win_pct
 
 DRAWS = {"agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"}
 
@@ -150,13 +150,13 @@ def accuracy(mover_win_before: float, mover_win_after: float) -> float:
     return round(max(0.0, min(100.0, raw)), 2)
 
 
-def evaluate(engine, board: chess.Board, depth: int, game_id: str):
+def evaluate(engine, board: chess.Board, depth: int):
     """Return (cp, mate, pv), White's point of view."""
     if board.is_checkmate():
         return (-MATE_CP if board.turn == chess.WHITE else MATE_CP), None, []
     if board.is_game_over():
         return 0, None, []
-    info = engine.analyse(board, chess.engine.Limit(depth=depth), game=game_id)
+    info = engine.analyse(board, chess.engine.Limit(depth=depth))
     score = info["score"].white()
     return score.score(mate_score=MATE_CP), score.mate(), info.get("pv", [])
 
@@ -181,20 +181,27 @@ def analyse_game(engine, game: dict, depth: int, on_move: Progress | None = None
     nodes, positions = read_positions(game)
     evals = []
     for i, b in enumerate(positions):
-        evals.append(evaluate(engine, b, depth, game["game_id"]))
+        evals.append(evaluate(engine, b, depth))
         if on_move and i:
             on_move(i, len(nodes))
-    return _with_endings(engine, game, nodes, positions, evals, depth)
+    return with_endings(game, nodes, positions, evals, depth, _one_by_one(engine, positions))
 
 
-def _with_endings(engine, game: dict, nodes: list, positions: list[chess.Board], evals: list, depth: int) -> list[dict]:
-    """The rows of a game that was searched at `depth`, once `triage.endings` asks for nothing more."""
+def _one_by_one(engine, positions: list[chess.Board]) -> Callable[[list[int]], list[tuple]]:
+    return lambda some: [
+        evaluate(engine, positions[i], triage.depth_of(positions[i], triage.ENDING_DEPTH)) for i in some
+    ]
+
+
+def with_endings(game: dict, nodes: list, positions: list[chess.Board], evals: list, depth: int,
+                 look_deeper: Callable[[list[int]], list[tuple]]) -> list[dict]:  # fmt: skip
+    """The rows of a game whose every position was searched at `depth`, once `triage.endings` asks for nothing more.
+    `look_deeper` gives the evaluations of some positions at the depth of an ending."""
     deep: set[int] = set()
     rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
     while again := triage.endings(rows, deep):
-        for i in again:
-            deeper = triage.depth_of(positions[i], triage.ENDING_DEPTH)
-            evals[i] = evaluate(engine, positions[i], deeper, game["game_id"])
+        for i, found in zip(again, look_deeper(again), strict=True):
+            evals[i] = found
         deep.update(again)
         rows = move_rows(game, nodes, positions, evals, [depth] * len(positions))
     return rows
@@ -213,7 +220,7 @@ def _again(engine, game: dict, rows: list[dict]) -> list[dict]:
         evals.append((r["eval_before_cp"], r["mate_before"], [chess.Move.from_uci(uci) for uci in pv]))
     evals.append((rows[-1]["eval_after_cp"], None, []))
     before = list(evals)
-    found = _with_endings(engine, game, nodes, positions, evals, rows[0]["depth"])
+    found = with_endings(game, nodes, positions, evals, rows[0]["depth"], _one_by_one(engine, positions))
     same = [old is new for old, new in zip(before, evals, strict=True)]
     return [old if same[i] and same[i + 1] else new for i, (old, new) in enumerate(zip(rows, found, strict=True))]
 
@@ -303,7 +310,7 @@ def move_rows(game: dict, nodes: list, positions: list[chess.Board], evals: list
                 "mat_b": mat[chess.BLACK],
                 "non_pawn": non_pawn,
                 "depth": min(depths[i], depths[i + 1]),
-                "engine": ENGINE_NAME,
+                "engine": SEARCHED_BY,
             }
         )
     return rows

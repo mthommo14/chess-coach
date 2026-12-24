@@ -37,9 +37,9 @@ BEST = "best"  # in the place of a move: the one that Stockfish would play
 
 
 class _Searches:
-    """What Stockfish found, by position and depth. Kept, because a second search can differ by a few points and the
-    player sees both. For the same reason whoever asks for a search that is still going on waits for that one: the board
-    is described while its line is worked out, and both look at the same positions."""
+    """What Stockfish found, by position and depth. Kept, because a second search that its time cuts short can
+    differ by a few points and the player sees both. For the same reason whoever asks for a search that is still going
+    on waits for that one: the board is described while its line is worked out, and both look at the same positions."""
 
     def __init__(self, most: int) -> None:
         self._most = most

@@ -59,6 +59,7 @@ def test_the_games_list(client):
     assert first["analysed"] and first["outcome"] == "lost" and first["verdict"]
     assert [g["id"] for g in client.get("/api/games?outcome=lost").json()["games"]] == ["900001"]
     assert client.get("/api/games?time_class=blitz").json()["total"] == 0
+    assert [client.get(f"/api/games?analysed={one}").json()["total"] for one in ("true", "false")] == [2, 1]
     _error(client.get("/api/games?limit=0"), 400, "bad_request")
     _error(client.get("/api/games?outcome=resigned"), 400, "bad_request")
 

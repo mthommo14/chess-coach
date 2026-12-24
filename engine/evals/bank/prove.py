@@ -103,7 +103,7 @@ class Position:
     def _search(self, lines: int = 1, only: str | None = None) -> list:
         moves = [self.b.parse_san(only)] if only else None
         limit = chess.engine.Limit(depth=self.depth)
-        return self.engine.analyse(self.b, limit, multipv=lines, root_moves=moves, game=object())
+        return self.engine.analyse(self.b, limit, multipv=lines, root_moves=moves)
 
     def best(self) -> str:
         return self.top(1)[0]

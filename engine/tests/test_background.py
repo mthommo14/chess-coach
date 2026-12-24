@@ -169,7 +169,7 @@ def test_a_job_fetches_the_opening_book_and_does_without_it_when_it_cannot(data_
 
 def test_a_game_says_how_many_moves_are_done(monkeypatch):
     g, told = games.game(), []
-    monkeypatch.setattr(analyse, "evaluate", lambda engine, board, depth, game_id: (games.EVALS[board.ply()], None, []))
+    monkeypatch.setattr(analyse, "evaluate", lambda engine, board, depth: (games.EVALS[board.ply()], None, []))
     analyse.analyse_game(None, g, 18, lambda done, total: told.append((done, total)))
     assert told == [(n, 14) for n in range(1, 15)]
 

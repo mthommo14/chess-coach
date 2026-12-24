@@ -32,7 +32,8 @@ def look(game: dict, workers: int, on_news: News, on_progress: analyse.Progress)
     with stockfish.side_by_side(min(workers, len(positions))) as ask:
 
         def search(i: int, depth: int) -> concurrent.futures.Future[tuple]:
-            return ask(lambda engine: analyse.evaluate(engine, positions[i], depth, game["game_id"]))
+            board = positions[i].copy()  # `rows` plays moves on the others and takes them back, to write them down
+            return ask(lambda engine: analyse.evaluate(engine, board, depth))
 
         evals = [found.result() for found in [search(i, quick.SCAN_DEPTH) for i in range(len(positions))]]
         depths = [quick.SCAN_DEPTH] * len(positions)
@@ -41,12 +42,14 @@ def look(game: dict, workers: int, on_news: News, on_progress: analyse.Progress)
             return analyse.move_rows(game, nodes, positions, evals, depths)
 
         doubtful = quick.positions_of(triage.flagged(rows()))
-        waiting, deep, trusted = set(doubtful), set(), 0
+        waiting, trusted = set(doubtful), 0
+        plain: dict[int, tuple] = {}  # what was found at the depth of every game
+        deep: dict[int, tuple] = {}  # and deeper, in an ending
 
         def settled() -> int:
             """How many moves nothing will be changed about. A move needs the position before it and the one after."""
             now = max(0, min(waiting, default=len(positions)) - 1)
-            if now > trusted and (again := triage.endings(rows(), deep)):
+            if now > trusted and (again := triage.endings(rows(), set(deep))):
                 return min(now, max(0, again[0] - 1))
             return now
 
@@ -55,25 +58,27 @@ def look(game: dict, workers: int, on_news: News, on_progress: analyse.Progress)
             searches = {search(i, depth if depth == DEPTH else triage.depth_of(positions[i], depth)): i for i in some}
             for found in concurrent.futures.as_completed(searches):
                 i = searches[found]
-                evals[i], depths[i] = found.result(), DEPTH  # a row has the depth that every game has at the least
+                (deep if depth > DEPTH else plain)[i] = found.result()
+                evals[i], depths[i] = deep.get(i) or plain[i], DEPTH  # the depth that every game has at the least
                 waiting.discard(i)
-                if depth > DEPTH:
-                    deep.add(i)
                 # There is one position more than there are moves.
                 on_progress(max(0, depths.count(DEPTH) - 1), len(nodes))
                 if (now := settled()) > trusted:
                     trusted = now
                     on_news(rows(), trusted)
 
-        def dig_in_endings() -> None:
-            while again := triage.endings(rows(), deep):
-                dig(again, triage.ENDING_DEPTH)
+        def look_deeper(some: list[int]) -> list[tuple]:
+            dig([i for i in some if i not in deep], triage.ENDING_DEPTH)
+            return [deep[i] for i in some]
 
         dig(doubtful, DEPTH)
-        dig_in_endings()
-        dig([i for i in range(len(positions)) if depths[i] < DEPTH], DEPTH)
-        dig_in_endings()
-        return rows()
+        while again := triage.endings(rows(), set(deep)):
+            dig(again, triage.ENDING_DEPTH)
+        dig([i for i in range(len(positions)) if i not in plain], DEPTH)
+        # Until here the scan still had a say in which positions of an ending were searched deeper. In the end only the
+        # rule of every other game has, or the same game would get other marks from the pipeline.
+        whole = [plain[i] for i in range(len(positions))]
+        return analyse.with_endings(game, nodes, positions, whole, DEPTH, look_deeper)
 
 
 def stored(game: dict) -> list[dict]:

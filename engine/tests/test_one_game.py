@@ -1,8 +1,10 @@
 """One game that somebody waits for: read at once, looked at a part at a time, and put among the others by itself."""
 
+import time
 from types import SimpleNamespace
 
 import chess
+import chess.engine
 import pytest
 from fastapi.testclient import TestClient
 
@@ -21,6 +23,7 @@ from chess_coach import (  # fmt: skip
     openings,
     pasted,
     puzzles,
+    quick,
     state,
     stockfish,
     triage,
@@ -41,7 +44,7 @@ ENDING = """[White "Alex"]
 """
 
 
-def evaluate(_engine, board, _depth, _game_id):
+def evaluate(_engine, board, _depth):
     """No Stockfish: White blunders with every fourth ply, and gets it back."""
     return (-250 if board.ply() % 4 == 1 else 30), None, list(board.legal_moves)[:1]
 
@@ -105,7 +108,7 @@ def test_a_game_against_stockfish_here_is_not_called_somebody_elses(client):
 def test_what_is_told_of_a_game_is_settled_and_grows_from_its_start(monkeypatch):
     seen, news, counted = [], [], []
 
-    def look(_engine, board, depth, _game_id):
+    def look(_engine, board, depth):
         seen.append((depth, board.ply()))
         return games.EVALS[board.ply()], None, []
 
@@ -136,7 +139,7 @@ def test_in_an_ending_the_mark_stands_at_the_move_that_threw_the_game_away(monke
     """Depth 18 saw the loss a move late, and called a move a mistake after which nothing had changed."""
     seen, news = [], []
 
-    def look(_engine, board, depth, _game_id):
+    def look(_engine, board, depth):
         n = 2 * (board.fullmove_number - 60) + (board.turn == chess.BLACK)
         seen.append((depth, n))
         return (0 if n < (3 if depth == triage.ENDING_DEPTH else 5) else -500), None, []
@@ -154,15 +157,31 @@ def test_in_an_ending_the_mark_stands_at_the_move_that_threw_the_game_away(monke
         assert [r["cls"] for r in told] == [r["cls"] for r in rows[: len(told)]]
 
 
+def test_the_review_somebody_waits_for_ends_with_the_marks_of_the_pipeline(monkeypatch):
+    """What the quick scan saw decided which positions of an ending were searched deeper, and three games of 31 got
+    another review from the pipeline. Here 62.Kh3 is in doubt after the scan, and next to its deeper numbers the
+    scan's own number after 62...Kh6 looks like a loss that is not there at depth 18."""
+
+    def look(_engine, board, depth):
+        n = 2 * (board.fullmove_number - 60) + (board.turn == chess.BLACK)
+        scan = [0, 0, 0, 0, 0, -90, -60, -60, -60]
+        return scan[n] if depth == quick.SCAN_DEPTH else -150 if depth == one_game.DEPTH else -100, None, []
+
+    monkeypatch.setattr(analyse, "evaluate", look)
+    game = games.game(pgn=KINGS)
+    alone = one_game.look(game, 1, lambda *_: None, lambda *_: None)
+    assert alone == analyse.analyse_game(None, game, one_game.DEPTH)
+
+
 def test_a_game_analysed_before_gets_the_marks_of_a_new_one(data_dir, monkeypatch, capsys):
-    def look(_engine, board, depth, _game_id):
+    def look(_engine, board, depth):
         n = 2 * (board.fullmove_number - 60) + (board.turn == chess.BLACK)
         return (0 if n < (3 if depth == triage.ENDING_DEPTH else 5) else -500), None, [next(iter(board.legal_moves))]
 
     monkeypatch.setattr(analyse, "evaluate", look)
     game, other = games.game(pgn=KINGS), games.game(game_id="another")
     nodes, positions = analyse.read_positions(game)
-    shallow = [look(None, b, 18, "") for b in positions]
+    shallow = [look(None, b, 18) for b in positions]
     before = analyse.move_rows(game, nodes, positions, shallow, [18] * len(positions))
     assert [r["ply"] for r in before if r["cls"] == "Blunder"] == [5]
     config.parquet_dir().mkdir(parents=True)
@@ -342,7 +361,7 @@ def test_games_of_others_have_a_list_of_their_own(client, no_later_steps):
 
 
 def test_a_game_from_a_set_up_position_is_reviewed(client, no_later_steps, monkeypatch):
-    monkeypatch.setattr(analyse, "evaluate", lambda _e, board, _d, _g: (900, None, list(board.legal_moves)[:1]))
+    monkeypatch.setattr(analyse, "evaluate", lambda _e, board, _d: (900, None, list(board.legal_moves)[:1]))
     game_id, job_id = job_of(client, ENDING, side="black")
     waiting = client.get(f"/api/games/{game_id}").json()
     assert waiting["start_fen"].startswith("8/8/4k3/3pp3") and waiting["line"][0] == {"uci": "d5d4", "san": "d4"}
@@ -370,6 +389,58 @@ def test_the_moves_of_an_opening_from_another_position_are_not_that_opening(clie
     assert "opening" not in {phase for phase in tables()["events"]["phase"]}
     usual = keep(client, pgn("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5", "Alex", "Sam", "0-1"))
     assert usual != game_id and len(pasted.stored()) == 2
+
+
+def test_the_same_game_gets_the_same_marks_from_any_number_of_processes(monkeypatch):
+    """The review of one game had two moments in one run and four in the next. Each process searched with what it
+    remembered of the positions it happened to get before, and a move near a band got another mark."""
+    monkeypatch.setattr(one_game, "DEPTH", 12)
+    game = games.game(pgn=OPERA)
+
+    def look(workers: int) -> list[dict]:
+        return one_game.look(game, workers, lambda *_: None, lambda *_: None)
+
+    alone = look(1)
+    assert len(alone) == 33 and look(4) == alone and look(7) == alone
+
+
+def test_a_search_never_sees_a_board_that_the_rows_are_being_made_from(monkeypatch):
+    """To write a move down, python-chess plays it on the board and takes it back. A search that read the board in that
+    moment was about the next position, and one game in a hundred had a blunder that was told as an excellent move."""
+    move_rows = analyse.move_rows
+
+    def slowly(game, nodes, positions, evals, depths):
+        for b, node in zip(positions, nodes, strict=False):
+            b.push(node.move)
+        time.sleep(0.02)
+        for b in positions[:-1]:
+            b.pop()
+        return move_rows(game, nodes, positions, evals, depths)
+
+    def look(_engine, board, _depth):
+        time.sleep(0.005)
+        return games.EVALS[board.ply()], None, []
+
+    monkeypatch.setattr(analyse, "move_rows", slowly)
+    monkeypatch.setattr(analyse, "evaluate", look)
+    rows = one_game.look(games.game(), 3, lambda *_: None, lambda *_: None)
+    assert [r["eval_after_cp"] for r in rows] == games.EVALS[1:]
+
+
+def test_what_stockfish_finds_does_not_depend_on_what_it_was_asked_before():
+    _, positions = analyse.read_positions(games.game())
+    positions.pop()  # checkmate, which there is nothing to ask about
+    limit = chess.engine.Limit(depth=12)
+
+    def ask_all(order: list[int], processes: int) -> dict[int, tuple]:
+        with stockfish.side_by_side(processes) as ask:
+            asked = {i: ask(lambda engine, b=positions[i]: engine.analyse(b, limit)) for i in order}
+            found = {i: search.result() for i, search in asked.items()}
+        return {i: (info["score"], info["pv"], info["nodes"]) for i, info in found.items()}
+
+    forwards = list(range(len(positions)))
+    first = ask_all(forwards, 3)
+    assert ask_all(forwards[::-1], 3) == first and ask_all(forwards, 1) == first
 
 
 def test_the_processes_of_stockfish_end_with_the_question(monkeypatch):

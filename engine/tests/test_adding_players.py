@@ -267,7 +267,7 @@ def quick_engine(monkeypatch):
     """No Stockfish: every fourth position is bad for White, so there are mistakes of theirs to name."""
     monkeypatch.setattr(stockfish.Engine, "analyse", None)
 
-    def evaluate(_engine, board, _depth, _game_id):
+    def evaluate(_engine, board, _depth):
         return (-250 if board.ply() % 4 == 1 else 30), None, list(board.legal_moves)[:1]
 
     monkeypatch.setattr(analyse, "evaluate", evaluate)

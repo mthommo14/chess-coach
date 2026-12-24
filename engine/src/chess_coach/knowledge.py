@@ -456,7 +456,7 @@ def _disagrees(engine: chess.engine.SimpleEngine, board: Board, depth: int) -> s
     first, last = board.positions[0], board.positions[-1]
 
     def look(at: chess.Board, **only) -> chess.engine.InfoDict:
-        return engine.analyse(at, chess.engine.Limit(depth=depth), game=object(), **only)
+        return engine.analyse(at, chess.engine.Limit(depth=depth), **only)
 
     def score(at: chess.Board, pov: chess.Color, **only) -> int:
         if at.is_game_over():

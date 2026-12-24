@@ -163,7 +163,7 @@ def test_stockfish_takes_a_side_at_a_step(monkeypatch):
 def reviewed(monkeypatch, game: dict, scores: list[int]) -> dict:
     """The game with its review, where Stockfish gives each position the score that is next."""
     left = iter(scores)
-    monkeypatch.setattr(analyse, "evaluate", lambda engine, b, depth, id: (next(left), None, list(b.legal_moves)[:1]))
+    monkeypatch.setattr(analyse, "evaluate", lambda engine, b, depth: (next(left), None, list(b.legal_moves)[:1]))
     monkeypatch.setattr(analyse.triage, "endings", lambda rows, deep: set())
     aigame.review(game, None)
     return game

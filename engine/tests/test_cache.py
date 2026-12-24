@@ -97,6 +97,17 @@ def test_what_is_not_worth_keeping_or_not_a_depth_is_searched(one, limit):
     assert one.searches == 2
 
 
+def test_what_was_found_in_another_way_is_not_the_answer(one):
+    """Before the memory was cleared for every search, an answer hung on what was asked earlier. Those are still kept
+    on the computers of players, under the bare name of the program."""
+    board = chess.Board()
+    found = one.analyse(board, DEPTH)
+    cache.file().unlink()
+    cache.keep(cache.question(stockfish.ENGINE_NAME, board, DEPTH), DEPTH, [found])
+    one.analyse(board, DEPTH)
+    assert one.searches == 2
+
+
 def test_nothing_is_kept_unless_the_application_turned_it_on(one, data_dir):
     cache.use(False)
     one.analyse(chess.Board(), DEPTH)
@@ -107,7 +118,7 @@ def test_the_coach_finds_what_the_pipeline_searched_while_every_process_is_busy(
     monkeypatch.setattr(shared, "WAIT", 0.1)
     monkeypatch.setattr(shared, "PROCESSES", 1)
     monkeypatch.setattr(shared, "_shared", shared._Shared())
-    found = one.analyse(chess.Board(), DEPTH, game="a game")
+    found = one.analyse(chess.Board(), DEPTH)
     with shared._shared.one():
         assert same(shared.analyse(chess.Board(), DEPTH), found)
         assert same(shared.analyse(chess.Board(), DEPTH, multipv=1)[0], found)

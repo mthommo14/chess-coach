@@ -22,7 +22,7 @@ WAIT = 60.0  # seconds in the queue before a player is told that it is busy
 class _Shared:
     def __init__(self) -> None:
         self.engines = [stockfish.Engine(SILENCE) for _ in range(PROCESSES)]
-        # The last one used is the next one taken: it is running, and remembers the position it was just asked about.
+        # The last one used is the next one taken: it is running, and the others may never have to start.
         self._free: queue.LifoQueue[stockfish.Engine] = queue.LifoQueue()
         for one in reversed(self.engines):
             self._free.put(one)
@@ -44,7 +44,7 @@ _shared = _Shared()
 
 def analyse(board: chess.Board, limit: chess.engine.Limit, multipv: int | None = None, **kwargs):
     """`stockfish.Engine.analyse` on a shared process. Blocking: call it from a worker thread."""
-    asked = cache.question(stockfish.ENGINE_NAME, board, limit, multipv, **kwargs)
+    asked = cache.question(stockfish.SEARCHED_BY, board, limit, multipv, **kwargs)
     if asked and (known := cache.find(asked)):  # nobody has to wait for a process to hear what is known
         return known if multipv is not None else known[0]
     with _shared.one() as engine:

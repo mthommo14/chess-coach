@@ -124,7 +124,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 `src/chess_coach/cache.py` keeps every finished search from depth 12 up in `stockfish.sqlite`, for the coach, the lessons, the puzzles and the pipeline together.
 A position that was searched when a game was analysed is then known at once when the coach is asked about it.
 
-- Only the very same question is answered from it: the same Stockfish build, position, depth, number of lines and choice of moves.
+- Only the very same question is answered from it: the same Stockfish build and size of its memory, position, depth, number of lines and choice of moves.
   A deeper result never answers a shallower question, because the numbers before and after a move must come from the same depth.
 - A search that its time limit cut short is not kept.
 - Positions belong to nobody, so all players share the file, in `config.shared_dir()`.
@@ -133,6 +133,23 @@ A position that was searched when a game was analysed is then known at once when
   It stops after 30 minutes, or `--minutes`, and the next run carries on from there.
 - The server and the command line turn it on.
   Tests and experiments do not, so there a search is a search.
+
+## The same marks every time
+
+A game that is reviewed twice gets the same marks, on any computer and with any number of Stockfish processes.
+
+- Every search starts with Stockfish's memory cleared (`ucinewgame`, in `stockfish.Engine.analyse`), so its answer hangs on the question alone.
+  Before that, each process still remembered the positions it happened to get earlier, and a move close to a band (0.05, 0.10 or 0.20 expected points lost) got another mark from one run to the next.
+- The searches behind the marks of a game end at a depth and never at a time.
+  The coach's own searches have a time limit as well, because somebody waits, and one that is cut short can differ from computer to computer.
+  Where a review has the position, the coach and the board quote the review's numbers.
+- Another Stockfish build, another depth or another `HASH_MB` gives other marks.
+  `stockfish.SEARCHED_BY` names what decides an answer: the kept searches are found under it, and `moves.parquet` has it in `engine`.
+
+Games that were analysed before that keep their marks, and rows with the bare name of the program in `engine` are those.
+Nothing analyses them again by itself.
+Kept searches from before are not used any more, and they make room as the file fills up.
+What was kept about puzzles and brilliant moves stays, because the rules did not change.
 
 ## Speed on Windows
 
@@ -257,7 +274,7 @@ Verification uses the same Stockfish build:
   It is rejected (reason `too_many_safe_moves`) when more than 25% of the legal moves are acceptable, because then it is not a puzzle.
   Each safe-move puzzle stores `safe_moves` (acceptable moves) and `legal_moves`; fewer safe moves is harder, and `search_my_puzzles` can order by fewest safe moves first.
   `refutation` is the stored depth-18 engine line after his move (up to 8 plies).
-- A second look at depth 18, the game-analysis depth, for every puzzle that passes, because depth 14 ranks moves a few points apart differently from run to run.
+- A second look at depth 18, the game-analysis depth, for every puzzle that passes, because depth 14 can rank moves a few points apart differently from a deeper search.
   The QA round of 2026-12-20 found safe-move puzzles that rejected a move Stockfish rated as good as the answer at depth 20.
   For a safe-move puzzle, a depth-12 scan picks the moves within 20 points of the best (at most 16), and those, the moves the first search accepted and the move he played are searched again at depth 18.
   A move is accepted if it is within 5 points of the best at depth 18, or if the first search accepted it and depth 18 puts it fewer than 10 points behind.
@@ -646,7 +663,7 @@ A new push puts everything in place of the old, and who searches meanwhile finds
 
 ## Conventions
 
-- Engine: Stockfish 19 lite, single-threaded (npm `stockfish@19.0.1`, the `stockfish-19-lite-single.js` build, the one Chess.com runs in the browser), run through Node, depth 18 for game analysis.
+- Engine: Stockfish 19 lite, single-threaded (npm `stockfish@19.0.1`, the `stockfish-19-lite-single.js` build, the one Chess.com runs in the browser), run through Node, depth 18 for game analysis, with its memory cleared before every search.
 - Engine analysis is slow: about 1 second per position per worker, so analyse only the games you need.
 - Win chance uses Lichess's published logistic: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mates stored as +/-10000 centipawns.
 - Per-move accuracy uses Lichess's published formula: `103.1668 * exp(-0.04354 * (win_before - win_after)) - 3.1669`, clamped to 0-100, from the mover's point of view.

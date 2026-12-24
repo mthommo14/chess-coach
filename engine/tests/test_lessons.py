@@ -34,7 +34,7 @@ class FakeEngine:
         self.scores = scores or {}
         self.calls = 0
 
-    def __call__(self, board, limit, multipv=None, game=None):
+    def __call__(self, board, limit, multipv=None):
         self.calls += 1
         moves = sorted(board.legal_moves, key=lambda m: m.uci())
         score = chess.engine.PovScore(chess.engine.Cp(self.scores.get(key(board), 30)), chess.WHITE)

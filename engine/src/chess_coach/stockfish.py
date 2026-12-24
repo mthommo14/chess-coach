@@ -26,6 +26,9 @@ ENGINE_JS = ENGINE_ROOT / "node_modules" / "stockfish" / "bin" / "stockfish-19-l
 ENGINE_NAME = "stockfish@19.0.1 lite-single"
 MATE_CP = 10_000  # mate scores are stored as +/-10000 centipawns
 HASH_MB = 128
+# What decides an answer: the program, the size of its memory, and that a search starts with nothing in it. An answer is
+# kept under this name, so one that was found in another way is never given for it.
+SEARCHED_BY = f"{ENGINE_NAME}, {HASH_MB} MB, cleared"
 # Seconds without a word from Stockfish after which it is taken to hang. It says something each time it is done with a
 # line of a depth. On a laptop at a twentieth of its speed, a sound search of ten minutes was silent for two of them.
 SILENCE = 300.0
@@ -134,6 +137,10 @@ class Engine:
 
     What it has found before comes from `cache`, when the application has turned that on.
 
+    The memory of the process is cleared before every search (`ucinewgame`). So a search to a depth finds the same
+    whatever was asked before, on any computer and with any number of processes. One that its time limit cuts short
+    does not: that depends on how fast the computer is.
+
     How long a search takes says nothing about whether it still works, because that depends on the position and on what
     else the computer does. So a process is given up when it has said nothing for `silence` seconds, or has died. The
     search is then done again on a new one, once. It is not cut short instead, because the results are kept under the
@@ -147,12 +154,12 @@ class Engine:
 
     def analyse(self, board: chess.Board, limit: chess.engine.Limit, multipv: int | None = None, **kwargs):
         """As `SimpleEngine.analyse`: a list with an entry for each line when `multipv` is given, else one entry."""
-        asked = cache.question(ENGINE_NAME, board, limit, multipv, **kwargs)
+        asked = cache.question(SEARCHED_BY, board, limit, multipv, **kwargs)
         infos = cache.find(asked) if asked else None
         if infos is None:
 
             def work(process: chess.engine.SimpleEngine, heard: Callable[[], None]) -> list[chess.engine.InfoDict]:
-                with process.analysis(board, limit, multipv=multipv, **kwargs) as search:
+                with process.analysis(board, limit, multipv=multipv, game=object(), **kwargs) as search:
                     for _ in search:
                         heard()
                     return search.multipv
