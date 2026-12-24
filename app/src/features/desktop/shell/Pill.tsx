@@ -81,7 +81,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   const idle = onPage && all.every((one) => one === next || one.off);
   // A phone says at the head of its sheet how the board stands, and a page has its own words for what it shows.
   const stands = row === null || idle || ((phone || onPage) && words.kind === 'words') ? null : words;
-  const saying = sayingOf({ refused, toast, loss, words: stands });
+  const saying = sayingOf({ refused, toast, loss, words: stands, near: phone && heard });
   // The button beside the words takes the move back, and there is no second one for that.
   const stays = (one: Control) => one !== next && !(saying?.what === 'lost' && one.act === 'takeBack');
   const left = idle ? [] : (row?.left ?? []).filter(stays);

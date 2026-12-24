@@ -47,6 +47,9 @@ export interface Lies {
   readonly typing: boolean;
   /** The moves lie there by themselves. */
   readonly scored: boolean;
+  /** On a phone: the moves stand here, in place of the talk. */
+  readonly moves: boolean;
+  readonly onMoves: (moves: boolean) => void;
 }
 
 export function Coach({ title, lies }: { readonly title: string; readonly lies: Lies }) {
@@ -54,11 +57,8 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   const covered = usePick((space) => space.library !== null);
   /** The thread whose name is being changed. */
   const [renaming, setRenaming] = useState<string | null>(null);
-  /** The thread whose moves stand in place of its talk. Any other shows its talk. */
-  const [movesOf, setMovesOf] = useState<string | null>(null);
-  const { hold, side, away, up, onUp, typing, scored } = lies;
+  const { hold, side, away, up, onUp, typing, scored, moves, onMoves } = lies;
   const phone = hold !== 'table';
-  const inPlace = phone && !scored && movesOf === thread.id;
   const more = <More key={thread.id} thread={thread} onRename={() => setRenaming(thread.id)} />;
   const name = renaming === thread.id ? (
     <Rename
@@ -76,7 +76,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
       {name ?? (
         <>
           <h1 className={scored ? 'clip' : 'sr-only'}>{title}</h1>
-          {scored ? null : <Tabs moves={inPlace} onMoves={(yes) => setMovesOf(yes ? thread.id : null)} />}
+          {scored ? null : <Tabs moves={moves} onMoves={onMoves} />}
           <Aside />
         </>
       )}
@@ -86,7 +86,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
   return (
     <section ref={thing('talk')} className="sheet" data-sheet="talk" data-ground="paper" aria-label="Coach" data-hold={hold} data-up={up || undefined} inert={away || covered}>
       {hold === 'phone' ? (
-        <Pull up={up} onUp={onUp} label={inPlace ? 'More of the moves' : 'More of the talk'}>
+        <Pull up={up} onUp={onUp} label={moves ? 'More of the moves' : 'More of the talk'}>
           {phoneHead}
         </Pull>
       ) : phone ? (
@@ -97,12 +97,12 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
         </SheetHead>
       )}
       <div className="middle">
-        <ErrorBoundary key={`${thread.id} ${inPlace}`}>
-          {inPlace ? <Scoresheet /> : <Conversation thread={thread} />}
+        <ErrorBoundary key={`${thread.id} ${moves}`}>
+          {moves ? <Scoresheet /> : <Conversation thread={thread} />}
         </ErrorBoundary>
       </div>
       {typing ? <Toaster /> : null}
-      {covered ? null : <Composer talk={!inPlace} phone={phone} />}
+      {covered ? null : <Composer talk={!moves} phone={phone} />}
     </section>
   );
 }

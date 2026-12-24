@@ -92,6 +92,9 @@ export function Workspace() {
 
   const [pasting, setPasting] = useState(false);
   const [raised, setRaised] = useRaised();
+  /** The thread whose moves stand in place of its talk in the one sheet of a phone. Any other shows its talk. */
+  const [movesOf, setMovesOf] = useState<string | null>(null);
+  const active = usePick((space) => space.active);
   /** The list of a phone lies over everything while it is open. On a table it is a sheet like the others. */
   const [listed, setListed] = useState(false);
   const up = raised && hold === 'phone' && library === null;
@@ -113,6 +116,7 @@ export function Workspace() {
   /** In the corner of a page it is too small for a finger to play on, and a press brings it to the table. How the board looks is only an example. */
   const pressed = banded && library !== 'you';
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };
+  const inPlace = phone && !inSight.score && movesOf === active;
   const sides = { talk: sideOf('talk', plan, moved), score: sideOf('score', plan, moved) };
 
   const [here, setHere] = useState({ at: place, moved: false });
@@ -195,7 +199,7 @@ export function Workspace() {
           {pressed ? <button type="button" className="lower" aria-label="Put this on the table" onClick={bringToTable} /> : null}
         </OnTable>
         {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={stepped !== null} {...lies} />}
-        <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
+        <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !inPlace && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
         {things.score ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>Scoresheet</h2>} />}
@@ -206,7 +210,7 @@ export function Workspace() {
         ) : null}
         {things.gripScore ? <Grip of="score" size={plan.stacked ? things.score!.h : things.score!.w} flat={plan.stacked} /> : null}
         {things.tongueScore ? <Tongue of="score" side={sides.score} /> : null}
-        <Coach title={thread} lies={{ hold, side: sides.talk, away: !inSight.talk || listOver, up, onUp: setRaised, typing: typing !== null, scored: phone && inSight.score }} />
+        <Coach title={thread} lies={{ hold, side: sides.talk, away: !inSight.talk || listOver, up, onUp: setRaised, typing: typing !== null, scored: phone && inSight.score, moves: inPlace, onMoves: (yes) => setMovesOf(yes ? active : null) }} />
         {things.gripTalk ? <Grip of="talk" size={things.talk!.w} flat={false} /> : null}
         {things.tongueTalk ? <Tongue of="talk" side={sides.talk} /> : null}
         {library ? <Leaf key={library} view={library} title={title} size={plan.size} boarded={hold === 'phone' ? banded : lying.page === 'board'} banded={banded} phone={phone} typing={typing !== null} under={listOver} /> : null}

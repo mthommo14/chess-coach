@@ -15,19 +15,21 @@ const lostWords = ({ piece, got }: Loss): string => `Your ${PIECE_NAMES[piece]} 
 
 /**
  * What matters most comes first: why a piece went back, because the hand is still at it, then what was just done and can be
- * undone, and then a piece that was lost, which is said until the next move. `words` is how the board stands.
+ * undone, and then a piece that was lost, which is said until the next move. `words` is how the board stands. `near` is the
+ * talk of a phone, in sight a finger's breadth from the bar: it says itself that a piece was lost, with the same button.
  */
-export function sayingOf({ refused, toast, loss, words }: {
+export function sayingOf({ refused, toast, loss, words, near }: {
   readonly refused: string | null;
   readonly toast: Toast | null;
   readonly loss: Loss | null;
   readonly words: PillWords | null;
+  readonly near: boolean;
 }): Saying | null {
   if (refused !== null) return { what: 'refused', words: { kind: 'words', text: refused }, button: null };
   if (toast) {
     const button = toast.action && { label: toast.action.label, ...(canUndo(toast) ? { hotkey: 'Ctrl Z' } : {}) };
     return { what: 'toast', words: { kind: 'words', text: toast.text }, button };
   }
-  if (loss) return { what: 'lost', words: { kind: 'words', text: lostWords(loss) }, button: { label: 'Take it back' } };
+  if (loss && !near) return { what: 'lost', words: { kind: 'words', text: lostWords(loss) }, button: { label: 'Take it back' } };
   return words && { what: 'state', words, button: null };
 }

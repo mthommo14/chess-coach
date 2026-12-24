@@ -467,6 +467,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   Before the first move the bar says "Start", which has the place of a move, because a long name there would do the same.
 - In a game the bar has room for "Your move" and for "Stockfish is thinking" all the time (`among` in `shell/pillWords.ts`), so it does not grow and shrink with every move.
 - On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
+  That a piece was lost is said by the talk right over the bar, with "Take it back", and the bar keeps "Hint" and "Ask"; it says it itself while the moves stand in place of the talk.
   A page of a phone has no board in sight, so the board's buttons are not there either.
 - It is read out once: the bar reads its messages, the board says why a piece went back, and the talk says that a piece was lost, or the bar does where the talk is put away.
 
