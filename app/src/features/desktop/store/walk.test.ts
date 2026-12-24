@@ -134,6 +134,12 @@ describe('a question', () => {
     expect(wrong.clue).toEqual({ fen: shownFen(asked()), arrows: [], squares: ['e5'] });
   });
 
+  test('marks the position after the right move, also when the player looks back while it is being judged', () => {
+    const back = go(move(asked(), 'g1f3', 0), 1);
+    expect(back.line.cursor).toBe(1);
+    expect(walkTried(back, 'g1f3', reply('right', { highlights: ['e5'] })).clue).toMatchObject({ fen: fenAfter('e2e4', 'e7e5', 'g1f3'), squares: ['e5'] });
+  });
+
   test('hears nothing of a move that was taken back in the meantime', () => {
     const board = asked();
     expect(walkTried(board, 'g1f3', reply('right'))).toBe(board);

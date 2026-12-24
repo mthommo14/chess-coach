@@ -10,7 +10,7 @@ import { fenAt, moveName } from '../store/line';
 import type { Board, Thread, WalkSubject } from '../store/model';
 import { positionBoard } from '../store/play';
 import { homeOf, isLooking, putBoard } from '../store/threads';
-import { isToCome, phaseOf, untried, walkBoard, walkCame, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
+import { isToCome, openStep, phaseOf, untried, walkBoard, walkCame, walkGoing, walkHelped, walkStep, walkTried } from '../store/walk';
 import { asChoices, say, sayStep, sayWords } from '../store/words';
 import { newId, workspace } from '../store/workspace';
 import { invalidate, provide, reload } from '../resource';
@@ -110,22 +110,31 @@ export function nextInWalk(id: string) {
   else void goWalk(id, { to: 'next' });
 }
 
+// Another step can come while the server is still answering about this one: the player goes to a chapter, or the coach
+// goes on. Whatever the answer is, it is about a position that is no longer asked about, so nothing is done with it.
+
 /** The move the player has just played for the lesson's question, which is on the board already. */
 export async function tryInWalk(id: string) {
   const board = workspace.board(id);
   const lesson = lessonOf(board);
   const home = homeOf(workspace.get(), id);
   if (!board || !lesson?.trying || !home) return;
-  const { trying } = lesson;
+  const { trying, walk } = lesson;
   const { line } = board;
   const move = moveName(fenAt({ ...line, cursor: line.moves.length - 1 }), line.moves.at(-1)!.san);
+  const isLate = () => {
+    const now = lessonOf(workspace.board(id));
+    return now?.trying !== trying || now.walk?.board.id !== walk?.board.id;
+  };
   try {
     const reply = await api.tryInWalk(lesson.id, trying);
+    if (isLate()) return;
     workspace.change((now) => walkTried(now, trying, reply), id);
     const now = new Date().toISOString();
     const mine: TranscriptItem = { kind: 'user', id: localId('u'), text: '', createdAt: now, answer: { move, correct: reply.result === 'right' } };
     tell(home.id, [mine, ...(reply.says.trim() ? [words(reply.says)] : [])], { choices: choicesOf(reply) });
   } catch (error) {
+    if (isLate()) return;
     workspace.change(untried, id);
     failed(error, lesson.id);
   }
@@ -135,14 +144,21 @@ const choicesOf = (reply: WalkReply) => reply.choices && asChoices(reply.choices
 
 /** A clue for the move that is asked for, or the move itself. */
 export async function helpInWalk(id: string, show: boolean) {
-  const lesson = lessonOf(workspace.board(id));
+  const board = workspace.board(id);
+  const lesson = lessonOf(board);
   const home = homeOf(workspace.get(), id);
-  if (!lesson || !home) return;
+  const step = board && openStep(board);
+  if (!lesson || !home || !step) return;
+  const isLate = () => {
+    const now = workspace.board(id);
+    return !now || openStep(now) !== step;
+  };
   try {
     const reply = await api.helpInWalk(lesson.id, show);
+    if (isLate()) return;
     workspace.change((now) => walkHelped(now, reply), id);
     tellWords(home.id, reply.says, { choices: choicesOf(reply) });
   } catch (error) {
-    failed(error, lesson.id);
+    if (!isLate()) failed(error, lesson.id);
   }
 }

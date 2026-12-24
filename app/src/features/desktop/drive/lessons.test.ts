@@ -1,6 +1,6 @@
 /** What the page of lessons shows on its board goes on in a thread, with the words of its step. */
 import { api, ApiError } from '@/api/client';
-import type { LessonLine, Lesson, Walk } from '@/api/types';
+import type { LessonLine, Lesson, Walk, WalkReply } from '@/api/types';
 
 import { drillOf } from '../store/subjects';
 import { START_FEN } from '../store/model';
@@ -10,7 +10,7 @@ import { stripOf } from '../store/status';
 import { hideToast } from '../toast';
 import { walkBoard, walkStep } from '../store/walk';
 import { workspace } from '../store/workspace';
-import { drillLesson, goOn, lookAt, teach, visit } from './actions';
+import { drillLesson, goOn, goPart, hint, lookAt, openWalk, playOnBoard, showMe, teach, visit } from './actions';
 
 jest.mock('../motion', () => ({ reducedMotion: () => true }));
 
@@ -82,6 +82,94 @@ describe('a lesson that is asked for on a page, with how it should go', () => {
     expect(workspace.active().choices?.options).toHaveLength(3);
     expect(workspace.onShow().subject.kind).toBe('play');
     expect(shownFen(workspace.onShow())).toBe(ABOUT.fen);
+  });
+});
+
+describe('an answer about a step that comes when the lesson has gone on to another one', () => {
+  const OPEN_FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  const settled = async () => {
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  };
+  const question = (id: string, fen: string): Walk => {
+    const plain = step(id, `The question of ${id}.`);
+    return { ...plain, id: 'walk-2', choices: offered(`Of ${id}`), board: { ...plain.board, kind: 'find_move', fen, prompt: 'What would you play?' } };
+  };
+  const offered = (label: string) => ({ prompt: null, options: [{ label, message: label }] });
+  const reply = (set: Partial<WalkReply>): WalkReply => ({ result: 'clue', says: 'About the old step.', line: [], arrows: [], highlights: [], tries: 1, choices: offered('Old'), ...set });
+  const onStep = (id: string) => expect(workspace.onShow().subject).toMatchObject({ kind: 'walk', trying: null, walk: { board: { id } } });
+
+  /** The first question is on the board. What the server is asked then answers only when the test says so. */
+  function begin(asks: 'helpInWalk' | 'tryInWalk') {
+    let come = (_: WalkReply) => undefined as void;
+    let fail = (_: Error) => undefined as void;
+    jest.spyOn(api, asks).mockReturnValue(new Promise((resolve, reject) => ([come, fail] = [resolve, reject])));
+    jest.spyOn(api, 'goWalk').mockResolvedValue(question('second', OPEN_FEN));
+    openWalk('walk-2', 'The Italian Game');
+    workspace.change((board) => walkStep(board, question('first', START_FEN), { plays: false }));
+    return { come: (answer: WalkReply) => come(answer), fail: () => fail(new ApiError('unavailable', 'Not now.', 503)) };
+  }
+  const nothingOfIt = () => {
+    onStep('second');
+    const board = workspace.onShow();
+    expect([shownFen(board), board.line.moves, board.clue]).toEqual([OPEN_FEN, [], null]);
+    expect(said()).toContain('The question of second.');
+    expect(said()).not.toContain('About the old step.');
+    expect(workspace.active().choices?.options.map(({ label }) => label)).toEqual(['Of second']);
+  };
+
+  test('marks nothing there, when it is a clue', async () => {
+    const { come } = begin('helpInWalk');
+    hint();
+    goPart('2');
+    await settled();
+    come(reply({ highlights: ['e2'] }));
+    await settled();
+    nothingOfIt();
+  });
+
+  test('does not play the old answer from the new position', async () => {
+    const { come } = begin('helpInWalk');
+    showMe();
+    goPart('2');
+    await settled();
+    // Legal in both positions, and the answer to only one of them.
+    come(reply({ result: 'shown', line: [{ uci: 'g1f3', san: 'Nf3', says: 'It attacks e5.' }] as unknown as WalkReply['line'] }));
+    await settled();
+    nothingOfIt();
+  });
+
+  test('says nothing of a move that was played for the old question', async () => {
+    const { come } = begin('tryInWalk');
+    playOnBoard('g1f3');
+    goPart('2');
+    await settled();
+    come(reply({ result: 'wrong' }));
+    await settled();
+    nothingOfIt();
+  });
+
+  test('leaves the move that is being looked at now, when the old one could not be judged', async () => {
+    const { fail } = begin('tryInWalk');
+    playOnBoard('g1f3');
+    goPart('2');
+    await settled();
+    jest.spyOn(api, 'tryInWalk').mockReturnValue(new Promise(() => undefined));
+    playOnBoard('f1c4');
+    fail();
+    await settled();
+    expect(workspace.onShow().line.moves.map(({ uci }) => uci)).toEqual(['f1c4']);
+    expect(workspace.onShow().subject).toMatchObject({ trying: 'f1c4' });
+  });
+
+  test('is taken as before while its own step is still on the board', async () => {
+    const { come } = begin('helpInWalk');
+    hint();
+    come(reply({ highlights: ['e2'] }));
+    await settled();
+    onStep('first');
+    expect(workspace.onShow().clue?.squares).toEqual(['e2']);
+    expect(said()).toContain('About the old step.');
+    expect(workspace.active().choices?.options.map(({ label }) => label)).toEqual(['Old']);
   });
 });
 
