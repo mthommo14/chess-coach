@@ -18,8 +18,10 @@ import type * as ToastModule from '../toast';
 import type * as ActionsModule from './actions';
 import type * as CarryModule from './carry';
 
-/** What `threads_api.py` does, with a moment on the way. An answer comes to the window that asked. */
+/** What `threads_api.py` does, with a moment on the way there and back. An answer comes to the window that asked, if it is still open. */
 class MockServer {
+  /** The server's own, made before there is a window: it goes on when the page that asked is closed. */
+  private readonly later = setTimeout;
   rows = new Map<string, { rev: number; at: number; text: string | null }>();
   asked: string[] = [];
   away = false;
@@ -43,14 +45,16 @@ class MockServer {
     const answer = <T,>(name: string, what: () => T) =>
       new Promise<T>((resolve, reject) => {
         this.asked.push(name);
-        setTimeout(() => {
+        const page = setTimeout;
+        this.later(() => {
           try {
             if (this.away) throw new ApiError('unavailable', 'away', null);
-            resolve(what());
+            const found = what();
+            page(() => resolve(found), 10);
           } catch (error) {
-            reject(error as Error);
+            page(() => reject(error as Error), 10);
           }
-        }, 20);
+        }, 10);
       });
     return {
       threads: (since: number) =>
@@ -69,8 +73,9 @@ class MockServer {
       },
       dropThread: (id: string) =>
         answer(`drop ${id}`, () => {
-          if (!this.rows.has(id)) throw new ApiError('not_found', 'never there', 404);
-          return { rev: this.write(id, null, Date.now()) };
+          const row = this.rows.get(id);
+          if (!row) throw new ApiError('not_found', 'never there', 404);
+          return { rev: row.text === null ? row.rev : this.write(id, null, Date.now()) };
         }),
       chats: () => answer('chats', () => ({ chats: this.chats, next: null })),
       chat: () => answer('chat', () => []),
