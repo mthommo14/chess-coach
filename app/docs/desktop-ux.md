@@ -634,6 +634,9 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 
 - What a hand has pulled stays between 300 and 760 for the talk, 168 and 420 for the scoresheet and 220 and 400 for the list, and the board keeps 400.
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
+  Where moves are out of sight, the last row that is seen fades, at the top and at the foot, and where none are no row does.
+  A game that Stockfish has not looked at keeps no place for a graph, and its moves have that (`hasCourse` in `board/slots.ts`).
+  They make room for it when it comes, and the move on the board stays in sight.
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
   A finger has it by its head, or anywhere else in it where there is nothing to scroll that way: a pull up on a talk that is at its end raises it, and a pull down on one that is at its top lowers it (`coach/pulled.ts`).
   The words stay under the finger meanwhile, and go to their new place with the sheet when it is let go (`coach/following.ts`).

@@ -1,7 +1,9 @@
+import type { GameReview } from '@/api/types';
+
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
 import { lineFrom } from '../store/line';
 import { pliesOf, sentenceFor } from './plies';
-import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, hasCourse, passes, plyAt, plyByKey, slotOf, tallyOf, tallyToCome, type Tally } from './slots';
 
 const review = {
   moves: [
@@ -21,6 +23,17 @@ test('which row a board has follows from what it is about, before anything is lo
   expect(slotOf({ subject: { kind: 'puzzles', count: 1 } as Subject })).toBeNull();
   // A game that was played here gets its graph with its end.
   expect(slotOf({ subject: { kind: 'play' } as Subject }, true)).toBe('graph');
+});
+
+test('a game that Stockfish has not looked at keeps no place for a graph, and one that is still being read does', () => {
+  const game = (ready: boolean, moments: readonly number[] | null) => ({ subject: { kind: 'game', ready, moments } as Subject });
+  const review = (count: number) => ({ moves: Array.from({ length: count }) as GameReview['moves'] });
+  expect(hasCourse(game(false, null), null)).toBe(true);
+  expect([hasCourse(game(false, null), review(0)), hasCourse(game(true, null), null)]).toEqual([false, false]);
+  // It has been looked at, and there was nothing in it to stop at.
+  expect(hasCourse(game(true, []), null)).toBe(true);
+  expect(hasCourse(game(true, null), review(1))).toBe(true);
+  expect(hasCourse({ subject: { kind: 'play' } as Subject }, null)).toBe(true);
 });
 
 describe('the course of a game that was played here', () => {

@@ -73,6 +73,18 @@ test('on a wide sheet with two moves of each side in a row they go over both', (
   expect(went.mock.calls).toEqual([[13], [5]]);
 });
 
+test('a row fades at an end that has moves out of sight behind it, and at no other', () => {
+  page = draw(rows(5));
+  const list = page.box.querySelector<HTMLElement>('[data-moves]')!;
+  const at = (scrollTop: number, clientHeight = 100) => {
+    for (const [name, value] of Object.entries({ scrollTop, clientHeight, scrollHeight: 300 })) Object.defineProperty(list, name, { value, configurable: true });
+    doing(() => list.dispatchEvent(new Event('scroll', { bubbles: true })));
+    return [list.hasAttribute('data-above'), list.hasAttribute('data-below')];
+  };
+  expect([at(0), at(90), at(200)]).toEqual([[false, true], [true, true], [true, false]]);
+  expect(at(0, 300)).toEqual([false, false]);
+});
+
 test('in what is tried a press and the keys go along that, and the game has no move on the board', () => {
   page = draw(rows(7, TRIED));
   expect(current()).toBe('4... pawn d6');

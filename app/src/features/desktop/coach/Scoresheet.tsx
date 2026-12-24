@@ -8,7 +8,7 @@ import { hasSides } from '../board/sides';
 import { SideLine } from '../board/SideLine';
 import { gradesFor, sentenceFor } from '../board/plies';
 import { Chapters, Graph, Tally } from '../board/Slot';
-import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, slotOf, tallyOf, tallyToCome } from '../board/slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, courseOfPlay, hasCourse, slotOf, tallyOf, tallyToCome } from '../board/slots';
 import { useAppearance } from '../appearance';
 import { goPart, goTo, openPuzzleAt, stepTo } from '../drive/actions';
 import { useAiGame, useReview } from '../drive/data';
@@ -29,9 +29,11 @@ export function Scoresheet() {
   const over = wasPlayed(board);
   const slot = slotOf(board, over);
   const sides = hasSides(board);
-  // Whether the game ended in front of the player, and was not over already when its board came.
-  const [seen, setSeen] = useState({ id: board.id, over, ended: false });
-  if (seen.id !== board.id || seen.over !== over) setSeen({ id: board.id, over, ended: over && seen.id === board.id });
+  const course = slot === 'graph' && hasCourse(board, review);
+  // Whether the graph came in front of the player, and was not there already when the board came: the game ended, or
+  // Stockfish began to look at it.
+  const [seen, setSeen] = useState({ id: board.id, course, ended: false });
+  if (seen.id !== board.id || seen.course !== course) setSeen({ id: board.id, course, ended: course && seen.id === board.id });
   return (
     <div className={`score-in${over ? ' finished' : ''}${seen.ended ? ' ended' : ''}`}>
       {slot === 'tally' || slot === 'chapters' ? <About board={board} /> : null}
@@ -39,7 +41,7 @@ export function Scoresheet() {
       <Moves board={board} review={review} ai={ai} />
       {sides ? <SideLine side={board.orientation} /> : null}
       <Stockfish />
-      {slot === 'graph' ? <Course board={board} review={review} ai={ai} /> : null}
+      {course ? <Course board={board} review={review} ai={ai} /> : null}
     </div>
   );
 }

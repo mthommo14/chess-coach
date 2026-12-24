@@ -1,6 +1,7 @@
 // What a board is about, beside its moves: the parts of a lesson, the course of a game, or the puzzles of a set.
 // Pure. Which of them it is follows from the board alone and not from what has been loaded, so it never comes in later and
-// pushes the moves down. Only the end of a game brings one, below the moves.
+// pushes the moves down. Only the end of a game brings one, below the moves, and so does Stockfish when it begins to look at
+// one of the player's.
 import type { AiGame, GameReview, Walk } from '@/api/types';
 import type { PuzzleSession } from '@/features/puzzle/session';
 import { furthestIndex } from '@/features/puzzle/setProgress';
@@ -67,6 +68,13 @@ export interface Course {
   /** Said with the place on the graph. */
   readonly names: readonly string[];
 }
+
+/**
+ * Whether a game has a graph, or will have one as soon as it is read, so that its place is kept and nothing moves when it
+ * comes. One of the player's that Stockfish has not looked at has none, and the moves have that place.
+ */
+export const hasCourse = ({ subject }: Pick<Board, 'subject'>, review: Pick<GameReview, 'moves'> | null): boolean =>
+  subject.kind !== 'game' || (review ? review.moves.length > 0 : !subject.ready || subject.moments !== null);
 
 /** While Stockfish looks at the game, the graph has room for the moves that follow. */
 export function courseOfGame(review: Pick<GameReview, 'moves' | 'moments' | 'line'>): Course {

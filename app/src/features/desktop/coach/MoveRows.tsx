@@ -14,6 +14,13 @@ import { rowsOf, type Cell, type SheetRow } from './sheetRows';
 /** Over the first row and under the last. `score.css` has the same. */
 const PADDING = 6;
 
+/** At an end with moves out of sight behind it the last row fades, and at one with nothing behind it no row does. */
+function fade(root: HTMLElement) {
+  const { scrollTop, scrollHeight, clientHeight } = root;
+  root.toggleAttribute('data-above', scrollTop > 1);
+  root.toggleAttribute('data-below', scrollHeight - clientHeight - scrollTop > 1);
+}
+
 /** The grades of a row, as one word each, so that a row knows that nothing has changed. */
 type Graded = Grade | null;
 
@@ -45,6 +52,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
   useEffect(() => {
     showInArea(list.current?.querySelector('[aria-current]'), opened.current ? 'nearest' : 'center');
     opened.current = true;
+    if (list.current) fade(list.current);
   }, [shown, moves.length]);
   // A sheet that is pulled or finds another place has more or fewer rows in sight, and that move is one of them. They are
   // whole ones: what is left under the last of them stays empty.
@@ -57,6 +65,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
       const row = root.querySelector<HTMLElement>('li:not(.branch)')?.offsetHeight;
       root.style.setProperty('--rest', `${row ? Math.max(0, root.clientHeight - 2 * PADDING) % row : 0}px`);
       showInArea(root.querySelector('[aria-current]'), 'nearest');
+      fade(root);
     });
     observer.observe(root, { box: 'border-box' });
     return () => observer.disconnect();
@@ -70,6 +79,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
       className="moves"
       data-moves
       aria-label="Moves"
+      onScroll={(event) => fade(event.currentTarget)}
       onKeyDown={(event) => {
         const way = { ArrowUp: -2, ArrowDown: 2 }[event.key];
         if (!way || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -91,6 +101,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
             black={row.black?.san ?? null}
             on={inRow(row, at) ? at : 0}
             stop={inRow(row, at) ? at : first && inRow(row, least) ? least : 0}
+            point={point !== null && inRow(row, point) ? point : 0}
             grades={`${row.white ? (gradeAt(row.white.ply - 1) ?? '') : ''} ${row.black ? (gradeAt(row.black.ply - 1) ?? '') : ''}`}
             onGo={onGo}
           />
@@ -101,7 +112,6 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
               <span key={one.ply}>
                 <Move cell={one} number={one.number} grade={tried(one.ply - 1)} on={inBranch && one.ply === branch!.at} stop={inBranch && one.ply === branch!.at} point={one.ply === branch!.point} onPress={onTried} />
               </span>
-            point={point !== null && inRow(row, point) ? point : 0}
             ))}
           </li>
         ),
@@ -120,6 +130,7 @@ const Pair = memo(function Pair({ number, ply, white, black, on, stop, point, gr
   /** The move of this row that is on the board, the one that the Tab key stops at, and the point of the line; 0 is none of them. */
   readonly on: number;
   readonly stop: number;
+  readonly point: number;
   readonly grades: string;
   readonly onGo: (ply: number) => void;
 }) {
@@ -130,7 +141,6 @@ const Pair = memo(function Pair({ number, ply, white, black, on, stop, point, gr
       <span className="num" aria-hidden>{number}</span>
       {move(white, ply, '.', forWhite)}
       {move(black, ply + 1, '...', forBlack)}
-  readonly point: number;
     </li>
   );
 });

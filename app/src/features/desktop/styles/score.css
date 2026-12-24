@@ -66,7 +66,14 @@
   /* The move on the board has one more row in sight before it and after it, and the list comes to rest with a whole row at its top. */
   scroll-padding: calc(var(--row) + 6px) 0 calc(var(--row) + 6px + var(--rest, 0px));
   scroll-snap-type: y proximity;
-  mask-image: linear-gradient(transparent, #000 8px, #000 calc(var(--foot) - 8px), transparent var(--foot));
+  /* The last row that is seen fades where there are more behind it. */
+  mask-image: linear-gradient(transparent, #000 calc(6px + var(--above, 0px)), #000 calc(var(--foot) - 6px - var(--below, 0px)), transparent var(--foot));
+}
+.score-in > .moves[data-above] {
+  --above: var(--row);
+}
+.score-in > .moves[data-below] {
+  --below: var(--row);
 }
 .moves > li {
   display: grid;
@@ -256,7 +263,7 @@
   z-index: 1;
   transform: scale(1.4);
 }
-/* A game that ends makes room for its graph, and the graph is drawn from the first move to the last. */
+/* A game that ends or has been looked at makes room for its graph, and the graph is drawn from the first move to the last. */
 .score-in.ended > .moves ~ :not(.course) {
   animation: make-room var(--slide) var(--drawer);
 }
@@ -576,6 +583,10 @@
 }
 .score[data-under] .graph {
   height: 100%;
+}
+/* It has the end of the column to itself there, and nothing goes out of its way. */
+.score[data-under] .score-in.ended > .moves ~ :not(.course) {
+  animation: none;
 }
 /* What is said last where there is no room for all of it: how a game goes that is not over, and what could be played next in
    one that is. */
