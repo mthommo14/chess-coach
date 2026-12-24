@@ -9,9 +9,11 @@ import { lookAt, visit } from '../drive/actions';
 import { provide } from '../resource';
 import { START_FEN } from '../store/model';
 import { positionBoard } from '../store/play';
+import { workspace } from '../store/workspace';
 import { OneStep } from './lessons/Steps';
 import { UnderPlace } from './Page';
 import { OneMistake } from './progress/OneMistake';
+import { You } from './You';
 
 let drawn: Drawn;
 let under: HTMLElement;
@@ -41,6 +43,19 @@ test('one mistake asks on the board for a better move, and is worked on from the
   expect(under.textContent).toBe('White to playAgainst Alex, move 8. What would you play here instead?Work on it');
   doing(() => under.querySelector('button')!.click());
   expect(onMistake).toHaveBeenCalledTimes(1);
+});
+
+test('the board beside the page about the player leads to its looks, and there it shows them all', async () => {
+  provide('player', { id: 'main', site: null, username: '', name: 'Alex', time_class: 'rapid', added_here: false, level: { name: 'club', source: 'player', rating: null, by_rating: null }, rating: null, games: 0, analysed_games: 0, fetched_at: null, saved: {}, job: null });
+  provide('kept', { plan: null, notes: [] });
+  doing(() => visit('you', null));
+  await show(<You />);
+  expect(under.textContent).toBe('Your boardChange how it looks');
+  expect(workspace.get().look?.boards[0]?.drawn).toBeNull();
+  await act(async () => under.querySelector('button')!.click());
+  expect(workspace.get().at).toBe('looks');
+  expect(under.textContent).toBe('Your boardEvery change shows here at once.');
+  expect(workspace.get().look?.boards[0]?.drawn?.strokes).toHaveLength(1);
 });
 
 test('a step says under the board what its button begins, and its own name only over the page', async () => {

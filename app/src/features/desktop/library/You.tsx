@@ -48,7 +48,7 @@ export function You() {
   return (
     <div ref={place} className="you" {...arrival}>
       <WithContents label="About you" chapters={chapters.map((chapter) => ({ ...chapter, current: chapter.id === part, onClick: () => visit('you', PARTS[chapter.id]) }))}>
-        <OnBoard key={part}>
+        <OnBoard key={part} changes={part === 'looks'}>
           {part === 'mind' ? <InMind /> : part === 'looks' ? <Settings /> : part === 'players' ? <Players /> : <Mine called={chapters[0]!.title} />}
         </OnBoard>
       </WithContents>
@@ -56,10 +56,17 @@ export function You() {
   );
 }
 
-/** Each part puts the board there anew, which goes when the place does. */
-function OnBoard({ children }: { readonly children: ReactNode }) {
-  useExampleBoard();
-  return children;
+/** Each part puts the board there anew, which goes when the place does. It says where its looks are changed, or that they are changed here. */
+function OnBoard({ changes, children }: { readonly changes: boolean; readonly children: ReactNode }) {
+  useExampleBoard(changes);
+  return (
+    <>
+      <UnderBoard title="Your board" acts={changes ? null : <Btn onClick={() => visit('you', PARTS.looks)}>Change how it looks</Btn>}>
+        {changes ? 'Every change shows here at once.' : null}
+      </UnderBoard>
+      {children}
+    </>
+  );
 }
 
 function Mine({ called }: { readonly called: string }) {
@@ -74,7 +81,6 @@ function Mine({ called }: { readonly called: string }) {
 
 const Settings = () => (
   <Page lead="Looks and settings">
-    <UnderBoard title="Your board">Every change shows here at once.</UnderBoard>
     <Looks />
   </Page>
 );
