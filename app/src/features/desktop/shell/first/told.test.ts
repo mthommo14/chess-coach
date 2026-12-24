@@ -37,6 +37,9 @@ describe('the reading of somebody’s games', () => {
     expect(textOf(reading)).toContain('Try this while you wait. [Fetching your games]');
     expect(textOf(readingItem('Fetching your games', false))).not.toContain('Try this');
     expect(readItem()).toMatchObject({ id: READING, status: 'done' });
+    // Where there were none, it does not claim to have read them.
+    expect(readItem(true)).toMatchObject({ id: READING, status: 'done' });
+    expect(textOf(readItem(true))).toBe('I have looked for your games.');
     expect(textOf(stoppedItem('Chess.com did not answer.'))).toBe('I could not go on reading your games. Chess.com did not answer.');
   });
 

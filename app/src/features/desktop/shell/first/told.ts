@@ -62,7 +62,7 @@ export const readingItem = (doing: string, meanwhile: boolean): AssistantItem =>
 export const PUZZLES_MEANWHILE: Choices = only(begins('A few puzzles while I wait', null, { kind: 'puzzles', request: { count: 5, source: 'library' } }));
 
 /** The same message once there is nothing more to wait for. */
-export const readItem = (): AssistantItem => said(READING, 'I have read your newest games. The older ones follow by themselves.');
+export const readItem = (none = false): AssistantItem => said(READING, none ? 'I have looked for your games.' : 'I have read your newest games. The older ones follow by themselves.');
 export const stoppedItem = (why: string): AssistantItem => said(READING, `I could not go on reading your games. ${why}`);
 export const AGAIN: Choices = only(begins('Try again', null, { kind: 'reading' }));
 

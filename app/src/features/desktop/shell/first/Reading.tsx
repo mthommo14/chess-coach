@@ -81,7 +81,7 @@ function useReading() {
     };
   }, [id, found, ready]);
   useEffect(() => {
-    if (id !== null && none) tell(id, [readItem(), noGamesItem()], { choices: PLAY_FIRST });
+    if (id !== null && none) tell(id, [readItem(none), noGamesItem()], { choices: PLAY_FIRST });
   }, [id, none]);
 }
 
