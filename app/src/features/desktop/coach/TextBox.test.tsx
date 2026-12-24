@@ -1,6 +1,6 @@
 import { draw, press, type Drawn } from '../../../../dev/fake-page';
 
-import { TextBox } from './TextBox';
+import { focusComposer, TextBox } from './TextBox';
 
 let page: Drawn;
 afterEach(() => page.end());
@@ -21,6 +21,19 @@ test('Enter sends what is written, and with Shift it begins a new line', () => {
   expect(onSend).not.toHaveBeenCalled();
   expect(press('Enter')).toBe(false);
   expect(onSend).toHaveBeenCalledTimes(1);
+});
+
+test('what was written before the page was closed goes on at its end, and a cursor in the middle stays there', () => {
+  written('What about');
+  const box = page.box.querySelector('textarea')!;
+  box.blur();
+  box.setSelectionRange(0, 0);
+  focusComposer();
+  expect([document.activeElement, box.selectionStart, box.selectionEnd]).toEqual([box, 10, 10]);
+  box.blur();
+  box.setSelectionRange(4, 4);
+  focusComposer();
+  expect(box.selectionStart).toBe(4);
 });
 
 test('a move that is typed is said on the button before it is played, with the board it leads to', () => {

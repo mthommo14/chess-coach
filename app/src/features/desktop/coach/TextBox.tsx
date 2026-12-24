@@ -10,7 +10,13 @@ import { MenuBtn, type MenuItem } from '../ui';
 
 const MOST_HEIGHT = 144;
 
-export const focusComposer = () => document.querySelector<HTMLTextAreaElement>('.type textarea')?.focus();
+/** What was written before the page was closed goes on at its end. A browser begins at its start. */
+export function focusComposer() {
+  const box = document.querySelector<HTMLTextAreaElement>('.type textarea');
+  if (!box || box === document.activeElement) return;
+  box.focus();
+  if (box.selectionEnd === 0) box.setSelectionRange(box.value.length, box.value.length);
+}
 
 /**
  * Something was said, and the keyboard goes on where the talk does. On a phone it goes away: whoever said it with a finger
