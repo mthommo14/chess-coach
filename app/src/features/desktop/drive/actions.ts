@@ -110,7 +110,9 @@ export function deleteThread(id: string) {
   const thread = workspace.thread(id);
   if (!thread) return deleteAway(id);
   stopIn(id);
-  const show = (there: boolean) => update((space) => (there ? threads.reopenThread(space, id) : threads.closeThread(space, id, { thread: newThreadId(), board: newId() }, now())));
+  // Taken back, one that was not open comes back to its place and leaves the player where they are.
+  const wasOpen = workspace.active().id === id;
+  const show = (there: boolean) => update((space) => (there ? threads.reopenThread(space, id, wasOpen) : threads.closeThread(space, id, { thread: newThreadId(), board: newId() }, now())));
   // One that nothing happened in is no loss.
   if (threads.isUntouched(thread)) return show(false);
   showToast('Deleted.', { action: { label: 'Undo', run: deleteWords(thread, show) } });

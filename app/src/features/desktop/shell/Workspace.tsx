@@ -124,6 +124,7 @@ export function Workspace() {
   /** The next thing is to say something. On a phone that would bring up the keyboard, over a board that can be played on. */
   const begin = () => {
     newThread();
+    back.close();
     if (!phone) requestAnimationFrame(focusComposer);
   };
   const toggleList = () => (phone ? setListed(!listed) : toggleSheet('list'));

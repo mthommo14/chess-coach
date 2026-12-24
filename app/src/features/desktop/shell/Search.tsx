@@ -24,6 +24,7 @@ import { copyGame, copyPosition, savePicture } from '../take/away';
 import { hasGame } from '../take/take';
 import { showToast } from '../toast';
 import { Foot, Picture } from './AtRest';
+import { back } from './boards/back';
 import type { Found, Goal } from './find';
 import { menu } from './fold/menu';
 import { aheadOf, lead, type Ways } from './lead';
@@ -89,6 +90,9 @@ const WAYS: Omit<Ways, 'paste'> = {
   openWalk,
 };
 
+/** These leave whoever looks at all the boards there. The rest leads to the table, also to the thread that is open already. */
+const STAYS: readonly Goal['do'][] = ['turn', 'paste', 'refresh', 'copyGame', 'copyPosition', 'picture', 'keys', 'theme', 'sounds'];
+
 /** Closes the menu, and then does what was chosen in it. Whoever has opened a page goes on in that with the keyboard. */
 function go(what: () => void) {
   glimpse.end();
@@ -152,7 +156,10 @@ export function Search({ places, typing, touch, onPaste, onHome, onBoards }: {
   // What was chosen with a key is there at once.
   const onGo = (goal: Goal, byKey: boolean) => {
     if (byKey) atOnce();
-    go(() => lead(goal, { ...WAYS, paste: onPaste }));
+    go(() => {
+      lead(goal, { ...WAYS, paste: onPaste });
+      if (!STAYS.includes(goal.do)) back.close();
+    });
   };
   const foot = <Foot here={here} touch={touch} onGo={go} onHome={onHome} onBoards={onBoards} onYou={() => visit('you')} />;
   return <SearchBox known={known} searches={SEARCHES} typing={typing} rest={{ here, picture: (goes) => <Picture goes={goes} />, foot }} onMean={meant} onGo={onGo} />;

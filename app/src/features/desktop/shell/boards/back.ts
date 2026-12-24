@@ -6,7 +6,8 @@ import { flushSync } from 'react-dom';
 import { leaveLibrary } from '../../drive/actions';
 import { EDGE, type Rect } from '../../geometry';
 import { hangingOf } from '../../store/hanging';
-import { activeThread, boardOnShow, pairOf, threadOf } from '../../store/threads';
+import type { Thread } from '../../store/model';
+import { activeThread, boardOf, boardOnShow, isBlank, isUntouched, pairOf } from '../../store/threads';
 import { workspace } from '../../store/workspace';
 import { toBoard } from '../Skips';
 import { table } from '../table/things';
@@ -30,8 +31,9 @@ let now: BackNow | null = null;
 let drawn: BackNow | null = null;
 /** What is looked for. */
 let typed = '';
-/** The thread that lay on the table. */
-let thread = '';
+/** The thread that lay on the table, and the one that did before it was deleted. */
+let thread: Thread;
+let deleted = '';
 /** What had the focus before, and gets it back. */
 let from: Element | null = null;
 let gone: ReturnType<typeof setTimeout> | undefined;
@@ -52,12 +54,20 @@ function set(next: BackNow | null) {
   say();
 }
 
-/** Something else has led to another thread or to a page, and that one is looked at. A thread that was deleted leads nowhere. */
+/**
+ * Something else has led to another thread or to a page, and that one is looked at. A thread that was deleted here leads
+ * nowhere, and neither does taking that back.
+ */
 function follow() {
   if (!now) return;
   const space = workspace.get();
-  if (space.library !== null || (space.active !== thread && threadOf(space, thread))) back.close();
-  thread = space.active;
+  const before = thread;
+  thread = activeThread(space);
+  const isDeleted = space.closed.some(({ id }) => id === before.id);
+  if (isDeleted) deleted = before.id;
+  // What is opened from a new thread takes the place of that.
+  const isFilled = isUntouched(before) && !isBlank(boardOf(thread));
+  if (space.library !== null || (thread.id === before.id ? isFilled : !isDeleted && thread.id !== deleted)) back.close();
 }
 
 export const back = {
@@ -78,7 +88,8 @@ export const back = {
     const spot = (id: string): Spot => spots.find((one) => one.id === id)!;
     const down = Math.max(0, spot(board).y + spot(board).w - frame.height * 0.7);
     const place = ({ x, y, w }: Spot): Rect => ({ x, y: y - down, w, h: w + EDGE });
-    thread = space.active;
+    thread = activeThread(space);
+    deleted = '';
     typed = '';
     set({ turn: (drawn?.turn ?? 0) + 1, board: place(spot(board)), beside: beside === null ? null : place(spot(beside)), down });
   },

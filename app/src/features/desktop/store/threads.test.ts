@@ -132,6 +132,13 @@ describe('deleting a thread', () => {
     expect(reopenThread(back, 'a')).toBe(back);
   });
 
+  test('is undone from another thread without going there', () => {
+    const space = openThread(three(), 'b');
+    const back = reopenThread(closeThread(space, 'a', FRESH, NOW), 'a', false);
+    expect(back.active).toBe('b');
+    expect(threadOf(back, 'a')).toEqual(threadOf(space, 'a'));
+  });
+
   test('leaves behind what the coach was doing in it, and its words are read again', () => {
     const user = { kind: 'user', id: 'u', text: 'Why?', createdAt: '2026-12-24T00:00:00Z' } as const;
     const chat = chatReducer({ ...INITIAL_CHAT_STATE, sessionId: 's' }, { type: 'turn_started', user, assistantId: 'x', now: user.createdAt });

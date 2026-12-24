@@ -210,11 +210,12 @@ function atRest(thread: Thread): Thread {
   return { ...thread, chat: { ...chat, items: keptItems(chat), turn: IDLE_TURN }, words: 'kept', cut: pendingOf(chat)?.id ?? thread.cut };
 }
 
-/** Brings a deleted thread back, and goes to it. */
-export function reopenThread(space: Workspace, id: string): Workspace {
+/** Brings a deleted thread back, and goes to it unless it was deleted from somewhere else. */
+export function reopenThread(space: Workspace, id: string, goes = true): Workspace {
   const back = space.closed.find((thread) => thread.id === id);
   if (!back) return space;
-  return openThread({ ...space, threads: [...space.threads, atRest(back)], closed: space.closed.filter((thread) => thread !== back) }, id);
+  const there = { ...space, threads: [...space.threads, atRest(back)], closed: space.closed.filter((thread) => thread !== back) };
+  return goes ? openThread(there, id) : there;
 }
 
 const clean = (name: string): string | null => Array.from(plainName(name)).slice(0, LONGEST_NAME).join('').trim() || null;

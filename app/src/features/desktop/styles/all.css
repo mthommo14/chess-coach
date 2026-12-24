@@ -19,10 +19,10 @@
 .everything > div:first-child {
   position: relative;
 }
-/* The board itself gives way to the small one that lies there, as soon as it is nearly there. */
+/* The board itself gives way to the small one that lies there once it is there: any sooner, and its pieces are seen twice. */
 .app[data-back] > .stage {
   opacity: 0;
-  transition: opacity var(--quick) linear calc(var(--slide) - var(--quick));
+  transition: opacity var(--quick) linear calc(var(--slide) * 0.85);
 }
 /* The names at the board would lie over those of the threads. */
 .app[data-back] > .stage :is(.which, .side-line) {
