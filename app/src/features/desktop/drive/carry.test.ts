@@ -27,6 +27,8 @@ class MockServer {
   away = false;
   /** No thread of more characters than this. */
   largest = Number.POSITIVE_INFINITY;
+  /** It fails on every thread with this in it. */
+  trips: string | null = null;
   restored: string[] = [];
   chats: object[] = [];
   /** How long it takes until a question is at the server. A hosted one that was asleep needs seconds. */
@@ -68,6 +70,7 @@ class MockServer {
         const text = JSON.stringify(thread);
         return answer(`keep ${id}`, () => {
           if (text.length > this.largest) throw new ApiError('bad_request', 'too large', 400);
+          if (this.trips && text.includes(this.trips)) throw new ApiError('internal', 'Something went wrong.', 500);
           const row = this.rows.get(id);
           if (row && row.rev !== rev) return { rev: row.rev, theirs: this.told(id) };
           return { rev: this.write(id, text, Date.now() - age), theirs: null };
@@ -339,6 +342,21 @@ describe('a thread from the laptop', () => {
     await wait();
     expect(mockServer.rows.size).toBe(1);
   });
+});
+
+test('a thread that the server trips over does not hold up the others, and goes up when it can', async () => {
+  mockServer.trips = 'Unlucky';
+  const laptop = await opens(atHome);
+  plays(laptop, 'e2e4');
+  names(laptop, 'Unlucky');
+  starts(laptop);
+  plays(laptop, 'd2d4');
+  names(laptop, 'Evening');
+  await wait();
+  expect([...mockServer.rows.values()].map((row) => (JSON.parse(row.text!) as Thread).name)).toEqual(['Evening']);
+  mockServer.trips = null;
+  await wait(70_000);
+  expect(mockServer.rows.size).toBe(2);
 });
 
 describe('what both have changed', () => {

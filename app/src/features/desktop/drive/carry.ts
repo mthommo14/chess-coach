@@ -237,9 +237,25 @@ async function drop(id: string, last = false) {
   if (rev !== null) workspace.bring((space) => isDeletedThere(space, id, rev));
 }
 
+/** One that the server trips over does not hold up the others. It fails afterwards, with the first trouble there was. */
 async function sendAll() {
-  for (const id of workspace.heard().gone) await drop(id);
-  for (const { id } of workspace.get().threads) await send(id);
+  let trouble: unknown = null;
+  const all = [...workspace.heard().gone.map((id) => () => drop(id)), ...workspace.get().threads.map(({ id }) => () => send(id))];
+  for (const one of all) {
+    await one().catch((error: unknown) => {
+      // Away, or closed to everything that is asked.
+      if (!(error instanceof ApiError) || error.status === null || error.code === 'unauthorized') throw error;
+      trouble ??= error;
+    });
+  }
+  if (trouble !== null) throw trouble;
+}
+
+/** Before this browser forgets everything: what has changed here goes up, and it is over when the server has it. Fails when that cannot be. */
+export async function allGoUp(): Promise<void> {
+  if (!isSomebody()) return;
+  await sending;
+  await sendAll();
 }
 
 function goUp() {
