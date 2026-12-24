@@ -20,7 +20,10 @@ export function setTimeZone(name: string) {
     zone = name;
   } catch {
     // Not a zone here.
+    return;
   }
+  times = timesOf();
+  for (const drawAgain of drawn) drawAgain();
 }
 
 export const timeZone = (): string => zone;
@@ -70,4 +73,27 @@ export function formatDateTime(iso: string): string {
 export function formatElapsed(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, seconds)}s`;
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+}
+
+/** The clock for what is drawn (`useTimes`). It is another one whenever another zone is shown, so that a part of the page
+ * that drew a time with it draws it again. */
+export interface Times {
+  readonly formatTime: typeof formatTime;
+  readonly formatDateTime: typeof formatDateTime;
+  /** "Perth time", for beside a time. */
+  readonly zoneLabel: string;
+}
+
+const timesOf = (): Times => ({ formatTime, formatDateTime, zoneLabel: timeZoneLabel() });
+let times = timesOf();
+const drawn = new Set<() => void>();
+
+export const timesNow = (): Times => times;
+
+/** Calls `drawAgain` whenever another clock is shown. Returns how to stop that. */
+export function onTimeZone(drawAgain: () => void): () => void {
+  drawn.add(drawAgain);
+  return () => {
+    drawn.delete(drawAgain);
+  };
 }

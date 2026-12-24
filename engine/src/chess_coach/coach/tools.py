@@ -2277,7 +2277,7 @@ def have_told(tool_name: str, session_id: str | None) -> None:
 def _kept_back(tool_name: str, payload: dict, session_id: str | None) -> dict | None:
     """What the coach gets in place of a result that names the move of a puzzle the player is still solving."""
     kept = board.unsolved_of(session_id)
-    return kept.kept_back(tool_name) if kept and kept.told_by(payload) else None
+    return kept.kept_back(tool_name) if kept and kept.tells(tool_name, payload) else None
 
 
 def call(

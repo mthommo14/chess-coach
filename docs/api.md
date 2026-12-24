@@ -987,9 +987,8 @@ Returns `200` with `{ "ok": true }` for every address, after the same time, whet
 `429` with `too_many` after three requests in 15 minutes or five in a day from one network for one email address.
 The owner's address gets at most five emails an hour and ten a day; past that the answer is the same and no email is sent.
 A second request within a minute of an email sends no other, because a new code would end the one on its way.
-`503` with `unavailable` when the last email before this request could not be sent, for every address, for an hour or until one is sent again.
-The request whose own email fails still gets the `200`, and the first one whose email goes out after a failure still gets the `503`, so that no reply depends on the address.
-The app says for every address that the email can take a minute, and offers to send it again after 60 seconds.
+The reply is that `200` also when the email could not be sent: one that told of a failure would tell which address is the owner's.
+The app says for every address that the email can take a minute, and to send it again when none has come after a few minutes, which it offers after 60 seconds.
 
 ### POST /api/sign-in
 

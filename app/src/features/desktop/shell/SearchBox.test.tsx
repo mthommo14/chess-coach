@@ -79,7 +79,7 @@ test('an Enter that waits is taken when the games have been looked through as we
   expect(went).toEqual([{ do: 'game', game }]);
 });
 
-test('a press on a row of the words before does nothing, and what the page finds itself is taken at once', async () => {
+test('a press on a row does what the row says, also while it is still of the words before', async () => {
   const { asked, went, field, rows, click } = open();
   write(field, 'vienna');
   await pause();
@@ -88,7 +88,29 @@ test('a press on a row of the words before does nothing, and what the page finds
   write(field, 'vien');
   expect(rows()).toEqual(['Teach me the Vienna Game', 'Play the Vienna Game against Stockfish', 'Ask the coach: vien']);
   click('Teach me the Vienna Game');
-  expect(went).toEqual([]);
+  expect(went).toEqual([{ do: 'teach', opening: VIENNA }]);
+});
+
+test('Enter on a row that was chosen with the arrows does what that row says, and takes no other when the answer comes', async () => {
+  const { asked, went, field } = open();
+  write(field, 'vienna');
+  await pause();
+  await asked[0]!.answer(VIENNA);
+
+  write(field, 'london');
+  press('ArrowDown');
+  press('Enter');
+  expect(went).toEqual([{ do: 'play', opening: VIENNA }]);
+  await pause();
+  await asked[1]!.answer(LONDON);
+  expect(went).toEqual([{ do: 'play', opening: VIENNA }]);
+});
+
+test('what the page finds itself is taken at once, while the answer before is still listed', async () => {
+  const { asked, went, field } = open();
+  write(field, 'vienna');
+  await pause();
+  await asked[0]!.answer(VIENNA);
   write(field, 'puzz');
   press('Enter');
   expect(went).toEqual([{ do: 'visit', view: 'puzzles' }]);

@@ -32,7 +32,7 @@ export interface Found {
   readonly fen?: string | null;
   readonly flip?: boolean;
   readonly color?: ThreadColor;
-  /** The server found it for other words than those typed now. It stays until the next answer is here, and leads nowhere. */
+  /** The server found it for other words than those typed now. It stays until the next answer is here, and Enter does not take it unless it was chosen. */
   readonly old?: boolean;
   readonly goal: Goal;
 }

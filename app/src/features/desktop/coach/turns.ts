@@ -14,7 +14,7 @@ import { messageOf, plays } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
 import { isThreadColor } from '../threads';
-import { showToast } from '../toast';
+import { showToast, toastNow } from '../toast';
 import { boardForCoach } from '../store/forCoach';
 import { showEvent, triedFirst } from '../store/layers';
 import { moveName } from '../store/line';
@@ -572,39 +572,58 @@ function list(chat: ChatSummary | undefined, there: boolean) {
   });
 }
 
+/** The Undo that is open for what was deleted here last, by its thread or its conversation. */
+const undos = new Map<string, { over: boolean }>();
+
 /**
  * Deletes a conversation on the server, once it is known which one it is. `show` takes it out of what is on show here,
- * and puts it back with a word about it when the server could not delete it. A conversation that the server no longer
- * has is deleted already, and nothing of it can be brought back. What comes back is for Undo, after the conversation is
- * on show again: the server brings it back, and when it cannot, the conversation goes once more.
+ * and puts it back with a word about it when the server could not delete it. What comes back is the Undo: it shows the
+ * conversation again at once, and the server brings it back after that, as soon as it has deleted it. `wait` gets that
+ * work, for whoever reads the conversation again. When the server cannot bring it back, the conversation goes once more.
+ * An Undo is over when the same conversation is deleted again, and when the server no longer had it: then there is
+ * nothing to bring back, so the Undo is not offered any longer, and what it showed again goes with a word about it.
  */
-function deleteOn(session: Promise<string | null>, show: (there: boolean) => void): () => Promise<void> {
+function deleteOn(key: string, session: Promise<string | null>, show: (there: boolean) => void, wait: (restored: Promise<void>) => void = () => undefined): () => void {
+  const open = { over: false };
+  const before = undos.get(key);
+  if (before) before.over = true;
+  undos.set(key, open);
+  let undone = false;
   const fail = (what: string, there: boolean) => (error: unknown) => {
+    // What was deleted once more since then is that delete's to show and to tell of.
+    if (undos.get(key) !== open) return false;
     show(there);
     showToast(`${what} ${messageOf(error)}`, { tone: 'error' });
     return false;
   };
   show(false);
-  const lost = (error: unknown) => error instanceof ApiError && error.code === 'not_found';
   const deleted = session
     .then((id) => id !== null && api.deleteChat(id).then(() => true))
-    .catch((error: unknown) => (lost(error) ? false : fail('Not deleted.', true)(error)));
-  return async () => {
+    .catch((error: unknown) => {
+      if (!(error instanceof ApiError && error.code === 'not_found')) return fail('Not deleted.', true)(error);
+      if (undone) fail('Not brought back.', false)(error);
+      else if (toastNow()?.action?.run === undo) showToast('Deleted.');
+      open.over = true;
+      return false;
+    });
+  const restore = async () => {
     // Only what the server has deleted is brought back, and only after that.
     const [id, was] = await Promise.all([session, deleted]);
-    if (id !== null && was) await api.restoreChat(id).catch(fail('Not brought back.', false));
+    if (id !== null && was && !open.over) await api.restoreChat(id).catch(fail('Not brought back.', false));
   };
+  const undo = () => {
+    if (open.over) return;
+    undone = true;
+    wait(restore());
+    show(true);
+  };
+  return undo;
 }
 
 /** Deletes a conversation that only the server has: its id is the one in the list of threads. */
 export function deleteAway(id: string) {
   const gone = workspace.get().known.find((chat) => chat.session_id === id);
-  const show = (there: boolean) => list(gone, there);
-  const restore = deleteOn(Promise.resolve(id), show);
-  const undo = () => {
-    show(true);
-    void restore();
-  };
+  const undo = deleteOn(id, Promise.resolve(id), (there) => list(gone, there));
   showToast('Deleted.', { action: { label: 'Undo', run: undo } });
 }
 
@@ -624,12 +643,5 @@ export function deleteWords(thread: Thread, show: (there: boolean) => void): () 
     list(gone, there);
     show(there);
   };
-  const restore = deleteOn(session, both);
-  return () => {
-    restoring.set(
-      id,
-      restore().finally(() => restoring.delete(id)),
-    );
-    both(true);
-  };
+  return deleteOn(id, session, both, (restored) => restoring.set(id, restored.finally(() => restoring.delete(id))));
 }

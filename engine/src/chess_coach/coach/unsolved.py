@@ -22,6 +22,7 @@ SENTENCE = re.compile(r"[.!?\u2026][\"')*\]]*\s+|\n")
 ABOUT_A_POSITION = ("analyse_position", "explain_move", "explain_brilliant_move", "show_line", "show_position",
                     "set_find_move", "query_data", "start_practice_game")  # fmt: skip
 _POSITION = re.compile(r"(?:[pnbrqkPNBRQK1-8]+/){7}[pnbrqkPNBRQK1-8]+ [wb]\b")
+_GAME = ("game_id", "game", "id")  # how a tool's result names the game it is about
 _NUMBER = re.compile(r"(?<!\d)(\d{1,3})\s?(?:\.{1,3}|\u2026)\s?$")
 _TAKING = r"(?:tak(?:e|es|ing)|captur(?:e|es|ing)|grab(?:s|bing)?|win(?:s|ning)?|x)"
 _GOING = rf"(?:{_TAKING}|to|goes|go|moves?|lands?|jumps?|slides?|plays?|steps?)"
@@ -33,6 +34,9 @@ class Unsolved:
 
     moves: tuple[tuple[chess.Board, chess.Move], ...]
     clue: str
+    # The player's own game that the puzzle is from, and the ply of each of `moves` in it. One of the library has none.
+    game: str | None = None
+    plies: tuple[int, ...] = ()
 
     def named_in(self, text: str, *, words: bool = True) -> bool:
         """Whether `text` gives one of them away: "Rxe8", "e1e8", and in words "rook takes e8"."""
@@ -40,15 +44,47 @@ class Unsolved:
 
     def told_by(self, result: Any) -> bool:
         """Whether a tool's result holds one of them, or the position after it."""
+        after = self._after()
+        return any(
+            self.named_in(text, words=False) or any(_place(found) in after for found in _POSITION.findall(text))
+            for text in _strings(result)
+        )
+
+    def tells(self, tool: str, result: Any) -> bool:
+        """Whether what a tool found gives one of them away. A tool that was asked about a position does when its
+        result has the move. Any other does only when the move is there as the move of the puzzle's own position:
+        beside that position, or at its ply of the game that the puzzle is from. An opening, a note or another game
+        with a move of the same name is told as ever."""
+        if tool in ABOUT_A_POSITION:
+            return self.told_by(result)
+        texts = list(_strings(result))
+        there = {_place(found) for text in texts for found in _POSITION.findall(text)}
+        if there & self._after():
+            return True
+        if not any(self.named_in(text, words=False) for text in texts):
+            return False
+        return bool(there & {_place(b.fen()) for b, _ in self.moves}) or self._at_its_ply(result, ours=False)
+
+    def _after(self) -> set[str]:
+        """The positions after each of the moves."""
         after = set()
         for b, move in self.moves:
             then = b.copy(stack=False)
             then.push(move)
             after.add(_place(then.fen()))
-        return any(
-            self.named_in(text, words=False) or any(_place(found) in after for found in _POSITION.findall(text))
-            for text in _strings(result)
-        )
+        return after
+
+    def _at_its_ply(self, found: Any, *, ours: bool) -> bool:
+        """Whether a part of a result is of the puzzle's own game, at the ply of one of the moves, and names it."""
+        if isinstance(found, dict):
+            ours = ours or (self.game is not None and self.game in (str(found.get(k)) for k in _GAME))
+            said = [one for one in found.values() if isinstance(one, str)]
+            if ours and found.get("ply") in self.plies and any(self.named_in(text, words=False) for text in said):
+                return True
+            return any(self._at_its_ply(one, ours=ours) for one in found.values())
+        if isinstance(found, list | tuple):
+            return any(self._at_its_ply(one, ours=ours) for one in found)
+        return False
 
     def kept_back(self, tool: str) -> dict:
         """What a tool answers in place of the move: one that was asked about the position, or one that was asked for

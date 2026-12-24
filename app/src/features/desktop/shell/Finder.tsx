@@ -22,10 +22,10 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   const on = at < 0 ? bestOf(typed, found) : at;
   const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
   const field = useRef<HTMLInputElement>(null);
-  /** Enter was pressed on a row that the server found for the words before. It is taken when both searches have answered what is typed now. */
+  /** Enter was pressed with no row chosen, while the best one was still of the words before. The best one is taken when both searches have answered what is typed now. */
   const early = useRef(false);
   const go = (row: Found | undefined, from: Element | null) => {
-    if (!row || row.old || !from) return;
+    if (!row || !from) return;
     closeOver({ currentTarget: from });
     onGo(row.goal);
   };
@@ -43,7 +43,8 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
     if (event.key === 'Enter') {
       // Once for each press: held down, it would go on in whatever has the focus when this has closed.
       if (event.repeat) return event.preventDefault();
-      if (best?.old) early.current = true;
+      // A row that was chosen is taken for what it says. Without a choice, Enter waits for the answer to what is typed.
+      if (at < 0 && best?.old) early.current = true;
       else go(best, event.currentTarget);
     } else if (to !== undefined && found.length > 0) {
       const next = (to + found.length) % found.length;

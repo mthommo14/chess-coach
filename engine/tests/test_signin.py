@@ -130,14 +130,6 @@ def test_another_address_gets_the_same_reply_and_no_email(site, supabase, resend
     assert enter(site, "someone@example.com").json() == enter(site, OWNER, "000000").json() == WRONG
 
 
-FAILED = {
-    "error": {
-        "code": "unavailable",
-        "message": "The email with the code could not be sent. Try again in a few minutes.",
-    }
-}
-
-
 def test_the_email_holds_the_code_and_no_link(site, supabase, resend):
     site.post("/api/sign-in/code", json={"email": OWNER})
     assert supabase.made == [{"type": "magiclink", "email": OWNER}]
@@ -150,25 +142,15 @@ def test_the_email_holds_the_code_and_no_link(site, supabase, resend):
 
 
 @pytest.mark.parametrize("answers", [[403], [500, 500], [None, None]])
-def test_an_email_that_could_not_be_sent_is_told_to_everyone_alike(site, resend, answers, caplog, monkeypatch):
+def test_an_email_that_could_not_be_sent_changes_no_reply(site, resend, answers, caplog, monkeypatch):
     monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     resend.answers = answers
-    # The request whose own email fails is answered like any other, or its reply would point at the address.
-    assert site.post("/api/sign-in/code", json={"email": OWNER}).status_code == 200
-    stranger = site.post("/api/sign-in/code", json={"email": "someone@example.com"})
-    owner = site.post("/api/sign-in/code", json={"email": OWNER})
-    assert owner.status_code == stranger.status_code == 503 and owner.json() == stranger.json() == FAILED
+    for email in (OWNER, "someone@example.com", OWNER, "someone@example.com"):
+        reply = site.post("/api/sign-in/code", json={"email": email})
+        assert reply.status_code == 200 and reply.json() == {"ok": True}, email
     assert "did not take" in caplog.text or "could not be reached" in caplog.text
     assert CODE not in caplog.text and "re_test" not in caplog.text and OWNER not in caplog.text
     assert len(resend.sent) == 1  # there is no gap after a failure: the owner's second request sent one
-    assert site.post("/api/sign-in/code", json={"email": "someone@example.com"}).status_code == 200
-
-
-def test_a_failure_is_forgotten_after_an_hour(site, resend):
-    resend.answers = [403]
-    site.post("/api/sign-in/code", json={"email": OWNER})
-    _age_tries(3700)
-    assert site.post("/api/sign-in/code", json={"email": "someone@example.com"}).status_code == 200
 
 
 def test_trying_again_after_no_answer_cannot_send_it_twice(site, resend):
@@ -215,9 +197,9 @@ def test_a_slow_email_does_not_hold_up_the_reply(site, resend, monkeypatch):
 def test_when_supabase_is_away_no_code_is_made(site, supabase, monkeypatch):
     monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     supabase.away = True
-    assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
-    assert site.post("/api/sign-in/code", json={"email": "someone@example.com"}).json() == FAILED
-    assert enter(site).json() == WRONG
+    for email in (OWNER, "someone@example.com", OWNER):
+        assert site.post("/api/sign-in/code", json={"email": email}).json() == {"ok": True}
+    assert supabase.made == [] and enter(site).json() == WRONG
 
 
 def test_tries_are_limited_for_each_network(site, supabase):
@@ -594,15 +576,22 @@ def routes(data_dir, supabase, resend, monkeypatch):
         yield client
 
 
-def test_the_first_reply_while_no_email_can_be_sent_does_not_point_at_the_address(routes, resend):
-    """It said that the email could not be sent, which only the allowed address could be told first."""
+def test_no_reply_to_a_request_for_a_code_says_what_became_of_the_email(routes, resend):
+    """A reply that said the email could not be sent came only after a try for the allowed address, and so told it."""
     resend.answers = [403]
-    assert routes.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
-    stranger = routes.post("/api/sign-in/code", json={"email": "someone@example.com"})
-    owner = routes.post("/api/sign-in/code", json={"email": OWNER})
-    assert owner.status_code == stranger.status_code == 503 and owner.json() == stranger.json() == FAILED
+    for email in (OWNER, "someone@example.com", OWNER, "someone@example.com"):
+        reply = routes.post("/api/sign-in/code", json={"email": email})
+        assert reply.status_code == 200 and reply.json() == {"ok": True}, email
+        routes.cookies.clear()
     assert len(resend.sent) == 1  # there is no gap after a failure: the owner's second request sent one
-    assert routes.post("/api/sign-in/code", json={"email": "someone@example.com"}).json() == {"ok": True}
+    with state.common() as con:  # nothing is kept of a failure that nobody is told of
+        assert con.execute("SELECT count(*) FROM sign_in_tries WHERE what = 'failed'").fetchone()[0] == 0
+
+
+def test_asking_again_within_a_minute_sends_no_second_email(routes, resend):
+    for _ in range(2):
+        assert routes.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
+    assert len(resend.sent) == 1
 
 
 def test_a_try_that_is_refused_for_its_address_leaves_no_row_for_its_network(routes, monkeypatch):

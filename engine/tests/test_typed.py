@@ -87,6 +87,10 @@ def test_a_line_starts_where_the_moves_do():
         ("I played 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 {the Italian} 4.c3 $1 (4.d3 Nf6) 4...Nf6 1/2-1/2 was c3 right?", 8,
          "I played was c3 right?"),
         ('[White "Alex"]\n[Black "Sam"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 why a6 and not d6?', 6, "why a6 and not d6?"),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 = 6. Re1 b5 7. Bb3 d6 1/2-1/2", 14, ""),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 +- 7. Bb3 d6 -/+ who is better?", 14,
+         "who is better?"),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bb5 ; the Ruy Lopez\n3... a6 4. Ba4 Nf6 5. O-O Be7 += what now?", 10, "what now?"),
     ],
 )  # fmt: skip
 def test_a_line_ends_where_the_moves_do(message, moves, asked):

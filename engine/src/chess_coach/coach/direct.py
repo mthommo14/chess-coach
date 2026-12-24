@@ -283,7 +283,9 @@ def run(do: Do, parsed: practice.BoardState | None, session_id: str) -> tuple[di
     else:
         spec = next(s for s in tools.specs("app") if s.name == do.tool)
     if fen := do.args.get("fen"):  # the position of a button is the app's own, also after the server has restarted
-        practice.remember(session_id, [chess.Board(fen)])
+        with contextlib.suppress(ValueError):  # what is no position is left to the tool, which says so
+            if (at := chess.Board(str(fen))).is_valid():
+                practice.remember(session_id, [at])
     payload, ok = tools.run(spec, do.args, session_id, board=True)
     return payload, ok and bool(payload.get("says"))
 

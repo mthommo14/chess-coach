@@ -145,6 +145,49 @@ def test_a_tool_that_was_asked_about_something_else_does_not_tell_it_either(buil
         assert tools.call(asked, args, "s1", board=True)[0].items() >= result.items(), name
 
 
+def test_a_move_of_the_same_name_in_an_opening_a_note_or_another_game_is_told_as_ever(built):
+    """Qxf7# is the puzzle's answer, and the name of a move in much else. Only the puzzle's own position is kept."""
+    board.describe(_on_the_board(), "s1")
+    spec = {s.name: s for s in tools.specs("app")}
+    opening = {"name": "Scholar's mate", "moves": ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"]}
+    note = {"id": "tactics/mate-in-four", "about": "After 3.Bc4 Nf6 comes 4.Qxf7#, which every beginner meets."}
+    theirs = {"game_id": "2", "ply": 7, "move": "4.Qxf7#", "played_instead": "Qf3"}
+    earlier = {"game_id": "1", "ply": 3, "move": "2.Qxf7#"}
+    finds = {
+        "search_knowledge": ({"query": "mate in four"}, {"openings": [opening], "notes": [note], "summary": "Found 2"}),
+        "review_game": (
+            {"game": "2"},
+            {"id": "2", "moments": [{"ply": 7, "best_move": "Qxf7#"}], "summary": "Reviewed"},
+        ),
+        "find_brilliant_moves": ({"which": "missed"}, {"moves": [theirs, earlier], "summary": "Found 2 moves"}),
+    }
+    for name, (args, result) in finds.items():
+        asked = dataclasses.replace(spec[name], run=lambda *_, result=result: dict(result))
+        found, ok = tools.call(asked, args, "s1", board=True)
+        assert ok and "kept_back" not in found and found.items() >= result.items(), name
+
+
+def test_the_puzzles_own_game_is_kept_by_its_ply_and_its_position_by_itself(built):
+    board.describe(_on_the_board(), "s1")
+    spec = {s.name: s for s in tools.specs("app")}
+    after = chess.Board(world.FEN)
+    after.push_san("Qxf7#")
+    finds = {
+        "review_game": (
+            {"game": "1"},
+            {"id": "1", "moments": [{"ply": 7, "best_move": "Qxf7#"}], "summary": "Reviewed"},
+        ),
+        "list_games": ({}, {"games": [{"id": "9", "board": {"fen": after.fen()}}], "summary": "Listed 1 game"}),
+    }
+    for name, (args, result) in finds.items():
+        asked = dataclasses.replace(spec[name], run=lambda *_, result=result: dict(result))
+        found, ok = tools.call(asked, args, "s1", board=True)
+        assert ok and "Qxf7" not in str(found) and found["summary"] == "Kept the answer back", name
+    unnamed = {"games": [{"id": "1", "board": {"fen": world.FEN}}], "summary": "Listed 1 game"}
+    asked = dataclasses.replace(spec["list_games"], run=lambda *_: dict(unnamed))
+    assert "kept_back" not in tools.call(asked, {}, "s1", board=True)[0]  # the position before it tells no move
+
+
 def test_it_is_kept_as_well_while_the_coach_shows_a_line_over_the_puzzle(built):
     """After "why is this move wrong?" the board has the coach's line on it, and the app sends that one alone."""
     state.save_chat_session("s1", None)

@@ -31,10 +31,11 @@ _BEGINS = re.compile(rf'^[ \t]*\[\w+ "|(?<![\w.])1\s?\.\s?{_MOVE}(?:1\s?\.\.\.\s
 _RESULT = r"(?:1-0|0-1|1/2-1/2|\*)(?![\w\"/-])"
 # A game as it is written, which is all that is read as one: its headers, then move numbers, moves, comments, marks and
 # side lines, and the result when it has one. A word ends it, or the letters in it that make a move would be played.
+_SIGN = r"\+/-|-/\+|\+-|-\+|\+=|=\+|="  # who stands better, as an annotated game says it after a move
 _PLAYED = r"(?:[KQRBN]?[a-h]?[1-8]?[-x]?[a-h][1-8](?:=?[QRBNqrbn])?|O-O(?:-O)?|0-0(?:-0)?|--|Z0)[+#!?]*"
 _WRITTEN = re.compile(
     rf"(?:\s*\[[^\n]*(?:\n|$))*\s*"
-    rf"(?:(?:\d{{1,3}}\s?(?:\.{{1,3}}|\u2026)|{_PLAYED}|\{{[^}}]*\}}|\$\d+|[()])\s*)*(?:{_RESULT})?"
+    rf"(?:(?:\d{{1,3}}\s?(?:\.{{1,3}}|\u2026)|{_PLAYED}|\{{[^}}]*\}}|;[^\n]*|\$\d+|{_SIGN}|[()])\s*)*(?:{_RESULT})?"
 )
 
 

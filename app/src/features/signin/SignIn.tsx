@@ -11,7 +11,7 @@ import { usePage } from '@/features/desktop/page';
 import { Alone } from '@/features/desktop/shell/first/Alone';
 import { Btn, Field } from '@/features/desktop/ui';
 
-import { AGAIN_SECONDS, cleanCode, sendAgainText } from './signInText';
+import { AGAIN_SECONDS, cleanCode, onItsWayText, sendAgainText } from './signInText';
 import { openingOf } from './today';
 
 const noMove = () => undefined;
@@ -179,7 +179,7 @@ export function SignIn() {
         ) : (
           <>
             <h1 className="lead">The code is on its way to you.</h1>
-            <p className="about">It can take a minute, so look in spam too. It only comes when {email.trim()} is the address you use here.</p>
+            <p className="about">{onItsWayText(email.trim())}</p>
             <Field
               ref={field}
               bare

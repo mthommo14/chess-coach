@@ -79,6 +79,17 @@ def test_a_square_after_a_move_stays_a_word_where_the_line_it_is_from_goes_on(si
     )
 
 
+@pytest.mark.parametrize("size", [1, 3, 500])
+def test_a_piece_move_that_cannot_be_played_is_put_right_before_a_word_as_before_a_full_stop(size):
+    """No bishop can go to b6 there. Only a bare square after a move can be a word of the sentence."""
+    fen = "r1bqrnk1/ppp1bppp/5n2/3p2B1/3P4/2NBPN2/PPQ2PPP/R4RK1 b - - 0 10"
+    told = json.dumps({"lines": [{"line": "10...Ng6 11.Rab1 c6 12.b4 Bd6"}], "fen": fen})
+    right = "It goes 10...Ng6 11.Rab1 c6 12.b4 Bd6"
+    said = "It goes 10...Ng6 11.Rab1 c6 12.b4 Bb6"
+    assert read(f"{said} and Black is fine.", told, size=size) == f"{right} and Black is fine."
+    assert read(f"{said}. Black is fine.", told, size=size) == f"{right}. Black is fine."
+
+
 def test_a_line_can_go_on_from_one_in_the_same_answer():
     said = "After 1.d4 Nf6 2.c4 e6 3.Nf3 b5 White takes: 4.cxb5 a6 5.Nxe5 axb5."
     assert read(said) == "After 1.d4 Nf6 2.c4 e6 3.Nf3 b5 White takes: 4.cxb5 a6."

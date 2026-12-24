@@ -389,6 +389,20 @@ def test_a_button_of_the_app_starts_from_its_own_position(stockfish):
     assert ok and payload["play"]["fen"] == KINGS
 
 
+def test_teach_takes_a_position_only_with_the_moves_from_it_so_none_reaches_a_button_unchecked(stockfish):
+    for named in ({"opening": "Caro-Kann"}, {"opening": "Caro-Kann", "how": "watch"}, {"note": "tactics/fork"}):
+        assert "Leave `fen` out" in refused("teach", named | {"fen": KINGS}, "with a position")
+    assert not board.is_known("with a position", chess.Board(KINGS))
+    assert use("teach", {"opening": "Caro-Kann"})["title"]  # and without one it is taught as ever
+
+
+@pytest.mark.parametrize("fen", ["no position at all", "8/8/8/8/8/8/8/8 w - - 0 1"])
+def test_a_button_with_what_is_no_position_is_answered_and_makes_nothing_known(stockfish, fen):
+    payload, ok = direct.run(direct.Do("start_practice_game", {"fen": fen, "color": "white"}), None, "no position")
+    assert not ok and ("Not a valid FEN" in payload["error"] or "is not legal" in payload["error"])
+    assert board._known.get("no position", set()) == set()
+
+
 def test_stockfish_labels_the_coachs_line_before_it_is_a_lesson(stockfish):
     asked = use("teach", {"moves": ["e4", "e5", "Nf3"], "title": "Three moves"})
     assert [m["move"] for m in asked["moves"]] == ["1.e4", "1...e5", "2.Nf3"]

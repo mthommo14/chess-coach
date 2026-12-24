@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { Puzzle, PuzzleSet } from '@/api/types';
 import { PieceGlyph } from '@/features/board/Board';
 import { haptics } from '@/lib/haptics';
-import { formatDateTime, timeZoneLabel } from '@/lib/time';
+import { useTimes } from '@/lib/useTimes';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -166,6 +166,7 @@ export function ResultPanel(props: {
   readonly onAskCoach: (() => void) | null;
 }) {
   const { colors } = useTheme();
+  const times = useTimes();
   const { state } = props;
   const { puzzle } = state;
   const firstTry = isFirstTry(state);
@@ -247,7 +248,7 @@ export function ResultPanel(props: {
             {gameHeading(game)}
           </AppText>
           <AppText textRole="footnote" color={colors.foregroundSecondary}>
-            {formatDateTime(game.ended_at)} {timeZoneLabel()} · you had {game.my_color === 'white' ? 'White' : 'Black'}
+            {times.formatDateTime(game.ended_at)} {times.zoneLabel} · you had {game.my_color === 'white' ? 'White' : 'Black'}
           </AppText>
           {played ? <AppText textRole="footnote">{played}</AppText> : null}
           {canPlayOut ? (

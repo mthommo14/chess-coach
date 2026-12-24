@@ -524,6 +524,7 @@ An answer that Claude was asked for and that never says what it cost counts as t
 One that is stopped before Claude is asked, or that never reaches Claude Code, costs nothing.
 When the day has no room for another answer, the player reads "The coach has used up today's budget. It is back tomorrow.", as with the coach on OpenRouter.
 The one question at each start of the server is counted the same way, with 0.05 dollars set aside, and is not asked when the day has no room for it: `/api/health` then says `unavailable`.
+The pipeline's `label` step is counted the same way too, with 0.05 dollars set aside for each pattern it names, and a pattern keeps the title the code gave it when the day has no room.
 So with a key, set `CHESS_COACH_DAILY_USD` well above 0.50.
 The server knows that a key pays from `ANTHROPIC_API_KEY` in its environment, and from what Claude Code says in every session about where its credential came from, so a key that only Claude Code knows of is counted from its first answer on.
 On the Claude plan nothing is counted and nothing is stopped.

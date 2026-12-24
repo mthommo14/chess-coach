@@ -10,7 +10,7 @@ import { setProgressText, setStatus, useSetProgress } from '@/features/puzzle/se
 import { rememberSetSummaries } from '@/features/puzzle/setSummaries';
 import { useWorkspace } from '@/features/workspace/WorkspaceProvider';
 import { haptics } from '@/lib/haptics';
-import { formatDateTime } from '@/lib/time';
+import { useTimes } from '@/lib/useTimes';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -99,6 +99,7 @@ export default function SetsScreen() {
 
 function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
   const { colors } = useTheme();
+  const times = useTimes();
   const practice = usePractice();
   const workspace = useWorkspace();
   const status = setStatus(set, useSetProgress(set.id));
@@ -131,7 +132,7 @@ function SetRow({ set }: { readonly set: PuzzleSetSummary }) {
           {progress}
         </AppText>
         <AppText textRole="label" color={colors.foregroundMuted} numberOfLines={1}>
-          {set.count} {set.count === 1 ? 'puzzle' : 'puzzles'} · {formatDateTime(set.created_at)}
+          {set.count} {set.count === 1 ? 'puzzle' : 'puzzles'} · {times.formatDateTime(set.created_at)}
         </AppText>
       </View>
       <Icon name="chevronRight" size={15} color={colors.iconSubtle} weight="semibold" />

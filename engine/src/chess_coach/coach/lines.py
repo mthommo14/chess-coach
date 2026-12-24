@@ -36,6 +36,7 @@ GOES_ON = re.compile(rf"(?P<gap>[\s*_]*)(?P<label>{_NUMBER})?(?P<san>{_SAN}){_WH
 MAY_BEGIN = re.compile(rf"{_NOT_IN_A_WORD}\d{{1,3}}(?:\s?(?:\.{{1,3}}|\u2026)\s?{_BEGUN})?\s?$")
 MAY_GO_ON = re.compile(rf"[\s*_]*(?:\d{{1,3}}\s?(?:(?:\.{{1,3}}|\u2026)\s?)?)?{_BEGUN}")
 A_WORD = re.compile(r"\s+[a-z]")
+A_SQUARE = re.compile("[a-h][1-8]")
 
 
 class Reader:
@@ -157,13 +158,16 @@ class Reader:
         rest = self._held[found.end() :]
         if not found["label"] and not last and len(rest) < 2:
             return None
-        if not found["label"] and A_WORD.match(rest):  # "after 12.Nc3 d5 falls": a square, and no move
+        a_word = not found["label"] and A_WORD.match(rest)
+        if a_word and A_SQUARE.fullmatch(found["san"]):  # "after 12.Nc3 d5 falls": a square, and no move
             return self._over()
         if right := self._as_told(found["san"]):
             log.info("%s cannot be played there, and the line it is from has %s", found["san"], right)
             self._at = self._after(self._at, right)
             self._take(found.end())
             return f"{found['gap']}{found['label'] or ''}{right}"
+        if a_word:
+            return self._over()
         log.info("%s cannot be played there, so the line ends before it", found["san"])
         self._cut = self._take(found.end())
         return ""

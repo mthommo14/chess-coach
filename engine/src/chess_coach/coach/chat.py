@@ -321,16 +321,14 @@ class Turn:
             self.events.append({"event": event, "data": data})
 
 
-class ChatManager:
+class WhoPays:
+    """Who pays for what Claude is asked, and the day's limit for it when that is an API key and not the plan. The
+    chat has one, and so has whatever else asks Claude through the SDK (`label.py`)."""
+
     def __init__(self) -> None:
-        self.turns: dict[str, Turn] = {}
-        self.status = "unknown"  # until `probe` or a question has shown whether the coach is "ready" or "unavailable"
         self.paid_by: str | None = None  # where Claude Code said its credential came from, in the last session
-        self._background: set[asyncio.Task] = set()  # wind-downs of turns whose app went away
 
-    # ----- Claude on a key -----
-
-    def _a_key_pays(self) -> bool:
+    def a_key(self) -> bool:
         """Whether Claude is paid for by an API key and not by the plan. The environment says so before the first
         call, and Claude Code says in every session where its credential came from."""
         return not openrouter.enabled() and (
@@ -338,11 +336,11 @@ class ChatManager:
         )
 
     @contextlib.asynccontextmanager
-    async def _set_aside(self, most: float) -> AsyncIterator[paid.Call | None]:
+    async def set_aside(self, most: float) -> AsyncIterator[paid.Call | None]:
         """The day's limit for a call of Claude that a key pays for (`paid.set_aside`). On the plan nothing is set
-        aside and nothing is counted. A call costs nothing until Claude is asked (`_asking`): one that is stopped
+        aside and nothing is counted. A call costs nothing until Claude is asked (`asking`): one that is stopped
         before that, or that never reaches Claude Code, gives back what was set aside."""
-        if not self._a_key_pays():
+        if not self.a_key():
             yield None
             return
         async with paid.set_aside(most) as call:
@@ -350,22 +348,30 @@ class ChatManager:
             yield call
 
     @staticmethod
-    def _asking(call: paid.Call | None) -> None:
+    def asking(call: paid.Call | None) -> None:
         """Claude is asked now and may bill for it, so a call that never says what it cost has cost the most."""
         if call is not None:
             call.cost = None
 
-    async def _count(self, msg, call: paid.Call | None) -> float:
+    async def count(self, msg, call: paid.Call | None) -> float:
         """Note who pays for this session and what the call has cost. Returns the dollars, 0 on the plan."""
         if kind(msg) == "SystemMessage" and msg.subtype == "init":
             self.paid_by = msg.data.get("apiKeySource")
-        if kind(msg) != "ResultMessage" or not self._a_key_pays() or msg.total_cost_usd is None:
+        if kind(msg) != "ResultMessage" or not self.a_key() or msg.total_cost_usd is None:
             return 0.0
         if call is not None:
             call.cost = msg.total_cost_usd
         else:  # only Claude Code knew of the key, so nothing was set aside for this one call
             await asyncio.to_thread(state.add_spend, msg.total_cost_usd)
         return msg.total_cost_usd
+
+
+class ChatManager:
+    def __init__(self) -> None:
+        self.turns: dict[str, Turn] = {}
+        self.status = "unknown"  # until `probe` or a question has shown whether the coach is "ready" or "unavailable"
+        self.pays = WhoPays()
+        self._background: set[asyncio.Task] = set()  # wind-downs of turns whose app went away
 
     # ----- sessions -----
 
@@ -536,7 +542,7 @@ class ChatManager:
             if await self._by_itself(turn, message, parsed, emit):
                 return
             claudes = await turn.work(_claudes_own, turn.session_id)
-            async with self._set_aside(MOST_AN_ANSWER_USD) as call:
+            async with self.pays.set_aside(MOST_AN_ANSWER_USD) as call:
                 await self._answer(turn, message, parsed, claudes, call, emit)
         except _StoppedError:
             pass
@@ -569,12 +575,12 @@ class ChatManager:
             if turn.stopped.is_set():
                 return
             turn.client = client
-            self._asking(call)
+            self.pays.asking(call)
             await client.query(prompt, **ready)
             for one in ran:
                 tools.have_told(one.first.tool, turn.session_id)
             async for msg in _while_it_speaks(client.receive_response()):
-                trace.hear(msg, await self._count(msg, call))
+                trace.hear(msg, await self.pays.count(msg, call))
                 await emit(tr.feed(msg))
                 if kind(msg) == "ResultMessage":
                     await asyncio.to_thread(state.save_chat_session, turn.session_id, msg.session_id or turn.session_id)
@@ -673,17 +679,17 @@ class ChatManager:
             return self.status
         try:
             await asyncio.to_thread(sdk.load)  # takes a second or more, in which the app can already be used
-            async with self._set_aside(MOST_AT_THE_START_USD) as call:
+            async with self.pays.set_aside(MOST_AT_THE_START_USD) as call:
                 most = MOST_AT_THE_START_USD if call else None
                 asked = options(str(uuid.uuid4()), False, None, with_tools=False, most=most)
                 client = sdk.ClaudeSDKClient(options=asked)
                 await client.connect()
                 try:
-                    self._asking(call)
+                    self.pays.asking(call)
                     await client.query("Reply with the single word: ready")
                     ok = False
                     async for msg in client.receive_response():
-                        await self._count(msg, call)
+                        await self.pays.count(msg, call)
                         if kind(msg) == "ResultMessage":
                             ok = not msg.is_error
                 finally:

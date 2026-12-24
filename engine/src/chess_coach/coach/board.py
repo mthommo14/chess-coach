@@ -402,16 +402,26 @@ def still_unsolved(parsed: BoardState | None) -> Unsolved | None:
         return None
     if (puzzle := stored_puzzle(p)) is None:
         return None
-    b, asked = chess.Board(puzzle["fen"]), []
+    b, asked, at = chess.Board(puzzle["fen"]), [], []
     if not puzzle["solution"]:
         asked = [(b, chess.Move.from_uci(m["uci"])) for m in puzzle["acceptable"]]
+        at = [0] * len(asked)
     for i, m in enumerate(puzzle["solution"]):
         if key(b) == key(parsed.screen):
-            asked = []  # what came before is found
+            asked, at = [], []  # what came before is found
         if i % 2 == 0:
             asked.append((b.copy(stack=False), chess.Move.from_uci(m["uci"])))
+            at.append(i)
         b.push_uci(m["uci"])
-    return Unsolved(tuple(asked), clue(parsed) or "") if asked else None
+    game, ply = _own_game(p["puzzle_id"])
+    plies = tuple(ply + i for i in at) if game else ()
+    return Unsolved(tuple(asked), clue(parsed) or "", game, plies) if asked else None
+
+
+def _own_game(puzzle_id: str) -> tuple[str | None, int]:
+    """The game and the ply of a puzzle from one of the player's own games, `mine:<game>:<ply>:<kind>`."""
+    kind, *rest = puzzle_id.split(":")
+    return (rest[0], int(rest[1])) if kind == "mine" and len(rest) >= 2 and rest[1].isdigit() else (None, 0)
 
 
 def _puzzle_asks(parsed: BoardState) -> tuple[chess.Board, chess.Move] | None:

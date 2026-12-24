@@ -157,19 +157,53 @@ describe('a thread that the server cannot delete or bring back', () => {
     expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
   });
 
-  test('is deleted when the server no longer has its conversation, with nothing to bring back', async () => {
-    mockApi.deleteChat.mockRejectedValue(page.run(({ ApiError }) => new ApiError('not_found', 'There is no such conversation.', 404)));
+  const lost = () => page.run(({ ApiError }) => new ApiError('not_found', 'There is no such conversation.', 404));
+
+  test('is deleted when the server no longer has its conversation, and then there is nothing to undo', async () => {
+    mockApi.deleteChat.mockRejectedValue(lost());
     deletes(id);
+    expect(toast()).toMatchObject({ text: 'Deleted.', action: { label: 'Undo' } });
     await wait();
     expect(here(id)).toBe(false);
     expect(listed()).toEqual(['s2']);
-    expect(toast()).toMatchObject({ text: 'Deleted.' });
+    expect(toast()).toMatchObject({ text: 'Deleted.', tone: 'plain', action: null });
     deletes('s2');
     await wait();
     expect(listed()).toEqual([]);
+    expect(toast()).toMatchObject({ text: 'Deleted.', tone: 'plain', action: null });
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+  });
+
+  test('goes again, with a word, when Undo was pressed before the server said that it no longer has it', async () => {
+    let says!: (error: unknown) => void;
+    mockApi.deleteChat.mockReturnValue(new Promise((_, reject) => (says = reject)));
+    deletes('s2');
     page.run(() => toast().action!.run());
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+    says(lost());
+    await wait();
+    expect(listed()).toEqual(['s1']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. There is no such conversation.' });
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+  });
+
+  test('is not brought back by an Undo from before it was deleted once more, and the newer Undo still does', async () => {
+    const answers: (() => void)[] = [];
+    mockApi.deleteChat.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve({}))));
+    deletes('s2');
+    page.run(() => toast().action!.run());
+    deletes('s2');
+    // Both requests are out before the server answers the first.
+    await wait();
+    expect(answers).toHaveLength(2);
+    for (const answer of answers) answer();
     await wait();
     expect(mockApi.restoreChat).not.toHaveBeenCalled();
+    expect(listed()).toEqual(['s1']);
+    page.run(() => toast().action!.run());
+    await wait();
+    expect(mockApi.restoreChat).toHaveBeenCalledTimes(1);
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
   });
 
   test('is the same for a conversation that only the server has', async () => {

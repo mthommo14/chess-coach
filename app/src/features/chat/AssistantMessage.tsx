@@ -6,7 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { BoardEvent, LessonSummary, PuzzleSetSummary } from '@/api/types';
 import { BoardSnapshot } from '@/features/practice/BoardSnapshot';
 import { haptics } from '@/lib/haptics';
-import { formatTime } from '@/lib/time';
+import { useTimes } from '@/lib/useTimes';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/typography';
 import { AppText } from '@/ui/AppText';
@@ -32,6 +32,7 @@ export interface ReplyActions {
 
 export function AssistantMessage(props: { readonly item: AssistantItem; readonly fresh: boolean; readonly actions: ReplyActions }) {
   const { colors } = useTheme();
+  const times = useTimes();
   const { item } = props;
   const streaming = item.status === 'streaming';
   const last = item.parts[item.parts.length - 1];
@@ -82,7 +83,7 @@ export function AssistantMessage(props: { readonly item: AssistantItem; readonly
             </AppText>
           ) : null}
           <AppText textRole="label" weight="medium" color={colors.foregroundSecondary} tabular>
-            {formatTime(item.createdAt)}
+            {times.formatTime(item.createdAt)}
           </AppText>
         </View>
       ) : null}

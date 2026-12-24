@@ -278,11 +278,10 @@ def _note(what: str) -> None:
 
 
 def _last_email() -> tuple[str, float]:
-    """What became of the last code for the allowed address (`sent`, `failed` to be sent, or `used`), and how many
-    seconds ago."""
+    """What became of the last code for the allowed address (`sent` or `used`), and how many seconds ago."""
     with state.common() as con:
         found = con.execute(
-            "SELECT what, at FROM sign_in_tries WHERE who = ? AND what IN ('sent', 'failed', 'used') "
+            "SELECT what, at FROM sign_in_tries WHERE who = ? AND what IN ('sent', 'used') "
             "ORDER BY at DESC LIMIT 1", (_hash(_allowed()),),
         ).fetchone()  # fmt: skip
     return (found[0], time.time() - found[1]) if found else ("sent", float("inf"))
@@ -295,7 +294,6 @@ def _email_a_code() -> None:
     if _over("code", (_hash(_allowed()), ADDRESS_LIMITS["code"])):
         log.warning("no sign-in email sent: too many were asked for")
         return
-    what = "failed"
     try:
         # The admin call returns the code and sends nothing.
         body = {"type": "magiclink", "email": _allowed()}
@@ -304,15 +302,9 @@ def _email_a_code() -> None:
         if not re.fullmatch("[0-9]{6,10}", code):
             log.warning("Supabase made no sign-in code: %s %s", made.status_code, _reason(made))
         elif mail.send_code(_allowed(), code):
-            what = "sent"
+            _note("sent")
     except (httpx.HTTPError, ValueError) as err:
         log.warning("Supabase made no sign-in code: %s", type(err).__name__)
-    _note(what)
-
-
-def _email_is_down() -> bool:
-    what, ago = _last_email()
-    return what == "failed" and ago < HOUR
 
 
 def _reason(reply: httpx.Response) -> str:
@@ -357,7 +349,7 @@ class JoinIn(BaseModel):
 
 
 def router() -> APIRouter:
-    from chess_coach.api import ApiError, error_body
+    from chess_coach.api import ApiError
 
     r = APIRouter()
 
@@ -379,18 +371,12 @@ def router() -> APIRouter:
     async def ask_for_code(body: CodeIn, request: Request) -> JSONResponse:
         started = time.monotonic()
         await allow("code", request, body.email)
-        # A failure is told to everyone who asks after it, and never by the request whose own email failed, so that
-        # it does not point at the one address. So it is read before this request sends anything.
-        down = await run_in_threadpool(_email_is_down)
         sending = None
         if _is_allowed(body.email):
             sending = asyncio.create_task(run_in_threadpool(_email_a_code))
         await asyncio.sleep(max(0.0, started + CODE_REPLY_SECONDS - time.monotonic()))
-        if down:
-            text = "The email with the code could not be sent. Try again in a few minutes."
-            reply = JSONResponse(error_body("unavailable", text), 503)
-        else:
-            reply = JSONResponse({"ok": True})
+        # The same for every address, whatever became of the email: a reply that told of a failure told the address.
+        reply = JSONResponse({"ok": True})
         if sending:  # the reply does not wait for a slow email, and Vercel keeps this server running until it is done
             reply.background = BackgroundTask(asyncio.wait, [sending])
         return reply

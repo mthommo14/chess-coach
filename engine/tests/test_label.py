@@ -1,8 +1,13 @@
+import asyncio
+
 import polars as pl
 import pytest
+from claude_agent_sdk import ResultMessage, SystemMessage
 
-from chess_coach import config, label
+from chess_coach import config, label, state
+from chess_coach.coach import paid
 from tests import world
+from tests.chat_fakes import FakeClient
 
 GOOD = {
     "title": "Missed mates when ahead",
@@ -48,6 +53,56 @@ def test_fallback_kept_when_claude_fails(data_dir, monkeypatch, answer):
     assert (listed["labelled_by"] == "fallback").all()
     assert listed["title"].to_list() == listed["fallback_title"].to_list()
     assert listed["summary"].is_null().all()
+
+
+def labelled(usd: float | None, source: str) -> list:
+    """What Claude Code says for one label: where its credential came from, and the label with what it cost."""
+    said = ResultMessage(subtype="success", duration_ms=1, duration_api_ms=1, is_error=False, num_turns=1,
+                         session_id="s", total_cost_usd=usd, structured_output=GOOD)  # fmt: skip
+    return [SystemMessage(subtype="init", data={"apiKeySource": source}), said]
+
+
+def test_a_label_on_a_key_is_set_aside_before_it_and_counted_after_it(data_dir, monkeypatch):
+    monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key-for-the-test")
+    monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.08")
+    aside, connect = [], FakeClient.connect
+
+    async def connected(self):
+        aside.append(state.spent_today())
+        await connect(self)
+
+    monkeypatch.setattr(FakeClient, "connect", connected)
+    FakeClient.instances, FakeClient.script = [], labelled(0.02, "ANTHROPIC_API_KEY")
+    assert asyncio.run(label.ask_claude("a brief")) == GOOD
+    assert (
+        aside == [label.MOST_A_LABEL_USD] and FakeClient.instances[0].options.max_budget_usd == label.MOST_A_LABEL_USD
+    )
+    assert state.spent_today() == pytest.approx(0.02)
+    assert asyncio.run(label.ask_claude("a brief")) == GOOD and state.spent_today() == pytest.approx(0.04)
+    with pytest.raises(paid.OverBudgetError):  # 0.04 is spent, and a label may cost 0.05 more
+        asyncio.run(label.ask_claude("a brief"))
+    assert len(FakeClient.instances) == 2
+
+
+def test_a_label_on_the_claude_plan_is_not_counted_and_not_capped(data_dir, monkeypatch):
+    monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.01")
+    FakeClient.instances, FakeClient.script = [], labelled(0.02, "none")
+    for _ in range(2):
+        assert asyncio.run(label.ask_claude("a brief")) == GOOD
+    assert state.spent_today() == 0
+    assert [made.options.max_budget_usd for made in FakeClient.instances] == [None, None]
+
+
+def test_a_day_without_room_for_a_label_keeps_the_fallback_title(data_dir, monkeypatch):
+    world.build(data_dir)
+    monkeypatch.setattr(label, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key-for-the-test")
+    monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.01")
+    FakeClient.instances, FakeClient.script = [], labelled(0.02, "ANTHROPIC_API_KEY")
+    listed = label.run().filter(pl.col("listed"))
+    assert (listed["labelled_by"] == "fallback").all() and FakeClient.instances == []
 
 
 def test_claude_label_stored(data_dir, monkeypatch):

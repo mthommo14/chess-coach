@@ -24,6 +24,7 @@ A board is a base line and at most one layer over it.
 - Something that is opened goes to the thread that has it already, or gets a new one.
 - An untouched thread leaves nothing behind, and deleting one offers Undo.
   A delete or an Undo that the server could not do is taken back, with the server's words about it.
+  A conversation that the server no longer had is deleted with nothing to undo, and an Undo ends when the same thread is deleted again.
 - A page of the library opens in the sheet, and its own board stands in the middle.
   A move made on it starts a thread with that board.
 

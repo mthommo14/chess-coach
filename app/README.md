@@ -97,6 +97,7 @@ Responses are piped through unbuffered, so the chat's server-sent events stream 
 - If the backend is down, the proxy answers `502` with the contract's `unavailable` error, and the app shows that the coach is unreachable.
 - When it starts, the phone app asks `GET /api/health` in which time zone to show days and times (`src/features/signin/zone.ts`).
   It opens when that is answered, or after 2 seconds on the clock it has, and asks again every 5 seconds until the server has answered.
+  When the zone comes after the app has opened, what is open stays as it is and only the times are drawn again (`src/lib/useTimes.ts`).
 
 ## Environment variables
 

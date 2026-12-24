@@ -52,6 +52,8 @@ def _rated(rating: int, site: str | None) -> dict:
 
 def teach(args: dict, session_id: str | None) -> dict:
     """A lesson at its first step, or the ways of taking it to choose from when `how` is left out."""
+    if args.get("fen") and not args.get("moves"):
+        raise plan.PlanError("A position is only taken with the moves that are taught from it. Leave `fen` out here.")
     made = plan.of_boards(path.step(args["step"])) if args.get("step") else _plan(args, session_id)
     told = {"moves": _labelled(made)} if args.get("moves") and not args.get("step") else {}
     if how := args.get("how"):
