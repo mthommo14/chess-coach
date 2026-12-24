@@ -717,6 +717,27 @@ describe('who it is about', () => {
     expect(mockServer.rows.size).toBe(2);
     expect([list(phone).sort(), list(laptop).sort()]).toEqual([['Evening', 'Second'], ['Evening', 'Second']]);
   });
+
+  test('also when another device has filled it again meanwhile, and its numbers are as high as before', async () => {
+    const [laptop, phone] = await both();
+    names(laptop, 'Evening game');
+    await wait();
+    await comes(phone);
+    mockServer.rows.clear();
+    await comes(phone);
+    await wait();
+    // Other threads of the phone bring the numbers past the last one that the laptop has heard.
+    for (const uci of ['d2d4', 'c2c4', 'g1f3']) {
+      starts(phone);
+      plays(phone, uci);
+      await wait();
+    }
+    plays(laptop, 'e7e5');
+    await wait();
+    await comes(phone);
+    expect(sans(named(phone, 'Evening game'))).toEqual(['e4', 'e5']);
+    expect(all(laptop).filter((one) => one.carried)).toHaveLength(4);
+  });
 });
 
 describe('two windows of one browser', () => {

@@ -139,17 +139,23 @@ function take(told: readonly KeptThread[]): KeptThread | undefined {
   return waits[0];
 }
 
+/** The server has lost its threads and counts from the beginning again. It gets all of them, and is asked for all it has. */
+function beginAgain() {
+  since = 0;
+  workspace.bring(asNew);
+  workspace.hear((was) => ({ ...was, rev: 0 }));
+}
+
 async function pull() {
   const who = player;
   for (;;) {
     const from = since;
     const { threads, rev, more } = await api.threads(from ?? NEWEST);
     if (chosenPlayer() !== who) return;
+    // What was sent meanwhile has shown that it counts from the beginning again.
+    if (since !== null && from !== null && since < from) continue;
     if (from !== null && rev < from) {
-      // The server has lost its threads, and gets them again.
-      since = 0;
-      workspace.bring(asNew);
-      workspace.hear((was) => ({ ...was, rev: 0 }));
+      beginAgain();
       continue;
     }
     const waits = from === null ? undefined : take(threads);
@@ -212,6 +218,12 @@ async function send(id: string, last = false) {
       const signed: Signed = { by: myName(), changed: changedAt(thread) };
       const { rev, theirs } = await api.keepThread(id, { rev: carried?.rev ?? 0, age: Math.max(0, Date.now() - signed.changed), thread: { ...sent, signed } }, last);
       if (chosenPlayer() !== who) return;
+      if (rev <= (carried?.rev ?? 0)) {
+        // It never gives a number twice. Another device has filled it again, so that its numbers are as high as before.
+        beginAgain();
+        void comeIn();
+        continue;
+      }
       if (theirs === null) {
         workspace.bring((space) => isKeptThere(space, id, rev, changed, parts));
         if (since === rev - 1) isHere(rev);

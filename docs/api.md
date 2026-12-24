@@ -1448,6 +1448,8 @@ Keeps a thread as it is on this device now.
   Then the answer is `{ "rev": 43, "theirs": null }`, with the number of this change.
 - When somebody else has changed or deleted it since, nothing is kept, and `theirs` is the thread as `GET /api/threads` has it.
   The app puts the two together and sends that, or takes the thread away when it is deleted.
+- An answer with a `rev` that is no higher than the one that was sent comes only from a server that has lost its threads and has been filled again by another device.
+  The browser then sends all of its own again, and asks for all that are there.
 - A deleted thread comes back when `rev` is that of its deletion, which is what Undo does.
 - `400` with `bad_request` when the thread has more than 256,000 characters, or when it would be one more than the 1,000 that a player can have.
   The app then keeps it in the browser only.
