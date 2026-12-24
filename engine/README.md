@@ -75,7 +75,8 @@ The steps run when the file is first opened, so a new version needs no command, 
 - `puzzle_set_items` (`set_id`, `position`, `puzzle_id`, `puzzle_json`): each set keeps a snapshot of its puzzles, so a set still opens even if a later pipeline run drops a puzzle.
 - `attempts` (`set_id`, `puzzle_id`, `result`, `first_try`, `mistakes`, `hints`, `ms`, `created_at`, `write_id`): `write_id` comes from the sender and is unique, so a result sent twice is kept once.
 - `chat_sessions` (`session_id`, `sdk_session_id`, `created_at`, `updated_at`).
-- `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
+- `chat_history` (`session_id`, `message`, `board_json`, `status`, `events_json`, `created_at`, `verdict`, `remark`, `heard_at`): every turn as the app was told it, so a chat can be read back after the app was closed.
+  The last three are what the player said about the answer: `helped`, `wrong` or `missed`, one line of their own, and when.
   An OpenRouter model's own memory of the conversation is in `chat_messages`, and holds only turns that ended well.
 - `lessons` and `lesson_drills`: the opening lessons and how each line was drilled, with a `write_id` like that of `attempts`.
 - `coach_memory`: goals, sessions and things to check next time.
@@ -105,6 +106,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `shelf fetch [source]`, `shelf cut [source]`, `shelf build` | Downloads the free chess books that `shelf/sources.json` names, one request at a time; cuts out the passages that `shelf/chosen.json` names, with their moves played through and looked at by Stockfish; and makes the search from them and the notes. The texts stay in `<data>/shelf/` and are never committed. |
+| `heard [--days N]` | Writes `<data>/heard.html`, a private page of what players ask, by subject and level, and where the coach fails them: answers marked down, questions asked again, nothing found, long waits, and where they stopped. Each row opens the whole turn. It goes when a conversation is deleted for good. |
 | `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
@@ -664,14 +666,14 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 ## What the coach reads before it answers
 
 With `CHESS_COACH_JEV=1` and an `OPENROUTER_API_KEY` a question about chess in general is looked up before the coach speaks (`coach/streams.py`).
-The search over the shelf brings back up to 28 passages, Jev, a small model that only decides, says of each whether it answers, and the best one or two go in.
+The search over the shelf brings back a wide list of passages, Jev, a small model that only decides, says of each whether it answers, and the best one or two go in.
 When none answers, the coach is told that.
 It works for the coach on Claude, for the coach on OpenRouter and for `search_knowledge` in other programs.
 
-- It costs about 0.01 cents a question, and it takes about 1.3 seconds, most of which pass while something else is done.
+- It costs about 0.01 cents a question and takes about 1.4 seconds. The coach on OpenRouter looks for a checked answer meanwhile, and Claude gets ready.
 - What the player writes then goes to Jev's maker, TypeSafe, and with `CHESS_COACH_MEANING=1` to the model for the meaning as well, for the coach on Claude too.
   Both are told to keep nothing.
-- Nobody waits more than a second for Jev. When it is late, the first two passages of the search go in, with a word that nobody has checked them.
+- Nobody waits long for Jev (`patience` in `harness/2-choose.md`). When it is late, the first two passages of the search go in, with a word that nobody has checked them.
 - Without the setting, and when the search fails, the coach looks things up as it did before.
 - `harness/2-choose.md` and `harness/3-streams.md` say what each step does. `chess-coach traces <n>` shows every passage with how sure Jev was of it.
 
