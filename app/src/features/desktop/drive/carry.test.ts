@@ -605,6 +605,24 @@ describe('a thread that is deleted', () => {
     expect(list(await opens(onPhone))).toEqual([]);
   });
 
+  test('goes from the server also when no page heard that it had arrived there', async () => {
+    const laptop = await opens(atHome);
+    plays(laptop, 'e2e4');
+    names(laptop, 'Brief');
+    laptop.close();
+    await wait(50);
+    expect(mockServer.rows.size).toBe(1);
+    mockServer.away = true;
+    const again = await opens(atHome);
+    deletes(again, 'Brief');
+    await wait();
+    mockServer.away = false;
+    await comes(again);
+    await wait();
+    expect(list(again)).toEqual([]);
+    expect([...mockServer.rows.values()].map((row) => row.text)).toEqual([null]);
+  });
+
   test('while it is on its way for the first time is deleted there too', async () => {
     const laptop = await opens(atHome);
     plays(laptop, 'e2e4');

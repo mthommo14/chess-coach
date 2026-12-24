@@ -52,9 +52,11 @@ export const changedAt = (thread: Thread): number => thread.changed || thread.us
 /** Whether it has changed since the server had it. */
 export const isAhead = (thread: Thread): boolean => thread.carried?.changed !== thread.changed;
 
+/** Whether there is nothing in it but what is being typed, which stays in this browser. */
+const isEmpty = (thread: Thread): boolean => isUntouched({ ...thread, draft: '' });
+
 /** Whether there is something in it for another device. An answer that is being written goes when it is whole. */
-export const isToSend = (thread: Thread): boolean =>
-  isAhead(thread) && thread.chat.turn.status === 'idle' && (thread.carried !== null || !isUntouched({ ...thread, draft: '' }));
+export const isToSend = (thread: Thread): boolean => isAhead(thread) && thread.chat.turn.status === 'idle' && (thread.carried !== null || !isEmpty(thread));
 
 /** Whether the coach is playing out a line in it. That is over in a moment, and then the board is as it was. */
 export const isShowing = (thread: Thread): boolean => thread.boards.some((board) => board.show?.playing === true);
@@ -82,11 +84,14 @@ export function stamped(before: Workspace, after: Workspace, hand: number): Work
   return { ...after, threads };
 }
 
-/** The threads that a rule has deleted, and those that it has brought back, by their ids. */
+/**
+ * The threads that a rule has deleted, and those that it has brought back, by their ids. One that nobody has heard to
+ * be on the server can be there all the same, when the page was left before the server's answer.
+ */
 export function goneIn(before: Workspace, after: Workspace): { readonly gone: readonly string[]; readonly back: readonly string[] } {
   if (after.threads.length === before.threads.length && after.threads.every((thread, at) => thread.id === before.threads[at]!.id)) return { gone: [], back: [] };
   const without = (one: Workspace, other: Workspace) => one.threads.filter((thread) => threadOf(other, thread.id) === null);
-  return { gone: without(before, after).flatMap((thread) => (thread.carried ? [thread.id] : [])), back: without(after, before).map((thread) => thread.id) };
+  return { gone: without(before, after).flatMap((thread) => (thread.carried || !isEmpty(thread) ? [thread.id] : [])), back: without(after, before).map((thread) => thread.id) };
 }
 
 // ---------- what comes from it ----------
