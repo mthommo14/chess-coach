@@ -24,6 +24,7 @@ import { wayBack } from '../store/status';
 import { activeThread, boardOnShow, isLooking, tintOf } from '../store/threads';
 import { workspace } from '../store/workspace';
 import { Tip } from '../Tip';
+import { useForward } from './boards/forward';
 import { ErrorBoundary } from './ErrorBoundary';
 import { follow } from './history';
 import { ThreadList, ThreadRail, usePlaces } from './joined';
@@ -83,6 +84,7 @@ export function Workspace() {
   const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, up, list: listOver, typing: typing?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
+  useForward(board, null);
   useTable(plan, lying, moved);
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };
   const sides = { talk: sideOf('talk', plan, moved), score: sideOf('score', plan, moved) };

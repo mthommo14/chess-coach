@@ -74,19 +74,22 @@ function boardOfChat(chat: ChatSummary): Board {
   }
 }
 
-/** Goes to a thread. One that only the server knows is brought here first. */
-export function openThread(id: string) {
+/** Brings a thread that only the server knows into this browser, and gives its id here. Any other is here already. */
+export function bringHere(id: string): string {
   const space = workspace.get();
   const chat = threads.threadOf(space, id) ? null : space.known.find((one) => one.session_id === id);
-  if (!chat) {
-    update((before) => threads.openThread(before, id));
-    return;
-  }
+  if (!chat) return id;
   // Every device that opens the conversation makes the same thread of it.
   const made = `t_${chat.session_id}`;
   const base = threads.makeThread(made, colorAway(chat, space.threads), [boardOfChat(chat)], { name: chat.name, asked: chat.message || null, words: 'kept', used: Date.parse(chat.used_at) });
   const thread: Thread = { ...base, chat: { ...base.chat, sessionId: chat.session_id } };
-  update((before) => threads.openThread({ ...before, threads: [...before.threads, thread] }, made));
+  update((before) => ({ ...before, threads: [...before.threads, thread] }));
+  return made;
+}
+
+export function openThread(id: string) {
+  const here = bringHere(id);
+  update((before) => threads.openThread(before, here));
 }
 
 /** The thread above or below in the list. */
@@ -192,7 +195,9 @@ export function closeBoard(id: string) {
   if (!home || !board || home.boards.length < 2) return;
   update((space) => threads.closeBoard(space, id));
   if (threads.isBlank(board)) return;
-  showToast('Closed.', { of: home.id, action: { label: 'Undo', run: () => update((space) => threads.addBoard(space, home.id, board)) } });
+  // It hangs again where it hung.
+  const at = home.boards.indexOf(board);
+  showToast('Closed.', { of: home.id, action: { label: 'Undo', run: () => update((space) => threads.moveBoard(threads.addBoard(space, home.id, board), id, at)) } });
 }
 
 // ---------- opening something, in the thread that has it already or in a new one ----------

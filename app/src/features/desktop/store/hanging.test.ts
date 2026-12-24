@@ -26,6 +26,12 @@ test('the open thread hangs first and the others by when they were used, with th
   expect(ids(space())).toEqual(['c', 'b', 'far', 'a']);
 });
 
+test('a thread that nothing has happened in is there while it is open, and leaves nothing behind', () => {
+  const with_ = { ...space(), threads: [...space().threads, makeThread('new', 'teal', [freeBoard('blank')], { used: at(13) })] };
+  expect(ids(with_)).toEqual(['c', 'b', 'far', 'a']);
+  expect(ids({ ...with_, active: 'new' })).toEqual(['new', 'b', 'far', 'a']);
+});
+
 test('every board of a thread has its name, what it is about and its position', () => {
   const [, b, far] = hangingOf(space(), NOW);
   expect(b).toMatchObject({ title: 'Lost to example_friend', about: 'Game, 20 December', active: 'g' });

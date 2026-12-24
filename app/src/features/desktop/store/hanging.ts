@@ -4,7 +4,7 @@ import type { ThreadColor } from '../threads';
 import { shownFen, shownMove } from './line';
 import type { Board, Thread, Workspace } from './model';
 import { aboutOf, boardNames, rowsOf, stateOn, tabNames, type ThreadState } from './names';
-import { activeThread, boardOf, PUT_AWAY, threadOf } from './threads';
+import { activeThread, boardOf, isUntouched, PUT_AWAY, threadOf } from './threads';
 
 export interface HungBoard {
   readonly id: string;
@@ -43,13 +43,14 @@ function hungBoard(board: Board, name: string, about: string): HungBoard {
 export const hungBoards = (thread: Thread, names: readonly string[], now: Date = new Date()): readonly HungBoard[] =>
   thread.boards.map((board, index) => hungBoard(board, names[index]!, aboutOf({ ...thread, boards: [board], active: board.id, asked: null }, now)));
 
-/** Every thread with its boards, in the order they hang in. */
+/** Every thread with its boards, in the order they hang in. One that nothing has happened in is only there while it is open. */
 export function hangingOf(space: Workspace, now: Date = new Date()): readonly HungThread[] {
-  const all = rowsOf(space, now).map((row): HungThread => {
+  const all = rowsOf(space, now).flatMap((row): readonly HungThread[] => {
     const { id, title, about, state, color, hangs, mini } = row;
     const thread = threadOf(space, id);
+    if (thread && id !== space.active && isUntouched(thread)) return [];
     const boards = thread ? hungBoards(thread, tabNames(thread), now) : [{ id, name: title, about, state, fen: mini.fen, flip: mini.orientation === 'black', last: null }];
-    return { id, title, about, state, color, hangs, boards, active: thread ? boardOf(thread).id : id };
+    return [{ id, title, about, state, color, hangs, boards, active: thread ? boardOf(thread).id : id }];
   });
   // One that was put away from the edge is after all that hang there, by when it was used.
   all.sort((a, b) => b.hangs - a.hangs);

@@ -95,9 +95,8 @@
   /* The board and the sheets making room; a sheet put down, or pushed off the edge. */
   --slide: 280ms;
   --put: 220ms;
-  /* A hanging board comes down under the pointer, after it has rested there. */
+  /* A hanging board comes down under the pointer. How long that rests before is in shell/table/pace.ts. */
   --hang: 130ms;
-  --hang-wait: 160ms;
   /* The pill grows into the menu, and folds back out of a page. A board comes forward, or all of them step back. */
   --unfold-time: 200ms;
   --fold-time: 240ms;

@@ -341,8 +341,8 @@ export function MenuBtn(props: MenuProps & {
   );
 }
 
-/** A menu that something else opens through `handle`: the right button, the menu key, a second press on a tab. */
-export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<MenuHandle> }) {
+/** A menu that something else opens through `handle`: the right button, the menu key, a second press on a tab. `onOpen` hears of it, and of the end. */
+export function Menu({ handle, ...rest }: MenuProps & { readonly handle: Ref<MenuHandle>; readonly onOpen?: (open: boolean) => void }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const spot = useRef<Spot>({ left: 0, right: 0, top: 0, bottom: 0 });

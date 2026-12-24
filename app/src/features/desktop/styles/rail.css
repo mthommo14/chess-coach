@@ -1,85 +1,194 @@
-/* The boards that hang from the far edge of the table (shell/Rail.tsx). Only their lips are seen, each in its wood. */
+/* The boards that hang from the far edge of the table (shell/Rail.tsx). Only their lips are seen, each in its wood, and the
+   rest of a board is over the edge of the window until it comes down. `--x`, `--y` and `--w` are written there. */
 
-.rail {
+/* It covers the window, so that a board can go from here to anywhere, and nothing of it but the boards is there to press. */
+.rail,
+.along {
   position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  height: 30px;
-  padding: 0 20px;
+  inset: 0;
+  pointer-events: none;
 }
-.cards {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-}
-.cards[role='tablist'] {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+.rail :is(button, .rename) {
+  pointer-events: auto;
 }
 .card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: var(--w);
+  height: calc(var(--w) + 27px);
+  text-align: left;
+  transform: translate(var(--x), calc(var(--y) - var(--w)));
+  transform-origin: 0 0;
+  transition: transform var(--hang) var(--out);
+}
+.card.behind {
+  z-index: 29;
+}
+.card.behind:first-child:not(:nth-last-child(2)) {
+  z-index: 28;
+}
+:is(.card, .pile)[data-down] {
+  z-index: 32;
+}
+.card[data-down],
+.pile[data-down] > .card,
+.card:not(.lies):focus-visible {
+  transform: translate(var(--x), calc(var(--y) + 6px));
+}
+.card[data-down],
+.pile[data-down] > .card:not(.behind),
+.card:focus-visible {
+  z-index: 33;
+}
+/* It is as easy to hit at the edge of the window as further down, up here and while it is down. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: -8px -3px;
+}
+.card.behind::before {
+  content: none;
+}
+.card > .small-board {
   position: relative;
-  display: flex;
-  flex: 0 1 136px;
-  align-items: center;
-  gap: 6px;
-  width: 136px;
-  min-width: 72px;
-  height: 27px;
-  padding: 0 10px;
+  border-radius: var(--r-mark) var(--r-mark) 0 0;
+}
+.lip,
+.whole-name {
+  position: absolute;
+  top: var(--w);
+  left: 0;
+  width: 100%;
   border-radius: 0 0 7px 7px;
   background: var(--lip);
   color: var(--on-lip);
   font: var(--t-small);
   font-weight: 560;
 }
-/* Its own board lies on the table, so it hangs there turned over, in the light wood. */
-.card.on {
+.lip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 10px;
+  box-shadow: var(--shadow-small);
+}
+/* It hangs lower than the one in front, and still only its edge is seen. */
+.behind > .lip {
+  top: calc(var(--w) - var(--y));
+  height: calc(27px + var(--y));
+  background: color-mix(in oklab, var(--lip) 72%, var(--black-side));
+}
+/* Its own board lies on the table, so the edge that is left here is turned over, in the light wood. */
+.card.on > .lip {
   background: var(--sq-light);
   color: var(--black-side);
 }
 .card:focus-visible {
+  outline: 0;
+}
+.card:focus-visible > .lip {
+  outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
-.card.on:focus-visible {
+.card.on:focus-visible > .lip {
   outline-color: var(--black-side);
 }
-.card > .calls {
+.calls {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--lamp);
 }
-.card > .rename {
+.lip > .rename {
   height: 21px;
   margin: 0 -6px;
   font: inherit;
 }
-.rail > .ib {
-  width: 30px;
-  height: 28px;
-  border-radius: 0 0 8px 8px;
+
+/* While it is down all of its name can be read, with what it is about. It opens from the edge downwards. */
+.whole-name {
+  padding: 5px 10px 8px;
+  box-shadow: var(--shadow-small);
+  clip-path: inset(0 -24px calc(100% - 27px));
+  transition: clip-path var(--hang) var(--out);
 }
-.all-boards {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 10px;
-  margin-right: -10px;
-  border-radius: 0 0 8px 8px;
-  color: var(--ink-3);
+.whole-name > b {
+  display: block;
+  overflow-wrap: break-word;
+  font-weight: inherit;
+}
+.whole-name > b > .calls {
+  display: inline-block;
+  margin: 0 6px 1px 0;
+}
+.whole-name > small {
+  display: block;
   font: var(--t-small);
 }
+:is([data-down] > .card, .card[data-down], .card:focus-visible) > .whole-name {
+  clip-path: inset(0 -24px -28px);
+}
+:is([data-down] > .card:not(.behind), .card[data-down], .card:not(.lies):focus-visible) > .lip {
+  visibility: hidden;
+}
+
+/* ---------- in the hand ---------- */
+
+.app[data-hold='table'] .card {
+  touch-action: none;
+}
+.card[data-held] {
+  z-index: 45;
+  cursor: grabbing;
+  transition: none;
+}
+.card[data-held] > .small-board {
+  box-shadow: var(--shadow-held);
+}
+/* Here it would lie. */
+.room {
+  position: absolute;
+  z-index: 19;
+  border-radius: var(--r-board);
+  background: var(--table-2);
+}
+
+/* ---------- beside them ---------- */
+
+.something-new,
+.all-boards {
+  position: absolute;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 0 0 8px 8px;
+  color: var(--ink-3);
+}
+.something-new {
+  left: 0;
+  width: 30px;
+  transform: translateX(var(--end));
+}
+.all-boards {
+  right: 10px;
+  gap: 7px;
+  padding: 0 10px;
+  font: var(--t-small);
+}
+:is(.something-new, .all-boards)::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -8px;
+}
 @media (hover: hover) {
-  .card:not(.on):hover {
-    background: color-mix(in oklab, var(--lip) 86%, #fff);
-  }
-  .all-boards:hover {
+  :is(.something-new, .all-boards):hover {
     background: var(--press);
     color: var(--ink);
   }
@@ -87,29 +196,42 @@
 
 /* ---------- a phone ---------- */
 
+/* Two are in sight, and a finger pulls the rest along under the button for all of them. */
 .app[data-hold='phone'] > .rail {
-  height: 36px;
-  padding: 0 8px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 8px;
+  scrollbar-width: none;
+}
+.app[data-hold='phone'] .along {
+  right: auto;
+  width: calc(var(--end) + 92px);
 }
 .app[data-hold='phone'] .card {
-  flex-basis: 148px;
-  width: 148px;
-  min-width: 88px;
+  scroll-snap-align: start;
+  touch-action: pan-x;
 }
-.app[data-hold='phone'] > .rail > :is(.ib, .all-boards) {
-  position: relative;
-  width: 40px;
-  height: 32px;
-  margin: 0;
+.app[data-hold='phone'] .card::before {
+  inset: 0 -3px -10px;
+}
+.app[data-hold='phone'] > .rail > .all-boards {
+  position: fixed;
+  right: 0;
+  width: 48px;
+  height: 36px;
   padding: 0;
-  justify-content: center;
+  border-radius: 0;
+  background: var(--table);
 }
-/* More of it for a finger than can be seen. */
-.app[data-hold='phone'] > .rail > :is(.ib, .all-boards)::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 -8px;
+.app[data-hold='phone'] .something-new {
+  width: 44px;
 }
 .app[data-hold='phone'] .all-boards > span {
   display: none;
+}
+.app[data-hold='phone'] .all-boards > .calls {
+  position: absolute;
+  top: 8px;
+  right: 10px;
 }

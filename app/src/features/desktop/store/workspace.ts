@@ -3,7 +3,7 @@
 // other: a window saves only the threads it has changed, and takes over what another has saved. Where both have changed
 // the same thread, each board and each other thing of it is taken from the window that changed it. What the other
 // devices of the player have done comes in through `bring` (drive/carry.ts).
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 import { becomePlayer, keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
@@ -318,5 +318,12 @@ export const useWorkspace = (): Workspace => useSyncExternalStore(workspace.subs
 /** The thread on show. */
 export const useThread = (): Thread => useSyncExternalStore(workspace.subscribe, activeOne, activeOne);
 
-/** The board on show. */
-export const useBoard = (): Board => useSyncExternalStore(workspace.subscribe, onShow, onShow);
+/** Everything inside is about this board, by its id. Null is the one on show, whichever that is. */
+export const OnBoard = createContext<string | null>(null);
+
+/** The board this part of the page is about: the one on show, or one of the two that lie beside each other. */
+export function useBoard(): Board {
+  const id = useContext(OnBoard);
+  const mine = () => (id === null ? null : workspace.board(id)) ?? onShow();
+  return useSyncExternalStore(workspace.subscribe, mine, mine);
+}

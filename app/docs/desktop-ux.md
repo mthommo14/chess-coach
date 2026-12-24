@@ -19,7 +19,7 @@ Where the code and this page disagree, one of them has a mistake.
 | The board | With its front edge, which has the letters and, laid into it, who is better | `board/Stage.tsx`, `board/Edge.tsx` |
 | The scoresheet | The yellow copy: the two sides, the moves between them, Stockfish, and how the game went | `coach/Scoresheet.tsx` |
 | The coach's sheet | White paper: the talk and the text box | `coach/Coach.tsx` |
-| The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx` |
+| The rail | The boards of the thread and the threads used last, hanging from the far edge | `shell/Rail.tsx`, `shell/boards/` |
 | The pill | The one bar, under the board: the menu, the board's buttons with the move between them, and at its end the one thing to do next | `shell/Pill.tsx` |
 | The list | Every thread and the places of the library | `shell/Side.tsx` |
 | The leaf | A page of the library, over the two sheets | `shell/Leaf.tsx` |
@@ -41,6 +41,26 @@ Where the code and this page disagree, one of them has a mistake.
 Every thing registers itself with `ref={thing('talk')}` and is brought to its place by `shell/table/`, which alone writes a `transform`.
 Nothing else gives a thing on the table a place: another part asks for a change of the plan.
 While a hand pulls, the same plan is worked out for each frame without React, which hears of it when the hand lets go.
+
+## The boards that hang at the edge
+
+Only the front edge of a hanging board is seen, 27 high, with its name and a dot when something is to be seen or done there: a move of the player's, a new answer, a live game, or words that were not sent.
+The boards of the open thread hang first, and then the other threads, the one used last first, each with its other boards looking out from behind the one that comes forward.
+`shell/boards/edge.ts` works out where they hang, and `store/hanging.ts` what they are.
+
+- As many threads hang there as have room.
+  More boards of one thread than have room beside each other hang one over the other like tiles, and always leave room for two threads.
+  A thread that nothing has happened in leaves nothing there.
+- A board comes down 160 ms after a pointer rests on it, and from the second one on at once, with the position as it is now, the whole of a long name, what it is about and what waits.
+  What hangs under the pointer after a press was not looked for, and stays up until the pointer moves.
+- A press takes it to the table in 320 ms from where it is seen, and the board before it goes back to its own place under it (`shell/boards/forward.ts`).
+- A hand moves them along the edge, and so does Shift with an arrow key.
+  A thread stays where it was hung until it is used again (`Thread.hangs`).
+- A right press, or a finger that stays, opens the menu of a board or a thread.
+  A middle press closes a board of the thread, and puts another thread away from the edge without deleting it: it is still among all the boards, and hangs there again when it is used.
+  Both can be undone.
+- The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
+- On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
 
 ## Threads and boards
 
@@ -362,7 +382,8 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 | T | The coach's sheet, and away with it |
 | M | The scoresheet, and away with it |
 | Ctrl or Cmd J | The board alone, and everything as it was |
-| F2, Delete | On a thread or a tab of a board: a new name, and delete or close, once for each press |
+| F2, Delete | On a thread or a hanging board: a new name, and delete or close, once for each press |
+| Shift Left, Shift Right | On a hanging board: hangs it one place on |
 | Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
 
 What a key does to the table is there at once, and what a pointer does travels.

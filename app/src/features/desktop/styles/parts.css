@@ -73,6 +73,13 @@
 .wide > .small-light {
   fill: var(--sq-light);
 }
+.small-last {
+  fill: var(--last-light);
+  shape-rendering: crispEdges;
+}
+.small-last.on-dark {
+  fill: var(--last-dark);
+}
 /* Smaller than that a piece is a mark: only where they stand can be seen. */
 .mini {
   border-radius: var(--r-mark);

@@ -1,6 +1,7 @@
 // A position as a small picture: the mini, whose pieces are marks, and the small board, on which they can be recognised.
 import { memo } from 'react';
 
+import { squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { useAppearance } from './appearance';
@@ -96,9 +97,11 @@ const lipOf = (side: number) => (side < 64 ? 3 : side < DRAWN_FROM ? 4 : Math.ro
  * A small board in the wood of the thread around it, with its front edge. `size` is its width, from 40 on, and is taken
  * down to whole pixels for each square. Without one it is as wide as its place, for choosing by eye.
  */
-export const SmallBoard = memo(function SmallBoard({ fen, flip = false, size, grey = false, className = '' }: {
+export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = null, size, grey = false, className = '' }: {
   readonly fen: string;
   readonly flip?: boolean;
+  /** The two squares of the last move, "e2e4", which are marked where the pieces are the player's own. */
+  readonly last?: string | null;
   readonly size?: number;
   /** Nobody has talked about it yet. */
   readonly grey?: boolean;
@@ -130,6 +133,10 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, size, gr
     <svg className={`small-board wide ${className}`} data-thread={wood} style={side ? { width: side } : undefined} viewBox={`0 0 8 ${side ? (8 * (side + lipOf(side))) / side : 8 + 1 / 3}`} aria-hidden>
       <path className="small-light" d="M0 0h8v8H0z" />
       <path className="small-dark" d={DARK} />
+      {last?.match(/../g)?.map((square) => {
+        const { col, row } = squareToCell(square, flip ? 'black' : 'white');
+        return <rect key={square} className={(col + row) % 2 === 1 ? 'small-last on-dark' : 'small-last'} x={col} y={row} width="1" height="1" />;
+      })}
       {placed.map((one) => (
         <image key={`${one.file}${one.row}`} href={pieceUrl(pieces, one.code)} x={turn(one.file)} y={turn(one.row)} width="1" height="1" />
       ))}

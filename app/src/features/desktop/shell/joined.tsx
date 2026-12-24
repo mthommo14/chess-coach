@@ -1,14 +1,17 @@
 // The rail and the list, joined to the threads. Each is a part of its own, so that what changes in one of them, or on the
 // board, does not draw the whole table again.
+import { useMemo } from 'react';
+
 import { useAppearance, wornColor } from '../appearance';
 import { newGame, setUp } from '../board/play/open';
 import { addBoard, closeBoard, deleteThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, visit } from '../drive/actions';
+import { hangBoard, hangThread, putAway, putBack } from '../drive/boards';
 import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
+import { hangingBeside, hangingFirst } from '../store/hanging';
 import type { LibraryView } from '../store/model';
-import { boardNames, rowsOf, tabNames } from '../store/names';
 import { usePick, usePickSame } from '../store/pick';
 import { isUnsolved } from '../store/subjects';
-import { activeThread, boardOnShow, isLooking, placeOf } from '../store/threads';
+import { boardOnShow, isLooking } from '../store/threads';
 import { useBoard } from '../store/workspace';
 import { alongOf } from '../take/away';
 import type { ThreadColor } from '../threads';
@@ -30,20 +33,9 @@ export function ThreadRail({ width, phone, worn, onNew, onAll }: { readonly widt
   const looking = usePick(isLooking);
   const active = usePick((space) => boardOnShow(space).id);
   const canCopy = usePick((space) => !isUnsolved(boardOnShow(space)));
-  const boards = usePickSame((space) => {
-    const place = placeOf(space);
-    // A page shows one board, and only where it has more of them is there something to choose.
-    if (space.library && place.boards.length < 2) return [];
-    const names = space.library ? boardNames(place.boards) : tabNames(activeThread(space));
-    return place.boards.map(({ id }, index) => ({ id, name: names[index]! }));
-  });
-  const threads = usePickSame((space) =>
-    rowsOf(space)
-      // Over a page the open thread hangs there too, as the way back to it.
-      .filter(({ id }) => space.library !== null || id !== space.active)
-      .slice(0, 12)
-      .map(({ id, title, about, state, color }) => ({ id, title, about, state, color })),
-  );
+  const boards = usePickSame(hangingFirst);
+  const threads = usePickSame(hangingBeside);
+  const worns = useMemo(() => threads.map((one) => ({ ...one, color: wornColor(look, one.color) })), [threads, look]);
   return (
     <Rail
       width={width}
@@ -51,10 +43,24 @@ export function ThreadRail({ width, phone, worn, onNew, onAll }: { readonly widt
       color={worn}
       boards={boards}
       active={active}
-      edit={looking ? undefined : { onRename: renameBoard, onClose: closeBoard, onAdd: addBoard, canCopy, onPaste: pasteBoard, onGame: () => newGame(), onSetUp: setUp }}
-      threads={threads.map((one) => ({ ...one, color: wornColor(look, one.color) }))}
+      edit={
+        looking
+          ? undefined
+          : {
+              onRename: renameBoard,
+              onClose: closeBoard,
+              onHang: hangBoard,
+              onBack: putBack,
+              onAdd: addBoard,
+              canCopy,
+              onPaste: pasteBoard,
+              onGame: () => newGame(),
+              onSetUp: setUp,
+            }
+      }
+      threads={worns}
+      of={{ onOpen: openThread, onRename: renameThread, onDelete: deleteThread, onAway: putAway, onHang: hangThread }}
       onBoard={showBoard}
-      onThread={openThread}
       onNew={onNew}
       onAll={onAll}
     />
