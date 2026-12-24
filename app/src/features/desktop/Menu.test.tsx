@@ -8,10 +8,10 @@ const matches = HTMLElement.prototype.matches;
 
 beforeEach(() => {
   // The page of the tests does not know what was used last, and has nothing that opens over a page.
-  HTMLElement.prototype.matches = function known(this: HTMLElement, selector: string) {
+  function known(this: HTMLElement, selector: string) {
     return selector === ':focus-visible' ? byKey && this === document.activeElement : matches.call(this, selector);
-  };
-  Object.assign(HTMLElement.prototype, { hidePopover: () => undefined });
+  }
+  Object.assign(HTMLElement.prototype, { matches: known, hidePopover: () => undefined });
   page = draw(<MenuBtn title="Thread" items={['Rename', 'Copy the position', 'Delete'].map((label) => ({ id: label, label, run: () => undefined }))}>More</MenuBtn>);
 });
 afterEach(() => {
