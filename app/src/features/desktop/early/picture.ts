@@ -40,6 +40,12 @@ interface Sight {
 const isOut = ({ top, right, bottom, left, width, height }: DOMRect, sight: Sight) =>
   (width > 0 || height > 0) && (bottom < sight.top - NEAR || top > sight.bottom + NEAR || right < sight.left - NEAR || left > sight.right + NEAR);
 
+/** Whether it has a place among what is around it, so that something can stand under it. */
+const isLaid = (node: Element) => {
+  const { display, position } = getComputedStyle(node);
+  return display !== 'none' && position !== 'absolute' && position !== 'fixed';
+};
+
 /** The page as it is seen now, as text. Null when something on it cannot be kept. */
 export function writePicture(app: Element): string | null {
   const words = new Map<string, number>();
@@ -72,8 +78,13 @@ export function writePicture(app: Element): string | null {
       if (display === 'none') return [];
       const box = node.getBoundingClientRect();
       if (display !== 'contents' && !display.startsWith('inline') && isOut(box, sight)) {
-        // It is as large as it is, so that what is in sight is where it is.
-        return [name, { ...says, style: `${node.getAttribute('style') ?? ''};box-sizing:border-box;height:${node.offsetHeight}px;min-height:0` }];
+        // It is as large as it is and as far from what is before it, so that what is in sight is where it is: the space over
+        // a part of a page can be that of its title, which is left out.
+        let before = node.previousElementSibling;
+        while (before && !isLaid(before)) before = before.previousElementSibling;
+        const stacked = before && getComputedStyle(node.parentElement!).display === 'block';
+        const under = stacked ? `;margin-top:${Math.round(box.top - before!.getBoundingClientRect().bottom)}px` : '';
+        return [name, { ...says, style: `${node.getAttribute('style') ?? ''};box-sizing:border-box;height:${node.offsetHeight}px;min-height:0${under}` }];
       }
       if (overflowX !== 'visible' || overflowY !== 'visible') {
         within = { top: Math.max(box.top, sight.top), right: Math.min(box.right, sight.right), bottom: Math.min(box.bottom, sight.bottom), left: Math.max(box.left, sight.left) };

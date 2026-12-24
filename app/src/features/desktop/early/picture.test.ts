@@ -71,11 +71,15 @@ test('what is there for a hand or a reader is left out, and so is where a link g
   expect(drawn.innerHTML).toBe('<a class="game" href="">A game</a>');
 });
 
-test('what is far out of sight is not looked into, and is as high as it was, so that nothing else moves', () => {
+test('what is far out of sight is not looked into, and is as high as it was and as far from what is before it, so that nothing else moves', () => {
   const drawn = again('<ol><li data-at="100">seen</li><li data-at="5000" data-high="48" class="row"><b>not seen</b></li></ol>');
   const [first, far] = drawn.querySelectorAll('li');
   expect(first!.textContent).toBe('seen');
-  expect([far!.textContent, far!.className, far!.getAttribute('style')]).toEqual(['', 'row', ';box-sizing:border-box;height:48px;min-height:0']);
+  expect([far!.textContent, far!.className, far!.getAttribute('style')]).toEqual(['', 'row', ';box-sizing:border-box;height:48px;min-height:0;margin-top:4800px']);
+  // One that only a phone shows is not what it stands under.
+  expect(again('<ol><li data-at="100">seen</li><li data-at="0" data-high="0" style="display:none">On a phone</li><li data-at="5000"><b>not seen</b></li></ol>').querySelectorAll('li')[2]!.style.marginTop).toBe('4800px');
+  // In a row or a grid the space between them is no margin.
+  expect(again('<ol style="display:grid"><li data-at="100">seen</li><li data-at="5000"><b>not seen</b></li></ol>').querySelectorAll('li')[1]!.style.marginTop).toBe('');
 });
 
 test('there is no picture of a page with something on it that cannot be drawn again, or with too much on it', () => {
