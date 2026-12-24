@@ -58,7 +58,8 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
       aria-valuemin={0}
       aria-valuemax={flat ? window.innerHeight : window.innerWidth}
       data-tip="Pull, or press twice for the best size"
-      data-tip-side={name !== 'list' && !flat && sideOf(name, { stacked: false }, kept.get()) === 'l' ? 'right' : undefined}
+      // On the side of the board, because the coach's words and the scoresheet are what is read.
+      data-tip-side={name === 'list' || flat ? undefined : sideOf(name, { stacked: false }, kept.get()) === 'l' ? 'right' : 'left'}
       onDoubleClick={() => {
         const plan = table.plan();
         if (plan) kept.set(untouched(name, plan, kept.get()));

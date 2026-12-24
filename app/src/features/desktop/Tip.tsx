@@ -82,8 +82,10 @@ export function Tip() {
     if (!on || !box.current) return;
     const anchor = on.getBoundingClientRect();
     const { width, height } = box.current.getBoundingClientRect();
-    if (on.dataset.tipSide === 'right') {
-      setPlace({ left: anchor.right + 8, top: Math.max(8, anchor.top + anchor.height / 2 - height / 2) });
+    // Beside a long upright thing: over it, it would be far from what can be taken there.
+    const side = on.dataset.tipSide;
+    if (side) {
+      setPlace({ left: side === 'right' ? anchor.right + 8 : anchor.left - width - 8, top: Math.max(8, anchor.top + anchor.height / 2 - height / 2) });
       return;
     }
     const above = anchor.top - height - 7;
