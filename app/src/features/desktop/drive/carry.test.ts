@@ -385,18 +385,31 @@ describe('what both have changed', () => {
     expect(sans(named(phone, 'Evening'))).toEqual(['e4', 'e5']);
   });
 
+  const says = (page: Page, id: string, cut = false) =>
+    page.run(({ workspace }) =>
+      workspace.changeThread((now) => ({
+        ...now,
+        asked: 'Why?',
+        words: 'kept',
+        cut: cut ? id : null,
+        chat: { ...INITIAL_CHAT_STATE, sessionId: 's1', items: [...now.chat.items, { kind: 'user', id, text: id, createdAt: new Date().toISOString(), local: 1 }] },
+      })),
+    );
+
+  test('and said in turns stands in the order in which it was said', async () => {
+    const [laptop, phone] = await both();
+    for (const [page, id] of [[laptop, 'one'], [phone, 'two'], [laptop, 'three'], [phone, 'four'], [phone, 'five'], [laptop, 'six']] as const) {
+      says(page, id);
+      await wait(200);
+    }
+    await wait();
+    await comes(laptop);
+    await comes(phone);
+    for (const page of [laptop, phone]) expect(named(page, 'Evening')!.chat.items.map((item) => item.id)).toEqual(['one', 'two', 'three', 'four', 'five', 'six']);
+  });
+
   test('and said: both remarks stand there, and what waits to be sent stays with whoever wrote it', async () => {
     const [laptop, phone] = await both();
-    const says = (page: Page, id: string, cut = false) =>
-      page.run(({ workspace }) =>
-        workspace.changeThread((now) => ({
-          ...now,
-          asked: 'Why?',
-          words: 'kept',
-          cut: cut ? id : null,
-          chat: { ...INITIAL_CHAT_STATE, sessionId: 's1', items: [...now.chat.items, { kind: 'user', id, text: id, createdAt: '2026-12-24T00:00:00Z', local: 1 }] },
-        })),
-      );
     says(laptop, 'at home');
     says(phone, 'on the way');
     says(phone, 'unsent', true);

@@ -90,9 +90,20 @@ export function goneIn(before: Workspace, after: Workspace): { readonly gone: re
 
 // ---------- what comes from it ----------
 
-/** What was said in two places, each at the question it came after. */
-const withItems = (items: readonly TranscriptItem[], more: readonly TranscriptItem[]): readonly TranscriptItem[] =>
-  [...items, ...more.filter((item) => !items.some((one) => one.id === item.id))].sort((a, b) => (a.local ?? 0) - (b.local ?? 0));
+/** What was said in two places, each at the question it came after and in the order in which it was said. */
+function withItems(items: readonly TranscriptItem[], more: readonly TranscriptItem[]): readonly TranscriptItem[] {
+  const all = [...items];
+  let at = 0;
+  for (const item of more) {
+    const known = all.findIndex((one) => one.id === item.id);
+    if (known === -1) {
+      while (at < all.length && all[at]!.createdAt <= item.createdAt && !more.some((one) => one.id === all[at]!.id)) at += 1;
+      all.splice(at, 0, item);
+    } else at = known;
+    at += 1;
+  }
+  return all.sort((a, b) => (a.local ?? 0) - (b.local ?? 0));
+}
 
 /** What was said here and there. The words that the server has are read again when the conversation has gone on. */
 function talkOf(mine: Thread, theirs: Thread, turns: number | null, was: Parts, here: Parts, there: Parts, whose: (part: string) => Place): Pick<Thread, 'chat' | 'words' | 'cut'> {
