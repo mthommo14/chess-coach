@@ -8,6 +8,8 @@ if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', () => (byKey = false), { capture: true, passive: true });
 }
 
+export const lastWasKey = () => byKey;
+
 /** The board is one stop: the square that was used last. */
 const toSquare = () => document.querySelector<HTMLElement>('#board [data-square][tabindex="0"]');
 
