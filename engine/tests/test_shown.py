@@ -167,6 +167,36 @@ def test_who_asks_what_was_better_sees_that_and_not_the_mistake(built, message):
     assert (better.args, better.shown) == (wrong.args | {"move": explain.BEST}, True)
 
 
+def against_stockfish(moves: str) -> board.BoardState:
+    sent = after(moves)
+    for i, move in enumerate(sent["moves"]):
+        move["by"] = "engine" if i % 2 else "me"
+    return board.parse_state(sent)
+
+
+@pytest.mark.parametrize(
+    ("message", "moves"),
+    [
+        ("why was that bad?", ["Nxf7"]),
+        ("what should i have played", ["Nxf7", explain.BEST]),
+        ("How did I do?", ["Bc4"]),
+        ("where did i go wrong", ["Bc4"]),
+        ("what was my worst move", ["Bc4"]),
+        ("what now", [explain.BEST]),
+        # These moved the board to their costliest move.
+        ("what is the best opening for beginners?", []),
+        ("What's better, bishop or knight?", []),
+        ("is it bad to play chess every day", []),
+        ("how did i do last week", []),
+    ],
+)
+def test_in_a_game_against_stockfish_that_is_their_last_move(built, message, moves):
+    # 3.Bc4 lost a bishop, and 5.Nxf7 a knight.
+    parsed = against_stockfish("e4 e6 Nf3 d5 Bc4 Nc6 Ne5 dxc4 Nxf7 Kxf7")
+    assert [f.args["move"] for f in first.calls(message, parsed) if f.tool == "explain_move"] == moves
+    assert bool(first.opening(message, parsed)) == (moves == ["Bc4"])
+
+
 def test_a_pasted_opening_stands_at_its_beginning_and_is_asked_about_at_its_end():
     end = after(CARO)
     parsed = board.parse_state(end | {"fen": chess.STARTING_FEN})

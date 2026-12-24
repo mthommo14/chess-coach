@@ -73,9 +73,14 @@ _FEELS = re.compile(
 # On an empty board this is about all their games, and next to a move or a puzzle about that.
 _WRONG = re.compile(r"\bwhat (?:am i|i'?m) (?:always |still |even )?doing wrong\b", re.I)
 _HOW_MANY = re.compile(r"\bhow (?:many|much|long|often)\b", re.I)  # "how many games before you know my weaknesses"
+# About the whole of what they played on against Stockfish. "Why was that bad?" is about their last move.
 _PLAYED_ON = re.compile(
-    r"\bhow (?:did|was|am) (?:i|it|that)\b|\blook(?:ed)? for\b"
-    r"|\b(?:worst|best|better|wrong|mistakes?|bad|cost)\b", re.I
+    r"\bhow (?:did (?:i|it|that) (?:do|go|play)|(?:was|is) (?:it|that|my (?:game|play))|am i doing)\b"
+    r"|\b(?:i|to) (?:have )?look(?:ed)? for\b|\b(?:where|what|how|when) (?:\w+ ){0,3}(?:go|went|gone|going) wrong\b"
+    r"|\b(?:my|the) (?:\w+ )?(?:worst|biggest|costliest|best) (?:move|mistake|blunder)\b"
+    r"|\b(?:my|any|the) (?:mistakes?|blunders?)\b|\bcost me\b"
+    r"|\bwhy (?:is|was) (?:my|the) position (?:so )?(?:bad|worse|lost|losing)\b"
+    r"|\bwhy (?:did|am|do) i (?:lose|losing)\b|\bi have done (?:better|differently)\b", re.I
 )  # fmt: skip
 
 
@@ -493,9 +498,12 @@ def _note(message: str) -> list[First]:
 
 
 def _asks_how_it_went(message: str, parsed: practice.BoardState) -> bool:
-    if drawn.meant(message, parsed):
+    if not practice._took_part(parsed) or _NOT_THE_BOARD.search(message) or drawn.meant(message, parsed):
         return False
-    return practice._took_part(parsed) and bool(_PLAYED_ON.search(LINE.sub(" ", message)))
+    said = LINE.sub(" ", message)
+    if parsed.screen.is_game_over() and (_JUST_PLAYED.search(said) or _BETTER.search(said)):
+        return True  # the last move of a game that is over is seldom the one that decided it
+    return bool(_PLAYED_ON.search(said))
 
 
 def opening(message: str, parsed: practice.BoardState | None) -> str:
