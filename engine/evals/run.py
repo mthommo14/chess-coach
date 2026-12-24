@@ -66,6 +66,7 @@ async def run_case(
     effort: str | None,
     price: money.Price | None,
     n: int,
+    messages: int | None = None,
 ) -> dict:
     from chess_coach import state
     from chess_coach.coach import engine, trace
@@ -80,7 +81,8 @@ async def run_case(
            "providers": {}}  # fmt: skip
     try:
         ask = case.make()
-        talk = await asyncio.wait_for(client.talk(ask.turns, door, model, effort, ask.board, price), WAIT_SECONDS)
+        turns = ask.turns[:messages]
+        talk = await asyncio.wait_for(client.talk(turns, door, model, effort, ask.board, price), WAIT_SECONDS)
         checks = EVERY | (MCP_ONLY if door == "mcp" else {}) | ask.checks
         failed = {name: why for name, check in checks.items() if (why := check(talk))}
         (folder / f"{case.name}.{n}.md").write_text(_transcript(case, talk, failed), encoding="utf-8")
@@ -160,6 +162,7 @@ def _arguments() -> argparse.Namespace:
                     help="which questions; those with held out in the name are kept apart from tuning")  # fmt: skip
     ap.add_argument("--only", nargs="*", default=[], help="case names or jobs")
     ap.add_argument("--first", type=int, help="only this many of them")
+    ap.add_argument("--messages", type=int, help="only the first so many messages of each conversation")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--workers", type=int, default=1, help="conversations at the same time")
     ap.add_argument("--name", default=time.strftime("%m%d-%H%M"))
@@ -210,7 +213,7 @@ def main() -> None:
                     todo.clear()
                     break
                 c, n = todo.popleft()
-                rest = (template, folder, args.door, args.model, args.effort, price, n)
+                rest = (template, folder, args.door, args.model, args.effort, price, n, args.messages)
                 running.add(pool.submit(_one, args.part, c.name, *rest))
             finished, running = wait(running, return_when=FIRST_COMPLETED)
             for done in finished:

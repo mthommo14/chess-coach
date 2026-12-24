@@ -7,12 +7,11 @@ MCP gets the same from `start_session`. The notes for a job come later, with the
 
 from datetime import datetime
 from functools import lru_cache
-from pathlib import Path
 
-from chess_coach import config, state, training_plan
+from chess_coach import config, harness, state, training_plan
 from chess_coach.config import coaching, hosted, player_name
 
-PLAYBOOK = Path(__file__).with_name("playbook")
+PLAYBOOK = harness.PLAYBOOK
 TEXT_ONLY = "\n# In a text chat\n"  # a job's last section, for a coach with no board
 NO_FOCUS = "No coaching focus has been agreed with the player yet."
 

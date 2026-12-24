@@ -11,6 +11,7 @@ That belongs at the top of a module. So a file with a fault stops the app at sta
 never in the middle of an answer. The files are read once, and a change counts after a restart.
 
 CHESS_COACH_HARNESS names another folder with these files, to try a change without touching the app (`evals/loop.py`).
+A folder `playbook` in it then takes the place of the coach's own.
 """
 
 import hashlib
@@ -24,7 +25,9 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = Path(os.environ.get("CHESS_COACH_HARNESS") or HERE)
-PLAYBOOK = HERE.parent / "coach" / "playbook"  # what the coach itself is told; `coach/prompts.py` reads it
+PLAYBOOK = ROOT / "playbook"  # what the coach itself is told; `coach/prompts.py` reads it
+if not PLAYBOOK.is_dir():
+    PLAYBOOK = HERE.parent / "coach" / "playbook"
 
 _IN_HEAD = re.compile(r"([a-z][a-z ]*): +(.+?)(?:\s+#.*)?")  # "enough: 0.5  # how sure Jev must be"
 _WORDS = re.compile(r"## Words: (.+)")
