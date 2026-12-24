@@ -166,6 +166,7 @@ A colour never says anything by itself: a thread always shows its title or a sma
 ## Whose move it is
 
 Shape says it, and the pill says it in words, or at the head of its sheet a phone does (`shell/useSays.ts`).
+Where that head has no room for "White to move" it says "White" (`wholesOf` in `shell/pillWords.ts`).
 
 | Who has the pieces | Around the board |
 |---|---|

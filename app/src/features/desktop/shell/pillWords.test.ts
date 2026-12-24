@@ -10,7 +10,7 @@ import { AGAINST, playFen, warn } from '../store/play';
 import { NO_STOCKFISH, stripOf } from '../store/status';
 import { actOnPuzzle, setBoard, setLoaded } from '../store/subjects';
 import { factsOf } from '../drive/acts';
-import { pillWords } from './pillWords';
+import { pillWords, wholesOf } from './pillWords';
 
 const GAME: GameSubject = { kind: 'game', id: 'g_1', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
 const moves = (...uci: string[]) => lineFrom(START_FEN, uci.map((one) => ({ uci: one })), 'me');
@@ -75,6 +75,13 @@ test('after a wrong try in a puzzle the words are others, and the buttons beside
   expect([asked, missed].map((of) => read(of))).toEqual(['White to play', 'Not that one. Your move']);
   for (const of of [asked, missed]) expect(words(of)).toMatchObject({ among: ['White to play', 'Not that one. Your move'] });
   expect(words(move(missed, 'e2e4', 0))).toEqual({ kind: 'words', text: 'Solved' });
+});
+
+test('where there is little room a sentence is left out whole, and "White" stays of "White to move"', () => {
+  expect(wholesOf('White to move')).toEqual(['White', 'to move']);
+  expect(wholesOf('Black to play')).toEqual(['Black', 'to play']);
+  expect(wholesOf('Not that one. Your move')).toEqual(['Not that one.', 'Your move']);
+  expect(wholesOf('Your move again, in place of 1.e4.')).toEqual(['Your move again, in place of 1.e4.']);
 });
 
 test('what the coach shows and what is only tried are said, also where there are steps', () => {

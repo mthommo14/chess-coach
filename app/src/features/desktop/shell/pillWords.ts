@@ -23,6 +23,9 @@ const thinks = (name: string) => `${name} is thinking`;
 const says = (text: string, among: readonly string[] = []): PillWords => ({ kind: 'words', text, ...(among.length > 0 ? { among } : {}) });
 const isThinking = ({ right }: Strip) => right !== null && right !== 'engine' && right.says === 'thinking';
 
+/** What stays whole where there is little room for it: each sentence, and the "White" of "White to move", which says the same alone. */
+export const wholesOf = (text: string): readonly string[] => text.match(/\b(?:White|Black)(?= to (?:move|play)\b)|\S.*?(?:[.?!](?=\s)|$)/g) ?? [];
+
 /** Boards whose moves are gone along by hand, with nothing asked and nothing shown on them. */
 const goesAlong = ({ subject, show, trial, retry, caption }: Board, controls: readonly Control[]) =>
   !show && !trial && !caption && retry === null && subject.kind !== 'walk' && subject.kind !== 'puzzles' && controls.some(({ act }) => act === 'back');

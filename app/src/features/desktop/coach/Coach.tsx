@@ -8,6 +8,7 @@ import type { Hold, SideOf } from '../geometry';
 import { Icon } from '../Icon';
 import { ErrorBoundary } from '../shell/ErrorBoundary';
 import { Rename } from '../shell/Rename';
+import { wholesOf } from '../shell/pillWords';
 import { SheetHead } from '../shell/table/SheetHead';
 import { Toaster } from '../shell/Toaster';
 import { useSays } from '../shell/useSays';
@@ -155,8 +156,7 @@ function Tabs({ moves, onMoves }: { readonly moves: boolean; readonly onMoves: (
  */
 function Aside() {
   const { words } = useSays(true);
-  const sentences = words.kind === 'words' ? (words.text.match(/\S.*?(?:[.?!](?=\s)|$)/g) ?? []) : [];
-  return <span className="says">{sentences.map((one) => <Fragment key={one}><span className="clip">{one}</span> </Fragment>)}</span>;
+  return <span className="says">{words.kind === 'words' ? wholesOf(words.text).map((one) => <Fragment key={one}><span className="clip">{one}</span> </Fragment>) : null}</span>;
 }
 
 const lessonStep = ({ subject }: Board) => (subject.kind === 'walk' ? (subject.walk?.board.id ?? null) : null);
