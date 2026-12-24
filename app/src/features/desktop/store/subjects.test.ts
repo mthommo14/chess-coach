@@ -12,7 +12,7 @@ import { canMove, move } from './moves';
 import { engineMove, gameFrom, playFen, positionBoard } from './play';
 import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, answerWhole, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
+  actOnPuzzle, answerWhole, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, pickPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
 import { readThread } from './persist';
 import { makeThread } from './threads';
@@ -193,6 +193,15 @@ describe('a puzzle', () => {
     expect(openPuzzle(board, 1, 0)).toBe(board);
     const skipped = actOnPuzzle(board, { type: 'skip', now: 1 });
     expect(contextOf(openPuzzle(skipped, 1, 0))).toMatch(/^Puzzle 2/);
+  });
+
+  test('one further on can be picked, and the set comes back to those it passed over', () => {
+    const picked = pickPuzzle(opened(), 1, 0);
+    expect(contextOf(picked)).toMatch(/^Puzzle 2/);
+    const done = actOnPuzzle(picked, { type: 'skip', now: 1 });
+    expect(sessionOf(openPuzzle(done, 2, 2))!.index).toBe(0);
+    // One picked where the set stands already is left as it is.
+    expect(pickPuzzle(picked, 1, 3)).toBe(picked);
   });
 
   test('played once more counts for nothing, and its first result stays', () => {

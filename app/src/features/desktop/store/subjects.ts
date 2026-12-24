@@ -124,12 +124,23 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
   return { ...again, orientation: board.orientation, trial: board.trial, show: board.show };
 }
 
-/** Another puzzle of the set: any up to the one after the last that was finished. */
+/** Another puzzle of the set: any up to the one after the last that was finished, or any at all once one was picked. */
 export function openPuzzle(board: Board, index: number, now: number): Board {
   const session = sessionOf(board);
   if (!session) return board;
-  const next = Math.min(index, session.set.puzzles.length);
-  return next <= furthestIndex(session.set, session.progress) ? withPuzzle(board, sessionAt(session, next, now)) : board;
+  const { set, progress } = session;
+  // After the last one come those that were passed over.
+  const next = index < set.puzzles.length ? index : progress.picked ? resumeIndex(set, progress) : set.puzzles.length;
+  return next <= furthestIndex(set, progress) ? withPuzzle(board, sessionAt(session, next, now)) : board;
+}
+
+/** The one that was picked where all of the set are side by side. Those before it stay open. */
+export function pickPuzzle(board: Board, index: number, now: number): Board {
+  const session = sessionOf(board);
+  if (!session || !session.set.puzzles[index]) return board;
+  const { set, progress } = session;
+  if (index === session.index) return board;
+  return withPuzzle(board, sessionAt(index <= furthestIndex(set, progress) ? session : { ...session, progress: { ...progress, picked: true } }, index, now));
 }
 
 /** The last puzzle of a practice without an end is done, so there is to be another after the ones it has. */

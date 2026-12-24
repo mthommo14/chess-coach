@@ -38,6 +38,8 @@ export interface SetProgress {
    * from then on only the results on this device say how far the set has got.
    */
   readonly restarted?: boolean;
+  /** The player chose a puzzle further on, so those that were passed over are still open. */
+  readonly picked?: boolean;
   /** When this round began, for a set played again: a later round replaces an earlier one. */
   readonly round?: number;
 }
@@ -72,7 +74,7 @@ export function readProgress(value: unknown): SetProgress {
   const stored = fields(value);
   if (stored.version !== 1) return EMPTY_PROGRESS;
   const results = Object.fromEntries(Object.entries(fields(stored.results)).filter(([, result]) => isLocalResult(result)));
-  return { version: 1, results: results as SetProgress['results'], started: readStarted(stored.started), restarted: flag(stored.restarted), round: count(stored.round) };
+  return { version: 1, results: results as SetProgress['results'], started: readStarted(stored.started), restarted: flag(stored.restarted), round: count(stored.round), ...(flag(stored.picked) ? { picked: true } : {}) };
 }
 
 export async function loadProgress(setId: string): Promise<SetProgress> {
@@ -93,7 +95,7 @@ export async function saveProgress(setId: string, progress: SetProgress): Promis
 export function mergeProgress(stored: SetProgress, mine: SetProgress): SetProgress {
   const [before, now] = [stored.round ?? 0, mine.round ?? 0];
   if (before !== now) return before > now ? stored : mine;
-  return { ...mine, results: { ...stored.results, ...mine.results } };
+  return { ...mine, results: { ...stored.results, ...mine.results }, ...(stored.picked ? { picked: true } : {}) };
 }
 
 function subscribe(listener: () => void) {
@@ -122,11 +124,17 @@ export function resumeIndex(set: PuzzleSet, progress: SetProgress): number {
   if (known === 0 && !progress.restarted) return Math.min(set.attempted, set.puzzles.length);
   const first = set.puzzles.findIndex((puzzle) => progress.results[puzzle.id]);
   const index = set.puzzles.findIndex((puzzle, at) => at > first && !progress.results[puzzle.id]);
-  return index === -1 ? set.puzzles.length : index;
+  // Those the player passed over come at the end, and only then is the set over.
+  const passed = index === -1 && progress.picked ? set.puzzles.findIndex((puzzle) => !progress.results[puzzle.id]) : index;
+  return passed === -1 ? set.puzzles.length : passed;
 }
 
-/** The furthest puzzle that can be opened: where the set goes on, or the one after the last that was finished. */
+/**
+ * The furthest puzzle that can be opened: where the set goes on, or the one after the last that was finished. Once the
+ * player has picked one, all of them.
+ */
 export function furthestIndex(set: PuzzleSet, progress: SetProgress): number {
+  if (progress.picked) return Math.max(resumeIndex(set, progress), set.puzzles.length - 1);
   return Math.max(resumeIndex(set, progress), set.puzzles.findLastIndex((puzzle) => progress.results[puzzle.id]) + 1);
 }
 
