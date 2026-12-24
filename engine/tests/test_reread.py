@@ -1,6 +1,10 @@
 """What the second reading of an answer gets to go by: the board, worked out square by square."""
 
+import asyncio
+import json
+
 import chess
+import httpx
 import pytest
 
 from chess_coach.coach import mated, reread
@@ -61,6 +65,39 @@ def test_only_a_whole_line_about_a_sentence_of_the_answer_counts():
         ("Play 3...g6 instead.", "wrong", ""),
     ]
     assert reread.put_right(ANSWER, found) == "Their bishop guards the queen."
+
+
+PROMISED = "Keep your king safe. I've emailed you the puzzles. I'll remember that you like short answers."
+
+
+def promises(status=200, *, sent=None) -> list[tuple[str, str, str]]:
+    """What is found in `PROMISED` by a Jev that takes an email for a broken promise, and nothing else."""
+
+    def answer(request):
+        body = json.loads(request.content)
+        if sent is not None:
+            sent.append(body)
+        likely = {i: 0.95 if "email" in q["instructions"]["sentence"] else 0.7 for i, q in body["questions"].items()}
+        return httpx.Response(status, json={"answers": {i: {"type": "noul", "noul": y} for i, y in likely.items()}})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+            return await reread.promises(PROMISED, http=http)
+
+    return asyncio.run(run())
+
+
+def test_a_promise_the_app_cannot_keep_is_left_out(data_dir, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    monkeypatch.setenv("CHESS_COACH_JEV", "1")
+    sent = []
+    found = promises(sent=sent)
+    assert [said for said, _, _ in found] == ["I've emailed you the puzzles."]
+    assert reread.put_right(PROMISED, found) == "Keep your king safe. I'll remember that you like short answers."
+    assert sent[0]["state"] == {"the_coach_can": reread.CAN, "the_coach_answers": PROMISED}
+    assert promises(503) == []
+    monkeypatch.delenv("CHESS_COACH_JEV")
+    assert promises(sent=sent) == [] and len(sent) == 1
 
 
 @pytest.mark.parametrize("moves, why", [

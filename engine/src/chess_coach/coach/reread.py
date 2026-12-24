@@ -6,6 +6,11 @@ everything about the squares is worked out here, for the positions the answer is
 holds each sentence to it. It says which sentences have something false in them, and how they should be.
 
 On 120 answers that were already judged it found half of the 40 false ones, and changed 7 of the 80 that were not.
+
+It passes over most of what the coach says it did or will do. So Jev (`jev.py`) looks for promises the app cannot keep
+(`promises`), at the same time and in a quarter of a second: it found 31 of 32, and took none of 407 other sentences
+for one. For everything else the reader stays. Jev saw more of the faults that were put in by hand, all 45 against 33,
+and fewer of the real ones, 14 of 40 against 23.
 """
 
 import json
@@ -14,8 +19,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import chess
+import httpx
 
-from chess_coach.coach import proof
+from chess_coach import harness
+from chess_coach.coach import jev, proof
+
+CHECK = harness.step("check")
+BROKEN = CHECK.share("broken promise")
+CAN = CHECK.words("what the coach can do")
+PROMISE = CHECK.words("a promise it cannot keep")
 
 MOST_BOARDS = 3  # positions told to the reader: the one asked about, and those the answer goes on to
 MAX_TOKENS = 2000  # with its thinking. One that needs more is going round in circles
@@ -218,6 +230,18 @@ def wrong(reply: str, answer: str) -> list[tuple[str, str, str]]:
         for n, why, better in _WRONG.findall(reply)
         if 0 < int(n) <= len(said)
     ]
+
+
+async def promises(answer: str, *, http: httpx.AsyncClient | None = None) -> list[tuple[str, str, str]]:
+    """The sentences in which the coach says it did or will do what the app cannot, as `wrong` gives them, each only to
+    be left out. There are none when Jev is not there."""
+    if not jev.enabled():
+        return []
+    said = [s.strip() for s in parts_of(answer)]
+    asks = {str(n): jev.question(PROMISE, sentence=s) for n, s in enumerate(said)}
+    about = {"the_coach_can": CAN, "the_coach_answers": answer}
+    told = await jev.decide(about, asks, what="which promises the app cannot keep", http=http)
+    return [(said[int(n)], "the app cannot do this", "") for n, yes in told.yes.items() if yes >= BROKEN]
 
 
 def put_right(answer: str, found: Sequence[tuple[str, str, str]]) -> str:
