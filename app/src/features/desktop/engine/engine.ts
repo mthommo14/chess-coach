@@ -165,7 +165,10 @@ export class Engine {
       onDone: () => {
         ready();
         this.busyWith = null;
-        this.remember(look, { fen: look.fen, depth, lines: lines.filter(Boolean), finished: look.depth });
+        // Its time can be over before it is as deep as an earlier look was.
+        const known = this.state.found.get(key(look));
+        const found = known && known.depth > depth ? known : { fen: look.fen, depth, lines: lines.filter(Boolean) };
+        this.remember(look, { ...found, finished: look.depth });
         this.pump();
       },
     };

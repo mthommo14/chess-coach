@@ -58,6 +58,19 @@ test('a score shows as it deepens, and stays when the search is over', () => {
   expect(port().searches).toEqual([A]);
 });
 
+test('a second look that runs out of time leaves the deeper lines there are, and counts as finished', () => {
+  const { engine, port } = open();
+  engine.look([look(A, 1, 14)]);
+  port().say(info(31, 14));
+  port().say('bestmove e2e4');
+  engine.look([look(A, 1, 18)]);
+  port().say(info(-90, 11));
+  port().say('bestmove e2e4');
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 14, finished: 18, lines: [{ cp: 31 }] });
+  engine.look([look(A, 1, 18)]);
+  expect(port().searches).toEqual([A, A]);
+});
+
 test('what the engine still says about the last position is never taken for the new one', () => {
   const { engine, port } = open();
   engine.look([look(A)]);
