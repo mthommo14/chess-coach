@@ -64,7 +64,8 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   const game = saidInGame(board);
   if (game !== null) return { news: game, asks: '' };
   const line = lineOn(board);
-  const move = saidOf(line);
+  // A step of a lesson that begins to play is not somebody who went back to the start.
+  const move = line.cursor === 0 && phaseOf(board) === 'showing' ? '' : saidOf(line);
   if (board.show) {
     const stands = !board.show.playing && board.show.steps.length > 0;
     return { news: sentences(stands ? [line.cursor > 0 ? move : '', strip.left] : [`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
