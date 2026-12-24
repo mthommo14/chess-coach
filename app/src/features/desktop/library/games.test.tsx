@@ -1,6 +1,8 @@
 /** The table of games, in a document: three thousand of them, and one goes down it with the keys. */
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import * as React from 'react';
+
 import { api } from '@/api/client';
 import type { GameRow } from '@/api/types';
 
@@ -132,4 +134,63 @@ test('a press on the name of the opening opens the game too, and the row has the
   for (const type of ['mousedown', 'click']) doing(() => name.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })));
   expect(opened).toEqual(['g4']);
   expect(on()).toBe(4);
+});
+
+describe('a page of games that is loaded again', () => {
+  const LOST = { ...EVERY, outcome: 'lost' } as const;
+  const lost = { games: [70, 80].map((at) => ({ ...game(at), outcome: 'lost' })), total: 2 };
+  const every = { games: [game(0), game(1)], total: 2 };
+
+  /** The app from its beginning, in the window that was there before. The server has the same games as then. */
+  function load() {
+    jest.resetModules();
+    // The document draws with the React that is here already.
+    jest.doMock('react', () => React);
+    jest.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => undefined));
+    const resource = jest.requireActual<typeof import('../resource')>('../resource');
+    resource.provide(pageKey(EVERY, 0), every);
+    resource.provide(pageKey(LOST, 0), lost);
+    const page = jest.requireActual<typeof import('./Games')>('./Games');
+    drawn = draw(<div className="scroll"><page.Games /></div>);
+  }
+  const chosen = () => drawn.box.querySelector('.seg [aria-checked="true"]')!.textContent;
+  const choose = (name: string) => doing(() => [...drawn.box.querySelectorAll<HTMLElement>('.seg button')].find((one) => one.textContent === name)!.click());
+  const lit = () => drawn.box.querySelector('.game.on')?.textContent;
+
+  beforeEach(() => window.sessionStorage.clear());
+
+  test('has the list that was asked for, from the first drawing on, and its first game on the board', () => {
+    load();
+    expect(chosen()).toBe('All');
+    choose('Lost');
+    expect(lit()).toContain('example_player_70');
+    drawn.end();
+    load();
+    expect(chosen()).toBe('Lost');
+    expect(drawn.box.textContent).toContain('2 games you lost.');
+    expect(drawn.box.querySelectorAll('.game')).toHaveLength(2);
+    expect(lit()).toContain('example_player_70');
+  });
+
+  test('has all of them again once that was asked for', () => {
+    load();
+    choose('Lost');
+    choose('All');
+    drawn.end();
+    load();
+    expect(chosen()).toBe('All');
+    expect(lit()).toContain('example_player_0');
+  });
+
+  test('has all of them when what was kept cannot be read', () => {
+    for (const kept of ['{"outcome":', '{"outcome":"stolen","kind":7,"words":null,"sort":"price"}']) {
+      window.sessionStorage.setItem('chess-coach.games.v1', kept);
+      load();
+      expect(chosen()).toBe('All');
+      expect(drawn.box.querySelector('.filter')!.textContent).toContain('Every speed');
+      expect(lit()).toContain('example_player_0');
+      drawn.end();
+    }
+    load();
+  });
 });

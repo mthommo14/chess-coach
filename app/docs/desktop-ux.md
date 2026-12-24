@@ -384,6 +384,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - How it went is a small picture in the colours of the two sides, with the player's own rising from the foot and a red line where it turned (`library/games/Went.tsx`).
   A game nobody has looked at has a thin line there and no accuracy, and under the board "Look at it now".
 - What narrows the table stays at the top, and the sentence under the name says in words what is in the table now.
+  It is kept for the window (`library/games/asked.ts`): a page that is loaded again has the same list in the same order, with its first game on the board.
 - A press on a head sorts by it, and a second press turns the order round.
   Games without an accuracy come last either way.
 - The way back leads to the same row of the same list.

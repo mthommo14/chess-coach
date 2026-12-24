@@ -17,6 +17,7 @@ import { gameBoard, gameLoaded } from '../store/subjects';
 import { newId, useWorkspace, workspace } from '../store/workspace';
 import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, Skeleton, type MenuItem } from '../ui';
 import { AddGame } from './games/AddGame';
+import { askedLast, keepAsked } from './games/asked';
 import { aboutHere, endHere, gamesHere, rowHere, saidHere, type GameHere } from './games/here';
 import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers } from './games/table';
 import { GameTable, type Place, type TableHandle } from './games/GameTable';
@@ -74,8 +75,8 @@ function useBoardOf(first: Shown | null | undefined) {
 
 // ---------- the page ----------
 
-/** What the list was narrowed to, and where in it one was, for when the page opens again. */
-let left: { readonly asked: Asked; readonly place: Place; readonly game: GameRow | null } = { asked: EVERY, place: { top: 0, row: 0 }, game: null };
+/** What the list was narrowed to, also before the page was loaded, and where in it one was, for when it opens again. */
+let left: { readonly asked: Asked; readonly place: Place; readonly game: GameRow | null } = { asked: askedLast(), place: { top: 0, row: 0 }, game: null };
 
 /** To where the player says what they are called on Chess.com or Lichess. */
 const bring = () => visit('you', 'change');
@@ -232,10 +233,15 @@ function All({ first, jobs, seen, add, board, children }: {
   /** The list that stands there until the next one is here. */
   const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: string } | null>(null);
   if (data && (list?.asked !== asked || list.total !== data.total)) setList({ asked, total: data.total, others: whichOthers(data.games, data.total) });
-  // The board goes along to the first game of a list that was asked for here.
-  const began = useRef(asked);
+  // A page without games of the player's own begins with those of others, and nobody asked for that.
+  useEffect(() => {
+    if (asked !== NOT_COUNTED) keepAsked(asked);
+  }, [asked]);
+  // The board goes along to the first game of a list that was asked for: here, or before the page was loaded again. It
+  // begins with the game that was on it, or else with the newest of all.
+  const began = useRef(left.game === null && first !== NOT_COUNTED ? EVERY : asked);
   const goAlong = useEffectEvent(() => {
-    if (!data || began.current === asked) return;
+    if (!data || pageKey(began.current, 0) === pageKey(asked, 0)) return;
     began.current = asked;
     if (data.games[0]) board.point(data.games[0]);
   });
