@@ -1,4 +1,4 @@
-// How the desktop screens write scores, clocks, dates and results. Pure.
+// How the desktop screens write scores, dates, moves and results. Pure.
 import type { GameOutcome, GameSummary } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
@@ -50,19 +50,6 @@ export function evaluationNumber(cp: number): string {
   return `${tenths === 0 ? '' : cp > 0 ? '+' : '−'}${(tenths / 10).toFixed(1)}`;
 }
 
-/** "10 min" for "600", "15 + 10" for "900+10", "3 days" for a daily game. */
-export function timeText(control: string | null): string {
-  const daily = /^1\/(\d+)$/.exec(control ?? '');
-  if (daily) return plural(Math.round(Number(daily[1]) / 86400), 'day');
-  const live = /^(\d+)(?:\+(\d+))?$/.exec(control ?? '');
-  if (!live) return control ?? '';
-  const base = Number(live[1]);
-  const added = Number(live[2] ?? 0);
-  const minutes = base % 60 === 0 ? base / 60 : (base / 60).toFixed(1);
-  if (added > 0) return `${minutes} + ${added}`;
-  return base < 60 ? `${base} s` : `${minutes} min`;
-}
-
 const MONTHS: Record<string, string> = {
   Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June',
   Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December',
@@ -82,12 +69,10 @@ export function dayText(iso: string, now: Date = new Date()): string {
   return shortDay(iso, now).replace(/[A-Z][a-z]{2}(?= |$)/, (month) => MONTHS[month] ?? month);
 }
 
-export const OUTCOME: Record<GameOutcome, string> = { won: 'Win', lost: 'Loss', drew: 'Draw' };
-
 const AGAINST: Record<GameOutcome, string> = { won: 'Beat', lost: 'Lost to', drew: 'Drew with' };
-/** "Lost to Alex". */
 /** What a game is called: who played, for a game of others, and else how it went. */
 export const gameTitle = ({ outcome, opponent, players }: Pick<GameSummary, 'outcome' | 'opponent' | 'players'>) => players ?? outcomeText(outcome, opponent);
+/** "Lost to Alex". */
 export const outcomeText = (outcome: GameOutcome, opponent: string) => `${AGAINST[outcome]} ${opponent}`;
 
 /** "7.Nd5#" or "6...Ke7" for the move at a ply, counting from 1. */

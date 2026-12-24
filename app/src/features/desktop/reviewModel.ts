@@ -1,4 +1,4 @@
-// Reading a game review: how good a move was, what it is called, and where to stop next. Pure.
+// Reading a game review: how good a move was, and what it is called. Pure.
 import type { GameReview, MoveMark, ReviewMove } from '@/api/types';
 
 export type Grade = MoveMark | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
@@ -58,11 +58,3 @@ export function isMarked(move: Pick<ReviewMove, 'label' | 'mark' | 'stop'>): boo
 
 /** The moments a review talks about, by their ply: the moves that cost the most, and at most two good ones. */
 export const momentsOf = ({ moments }: Pick<GameReview, 'moments'>): readonly number[] => moments.map(({ ply }) => ply);
-
-/** Where Next goes: the next move worth stopping at, or null after the last. */
-export function nextStop(moves: readonly ReviewMove[], ply: number): number | null {
-  return moves.find((move) => move.ply > ply && move.stop)?.ply ?? null;
-}
-
-/** The move worth stopping at before this one, or null when there is none. */
-export const previousStop = (moves: readonly ReviewMove[], ply: number): number | null => moves.findLast((move) => move.ply < ply && move.stop)?.ply ?? null;

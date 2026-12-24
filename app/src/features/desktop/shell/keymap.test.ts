@@ -22,14 +22,23 @@ test('Ctrl Z takes back what the page has done, and in a text what was written',
   expect(press('z', { ctrlKey: true, altKey: true })).toBeNull();
 });
 
-test('with Alt it goes from thread to thread, while typing too', () => {
-  expect(press('ArrowUp', { altKey: true }, { typing: true })).toBe('threadBefore');
+test('with Alt it goes from thread to thread, from an empty text box too', () => {
+  const empty = { typing: true, empty: true, onNothing: false };
+  expect(press('ArrowUp', { altKey: true }, empty)).toBe('threadBefore');
   expect(press('ArrowDown', { altKey: true })).toBe('threadAfter');
   // A Mac writes a letter of its own with Alt.
   expect(press('˜', { altKey: true, code: 'KeyN' })).toBe('new');
+  expect(press('˜', { altKey: true, code: 'KeyN' }, empty)).toBe('new');
   expect(press('ArrowLeft', { altKey: true })).toBeNull();
   // Alt Gr is Ctrl and Alt.
   expect(press('n', { altKey: true, ctrlKey: true, code: 'KeyN' })).toBeNull();
+});
+
+test('in a field with something in it the keys with Alt are the field\'s: "ñ" on a Mac, and Alt Down that opens a list', () => {
+  const field = { typing: true, empty: false, onNothing: false };
+  // Option N on a Mac, before the letter that the tilde goes on.
+  expect(press('Dead', { altKey: true, code: 'KeyN' }, field)).toBeNull();
+  expect(['ArrowUp', 'ArrowDown'].map((key) => press(key, { altKey: true }, field))).toEqual([null, null]);
 });
 
 test('while typing, every letter is a letter', () => {

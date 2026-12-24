@@ -15,10 +15,9 @@ export const TYPE = {
 
 export type TextRole = keyof typeof TYPE;
 
-// T3 uses the system font on iOS by default; the web gets the platform's system stack, except on
-// the desktop screens, which set --cc-font to the font they bring with them.
+// T3 uses the system font on iOS by default; the web gets the platform's system stack.
 export const FONT_FAMILY = Platform.select({
-  web: 'var(--cc-font, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif)',
+  web: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   default: undefined,
 });
 

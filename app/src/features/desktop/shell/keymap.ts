@@ -67,7 +67,11 @@ function meaning({ key, code, ctrlKey, metaKey, altKey }: Key, { over, typing, e
   if ((ctrlKey || metaKey) && altKey) return null;
   if (ctrlKey || metaKey) return key.toLowerCase() === 'k' ? 'search' : key === 'z' && !over && (!typing || empty) ? 'undo' : null;
   if (over) return null;
-  if (altKey) return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
+  if (altKey) {
+    // In a field they are its own: a Mac writes "ñ" and goes along a text with them, and Alt Down opens a list.
+    if (typing && !empty) return null;
+    return key === 'ArrowUp' ? 'threadBefore' : key === 'ArrowDown' ? 'threadAfter' : code === 'KeyN' ? 'new' : null;
+  }
   if (key === 'Escape') return typing ? 'blur' : 'leave';
   // Whoever was told that this key leads to the text box may be there already.
   if (key === '/' && empty) return 'type';

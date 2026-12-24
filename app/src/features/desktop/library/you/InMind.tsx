@@ -1,6 +1,6 @@
 // What the coach keeps in mind about the player between conversations: the plan they made, and its notes. Each one opens
 // in full, and can be deleted for good.
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 
 import { api } from '@/api/client';
 import type { KeptNote, TrainingPlan } from '@/api/types';
@@ -37,12 +37,12 @@ function Whole({ of: one, onClose }: { readonly of: TrainingPlan | KeptNote; rea
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const title = 'days' in one ? one.title : NOTE_WORDS[one.kind];
-  const remove = () => {
+  const remove = ({ currentTarget }: MouseEvent) => {
     setBusy(true);
     setProblem(null);
     api.deleteKept(one.id).then(
       () => {
-        closeOver();
+        closeOver({ currentTarget });
         for (const kind of ['kept', 'player']) invalidate(kind);
       },
       (error: unknown) => {

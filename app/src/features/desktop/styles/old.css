@@ -2,40 +2,20 @@
 
 @layer old {
   /* What the pages of the library from before the new design still use. It goes with the last of them. */
-  @keyframes cc-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   .cc .select {
     position: relative;
     display: flex;
   }
-  .cc .select select,
-  .cc .field input {
+  .cc .select select {
     width: 100%;
     height: 36px;
-    padding: 0 13px;
+    padding: 0 34px 0 13px;
     border: 1px solid var(--edge);
     border-radius: 8px;
     background: var(--raised);
     color: var(--ink);
-  }
-  .cc .select select {
-    padding-right: 34px;
     appearance: none;
     text-overflow: ellipsis;
-  }
-  /* The browser's own triangle for a list of suggestions lies unseen under the chevron, and still opens it. */
-  .cc .select input {
-    padding-right: 34px;
-  }
-  .cc .select input::-webkit-calendar-picker-indicator {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: 34px;
-    height: 100%;
-    opacity: 0;
   }
   .cc .select .icon {
     position: absolute;
@@ -45,38 +25,7 @@
     height: 16px;
     pointer-events: none;
   }
-  .cc .field {
-    display: grid;
-    gap: 7px;
-    margin-top: 16px;
-    justify-items: start;
-  }
-  .cc .field > :is(.select, input) {
-    width: 100%;
-  }
-  .cc .field > span:not(.select) {
-    font-size: 13px;
-    font-weight: 540;
-  }
-  .cc .filters {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .cc .filters + .skeleton {
-    margin-top: 18px;
-  }
-  .cc .turning .icon {
-    animation: cc-spin 1s linear infinite;
-  }
-  .cc .movesh {
-    margin: 25px 0 10px;
-  }
   .cc .more {
     margin-top: 18px;
-  }
-  .cc .more .actions {
-    margin-top: 8px;
   }
 }

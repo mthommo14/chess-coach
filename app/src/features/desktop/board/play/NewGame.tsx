@@ -1,5 +1,5 @@
 // A new game: against whom, with which side, and by the clock or not. Mounted while it is open.
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 
 import { startGame } from '../../drive/actions';
 import { useStrength } from '../../drive/data';
@@ -31,22 +31,18 @@ export function NewGame({ fen, two: forTwo, onClose }: { readonly fen: string | 
   const two = wishes.against === 'person';
   const wish = (change: Partial<Wishes>) => setWishes({ ...wishes, ...change });
 
-  const begin = () => {
+  const begin = (event: SyntheticEvent<Element>) => {
+    event.preventDefault();
     startGame(boardFor(newId(), wishes, from === 'here' ? here : null, Math.random()));
-    closeForBoard();
+    closeForBoard(event);
   };
   return (
     <Over label="A new game" className="new-game" onClose={onClose}>
       <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          begin();
-        }}
+        onSubmit={begin}
         onKeyDown={(event) => {
           // The arrows have chosen already, so Enter goes on from there.
-          if (event.key !== 'Enter' || (event.target as HTMLElement).role !== 'radio') return;
-          event.preventDefault();
-          begin();
+          if (event.key === 'Enter' && (event.target as HTMLElement).role === 'radio') begin(event);
         }}
       >
         <h2>A new game</h2>

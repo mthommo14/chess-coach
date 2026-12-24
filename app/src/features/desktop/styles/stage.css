@@ -18,8 +18,8 @@
   /* A badge and a warning are the same deep colours in both themes, because the board hardly changes. */
   --deep-brilliant: #02717a;
   --deep-good: #27713d;
-  --deep-inaccuracy: #8a650d;
-  --deep-mistake: #ad5610;
+  --deep-inaccuracy: #88640d;
+  --deep-mistake: #a7520e;
   --deep-blunder: #b63039;
   /* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
   --drawn: #e88a00;
@@ -97,7 +97,7 @@
   color: color-mix(in oklab, var(--mark) 85%, #000);
 }
 .desk b.on-d {
-  color: #fff;
+  color: var(--on-sq-dark);
 }
 
 /* ---------- pieces ---------- */

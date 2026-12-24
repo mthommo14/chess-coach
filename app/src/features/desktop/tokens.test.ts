@@ -27,15 +27,17 @@ function contrast(one: string, other: string): number {
 }
 
 const GROUNDS = ['room', 'sheet', 'raised', 'sunk', 'press', 'tint'];
-/** What is written on what. Quiet text is never on `press` or `tint`. */
+/** What is written on what. Quiet text is never on `tint`. */
 const TEXT: readonly (readonly [string, readonly string[]])[] = [
   ['ink', GROUNDS],
   ['ink-2', GROUNDS],
-  ['ink-3', ['room', 'sheet', 'raised', 'sunk']],
+  ['ink-3', ['room', 'sheet', 'raised', 'sunk', 'press', 'line']],
   ['accent', ['room', 'sheet', 'raised']],
   ['on-accent', ['accent']],
   ['room', ['ink']],
-  ...['brilliant', 'good', 'inaccuracy', 'mistake', 'blunder'].map((grade) => [grade, ['sheet']] as const),
+  // The letters and numbers at the edge of the board.
+  ['on-sq-dark', ['sq-dark']],
+  ...['brilliant', 'good', 'inaccuracy', 'mistake', 'blunder'].map((grade) => [grade, ['sheet', 'room']] as const),
 ];
 /** The names every thread has, and nobody forgot one. */
 const NAMES = Object.keys(colorsIn(blockOf("[data-theme='light'] [data-thread='plain']")));

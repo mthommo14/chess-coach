@@ -24,13 +24,15 @@ export function AddGame({ known, onClose }: {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  /** One thing at a time, and what goes wrong is said here. */
-  const work = (what: () => Promise<void>) => async (event: FormEvent) => {
+  /** One thing at a time, and what goes wrong is said here. The window closes when `what` says that all is done. */
+  const work = (what: () => Promise<boolean>) => async (event: FormEvent) => {
     event.preventDefault();
+    // The event forgets it as soon as there is something to wait for.
+    const { currentTarget } = event;
     setBusy(true);
     setProblem(null);
     try {
-      await what();
+      if (await what()) closeOver({ currentTarget });
     } catch (error) {
       setProblem(messageOf(error));
     } finally {
@@ -40,16 +42,16 @@ export function AddGame({ known, onClose }: {
   const look = work(async () => {
     const found = await api.readGame(text.trim());
     if (found.id !== null && (await openOwn(found, found.id, null))) {
-      closeOver();
-      return;
+      return true;
     }
     setRead(found);
     setAnswers(firstAnswers(found));
+    return false;
   });
   const keep = work(async () => {
-    if (!read || !isAnswered(answers)) return;
+    if (!read || !isAnswered(answers)) return false;
     await keepRead(read, answers, known?.board ?? null);
-    closeOver();
+    return true;
   });
 
   return (

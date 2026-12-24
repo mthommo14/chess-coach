@@ -94,6 +94,8 @@
   width: fit-content;
   max-width: calc(100vw - 16px);
   margin-top: min(6vh, 60px);
+  /* Everything fits, and a piece that is dragged over the edge must not make it scroll. */
+  overflow: hidden;
 }
 .hands {
   position: relative;
@@ -218,6 +220,8 @@
   .new-game,
   .set-up {
     margin-top: 8px;
+  }
+  .set-up {
     overflow-y: auto;
   }
 }
@@ -225,7 +229,6 @@
   .new-game,
   .set-up {
     padding: 16px;
-    overflow-y: auto;
   }
   .new-game form {
     grid-template-columns: 1fr;
@@ -245,6 +248,7 @@
   }
   .set-up {
     margin-top: 8px;
+    overflow-y: auto;
   }
   .hands {
     grid-template-columns: var(--size);

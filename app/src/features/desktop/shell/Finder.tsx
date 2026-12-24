@@ -1,5 +1,5 @@
 // The search as it looks: one field and one list. Search.tsx gives it what was found.
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type SyntheticEvent } from 'react';
 
 import { Icon } from '../Icon';
 import { Mini } from '../Mini';
@@ -20,16 +20,16 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   const at = found.findIndex((one) => one.id === chosen);
   const on = at < 0 ? bestOf(typed, found) : at;
   const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
-  const go = (row: Found | undefined) => {
+  const go = (row: Found | undefined, event: SyntheticEvent<Element>) => {
     if (!row) return;
-    closeOver();
+    closeOver(event);
     onGo(row.goal);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     // The field is the only stop in here: the arrow keys move through what was found.
     const to = { ArrowDown: on + 1, ArrowUp: on - 1 }[event.key];
-    if (event.key === 'Enter') go(found[on]);
+    if (event.key === 'Enter') go(found[on], event);
     else if (to !== undefined && found.length > 0) {
       const next = (to + found.length) % found.length;
       setChosen(found[next]!.id);
@@ -83,7 +83,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
                   tabIndex={-1}
                   data-thread={row.color}
                   onPointerMove={() => index !== on && setChosen(row.id)}
-                  onClick={() => go(row)}
+                  onClick={(event) => go(row, event)}
                 >
                   {row.fen ? <Mini fen={row.fen} flip={row.flip} grey={!row.color} /> : null}
                   <span className="grow">

@@ -35,8 +35,8 @@ export const focusBoard = () =>
   });
 
 /** Closes it because there is something new on the board, and that is where the focus goes. */
-export function closeForBoard() {
-  closeOver();
+export function closeForBoard(pressed: Parameters<typeof closeOver>[0]) {
+  closeOver(pressed);
   (document.activeElement as HTMLElement | null)?.blur();
   focusBoard();
 }

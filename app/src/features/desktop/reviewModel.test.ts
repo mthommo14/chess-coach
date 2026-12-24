@@ -1,6 +1,6 @@
 import type { ReviewMove } from '@/api/types';
 
-import { gradeName, gradeOf, isBad, isMarked, nextStop, previousStop } from './reviewModel';
+import { gradeName, gradeOf, isBad, isMarked } from './reviewModel';
 
 const move = (ply: number, by: 'you' | 'opponent', more: Partial<ReviewMove> = {}): ReviewMove => ({
   ply, san: 'e4', uci: 'e2e4', fen_before: '', label: 'Best', by, eval_cp: 20, win: 52, best: null, clock_s: null, spent_s: null, puzzles: [],
@@ -19,21 +19,9 @@ test('the list marks the stops, the slips and the brilliant moves', () => {
   expect(isMarked({ label: 'Inaccuracy', mark: null, stop: false })).toBe(true);
 });
 
-test('Next goes from stop to stop', () => {
-  expect(nextStop(MOVES, 0)).toBe(2);
-  expect(nextStop(MOVES, 2)).toBe(3);
-  expect(nextStop(MOVES, 3)).toBeNull();
-});
-
-
 test('a mate missed or allowed is a grade of its own, and gave something away', () => {
   expect(gradeName(gradeOf({ label: 'Good', mark: 'missed_mate' }))).toBe('Missed mate');
   expect(isMarked({ label: 'Good', mark: 'allowed_mate', stop: false })).toBe(true);
   expect((['missed_mate', 'inaccuracy', 'blunder'] as const).every(isBad)).toBe(true);
   expect((['book', 'good', 'brilliant'] as const).some(isBad)).toBe(false);
-});
-
-test('Previous goes back over the same stops', () => {
-  expect(previousStop(MOVES, 3)).toBe(2);
-  expect(previousStop(MOVES, 2)).toBeNull();
 });

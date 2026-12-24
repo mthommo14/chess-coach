@@ -14,12 +14,9 @@ export { Figurine, Notation, San } from './San';
 
 // ---------- buttons ----------
 
-/** Names from before the new design. They go with the last screen that says them. */
-const OLD_LOOKS = { primary: 'ink', outline: 'quiet', plain: 'bare' } as const;
-
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
   /** `ink` is the one thing to do here, one on a screen. `quiet` is beside the board. `bare` is the second choice. */
-  readonly look?: 'ink' | 'quiet' | 'bare' | keyof typeof OLD_LOOKS;
+  readonly look?: 'ink' | 'quiet' | 'bare';
   readonly icon?: IconName;
   /** It keeps its width and shows three dots. */
   readonly busy?: boolean;
@@ -29,9 +26,8 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
 };
 
 export function Btn({ look = 'bare', icon, busy = false, hotkey, className = '', children, disabled, ...rest }: ButtonProps) {
-  const drawn = look in OLD_LOOKS ? OLD_LOOKS[look as keyof typeof OLD_LOOKS] : look;
   return (
-    <button type="button" className={`btn ${drawn} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={`btn ${look} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy && !icon ? <Dots /> : null}
       {icon ? busy ? <span className="in-place"><Dots /></span> : <Icon name={icon} /> : null}
       <span>{children}</span>
@@ -167,8 +163,6 @@ export function Segment<T extends string | number>(props: {
     </div>
   );
 }
-/** The name from before the new design. */
-export { Segment as Seg };
 
 /** A line to type in, in a box of its own, with its button inside at the right. */
 export function Field({ label, bare = false, hint, problem, action, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
@@ -367,14 +361,7 @@ export interface RowProps {
 }
 
 /** Something in a list that opens. */
-export function Row({ stop, ...props }: RowProps & {
-  readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number };
-  /** From before the new design. */
-  readonly icon?: IconName;
-  readonly tone?: 'good' | 'bad' | 'muted';
-  readonly extra?: ReactNode;
-}) {
-  const end = props.end ?? props.extra;
+export function Row({ stop, ...props }: RowProps & { readonly stop?: { readonly 'data-stop': number; readonly tabIndex: number } }) {
   return (
     <button type="button" className={`row${props.current ? ' on' : ''}`} data-thread={props.color ?? undefined} aria-label={props.label} aria-current={props.current || undefined} onClick={props.onClick} {...stop}>
       {props.fen ? <Mini fen={props.fen} flip={props.flip} grey={!props.color} /> : null}
@@ -382,14 +369,13 @@ export function Row({ stop, ...props }: RowProps & {
         <b className="clip">{props.title}</b>
         {props.detail ? <small className="clip">{props.detail}</small> : null}
       </span>
-      {end !== undefined && end !== null ? <span className="end">{end}</span> : null}
+      {props.end !== undefined && props.end !== null ? <span className="end">{props.end}</span> : null}
     </button>
   );
 }
 
 /** A square of a side's colour. */
 export const SideSquare = ({ color }: { readonly color: 'white' | 'black' }) => <i className={`square-of ${color}`} aria-hidden />;
-/** The name from before the new design. */
 
 // ---------- nothing there, loading, or gone wrong ----------
 

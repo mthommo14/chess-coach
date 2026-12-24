@@ -17,7 +17,7 @@ export function Paste({ onPaste, onClose }: {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (onPaste(text.trim())) closeOver();
+          if (onPaste(text.trim())) closeOver(event);
           else setProblem(whereItStops(text) ?? 'I cannot read that as a game or a position. Copy the whole PGN, or the whole FEN.');
         }}
       >

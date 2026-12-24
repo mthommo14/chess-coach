@@ -125,6 +125,15 @@
   color: var(--ink);
   box-shadow: var(--lift);
 }
+/* The ground of the open row is hardly lighter than the room, so its picture has the ring that a board on show has
+   everywhere. */
+.slot-of-thread.on > .thread > .mini,
+.go.on > .icon {
+  border-radius: var(--r-mark);
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--accent);
+}
 
 @media (hover: hover) {
   .slot-of-thread:not(.on):hover,
@@ -405,7 +414,8 @@ dialog.drawer[data-leaving]::backdrop {
   max-height: calc(var(--seen, 100dvh) - 16px);
   margin: min(14vh, 120px) auto auto;
   padding: 8px;
-  overflow: hidden;
+  /* What does not fit is scrolled to, such as the buttons while a phone's keyboard is up. */
+  overflow: hidden auto;
   border: 0;
   border-radius: var(--r-sheet);
   background: var(--sheet);

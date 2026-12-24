@@ -68,7 +68,7 @@
 
 /* ---------- what the coach keeps in mind ---------- */
 
-.days {
+.remove .days {
   max-height: min(420px, 50dvh);
   margin: 12px -20px 0;
   padding: 0 20px;
@@ -80,11 +80,11 @@
   animation: more-behind linear both;
   animation-timeline: scroll(self);
 }
-.days > li {
+.remove .days > li {
   padding: 8px 0;
   color: var(--ink-2);
 }
-.days > li > b {
+.remove .days > li > b {
   display: block;
   color: var(--ink);
   font-weight: 600;

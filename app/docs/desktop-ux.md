@@ -137,8 +137,8 @@ Primary buttons are ink, and there is one on a screen at most.
 | 1 to 5 | Chooses an answer; with Alt while typing |
 | `/` | To the text box |
 | Ctrl or Cmd K | Search |
-| Alt Up, Alt Down | The thread before, the thread after |
-| Alt N | A new thread |
+| Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
+| Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
 | Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
 

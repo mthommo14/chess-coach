@@ -458,6 +458,9 @@
 .opt.pressed {
   background: var(--tint);
 }
+.opt.pressed small {
+  color: var(--ink-2);
+}
 .type {
   display: flex;
   align-items: flex-end;

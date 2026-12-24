@@ -3,8 +3,8 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 
 import { layOver } from '../over';
 
-/** Closes it from inside, so that the focus goes back too. */
-export const closeOver = () => document.querySelector<HTMLDialogElement>('dialog.over-all[open]')?.close();
+/** Closes the window that something was pressed in, so that the focus goes back too. Another window can lie under it. */
+export const closeOver = ({ currentTarget }: { readonly currentTarget: Element }) => currentTarget.closest('dialog')?.close();
 
 /** Mounted while it is open. Escape, a press beside it and the browser's Back close it, and the focus goes back to where it was. */
 export function Over({ label, className, onClose, children }: {

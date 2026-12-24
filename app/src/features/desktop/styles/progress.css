@@ -64,7 +64,7 @@
 .progress .more {
   margin-top: 8px;
 }
-.days {
+.progress .days {
   margin-top: 28px;
   color: var(--ink-3);
   font: var(--t-small);

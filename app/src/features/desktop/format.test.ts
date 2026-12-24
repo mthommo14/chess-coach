@@ -1,4 +1,4 @@
-import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, outcomeText, plainName, plyName, sayMove, timeText } from './format';
+import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, outcomeText, plainName, plyName, sayMove } from './format';
 
 test('the bar and the graph fill as the design has them, and only a mate fills them whole', () => {
   expect(barPercent(0)).toBe(50);
@@ -15,11 +15,6 @@ test('names lose what turns the words around them and what is no letter, and kee
   // The joiner inside is part of how it is written.
   expect(plainName('علی\u200cرضا')).toBe('علی\u200cرضا');
   expect(['', ' \u202e ', '\u200b'].map(plainName)).toEqual(['', '', '']);
-});
-
-test('time controls', () => {
-  expect(['600', '900+10', '30', '90', '1/259200', '1/86400'].map(timeText)).toEqual(['10 min', '15 + 10', '30 s', '1.5 min', '3 days', '1 day']);
-  expect(timeText(null)).toBe('');
 });
 
 test('days are Perth\'s, and named for two of them', () => {
