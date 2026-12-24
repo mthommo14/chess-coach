@@ -523,7 +523,7 @@ export async function goThroughIt() {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
     const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, board.line.start, board.line.moves);
-    update((space) => threads.putBoardAfter(space, thread, board.id, isTwo(board) ? { ...review, name: 'The game again' } : review));
+    update((space) => threads.putBoardAfter(space, thread, board.id, { ...review, name: 'The game again' }));
     focusBoard();
   } catch {
     // The hosted copy looks at no games. The moves are on the board, and that is said nowhere to be missing.
