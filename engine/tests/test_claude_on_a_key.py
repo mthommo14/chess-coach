@@ -8,7 +8,7 @@ from claude_agent_sdk import ResultMessage, SystemMessage
 
 from chess_coach import state
 from chess_coach.coach import chat
-from tests.chat_fakes import FakeClient, parse_stream, text_block_events
+from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events
 
 USED_UP = {"code": "unavailable", "message": "The coach has used up today's budget. It is back tomorrow."}
 
@@ -65,6 +65,31 @@ def test_an_answer_that_never_says_what_it_cost_has_cost_the_most(on_a_key):
     assert state.spent_today() == pytest.approx(chat.MOST_AN_ANSWER_USD)
 
 
+def test_an_answer_that_claude_code_could_not_be_started_for_costs_nothing(on_a_key, monkeypatch):
+    async def not_there(self):
+        raise OSError("Claude Code is not here")
+
+    monkeypatch.setattr(FakeClient, "connect", not_there)
+    assert dict(ask(on_a_key))["error"]["message"] == "The coach is not available right now."
+    assert state.spent_today() == 0
+
+
+def test_an_answer_that_is_stopped_before_claude_is_asked_costs_nothing(on_a_key, monkeypatch):
+    connect = FakeClient.connect
+
+    async def stopped_meanwhile(self):
+        manager = on_a_key.app.state.chat
+        for session_id in list(manager.turns):
+            await manager.interrupt(session_id)
+        await connect(self)
+
+    monkeypatch.setattr(FakeClient, "connect", stopped_meanwhile)
+    FakeClient.script = [paid_by("ANTHROPIC_API_KEY"), *text_block_events("Two at once."), cost(0.07)]
+    ask(on_a_key)
+    assert [made.prompt for made in FakeClient.instances] == [None]  # Claude was never asked
+    assert state.spent_today() == 0
+
+
 def test_an_answer_that_reaches_the_most_it_may_cost_says_so(on_a_key):
     FakeClient.script = [paid_by("ANTHROPIC_API_KEY"), cost(0.5, "error_max_budget_usd")]
     assert "the most that one answer may cost" in dict(ask(on_a_key))["error"]["message"]
@@ -101,3 +126,32 @@ def test_the_question_at_the_start_is_paid_for_too(built, monkeypatch):
     monkeypatch.setenv("CHESS_COACH_DAILY_USD", "0.01")
     assert asyncio.run(chat.ChatManager().probe()) == "unavailable"  # no room for it today: it is not asked
     assert len(FakeClient.instances) == 1
+
+
+def test_a_question_at_the_start_that_never_reached_claude_costs_nothing(built, monkeypatch):
+    async def not_there(self):
+        raise OSError("Claude Code is not here")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key-for-the-test")
+    monkeypatch.setattr(chat.sdk, "ClaudeSDKClient", FakeClient)
+    monkeypatch.setattr(FakeClient, "connect", not_there)
+    assert asyncio.run(chat.ChatManager().probe()) == "unavailable"
+    assert state.spent_today() == 0
+
+
+@pytest.fixture(scope="module")
+def a_key_of_this_computer():
+    """A key and a limit as a computer that runs the tests may have them set, before any fixture of a test."""
+    set_before = pytest.MonkeyPatch()
+    set_before.setenv("ANTHROPIC_API_KEY", "a-key-of-this-computer")
+    set_before.setenv("CHESS_COACH_DAILY_USD", "0.6")
+    yield
+    set_before.undo()
+
+
+def test_a_key_of_the_computer_that_runs_the_tests_is_not_theirs(a_key_of_this_computer, chat_client):
+    """The chat tests answer with stand-ins that cost nothing, so with that key each would keep its 0.50 aside."""
+    FakeClient.script = [*text_block_events("Two at once."), result()]
+    for _ in range(3):
+        assert "error" not in dict(ask(chat_client))
+    assert state.spent_today() == 0

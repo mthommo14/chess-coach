@@ -232,6 +232,18 @@ describe('two windows on the same threads', () => {
     expect(active(first)).toMatchObject({ words: 'here', chat: { turn: { status: 'idle' }, items: [{ id: 'u' }, { id: 'a' }] } });
   });
 
+  test('a question that waits for the end of an answer in one still waits there when the other saves the thread', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    reads(first, 'It takes', true);
+    says(first, (thread) => ({ ...thread, draft: 'And then?', later: true }));
+    settle();
+    plays(second, 'e7e5');
+    settle();
+    expect(sans(active(first))).toEqual(['e4', 'e5']);
+    expect(active(first)).toMatchObject({ draft: 'And then?', later: true, chat: { turn: { status: 'running' } } });
+  });
+
   test('what each has changed since it last saved is kept, board by board, and what both changed is as in the one that saves last', () => {
     const [first, second] = two();
     goes(second, active(first).id);

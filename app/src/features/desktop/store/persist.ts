@@ -268,10 +268,10 @@ export function restore(index: Index | null, found: readonly Thread[], fresh: { 
 /**
  * What another window saved of a thread that is open here too. An answer that is being written here is only whole here,
  * so the conversation stays. When theirs has gone on, its words are read from the server again. Only one window plays a
- * lesson.
+ * lesson. That the draft goes out when the answer ends is this window's own, and never comes from another.
  */
 export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread; readonly turns: number | null }): Thread {
-  const theirs = { ...thread, boards: thread.boards.map(hold) };
+  const theirs = { ...thread, boards: thread.boards.map(hold), later: mine.later };
   // Two that ask at once are one conversation, also for the window that has not heard its id yet.
   const sessionId = mine.chat.sessionId ?? theirs.chat.sessionId;
   if (mine.chat.turn.status !== 'idle') return { ...theirs, chat: mine.chat.sessionId === sessionId ? mine.chat : { ...mine.chat, sessionId }, words: mine.words, cut: theirs.cut && mine.cut, choices: mine.choices };
@@ -284,7 +284,7 @@ export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread
 const same = (one: unknown, other: unknown): boolean => one === other || JSON.stringify(one) === JSON.stringify(other);
 const asKept = (board: Board | undefined) => board && { ...board, subject: keptSubject(board.subject) };
 /** What a window changes of a thread by itself, besides its boards. The conversation goes by the rules of `adopt`. */
-const OWN = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', 'later', 'watch', 'used'] as const satisfies readonly (keyof Thread)[];
+const OWN = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', 'watch', 'used'] as const satisfies readonly (keyof Thread)[];
 
 /**
  * `theirs` is what another window saved, as `adopt` gives it, and `mine` has changed since `base`, which is the thread as

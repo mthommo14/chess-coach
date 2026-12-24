@@ -520,7 +520,8 @@ Anthropic does not allow a claude.ai login to power a product offered to others,
 
 A key is billed for every answer, so the day's limit holds for Claude on a key as it does for the paid coach: `CHESS_COACH_DAILY_USD`, 1 dollar unless set, from midnight UTC, with each player's part of it when there are more.
 Before each answer 0.50 dollars are set aside (`MOST_AN_ANSWER_USD` in `coach/chat.py`), Claude Code is told to stop the answer at that cost, and what the answer did cost takes their place when it is over.
-An answer that never says what it cost counts as the 0.50.
+An answer that Claude was asked for and that never says what it cost counts as the 0.50.
+One that is stopped before Claude is asked, or that never reaches Claude Code, costs nothing.
 When the day has no room for another answer, the player reads "The coach has used up today's budget. It is back tomorrow.", as with the coach on OpenRouter.
 The one question at each start of the server is counted the same way, with 0.05 dollars set aside, and is not asked when the day has no room for it: `/api/health` then says `unavailable`.
 So with a key, set `CHESS_COACH_DAILY_USD` well above 0.50.

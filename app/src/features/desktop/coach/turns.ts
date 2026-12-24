@@ -574,8 +574,9 @@ function list(chat: ChatSummary | undefined, there: boolean) {
 
 /**
  * Deletes a conversation on the server, once it is known which one it is. `show` takes it out of what is on show here,
- * and puts it back with a word about it when the server could not delete it. What comes back is for Undo, after the
- * conversation is on show again: the server brings it back, and when it cannot, the conversation goes once more.
+ * and puts it back with a word about it when the server could not delete it. A conversation that the server no longer
+ * has is deleted already, and nothing of it can be brought back. What comes back is for Undo, after the conversation is
+ * on show again: the server brings it back, and when it cannot, the conversation goes once more.
  */
 function deleteOn(session: Promise<string | null>, show: (there: boolean) => void): () => Promise<void> {
   const fail = (what: string, there: boolean) => (error: unknown) => {
@@ -584,7 +585,10 @@ function deleteOn(session: Promise<string | null>, show: (there: boolean) => voi
     return false;
   };
   show(false);
-  const deleted = session.then((id) => id !== null && api.deleteChat(id).then(() => true)).catch(fail('Not deleted.', true));
+  const lost = (error: unknown) => error instanceof ApiError && error.code === 'not_found';
+  const deleted = session
+    .then((id) => id !== null && api.deleteChat(id).then(() => true))
+    .catch((error: unknown) => (lost(error) ? false : fail('Not deleted.', true)(error)));
   return async () => {
     // Only what the server has deleted is brought back, and only after that.
     const [id, was] = await Promise.all([session, deleted]);

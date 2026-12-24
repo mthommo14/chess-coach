@@ -5,7 +5,7 @@ import type { EncyclopediaFound, GameSummary } from '@/api/types';
 import { doing, draw, press, write, type Drawn } from '../../../../dev/fake-page';
 
 import type { Goal } from './find';
-import { SearchBox } from './SearchBox';
+import { SearchBox, type Searches } from './SearchBox';
 
 const opening = (name: string): EncyclopediaFound['openings'][number] => ({ name, eco: 'C25', moves: [{ uci: 'e2e4', san: 'e4' }] });
 const VIENNA = opening('Vienna Game');
@@ -30,10 +30,10 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-function open() {
+function open(games?: Searches['games']) {
   const server = slowServer();
   const went: Goal[] = [];
-  page = draw(<SearchBox known={KNOWN} searches={server.searches} onGo={(goal) => went.push(goal)} onClose={() => undefined} />);
+  page = draw(<SearchBox known={KNOWN} searches={{ ...server.searches, ...(games ? { games } : {}) }} onGo={(goal) => went.push(goal)} onClose={() => undefined} />);
   const field = page.box.querySelector('input')!;
   const rows = () => [...page.box.querySelectorAll('[role=option]')].map((row) => row.querySelector('b')!.textContent);
   const click = (title: string) => doing(() => [...page.box.querySelectorAll<HTMLElement>('[role=option]')].find((row) => row.textContent!.includes(title))!.click());
@@ -57,6 +57,26 @@ test('Enter after new words waits for their answer, and never takes a row of the
   expect(went).toEqual([]);
   await asked[1]!.answer(LONDON);
   expect(went).toEqual([{ do: 'teach', opening: LONDON }]);
+});
+
+test('an Enter that waits is taken when the games have been looked through as well, and not at the first answer', async () => {
+  const game = { id: 'g1', outcome: 'won', opponent: 'Sam', opening: 'Vienna Game', ended_at: '2026-11-12T03:00:00Z' } as GameSummary;
+  const looked: ((...games: GameSummary[]) => Promise<void>)[] = [];
+  const games = () => new Promise<readonly GameSummary[]>((resolve) => looked.push((...found) => act(async () => resolve(found))));
+  const { asked, went, field } = open(games);
+  write(field, 'vienna');
+  await pause();
+  await asked[0]!.answer(VIENNA);
+  await looked[0]!();
+
+  write(field, 'sam');
+  press('Enter');
+  await pause();
+  // The library knows nothing by that name, and the games are still being looked through.
+  await asked[1]!.answer();
+  expect(went).toEqual([]);
+  await looked[1]!(game);
+  expect(went).toEqual([{ do: 'game', game }]);
 });
 
 test('a press on a row of the words before does nothing, and what the page finds itself is taken at once', async () => {

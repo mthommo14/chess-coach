@@ -157,6 +157,21 @@ describe('a thread that the server cannot delete or bring back', () => {
     expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
   });
 
+  test('is deleted when the server no longer has its conversation, with nothing to bring back', async () => {
+    mockApi.deleteChat.mockRejectedValue(page.run(({ ApiError }) => new ApiError('not_found', 'There is no such conversation.', 404)));
+    deletes(id);
+    await wait();
+    expect(here(id)).toBe(false);
+    expect(listed()).toEqual(['s2']);
+    expect(toast()).toMatchObject({ text: 'Deleted.' });
+    deletes('s2');
+    await wait();
+    expect(listed()).toEqual([]);
+    page.run(() => toast().action!.run());
+    await wait();
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+  });
+
   test('is the same for a conversation that only the server has', async () => {
     mockApi.deleteChat.mockRejectedValueOnce(away());
     deletes('s2');

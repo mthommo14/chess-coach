@@ -30,6 +30,13 @@ def player(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def nobody_pays(monkeypatch):
+    """No key for Claude and no limit for the day, so no test depends on what this machine has set for them."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("CHESS_COACH_DAILY_USD", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def every_search_is_a_search(monkeypatch):
     """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
     monkeypatch.setattr(cache, "_on", False)

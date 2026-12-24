@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import chess
+import duckdb
 import polars as pl
 import pytest
 import zstandard
@@ -146,7 +147,9 @@ def lichess(data_dir):
     openings.import_book()
 
 
-def test_the_library_has_puzzles_for_every_theme_and_level_named(lichess):
+def test_every_puzzles_task_names_a_theme_that_exists_and_is_filled_from_its_own_level(lichess):
+    """On the made-up library, where every puzzle stands at every level: a theme that no puzzle has fails here, and so
+    does a pick that leaves the level or the theme. Whether the real library has enough of each is asked below."""
     for step_id, task in PUZZLES:
         themes = [task["theme"]] if task["theme"] else None
         try:
@@ -158,12 +161,52 @@ def test_the_library_has_puzzles_for_every_theme_and_level_named(lichess):
         assert all(low <= p["rating"] <= high and set(themes or ()) <= set(p["themes"]) for p in found), step_id
 
 
-def test_the_book_has_every_opening_named(lichess):
-    named = [name for _, step in STEPS for name in step.get("openings", {}).get("names", ())]
-    assert named
-    for name in named:
+NAMED = [name for _, step in STEPS for name in step.get("openings", {}).get("names", ())]
+
+
+def test_every_opening_named_makes_a_lesson_from_its_line_in_a_book_that_has_it(lichess):
+    """On `BOOK`, the lines typed in above: a name is found as it stands and its lesson has moves. Whether the real
+    book has every name is asked below."""
+    assert NAMED
+    for name in NAMED:
         lesson = plan.of_opening(plan.find_opening(name), None)
         assert lesson["opening"]["name"] == name and lesson["parts"][0]["moves"], name
+
+
+@pytest.fixture
+def of_this_computer(monkeypatch):
+    """The library and the opening book in `engine/data`, where a computer that runs the app has them. They are only
+    read. A computer without them, such as the one the gate runs on, skips."""
+    monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(config.ENGINE_ROOT / "data"))
+    openings.book.cache_clear()
+
+    def there(file):
+        if not file.exists():
+            pytest.skip(f"{file.name} is not on this computer")
+        return file
+
+    yield there
+    openings.book.cache_clear()
+
+
+def test_the_library_of_this_computer_has_puzzles_for_every_theme_and_level_named(of_this_computer):
+    con = duckdb.connect(str(of_this_computer(config.library_db())), read_only=True)
+    try:
+        for step_id, task in PUZZLES:
+            low, high = training.LEVELS[task["level"]]
+            there = con.execute(
+                "SELECT count(*) FROM puzzles WHERE rating BETWEEN ? AND ? AND (? IS NULL OR list_contains(themes, ?))",
+                [low, high, task["theme"], task["theme"]],
+            ).fetchone()[0]
+            assert there >= 500, f"{step_id}: {there} of {task['theme']} for {task['level']}"
+    finally:
+        con.close()
+
+
+def test_the_book_of_this_computer_has_every_opening_named(of_this_computer):
+    of_this_computer(openings.book_parquet())
+    for name in NAMED:
+        assert plan.of_opening(plan.find_opening(name), None)["opening"]["name"] == name
 
 
 # ---------- a player ----------

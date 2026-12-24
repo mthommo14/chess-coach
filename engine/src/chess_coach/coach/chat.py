@@ -340,12 +340,20 @@ class ChatManager:
     @contextlib.asynccontextmanager
     async def _set_aside(self, most: float) -> AsyncIterator[paid.Call | None]:
         """The day's limit for a call of Claude that a key pays for (`paid.set_aside`). On the plan nothing is set
-        aside and nothing is counted."""
+        aside and nothing is counted. A call costs nothing until Claude is asked (`_asking`): one that is stopped
+        before that, or that never reaches Claude Code, gives back what was set aside."""
         if not self._a_key_pays():
             yield None
             return
         async with paid.set_aside(most) as call:
+            call.cost = 0.0
             yield call
+
+    @staticmethod
+    def _asking(call: paid.Call | None) -> None:
+        """Claude is asked now and may bill for it, so a call that never says what it cost has cost the most."""
+        if call is not None:
+            call.cost = None
 
     async def _count(self, msg, call: paid.Call | None) -> float:
         """Note who pays for this session and what the call has cost. Returns the dollars, 0 on the plan."""
@@ -561,6 +569,7 @@ class ChatManager:
             if turn.stopped.is_set():
                 return
             turn.client = client
+            self._asking(call)
             await client.query(prompt, **ready)
             for one in ran:
                 tools.have_told(one.first.tool, turn.session_id)
@@ -670,6 +679,7 @@ class ChatManager:
                 client = sdk.ClaudeSDKClient(options=asked)
                 await client.connect()
                 try:
+                    self._asking(call)
                     await client.query("Reply with the single word: ready")
                     ok = False
                     async for msg in client.receive_response():

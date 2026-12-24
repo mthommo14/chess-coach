@@ -22,7 +22,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   const on = at < 0 ? bestOf(typed, found) : at;
   const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
   const field = useRef<HTMLInputElement>(null);
-  /** Enter was pressed on a row that the server found for the words before. The answer to what is typed now takes it. */
+  /** Enter was pressed on a row that the server found for the words before. It is taken when both searches have answered what is typed now. */
   const early = useRef(false);
   const go = (row: Found | undefined, from: Element | null) => {
     if (!row || row.old || !from) return;
@@ -31,11 +31,11 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   };
   const best = found[on];
   const arrived = useEffectEvent(() => {
-    if (!early.current || best?.old) return;
+    if (!early.current || searching || best?.old) return;
     early.current = false;
     go(best, field.current);
   });
-  useEffect(() => arrived(), [found]);
+  useEffect(() => arrived(), [found, searching]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (isComposing(event.nativeEvent)) return;
     // The field is the only stop in here: the arrow keys move through what was found.
