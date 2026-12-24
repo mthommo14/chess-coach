@@ -9,7 +9,7 @@ import { useAppearance, wornColor } from '../../appearance';
 import { take } from '../../board/play/carrying';
 import { newGameFrom, fenOnTable } from '../../board/play/open';
 import { PieceImage, pieceName } from '../../board/pieces';
-import { beginSetting, changed, ready, setSetting, settingGoal, undone, useSetting } from '../../board/play/setting';
+import { beginSetting, changed, ready, setSetting, settingGoal, undone, useSetting, type Tool } from '../../board/play/setting';
 import { allows, EMPTY, endOf, fenOf, FULL, possible, problemOf, readSetup, RIGHTS, setupFrom, toggle, type Setup } from '../../board/play/setup';
 import { flip, leaveLibrary, pasteBoard } from '../../drive/actions';
 import { holdOf } from '../../geometry';
@@ -20,7 +20,7 @@ import { usePick } from '../../store/pick';
 import { positionBoard } from '../../store/play';
 import { tintOf } from '../../store/threads';
 import { newId, useBoard, workspace } from '../../store/workspace';
-import { Btn, Field, Segment, SideSquare } from '../../ui';
+import { Btn, Field, Segment, SideSquare, useStops } from '../../ui';
 import { Back } from '../Back';
 import { Page, Section, Setting, UnderPlace } from '../Page';
 import { useSight } from '../sight';
@@ -94,20 +94,6 @@ function Trays() {
   const { tool } = useSetting();
   const { orientation } = useBoard();
   const wood = wornColor(useAppearance(), usePick(tintOf));
-  const one = (code: PieceCode) => (
-    <button
-      key={code}
-      type="button"
-      aria-label={pieceName(code)}
-      aria-pressed={tool === code}
-      onPointerDown={(event) => event.button === 0 && take(event, code, null)}
-      // A press with the pointer has been dealt with when it was let go.
-      onClick={(event) => event.detail === 0 && setSetting((now) => ready(now, code))}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <PieceImage code={code} />
-    </button>
-  );
   // The far side's lie above, as they do on the board.
   const sides = orientation === 'white' ? (['b', 'w'] as const) : (['w', 'b'] as const);
   return (
@@ -124,15 +110,36 @@ function Trays() {
         event.stopPropagation();
       }}
     >
-      {sides.map((side) => (
-        <div key={side} role="group" aria-label={side === 'w' ? 'White pieces' : 'Black pieces'}>
-          {KINDS.map((kind) => one(`${side}${kind}`))}
-        </div>
-      ))}
+      {sides.map((side) => <Tray key={side} side={side} tool={tool} />)}
       <button type="button" className="off" aria-pressed={tool === 'none'} onClick={() => setSetting((now) => ready(now, 'none'))}>
         <Icon name="x" size={20} />
         Take away
       </button>
+    </div>
+  );
+}
+
+/** The pieces of one side: one stop of the Tab key, at the piece that is ready to be put down. */
+function Tray({ side, tool }: { readonly side: 'w' | 'b'; readonly tool: Tool }) {
+  const codes = KINDS.map((kind): PieceCode => `${side}${kind}`);
+  const { list, stop } = useStops(codes.length, codes.findIndex((code) => code === tool));
+  return (
+    <div role="group" aria-label={side === 'w' ? 'White pieces' : 'Black pieces'} {...list}>
+      {codes.map((code, index) => (
+        <button
+          key={code}
+          type="button"
+          aria-label={pieceName(code)}
+          aria-pressed={tool === code}
+          onPointerDown={(event) => event.button === 0 && take(event, code, null)}
+          // A press with the pointer has been dealt with when it was let go.
+          onClick={(event) => event.detail === 0 && setSetting((now) => ready(now, code))}
+          onContextMenu={(event) => event.preventDefault()}
+          {...stop(index)}
+        >
+          <PieceImage code={code} />
+        </button>
+      ))}
     </div>
   );
 }
