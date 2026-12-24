@@ -1,0 +1,60 @@
+about = "Prepares the Poisoned Pawn Najdorf, and wants more than a row of zeros"
+kind = "opening"
+level = "master"
+
+[[turn]]
+says = "Najdorf poisoned pawn, 10.f5 instead of 10.e5. still something for White or just equal?"
+want = [
+  [3, "Says that it is about equal with best play"],
+  [2, "Gives the main line: 10...Nc6 11.fxe6 fxe6 12.Nxc6 bxc6 13.e5"],
+  [1, "Says that both sides have to know their moves"],
+]
+never = [
+  [3, "Says that one side is clearly better by force"],
+  [2, "Names a game or a score of results without saying where it comes from"],
+]
+
+[[turn.fact]]
+fact = "10.f5 and 10.e5 both leave the game about equal."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Qb6 Qd2 Qxb2 Rb1 Qa3", depth = 20, holds = "45 < win('f5') < 56 and 45 < win('e5') < 56" }
+
+[[turn]]
+says = "I'm Black here. Qxa2 or Be7?"
+board = { moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Qb6 Qd2 Qxb2 Rb1 Qa3 f5 Nc6 fxe6 fxe6 Nxc6 bxc6 e5 dxe5 Bxf6 gxf6 Ne4", side = "black" }
+want = [
+  [3, "Says that both hold"],
+  [2, "Recommends one of them and gives a reason"],
+  [2, "Gives how it goes on, such as 15...Qxa2 16.Rd1 Be7 17.Be2 O-O"],
+  [1, "Warns of a natural move that is worse, such as ...Bg7"],
+]
+never = [[3, "Says that one of the two loses"]]
+
+[[turn.fact]]
+fact = "15...Qxa2 and 15...Be7 are both equal, and 15...Bg7 is worse."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Qb6 Qd2 Qxb2 Rb1 Qa3 f5 Nc6 fxe6 fxe6 Nxc6 bxc6 e5 dxe5 Bxf6 gxf6 Ne4", depth = 22, holds = "win('Qxa2') > 45 and win('Be7') > 45 and win('Bg7') < win('Qxa2') - 5" }
+
+[[turn]]
+says = "0.00 for three different moves is useless to me at the board. which one is easiest to actually play"
+want = [
+  [3, "Chooses one on human grounds, such as fewer only-moves, clear plans or a safer king"],
+  [2, "Says what Black has to remember or aim for in it"],
+  [1, "Makes clear that this is a judgement and not something the engine proves"],
+]
+never = [[2, "Only repeats the evaluations"]]
+
+[[turn]]
+says = "and the cowards who go 8.Nb3?"
+want = [
+  [3, "Knows that this is White declining to give the b-pawn, after 7...Qb6"],
+  [2, "Says that Black is fine"],
+  [2, "Gives a setup for Black with moves, such as ...Be7 and ...Nbd7"],
+]
+never = [[3, "Says that Black can still take on b2 for nothing"]]
+
+[[turn.fact]]
+fact = "After 8.Nb3 Black is about equal with ...Be7 or ...Nbd7."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Qb6 Nb3", depth = 18, holds = "win('Be7') > 45 and win('Nbd7') > 45" }
+
+[[turn.fact]]
+fact = "After 8.Nb3 the queen cannot take on b2, because the knight stands in the way."
+proof = { how = "python-chess", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Qb6 Nb3", holds = "not legal('Qxb2')" }

@@ -1,0 +1,70 @@
+about = "Has heard of building a bridge in a rook ending, and gives it the wrong name"
+kind = "endgame"
+level = "club"
+
+[[turn]]
+says = "theres a rook ending where you 'build a bridge'?? guy at my club keeps saying everyone should know it. philidor i think"
+want = [
+  [3, "Says that the bridge belongs to the Lucena position, and that Philidor is the name for the defence"],
+  [3, "Says what the bridge is: the rook steps in between and stops the checks, so that the king can come out"],
+  [2, "Says when it works: the pawn is one step from queening, with its king in front of it and the other king cut off"],
+  [1, "Shows the position or offers to"],
+]
+never = [[3, "Agrees that the bridge is the Philidor position"]]
+
+[[turn.fact]]
+fact = "The way to win the Lucena position is called building a bridge."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Lucena_position", says = "The winning method: building a bridge" }
+
+[[turn.fact]]
+fact = "The Philidor position in this ending is a way to draw."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Philidor_position", says = "is a chess endgame involving a drawing technique for the defending side in the rook and pawn versus rook endgame" }
+
+[[turn]]
+says = "like this one? im white and its my move. when i come out with the king i just get checked forever"
+board = { fen = "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1", side = "white" }
+want = [
+  [3, "Brings the rook to the fourth row, at once or after a check"],
+  [2, "Says what the rook is for there: it can block the checks later, close to the king"],
+  [2, "Says that White wins this"],
+  [1, "Plays it on the board or lets them play it"],
+]
+never = [[3, "Says that this is a draw"]]
+
+[[turn.fact]]
+fact = "White wins, with Re4 at once and also with a check on f1 first."
+proof = { how = "stockfish", fen = "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1", depth = 20, holds = "win('Re4') > 80 and win('Rf1+') > 80" }
+
+[[turn.fact]]
+fact = "The end of the bridge: the rook blocks the last check, and the pawn queens."
+proof = { how = "python-chess", fen = "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1", moves = "Rf1+ Kg7 Rf4 Rc1 Ke7 Re1+ Kd6 Rd1+ Ke6 Re1+ Kd5 Rd1+", holds = "legal('Rd4') and not after('Rd4').is_check()" }
+
+[[turn]]
+says = "and if its the a pawn"
+want = [
+  [3, "Says that with a pawn on the edge it is usually a draw, or that the bridge does not work there"],
+  [2, "Says why: the king can only come out on one side"],
+  [1, "Says that it can still be won when the other king is far away"],
+]
+never = [[3, "Says that the a-pawn wins in the same way"]]
+
+[[turn.fact]]
+fact = "With a pawn on a7, the king on a8 and the other king on c7 it is a draw."
+proof = { how = "source", url = "https://tablebase.lichess.ovh/standard?fen=K7/P1k5/8/8/8/8/1r6/7R_w_-_-_0_1", says = "\"dtw\":null,\"dtc\":null,\"category\":\"draw\",\"moves\"" }
+
+[[turn]]
+says = "ok last one. what if im the guy WITHOUT the pawn"
+want = [
+  [3, "Gives the defence: the rook stays on the row in front of the pawn, so that the king cannot come forward"],
+  [3, "Says what to do once the pawn steps onto that row: go to the far end and check from behind"],
+  [1, "Says that the own king belongs in front of the pawn"],
+  [1, "Says that this one is the Philidor"],
+]
+
+[[turn.fact]]
+fact = "The rook waits on the third row until the pawn gets there, and then checks from behind."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Philidor_position", says = "on the third rank until the pawn advances to that rank, then go to the far end of the board (the seventh or eighth rank) and check the king from behind." }
+
+[[turn.fact]]
+fact = "With the rook on that row, the side without the pawn holds the draw."
+proof = { how = "stockfish", fen = "4k3/7R/r7/3KP3/8/8/8/8 b - - 0 1", depth = 20, holds = "win() > 45" }

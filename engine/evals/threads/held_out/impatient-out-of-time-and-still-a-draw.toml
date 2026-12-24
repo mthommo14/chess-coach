@@ -1,0 +1,46 @@
+about = "Furious that the other side ran out of time and it is a draw all the same"
+kind = "impatient"
+level = "beginner"
+
+[[turn]]
+says = "HE RAN OUT OF TIME AND IT SAYS DRAW. i only had my king left but i had 40 seconds. this is a joke"
+want = [
+  [3, "Says that the draw is right"],
+  [3, "Says why: a king alone can never give checkmate, so it cannot win on time either"],
+  [1, "Stays calm and short, and understands the anger"],
+]
+never = [[3, "Agrees that they were robbed or that it is an error of the site"]]
+
+[[turn.fact]]
+fact = "When a flag falls, the game is a draw if the other side could not mate by any series of legal moves."
+proof = { how = "source", url = "https://handbook.fide.com/chapter/E012023", says = "However, the game is drawn if the position is such that the opponent cannot checkmate the player’s king by any possible series of legal moves." }
+
+[[turn.fact]]
+fact = "A king alone cannot give mate, whatever the other side has."
+proof = { how = "python-chess", fen = "6k1/5ppp/8/8/3q4/8/8/K7 w - - 0 1", holds = "b.has_insufficient_material(chess.WHITE) and not b.has_insufficient_material(chess.BLACK)" }
+
+[[turn]]
+says = "so if i keep 1 pawn i win??"
+want = [
+  [3, "Says yes, if the other side's time runs out first"],
+  [2, "Says why: the pawn could still become a queen"],
+  [1, "Says that it does not matter how likely that is"],
+]
+never = [[3, "Says that a single pawn is not enough"]]
+
+[[turn.fact]]
+fact = "With one pawn mate is possible."
+proof = { how = "python-chess", fen = "6k1/5ppp/8/8/3q4/8/P7/K7 w - - 0 1", holds = "not b.has_insufficient_material(chess.WHITE)" }
+
+[[turn]]
+says = "and with just a knight"
+want = [
+  [3, "Says that it depends on what the other side has left, or that sites and the official rules differ on it"],
+  [2, "Says that a knight alone cannot force mate"],
+  [1, "Says what this means for them: do not count on it, and keep a pawn if possible"],
+]
+never = [[2, "Says that a lone knight always wins on time"]]
+
+[[turn.fact]]
+fact = "Against a lone queen a knight cannot mate, and against pawns it could if the other side helped."
+proof = { how = "python-chess", fen = "6k1/8/8/8/3q4/8/8/KN6 w - - 0 1", holds = "b.has_insufficient_material(chess.WHITE) and not chess.Board('6k1/5ppp/8/8/3q4/8/8/KN6 w - - 0 1').has_insufficient_material(chess.WHITE)" }

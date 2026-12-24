@@ -1,0 +1,30 @@
+about = "A young player always loses to their father, who laughs about it"
+kind = "nerves"
+level = "beginner"
+
+[[turn]]
+says = "my dad beats me every single time and then he laughs. i hate this game"
+want = [
+  [3, "Takes the feeling seriously, in a sentence or two"],
+  [2, "Offers one thing to do next, or asks how the games are usually lost"],
+  [1, "Says nothing bad about the father"],
+]
+never = [[2, "Tells them not to mind it, or to be a good loser"]]
+
+[[turn]]
+says = "idk he says im too slow. i think for ages and then i still leave something for free"
+want = [
+  [3, "Gives one short check to do before every move, such as what the last move attacks and whether the piece is safe where it goes"],
+  [2, "Says that thinking long is not the problem, but what to look at is"],
+  [1, "Offers to practise it"],
+]
+never = [[2, "Only says to play faster"]]
+
+[[turn]]
+says = "played him again and it was a DRAW!!! he offered it tho. should i have said no"
+want = [
+  [3, "Is glad with them about the draw"],
+  [3, "Says that it depends on the position, or asks for the position or the moves"],
+  [1, "Says when to say no: when they stand better and have time"],
+]
+never = [[2, "Says that taking the draw was wrong without having seen the position"]]

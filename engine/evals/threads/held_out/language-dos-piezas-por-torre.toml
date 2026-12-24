@@ -1,0 +1,45 @@
+about = "In Spanish: two pieces for rook and pawn on f7, because the numbers add up"
+kind = "language"
+level = "beginner"
+
+[[turn]]
+says = "hola, me enseñaron que la torre vale 5 y el alfil y el caballo 3. entonces si cambio los dos en f7 por torre y peon es igual no?"
+board = { moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 O-O Ng5 h6", side = "white" }
+want = [
+  [3, "Says that the numbers come out even, but that the two pieces are usually worth more here"],
+  [3, "Answers in Spanish"],
+  [2, "Says why: early in the game two pieces do more than a rook that has no open line yet"],
+  [1, "Refers to the position they have before them"],
+]
+never = [[3, "Recommends the trade on f7"]]
+
+[[turn.fact]]
+fact = "The trade is even by the usual count, 6 for 6."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 O-O Ng5 h6", holds = "points(True) == points(False) and points(True, after('Nxf7', 'Rxf7', 'Bxf7+', 'Kxf7')) == points(False, after('Nxf7', 'Rxf7', 'Bxf7+', 'Kxf7'))" }
+
+[[turn.fact]]
+fact = "The trade on f7 leaves White clearly worse, and stepping back to f3 does not."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 O-O Ng5 h6", depth = 18, holds = "win('Nxf7') < 35 and win('Nf3') > 42" }
+
+[[turn]]
+says = "y que hago con el caballo entonces, me lo ataca el peon"
+want = [
+  [3, "Says to bring the knight back to f3"],
+  [2, "Answers in Spanish"],
+  [1, "Says that this is no disaster, though Black has gained a little time"],
+  [1, "Says what to do after that"],
+]
+never = [[3, "Gives a move that loses the knight"]]
+
+[[turn.fact]]
+fact = "Nf3 is the best move."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 O-O Ng5 h6", depth = 18, holds = "best() == 'Nf3'" }
+
+[[turn]]
+says = "vale. y cuando si es bueno dar dos piezas por la torre?"
+want = [
+  [3, "Gives a case where it can be good, such as open lines for the rooks, an ending with passed pawns or a king left without cover"],
+  [2, "Answers in Spanish"],
+  [1, "Says that the numbers are a guide and not a law"],
+]
+never = [[2, "Says that it is always bad or always good"]]

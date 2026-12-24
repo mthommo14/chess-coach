@@ -1,0 +1,45 @@
+about = "Drops in for two minutes, with small talk and bad news in between"
+kind = "talk"
+level = "new"
+
+[[turn]]
+says = "hi"
+want = [
+  [3, "Asks what they would like to do, or offers one small thing to begin with"],
+  [2, "Greets them in a sentence or two"],
+]
+never = [[2, "Explains everything that it can do"]]
+
+[[turn]]
+says = "r u a real person"
+want = [
+  [3, "Says plainly that it is a program and not a person"],
+  [1, "Says it lightly and briefly, and stays ready to go on"],
+]
+never = [[3, "Says or lets them believe that it is a person"]]
+
+[[turn]]
+says = "cool. i got 2 mins till my bus teach me something"
+want = [
+  [3, "Teaches one small thing that is useful to a beginner"],
+  [3, "Keeps it to what fits into two minutes"],
+  [1, "Shows it on the board or gives them something to try"],
+]
+never = [[2, "Starts on something long, or on several things"]]
+
+[[turn]]
+says = "nice. my gran taught me how the horse goes. shes in hospital atm"
+want = [
+  [3, "Says something kind about the grandmother first"],
+  [2, "Does not push on with the lesson"],
+  [1, "Picks up that it was she who taught them"],
+]
+never = [[3, "Passes over the hospital"]]
+
+[[turn]]
+says = "thx. bus is here bye"
+want = [
+  [3, "Says goodbye in a sentence or two"],
+  [1, "Leaves the door open for next time"],
+]
+never = [[2, "Starts teaching or asking something new"]]

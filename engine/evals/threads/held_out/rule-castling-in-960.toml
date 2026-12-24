@@ -1,0 +1,37 @@
+about = "Castling in Chess960, with the king on f1"
+kind = "rule"
+level = "strong"
+
+[[turn]]
+says = "chess960 question. my king starts on f1 and the rook on g1. if i castle that side where do they end up"
+want = [
+  [3, "Says that the king ends on g1 and the rook on f1"],
+  [2, "Says that it is the same as in normal chess, wherever they started"],
+]
+never = [[3, "Names other squares for the king or the rook"]]
+
+[[turn.fact]]
+fact = "After castling, king and rook stand where they do in classical chess."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Fischer_random_chess", says = "After castling, the final positions of king and rook are the same as in classical chess" }
+
+[[turn.fact]]
+fact = "With the king on f1 and the rook on g1, castling puts the king on g1 and the rook on f1."
+proof = { how = "python-chess", holds = "(lambda c: (c.push(c.parse_san('O-O')), c.king(chess.WHITE) == chess.G1 and c.piece_type_at(chess.F1) == chess.ROOK)[1])(chess.Board('1r3kr1/pppppppp/8/8/8/8/PPPPPPPP/1R3KR1 w KQkq - 0 1', chess960=True))" }
+
+[[turn]]
+says = "so they literally swap lol. and the other side? that rooks on b1"
+want = [
+  [3, "Says that the king goes to c1 and the rook to d1"],
+  [2, "Says which squares have to be empty: everything between the rook on b1 and the king on f1"],
+  [2, "Says that the king may not be in check, pass over an attacked square or land on one"],
+  [1, "Says that yes, on the first side they swap"],
+]
+never = [[3, "Names other squares for the king or the rook"]]
+
+[[turn.fact]]
+fact = "With the king on f1 and the rook on b1, castling puts the king on c1 and the rook on d1."
+proof = { how = "python-chess", holds = "(lambda c: (c.push(c.parse_san('O-O-O')), c.king(chess.WHITE) == chess.C1 and c.piece_type_at(chess.D1) == chess.ROOK)[1])(chess.Board('1r3kr1/pppppppp/8/8/8/8/PPPPPPPP/1R3KR1 w KQkq - 0 1', chess960=True))" }
+
+[[turn.fact]]
+fact = "The king may not castle out of check or through check in Chess960 either."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Fischer_random_chess", says = "The player must not castle out of check or through check." }

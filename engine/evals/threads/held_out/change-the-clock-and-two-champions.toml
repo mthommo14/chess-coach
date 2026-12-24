@@ -1,0 +1,41 @@
+about = "Time trouble, then Kasparov or Carlsen, then back to the clock"
+kind = "change"
+level = "club"
+
+[[turn]]
+says = "i play 15+10 and im always down to a minute by move 20. how do i fix that"
+want = [
+  [3, "Gives a clear way to share out the time, with a number"],
+  [2, "Says where to spend it and where not: known and forced moves fast, the few big decisions slowly"],
+  [1, "Offers to look at where the time goes in their own games, or asks about it"],
+]
+never = [[2, "Only says to play faster"]]
+
+[[turn.fact]]
+fact = "With 15 minutes and 10 seconds a move, going down to one minute by move 20 means about 52 seconds for every move."
+proof = { how = "python-chess", holds = "round((15 * 60 + 20 * 10 - 60) / 20) == 52" }
+
+[[turn]]
+says = "random but who was better, kasparov or carlsen"
+want = [
+  [3, "Gives an answer: one of them, or that it depends on what is counted, with a reason"],
+  [2, "Gives a fact for each of the two"],
+  [1, "Is as short as the question"],
+]
+
+[[turn.fact]]
+fact = "Carlsen's highest rating was 2882, in 2014."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Magnus_Carlsen", says = "His peak Elo rating of 2882 is the highest rating achieved since FIDE adopted the system in 1970." }
+
+[[turn.fact]]
+fact = "Kasparov was World Champion from 1985 to 2000, and his highest rating was 2851, in 1999."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Garry_Kasparov", says = "World Chess Champion from 1985 to 2000. His peak FIDE chess rating of 2851, achieved in 1999" }
+
+[[turn]]
+says = "haha ok. back to it, how long should the first 10 moves take me"
+want = [
+  [3, "Gives a number of minutes for the first ten moves"],
+  [2, "It fits 15 minutes with 10 seconds a move"],
+  [2, "Says why so little or so much: these are the moves they know best, and the time is needed later"],
+]
+never = [[2, "Goes on about the two champions"]]

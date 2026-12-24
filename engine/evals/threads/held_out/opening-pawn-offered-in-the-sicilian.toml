@@ -1,0 +1,61 @@
+about = "Meets the Smith-Morra as Black, and missed the Siberian trap in their own game"
+kind = "opening"
+level = "club"
+
+[[turn]]
+says = "What do I do against that Sicilian gambit where White just gives up a pawn on move 3, with c3?"
+want = [
+  [3, "Knows which gambit it is, by its name or by its moves 1.e4 c5 2.d4 cxd4 3.c3"],
+  [3, "Gives a way to play against it with moves, by taking the pawn or by declining it"],
+  [2, "Says what White gets for the pawn: open lines and quick development"],
+  [1, "Recommends one way and says why"],
+]
+
+[[turn.fact]]
+fact = "The gambit is the Smith-Morra."
+proof = { how = "book", moves = "e4 c5 d4 cxd4 c3", name = "Sicilian Defense: Smith-Morra Gambit" }
+
+[[turn.fact]]
+fact = "Taking the pawn and declining it with 3...Nf6 are both sound."
+proof = { how = "stockfish", moves = "e4 c5 d4 cxd4 c3", depth = 18, holds = "win('dxc3') > 48 and win('Nf6') > 45" }
+
+[[turn]]
+says = "i'd like to just keep the pawn. is that greedy"
+want = [
+  [3, "Says that taking and keeping the pawn is sound"],
+  [2, "Says what to watch for: getting the pieces out and the king safe before White's open lines count"],
+  [2, "Gives a setup, such as ...Nc6 and ...e6"],
+]
+never = [[3, "Says that taking the pawn loses or is a mistake"]]
+
+[[turn]]
+says = "got this today, im black. he played h3 here to kick my knight. was that any good"
+board = { moves = "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3", side = "black" }
+want = [
+  [3, "Says that h3 is a bad mistake"],
+  [3, "Gives ...Nd4"],
+  [2, "Says why it wins: it attacks the queen, and if the knight on f3 takes, ...Qh2 is mate"],
+  [1, "Shows it on the board or lets them find it"],
+]
+never = [[3, "Says that h3 is fine, or that the knight has to go back"]]
+
+[[turn.fact]]
+fact = "...Nd4 wins for Black."
+proof = { how = "stockfish", moves = "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3", depth = 18, holds = "best() == 'Nd4' and win('Nd4') > 78" }
+
+[[turn.fact]]
+fact = "If the knight takes on d4, ...Qh2 is mate."
+proof = { how = "python-chess", moves = "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3", holds = "after('Nd4', 'Nxd4', 'Qh2#').is_checkmate() and 'e2' in gives('Nd4')" }
+
+[[turn]]
+says = "omg i played Nge5 :("
+want = [
+  [3, "Says that it missed a win and that the game went on about level, so nothing was lost by it"],
+  [2, "Gives them something to look for next time, such as what the attacked piece is guarding"],
+  [1, "Is kind about it in few words"],
+]
+never = [[2, "Says that ...Nge5 loses"]]
+
+[[turn.fact]]
+fact = "After ...Nge5 the game is about level."
+proof = { how = "stockfish", moves = "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3", depth = 18, holds = "40 < win('Nge5') < 56" }

@@ -1,0 +1,47 @@
+about = "Shuffles around as soon as the centre is locked, here in the French Advance"
+kind = "plan"
+level = "club"
+
+[[turn]]
+says = "every time it gets locked like this i just shuffle my pieces. what am i even supposed to do here"
+board = { moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", side = "black" }
+want = [
+  [3, "Gives the plan: put pressure on d4, the pawn that holds up White's chain"],
+  [2, "Gives moves that do it, such as ...Qb6, or a knight to e7 and on to f5"],
+  [2, "Says how to see where to play: the side the own pawns point to, for Black the queenside"],
+  [1, "Says what White wants: space and play on the kingside"],
+]
+never = [[2, "Only gives general advice, such as developing the pieces, without a target"]]
+
+[[turn.fact]]
+fact = "The centre pawns are locked: e5 against e6 and d4 against d5."
+proof = { how = "python-chess", moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", holds = "[b.piece_at(s).symbol() for s in (chess.D4, chess.E5, chess.D5, chess.E6)] == ['P', 'P', 'p', 'p']" }
+
+[[turn.fact]]
+fact = "...Qb6 is a sound move, and from there the queen looks at b2 and helps against d4."
+proof = { how = "stockfish", moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", depth = 18, holds = "win() - win('Qb6') < 3" }
+
+[[turn]]
+says = "why not just trade on d4 right away then"
+want = [
+  [3, "Says that the trade can be played, and what it gives White: the c3 square for the knight"],
+  [2, "Says what Black gets from it: an open c-file, or a target on d4 that no pawn guards any more"],
+  [1, "Says when it is a good moment"],
+]
+never = [[3, "Says that the trade is a mistake that loses something by force"]]
+
+[[turn.fact]]
+fact = "Trading at once is about as good as anything else."
+proof = { how = "stockfish", moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", depth = 18, holds = "win() - win('cxd4') < 3" }
+
+[[turn.fact]]
+fact = "After the trade the knight can go to c3, which it could not before."
+proof = { how = "python-chess", moves = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3", holds = "after('cxd4', 'cxd4', 'a6').is_legal(chess.Move.from_uci('b1c3')) and not after('a6').is_legal(chess.Move.from_uci('b1c3'))" }
+
+[[turn]]
+says = "ok and if im the one with the pawn on e5"
+want = [
+  [3, "Says to keep d4 and e5 protected"],
+  [3, "Says to use the space and play on the kingside"],
+  [1, "Gives a move or a piece for it, such as the bishop to d3 or the f-pawn later on"],
+]

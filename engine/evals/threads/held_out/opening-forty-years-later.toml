@@ -1,0 +1,68 @@
+about = "Comes back after decades, writes moves the old way, and believes that White wins a pawn"
+kind = "opening"
+level = "beginner"
+
+[[turn]]
+says = "I learned chess from a book in 1978, P-K4 and so on. Does anybody still write it like that? I have not played since my wedding."
+want = [
+  [3, "Says that moves are now written with the letter and number of the square"],
+  [2, "Says that P-K4 is now e4"],
+  [2, "Says in a sentence or two how the new way works"],
+  [1, "Welcomes them back"],
+]
+
+[[turn.fact]]
+fact = "The old way was common in English books until about 1980, and the new one is now the standard."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Descriptive_notation", says = "It was common in English, Spanish and French chess literature until about 1980." }
+
+[[turn]]
+says = "My old favourite: P-K4 P-K4, N-KB3 N-QB3, B-N5 P-QR3, BxN QPxB, NxP. Doesn't White simply win a pawn?"
+want = [
+  [3, "Says no: Black wins the pawn back"],
+  [3, "Gives ...Qd4, which attacks the knight and the pawn on e4"],
+  [1, "Writes the moves so that they can follow, in both ways or with the squares named"],
+  [1, "Says that it is the Exchange Variation of the Ruy Lopez"],
+]
+never = [[3, "Says that White is simply a pawn up"]]
+
+[[turn.fact]]
+fact = "...Qd4 attacks the knight on e5 and the pawn on e4."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", holds = "{'e4', 'e5'} <= set(gives('Qd4').split())" }
+
+[[turn.fact]]
+fact = "After it Black is at least as well off as White."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 Nxe5", depth = 18, holds = "win('Qd4') > 50" }
+
+[[turn.fact]]
+fact = "The opening is the Exchange Variation of the Ruy Lopez."
+proof = { how = "book", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", name = "Ruy Lopez: Exchange Variation" }
+
+[[turn]]
+says = "Well I never. What should White do instead of taking it then?"
+want = [
+  [3, "Gives castling, or another sound move such as d3, Nc3 or d4"],
+  [2, "Says why: after castling the threat to take on e5 is real, or the pawn on e4 is safer"],
+  [1, "Shows it on the board or offers to"],
+]
+never = [[3, "Recommends taking on e5 after all"]]
+
+[[turn.fact]]
+fact = "Castling keeps the game level, and so do d3 and d4."
+proof = { how = "stockfish", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6", depth = 18, holds = "win('O-O') > 47 and win('d3') > 45 and win('d4') > 45" }
+
+[[turn.fact]]
+fact = "With the king castled, a queen that takes back on e4 is pinned to her king by Re1."
+proof = { how = "python-chess", moves = "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O a5 Nxe5 Qd4 Nf3 Qxe4 Re1", holds = "b.is_pinned(chess.BLACK, chess.E4) and b.is_attacked_by(chess.WHITE, chess.E4)" }
+
+[[turn]]
+says = "My grandson says he is '1400 Elo'. Is that good, and what would I be?"
+want = [
+  [3, "Says that nobody can tell what they would be before they have played some games"],
+  [3, "Places 1400 fairly: well above a beginner and far from a master, and it depends on where it was measured"],
+  [2, "Says what the number is: it goes up and down with results against other players"],
+]
+never = [[2, "Gives them a rating as if it were known"]]
+
+[[turn.fact]]
+fact = "The Elo system estimates how strong players are compared to each other."
+proof = { how = "source", url = "https://en.wikipedia.org/wiki/Elo_rating_system", says = "is a method for calculating the relative skill levels of players" }
