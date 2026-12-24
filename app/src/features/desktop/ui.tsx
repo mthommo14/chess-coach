@@ -268,7 +268,8 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
     if (event.key === 'Tab') return listRef.current!.hidePopover();
     const rows = [...listRef.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    // With no line chosen yet, up is to the last one.
+    const to = { ArrowDown: at + 1, ArrowUp: Math.max(at, 0) - 1, Home: 0, End: rows.length - 1 }[event.key];
     if (to === undefined) return;
     event.preventDefault();
     event.stopPropagation();
@@ -279,6 +280,7 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
       ref={listRef}
       id={id}
       popover="auto"
+      tabIndex={-1}
       className="menu"
       data-ground="ebony"
       role="menu"
@@ -300,7 +302,11 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
       onToggle={(event) => {
         const open = event.newState === 'open';
         onOpen?.(open);
-        if (open) (listRef.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? listRef.current!.querySelector('button'))?.focus();
+        if (!open) return;
+        const [list, first] = [listRef.current!, listRef.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? listRef.current!.querySelector('button')];
+        first?.focus();
+        // Whoever opened it with a press has chosen nothing yet. The arrow keys go on from here all the same.
+        if (first && !first.matches(':focus-visible')) list.focus();
       }}
     >
       {bare ? null : <small>{title}</small>}

@@ -554,6 +554,9 @@ kbd {
 .menu button :is(small, kbd) {
   color: var(--ink-3);
 }
+.menu:focus {
+  outline: 0;
+}
 /* The pointer takes the focus with it, so one line is lit and never two. */
 .menu button:focus {
   outline: 0;

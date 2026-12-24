@@ -476,9 +476,9 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
   How the board stands never takes the place of a button, and a message that goes away again does.
   The light button and the round one always stay, because Enter and Space press them.
-- After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
 - "Ask" is there while no text box is in sight.
   It goes when the sheet of a phone is raised, and the other buttons glide into its room in 180 ms (`useMakesRoom` in `shell/fold/grow.ts`).
+- After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
 - What is pressed many times in a row stays under the mouse.
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
   It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
@@ -659,6 +659,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 What a key does to the table is there at once, and what a pointer does travels.
 A press with the mouse on a button of the bar leaves the keyboard where it was, so a move can be typed right after "Take back".
 The list of threads, the boards on the rail, the moves on the scoresheet and the talk are one stop each, with arrow keys inside.
+A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 What the coach says is read out once it is whole.
 
