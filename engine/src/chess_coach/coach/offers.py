@@ -34,7 +34,7 @@ def after(message: str, parsed: practice.BoardState | None, told: list[tuple[str
         if name == "read_knowledge" and not options and (note := knowledge.notes().get(found.get("id", ""))):
             options.append(_lesson(note))
         elif name in ("explain_move", "find_thrown_games", "review_game"):
-            options.append(_again(found.get("why_it_was_so_bad") or found))
+            options += _instead(found.get("why_it_was_so_bad") or found)
         elif name == "get_mistakes" and found.get("work_on"):
             options.append(_button("Practise this", "mistake_puzzles", pattern=found["work_on"]))
     options = [o for i, o in enumerate(options) if o and o not in options[:i]][:MOST]
@@ -58,14 +58,19 @@ def _lesson(note: knowledge.Note) -> dict | None:
     return _button(label, "teach", note=note.id, how="together")
 
 
-def _again(told: dict) -> dict | None:
-    """The position before their own mistake, to play on from against Stockfish."""
+def _instead(told: dict) -> list[dict]:
+    """After their own mistake, whose line is on the board: what was better, and the position before it to play on from
+    against Stockfish."""
     if told.get("label") not in commentary.BAD or "you" not in told.get("by", "") or not told.get("position"):
-        return None
+        return []
     if not isinstance(told.get("better"), dict):
-        return None
+        return []
     side = "white" if told["position"].split()[1] == "w" else "black"
-    return _button("Let me play it from there", "start_practice_game", fen=told["position"], color=side)
+    move = told["better"]["move"].rpartition(".")[2]
+    return [
+        _button("Show me what was better", "show_better", fen=told["position"], move=move),
+        _button("Let me play it from there", "start_practice_game", fen=told["position"], color=side),
+    ]
 
 
 def _button(label: str, tool: str, **args) -> dict:

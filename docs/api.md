@@ -1209,16 +1209,18 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
-A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move`, `explain_move` or `find_thrown_games`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move`, `explain_move`, `find_thrown_games`, `show_again` or `show_better`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
 The others follow the `tool_end` of the tool that made them in the same way.
 A step of a lesson on the board is a `board` event whose `walk` is set.
+When a question plainly needs one look-up, the server runs it before the model is asked, so its `tool_start`, `tool_end` and `board` come first and the words after them.
 
 Some messages are answered by the server at once, without the model:
 
 - a pressed choice, as long as it belongs to the newest words of the coach, or to the lesson on the board;
 - "teach me the Alien Gambit", when exactly one opening or note has that name;
 - with a lesson on the board "next", "go back", "pause", "carry on", "again", "a clue", "just tell me" and the like, or a move typed as the answer;
-- in a puzzle "give me a clue" and "show me the answer".
+- in a puzzle "give me a clue" and "show me the answer";
+- "show me this on the board" and the like, once the coach has told a line: that line comes as a `board` event, or a few words say that it is on the board already.
 
 The stream looks the same, and this works also when the coach itself cannot answer, for example without a Claude login.
 

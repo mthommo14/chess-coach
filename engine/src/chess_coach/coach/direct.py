@@ -1,4 +1,5 @@
-"""Messages the app answers by itself, with no model: a pressed button, "next" in a lesson, a clue, "teach me the X".
+"""Messages the app answers by itself, with no model: a pressed button, "next" in a lesson, a clue, "teach me the X",
+"show me this on the board".
 
 These need no judgement, only the right tool, whose words are right as they stand (`says`). So they are answered at
 once, cost nothing and work the same with every coach. A rule here has to be sure of itself: whatever it does not know
@@ -13,8 +14,8 @@ from dataclasses import dataclass
 import chess
 
 from chess_coach import knowledge, level, openings, state, training_plan
+from chess_coach.coach import again, doing, explain, first, plan, tools, walks, watch
 from chess_coach.coach import board as practice
-from chess_coach.coach import doing, first, plan, tools, walks, watch
 
 ID = "app_"  # how the id of a tool call begins that the app made by itself
 
@@ -100,6 +101,8 @@ def find(message: str, parsed: practice.BoardState | None, session_id: str) -> D
     solving = parsed is not None and parsed.mode == "puzzle"  # "next" is then the next puzzle
     if parsed and parsed.walk and (not solving or "lesson" in text) and (do := _in_a_lesson(message, text, parsed)):
         return do
+    if line := again.find(text, parsed, session_id):  # before the puzzle, where "show me" alone asks for the answer
+        return Do(again.TOOL, line)
     if parsed and (puzzle := practice.puzzle_beneath(parsed, session_id)) and (do := _in_a_puzzle(text, puzzle)):
         return do
     if _WHATS_NEXT.fullmatch(text) and (parsed is None or not parsed.moves):  # over a game it asks for a move
@@ -234,6 +237,15 @@ def _theme_puzzles(args: dict, session_id: str) -> dict:
     return made | {"says": f"Here are {made['set']['count']} puzzles on it."}
 
 
+def _show_better(args: dict, parsed: practice.BoardState | None, session_id: str) -> dict:
+    """What was better than the move they asked about, played on their board, for the button under the answer."""
+    practice.remember(session_id, [chess.Board(args["fen"])])  # it was, unless the server has restarted since
+    if parsed:
+        practice.seat(parsed, session_id)
+    found = explain.explain_move(args, session_id, show=True)
+    return {"board": found["board"], "says": found["answer"], "summary": found["summary"]}
+
+
 def _opening_lines(args: dict, _: str) -> dict:
     """The lines of an opening that are kept to be played from memory, the newest of them."""
     found = next(x for x in state.list_lessons()
@@ -248,6 +260,8 @@ _OWN = {
     "puzzle_answer": lambda args, parsed, session: watch.answer(parsed, session),
     "more_like_it": lambda args, parsed, session: watch.more_like_it(parsed, session),
     "keep_looking": lambda args, parsed, session: {"says": "Take your time.", "summary": "Waiting"},
+    again.TOOL: lambda args, parsed, session: again.show(args, parsed, session),
+    "show_better": lambda args, parsed, session: _show_better(args, parsed, session),
     "opening_puzzles": lambda args, parsed, session: doing.opening_puzzles(args, session),
     "mistake_puzzles": lambda args, parsed, session: _mistake_puzzles(args, session),
     "theme_puzzles": lambda args, parsed, session: _theme_puzzles(args, session),

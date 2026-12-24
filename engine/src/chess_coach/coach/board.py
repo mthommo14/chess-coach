@@ -677,23 +677,33 @@ def _in_danger(parsed: BoardState, voice: facts.Voice) -> str | None:
     return facts.in_danger(parsed.screen, voice) if mine and level.current().name in ("new", "beginner") else None
 
 
+def seat(parsed: BoardState, session_id: str | None) -> BoardState | None:
+    """What every tool has to know of the board they sent before it looks at anything: its positions, which side is the
+    player's, and what they must not be told yet. Returns the board with their unsolved puzzle, if there is one."""
+    remember(session_id, [*parsed.path(), parsed.screen, *(b for b, _ in parsed.wrong)])
+    beneath = puzzle_beneath(parsed, session_id)
+    unsolved = still_unsolved(beneath)
+    asking = beneath if unsolved else parsed
+    you = None if _of_others(parsed) else parsed.orientation == "white"  # the app keeps the board on the player's side
+    sit(session_id, you, asking.screen if asks_for_a_move(asking) else None, unsolved)
+    return beneath if unsolved else None
+
+
+def _of_others(parsed: BoardState) -> str | None:
+    """Who played the game on the board, when the player is in neither seat."""
+    return None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
+
+
 def describe(parsed: BoardState, session_id: str | None) -> str:
     """The board as the coach reads it at the start of its turn. Runs Stockfish for an answer, a wrong try or a drawn
     move."""
     from chess_coach.coach import drawn
 
-    path = parsed.path()
-    remember(session_id, [*path, parsed.screen, *(b for b, _ in parsed.wrong)])
-    you = parsed.orientation == "white"  # the app keeps the board on the player's side
-    of_others = None if _took_part(parsed) or not parsed.game else review.of_others(parsed.game["game_id"])
-    mine, theirs = ("White", "Black") if you else ("Black", "White")
-    you = None if of_others else you
-    voice = facts.Voice(you, by_number=level.reads_scores())
+    path, beneath = parsed.path(), seat(parsed, session_id)
+    of_others = _of_others(parsed)
+    mine, theirs = ("White", "Black") if parsed.orientation == "white" else ("Black", "White")
+    voice = facts.Voice(None if of_others else parsed.orientation == "white", by_number=level.reads_scores())
     puzzle = parsed.puzzle if parsed.mode == "puzzle" else None
-    beneath = puzzle_beneath(parsed, session_id)
-    unsolved = still_unsolved(beneath)
-    asking = beneath if unsolved else parsed
-    sit(session_id, you, asking.screen if asks_for_a_move(asking) else None, unsolved)
     lines = [
         "[The Practice board, as the app sent it with this message. "
         "All of it was worked out by the app, so it is true.",
@@ -712,7 +722,7 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
         lines += _lesson_block(parsed.lesson, parsed.screen, session_id)
     elif not on_a_step(parsed):
         lines.append(_event_line(parsed))
-    if unsolved and beneath is not parsed:
+    if beneath and beneath is not parsed:
         lines.append("Beneath it waits the puzzle that the player is still solving.")
         lines += _puzzle_text(stored_puzzle(beneath.puzzle), beneath)
     if parsed.walk:

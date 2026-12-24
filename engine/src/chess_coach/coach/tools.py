@@ -124,6 +124,8 @@ LABELS = {
     "puzzle_clue": "Looking for a clue",
     "puzzle_answer": "Playing the answer",
     "keep_looking": "Waiting",
+    "show_again": "Putting it on the board",
+    "show_better": "Playing what was better",
     "read_ai_game": "Reading the AI game",
     "whats_next": "Looking at your path",
 }
@@ -142,7 +144,7 @@ SHOWN = {
     "offer_choices": ("choices",),
     "watch_solving": ("watch",),
     "set_level": ("level",),
-    "puzzle_answer": ("board",),
+    **dict.fromkeys(("puzzle_answer", "show_again", "show_better"), ("board",)),
     "whats_next": ("board", "choices", "set", "play"),
 }
 

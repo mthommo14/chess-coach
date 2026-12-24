@@ -69,6 +69,23 @@ class Reader:
             for one in said:
                 self._play(one)
 
+    def lines_in(self, text: str) -> list[tuple[chess.Board, list[chess.Move]]]:
+        """The numbered lines in a text, each with the known position it begins in, and up to the first move that cannot
+        be played. "7.Nxf7 loses to 7...Qxg2" is one line, with words in it."""
+        out: list[tuple[chess.Board, list[chess.Move]]] = []
+        at, place = 0, ""  # where the line before this one ended
+        while found := BEGINS.search(text, at):
+            tried = [_played(b, text, found) for b in self._known[int(found["number"]), found["dots"] == "."].values()]
+            start, end, moves, at = max(tried, key=lambda t: (len(t[2]), t[0].epd() == place), default=(None,) * 4)
+            if not moves:
+                at = found.end()
+            elif start.epd() == place:
+                out[-1][1].extend(moves)
+            else:
+                out.append((start, moves))
+            place = end.epd() if moves else place
+        return out
+
     def _walk(self, fen: str, moves: list[dict]) -> None:
         with contextlib.suppress(ValueError):
             b = chess.Board(fen)
@@ -191,6 +208,19 @@ class Reader:
                     after.push(move)
                     told |= {name} if after.epd() in self._places else set()
         return told.pop() if len(told) == 1 else None
+
+
+def _played(start: chess.Board, text: str, found: re.Match) -> tuple[chess.Board, chess.Board, list[chess.Move], int]:
+    """A line in a text from one position: that, where it ends, its moves, and how far in the text it goes."""
+    b, moves, at, one = start.copy(stack=False), [], found.end(), found
+    while one and (not moves or _in_turn(one, [b])):
+        try:
+            moves.append(b.push_san(one["san"]))
+        except ValueError:
+            break
+        at = one.end()
+        one = GOES_ON.match(text, at)
+    return start, b, moves, at
 
 
 def _in_turn(found: re.Match, boards: list[chess.Board]) -> bool:

@@ -36,11 +36,12 @@ def test_a_note_that_was_read_offers_its_lesson():
     assert offers.after("hello", None, []) is None
 
 
-def test_a_mistake_that_was_explained_offers_the_position_before_it():
-    (option,) = offers.after("why was that bad", None, [("explain_move", BAD)])["options"]
+def test_a_mistake_that_was_explained_offers_what_was_better_and_the_position_before_it():
+    better, option = offers.after("why was that bad", None, [("explain_move", BAD)])["options"]
+    assert better["do"] == {"tool": "show_better", "args": {"fen": FEN, "move": "c3"}}
     assert option["do"] == {"tool": "start_practice_game", "args": {"fen": FEN, "color": "white"}}
     turned = {"why_it_was_so_bad": BAD}
-    assert labels(offers.after("why did i lose", None, [("review_game", turned)])) == [option["label"]]
+    assert labels(offers.after("why did i lose", None, [("review_game", turned)])) == [better["label"], option["label"]]
     for other in ({"label": "Best"}, {"by": "White, the opponent"}, {"better": "Kept back."}, {"position": None}):
         assert offers.after("why was that bad", None, [("explain_move", BAD | other)]) is None
 

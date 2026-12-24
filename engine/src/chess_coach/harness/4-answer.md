@@ -24,6 +24,10 @@ Stockfish and the player's games speak through the tools, and the model works ou
 **You see that it worked** when the marks for "answers", "reason" and "teaches" go up (step 7).
 A trace shows every tool it used, with what it was given and what it returned.
 
+**Code looks first.** When the question plainly needs one look-up, such as "why is that bad?" or "what now?", code runs it before the model is asked (`coach/first.py`).
+Its line is on the board at once, and the words follow.
+"Show me this on the board" is answered by code alone, with the line of the last answer (`coach/again.py`).
+
 **When it cannot work:** the day's money is spent, or nobody answers.
 Then the player is told so in one sentence, and nothing is made up.
 
@@ -38,6 +42,32 @@ The answers of the paid model are counted instead (step 5).
 
 ```
 [Answer in one or two sentences, under 35 words, unless they ask for more.]
+```
+
+## Words: looked up already
+
+Before the question, when code has run one of Claude's tools for it.
+The paid model gets the same as the result of its own tool.
+
+```
+[Your tool {{tool}} has run for this question already, with {{asked}}. It returned:
+{{returned}}]
+```
+
+## Words: here it is
+
+What the app says to "show me this on the board", with the line it puts there.
+
+```
+Here it is on your board: {{line}}.
+```
+
+## Words: it is there already
+
+What the app says to the same words when the board shows that line.
+
+```
+It is on your board now: {{line}}. Step through it with the arrows.
 ```
 
 ## Still in the code
