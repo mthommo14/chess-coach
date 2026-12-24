@@ -561,7 +561,7 @@ That menu is at the head of the coach's sheet, on a phone too.
   What is new comes with the next new thread.
 - The hosted copy opens at once for somebody who was here before, as long as their session holds by its own date (`signin/session.ts`).
   If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so.
-- Signing out sends what only this browser has, and clears all of this after it.
+- Signing out sends what only this browser has, and clears all of this after it, also what is kept for the window alone.
   Without the server nobody is signed out, and what the server does not take is named before it goes.
   The answers about a player who was removed go at the next start.
 - What somebody is about to open is read before they do: after 60 ms under the pointer or with the focus, and at once when the pointer goes down.

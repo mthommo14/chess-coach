@@ -174,6 +174,8 @@ export async function signOut(meant = false): Promise<readonly string[]> {
   workspace.end();
   try {
     for (const key of Object.keys(window.localStorage)) if (key !== APPEARANCE_KEY) window.localStorage.removeItem(key);
+    // Where they were in this window, and what they looked for there.
+    window.sessionStorage.clear();
   } catch {
     // No storage, so nothing was kept.
   }

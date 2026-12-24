@@ -121,6 +121,7 @@ test('so does a request that is refused, and signing out leaves only how the app
 
   window.localStorage.setItem(PATH, 'x');
   window.localStorage.setItem('chess-coach.desktop-appearance.v1', '{}');
+  window.sessionStorage.setItem('chess-coach.games.v1', '{"words":"example_friend"}');
   jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
   jest.spyOn(console, 'error').mockImplementation(() => undefined); // jsdom cannot go to another page
   const keep = jest.spyOn(api, 'keepThread').mockResolvedValue({ rev: 1, theirs: null });
@@ -134,4 +135,5 @@ test('so does a request that is refused, and signing out leaves only how the app
   workspace.changeThread((thread) => ({ ...thread, name: 'Too late' }));
   window.dispatchEvent(new Event('pagehide'));
   expect(Object.keys(window.localStorage)).toEqual(['chess-coach.desktop-appearance.v1']);
+  expect(Object.keys(window.sessionStorage)).toEqual([]);
 });
