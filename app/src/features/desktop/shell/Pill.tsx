@@ -14,6 +14,8 @@ import { GRADE_SYMBOL } from '../reviewModel';
 import { useBoard, useWorkspace } from '../store/workspace';
 import { holdToast, letToastGo, pressToast, toastAt, useToast } from '../toast';
 import { Btn, IconBtn, MenuBtn, Notation } from '../ui';
+import { back, useBack } from './boards/back';
+import { FindBoard } from './boards/FindBoard';
 import { useGrowing } from './fold/grow';
 import { menu, useDrawnMenu, useMenu } from './fold/menu';
 import { usePulledMenu } from './fold/pull';
@@ -51,9 +53,12 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   const ai = useAiGame(board).data;
   const pen = usePen();
   const { words, refused, row: buttons } = useSays();
-  const row = boarded ? buttons : null;
+  /** All boards are in sight, so nothing is said of this one, and there is the field to find another. */
+  const stepped = useBack() !== null;
+  const row = boarded && !stepped ? buttons : null;
   const toast = useToast();
-  const loss = useLoss(board);
+  const lost = useLoss(board);
+  const loss = stepped ? null : lost;
   const names: Names | null = ai && { white: ai.white.name, black: ai.black.name };
   const now = useMenu();
   const open = now !== null;
@@ -78,7 +83,8 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
 
   const pencil = row === null ? null : pen ? 'on' : isFinger() ? 'off' : null;
   const finds = saying || left.length + right.length > 0 ? null : fieldWords(phone);
-  const bar: Bar = { left, right, next, saying, finds, pencil, turn: row !== null, home: onPage ? HOME : null, ask: onAsk !== null && !onPage, keys: !phone };
+  const onTable = !onPage && !stepped;
+  const bar: Bar = { left, right, next, saying, finds, pencil, turn: row !== null, home: onTable ? null : HOME, ask: onAsk !== null && onTable, keys: !phone };
   const gives = givesFor(bar, room, textWidth);
 
   // Before anything is drawn, so that what was said of one thread is never seen in another.
@@ -117,15 +123,15 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
             {before.map((control) => <One key={keyOf(control)} control={control} />)}
             {saying ? <Told key={saying.what === 'toast' ? id : saying.what} saying={saying} /> : null}
             {after.map((control) => <One key={keyOf(control)} control={control} />)}
-            {finds === null ? null : <Finds words={finds} />}
+            {finds === null ? null : stepped ? <FindBoard phone={phone} /> : <Finds words={finds} />}
           </div>
           <div className="ends" data-end="r" inert={open}>
             {right.map((control) => <One key={keyOf(control)} control={control} names={names} />)}
             {pencil ? <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} /> : null}
             {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
-            {onPage ? <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn> : null}
+            {onTable ? null : <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={stepped ? back.leave : leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn>}
             {next ? <One key="next" control={next} /> : null}
-            {onAsk && !onPage ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
+            {onAsk && onTable ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
           </div>
         </div>
       </div>

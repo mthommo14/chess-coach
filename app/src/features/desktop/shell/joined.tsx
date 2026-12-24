@@ -7,7 +7,8 @@ import { newGame, setUp } from '../board/play/open';
 import { addBoard, closeBoard, deleteThread, openThread, pasteBoard, renameBoard, renameThread, showBoard, visit } from '../drive/actions';
 import { hangBoard, hangThread, layBeside, putAway, putBack } from '../drive/boards';
 import { useAiGames, usePlayer, useRows, useTraining } from '../drive/data';
-import { hangingBeside, hangingFirst } from '../store/hanging';
+import type { Frame, Hold } from '../geometry';
+import { hangingBeside, hangingFirst, hangingOf } from '../store/hanging';
 import type { LibraryView } from '../store/model';
 import { usePick, usePickSame } from '../store/pick';
 import { isUnsolved } from '../store/subjects';
@@ -15,6 +16,8 @@ import { boardOnShow, isLooking } from '../store/threads';
 import { useBoard } from '../store/workspace';
 import { alongOf } from '../take/away';
 import type { ThreadColor } from '../threads';
+import { AllBoards } from './boards/AllBoards';
+import { useBack, useDrawnBack, useTypedBack, type BackNow } from './boards/back';
 import { sidePlaces } from './places';
 import { Rail } from './Rail';
 import { Side } from './Side';
@@ -65,6 +68,42 @@ export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { reado
       onBoard={showBoard}
       onNew={onNew}
       onAll={onAll}
+    />
+  );
+}
+
+/** Every board of every thread, while one looks at them from one step back. */
+export function EveryThread(place: { readonly frame: Frame; readonly hold: Hold; readonly beside: string | null }) {
+  const now = useBack();
+  const drawn = useDrawnBack();
+  return drawn && <Everything key={drawn.turn} now={drawn} leaving={now === null} {...place} />;
+}
+
+function Everything({ now, leaving, frame, hold, beside }: { readonly now: BackNow; readonly leaving: boolean } & Parameters<typeof EveryThread>[0]) {
+  const look = useAppearance();
+  const threads = usePickSame(hangingOf);
+  const worns = useMemo(() => threads.map((one) => ({ ...one, color: wornColor(look, one.color) })), [threads, look]);
+  return (
+    <AllBoards
+      now={now}
+      leaving={leaving}
+      typed={useTypedBack()}
+      frame={frame}
+      hold={hold}
+      threads={worns}
+      active={usePick((space) => boardOnShow(space).id)}
+      beside={beside}
+      of={{
+        onOpen: (thread, board) => {
+          openThread(thread);
+          showBoard(board);
+        },
+        onBeside: hold === 'table' ? layBeside : undefined,
+        onRenameBoard: renameBoard,
+        onClose: closeBoard,
+        onRenameThread: renameThread,
+        onDelete: deleteThread,
+      }}
     />
   );
 }

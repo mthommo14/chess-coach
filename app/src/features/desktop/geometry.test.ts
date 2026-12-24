@@ -220,7 +220,10 @@ test('one step back the sheets go to their own sides, and the board only looks s
   expect(at(390, 844, { back }).things.talk!.y).toBeGreaterThan(844);
   // The pill comes to the middle, where the field to look for one of them is.
   expect(plan.things.pill).toEqual({ x: 480, y: 836, w: 480, h: 52 });
-  expect(at(390, 844, { back }).things.pill).toMatchObject({ x: 10, w: 370 });
+  expect(at(390, 844, { back }).things.pill).toMatchObject({ x: 10, y: 782, w: 370 });
+  // It stands on the keyboard of a phone, and over what the glass keeps at the foot.
+  expect(at(390, 844, { back, finding: 508 }).things.pill!.y).toBe(446);
+  expect(planOf({ width: 390, height: 844, safe: { top: 47, right: 0, bottom: 34, left: 0 } }, { back }).things.pill!.y).toBe(844 - 34 - 52);
 });
 
 test('the keyboard of a phone leaves the words and the text box, and the board as far as it fits', () => {

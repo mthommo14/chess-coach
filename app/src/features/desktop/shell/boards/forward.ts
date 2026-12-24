@@ -109,12 +109,24 @@ export const cards = {
     const place = hanging.get(id);
     return place ? { ...place, x: place.x - scrolled() } : null;
   },
+  /** It hangs at the edge, where more or less of it is seen. */
+  hangs: (id: string): boolean => hanging.has(id),
   /** The board that is on show now was seen here as it was pressed, and comes forward from there. */
-  comesFrom: (place: Rect) => remember(new Map([[workspace.onShow().id, place]])),
+  comesFrom: (place: Rect) => remember(new Map([...seen, [workspace.onShow().id, place]])),
   /** All of them go somewhere else next, and each from where it is seen at this moment. */
   leave: () => remember(new Map([...nodes].map(([id, node]) => [id, rectOf(node)]))),
   /** Where this one was seen until now, if it has just left there. */
   seenAt: (id: string): Rect | null => seen.get(id) ?? null,
+  /**
+   * One step back this one goes from where it was seen to its place among all of them. `down` is how far these are scrolled.
+   * False when nobody saw it.
+   */
+  spread(id: string, to: Pick<Rect, 'x' | 'y' | 'w'>, down: number): boolean {
+    const from = seen.get(id);
+    if (!from) return false;
+    if (!isStill()) nodes.get(id)?.animate?.([{ transform: drawn({ x: from.x, y: from.y + down, s: from.w / to.w }) }, { transform: drawn({ ...to, s: 1 }) }], { duration: LAY_MS, easing: DRAWER });
+    return true;
+  },
   /** One is let go here, and goes back to the edge. */
   drop(id: string, from: Rect) {
     const node = nodes.get(id);

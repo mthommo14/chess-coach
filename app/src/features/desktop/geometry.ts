@@ -201,7 +201,7 @@ const mapped = (things: Plan['things'], put: (at: Place) => Place) =>
 
 export function planOf(frame: Frame, lying: Lying = {}, moved: Moved = UNMOVED): Plan {
   const plan = seatedAt(frame, lying, moved);
-  if (lying.back) return steppedBack(plan, lying.back);
+  if (lying.back) return steppedBack(plan, lying.back, lying.finding ?? null);
   return lying.finding == null || plan.hold === 'table' ? plan : overKeyboard(plan, lying.finding);
 }
 
@@ -361,13 +361,14 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
 const FINDING = 480;
 
 /** The boards are drawn as large as they were, and only seen smaller, so that they are there again in one movement. */
-function steppedBack(plan: Plan, back: NonNullable<Lying['back']>): Plan {
+function steppedBack(plan: Plan, back: NonNullable<Lying['back']>, finding: number | null): Plan {
   const { frame, hold, things } = plan;
   const { width: W, height: H } = frame;
   const { list, talk, score, leaf, beside, pill } = things;
   const right = (at: Place | null) => at && (at.away ? at : off(at, at.x + at.w / 2 < W / 2 ? 'l' : 'r', W));
   const down = (at: Place | null): Place | null => at && { ...at, y: H + 40, away: true };
   const span = Math.min(W - 2 * PHONE.margin, FINDING);
+  const foot = (at: Place) => (finding !== null ? finding - PHONE.margin - PILL : hold === 'table' ? H - 12 - PILL : at.y);
   return {
     ...plan,
     things: {
@@ -378,7 +379,7 @@ function steppedBack(plan: Plan, back: NonNullable<Lying['back']>): Plan {
       talk: hold === 'table' ? right(talk) : down(talk),
       score: right(score),
       leaf: down(leaf),
-      pill: pill && { x: Math.round((W - span) / 2), y: H - (hold === 'table' ? 12 : PHONE.margin) - PILL, w: span, h: PILL },
+      pill: pill && { x: Math.round((W - span) / 2), y: foot(pill), w: span, h: PILL },
     },
   };
 }

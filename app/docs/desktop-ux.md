@@ -62,6 +62,25 @@ The boards of the open thread hang first, and then the other threads, the one us
 - The "+" after the last one is for something new, and a dot on "All boards" says that something waits which has no room at the edge.
 - On a phone two are in sight and a finger pulls the rest along, up to twelve threads.
 
+### All the boards, one step back
+
+B, "All boards" at the end of the edge, the menu, or two fingers that come together on the board: the board becomes smaller and goes to its place among all the boards of all threads.
+Those that hang at the edge come down from there, and all of them go back the same way.
+`shell/boards/all.ts` works out where each lies, and `shell/boards/AllBoards.tsx` draws them.
+
+- The open thread is at the head with its boards large, as long as the threads used last are in sight beside them and under them.
+  The others follow in the order they hang in, on the same columns, and the boards of a thread stay together.
+  One that was put away from the edge is here too, after those.
+- The name of a thread stands over its boards, and the name of a board on its lip.
+  A thread with one board has no name on that a second time: the lip says what it is about, or what waits there.
+- A press brings a board forward from where it is seen, with its thread.
+- The arrow keys go from one to the next as they lie, Enter opens, F2 names, and Delete closes one of several boards and deletes a thread that has only this one.
+  A right press, and "..." on the lip, has all of that and "Put it beside".
+- Whoever types looks for something, wherever the keyboard is: the field is in the pill.
+  Threads are found by their name, by the names of their boards and by what they are about, the best first, and Enter opens the one with the ring.
+- Escape takes the words away first and then sits down at the table again, as the light button in the pill and the browser's Back do.
+- Only what is in sight is drawn, so 200 threads are as quick as eight.
+
 ### Two boards beside each other
 
 - A board of the open thread that is pulled down off the edge lies beside the one on the table, at the side where it is let go.
@@ -526,7 +545,7 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 | 1 to 5 | Chooses an answer; with Alt while typing |
 | `/`, Ctrl or Cmd K | The menu, with the cursor in the field that searches |
 | P, G, U, L, E, R, I, Y | Play, Games, Puzzles, Lessons, the Encyclopedia, Progress, AI games and You, when nobody types |
-| S, B | Where a new thread begins, and all the boards |
+| S, B | Where a new thread begins, and all the boards from one step back |
 | A | To the text box |
 | `?` | A sheet with all of these (`shell/allKeys.ts`, which a test holds to `shell/keymap.ts`) |
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
