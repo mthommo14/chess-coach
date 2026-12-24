@@ -1,60 +1,246 @@
-/* The page of progress (library/Progress.tsx, library/progress/). */
+/* The page of progress (library/Progress.tsx, library/progress/). Won is blue and lost is red, and not green and red as in
+   the table of games: here nothing but the mark says which it is, and these two are told apart by everybody. */
 
 .progress h1:focus {
   outline: 0;
 }
 
-/* ---------- accuracy ---------- */
+/* ---------- what the marks mean ---------- */
 
-/* A mark for each group of games in a box as high as its margin. Words.ts works out where, in percent. */
-.acc {
-  position: relative;
-  max-width: 640px;
-  height: 96px;
-  margin: 30px 0;
-  border-bottom: 1px solid var(--line);
-  list-style: none;
-}
-.acc > li {
-  position: absolute;
-  top: -22px;
-  bottom: -26px;
-  width: 44px;
-  margin-left: -22px;
-}
-.acc > li > span:not(.sr-only) {
-  position: absolute;
-  inset: 22px 0 26px;
-}
-.acc :is(i, u, b, small) {
-  position: absolute;
-  left: 50%;
-}
-.acc i {
-  width: 28px;
-  margin-left: -14px;
-  border-radius: 6px;
-  background: var(--sunk);
-}
-.acc u {
-  width: 28px;
-  height: 3px;
-  margin: -1px 0 0 -14px;
-  border-radius: 2px;
-  background: var(--ink);
-}
-.acc b {
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-3);
+  margin-left: auto;
   color: var(--ink-2);
   font: var(--t-small);
-  transform: translate(-50%, -20px);
+  list-style: none;
 }
-.acc small {
-  top: calc(100% + 6px);
+.legend > li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend svg {
+  overflow: visible;
+}
+.progress :is(circle, rect).won {
+  fill: var(--pen);
+}
+.progress :is(circle, rect).drew {
+  fill: var(--ink-3);
+}
+.progress circle.lost {
+  fill: var(--sheet);
+  stroke: var(--red);
+  stroke-width: 1.75;
+}
+
+/* ---------- a dot for each game ---------- */
+
+.chart {
+  position: relative;
+  height: 236px;
+  margin: 0 30px 42px 32px;
+}
+.chart > .across {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.across line {
+  stroke: var(--line);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.chart > small {
+  position: absolute;
   color: var(--ink-3);
   font: var(--t-small);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transform: translateX(-50%);
 }
+.chart > .level {
+  left: -32px;
+  width: 24px;
+  text-align: right;
+  translate: 0 -50%;
+}
+.chart > .day {
+  top: calc(100% + 8px);
+  translate: -50% 0;
+}
+.chart > .now {
+  position: absolute;
+  left: calc(100% + 6px);
+  font: var(--t-key);
+  font-variant-numeric: tabular-nums;
+  translate: 0 -50%;
+}
+/* A finger that goes across goes along the games, and one that goes down scrolls the page. */
+.plot {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-mini);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.plot:focus-visible {
+  outline-offset: 6px;
+}
+.plot > svg {
+  display: block;
+  overflow: visible;
+}
+/* A ring of paper keeps two that touch apart. */
+.plot :is(.won, .drew) {
+  stroke: var(--sheet);
+  stroke-width: 1;
+}
+.plot > .many circle.lost {
+  stroke-width: 1.4;
+}
+.plot > .many :is(.won, .drew) {
+  stroke-width: 0.5;
+}
+.progress .range {
+  fill: var(--ink);
+  opacity: 0.1;
+}
+.progress .average {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.plot .at {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.plot .picked {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.plot > .of-dot {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 7px 11px;
+  border-radius: var(--r-row);
+  background: var(--ebony);
+  box-shadow: var(--shadow-small);
+  color: var(--on-ebony);
+  font: var(--t-small);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% calc(-100% - 16px);
+}
+.of-dot > b {
+  font: var(--t-key);
+}
+.of-dot.below {
+  translate: -50% 16px;
+}
+.of-dot.to-left {
+  translate: calc(-100% + 14px) calc(-100% - 16px);
+}
+.of-dot.to-right {
+  translate: -14px calc(-100% - 16px);
+}
+.of-dot.to-left.below {
+  translate: calc(-100% + 14px) 16px;
+}
+.of-dot.to-right.below {
+  translate: -14px 16px;
+}
+/* What a finger chose, with what opens it. Where there is a board beside the page, it stands under that. */
+.of-phone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 44px;
+  margin-top: 4px;
+}
+.of-phone b {
+  display: block;
+  font: var(--t-ui);
+}
+.of-phone small {
+  color: var(--ink-3);
+}
+.app[data-hold='table'] .of-phone {
+  display: none;
+}
+
+/* ---------- bars ---------- */
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: var(--s-4) var(--s-8);
+}
+.sides h3 {
+  margin-bottom: 2px;
+  color: var(--ink-2);
+  font: var(--t-key);
+}
+.bars {
+  container: bars / inline-size;
+}
+/* A bar too far from its words is hard to follow. */
+.bars.half {
+  max-width: 480px;
+}
+.counted {
+  display: flex;
+  align-items: center;
+}
+.counted > span {
+  display: flex;
+  gap: 2px;
+  width: clamp(80px, 26cqi, 180px);
+}
+.counted i {
+  height: 10px;
+}
+.counted .won {
+  background: var(--pen);
+}
+.counted .drew {
+  background: var(--ink-3);
+}
+.counted .lost {
+  background: var(--red);
+}
+.counted i:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.counted i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.counted i:only-child {
+  border-radius: 4px;
+}
+.counted > b {
+  flex: none;
+  width: 44px;
+  color: var(--ink);
+  font: var(--t-ui);
+  text-align: right;
+}
+.row.on .counted > b {
+  color: inherit;
+}
+
+/* ---------- the rest ---------- */
+
 .progress .section > p:not(.about) {
   max-width: 640px;
 }
@@ -68,4 +254,9 @@
   margin-top: 28px;
   color: var(--ink-3);
   font: var(--t-small);
+}
+@media (forced-colors: active) {
+  .counted i {
+    forced-color-adjust: none;
+  }
 }

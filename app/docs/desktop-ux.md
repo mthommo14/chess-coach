@@ -249,6 +249,14 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
   They are dragged, or pressed and put down as often as wanted; the right button takes one away, and every key of the board works.
   A phone has the board at its full width meanwhile, and the pieces stay under it while the rest of the page is scrolled.
 
+### The end of a game
+
+- One sentence says what happened: who won, how and at which move, or why it is a draw (`coach/ended.ts`).
+  After a checkmate of the player's own the next one says why it is one.
+- The graph of how it went comes under the moves and is drawn once from the first move to the last, while this browser's Stockfish looks at the positions from the start on (`drive/evaluation.ts`).
+  They are looked at quickly, so the graph has one mark, where the game turned, and no grades.
+- The pill has "Again" as its light button, "Go through it", and against Stockfish "Other colour".
+
 ## The pages of learning
 
 Every page of the library is made of the parts in `library/Page.tsx`, with its styles in `styles/library.css`.
@@ -276,6 +284,19 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - A press on a head sorts by it, and a second press turns the order round.
   Games without an accuracy come last either way.
 - The way back leads to the same row of the same list.
+
+### Progress
+
+- The page begins with one sentence about what costs the player most, with the counts it rests on and whether they can still be luck.
+  The board stands where it last happened, before the move, and "Work on it" makes puzzles against it.
+- Accuracy is a chart with a dot for each game, one after another, so a week without a game is no gap (`library/progress/chart.ts`, `AccuracyChart.tsx`).
+  Won is a full dot, lost a ring and drawn a square, in blue, red and grey, which colour-blind people can tell apart.
+- The line is the average of the last twenty games, and the band around it the range the true average lies in, nineteen times in twenty.
+  It begins at the twentieth game, and before that the page says how many are here.
+- The chart is one stop of the Tab key, and the arrow keys go from game to game in it.
+  A mouse opens the game that it points at; a finger chooses one, and what opens it stands under the chart.
+- Below it are what costs most, the first moves the player meets most, as bars of won, drawn and lost with White and with Black, and the part of the game in which lost games turned.
+- What rests on fewer than twenty games says so.
 
 ### Puzzles
 

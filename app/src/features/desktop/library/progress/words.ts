@@ -1,8 +1,7 @@
 // What the page of progress says, and no more than the numbers can carry. Pure.
-import type { PlayerDetails, PlayerSite, ProgressBlock, ProgressMistake, ProgressReport, PuzzleStart, PuzzleStarts } from '@/api/types';
-import { formatDate } from '@/lib/time';
+import type { Beginning, LostPart, PlayerDetails, PlayerSite, ProgressMistake, ProgressReport, PuzzleStart, PuzzleStarts } from '@/api/types';
 
-import { dayText, plural } from '../../format';
+import { plural } from '../../format';
 import { speedName } from '../../shell/first/visit';
 import { THEMES } from '../../themes';
 
@@ -71,45 +70,10 @@ export const countedOnly = ({ analysed_games: seen, time_class: kind }: Pick<Pro
 
 // ---------- accuracy ----------
 
-export interface Mark {
-  readonly id: string;
-  /** All in percent of the picture: across, and down from its top. */
-  readonly left: number;
-  readonly top: number;
-  readonly middle: number;
-  readonly height: number;
-  readonly value: string;
-  readonly day: string;
-  readonly says: string;
-}
-
-/** The least that the height stands for, so that a small difference does not look like a large one. */
-const LEAST_SPAN = 18;
-
-/** One mark for each group of games: its average, in a box as high as what is known about it. */
-export function marksOf(blocks: readonly ProgressBlock[]): readonly Mark[] {
-  if (blocks.length === 0) return [];
-  const bottom = Math.min(...blocks.map(({ accuracy, margin }) => accuracy - margin));
-  const top = Math.max(...blocks.map(({ accuracy, margin }) => accuracy + margin));
-  const span = Math.max(LEAST_SPAN, top - bottom);
-  const highest = (top + bottom) / 2 + span / 2;
-  const down = (value: number) => ((highest - value) / span) * 100;
-  return blocks.map(({ from, to, accuracy, margin }, index) => ({
-    id: from,
-    left: ((index + 0.5) / blocks.length) * 100,
-    top: down(accuracy + margin),
-    middle: down(accuracy),
-    height: ((2 * margin) / span) * 100,
-    value: accuracy.toFixed(0),
-    day: formatDate(to).slice(0, -5),
-    says: `${accuracy.toFixed(1)} until ${low(dayText(to))}, give or take ${margin.toFixed(1)}`,
-  }));
-}
-
-/** Under the picture. Of one group there is only the group itself to say. */
-export function accuracyWords({ blocks, says, games_each: each }: ProgressReport['over_time']): string | null {
+/** Under the chart of `count` games. Of one group of them there is only the group itself to say, and of fewer nothing yet. */
+export function accuracyWords({ blocks, says, games_each: each }: ProgressReport['over_time'], count: number): string {
   const [one] = blocks;
-  if (!one) return null;
+  if (!one) return `The average is drawn from ${each} games on, and there ${count === 1 ? 'is one' : `are ${count}`} so far.`;
   return says ?? `Your last ${each} games were ${one.accuracy.toFixed(0)} accurate on average, give or take ${one.margin.toFixed(0)}. There are no ${each} before them yet to compare with.`;
 }
 
@@ -117,6 +81,12 @@ export function accuracyWords({ blocks, says, games_each: each }: ProgressReport
 
 /** "In 31 of 230 games" */
 export const oftenWords = ({ games }: Pick<ProgressMistake, 'games'>, analysed: number): string => `In ${games.toLocaleString('en')} of ${plural(analysed, 'game')}`;
+
+/** "In 31 of 230 games, 19% of what you gave away" */
+export function costWords(mistake: Pick<ProgressMistake, 'games' | 'share_of_loss'>, analysed: number): string {
+  const share = Math.round(mistake.share_of_loss * 100);
+  return `${oftenWords(mistake, analysed)}${share >= 1 ? `, ${share}% of what you gave away` : ''}`;
+}
 
 const WHEN: Readonly<Record<string, string>> = {
   opening: 'in the opening',
@@ -144,7 +114,20 @@ export function factsOf({ count, games, share_of_loss: share, often }: Pick<Prog
 
 /** How a mistake is counted, and what accuracy is (engine/README.md, "Error events" and the formulas). */
 export const COUNTED = 'Stockfish looks at every move you played. A move counts when it takes 10 points or more off your win chance, or 5 right after a mistake of theirs. In a game that is already won or lost nothing counts.';
-export const ACCURACY = 'In a game with an accuracy of 100 no move gave anything away. A box is as high as the range the true average lies in, nineteen times in twenty.';
+export const ACCURACY = 'In a game with an accuracy of 100 no move gave anything away. The band around the line of the average is the range that the true one lies in, nineteen times in twenty.';
+
+// ---------- openings and phases ----------
+
+/** "219 won, 18 drawn, 165 lost" */
+export const scoreWords = ({ won, drew, lost }: Pick<Beginning, 'won' | 'drew' | 'lost'>): string => [`${won} won`, ...(drew > 0 ? [`${drew} drawn`] : []), `${lost} lost`].join(', ');
+
+export const wonShare = ({ won, games }: Pick<Beginning, 'won' | 'games'>): string => `${Math.round((won / games) * 100)}%`;
+
+export const PHASES: Readonly<Record<LostPart['phase'], string>> = { opening: 'In the opening', middlegame: 'In the middlegame', endgame: 'In the endgame' };
+
+/** What the bars of the phases are counted from. A few games still say little. */
+export const lostWords = (games: number, needed: number): string =>
+  games >= needed ? `${games} lost games that turned on one move.` : `Only ${games === 1 ? 'one lost game' : `${games} lost games`} that turned on one move so far, so this can still be luck.`;
 
 // ---------- puzzles ----------
 

@@ -1,13 +1,14 @@
-// The page of progress: what comes up again and again, how sure that is, and what to do about it. The board beside it
-// stands where it last happened, before the move, and waits for a better one.
+// The page of progress: what comes up again and again and what to do about it, how accurate every game was, how the first
+// moves turn out and where lost games are lost. The board beside it shows whatever is pointed at, and stands at first where
+// the costliest mistake last happened, before the move, and waits for a better one.
 import { useRef, useState } from 'react';
 
 import { useSite } from '@/api/site';
-import type { GamesPage, PlayerDetails, PlayerSite, ProgressReport } from '@/api/types';
+import type { Beginning, GamesPage, PlayerDetails, PlayerSite, ProgressReport } from '@/api/types';
 
 import { moreToAnalyse } from '../coverage';
 import { playStockfish, visit } from '../drive/actions';
-import { usePlayer, useProgress, useStarts } from '../drive/data';
+import { useGame, usePlayer, useProgress, useStarts } from '../drive/data';
 import { plural } from '../format';
 import { refreshGames, useNewestGames } from '../games';
 import { isGoing, useJobs } from '../jobs';
@@ -16,14 +17,16 @@ import { useWorkspace } from '../store/workspace';
 import { Btn, Dots, Failed, Notice, Skeleton } from '../ui';
 import { useArrival } from './arrive';
 import { AddGame } from './games/AddGame';
-import { jobWords } from './games/words';
+import { endWords, jobWords, turnWords } from './games/words';
 import { Page, Rows, Section } from './Page';
-import { Accuracy } from './progress/Accuracy';
+import { AccuracyChart, Legend } from './progress/AccuracyChart';
+import { resultWords } from './progress/chart';
 import { OneMistake } from './progress/OneMistake';
-import { newestSight } from './progress/sights';
+import { newestSight, openById, turnSight } from './progress/sights';
 import { ideaSight, usePractice, type Practice } from './progress/usePractice';
-import { countedOnly, daysWords, ideasOf, leadOf, lookWords, oftenWords } from './progress/words';
-import { useSight, useThreadColors } from './sight';
+import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, leadOf, lookWords, lostWords, PHASES, scoreWords, wonShare } from './progress/words';
+import { pictureSight, useThreadColors } from './sight';
+import { useThings, type Thing } from './things';
 
 export function Progress() {
   const { at } = useWorkspace();
@@ -41,73 +44,132 @@ export function Progress() {
       {ready ? (
         mistake ? <OneMistake key={mistake.pattern} mistake={mistake} report={data} site={player.data?.site ?? null} practice={practice} /> : <Report report={data} player={player.data} newest={newest.data} practice={practice} />
       ) : (
-        <Page lead="Progress">{error ? <Failed onRetry={() => reload('progress')}>{error}</Failed> : <Skeleton label="Loading your progress" rows={6} />}</Page>
+        <Page name="Progress">{error ? <Failed onRetry={() => reload('progress')}>{error}</Failed> : <Skeleton label="Loading your progress" rows={6} />}</Page>
       )}
     </div>
   );
 }
 
 /** As many as are worth a look at once. */
-const FIRST = 5;
+const FIRST = 4;
+const ALL = new Set(['won', 'drew', 'lost'] as const);
 
 function Report({ report, player, newest, practice }: { readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null; readonly practice: Practice }) {
-  const { analysed_games: seen, mistakes, over_time: over, puzzles } = report;
+  const { analysed_games: seen, over_time: over, games, lost_in: lost, puzzles } = report;
   const [all, setAll] = useState(false);
   const colorOf = useThreadColors();
   const starts = useStarts(player?.level.name ?? null).data;
   const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null);
-  const { shown, point } = useSight('progress', lead.mistake && newestSight(lead.mistake));
-  const ideas = ideasOf(puzzles, starts);
+
+  const dots = games.map((game) => ({
+    id: `game:${game.id}`,
+    sight: turnSight(`game:${game.id}`, game.id),
+    under: { title: <Ended id={game.id}>{resultWords(game)}</Ended>, about: <Turned id={game.id} /> },
+    act: { label: 'Go through it', run: () => openById(game.id) },
+  }));
+  const mistakes = report.mistakes.map((one) => ({
+    id: one.pattern,
+    sight: newestSight(one),
+    fen: one.board?.fen,
+    flip: one.board?.orientation === 'black',
+    color: one.newest && colorOf('game', one.newest.game_id),
+    title: one.title,
+    detail: costWords(one, seen),
+    end: practice.making === one.pattern ? <Dots /> : 'Work on it',
+    label: `${one.title}, ${costWords(one, seen)}. Work on it`,
+    under: { title: one.title, about: one.meaning },
+    act: { label: 'Work on it', run: () => practice.onMistake(one), busy: practice.making === one.pattern },
+    also: <Btn onClick={() => visit('progress', one.pattern)}>How do you know?</Btn>,
+  }));
+  const begun = report.beginnings.map((one) => {
+    const { color, moves, board } = one;
+    const name = one.name ?? moves;
+    const run = () => playStockfish({ fen: board?.fen, color, title: name });
+    return {
+      id: `begin:${color}:${moves}`,
+      sight: board && pictureSight(`begin:${color}:${moves}`, name, board),
+      side: color,
+      title: name,
+      detail: moves,
+      end: <Shares of={one} />,
+      label: `${name}, ${moves}: ${scoreWords(one)}. Play it from there`,
+      under: { title: name, about: `${moves} came up in ${plural(one.games, 'game')}: ${scoreWords(one)}.` },
+      act: { label: 'Play it from here', run },
+    };
+  });
+  const most = Math.max(...lost.parts.map((part) => part.games));
+  const phases = lost.parts.flatMap(({ phase, games: count, newest: last }) => {
+    if (!last) return [];
+    const id = `lost:${phase}`;
+    const run = () => openById(last.game_id, last.ply);
+    return [{
+      id,
+      sight: turnSight(id, last.game_id, last.ply),
+      title: PHASES[phase],
+      end: <span className="counted"><span><i className="lost" style={{ width: `${(count / most) * 100}%` }} /></span><b>{count}</b></span>,
+      label: `${PHASES[phase]}, ${plural(count, 'game')}. Go through the newest`,
+      under: { title: `${PHASES[phase]}: ${count} of ${lost.games}`, about: <Turned id={last.game_id} /> },
+      act: { label: 'Go through it', run },
+    }];
+  });
+  const ideas = ideasOf(puzzles, starts).map((idea) => ({
+    id: idea.id,
+    sight: ideaSight(idea),
+    fen: idea.start.fen,
+    flip: idea.start.orientation === 'black',
+    title: idea.title,
+    detail: idea.detail,
+    end: 'Work on it',
+    label: `${idea.title}, ${idea.detail}. Work on it`,
+    under: { title: idea.title, about: `${idea.detail}.` },
+    act: { label: 'Work on it', run: () => practice.onIdea(idea) },
+  }));
+
+  const things: readonly Thing[] = [...mistakes, ...dots, ...begun, ...phases, ...ideas];
+  const { shown, choices, see, begin, under } = useThings('progress', things, mistakes.find(({ id }) => id === lead.mistake?.pattern) ?? dots.at(-1) ?? begun[0]);
   const days = daysWords(report.days_in_a_row);
   const counted = lead.does === 'kind' ? null : countedOnly(report, player);
   return (
-    <Page lead={lead.lead} about={[lead.about, counted].filter(Boolean).join(' ')} acts={<Acts lead={lead} report={report} player={player} newest={newest} practice={practice} />}>
+    <Page
+      name="Progress"
+      lead={lead.lead}
+      about={[lead.about, counted].filter(Boolean).join(' ')}
+      begin={lead.does === 'work' ? begin : undefined}
+      acts={lead.does === 'work' ? undefined : <Acts does={lead.does} report={report} player={player} newest={newest} />}
+    >
+      {under}
       <Going />
       {practice.error ? <Notice tone="error">{practice.error}</Notice> : null}
-      <Accuracy over={over} />
+      {games.length > 0 ? (
+        <Section title="Accuracy" filter={<Legend outcomes={new Set(games.map(({ outcome }) => outcome))} line={over.blocks.length > 0 ? `Average of ${over.games_each}` : undefined} />} about={accuracyWords(over, games.length)}>
+          <AccuracyChart games={games} each={over.games_each} shown={shown?.replace(/^game:/, '') ?? null} onPoint={(id) => see(`game:${id}`)} onOpen={openById} />
+        </Section>
+      ) : null}
       {mistakes.length > 0 ? (
-        <Section title="What costs you most" detail="by win chance lost">
-          <Rows
-            label="What costs you most"
-            rows={(all ? mistakes : mistakes.slice(0, FIRST)).map((one) => ({
-              id: one.pattern,
-              fen: one.board?.fen,
-              flip: one.board?.orientation === 'black',
-              color: one.newest && colorOf('game', one.newest.game_id),
-              title: one.title,
-              detail: oftenWords(one, seen),
-              end: practice.making === one.pattern ? <Dots /> : 'Work on it',
-              label: `${one.title}, ${oftenWords(one, seen)}. Work on it`,
-              current: shown === one.pattern,
-              onClick: () => practice.onMistake(one),
-            }))}
-            onPoint={(id) => {
-              const sight = newestSight(mistakes.find(({ pattern }) => pattern === id)!);
-              if (sight) void point(sight);
-            }}
-          />
+        <Section title="What costs you most">
+          <Rows label="What costs you most" rows={choices(all ? mistakes : mistakes.slice(0, FIRST))} onPoint={see} />
           {mistakes.length > FIRST && !all ? <Btn look="quiet" className="more" onClick={() => setAll(true)}>{`All ${mistakes.length}`}</Btn> : null}
+        </Section>
+      ) : null}
+      {begun.length > 0 ? (
+        <Section title="Your first moves" filter={<Legend outcomes={ALL} />} about="At the end stands how many of a hundred you won, of all your games of this kind, looked at or not.">
+          <div className="sides">
+            {(['white', 'black'] as const).map((side) => {
+              const some = begun.filter((one) => one.side === side);
+              const label = side === 'white' ? 'With White' : 'With Black';
+              return some.length > 0 ? <div key={side} className="bars"><h3>{label}</h3><Rows label={label} rows={choices(some)} onPoint={see} /></div> : null;
+            })}
+          </div>
+        </Section>
+      ) : null}
+      {phases.length > 0 ? (
+        <Section title="Where lost games turned" about={lostWords(lost.games, report.games_needed)}>
+          <div className="bars half"><Rows label="Where lost games turned" rows={choices(phases)} onPoint={see} /></div>
         </Section>
       ) : null}
       {ideas.length > 0 ? (
         <Section title="Puzzles by idea" detail={puzzles.rate === null ? `${plural(puzzles.tried, 'puzzle')} so far` : `${puzzles.first_try} of ${puzzles.tried} the first time`}>
-          <Rows
-            label="Puzzles by idea"
-            rows={ideas.map((idea) => ({
-              id: idea.id,
-              fen: idea.start.fen,
-              flip: idea.start.orientation === 'black',
-              title: idea.title,
-              detail: idea.detail,
-              end: 'Work on it',
-              label: `${idea.title}, ${idea.detail}. Work on it`,
-              current: shown === idea.id,
-              onClick: () => practice.onIdea(idea),
-            }))}
-            onPoint={(id) => {
-              void point(ideaSight(ideas.find((one) => one.id === id)!));
-            }}
-          />
+          <Rows label="Puzzles by idea" rows={choices(ideas)} onPoint={see} />
         </Section>
       ) : null}
       {days ? <p className="days">{days}</p> : null}
@@ -115,42 +177,35 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
   );
 }
 
-/** What there is to do about it. */
-function Acts({ lead: { does, mistake }, report, player, newest, practice }: {
-  readonly lead: ReturnType<typeof leadOf>;
-  readonly report: ProgressReport;
-  readonly player: PlayerDetails | null;
-  readonly newest: GamesPage | null;
-  readonly practice: Practice;
-}) {
+/** Won, drawn and lost, one after another, and how many of a hundred were won. */
+const Shares = ({ of }: { readonly of: Beginning }) => (
+  <span className="counted">
+    <span>{(['won', 'drew', 'lost'] as const).map((one) => (of[one] > 0 ? <i key={one} className={one} style={{ flex: `${of[one]} 1 0` }} /> : null))}</span>
+    <b>{wonShare(of)}</b>
+  </span>
+);
+
+/** How a game ended, once it is here. */
+function Ended({ id, children }: { readonly id: string; readonly children: string }) {
+  const { data } = useGame(id);
+  return data ? endWords(data) : children;
+}
+/** Against whom it was, and what turned it. */
+function Turned({ id }: { readonly id: string }) {
+  const { data } = useGame(id);
+  return data ? `Against ${data.opponent}. ${turnWords(data.verdict)}` : null;
+}
+
+/** What there is to do before there is something to work on. */
+function Acts({ does, report, player, newest }: { readonly does: 'kind' | 'look' | 'begin'; readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null }) {
   const { hosted } = useSite();
   const [opened] = useState(Date.now);
-  const how = mistake ? <Btn onClick={() => visit('progress', mistake.pattern)}>How do you know?</Btn> : null;
-  const play = <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>;
-  switch (does) {
-    case 'work':
-      return (
-        <>
-          <Btn look="ink" busy={practice.making === mistake!.pattern} onClick={() => practice.onMistake(mistake!)}>Work on it</Btn>
-          {how}
-        </>
-      );
-    case 'kind':
-      return <Btn look="ink" onClick={() => visit('you', 'change')}>Count another kind</Btn>;
-    case 'look': {
-      // Only their own computer can fetch and analyse, and only for who has an account.
-      if (hosted || !player?.site) return <>{hosted ? play : <Bring site={null} />}{how}</>;
-      const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
-      return (
-        <>
-          <LookBtn days={more?.days}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</LookBtn>
-          {how}
-        </>
-      );
-    }
-    case 'begin':
-      return hosted ? play : <Bring site={player?.site ?? null} />;
-  }
+  if (does === 'kind') return <Btn look="ink" onClick={() => visit('you', 'change')}>Count another kind</Btn>;
+  // Only their own computer can fetch and analyse, and only for who has an account.
+  if (hosted) return <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>;
+  if (does === 'begin' || !player?.site) return <Bring site={player?.site ?? null} />;
+  const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
+  return <LookBtn days={more?.days}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</LookBtn>;
 }
 
 /** Has games fetched and looked at. While that goes on it says so, since the line about it can be out of sight on a phone. */

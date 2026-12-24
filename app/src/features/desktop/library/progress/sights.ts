@@ -9,6 +9,7 @@ import { shownFen } from '../../store/line';
 import { colorName, type Board } from '../../store/model';
 import { gameBoard, gameLoaded } from '../../store/subjects';
 import { newId } from '../../store/workspace';
+import { showToast } from '../../toast';
 import type { Sight } from '../sight';
 
 /** The move of a game that was this kind of mistake. Null when it is none of its moments. */
@@ -48,4 +49,19 @@ export function openThere(game: GameSummary, pattern: string) {
     // The board says what went wrong with it.
     () => openGame(game),
   );
+}
+
+/** A game where it turned, or at the move that is named. */
+export const turnSight = (row: string, id: string, ply?: number): Sight => ({
+  id: row,
+  boards: async () => {
+    const review = await read(id);
+    const turned = ply ?? review.report?.turning_ply;
+    return [{ ...gameLoaded(gameBoard(newId(), review), review, turned ?? Number.MAX_SAFE_INTEGER), name: turned === undefined || turned === null ? 'How it ended' : 'Where it turned' }];
+  },
+});
+
+/** Opens a game of which only the address is known. */
+export function openById(id: string, ply?: number) {
+  read(id).then((review) => openGame(review, ply), () => showToast('The game could not be opened. Try it again.'));
 }
