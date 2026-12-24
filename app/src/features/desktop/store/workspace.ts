@@ -100,11 +100,26 @@ function read(): Workspace {
 
 // ---------- keeping it ----------
 
-/** What the server has as well can go from the threads used longest ago, before anything of the player's own is lost. */
+/** Kept only so that the next page begins sooner: the answers, the first screen, its pieces and what Stockfish found. All of it is made again. */
+const SPARE = ['chess-coach.answer:', 'chess-coach.first-screen.', 'chess-coach.pieces.', 'chess-coach.found.'];
+
+function forgetSpare(): boolean {
+  try {
+    const { localStorage } = window;
+    const all = Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at) ?? '').filter((key) => SPARE.some((name) => key.startsWith(name)));
+    all.forEach(forget);
+    return all.length > 0;
+  } catch {
+    return false; // no storage at all
+  }
+}
+
+/** What can be had again goes, and then the words that the server has too, from the threads used longest ago. Nothing goes that is only here. */
 function makeRoom(space: Workspace): boolean {
+  if (forgetSpare()) return true;
   for (const thread of [...space.threads].sort((a, b) => a.used - b.used)) {
     const there = saved.get(thread.id);
-    if (!there || thread.id === space.active || thread.chat.sessionId === null) continue;
+    if (!there || thread.id === space.active || isAhead(there.thread)) continue;
     const { items, ...rest } = JSON.parse(there.text) as ReturnType<typeof keptThread>;
     if (items.length === 0) continue;
     const text = JSON.stringify({ ...rest, carried: withoutItems(rest.carried), items: [] });

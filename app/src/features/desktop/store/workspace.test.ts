@@ -297,7 +297,8 @@ describe('two windows on the same threads', () => {
 describe('a browser that is full', () => {
   const size = () => [...browser.kept].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
 
-  test('keeps what is new by letting go of what the server has, from the thread used longest ago', () => {
+  /** Three threads with something said in each. */
+  function talks(): Page {
     const page = browser.open(load);
     const remark = (at: number) => ({ kind: 'notice', id: `n${at}`, text: 'x'.repeat(300), createdAt: '2026-12-24T00:00:00Z', local: 0 }) as const;
     for (const uci of ['e2e4', 'd2d4', 'c2c4']) {
@@ -306,6 +307,37 @@ describe('a browser that is full', () => {
       says(page, (thread) => ({ ...thread, chat: { ...thread.chat, sessionId: `s-${uci}`, items: [remark(1), remark(2)] } }));
       settle();
     }
+    return page;
+  }
+
+  test('does not let go of words that the server does not have', () => {
+    const page = talks();
+    browser.room = size();
+    plays(page, 'e7e5');
+    settle();
+    expect(told(page)).toMatch(/no room left/);
+    expect(all(browser.open(load)).map((thread) => thread.chat.items.length)).toEqual([2, 2, 2]);
+  });
+
+  test('lets go first of what is only there to begin sooner', () => {
+    const page = talks();
+    const spare = ['chess-coach.answer:games', 'chess-coach.answer:path@p2', 'chess-coach.first-screen.v1', 'chess-coach.pieces.v1', 'chess-coach.found.v1'];
+    for (const key of spare) browser.kept.set(key, 'x'.repeat(20));
+    browser.kept.set('chess-coach.desktop-appearance.v1', '{}');
+    browser.room = size();
+    plays(page, 'e7e5');
+    settle();
+    expect(told(page)).toBeNull();
+    expect([...browser.kept.keys()].filter((key) => spare.includes(key))).toEqual([]);
+    expect(browser.kept.has('chess-coach.desktop-appearance.v1')).toBe(true);
+    expect(lines(browser.open(load)).at(-1)).toEqual(['c4', 'e5']);
+  });
+
+  test('keeps what is new by letting go of what the server has, from the thread used longest ago', () => {
+    const page = talks();
+    // The server has all three as they are now.
+    page.run(({ workspace }) => workspace.bring((space) => ({ ...space, threads: space.threads.map((thread, at) => ({ ...thread, carried: { rev: at + 1, changed: thread.changed, parts: {} } })) })));
+    settle();
     browser.room = size();
     plays(page, 'e7e5');
     settle();

@@ -130,6 +130,10 @@ export class FakeBrowser {
 
   private storage(map: Map<string, string>, changed: (change: Change) => void) {
     return {
+      get length() {
+        return map.size;
+      },
+      key: (at: number) => [...map.keys()][at] ?? null,
       getItem: (key: string) => map.get(key) ?? null,
       setItem: (key: string, newValue: string) => {
         const others = [...map].reduce((sum, [name, text]) => sum + (name === key ? 0 : name.length + text.length), 0);
