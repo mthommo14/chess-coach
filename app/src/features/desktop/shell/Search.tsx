@@ -12,9 +12,9 @@ import { glimpse } from '../board/glimpse';
 import { focusBoard, newGame, newGameForTwo, setUp } from '../board/play/open';
 import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, teach, visit } from '../drive/actions';
 import { readAhead, useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
+import { openWhenMade } from '../drive/sets';
 import { messageOf } from '../drive/walks';
 import { refreshGames, useGames } from '../games';
-import { invalidate } from '../resource';
 import { useScheme } from '../scheme';
 import { fenAt, lineFrom } from '../store/line';
 import { other, START_FEN, turnOf, type LibraryView } from '../store/model';
@@ -51,15 +51,8 @@ function playOpening(moves: readonly Move[], title: string) {
 /** So many as a set has that is made on the page of puzzles. */
 const PUZZLES = 10;
 
-async function practise(theme: string) {
-  try {
-    const set = await api.makeTrainingSet({ count: PUZZLES, source: 'mix', theme });
-    invalidate('sets');
-    openSet(set);
-  } catch (error) {
-    showToast(messageOf(error), { tone: 'error' });
-  }
-}
+const practise = (theme: string) =>
+  openWhenMade(() => api.makeTrainingSet({ count: PUZZLES, source: 'mix', theme }), openSet).catch((error: unknown) => showToast(messageOf(error), { tone: 'error' }));
 
 const WAYS: Omit<Ways, 'paste'> = {
   newThread,

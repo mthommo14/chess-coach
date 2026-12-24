@@ -7,13 +7,14 @@ import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 import { localId } from '@/lib/ids';
 
 import { followJob } from '../jobs';
-import { invalidate, provide } from '../resource';
+import { provide } from '../resource';
 import { doingWords, readingItem } from '../shell/first/told';
 import type { Begins, Board, Choice, Choices, Thread, Workspace } from '../store/model';
 import { gameFrom } from '../store/play';
 import { gameBoard, gameLoaded, setBoard } from '../store/subjects';
 import { changeThread, isUntouched, openSubject, threadOf } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
+import { openWhenMade } from './sets';
 import { beginWalk, messageOf, tell, tellWords } from './walks';
 
 /** Nothing has been done on its board, whatever was said in it. */
@@ -52,11 +53,8 @@ export async function beginIn(thread: string, choice: Choice, choices: Choices |
 
 async function begin(thread: string, what: Begins) {
   switch (what.kind) {
-    case 'puzzles': {
-      const { id, title } = await api.makeTrainingSet(what.request);
-      invalidate('sets');
-      return open(thread, setBoard(newId(), id, title));
-    }
+    case 'puzzles':
+      return openWhenMade(() => api.makeTrainingSet(what.request), ({ id, title }) => open(thread, setBoard(newId(), id, title)));
     case 'play':
       return open(thread, { ...gameFrom(newId(), {}), opponent: what.opponent });
     case 'game':
