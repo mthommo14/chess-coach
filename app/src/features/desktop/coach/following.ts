@@ -40,6 +40,8 @@ export const rowsLeft = (thread: string): readonly string[] => {
 export interface Following {
   /** Something was sent: it goes to the top, and its answer has the room under it. */
   readonly sent: (row: string | null) => void;
+  /** What was sent stands in another row now, because the talk was read from the server, and may have less above it. */
+  readonly replaced: (row: string | null) => void;
   /** The app has said something about what the player has just done. */
   readonly said: () => void;
   /** The words of the thread have come, after the page was there. */
@@ -67,8 +69,6 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   let held = false;
   let pressed = false;
   let restored = false;
-  const quit = new AbortController();
-
   const sheet = box.closest<HTMLElement>('.sheet');
   const isUp = () => sheet?.dataset['up'] !== undefined;
   let up = isUp();
@@ -76,6 +76,8 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   let pulled = false;
   /** Where the words stand in the sheet of a phone, by the first row in sight. */
   let stood: { readonly row: HTMLElement; readonly under: number } | null = null;
+  const quit = new AbortController();
+
   // ---------- where things are ----------
 
   const most = () => box.scrollHeight - box.clientHeight;
@@ -202,9 +204,9 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       stay();
       note();
     }
+    mark();
     tell();
   }
-    mark();
 
   function onSelect() {
     const selection = document.getSelection();
@@ -253,8 +255,6 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   }, { capture: true, ...listen });
   document.addEventListener('selectionchange', onSelect, listen);
 
-  const observer = new ResizeObserver(() => {
-    const wide = box.clientWidth;
   // ---------- the sheet of a phone goes up and down ----------
 
   function mark() {
@@ -272,7 +272,7 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     list.animate?.([{ transform: `translateY(${Math.min(seen, Math.max(-seen, way))}px)` }, { transform: 'none' }], { duration: LAY_MS, easing: DRAWER });
   }
 
-    const other = wide !== width;
+  const observer = new ResizeObserver(() => {
     // The sheet has its full height as soon as a finger has it. The words stay under the finger, with room under them for that.
     if (document.documentElement.dataset['pulls'] === 'sheet') {
       const { went } = follow;
@@ -285,6 +285,8 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     if (pulled) room();
     pulled = false;
     up = isUp();
+    const wide = box.clientWidth;
+    const other = wide !== width;
     width = wide;
     if (other) {
       room();
@@ -294,10 +296,10 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       go(goesTo({ top: top(), start: start(), end: end() }));
     }
     follow = { ...follow, went: top() };
-    if (!other) note();
-    tell();
     if (moved) along();
     mark();
+    if (!other) note();
+    tell();
   });
   observer.observe(box);
   observer.observe(list);
@@ -340,6 +342,13 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       restored = false;
       room();
       glide(sent ? start : end);
+    },
+    replaced: (id) => {
+      const row = id === null ? null : rowOf(id);
+      if (!row || !sent || sent.row.isConnected) return;
+      sent = { row, last: startsLast() };
+      room();
+      if (follow.on) go(at === 'start' ? start() : end());
     },
     said: () => {
       stay();

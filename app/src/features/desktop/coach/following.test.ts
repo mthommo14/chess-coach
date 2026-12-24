@@ -94,6 +94,21 @@ test('what was sent stands near the top, and the answer grows under it', () => {
   }
 });
 
+test('a question that stands in another row after the talk was read again is still in sight', () => {
+  open('read');
+  row('q', 60, 'me');
+  row('part', 40, 'say');
+  talk.sent('q');
+  // The server has the question and its answer, and less than there was before them.
+  list.replaceChildren();
+  row('a', 200, 'say');
+  const question = row('s:0', 60, 'me');
+  row('s:0:a', 150, 'say');
+  talk.replaced('s:0');
+  resized();
+  expect(question.offsetTop - box.scrollTop).toBe(24);
+});
+
 test('where only a few lines are in sight, what was said stands right at the top', () => {
   seen = 108;
   open('low');
@@ -197,12 +212,6 @@ test('a thread opens at the move on the board, also when what stands over it tur
   expect(box.scrollTop).toBe(200);
 });
 
-test('a window of another width leaves who follows at the end, though the rows got taller', () => {
-  open('width');
-  wide = 400;
-  grows(list.lastElementChild!, 800);
-  expect(box.scrollTop).toBe(900);
-});
 test('while a finger has the sheet of a phone the words stay under it, and then they have their end at the foot again', () => {
   seen = 200;
   open('pulled');
@@ -220,3 +229,9 @@ test('while a finger has the sheet of a phone the words stay under it, and then 
   expect(box.scrollTop).toBe(690);
 });
 
+test('a window of another width leaves who follows at the end, though the rows got taller', () => {
+  open('width');
+  wide = 400;
+  grows(list.lastElementChild!, 800);
+  expect(box.scrollTop).toBe(900);
+});

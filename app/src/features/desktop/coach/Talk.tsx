@@ -192,6 +192,7 @@ function useFollowing(asked: string | null, mine: string | null, answers: string
     else if (answers !== null && answers !== before.answers) following.current!.said();
     else if (before.step !== null && step !== null && step !== before.step) following.current!.said();
     else if (before.mine === null && mine !== null) following.current!.came();
+    else if (mine !== before.mine) following.current!.replaced(mine);
   }, [asked, mine, answers, step]);
   const last = useRef<{ now: Element | null; count: number; over: boolean }>(null);
   // A step along the moves brings what was said there into view. What is new comes by the rules of follow.ts.
