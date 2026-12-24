@@ -91,6 +91,9 @@ describe('an address', () => {
   });
 
   test('that nobody knows leads nowhere', () => {
+    const spot = readAddress('/thread/gone');
+    expect(spot).toEqual(there('gone'));
+    expect(goTo(two, spot!, ids('t9'), NOW)).toBeNull();
   });
 
   test('that names nothing is the start page', () => {

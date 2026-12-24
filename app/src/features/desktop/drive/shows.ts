@@ -1,34 +1,17 @@
 // The lines the workspace can play out by itself, from what the engine already said about a move. Pure: no model call,
 // and no words that were not written by fixed rules.
-import type { GameReview, LessonLine, ToldMove, TriedMove, WalkReply, WrongMoveAnswer } from '@/api/types';
+import type { GameReview, ToldMove, TriedMove, WalkReply, WrongMoveAnswer } from '@/api/types';
 
 import { firstSentences } from '../format';
 import { makeShow } from '../store/layers';
 import { moveName } from '../store/line';
-import { START_FEN, type Board, type Show } from '../store/model';
+import type { Board, Show } from '../store/model';
 import { whyAsked } from '../store/status';
 
 const told = (line: readonly ToldMove[]) => line.map(({ uci, san, says, attacks }) => ({ uci, san, says, attacks, cp: null }));
 
 /** White's score before a move of the game, where the move before it has one. */
 const cpBefore = (review: GameReview, ply: number) => review.moves[ply - 2]?.eval_cp ?? null;
-
-/** The move played and what it runs into. */
-export function whyShow(review: GameReview, ply: number, playing: boolean): Show | null {
-  const move = review.moves[ply - 1];
-  if (!move) return null;
-  return makeShow(
-    {
-      kind: 'why',
-      title: moveName(move.fen_before, move.san),
-      ask: whyAsked(move.fen_before, move.san),
-      start: move.fen_before,
-      startCp: cpBefore(review, ply),
-      steps: [{ uci: move.uci, san: move.san, says: firstSentences(move.comment, 1), attacks: [], cp: move.eval_cp }, ...told(move.reply_line)],
-    },
-    playing,
-  );
-}
 
 /** What Stockfish would have played instead. */
 export function bestShow(review: GameReview, ply: number, playing: boolean): Show | null {
@@ -79,15 +62,6 @@ export function missShow(fen: string, answer: WrongMoveAnswer, playing: boolean)
     },
     playing,
   );
-}
-
-/** The rest of a lesson's line, with what the lesson says of each move. */
-export function lessonShow(board: Board, line: LessonLine, playing: boolean): Show {
-  const { cursor, moves } = board.line;
-  const from = cursor >= line.moves.length ? 0 : cursor;
-  const start = from === 0 ? START_FEN : moves[from - 1]!.fen;
-  const steps = line.moves.slice(from).map(({ uci, san, note }) => ({ uci, san, says: note, attacks: [], cp: null }));
-  return makeShow({ kind: 'lesson', title: line.name, start, steps, until: steps.length }, playing);
 }
 
 /** What a move tried in a lesson runs into, from the position it was tried in. */

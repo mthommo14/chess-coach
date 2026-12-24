@@ -4,6 +4,7 @@ import type { EncyclopediaFound, GameSummary, LessonSummary, PuzzleSetSummary, W
 import { dayText, outcomeText } from '../format';
 import type { LibraryView } from '../store/model';
 import type { ThreadColor } from '../threads';
+import type { Answer } from './latest';
 
 type Opening = EncyclopediaFound['openings'][number];
 
@@ -31,6 +32,8 @@ export interface Found {
   readonly fen?: string | null;
   readonly flip?: boolean;
   readonly color?: ThreadColor;
+  /** The server found it for other words than those typed now. It stays until the next answer is here, and leads nowhere. */
+  readonly old?: boolean;
   readonly goal: Goal;
 }
 
@@ -40,9 +43,9 @@ export interface Known {
   readonly sets: readonly PuzzleSetSummary[];
   readonly lessons: readonly LessonSummary[];
   readonly walks: readonly WalkSummary[];
-  /** What the server found for the same words. */
-  readonly games: readonly GameSummary[];
-  readonly found: EncyclopediaFound | null;
+  /** What the server found last, and for which words: while somebody types on, those are the words before. */
+  readonly games: Answer<readonly GameSummary[]> | null;
+  readonly found: Answer<EncyclopediaFound> | null;
   /** How the games of the player's own account are fetched; not where there is no account. */
   readonly fetches: boolean;
 }
@@ -62,6 +65,9 @@ export function meaningOf(typed: string): { readonly verb: 'teach' | 'play' | nu
   const verb = teach ? 'teach' : play ? 'play' : null;
   return { verb, about: words.slice((teach ?? play)?.[0].length ?? 0).replace(/ (?:against|with|vs) stockfish$/i, '') };
 }
+
+/** What the server is asked about, and so the words that an answer of it belongs to. */
+export const askedAbout = (typed: string): string => meaningOf(typed).about.trim();
 
 /** Every word that was typed begins a word of the text: "vie gam" fits "Vienna Gambit". */
 export function fits(typed: string, ...texts: readonly (string | null | undefined)[]): boolean {
@@ -113,14 +119,17 @@ export function find(typed: string, known: Known, now: Date = new Date()): reado
     .map((one): Found => ({ id: `place:${one.view}`, group: 'Threads and library', title: one.label, detail: one.view === 'you' ? 'You and your settings' : undefined, end: 'Library', goal: { do: 'visit', view: one.view } }));
 
   const { verb, about } = meaningOf(words);
+  // The answer before stays in the list until the next one is here, so that nothing jumps with each letter.
+  const asked = askedAbout(words);
+  const age = (answer: Answer<unknown> | null): Pick<Found, 'old'> => (answer !== null && answer.words !== asked ? { old: true } : {});
   // The server forgives a slip in the name of an opening. Where the words mean something else here, it was no slip.
-  const all = known.found?.openings ?? [];
+  const all = known.found?.data.openings ?? [];
   const meant = doing.length + places.length > 0 ? all.filter((one) => fits(about, one.name)) : all;
   const openings = meant.slice(0, verb ? 3 : 2).flatMap((opening): Found[] => {
     const { short, family } = openingName(opening.name);
-    const teach: Found = { id: `teach:${opening.name}`, group: 'Do', title: `Teach me the ${short}`, detail: family ? `A lesson on the ${family}` : 'A lesson with the coach', goal: { do: 'teach', opening } };
+    const teach: Found = { id: `teach:${opening.name}`, group: 'Do', title: `Teach me the ${short}`, detail: family ? `A lesson on the ${family}` : 'A lesson with the coach', ...age(known.found), goal: { do: 'teach', opening } };
     const move = Math.floor(opening.moves.length / 2) + 1;
-    const play: Found = { id: `play:${opening.name}`, group: 'Do', title: `Play the ${short} against Stockfish`, detail: `From move ${move}`, goal: { do: 'play', opening } };
+    const play: Found = { id: `play:${opening.name}`, group: 'Do', title: `Play the ${short} against Stockfish`, detail: `From move ${move}`, ...age(known.found), goal: { do: 'play', opening } };
     return verb === 'teach' ? [teach] : verb === 'play' ? [play] : [teach, play];
   });
   const things: Found[] = [
@@ -128,16 +137,17 @@ export function find(typed: string, known: Known, now: Date = new Date()): reado
     ...known.walks.filter((one) => fits(about, one.title, one.opening?.name)).map((one): Found => ({ id: `walk:${one.id}`, group: 'Threads and library', title: one.title, detail: one.status === 'done' ? 'Lesson, done' : 'Lesson, started', end: 'Lesson', ...shown(one), goal: { do: 'walk', id: one.id, title: one.title } })),
     ...known.lessons.filter((one) => fits(about, one.title, one.opening.name)).map((one): Found => ({ id: `lesson:${one.id}`, group: 'Threads and library', title: openingName(one.opening.name).short, detail: `Lesson, ${one.drilled_lines} of ${one.line_count} done`, end: 'Lesson', ...shown(one), goal: { do: 'lesson', lesson: one } })),
     ...known.sets.filter((one) => fits(about, one.title)).map((one): Found => ({ id: `set:${one.id}`, group: 'Threads and library', title: one.title, detail: `Puzzles, ${one.endless ? one.attempted : `${one.attempted} of ${one.count}`} done`, end: 'Puzzles', fen: one.first_fen, flip: one.orientation === 'black', goal: { do: 'set', set: one } })),
-    ...known.games.slice(0, MOST + 2).map((one): Found => ({
+    ...(known.games?.data ?? []).slice(0, MOST + 2).map((one): Found => ({
       id: `game:${one.id}`,
       group: 'Threads and library',
       title: outcomeText(one.outcome, one.opponent),
       detail: [one.opening && openingName(one.opening).short, dayText(one.ended_at, now)].filter(Boolean).join(', '),
       end: 'Game',
       ...shown(one),
+      ...age(known.games),
       goal: { do: 'game', game: one },
     })),
-    ...(known.found?.notes ?? []).slice(0, MOST).map((one): Found => ({ id: `note:${one.id}`, group: 'Threads and library', title: one.title, detail: one.about, end: 'Encyclopedia', goal: { do: 'note', id: one.id } })),
+    ...(known.found?.data.notes ?? []).slice(0, MOST).map((one): Found => ({ id: `note:${one.id}`, group: 'Threads and library', title: one.title, detail: one.about, end: 'Encyclopedia', ...age(known.found), goal: { do: 'note', id: one.id } })),
   ];
   const sentence = isSentence(words);
   const ask: Found = {

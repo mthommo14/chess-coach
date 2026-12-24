@@ -290,3 +290,15 @@ def test_a_bishop_that_was_taken_can_be_taken_back_only_when_something_can():
     assert ready.answer("cant i take back?", [], [TAKEN]) == "Nothing of yours can take back."
     back = TAKEN | {"what_follows": [*TAKEN["what_follows"], "10.Qxh6: your queen takes their pawn on h6"]}
     assert ready.answer("cant i take back?", [], [back]) == f"You can: 10.Qxh6 takes back. {TOLD['count']}"
+
+
+def test_taking_back_after_a_move_of_theirs_is_for_the_model():
+    theirs = TOLD | {
+        "move": "3...Bxc3", "by": "Black, the opponent", "label": "Excellent",
+        "position": "rnbqk1nr/pppp1ppp/8/4p3/1b2P3/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 3 3",
+        "what_follows": ["3...Bxc3: their bishop takes your knight on c3", "4.bxc3: your pawn takes their bishop on c3",
+                         "4...Nf6: their knight goes to f6 and attacks your pawn on e4"],
+        "count": "What comes off is an even trade. The count does not change: the points are level.",
+    }  # fmt: skip
+    assert ready.answer("They played 3...Bxc3. Can I take back?", [theirs]) is None
+    assert ready.answer("can i take back?", [], [theirs]) is None

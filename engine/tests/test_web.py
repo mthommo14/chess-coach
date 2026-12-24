@@ -2,13 +2,14 @@
 
 import json
 import re
-import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from chess_coach import config, server, web
+from tests import shell
 
 ROOT = config.ENGINE_ROOT.parent
 SAYS = (
@@ -34,18 +35,32 @@ def test_the_licences_are_served_as_plain_text(built, monkeypatch):
 
 
 def test_the_hosted_copy_has_them_too(built, tmp_path, monkeypatch):
-    """Laid out as scripts/deploy.sh does it: these files, side by side, and nothing of the app but what it built."""
-    script = (ROOT / "scripts" / "deploy.sh").read_text()
-    _, _, after = script.partition("# What the site shows at /notices.txt.\n")
-    lines, _, _ = after.partition("\nfind ")
-    root = tmp_path / "root"
-    root.mkdir()
-    for name in re.findall(r'"\$root/([^"]+)"', lines):
-        shutil.copy(ROOT / name, root)
-    monkeypatch.setattr(web, "ROOT", root)
+    """Laid out by scripts/deploy.sh itself, which stops before it builds or sends anything: the licences side by
+    side, the backend where hosting/app.py looks for it, and nothing else of the repository."""
+    site, sent = tmp_path / "site", tmp_path / "sent"
+    shell.stand_in(tmp_path / "first", "vercel", 'echo "$*" >>"$SENT"\nexit 1')
+    script = shell.SCRIPTS / "deploy.sh"
+    done = shell.run(script, "--stage", site.as_posix(), first=tmp_path / "first", SENT=sent.as_posix())
+    assert done.returncode == 0, done.stderr
+    assert not sent.exists(), "Vercel was asked for something"
+
+    monkeypatch.setattr(web, "ROOT", site)
     text = notices(monkeypatch)
     for words in SAYS:
         assert words in text
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert f"/tree/{commit.stdout.strip()}\n" in text, "the notice says where this very source is"
+
+    for name in ("app.py", "vercel.json", "pyproject.toml", "uv.lock", "engine/src/chess_coach/server.py",
+                 "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm",
+                 "stockfish/Copying.txt", "third_party/lichess-puzzler-tagger/cook.py"):  # fmt: skip
+        assert (site / name).is_file(), name
+    assert {file.name for file in site.iterdir()} == {
+        "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore", "engine", "stockfish",
+        "third_party", "ai-games", "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "schibsted-grotesk-OFL.txt",
+    }  # fmt: skip
+    assert [file.name for file in (site / "engine" / "src").iterdir()] == ["chess_coach"]
+    assert not list(site.rglob("__pycache__"))
 
 
 @pytest.fixture

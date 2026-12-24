@@ -1,16 +1,18 @@
 """The path: what its table names is there, and where a player stands follows from what they did."""
 
 import re
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import chess
-import duckdb
 import polars as pl
 import pytest
+import zstandard
 from fastapi.testclient import TestClient
 
-from chess_coach import classify, config, db, knowledge, level, openings, path, play, schemas, state, training
+from chess_coach import classify, config, db, knowledge, level, library, openings, path, play, schemas, state, training
 from chess_coach.coach import direct, plan, tools, walks
+from evals.world import LIBRARY as REAL_PUZZLES
 from tests import world
 
 LEVELS = path.table()
@@ -73,39 +75,95 @@ def test_a_game_can_be_played_from_its_position(step_id, game):
     assert game["goal"] in {None, "win", "draw"} and game["times"] >= 1 and game["color"] in ("white", "black")
 
 
+def strings(found) -> Iterator[str]:
+    """Every name and every text in a part of the table."""
+    if isinstance(found, str):
+        yield found
+    elif isinstance(found, dict):
+        for name, value in found.items():
+            yield from strings(name)
+            yield from strings(value)
+    elif isinstance(found, list | tuple):
+        for value in found:
+            yield from strings(value)
+
+
 def test_what_is_read_out_is_short_and_plain():
-    text = path.TABLE.read_text(encoding="utf-8")
-    assert not re.search("[\u2013\u2014]", text)
+    assert [text for text in strings(LEVELS) if re.search("[\u2013\u2014]", text)] == []
     for _, step in STEPS:
         assert len(step["title"]) <= 40 and step["can"].endswith("."), step["id"]
 
 
-def _of_this_machine(file):
-    if not file.exists():
-        pytest.skip(f"{file.name} is not on this machine")
-    return file
+# Lines of the Lichess opening book, as it names them.
+BOOK = {
+    "b": [
+        ("B10", "Caro-Kann Defense", "1. e4 c6"),
+        ("B12", "Caro-Kann Defense", "1. e4 c6 2. d4 d5"),
+        ("B12", "Caro-Kann Defense: Advance Variation", "1. e4 c6 2. d4 d5 3. e5"),
+    ],
+    "c": [
+        ("C25", "Vienna Game", "1. e4 e5 2. Nc3"),
+        ("C29", "Vienna Game: Vienna Gambit", "1. e4 e5 2. Nc3 Nf6 3. f4"),
+        ("C44", "Scotch Game", "1. e4 e5 2. Nf3 Nc6 3. d4"),
+        ("C44", "Scotch Game: Scotch Gambit", "1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4"),
+        ("C46", "Three Knights Opening", "1. e4 e5 2. Nf3 Nc6 3. Nc3"),
+        ("C47", "Four Knights Game", "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6"),
+        ("C47", "Four Knights Game: Scotch Variation", "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. d4"),
+        ("C50", "Italian Game", "1. e4 e5 2. Nf3 Nc6 3. Bc4"),
+        ("C50", "Italian Game: Giuoco Piano", "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5"),
+        ("C51", "Italian Game: Evans Gambit", "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4"),
+        ("C52", "Italian Game: Evans Gambit", "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. O-O d6"),
+        ("C60", "Ruy Lopez", "1. e4 e5 2. Nf3 Nc6 3. Bb5"),
+        ("C65", "Ruy Lopez: Berlin Defense", "1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6"),
+    ],
+    "e": [
+        ("E00", "Catalan Opening", "1. d4 Nf6 2. c4 e6 3. g3"),
+        ("E00", "Catalan Opening", "1. d4 Nf6 2. c4 e6 3. g3 d5"),
+        ("E06", "Catalan Opening: Closed", "1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 Be7 5. Nf3"),
+    ],
+}
 
 
-def test_the_library_has_puzzles_for_every_theme_and_level_named():
-    file = _of_this_machine(config.library_db())
-    con = duckdb.connect(str(file), read_only=True)
-    try:
-        for step_id, task in PUZZLES:
-            low, high = training.LEVELS[task["level"]]
-            there = con.execute(
-                "SELECT count(*) FROM puzzles WHERE rating BETWEEN ? AND ? AND (? IS NULL OR list_contains(themes, ?))",
-                [low, high, task["theme"], task["theme"]],
-            ).fetchone()[0]
-            assert there >= 500, f"{step_id}: {there} of {task['theme']} for {task['level']}"
-    finally:
-        con.close()
+@pytest.fixture
+def lichess(data_dir):
+    """A library and an opening book in the test's own folder, made as `chess-coach library` and `openings` make them.
+
+    The puzzles are the evals' slice of the real library. It has ratings from 800 to 2200 only, so each puzzle stands
+    at every level here, with a rating of that level."""
+    head, *rows = zstandard.ZstdDecompressor().decompress(REAL_PUZZLES.read_bytes()).decode().splitlines()
+    lines = [head]
+    for name, (low, high) in training.LEVELS.items():
+        for n, row in enumerate(rows):
+            puzzle, fen, moves, _, *rest = row.split(",")
+            lines.append(",".join([f"{puzzle}{name}", fen, moves, str(low + n % (high - low + 1)), *rest]))
+    library.csv_path().parent.mkdir(parents=True)
+    library.csv_path().write_bytes(zstandard.ZstdCompressor().compress("\n".join(lines).encode()))
+    library.import_csv()
+    openings.openings_dir().mkdir(parents=True)
+    for part in openings.PARTS:
+        told = ["eco\tname\tpgn", *("\t".join(line) for line in BOOK.get(part, ()))]
+        (openings.openings_dir() / f"{part}.tsv").write_text("\n".join(told) + "\n", encoding="utf-8")
+    openings.import_book()
 
 
-def test_the_book_has_every_opening_named():
-    _of_this_machine(openings.book_parquet())
-    for _, step in STEPS:
-        for name in step.get("openings", {}).get("names", ()):
-            assert plan.of_opening(plan.find_opening(name), None)["opening"]["name"] == name
+def test_the_library_has_puzzles_for_every_theme_and_level_named(lichess):
+    for step_id, task in PUZZLES:
+        themes = [task["theme"]] if task["theme"] else None
+        try:
+            found = training.pick(training.Wish(task["count"], themes=themes, level=task["level"], source="library"))
+        except training.TrainingError:
+            found = []
+        low, high = training.LEVELS[task["level"]]
+        assert len(found) == task["count"], f"{step_id}: {len(found)} of {task['theme']} for {task['level']}"
+        assert all(low <= p["rating"] <= high and set(themes or ()) <= set(p["themes"]) for p in found), step_id
+
+
+def test_the_book_has_every_opening_named(lichess):
+    named = [name for _, step in STEPS for name in step.get("openings", {}).get("names", ())]
+    assert named
+    for name in named:
+        lesson = plan.of_opening(plan.find_opening(name), None)
+        assert lesson["opening"]["name"] == name and lesson["parts"][0]["moves"], name
 
 
 # ---------- a player ----------

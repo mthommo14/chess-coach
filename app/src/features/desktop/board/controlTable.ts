@@ -8,7 +8,7 @@ import { isMyAiGame } from '../store/subjects';
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
   | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'through'
-  | 'close' | 'white' | 'black' | 'others';
+  | 'close' | 'white' | 'black' | 'others' | 'reload';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
 export interface Control {
@@ -50,6 +50,8 @@ export interface Facts {
   readonly playing: boolean;
   /** The server no longer has what the board is about. */
   readonly gone: boolean;
+  /** What the board is about could not be read, and can be asked for again. */
+  readonly failed: boolean;
 }
 
 const HINT: Control = { act: 'hint', look: 'quiet', label: 'Hint', icon: 'lightbulb' };
@@ -91,6 +93,7 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
 
   // The moves that are on the board can still be gone through, and the way on is to another one.
   if (facts.gone) return { left: line.moves.length > 0 ? steps(facts, null) : [], right: [{ act: 'others', look: 'ink', label: OTHERS[subject.kind] }] };
+  if (facts.failed) return { left: [{ act: 'reload', look: 'quiet', label: 'Try again' }], right: [] };
 
   switch (subject.kind) {
     case 'walk': {

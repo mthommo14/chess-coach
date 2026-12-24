@@ -23,6 +23,25 @@ export interface Sight {
 }
 
 /**
+ * Puts the boards of what was pointed at beside the page of `view`, once they are here, and says whether it did. They
+ * are for the place the reader was at when they were asked for: an answer that comes when the reader is somewhere else,
+ * also on the same page, is dropped. `still` says whether nothing else was pointed at since.
+ */
+export async function showSight(view: LibraryView, sight: Sight, still: () => boolean): Promise<boolean> {
+  const { at } = workspace.get();
+  let boards;
+  try {
+    boards = await sight.boards();
+  } catch {
+    return false; // The page itself says what is wrong with the server.
+  }
+  const now = workspace.get();
+  if (!still() || now.library !== view || now.at !== at || boards.length === 0) return false;
+  lookAt(boards);
+  return true;
+}
+
+/**
  * Shows `first` until something else is pointed at. A board comes up only once it is here, so there is never an empty
  * one in between, and only the last thing that was pointed at counts. `shown` is the row the board belongs to.
  */
@@ -31,15 +50,7 @@ export function useSight(view: LibraryView, first: Sight | null) {
   const [shown, setShown] = useState<string | null>(null);
   const point = async (sight: Sight) => {
     wanted.current = sight.id;
-    let boards;
-    try {
-      boards = await sight.boards();
-    } catch {
-      return; // The page itself says what is wrong with the server.
-    }
-    if (wanted.current !== sight.id || workspace.get().library !== view || boards.length === 0) return;
-    lookAt(boards);
-    setShown(sight.id);
+    if (await showSight(view, sight, () => wanted.current === sight.id)) setShown(sight.id);
   };
   const id = first?.id;
   // Before anything is drawn, so that the board of the thread is not seen for a moment.

@@ -173,7 +173,6 @@ function readBoard(value: unknown): Board | null {
       orientation: oneOf(stored.orientation, COLORS, side),
       trial: readTrial(stored.trial),
       show: readShow(stored.show),
-      last: readShow(stored.last),
       retry: typeof stored.retry === 'number' ? stored.retry : null,
       clue: readMarks(stored.clue),
       drawn: readDrawn(stored.drawn),
@@ -280,6 +279,31 @@ export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread
   const same = known.session === theirs.chat.sessionId && (turns === null || turns === known.turns) && known.cut === theirs.cut && JSON.stringify(known.items) === JSON.stringify(theirs.chat.items);
   if (same) return { ...theirs, chat: mine.chat, words: mine.words };
   return { ...theirs, chat: { ...theirs.chat, sessionId: theirs.chat.sessionId ?? sessionId }, unread: mine.unread || theirs.unread };
+}
+
+const same = (one: unknown, other: unknown): boolean => one === other || JSON.stringify(one) === JSON.stringify(other);
+const asKept = (board: Board | undefined) => board && { ...board, subject: keptSubject(board.subject) };
+/** What a window changes of a thread by itself, besides its boards. The conversation goes by the rules of `adopt`. */
+const OWN = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', 'later', 'watch', 'used'] as const satisfies readonly (keyof Thread)[];
+
+/**
+ * `theirs` is what another window saved, as `adopt` gives it, and `mine` has changed since `base`, which is the thread as
+ * this window last read or saved it. Each board, and each other thing of the thread, is taken from the window that
+ * changed it. What both changed stays as it is here: this window saves next, and the later one counts. Gives `theirs`
+ * itself when nothing of this window is left to save.
+ */
+export function withOwn(base: Thread, mine: Thread, theirs: Thread): Thread {
+  const before = new Map(base.boards.map((board) => [board.id, board]));
+  const here = new Map(mine.boards.filter((board) => !same(asKept(before.get(board.id)), asKept(board))).map((board) => [board.id, board]));
+  const closed = base.boards.filter((board) => !mine.boards.some((one) => one.id === board.id)).map((board) => board.id);
+  const fields = OWN.filter((key) => !same(base[key], mine[key]));
+  if (here.size + closed.length + fields.length === 0) return theirs;
+  const there = theirs.boards.filter((board) => !closed.includes(board.id));
+  const added = mine.boards.filter((board) => here.has(board.id) && !there.some((one) => one.id === board.id));
+  const boards = [...there.map((board) => here.get(board.id) ?? board), ...added];
+  const own = fields.reduce<Thread>((thread, key) => ({ ...thread, [key]: mine[key] }), theirs);
+  const next: Thread = { ...own, boards: boards.length > 0 ? boards : mine.boards };
+  return next.boards.some((board) => board.id === next.active) ? next : { ...next, active: next.boards[0]!.id };
 }
 
 /** The order to save: this window's, with the threads others opened since it last looked. */

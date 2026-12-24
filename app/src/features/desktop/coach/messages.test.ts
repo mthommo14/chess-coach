@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { BoardEvent } from '@/api/types';
 import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/features/chat/chatReducer';
+
+import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
 import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
@@ -141,9 +140,7 @@ test('a question about another board stands at the end with its answer, and not 
 });
 
 test('the tools that are left out are tools of the server', () => {
-  const server = readFileSync(join(__dirname, '../../../../../engine/src/chess_coach/coach/tools.py'), 'utf8');
-  const labels = server.slice(server.indexOf('LABELS = {'), server.indexOf('SEARCH_SECONDS'));
-  for (const name of DOES) expect(labels).toContain(`"${name}":`);
+  expect([...DOES].filter((name) => !(name in shared.tools))).toEqual([]);
 });
 
 const LEAD = { fen: START, moves: [{ uci: 'e2e4', san: 'e4', note: null }, { uci: 'e7e5', san: 'e5', note: null }] };

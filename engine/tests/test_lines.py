@@ -64,6 +64,21 @@ def test_a_square_after_a_move_is_a_word():
     assert read("After 1.e4 e5 2.Nf3 e5.") == "After 1.e4 e5 2.Nf3."
 
 
+@pytest.mark.parametrize("size", [1, 3, 500])
+def test_a_square_after_a_move_stays_a_word_where_the_line_it_is_from_goes_on(size):
+    """Black's pawn stands on d5, and the line the coach was given goes on with another pawn."""
+    fen = "r1bqrnk1/ppp1bppp/5n2/3p2B1/3P4/2NBPN2/PPQ2PPP/R4RK1 b - - 0 10"
+    told = json.dumps({"lines": [{"line": "10...Ng6 11.Rab1 c6 12.b4 Bd6"}], "fen": fen})
+    for said in (
+        "After 11.Rab1 d5 is still the pawn to watch.",
+        "After 10...Ng6 11.Rab1 d5 is still the pawn to watch, and 11...c6 holds it.",
+    ):
+        assert read(said, told, size=size) == said
+    assert read("It goes 10...Ng6 11.Rab1 d5 12.b4 Bd6 and so on.", told, size=size) == (
+        "It goes 10...Ng6 11.Rab1 c6 12.b4 Bd6 and so on."
+    )
+
+
 def test_a_line_can_go_on_from_one_in_the_same_answer():
     said = "After 1.d4 Nf6 2.c4 e6 3.Nf3 b5 White takes: 4.cxb5 a6 5.Nxe5 axb5."
     assert read(said) == "After 1.d4 Nf6 2.c4 e6 3.Nf3 b5 White takes: 4.cxb5 a6."

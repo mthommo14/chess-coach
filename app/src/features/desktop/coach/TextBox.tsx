@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Icon } from '../Icon';
+import { isComposing } from '../shell/keymap';
 
 import { MenuBtn, type MenuItem } from '../ui';
 
@@ -81,7 +82,7 @@ export function TextBox({ value, placeholder, state, menu, onWrite, onSend, onLa
               if (empty && onPaste(event.clipboardData.getData('text/plain'))) event.preventDefault();
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+              if (event.key !== 'Enter' || event.shiftKey || isComposing(event.nativeEvent)) return;
               // With nothing written there is nothing to send, and it is the page's key to go on. See shell/keymap.ts.
               if (value === '' && state === 'ready') return;
               event.preventDefault();

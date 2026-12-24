@@ -75,6 +75,33 @@ def test_a_line_starts_where_the_moves_do():
     assert found.title == "" and typed.costliest(found) == {}
 
 
+@pytest.mark.parametrize(
+    ("message", "moves", "asked"),
+    [
+        ("1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 what is the idea of a6?", 6, "what is the idea of a6?"),
+        ("1.e4 e5 2.Nf3 Nc6 should I play d4 next?", 4, "should I play d4 next?"),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6\n\nIs b5 a threat now, or can I castle?", 6,
+         "Is b5 a threat now, or can I castle?"),
+        ("1.e4 e5 2.Nf3 Nc6, what should I play? Last time I lost 1-0 with d4", 4,
+         ", what should I play? Last time I lost 1-0 with d4"),
+        ("I played 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 {the Italian} 4.c3 $1 (4.d3 Nf6) 4...Nf6 1/2-1/2 was c3 right?", 8,
+         "I played was c3 right?"),
+        ('[White "Alex"]\n[Black "Sam"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 why a6 and not d6?', 6, "why a6 and not d6?"),
+    ],
+)  # fmt: skip
+def test_a_line_ends_where_the_moves_do(message, moves, asked):
+    found = typed.game(message)
+    assert found and len(found.board.move_stack) == moves and " ".join(found.asked.split()) == asked
+    assert "cannot be read" not in typed.describe(message, "s1", check=False)
+
+
+def test_the_move_they_ask_about_after_their_moves_is_not_played_for_them():
+    said = "1.e4 e5 2.Nf3 Nc6 should I play d4 next?"
+    after_nc6 = typed.game(said).board.fen()
+    assert "They are all legal: 1.e4 e5 2.Nf3 Nc6. It ends in" in typed.describe(said, "s1", check=False)
+    assert first.calls(said, None) == [first.First("explain_move", {"fen": after_nc6, "move": "d4"})]
+
+
 def test_a_game_may_come_with_its_clocks_and_no_header():
     found = typed.game("1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Nf3 {[%clk 0:09:51]} *")
     assert found and [m.uci() for m in found.board.move_stack] == ["e2e4", "e7e5", "g1f3"]

@@ -25,6 +25,16 @@ most: 2
 
 It chooses.
 
+**Gets:** passages.
+
+**Does:** asks about each.
+
+**Hands on:** those that answer.
+
+**You see that it worked** in the trace.
+
+**When it cannot work:** the first ones go in.
+
 ## Words: asks
 
 ```
@@ -49,7 +59,8 @@ def base(tmp_path):
     folder = tmp_path / "base" / "harness"
     folder.mkdir(parents=True)
     (folder / "2-choose.md").write_text(CHOOSE, encoding="utf-8", newline="\n")
-    (folder / "7-mark.md").write_text("---\nmet: 0.5\n---\n# 7. Mark\n", encoding="utf-8", newline="\n")
+    mark = "---\nmet: 0.5\n---\n# 7. Mark\n" + "".join(f"\n**{part}:** it marks.\n" for part in harness.SAYS)
+    (folder / "7-mark.md").write_text(mark, encoding="utf-8", newline="\n")
     (folder / "MAP.md").write_text("The map.\n", encoding="utf-8", newline="\n")
     told = folder / "playbook" / "rules"
     told.mkdir(parents=True)
@@ -371,7 +382,7 @@ def test_the_change_goes_into_the_file_of_the_checkout_with_its_row(base, tmp_pa
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, encoding="utf-8", check=True).stdout
 
-    git("init", "-q")
+    git("init", "-q", "--template=")  # without the hooks that this machine gives every new repository
     git("config", "user.name", "example_player")
     git("config", "user.email", "player@example.com")
     tried = tmp_path / "TRIED.md"

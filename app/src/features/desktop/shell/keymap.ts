@@ -42,6 +42,12 @@ export interface Where {
   readonly plays: boolean;
 }
 
+/**
+ * The key belongs to a word that is being put together, as with a Japanese or a Chinese keyboard, and not to the page.
+ * Safari sends the Enter that ends such a word after the word is done, and then only the old key code says so.
+ */
+export const isComposing = (event: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>): boolean => event.isComposing || event.keyCode === 229;
+
 const PLAIN: Readonly<Record<string, KeyAct>> = {
   ArrowLeft: 'back',
   ArrowRight: 'on',

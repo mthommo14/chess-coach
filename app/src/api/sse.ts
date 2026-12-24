@@ -111,13 +111,27 @@ export interface ByteReader {
 }
 
 export interface ReadChatStreamResult {
-  /** True when the stream delivered `done`; false when it closed early or the connection broke. */
+  /** True when the stream delivered `done`; false when it closed early, the connection broke or it went silent. */
   readonly completed: boolean;
 }
 
+/** After this long without anything else the server sends `: ping`: `PING_SECONDS` in the engine's `coach/chat.py`. */
+export const PING_MS = 10_000;
+/** A stream that brings nothing for three pings is broken, though nothing has said so: the computer slept, or the network lost it. */
+export const SILENT_MS = 3 * PING_MS;
+
+/** The next chunk, or null when the read fails or nothing comes for too long. */
+function nextChunk(reader: ByteReader): Promise<{ done: boolean; value?: Uint8Array } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SILENT_MS);
+  });
+  return Promise.race([reader.read().catch(() => null), silent]).finally(() => clearTimeout(timer));
+}
+
 /**
- * Reads chat events until `done` or the end of the stream, calling `onEvent` for each. What `onEvent` throws is a fault of
- * the app and no broken connection, so it ends the reading and goes on to the caller.
+ * Reads chat events until `done`, the end of the stream or a silence, calling `onEvent` for each. What `onEvent` throws is
+ * a fault of the app and no broken connection, so it ends the reading and goes on to the caller.
  */
 export async function readChatStream(
   reader: ByteReader,
@@ -136,7 +150,7 @@ export async function readChatStream(
 
   try {
     for (;;) {
-      const chunk = await reader.read().catch(() => null);
+      const chunk = await nextChunk(reader);
       if (!chunk) return { completed: false };
       if (chunk.done) return { completed: deliver(parser.end().events) };
       if (chunk.value && deliver(parser.feed(chunk.value))) return { completed: true };

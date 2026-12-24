@@ -1,6 +1,7 @@
 """The playbook: small files, each rule in one place, and each job's notes delivered when the job starts."""
 
 import re
+from collections.abc import Iterator
 
 from chess_coach import config, level
 from chess_coach.coach import prompts, tools
@@ -17,11 +18,13 @@ def test_every_job_names_real_tools_and_no_tool_has_two_jobs():
     assert set(named) <= known and len(named) == len(set(named))
 
 
-def test_every_route_starts_with_a_tool_both_kinds_of_coach_have():
-    both = {s.name for s in tools.specs("app")} & {s.name for s in tools.specs("mcp")}
-    routes = (prompts.PLAYBOOK / "routes.md").read_text(encoding="utf-8")
-    rows = [line for line in routes.splitlines() if line.startswith("| ") and "`" in line]
-    assert rows and {t for line in rows for t in re.findall(r"`(\w+)`", line)} <= both
+def test_every_route_starts_with_a_tool_that_this_kind_of_coach_has():
+    for where, prompt in (("app", prompts.app_prompt()), ("mcp", prompts.rules_for_text_chat())):
+        table = prompt.partition("# Where to start\n")[2].partition("\n# ")[0]
+        rows = [line for line in table.splitlines() if line.startswith("| ")][1:]
+        starts = [re.findall(r"`(\w+)`", row.split("|")[-2]) for row in rows]
+        assert rows and all(starts), where
+        assert {tool for row in starts for tool in row} <= {s.name for s in tools.specs(where)}, where
 
 
 def test_only_a_chat_without_a_board_passes_moves_on():
@@ -32,13 +35,36 @@ def test_only_a_chat_without_a_board_passes_moves_on():
     assert "play_practice_move" not in prompts.contract("practice", board=True)
 
 
-def test_the_playbook_never_guesses_who_the_player_is():
-    for path in prompts.PLAYBOOK.rglob("*.md"):
-        text = path.read_text(encoding="utf-8")
-        assert "\u2014" not in text, path
-        if path.name in ("voice.md", "memory.md"):
-            continue  # these say not to write "he"
-        assert not re.search(r"\b(he|him|his|she|her)\b", text), path
+def everything_sent(monkeypatch) -> Iterator[tuple[str, str]]:
+    """Every text that a model is sent from here, each with a name: to both kinds of coach, with each job's notes with
+    a board and without, for a player of every level however it is known, and for one about whom nothing is known."""
+
+    def now(told: str) -> Iterator[tuple[str, str]]:
+        yield f"the app's prompt, {told}", prompts.app_prompt()
+        yield f"the rules for a text chat, {told}", prompts.rules_for_text_chat()
+        for job in prompts.jobs():
+            for board in (True, False):
+                yield f"{job} {'with' if board else 'without'} a board, {told}", prompts.contract(job, board=board)
+
+    yield "the instructions of the MCP server", prompts.INSTRUCTIONS
+    for name in level.STEPS:
+        for source in prompts.KNOWN_FROM:
+            monkeypatch.setattr(config, "level", lambda name=name, source=source: level.Level(name, source, 0, None))
+            yield from now(f"{name} by {source}")
+    monkeypatch.setattr(prompts, "player_name", lambda: None)
+    monkeypatch.setattr(prompts, "hosted", lambda: True)
+    monkeypatch.setattr(config, "username", lambda: "")
+    monkeypatch.setenv("CHESS_COACH_COACHING_FOCUS", "look at every check first")
+    yield from now("on the hosted copy, for nobody known")
+
+
+def test_what_a_model_is_sent_never_guesses_who_the_player_is(data_dir, monkeypatch):
+    """ "He" and "she" stand only where the coach is told never to write them."""
+    for name, text in everything_sent(monkeypatch):
+        assert "\u2014" not in text, name
+        for said in re.finditer(r"\b(he|him|his|she|her|hers)\b", text, re.IGNORECASE):
+            line = text[: said.start()].rpartition("\n")[2]
+            assert re.search(r"\bnever\b[^.]*$", line), f"{name}: {line}{said[0]}"
 
 
 def test_what_is_always_read_stays_small():

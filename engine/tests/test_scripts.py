@@ -1,0 +1,346 @@
+"""The scripts in scripts/ and the verify skill's server, run as their owner runs them.
+
+Nothing here reaches port 8000, Vercel or this computer's settings: a script runs in a tree of its own, with stand-ins
+found first for what it would start or send to.
+"""
+
+import importlib.util
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import uvicorn
+
+from chess_coach import config, players, server, state
+from tests import shell
+
+ROOT = config.ENGINE_ROOT.parent
+
+# ---------- starting ----------
+
+
+@pytest.fixture
+def backend(data_dir, monkeypatch):
+    """The real server on a port of its own, on a new installation: nobody set up and no games. With a token it is
+    the one that is started for the phone."""
+    monkeypatch.delenv("CHESS_COACH_USERNAME")
+    monkeypatch.setattr(config, "player_file", lambda: data_dir / "no-player.json")
+    monkeypatch.setenv("CHESS_COACH_WEB_DIR", str(data_dir / "no-page"))
+    running = []
+
+    def start(token: str | None = None) -> int:
+        monkeypatch.setenv("CHESS_COACH_TOKEN", token or "")
+        app = server.create_app(probe=False)
+        app.state.chat.status = "ready"
+        listening = socket.socket()
+        listening.bind(("127.0.0.1", 0))
+        one = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+        thread = threading.Thread(target=one.run, kwargs={"sockets": [listening]}, daemon=True)
+        thread.start()
+        running.append((one, thread))
+        deadline = time.monotonic() + 30
+        while not one.started:
+            assert thread.is_alive() and time.monotonic() < deadline, "the server did not start"
+            time.sleep(0.05)
+        return listening.getsockname()[1]
+
+    yield start
+    for one, thread in running:
+        one.should_exit = True
+        thread.join(30)
+
+
+@pytest.fixture
+def installed(tmp_path):
+    """The scripts in a tree of their own with the page built, so that a run leaves nothing in this one."""
+    tree = tmp_path / "tree"
+    shutil.copytree(shell.SCRIPTS, tree / "scripts")
+    (tree / "engine" / "node_modules" / "stockfish").mkdir(parents=True)
+    for folder in ("src", "public", "assets", "dist"):
+        (tree / "app" / folder).mkdir(parents=True)
+    (tree / "app" / "package.json").write_text("{}")
+    page = tree / "app" / "dist" / "index.html"
+    page.write_text("the page")
+    later = time.time() + 60
+    os.utime(page, (later, later))
+    (tmp_path / "games").mkdir()
+    return tree
+
+
+def start_sh(tree: Path, port: int, running: bool) -> tuple[subprocess.CompletedProcess, Path]:
+    """Run start.sh against the server on `port`. Returns what it said, and the file that says what it started."""
+    first, started = tree.parent / "first", tree.parent / "started"
+    # The real curl, asking the test's server. Nothing answers until the script has started one.
+    shell.stand_in(first, "curl", '[ -f "$STARTED" ] || exit 7\nPATH="${PATH#*:}"\nexec curl "${@//:8000/:$TEST_PORT}"')
+    waits = 'for _ in $(seq 150); do [ ! -f "$STARTED.stop" ] || exit 0; sleep 0.2; done'
+    shell.stand_in(first, "uv", f'echo "$*" >"$STARTED"\n{waits}')
+    if running:
+        started.write_text("")
+    try:
+        done = shell.run(
+            tree / "scripts" / "start.sh", first=first, TEST_PORT=str(port), STARTED=started.as_posix(),
+            CHESS_COACH_DATA_DIR=(tree.parent / "games").as_posix(),
+        )  # fmt: skip
+    finally:
+        started.with_name("started.stop").write_text("")
+    return done, started
+
+
+def test_start_sh_starts_before_there_are_games_or_a_player(installed, backend):
+    """The first visit asks who is playing, so the server has to be up before anybody is."""
+    done, started = start_sh(installed, backend(), running=False)
+    assert done.returncode == 0, done.stderr
+    assert "Chess Coach is running: http://localhost:8000" in done.stdout
+    assert started.read_text().strip() == "run chess-coach serve"
+
+
+@pytest.mark.parametrize(
+    ("token", "code", "says"),
+    [("secret", 1, "already running for the phone"), (None, 0, "already running: http://localhost:8000")],
+)
+def test_start_sh_tells_a_backend_for_the_phone_from_one_for_a_browser(installed, backend, token, code, says):
+    """Also with nobody set up, when an address about a player answers that there is nobody before it asks for the
+    token."""
+    done, started = start_sh(installed, backend(token), running=True)
+    assert (done.returncode, started.read_text()) == (code, ""), done.stderr
+    assert says in done.stdout + done.stderr
+
+
+# What start.ps1 asks the backend goes to the test's server.
+ELSEWHERE = r"""
+function Invoke-WebRequest { param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+    $there = $Uri.Replace(':8000', ":$env:TEST_PORT")
+    Microsoft.PowerShell.Utility\Invoke-WebRequest -Uri $there -UseBasicParsing -TimeoutSec $TimeoutSec }
+function Invoke-RestMethod { param([string]$Uri, [int]$TimeoutSec)
+    $there = $Uri.Replace(':8000', ":$env:TEST_PORT")
+    Microsoft.PowerShell.Utility\Invoke-RestMethod -Uri $there -TimeoutSec $TimeoutSec }
+"""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="start.ps1 is for Windows.")
+@pytest.mark.parametrize(
+    ("token", "code", "says"),
+    [("secret", 1, "already running for the phone"), (None, 0, "Open in a browser on this PC:  http://localhost:8000")],
+)
+def test_start_ps1_goes_on_without_games_and_knows_whom_the_backend_is_for(installed, backend, token, code, says):
+    command = f"{ELSEWHERE}\n& '{installed / 'scripts' / 'start.ps1'}' -Browser\nexit $LASTEXITCODE"
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
+        capture_output=True, encoding="utf-8", errors="replace", timeout=300, check=False,
+        env=shell.environment(TEST_PORT=str(backend(token)), CHESS_COACH_DATA_DIR=str(installed.parent / "games")),
+    )  # fmt: skip
+    assert done.returncode == code, done.stdout + done.stderr
+    assert says in done.stdout
+
+
+# ---------- deploying ----------
+
+SITE = (
+    "hosting/app.py", "hosting/trim.py", "hosting/pyproject.toml", "hosting/uv.lock", "hosting/vercel.json",
+    "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
+    "LICENSE", "NOTICE.md", "app/THIRD_PARTY_NOTICES.md", "app/public/fonts/schibsted-grotesk-OFL.txt",
+)  # fmt: skip
+NOT_COMMITTED = (
+    "engine/node_modules/stockfish/bin/stockfish-19-lite-single.js",
+    "engine/node_modules/stockfish/bin/stockfish-19-lite-single.wasm",
+    "engine/node_modules/stockfish/Copying.txt",
+    "app/node_modules/expo/package.json",
+)
+SETTINGS = (
+    "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_DB_HOST", "SUPABASE_DB_PASSWORD", "OPENROUTER_API_KEY",
+    "RESEND_API_KEY", "ALLOWED_EMAIL", "CHESS_COACH_USERNAME", "CHESS_COACH_PLAYER_NAME", "CHESS_COACH_VERCEL_SCOPE",
+)  # fmt: skip
+
+
+class Site:
+    """A throw-away repository that holds what deploy.sh sends, with an origin beside it and a Vercel that only
+    writes down what it is told."""
+
+    def __init__(self, top: Path):
+        self.tree, self.first, self.sent_to = top / "tree", top / "first", top / "sent"
+        for name in (*SITE, *NOT_COMMITTED):
+            (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.tree / name).write_text(name)
+        (self.tree / "scripts").mkdir()
+        shutil.copy(shell.SCRIPTS / "deploy.sh", self.tree / "scripts")
+        (self.tree / ".gitignore").write_text(".scratch_*/\n.env\n.local/\nnode_modules/\n")
+        (self.tree / ".env").write_text("".join(f"{name}=example\n" for name in SETTINGS))
+        self.git("init", "-q", "-b", "main")
+        self.git("init", "-q", "--bare", str(top / "origin.git"))
+        self.git("remote", "add", "origin", (top / "origin.git").as_posix())
+        self.commit("the site")
+        self.git("push", "-q", "origin", "main")
+        says = '{ printf "%s" "$*"; [ "$1 $2" != "env add" ] || printf " <%s>" "$(cat)"; echo; } >>"$SENT"'
+        builds = '[ "$1" != build ] || mkdir -p .vercel/output/functions/api.func .vercel/output/static'
+        shell.stand_in(self.first, "vercel", f"{says}\n{builds}")
+        page = """echo '<html lang="en"></html>' >"$out/index.html\""""
+        folder = 'while [ $# -gt 1 ]; do [ "$1" != --output-dir ] || out="$2"; shift; done'
+        shell.stand_in(self.first, "npx", f'{folder}\nmkdir -p "$out"\n{page}')
+        shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
+
+    def git(self, *words: str) -> str:
+        env = shell.environment(
+            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Alex", GIT_COMMITTER_NAME="Alex",
+            GIT_AUTHOR_EMAIL="alex@example.com", GIT_COMMITTER_EMAIL="alex@example.com",
+        )  # fmt: skip
+        done = subprocess.run(["git", "-c", "core.autocrlf=false", *words], cwd=self.tree, env=env,
+                              capture_output=True, text=True, check=True)  # fmt: skip
+        return done.stdout.strip()
+
+    def commit(self, message: str) -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def deploy(self, *options: str) -> subprocess.CompletedProcess:
+        return shell.run(self.tree / "scripts" / "deploy.sh", *options, first=self.first, SENT=self.sent_to.as_posix())
+
+    def sent(self) -> list[str]:
+        """What Vercel was told, a line for each time, with what a setting was given after it."""
+        return self.sent_to.read_text().splitlines() if self.sent_to.exists() else []
+
+    def setting(self, name: str) -> str | None:
+        told = [line for line in self.sent() if line.startswith(f"env add {name} ")]
+        return told[-1].partition(" <")[2].removesuffix(">") if told else None
+
+    def deployed(self) -> list[str]:
+        return [line for line in self.sent() if line.startswith("deploy ")]
+
+
+@pytest.fixture
+def site(tmp_path) -> Site:
+    return Site(tmp_path)
+
+
+def test_a_player_taken_off_the_list_is_taken_off_the_site(site, monkeypatch):
+    """Vercel keeps a setting that is not sent again, and the site went on showing the player who was removed."""
+    listed = [{"id": "friend", "username": "example_friend", "name": "Sam", "data": ".local/players/friend/data"}]
+    (site.tree / ".local").mkdir()
+    (site.tree / ".local" / "players.json").write_text(json.dumps(listed))
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert json.loads(site.setting("CHESS_COACH_MORE_PLAYERS")) == [
+        {"id": "friend", "username": "example_friend", "name": "Sam"}
+    ]
+
+    (site.tree / ".local" / "players.json").write_text("[]")
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    monkeypatch.setenv("CHESS_COACH_MORE_PLAYERS", site.setting("CHESS_COACH_MORE_PLAYERS"))
+    assert players.more() == [], "the site reads what was sent as nobody"
+    assert site.deployed() == []
+
+
+def test_the_list_is_sent_as_empty_when_there_never_was_one(site):
+    done = site.deploy("--settings-only")
+    assert done.returncode == 0, done.stderr
+    assert site.setting("CHESS_COACH_MORE_PLAYERS") == "[]"
+
+
+def test_the_live_site_is_only_replaced_from_a_commit_that_others_can_read(site):
+    """Its notice links to the commit it was made from, as the licence asks."""
+    (site.tree / "LICENSE").write_text("changed and not committed")
+    done = site.deploy("--production")
+    assert done.returncode == 1 and "not committed" in done.stderr, done.stdout + done.stderr
+    assert site.sent() == []
+
+    site.commit("a change that stays here")
+    done = site.deploy("--production")
+    assert done.returncode == 1 and "not on origin" in done.stderr, done.stdout + done.stderr
+    assert site.sent() == []
+
+    site.git("push", "-q", "origin", "main")
+    done = site.deploy("--production")
+    assert done.returncode == 0, done.stderr
+    [told] = site.deployed()
+    assert "--environment production" in told
+    origin = site.git("remote", "get-url", "origin").removesuffix(".git")
+    says = (site.tree / ".scratch_deploy" / "NOTICE.md").read_text().splitlines()[0]
+    assert says == f"The source code of this copy: {origin}/tree/{site.git('rev-parse', 'HEAD')}"
+
+
+@pytest.mark.parametrize("options", [(), ("--production", "--dry-run")])
+def test_a_preview_and_a_trial_only_warn(site, options):
+    (site.tree / "LICENSE").write_text("changed and not committed")
+    done = site.deploy(*options)
+    assert done.returncode == 0, done.stderr
+    assert "not committed" in done.stderr
+    assert bool(site.deployed()) is ("--dry-run" not in options)
+
+
+def test_only_what_is_named_is_laid_out_and_nothing_is_sent(site):
+    (site.tree / "engine" / "src" / "chess_coach" / "__pycache__").mkdir()
+    (site.tree / "engine" / "src" / "chess_coach" / "__pycache__" / "server.pyc").write_text("compiled")
+    staged = site.tree.parent / "staged"
+    done = site.deploy("--stage", staged.as_posix())
+    assert done.returncode == 0, done.stderr
+    assert site.sent() == []
+    found = {file.relative_to(staged).as_posix() for file in staged.rglob("*") if file.is_file()}
+    assert found == {
+        "app.py", "trim.py", "pyproject.toml", "uv.lock", "vercel.json", ".vercelignore",
+        "engine/src/chess_coach/server.py", "third_party/lichess-puzzler-tagger/tagger.py", "ai-games/one.json",
+        "stockfish/stockfish-19-lite-single.js", "stockfish/stockfish-19-lite-single.wasm", "stockfish/Copying.txt",
+        "LICENSE", "NOTICE.md", "THIRD_PARTY_NOTICES.md", "schibsted-grotesk-OFL.txt",
+    }  # fmt: skip
+    assert (staged / "app.py").read_text() == "hosting/app.py"
+
+
+# ---------- the verify skill's server ----------
+
+
+@pytest.fixture
+def verify(tmp_path, monkeypatch):
+    """The skill's serve.py, in a checkout of its own that has data and settings to keep away from."""
+    spec = importlib.util.spec_from_file_location("verify_serve", ROOT / ".claude" / "skills" / "verify" / "serve.py")
+    serve = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(serve)
+    root = tmp_path / "checkout"
+    monkeypatch.setattr(serve, "ROOT", root)
+    monkeypatch.setattr(serve, "ENGINE", root / "engine")
+    monkeypatch.setattr(serve, "OWN", root / ".scratch_verify")
+    (root / "engine" / "data").mkdir(parents=True)
+    (root / "engine" / "data" / "player.json").write_text('{"name": "Alex"}')
+    monkeypatch.setattr(os, "environ", dict(os.environ))  # whatever it sets ends with the test
+    monkeypatch.setattr(config, "player_file", config.player_file)  # and whatever it replaces
+    return serve
+
+
+def test_the_verify_server_keeps_a_listed_player_in_its_copy(verify):
+    """One whose data has a folder of its own, outside engine/data: pressing things as them changed the real one."""
+    theirs = verify.ROOT / ".local" / "players" / "friend" / "data"
+    theirs.mkdir(parents=True)
+    (theirs / "player.json").write_text('{"name": "Sam"}')
+    listed = [{"id": "friend", "username": "example_friend", "name": "Sam", "data": str(theirs)}]
+    os.environ["CHESS_COACH_MORE_PLAYERS"] = json.dumps(listed)
+
+    verify.settle(empty=False, web=verify.ROOT / "web")
+
+    copy = verify.OWN / "data"
+    [friend] = players.more()
+    assert friend.data.is_relative_to(copy) and config.shared_dir() == copy.resolve()
+    with config.playing_as(friend):
+        assert config.player_name() == "Sam"
+        state.init()
+        state.record_attempt("a-puzzle", "failed", False, 1, 0, 1000, None)
+    assert (friend.data / "state.sqlite").exists()
+    assert [file.name for file in theirs.iterdir()] == ["player.json"]
+
+
+def test_the_empty_verify_server_has_nobody(verify, tmp_path):
+    """Also on a computer whose settings name a player: a first visit is shown only when nobody is here."""
+    named = tmp_path / "player.json"
+    named.write_text('{"username": "example_player", "name": "Alex"}')
+    config.player_file = lambda: named
+    os.environ["CHESS_COACH_MORE_PLAYERS"] = '[{"id": "friend", "username": "example_friend"}]'
+    assert players.usual_is_here() and players.more()
+
+    verify.settle(empty=True, web=verify.ROOT / "web")
+
+    assert not players.usual_is_here() and players.everyone() == []
+    assert list((verify.OWN / "data").iterdir()) == []

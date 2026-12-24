@@ -18,7 +18,7 @@ import { engine, STEP_DEPTH, useEngine } from '../engine/engine';
 import { stepOf } from '../engine/steps';
 import { resumeJobs } from '../jobs';
 import { openingLine } from '../lessonModel';
-import { invalidate, reload } from '../resource';
+import { invalidate, readFailed, reload } from '../resource';
 import { todayTried } from './today';
 import { goingOf, goOnOne } from '../store/going';
 import { pauseShow, scoreStep } from '../store/layers';
@@ -274,16 +274,22 @@ function useComingBack() {
       resumeJobs();
       readAll();
       readKnown().catch(() => undefined);
+      engine.wake();
+    };
+    // What could not be read is asked for once more. When the server is back, `resource.ts` does that by itself.
+    const again = () => {
+      read();
+      readFailed();
     };
     const watch = () => {
       const hidden = document.visibilityState === 'hidden';
       engine.rest(hidden);
       if (hidden) change((now) => hold(pauseShow(now)));
-      else read();
+      else again();
     };
     watch();
     document.addEventListener('visibilitychange', watch);
-    window.addEventListener('online', read);
+    window.addEventListener('online', again);
     const leave = onServerBack(() => {
       read();
       sendUnsent();
@@ -291,7 +297,7 @@ function useComingBack() {
     return () => {
       leave();
       document.removeEventListener('visibilitychange', watch);
-      window.removeEventListener('online', read);
+      window.removeEventListener('online', again);
     };
   }, []);
 }

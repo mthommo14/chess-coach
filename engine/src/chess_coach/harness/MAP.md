@@ -2,6 +2,7 @@
 
 One file a step, in the order things happen.
 Each says what the step gets, does and hands on, how you see that it worked, and what happens when it cannot work.
+Each of the five begins one line in bold, such as `**Hands on`, and a file that lacks one stops the app.
 Its numbers stand at the top, and the exact words that a model is sent stand under `## Words`.
 
 | Step | What it is for | The code that does it |
@@ -33,4 +34,5 @@ What else a question draws on, each in its own place:
 5. Keep the change only when it helped.
 
 `## Still in the code` at the end of a step names what has not moved here yet, by its module and its name.
+Each line there reads ``- `coach.jev.MODEL`: what it is``, and one of another shape, or the same place twice, stops the app too.
 A word or a number has one home: when it moves here, the code reads it from here.

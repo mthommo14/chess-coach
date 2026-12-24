@@ -7,6 +7,7 @@ import type { AssistantItem } from '@/features/chat/chatReducer';
 
 import { Icon } from '../Icon';
 import { hasKeys } from '../shell/first/focusBack';
+import { isComposing } from '../shell/keymap';
 import { Btn, Field, MenuBtn } from '../ui';
 
 /** The server keeps no more of a line. */
@@ -87,7 +88,7 @@ function Why({ asks, words, onEnd, onLeave }: {
         onLeave();
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        if (event.key !== 'Escape' || isComposing(event.nativeEvent)) return;
         event.currentTarget.reset();
         onLeave();
       }}

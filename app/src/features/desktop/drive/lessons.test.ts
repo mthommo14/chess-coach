@@ -5,6 +5,7 @@ import type { LessonLine, Lesson, Walk } from '@/api/types';
 import { drillOf } from '../store/subjects';
 import { START_FEN } from '../store/model';
 import { lineFrom } from '../store/line';
+import { hideToast } from '../toast';
 import { walkBoard, walkStep } from '../store/walk';
 import { workspace } from '../store/workspace';
 import { drillLesson, goOn, lookAt, teach, visit } from './actions';
@@ -17,6 +18,10 @@ const step = (id: string, says: string): Walk =>
     board: { id, kind: 'position', fen: START_FEN, orientation: 'white', caption: '', arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null, lead: null },
   }) as unknown as Walk;
 const said = () => JSON.stringify(workspace.active().chat.items);
+afterAll(() => {
+  workspace.keepNow();
+  hideToast();
+});
 
 test('pressing play on the page of lessons opens the thread of the lesson, and goes on there', async () => {
   const goWalk = jest.spyOn(api, 'goWalk').mockResolvedValue(step('two', 'Now the bishop.'));

@@ -40,6 +40,7 @@ class Run:
         self.name = name
         self.talks = {f"{n}.{i}": talk for (n, i), talk in threads.talks(name).items()}
         self.marks, self.scores = threads.kept_marks(name), marking.of_run(name)
+        self.asked = marking.asked(name)
         lost, self.again = blame.kept(name)
         self.lost = {(one.talk, one.turn, one.at): one for one in lost}
         self.about = _about(name)
@@ -220,11 +221,11 @@ def _head(runs: Sequence[Run]) -> Iterator[str]:
     for run in runs:
         if values := list(run.scores.values()):
             title = f"{run.name}, marked by Claude"
-            yield _number(f"{statistics.mean(values):.2f}", title, f"give or take {marking.spread(values):.2f}")
+            more = f"{marking.off_by(marking.spread(values))}, {len(values)} of {run.asked} asked"
+            yield _number(f"{statistics.mean(values):.2f}", title, more)
     if len(runs) > 1 and all(run.scores for run in runs):
         by, off, n = marking.difference(runs[0].scores, now.scores)
-        told = f"give or take {off:.2f} over {n} conversations: {'more than' if abs(by) > off else 'may be'} luck"
-        yield _number(f"{by:+.2f}", f"from {runs[0].name}", told)
+        yield _number(f"{by:+.2f}", f"from {runs[0].name}", marking.luck(by, off, n))
     yield "</div>"
 
 

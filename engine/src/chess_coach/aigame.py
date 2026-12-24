@@ -99,13 +99,15 @@ class Choice:
 
 async def choose(ask, board: chess.Board) -> Choice:
     """The move a model picks, asked again when it is not a legal one."""
+    from chess_coach.coach.board import parse_move  # which imports this module
+
     refused: list[str] = []
     complaint = None
     for _ in range(TRIES):
         answer = await ask(turn_prompt(board, complaint)) or {}
         text = str(answer.get("move", "")).strip()
         try:
-            return Choice(board.parse_san(text), str(answer.get("said", "")).strip().replace("\u2014", "-"),
+            return Choice(parse_move(board, text), str(answer.get("said", "")).strip().replace("\u2014", "-"),
                           tuple(refused))  # fmt: skip
         except ValueError:
             refused.append(text)

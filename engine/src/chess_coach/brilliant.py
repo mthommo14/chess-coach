@@ -5,7 +5,7 @@ The rule is this app's own, in words a player can check on the board (docs/api.m
 1. It gives something up. If the other side takes a piece, they come out at least 2 points ahead, after everything that
    can be taken in return. A pawn that becomes less than a queen gives up the queen it could have been.
 2. It is a choice: not the answer to a check, and another legal move would have cost no more than a pawn, or at least 2
-   points less.
+   points less. Beside a move that takes back, one that leaves the piece that took has lost it already.
 3. It is clearly the best move: Stockfish puts it first, or as good as, and every other move well behind.
 4. It is sound: the side that plays it is not worse against the best defence.
 5. The game was not won anyway: the best other move leaves it open.
@@ -25,7 +25,7 @@ import chess.engine
 from chess_coach import events
 from chess_coach.stockfish import score_cp, win_pct
 
-VERSION = 3  # bump when the rule, the kinds or the score change, so that what was worked out with it is made again
+VERSION = 4  # bump when the rule, the kinds or the score change, so that what was worked out with it is made again
 LEAST = 2  # points given up
 AS_GOOD = 2.0  # points of win chance: two searches of the best move can differ by that much
 CLEAR = 5.0  # every other move is at least an inaccuracy
@@ -59,12 +59,22 @@ def _just_taken(board: chess.Board) -> Taken:
 
 
 def _won_by(board: chess.Board, move: chess.Move, taken: Taken = NOTHING) -> int:
-    """The points a move takes or makes at once. Taking back is the other half of a trade: it wins the difference."""
+    """The points a move takes or makes at once. Taking back is the other half of a trade: it wins the difference, and
+    never less than nothing, because what was lost before it is not this move's doing."""
     piece = board.piece_type_at(move.to_square)
     points = VALUES[piece] if piece else int(board.is_en_passant(move))
     if move.to_square == taken[0]:
-        points -= taken[1]
+        points = max(0, points - taken[1])
     return points + (VALUES[move.promotion] - 1 if move.promotion else 0)
+
+
+def _owed(board: chess.Board, taken: Taken) -> int:
+    """How far a move that does not take back is behind one that does: the piece that took, up to what it took.
+    Nothing when no move can take it back."""
+    square, points = taken
+    if not points or not any(board.generate_legal_captures(chess.BB_ALL, chess.BB_SQUARES[square])):
+        return 0
+    return min(points, VALUES[board.piece_type_at(square)])
 
 
 def _by_taking(board: chess.Board, enough: int = 100, deep: int = 4, taken: Taken = NOTHING) -> int:
@@ -125,8 +135,17 @@ def gift(board: chess.Board, move: chess.Move) -> Gift | None:
     if found is None:
         return None
     least = max(LEAST - 1, found.cost - LEAST)
+    owed = _owed(board, taken) if move.to_square == taken[0] else 0
     others = (other for other in board.legal_moves if other != move)
-    return found if any(_cost(board, other, taken, least) is None for other in others) else None
+    return found if any(_spares(board, other, taken, least, owed) for other in others) else None
+
+
+def _spares(board: chess.Board, other: chess.Move, taken: Taken, least: int, owed: int) -> bool:
+    """Whether `other` would have cost no more than `least`. Beside a move that takes back, one that does not is `owed`
+    behind before anything else is taken, and what it takes back later then counts in full."""
+    if not owed or other.to_square == taken[0]:
+        return _cost(board, other, taken, least) is None
+    return owed <= least and _cost(board, other, NOTHING, least - owed) is None
 
 
 # ---------- kinds ----------

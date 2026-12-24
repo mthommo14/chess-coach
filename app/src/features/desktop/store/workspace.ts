@@ -1,15 +1,16 @@
 // The one store behind the workspace. The rules are the pure functions beside this file; here they are applied, kept
 // in the browser and handed to the views. Each thread has an entry of its own, so two windows do not write over each
-// other: a window saves only the threads it has changed, and takes over what another has saved.
+// other: a window saves only the threads it has changed, and takes over what another has saved. Where both have changed
+// the same thread, each board and each other thing of it is taken from the window that changed it.
 import { useSyncExternalStore } from 'react';
 
 import { becomePlayer, keyFor } from '@/api/player';
 import { localId } from '@/lib/ids';
 
 import { showToast } from '../toast';
-import type { Board, Look, Thread, Workspace } from './model';
-import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore } from './persist';
-import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, placeOf, threadOf } from './threads';
+import type { Board, Thread, Workspace } from './model';
+import { adopt, follow, indexOf, keptThread, mergeOrder, readIndex, readThread, restore, withOwn } from './persist';
+import { activeThread, boardOnShow, changeBoard, changeThread, homeOf, isLooking, threadOf } from './threads';
 import { BOARD_1, INDEX_1, readRow, threadsFrom } from './version1';
 
 // Each player's own, and worked out when it is used: a first visit ends in the same page with a player.
@@ -182,13 +183,15 @@ function onStorage({ key, newValue }: StorageEvent) {
   }
   if (!key.startsWith(threadKey(''))) return;
   const mine = threadOf(space, key.slice(threadKey('').length));
-  // Something changed here since the last save goes first; it is about to be saved.
-  if (!mine || (saved.has(mine.id) && saved.get(mine.id)!.thread !== mine)) return;
-  const theirs = readThread(load(key));
-  if (!theirs) return;
-  const next = adopt(mine, theirs);
-  saved.set(mine.id, { thread: next, text: newValue });
+  const written = mine && readThread(load(key));
+  if (!mine || !written) return;
+  const theirs = adopt(mine, written);
+  // What changed here since the last save stays, and is saved next with what the other window changed.
+  const base = saved.get(mine.id)?.thread ?? mine;
+  const next = base === mine ? theirs : withOwn(base, mine, theirs);
+  saved.set(mine.id, { thread: theirs, text: newValue });
   set(changeThread(space, mine.id, () => next));
+  if (next !== theirs) later();
 }
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -207,7 +210,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 const onShow = () => boardOnShow(read());
 const activeOne = () => activeThread(read());
-const place = () => placeOf(read());
 
 export const workspace = {
   get: read,
@@ -275,11 +277,6 @@ export const workspace = {
     set(space);
     save();
   },
-  /** Forgets what is open, and shows a new thread instead. */
-  startOver() {
-    forgetAll();
-    set(read());
-  },
 };
 
 /** The whole workspace. The value is the store's own, so React and its compiler see every change. */
@@ -290,6 +287,3 @@ export const useThread = (): Thread => useSyncExternalStore(workspace.subscribe,
 
 /** The board on show. */
 export const useBoard = (): Board => useSyncExternalStore(workspace.subscribe, onShow, onShow);
-
-/** The boards on show: those of the thread, or those of the open page of the library. */
-export const usePlace = (): Look => useSyncExternalStore(workspace.subscribe, place, place);

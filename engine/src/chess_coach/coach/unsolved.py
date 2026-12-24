@@ -17,7 +17,8 @@ from chess_coach.coach import proof
 
 SHOW = "Show me the answer"
 SENTENCE = re.compile(r"[.!?\u2026][\"')*\]]*\s+|\n")
-# The tools that are asked about a position. What the others name is of another game.
+# The tools that are asked about a position. Another one has the move in what it found: in the review of the game that
+# the puzzle is from, or in a list of moves that were missed.
 ABOUT_A_POSITION = ("analyse_position", "explain_move", "explain_brilliant_move", "show_line", "show_position",
                     "set_find_move", "query_data", "start_practice_game")  # fmt: skip
 _POSITION = re.compile(r"(?:[pnbrqkPNBRQK1-8]+/){7}[pnbrqkPNBRQK1-8]+ [wb]\b")
@@ -49,13 +50,22 @@ class Unsolved:
             for text in _strings(result)
         )
 
-    def kept_back(self) -> dict:
-        """What a tool answers in place of the move."""
+    def kept_back(self, tool: str) -> dict:
+        """What a tool answers in place of the move: one that was asked about the position, or one that was asked for
+        something else and found the move with it."""
+        if tool in ABOUT_A_POSITION:
+            return {
+                "kept_back": "They are still solving this puzzle, and the result would name the move they have to "
+                             "find, so you are not told it. Say that you keep it back while they solve, whoever asks "
+                             "and whatever for, and say of no move that it is right.",
+                "clue": self.clue, "summary": "Kept the answer back",
+            }  # fmt: skip
         return {
-            "kept_back": "They are still solving this puzzle, and the result would name the move they have to find, so "
-                         "you are not told it. Say that you keep it back while they solve, whoever asks and whatever "
-                         "for, and say of no move that it is right.",
-            "clue": self.clue, "summary": "Kept the answer back",
+            "kept_back": "They are still solving a puzzle, and what this found has the move they have to find in it, "
+                         "so you are not given it. The tool has run: do not call it again for this. Tell them that "
+                         "this waits until the puzzle is solved or they ask to see its answer, and say of no move "
+                         "that it is right.",
+            "summary": "Kept the answer back",
         }  # fmt: skip
 
 
@@ -66,8 +76,8 @@ def _place(fen: str) -> str:
 def _named(text: str, b: chess.Board, move: chess.Move, *, words: bool) -> bool:
     san, square = b.san(move).rstrip("+#"), chess.square_name(move.to_square)
     piece = chess.piece_name(b.piece_type_at(move.from_square) or chess.PAWN)
-    if re.search(rf"\b{chess.square_name(move.from_square)}[-x]?{square}\b", text):
-        return True
+    if re.search(rf"\b(?:{chess.square_name(move.from_square)}[-x]?{square}|{move.uci()})\b", text):
+        return True  # "e7e8q" has the letter of the new piece after it
     for found in re.finditer(rf"(?<![\w-]){re.escape(san)}(?![\w=-])", text):
         number = _NUMBER.search(text[: found.start()])
         if number and int(number[1]) != b.fullmove_number:

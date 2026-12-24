@@ -386,10 +386,14 @@ def restore_chat(session_id: str, since: str) -> None:
         )
 
 
-def forget_chats(before: str) -> None:
-    """Delete every word of the conversations that were put away before then."""
+def forget_chats(before: str) -> list[str]:
+    """Delete every word of the conversations that were put away before then. Returns the Claude sessions they went on
+    in: Claude Code keeps a file of each on this computer, which `chat.forget_claudes` deletes."""
     with connect() as con:
-        gone = [r[0] for r in con.execute("SELECT session_id FROM chat_sessions WHERE deleted_at < ?", (before,))]
+        found = con.execute(
+            "SELECT session_id, sdk_session_id FROM chat_sessions WHERE deleted_at < ?", (before,)
+        ).fetchall()
+        gone = [r[0] for r in found]
         for table in ("chat_messages", "chat_history", "turn_traces", "board_events", "chat_sessions") if gone else ():
             con.execute(f"DELETE FROM {table} WHERE session_id IN ({_marks(gone)})", gone)
         # Code from before the traces deletes a conversation without them.
@@ -399,6 +403,7 @@ def forget_chats(before: str) -> None:
         )
     if gone:
         _forget_report()
+    return [r[1] for r in found if r[1]]
 
 
 def report_file() -> Path:

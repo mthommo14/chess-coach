@@ -145,6 +145,12 @@ def test_search_finds_the_note_a_player_would_mean():
     assert notesearch.search("zzzzqqq") == []
 
 
+@pytest.mark.parametrize("passed", ["--", "0000", "Z0", "@@@@"])
+def test_a_pass_in_a_question_is_not_one_of_its_moves(passed):
+    assert notesearch.moves_in(f"is 1.e4 {passed} any good") == (["e4"], ["e2e4"])
+    assert notesearch.moves_in(f"{passed} what is 1.e4 c6") == (["e4", "c6"], ["e2e4", "c7c6"])
+
+
 def test_search_understands_how_people_ask():
     """How many of over four hundred everyday questions find the right note: see data/questions.tsv."""
     ids = knowledge.notes()

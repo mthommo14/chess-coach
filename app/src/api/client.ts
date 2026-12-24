@@ -221,14 +221,14 @@ async function answerTo<T>(path: string, init: { method?: string; body?: unknown
   return (await response.json()) as T;
 }
 
-const post = <T>(path: string, body: unknown = {}, signal?: AbortSignal) => requestJson<T>(path, { method: 'POST', body, signal });
+const post = <T>(path: string, body: unknown = {}) => requestJson<T>(path, { method: 'POST', body });
 const chatPath = (id: string) => `/chat/${encodeURIComponent(id)}`;
 const walkPath = (id: string) => `/walks/${encodeURIComponent(id)}`;
 const aiGamePath = (id: string) => `/ai-games/${encodeURIComponent(id)}`;
 
 export const api = {
-  health: async (signal?: AbortSignal) => {
-    const health = await requestJson<Health>('/health', { signal, limit: HEALTH_MS });
+  health: async () => {
+    const health = await requestJson<Health>('/health', { limit: HEALTH_MS });
     coachIs(health.claude);
     return health;
   },
@@ -238,57 +238,54 @@ export const api = {
   /** Opens an invite link: signs this browser in for 30 days. */
   join: (secret: string, email: string) => requestJson<OkResponse>('/join', { method: 'POST', body: { secret, email } }),
   signOut: () => requestJson<OkResponse>('/sign-out', { method: 'POST' }),
-  profile: (signal?: AbortSignal) => requestJson<Profile>('/profile', { signal }),
-  puzzleSets: async (signal?: AbortSignal) =>
-    (await requestJson<{ sets: PuzzleSetSummary[] }>('/puzzle-sets', { signal })).sets,
-  puzzleSet: (id: string, signal?: AbortSignal) =>
-    requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`, { signal }),
+  profile: () => requestJson<Profile>('/profile'),
+  puzzleSets: async () => (await requestJson<{ sets: PuzzleSetSummary[] }>('/puzzle-sets')).sets,
+  puzzleSet: (id: string) => requestJson<PuzzleSet>(`/puzzle-sets/${encodeURIComponent(id)}`),
   /** What an endless set has after the first `have` puzzles. It gets another when there is none. */
   morePuzzles: async (id: string, have: number) => (await post<{ puzzles: Puzzle[] }>(`/puzzle-sets/${encodeURIComponent(id)}/more`, { have })).puzzles,
   postAttempt: (attempt: AttemptRequest) =>
     requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
   /** The conversation, with the same events of each answer that the stream of it let through. */
-  chat: async (sessionId: string, signal?: AbortSignal) =>
-    (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId), { signal })).turns.map((turn): ChatTurn => ({ ...turn, events: turn.events.filter(isChatEvent) })),
+  chat: async (sessionId: string) =>
+    (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId))).turns.map((turn): ChatTurn => ({ ...turn, events: turn.events.filter(isChatEvent) })),
   interrupt: (sessionId: string) => post<OkResponse>(`${chatPath(sessionId)}/interrupt`),
   /** Keeps what the player says about an answer. Null takes it back. */
   hear: (sessionId: string, turn: number, said: Heard | null) =>
     requestJson<{ heard: Heard | null }>(`${chatPath(sessionId)}/turns/${turn}/heard`, { method: 'PUT', body: said ?? { verdict: null } }),
   /** The player's conversations, the one used last first. `before` is the `next` of the page before. */
-  chats: (before: string | null = null, signal?: AbortSignal) =>
-    requestJson<ChatsPage>(`/chats?limit=100${before ? `&before=${encodeURIComponent(before)}` : ''}`, { signal }),
+  chats: (before: string | null = null) => requestJson<ChatsPage>(`/chats?limit=100${before ? `&before=${encodeURIComponent(before)}` : ''}`),
   changeChat: (sessionId: string, change: { readonly name?: string | null; readonly color?: string | null }) =>
     requestJson<ChatSummary>(chatPath(sessionId), { method: 'PATCH', body: change }),
   deleteChat: (sessionId: string) => requestJson<OkResponse>(chatPath(sessionId), { method: 'DELETE' }),
   restoreChat: (sessionId: string) => post<ChatSummary>(`${chatPath(sessionId)}/restore`),
   startWalk: (request: WalkRequest) => post<Walk>('/walks', request),
-  walks: async (signal?: AbortSignal) => (await requestJson<{ walks: WalkSummary[] }>('/walks', { signal })).walks,
-  walk: (id: string, signal?: AbortSignal) => requestJson<Walk>(walkPath(id), { signal }),
+  walks: async () => (await requestJson<{ walks: WalkSummary[] }>('/walks')).walks,
+  walk: (id: string) => requestJson<Walk>(walkPath(id)),
   goWalk: (id: string, go: WalkGo) => post<Walk>(`${walkPath(id)}/go`, go),
   tryInWalk: (id: string, move: string) => post<WalkReply>(`${walkPath(id)}/try`, { move }),
   helpInWalk: (id: string, show: boolean) => post<WalkReply>(`${walkPath(id)}/help`, { show }),
   watch: (request: WatchRequest) => post<WatchAnswer>('/watch', request),
-  aiPlayers: (signal?: AbortSignal) => requestJson<AiPlayers>('/ai-players', { signal }),
-  aiGames: (signal?: AbortSignal) => requestJson<AiGamesPage>('/ai-games', { signal }),
-  aiGame: (id: string, signal?: AbortSignal) => requestJson<AiGame>(aiGamePath(id), { signal }),
+  aiPlayers: () => requestJson<AiPlayers>('/ai-players'),
+  aiGames: () => requestJson<AiGamesPage>('/ai-games'),
+  aiGame: (id: string) => requestJson<AiGame>(aiGamePath(id)),
   startAiGame: (request: AiGameRequest) => post<AiGame>('/ai-games', request),
   tellAiGame: (id: string, what: 'pause' | 'resume' | 'stop') => post<AiGame>(`${aiGamePath(id)}/${what}`),
   /** `seen` is how many moves the player saw, so that a move is never made in a position they did not see. */
   moveInAiGame: (id: string, move: string, seen: number) => post<AiGame>(`${aiGamePath(id)}/moves`, { move, seen }),
-  brilliant: (signal?: AbortSignal) => requestJson<BrilliantPage>('/brilliant', { signal }),
+  brilliant: () => requestJson<BrilliantPage>('/brilliant'),
   startBrilliantToday: () => post<PuzzleSetSummary>('/brilliant/today'),
   /** `before` is the move that led to the position, when it is known: to take back is not the same as to take. */
   whyBrilliant: (fen: string, move: string, before: { readonly lead_in: string; readonly fen_before_lead_in: string } | null = null) => post<BrilliantWhy>('/brilliant/why', { fen, move, ...before }),
-  encyclopedia: (signal?: AbortSignal) => requestJson<Encyclopedia>('/encyclopedia', { signal }),
+  encyclopedia: () => requestJson<Encyclopedia>('/encyclopedia'),
   searchEncyclopedia: (words: string, signal?: AbortSignal) =>
     requestJson<EncyclopediaFound>(`/encyclopedia/search?q=${encodeURIComponent(words)}`, { signal }),
   /** The id of a note is its topic and its own name, with a slash between them. */
-  note: (id: string, signal?: AbortSignal) => requestJson<Note>(`/encyclopedia/${id.split('/').map(encodeURIComponent).join('/')}`, { signal }),
+  note: (id: string) => requestJson<Note>(`/encyclopedia/${id.split('/').map(encodeURIComponent).join('/')}`),
   /** The player the page is about, with their level. */
-  player: (signal?: AbortSignal) => requestJson<PlayerDetails>('/player', { signal }),
+  player: () => requestJson<PlayerDetails>('/player'),
   changePlayer: (change: PlayerChange) => requestJson<PlayerDetails>('/player', { method: 'PATCH', body: change }),
   /** What the coach keeps about the player: the plan, and its notes. */
-  kept: (signal?: AbortSignal) => requestJson<Kept>('/notes', { signal }),
+  kept: () => requestJson<Kept>('/notes'),
   /** A note or the plan, for good. */
   deleteKept: (id: string) => requestJson<OkResponse>(`/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** Nothing is erased: `restorePlayer` brings them back. */
@@ -296,7 +293,7 @@ export const api = {
   removedPlayers: () => requestJson<{ players: RemovedPlayer[] }>('/players/removed'),
   restorePlayer: (id: string) => post<PlayerDetails>('/players/restore', { id }),
   /** Whether an account exists, and who it is, before anything is added. */
-  lookUp: (site: PlayerSite, username: string, signal?: AbortSignal) => post<Account>('/players/look-up', { site, username }, signal),
+  lookUp: (site: PlayerSite, username: string) => post<Account>('/players/look-up', { site, username }),
   addPlayer: (player: NewPlayer) => post<PlayerDetails>('/players', player),
   /** `q` is words to find: an opponent, an opening. `yours` false gives the games of others that were kept. */
   games: (query: { readonly q?: string; readonly outcome?: GameOutcome; readonly speed?: GameSpeed; readonly yours?: boolean; readonly limit: number; readonly offset?: number }, signal?: AbortSignal) =>
@@ -304,31 +301,31 @@ export const api = {
       `/games?limit=${query.limit}&offset=${query.offset ?? 0}${query.outcome ? `&outcome=${query.outcome}` : ''}${query.speed ? `&time_class=${query.speed}` : ''}${query.yours === false ? '&yours=false' : ''}${query.q ? `&q=${encodeURIComponent(query.q)}` : ''}`,
       { signal },
     ),
-  game: (id: string, signal?: AbortSignal) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`, { signal }),
+  game: (id: string) => requestJson<GameReview>(`/games/${encodeURIComponent(id)}`),
   /** A pasted game, or the address of one. Nothing is kept yet. */
-  readGame: (text: string, signal?: AbortSignal) => post<ReadGame>('/games/read', { text }, signal),
+  readGame: (text: string) => post<ReadGame>('/games/read', { text }),
   keepGame: (game: KeepGame) => post<{ id: string; job: Job }>('/games', game),
-  jobs: async (signal?: AbortSignal) => (await requestJson<{ jobs: Job[] }>('/jobs', { signal })).jobs,
-  job: (id: string, signal?: AbortSignal) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }),
+  jobs: async () => (await requestJson<{ jobs: Job[] }>('/jobs')).jobs,
+  job: (id: string) => requestJson<Job>(`/jobs/${encodeURIComponent(id)}`),
   startJob: (job: JobRequest) => requestJson<Job>('/jobs', { method: 'POST', body: job }),
   /** A game against Stockfish on the app's own board, so that the path and the coach know of it. */
   keepPracticeGame: (id: string, game: PlayedGame) => requestJson<{ id: string; result: string | null }>(`/practice-games/${encodeURIComponent(id)}`, { method: 'PUT', body: game }),
-  strength: (signal?: AbortSignal) => requestJson<Strength>('/strength', { signal }),
+  strength: () => requestJson<Strength>('/strength'),
   /** The ten steps of Stockfish as an opponent, the same for every player. */
-  steps: async (signal?: AbortSignal) => (await requestJson<{ steps: StockfishStep[] }>('/steps', { signal })).steps,
-  progress: (signal?: AbortSignal) => requestJson<ProgressReport>('/progress', { signal }),
-  path: (signal?: AbortSignal) => requestJson<Path>('/path', { signal }),
+  steps: async () => (await requestJson<{ steps: StockfishStep[] }>('/steps')).steps,
+  progress: () => requestJson<ProgressReport>('/progress'),
+  path: () => requestJson<Path>('/path'),
   /** Skips a step of the path, or takes it up again. The answer is the whole path. */
   skipStep: (id: string, skipped: boolean) => requestJson<Path>(`/path/${encodeURIComponent(id)}`, { method: 'PATCH', body: { skipped } }),
-  trainingOptions: (signal?: AbortSignal) => requestJson<TrainingOptions>('/training-options', { signal }),
-  trainingStarts: (level: LevelName | null, signal?: AbortSignal) => requestJson<PuzzleStarts>(`/training-starts${level ? `?level=${level}` : ''}`, { signal }),
+  trainingOptions: () => requestJson<TrainingOptions>('/training-options'),
+  trainingStarts: (level: LevelName | null) => requestJson<PuzzleStarts>(`/training-starts${level ? `?level=${level}` : ''}`),
   tryMove: (game: string, ply: number, move: string) =>
     requestJson<TriedMove>(`/games/${encodeURIComponent(game)}/try`, { method: 'POST', body: { ply, move } }),
   wrongMove: (fen: string, move: string) => requestJson<WrongMoveAnswer>('/wrong-move', { method: 'POST', body: { fen, move } }),
   makeTrainingSet: (request: TrainingSetRequest) =>
     requestJson<PuzzleSetSummary>('/training-sets', { method: 'POST', body: request }),
-  lessons: async (signal?: AbortSignal) => (await requestJson<{ lessons: LessonSummary[] }>('/lessons', { signal })).lessons,
-  lesson: (id: string, signal?: AbortSignal) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`, { signal }),
+  lessons: async () => (await requestJson<{ lessons: LessonSummary[] }>('/lessons')).lessons,
+  lesson: (id: string) => requestJson<Lesson>(`/lessons/${encodeURIComponent(id)}`),
   postLessonProgress: (body: LessonProgressRequest) =>
     requestJson<OkResponse>('/lesson-progress', { method: 'POST', body }),
 };

@@ -86,11 +86,16 @@ def _query(sql: str, params: list) -> list[dict]:
         return []
 
 
+def _still(rows: list[dict]) -> list[dict]:
+    """Without the moves that an older rule kept and this one does not: the table is only made again by the next run."""
+    return [r for r in rows if brilliant.describe(r["fen"], r["uci"], _lead(r))]
+
+
 def in_game(game_id: str) -> dict[int, dict]:
     """What a review needs, by ply: `brilliant` for one that was played, `missed_brilliant` for one that was not."""
     return {
         r["ply"]: {"brilliant" if r["found"] else "missed_brilliant": brilliant.describe(r["fen"], r["uci"], _lead(r))}
-        for r in _query("SELECT * FROM brilliants WHERE game_id = ?", [game_id])
+        for r in _still(_query("SELECT * FROM brilliants WHERE game_id = ?", [game_id]))
     }
 
 
@@ -109,8 +114,7 @@ def puzzle_ids(kind: str = "any") -> list[str]:
 
 
 def count(found: bool) -> int:
-    rows = _query(f"SELECT count(*) AS n {_MINE}", [found])
-    return rows[0]["n"] if rows else 0
+    return len(_still(_query(f"SELECT b.* {_MINE}", [found])))
 
 
 def newest(found: bool, limit: int) -> list[dict]:
@@ -139,5 +143,5 @@ def newest(found: bool, limit: int) -> list[dict]:
             "win_after": r["win_after"], "win_otherwise": r["win_otherwise"],
             "brilliant": brilliant.describe(r["fen"], r["uci"], _lead(r)), "puzzle_id": r["puzzle_id"],
         }
-        for r in rows
+        for r in _still(rows)
     ]  # fmt: skip

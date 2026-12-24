@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+import time
 
 import pytest
 
-from chess_coach.coach import openrouter
-from evals import bank_cases, checks, client, compare, judge, money, rescore, run
+from chess_coach import state
+from chess_coach.coach import openrouter, paid
+from evals import bank_cases, blame, checks, client, compare, judge, money, rescore, run
 from evals.client import Call, Talk, Turn
 from evals.teaching import the_lesson
 from tests.test_openrouter import asks, server, stream  # noqa: F401  (server is a fixture)
@@ -93,6 +95,73 @@ def test_the_price_of_a_run_is_known_before_it_starts():
     price = money.Price(0.04, 0.3)
     assert 0.001 < price.question() < 0.002
     assert money.is_paid("qwen/qwen4-35b-a3b") and not money.is_paid("claude-opus-5-6")
+
+
+@pytest.fixture
+def ledger(data_dir, tmp_path, monkeypatch):
+    """A total of all paid runs and a state that are this test's own, and never the owner's."""
+    monkeypatch.setattr(money, "OUT", tmp_path)
+    monkeypatch.setattr(money, "PAID", tmp_path / "paid.txt")
+    monkeypatch.setattr(money, "ASIDE", tmp_path / "aside.json")
+    return tmp_path
+
+
+def test_the_ceiling_counts_for_each_answer_what_its_own_limit_allows(ledger, monkeypatch):
+    monkeypatch.setenv("CHESS_COACH_DAILY_USD", "9")
+    money.limit()
+    assert paid.daily_usd() == money.MOST_A_TALK
+    budget = 2.5 * money.MOST_A_TALK
+    first, second = money.set_aside(budget), money.set_aside(budget)
+    assert first and second and first != second
+    assert money.set_aside(budget) is None  # a third worker, or another program, could go over with it
+    money.settle(first, 0.001)
+    assert money.spent() == pytest.approx(0.001)
+    third = money.set_aside(budget)
+    assert third and money.set_aside(budget) is None
+    money.settle(second, money.MOST_A_TALK)
+    money.settle(third, money.MOST_A_TALK)
+    assert money.spent() == pytest.approx(0.001 + 2 * money.MOST_A_TALK) and money.spent() <= budget
+    assert money.set_aside(budget) is None and money.set_aside(1.0)
+
+
+def test_what_a_program_that_died_set_aside_does_not_stay_aside_for_ever(ledger, monkeypatch):
+    assert money.set_aside(money.MOST_A_TALK) and money.set_aside(money.MOST_A_TALK) is None
+    later = time.time() + money.ASIDE_SECONDS + 1
+    monkeypatch.setattr(money.time, "time", lambda: later)
+    assert money.set_aside(money.MOST_A_TALK)
+
+
+def spend(usd: float, when: str) -> None:
+    with state.common() as con:
+        con.execute("INSERT INTO model_spend (usd, created_at) VALUES (?, ?)", (usd, when))
+
+
+def test_what_a_conversation_cost_is_all_of_it_also_from_before_midnight(ledger, monkeypatch):
+    spend(0.01, "2026-12-23T23:59:30")
+    monkeypatch.setattr(state, "now_iso", lambda: "2026-12-24T00:00:30")
+    spend(0.002, "2026-12-24T00:00:10")
+    assert state.spent_today() == pytest.approx(0.002)
+    assert money.paid_here() == pytest.approx(0.012)
+
+
+def test_looking_for_the_steps_over_midnight_pays_what_it_cost_and_not_less_than_nothing(ledger, monkeypatch):
+    monkeypatch.setattr(state, "now_iso", lambda: "2026-12-23T23:59:30")
+    spend(0.01, "2026-12-23T23:58:00")
+
+    def near(one, talk):
+        monkeypatch.setattr(state, "now_iso", lambda: "2026-12-24T00:00:30")
+        spend(0.002, "2026-12-24T00:00:10")
+        return []
+
+    async def steps(*_):
+        pass
+
+    monkeypatch.setattr(blame, "_shelf", lambda books: None)
+    monkeypatch.setattr(blame, "_near", near)
+    monkeypatch.setattr(blame, "_steps", steps)
+    lost = blame.Lost("one.1", 0, "want0", "Says what it is", False, True, 0.1)
+    blame.find_steps([lost], {"one.1": {}}, None)
+    assert money.spent() == pytest.approx(0.002)
 
 
 def test_every_case_has_its_own_name():

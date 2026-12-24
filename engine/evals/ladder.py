@@ -4,12 +4,14 @@ Every version is the cheap coach of the app, with the same model, tools, notes a
 what of the notes stands before the model when it answers. Each question is put to all of them, one right after the
 other, and they are compared question by question.
 
-    python -m evals.ladder ask <name> --first 10 --share 0.03 --budget 3.5    # ten questions to every version
-    python -m evals.ladder ask <name> --first 60 --share 0.15 --budget 3.5 --versions today jev by_hand
+    python -m evals.ladder ask <name> --first 10 --share 0.25 --budget 3.5    # ten questions to every version
+    python -m evals.ladder ask <name> --first 60 --share 0.35 --budget 3.5 --versions today jev by_hand
     python -m evals.judge <name>/<version>                                    # for each, on the Claude login
     python -m evals.ladder report <name>
 
 `ask` goes on where it stopped, so the ten questions of a first run are the first ten of a longer one.
+Until an answer is back it counts against `--share` and `--budget` with the most it may cost, 5 cents
+(`money.MOST_A_TALK`). So a share of 20 cents and what was paid keeps four going at once, and one below 5 asks nothing.
 A version is a function from what was asked to the passages that go in. To try another, write one and name it in
 VERSIONS.
 
@@ -44,7 +46,7 @@ from pathlib import Path
 import chess
 import httpx
 
-from chess_coach import knowledge, notesearch, openings, shelf, state
+from chess_coach import knowledge, notesearch, openings, shelf
 from chess_coach.coach import board as practice
 from chess_coach.coach import chat, first, jev, known, openrouter, tools, trace
 from chess_coach.shelf import build, passages
@@ -71,7 +73,6 @@ Everything the coach's checked notes say. When one of them answers the player, s
 
 SEARCH = "search_knowledge"
 NOTES = ("note", "answer")  # the kinds of passage that come from the notes
-MOST_AN_ANSWER = 0.004  # dollars, to stop in time
 BASE = "today"
 
 
@@ -312,7 +313,7 @@ def _as(version: Version, row: dict) -> Iterator[None]:
     os.environ["CHESS_COACH_MEANING"] = "1"
     os.environ["CHESS_COACH_ROUTE"] = version.route or outside["CHESS_COACH_ROUTE"]
     if version.pick or version.reads_all:
-        chat.new_client = lambda session_id, _: Handed(session_id, version, row)
+        chat.new_client = lambda session_id, *_: Handed(session_id, version, row)
     if version.reads_all:
         read = client.Call("read_knowledge", {}, 1, text=all_notes())
         run.EVERY = {
@@ -359,7 +360,7 @@ def _world(folder: Path, books: Path | None) -> Path:
     world.use(making)
     os.environ["CHESS_COACH_MEANING"] = "1"
     build.run()
-    money.pay(state.spent_today())
+    money.pay(money.paid_here())
     shutil.copytree(money.OUT / "world", made)
     shutil.copytree(making / "shelf", made / "shelf")
     return made
@@ -409,22 +410,23 @@ def ask(args: argparse.Namespace) -> None:
     )
     price, paid = money.price(openrouter.DEFAULT_MODEL), 0.0
     print(f"{len(todo)} answers to go. All paid runs so far: ${money.spent():.4f}.", flush=True)
-    running: dict[Future, str] = {}
+    running: dict[Future, tuple[str, str]] = {}  # each with its version and what is set aside for it
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(args.workers, context, initializer=_warm, max_tasks_per_child=25) as pool:
         while todo or running:
             while todo and len(running) < args.workers:
-                next_ones = MOST_AN_ANSWER * (len(running) + 1)
-                if paid + next_ones > args.share or money.spent() + next_ones > args.budget:
+                within = paid + money.MOST_A_TALK * (len(running) + 1) <= args.share
+                if not (within and (aside := money.set_aside(args.budget))):
                     print(f"Stopped with {len(todo)} to go: the next one could go over what it may cost.", flush=True)
                     todo.clear()
                     break
                 version, name = todo.popleft()
                 (folder / version).mkdir(exist_ok=True)
-                running[pool.submit(_one, version, name, args.unwritten, template, folder / version, price)] = version
+                asked = pool.submit(_one, version, name, args.unwritten, template, folder / version, price)
+                running[asked] = version, aside
             for ended in wait(running, return_when=FIRST_COMPLETED)[0]:
-                version, row = running.pop(ended), ended.result()
-                money.pay(row["usd"])
+                (version, aside), row = running.pop(ended), ended.result()
+                money.settle(aside, row["usd"])
                 paid += row["usd"]
                 rows[version].append(row)
                 kept = {"door": "app", "model": openrouter.DEFAULT_MODEL, "part": "tuning", "unwritten": args.unwritten,

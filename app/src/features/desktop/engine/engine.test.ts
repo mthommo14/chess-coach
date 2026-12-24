@@ -154,6 +154,31 @@ test('an engine that will not start says so, and Retry starts another', () => {
   expect(ports[1]!.searches).toEqual([A]);
 });
 
+test('an engine that did not start is started again when the page reads everything again, and gives the move that was asked for', () => {
+  const { engine, ports } = open();
+  const played: string[] = [];
+  engine.look([look(A)]);
+  ports[0]!.onerror?.({});
+  engine.play({ fen: B, last: null, step: null }, (uci) => played.push(uci));
+  expect(ports).toHaveLength(1);
+  engine.wake();
+  expect(engine.get().status).toBe('starting');
+  expect(ports).toHaveLength(2);
+  ports[1]!.say('bestmove e7e5');
+  expect(played).toEqual(['e7e5']);
+  expect(engine.get().status).toBe('ready');
+});
+
+test('an engine that runs is left alone when the page reads everything again', () => {
+  const { engine, ports, port } = open();
+  engine.look([look(A)]);
+  port().say(info(25, 9));
+  engine.wake();
+  expect(ports).toHaveLength(1);
+  expect(port().searches).toEqual([A]);
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 9 });
+});
+
 test('an engine that stops answering counts as failed', () => {
   const { engine } = open();
   engine.look([look(A)]);

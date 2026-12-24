@@ -65,6 +65,7 @@ def test_a_line_from_a_position(stockfish):
         ({"fen": "nonsense", "lines": [line("e4")]}, "Not a valid FEN"),
         ({"lines": [line("e4 e5 Ke3")]}, "Ke3 is not legal"),
         ({"lines": [line("e4 e5"), line("d4", instead_of="7.d4")]}, "7.d4 is not in the main line"),
+        ({"lines": [line("d4", instead_of="1.e4"), line("e4 e5")]}, "no main line yet"),
         ({"lines": [line("e4 e5", comments=[{"move": "2.Nf3", "text": "x"}])]}, "2.Nf3 is not in that line"),
     ],
 )

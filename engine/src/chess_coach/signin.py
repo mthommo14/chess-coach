@@ -101,16 +101,23 @@ def _who(request: Request, email: str = "") -> str:
     ).hexdigest()
 
 
-def _over(what: str, who: str, limits: tuple[tuple[int, int], ...]) -> int:
-    """Count this try, or return the seconds of the longest limit it breaks. Tries that are sent together wait for each
-    other, and one that is refused is not written down, or a stranger could fill the database."""
+Limits = tuple[tuple[int, int], ...]
+
+
+def _over(what: str, *counted: tuple[str, Limits]) -> int:
+    """Count this try for each of `counted`, who it is and their limits, or return the seconds of the longest limit it
+    breaks. Tries that are sent together wait for each other, and one that is refused is written down for nobody, or
+    a stranger could fill the database."""
     now = time.time()
     with state.common() as con:
         con.begin_exclusive()
         con.execute("DELETE FROM sign_in_tries WHERE at < ?", (now - DAY,))
         sql = "SELECT count(*) FROM sign_in_tries WHERE what = ? AND who = ? AND at > ?"
-        broken = [s for tries, s in limits if con.execute(sql, (what, who, now - s)).fetchone()[0] >= tries]
-        if not broken:
+        broken = [
+            s for who, limits in counted for tries, s in limits
+            if con.execute(sql, (what, who, now - s)).fetchone()[0] >= tries
+        ]  # fmt: skip
+        for who, _ in () if broken else counted:
             con.execute("INSERT INTO sign_in_tries (what, who, at) VALUES (?, ?, ?)", (what, who, now))
     return max(broken, default=0)
 
@@ -285,7 +292,7 @@ def _email_a_code() -> None:
     what, ago = _last_email()
     if what == "sent" and ago < EMAIL_GAP_SECONDS:
         return
-    if _over("code", _hash(_allowed()), ADDRESS_LIMITS["code"]):
+    if _over("code", (_hash(_allowed()), ADDRESS_LIMITS["code"])):
         log.warning("no sign-in email sent: too many were asked for")
         return
     what = "failed"
@@ -326,7 +333,7 @@ def _proven(reply: httpx.Response) -> bool:
 
 
 def _check_code(email: str, code: str) -> bool:
-    if not _is_allowed(email) or _over("check", _hash(_allowed()), ADDRESS_LIMITS["check"]):
+    if not _is_allowed(email) or _over("check", (_hash(_allowed()), ADDRESS_LIMITS["check"])):
         return False
     body = {"type": "email", "email": _allowed(), "token": code}
     return _proven(supabase.client().post("/auth/v1/verify", json=body))
@@ -355,8 +362,8 @@ def router() -> APIRouter:
     r = APIRouter()
 
     def over(what: str, request: Request, email: str) -> int:
-        together = _over(what, _who(request), NETWORK_LIMITS[what]) if email else 0
-        return together or _over(what, _who(request, email), LIMITS[what])
+        together = [(_who(request), NETWORK_LIMITS[what])] if email else []
+        return _over(what, *together, (_who(request, email), LIMITS[what]))
 
     async def allow(what: str, request: Request, email: str = "") -> None:
         if seconds := await run_in_threadpool(over, what, request, email):
@@ -372,12 +379,14 @@ def router() -> APIRouter:
     async def ask_for_code(body: CodeIn, request: Request) -> JSONResponse:
         started = time.monotonic()
         await allow("code", request, body.email)
+        # A failure is told to everyone who asks after it, and never by the request whose own email failed, so that
+        # it does not point at the one address. So it is read before this request sends anything.
+        down = await run_in_threadpool(_email_is_down)
         sending = None
         if _is_allowed(body.email):
             sending = asyncio.create_task(run_in_threadpool(_email_a_code))
         await asyncio.sleep(max(0.0, started + CODE_REPLY_SECONDS - time.monotonic()))
-        # A failure is told to everyone who asks after it, so that it does not point at the one address.
-        if await run_in_threadpool(_email_is_down):
+        if down:
             text = "The email with the code could not be sent. Try again in a few minutes."
             reply = JSONResponse(error_body("unavailable", text), 503)
         else:

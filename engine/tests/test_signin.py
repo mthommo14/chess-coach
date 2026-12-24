@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import config, jobs, published, signin, state
+from chess_coach import config, jobs, migrations, published, signin, state
 from tests.supabase_fake import CODE, OWNER
 
 SITE = "https://chess.example"
@@ -153,13 +153,15 @@ def test_the_email_holds_the_code_and_no_link(site, supabase, resend):
 def test_an_email_that_could_not_be_sent_is_told_to_everyone_alike(site, resend, answers, caplog, monkeypatch):
     monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     resend.answers = answers
-    owner = site.post("/api/sign-in/code", json={"email": OWNER})
+    # The request whose own email fails is answered like any other, or its reply would point at the address.
+    assert site.post("/api/sign-in/code", json={"email": OWNER}).status_code == 200
     stranger = site.post("/api/sign-in/code", json={"email": "someone@example.com"})
+    owner = site.post("/api/sign-in/code", json={"email": OWNER})
     assert owner.status_code == stranger.status_code == 503 and owner.json() == stranger.json() == FAILED
     assert "did not take" in caplog.text or "could not be reached" in caplog.text
     assert CODE not in caplog.text and "re_test" not in caplog.text and OWNER not in caplog.text
-    assert site.post("/api/sign-in/code", json={"email": OWNER}).status_code == 200  # there is no gap after a failure
-    assert len(resend.sent) == 1
+    assert len(resend.sent) == 1  # there is no gap after a failure: the owner's second request sent one
+    assert site.post("/api/sign-in/code", json={"email": "someone@example.com"}).status_code == 200
 
 
 def test_a_failure_is_forgotten_after_an_hour(site, resend):
@@ -213,7 +215,8 @@ def test_a_slow_email_does_not_hold_up_the_reply(site, resend, monkeypatch):
 def test_when_supabase_is_away_no_code_is_made(site, supabase, monkeypatch):
     monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
     supabase.away = True
-    assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == FAILED
+    assert site.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
+    assert site.post("/api/sign-in/code", json={"email": "someone@example.com"}).json() == FAILED
     assert enter(site).json() == WRONG
 
 
@@ -564,3 +567,46 @@ def test_this_computer_needs_no_sign_in(chat_client):
     assert (found["hosted"], found["signed_in"]) == (False, True)
     assert chat_client.get("/api/games").status_code == 200
     assert chat_client.post("/api/sign-out").status_code in (404, 405)
+
+
+# ---------- the routes alone, with the state in SQLite, so that these run where there is no Postgres ----------
+
+
+@pytest.fixture
+def routes(data_dir, supabase, resend, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.responses import JSONResponse
+
+    from chess_coach import api
+
+    monkeypatch.setenv("ALLOWED_EMAIL", OWNER)
+    monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", ENOUGH)
+    with state.common() as con:  # the tables that only the hosted copy has, from the same steps
+        for step in migrations.MIGRATIONS:
+            for sql in migrations.statements(step.hosted_once):
+                con.execute(sql)
+    app = FastAPI()
+    app.include_router(signin.router(), prefix="/api")
+    app.add_exception_handler(
+        api.ApiError, lambda _, err: JSONResponse(api.error_body(err.code, err.message), err.status)
+    )
+    with TestClient(app, base_url=SITE) as client:
+        yield client
+
+
+def test_the_first_reply_while_no_email_can_be_sent_does_not_point_at_the_address(routes, resend):
+    """It said that the email could not be sent, which only the allowed address could be told first."""
+    resend.answers = [403]
+    assert routes.post("/api/sign-in/code", json={"email": OWNER}).json() == {"ok": True}
+    stranger = routes.post("/api/sign-in/code", json={"email": "someone@example.com"})
+    owner = routes.post("/api/sign-in/code", json={"email": OWNER})
+    assert owner.status_code == stranger.status_code == 503 and owner.json() == stranger.json() == FAILED
+    assert len(resend.sent) == 1  # there is no gap after a failure: the owner's second request sent one
+    assert routes.post("/api/sign-in/code", json={"email": "someone@example.com"}).json() == {"ok": True}
+
+
+def test_a_try_that_is_refused_for_its_address_leaves_no_row_for_its_network(routes, monkeypatch):
+    monkeypatch.setattr(signin, "CODE_REPLY_SECONDS", 0.0)
+    replies = [routes.post("/api/sign-in/code", json={"email": "a@b.c"}).status_code for _ in range(6)]
+    assert replies == [200] * 3 + [429] * 3
+    assert _tries() == 6  # of the three that were let through, one for the network and one for the address

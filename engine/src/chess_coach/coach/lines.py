@@ -157,13 +157,13 @@ class Reader:
         rest = self._held[found.end() :]
         if not found["label"] and not last and len(rest) < 2:
             return None
+        if not found["label"] and A_WORD.match(rest):  # "after 12.Nc3 d5 falls": a square, and no move
+            return self._over()
         if right := self._as_told(found["san"]):
             log.info("%s cannot be played there, and the line it is from has %s", found["san"], right)
             self._at = self._after(self._at, right)
             self._take(found.end())
             return f"{found['gap']}{found['label'] or ''}{right}"
-        if not found["label"] and A_WORD.match(rest):  # "after 12.Nc3 d5 falls": a square, and no move
-            return self._over()
         log.info("%s cannot be played there, so the line ends before it", found["san"])
         self._cut = self._take(found.end())
         return ""

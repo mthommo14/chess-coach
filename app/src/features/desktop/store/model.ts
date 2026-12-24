@@ -272,8 +272,6 @@ export interface Board {
   readonly orientation: Color;
   readonly trial: Trial | null;
   readonly show: Show | null;
-  /** The last demonstration, for "Show it again". */
-  readonly last: Show | null;
   /** The move of the game the player is having another go at. */
   readonly retry: number | null;
   /** A hint, on the position it is for. */
@@ -416,7 +414,6 @@ export function newBoard(id: string, subject: Subject, set: Partial<Board> = {})
     orientation: 'white',
     trial: null,
     show: null,
-    last: null,
     retry: null,
     clue: null,
     drawn: null,

@@ -66,9 +66,10 @@ export function BoardTabs({ boards, active, onOpen, edit }: BoardTabsProps) {
       const next = boards[(to + boards.length) % boards.length]!;
       onOpen(next.id);
       row.current?.querySelector<HTMLElement>(`[data-board="${CSS.escape(next.id)}"]`)?.focus();
-    } else if (event.key === 'F2' && edit) setRenaming(id);
-    else if (event.key === 'Delete' && edit) close(id);
-    else return;
+    } else if (edit && (event.key === 'F2' || event.key === 'Delete')) {
+      // Once for each press: held down, the key would go on to the tab that takes the focus next.
+      if (!event.repeat) (event.key === 'F2' ? setRenaming : close)(id);
+    } else return;
     event.preventDefault();
     event.stopPropagation();
   };

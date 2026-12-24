@@ -30,6 +30,14 @@ def test_a_quiet_opening_move_says_what_it_is_for(pgn, says):
     assert found.says == says
 
 
+def test_a_piece_that_can_take_what_holds_it_is_not_called_pinned():
+    """Their bishop on e7 stands before the queen, and can simply take the bishop that looks at it."""
+    faced = last("1. d4 d5 2. Nf3 e6 3. h4 Be7 4. Nc3 c6 5. Bg5")
+    assert "pins" not in faced.says and "g5" in faced.says
+    held = last("1. e4 e5 2. Nf3 d6 3. Bc4 Nc6 4. O-O Bg4")  # a knight cannot take a bishop that way
+    assert held.says == "Their bishop comes out and pins your knight on f3: behind it stands the queen."
+
+
 def test_a_sacrifice_says_what_is_given_and_why_the_king_should_not_take():
     found = last("1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Ng5 h6 6. Nxf7")
     assert found.says == "You give your knight for their pawn on f7. If their king takes, it can never castle."

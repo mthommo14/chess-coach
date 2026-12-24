@@ -1,7 +1,11 @@
 """`chess-coach mcp`: the coach's tools for any MCP client, such as Claude Code, over stdio. No network port.
 
-The connected Claude does the talking and this process never calls a model. The tools are the ones in
-`coach/tools.py`, the same the app's chat uses; the board tools, which need the app, are replaced by text versions.
+The connected Claude does the talking. This process calls no model, with one exception that is off unless the owner
+turns it on: with CHESS_COACH_JEV=1 and an OPENROUTER_API_KEY, `search_knowledge` sends the question to Jev over
+OpenRouter, and with CHESS_COACH_MEANING=1 to the model for the meaning as well, both within the day's limit
+(CHESS_COACH_DAILY_USD). The tool is then announced with `openWorldHint` true (`tools.announced`). The tools are the
+ones in `coach/tools.py`, the same the app's chat uses; the board tools, which need the app, are replaced by text
+versions.
 
 Built on the SDK's low-level server because it takes the tools' own JSON schemas as they are. That server neither
 checks arguments nor turns exceptions into readable results, so `tools.call` does the first and `on_call_tool` the
@@ -66,7 +70,7 @@ def build() -> Server:
         return ListToolsResult(tools=[
             Tool(
                 name=s.name, title=tools.LABELS.get(s.name), description=s.description, input_schema=s.schema,
-                annotations=ToolAnnotations(**s.annotations),
+                annotations=ToolAnnotations(**tools.announced(s)),
             )
             for s in offered.values()
         ])  # fmt: skip

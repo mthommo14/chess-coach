@@ -15,6 +15,7 @@ export interface Resource<T> {
 interface Entry {
   value: Resource<unknown>;
   load: () => Promise<unknown>;
+  /** The next reader asks for it: it was never read, is out of date, or could not be read. */
   stale: boolean;
   /** Counts loads, so an answer that was overtaken is dropped. */
   run: number;
@@ -41,12 +42,10 @@ function fetchEntry(entry: Entry) {
     },
     (error: unknown) => {
       if (run !== entry.run) return;
-      publish(entry, {
-        ...entry.value,
-        error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.',
-        missing: error instanceof ApiError && error.code === 'not_found',
-        loading: false,
-      });
+      const missing = error instanceof ApiError && error.code === 'not_found';
+      // Whoever comes next asks again, unless there is nothing to ask for.
+      entry.stale = !missing;
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false });
     },
   );
 }
@@ -71,14 +70,17 @@ export function invalidate(prefix: string) {
   }
 }
 
-// What failed while the server was away is read as soon as it is back.
-onServerBack(() => {
+/** Reads once more what could not be read and is on screen. */
+export function readFailed() {
   for (const entry of entries.values()) {
     if (entry.value.error === null || entry.value.missing) continue;
     entry.stale = true;
     if (entry.listeners.size > 0) fetchEntry(entry);
   }
-});
+}
+
+// What failed while the server was away is read as soon as it is back.
+onServerBack(readFailed);
 
 /** Puts something newer under its key that came another way, such as the answer to a change. */
 export function provide<T>(key: string, data: T) {
@@ -91,9 +93,19 @@ export function provide<T>(key: string, data: T) {
 /** What is known under a key now, for what is not drawn: something that was pressed. */
 export const peek = <T>(key: string): T | null => (entries.get(key)?.value.data ?? null) as T | null;
 
+/** How it stands with what is under a key: what is known, what went wrong, and whether it is on its way. */
+export const stateOf = <T>(key: string): Resource<T> => (entries.get(key)?.value ?? EMPTY) as Resource<T>;
+
 export function reload(key: string) {
   const entry = entries.get(key);
   if (entry) fetchEntry(entry);
+}
+
+/** What every reader does when it arrives: asks for what is missing, out of date, or was not read the last time. */
+export function read<T>(key: string, load: () => Promise<T>) {
+  const entry = ensure(key, load);
+  entry.load = load;
+  if (entry.stale) fetchEntry(entry);
 }
 
 /** The data behind `key`, loading it when it is missing or out of date. A null key loads nothing. */
@@ -107,14 +119,11 @@ export function useResource<T>(key: string | null, load: () => Promise<T>): Reso
         entry.listeners.delete(listener);
       };
     },
-    () => (key === null ? NOTHING : (entries.get(key)?.value ?? EMPTY)),
+    () => (key === null ? NOTHING : stateOf(key)),
     () => (key === null ? NOTHING : EMPTY),
   );
   useEffect(() => {
-    if (key === null) return;
-    const entry = ensure(key, load);
-    entry.load = load;
-    if (entry.stale) fetchEntry(entry);
+    if (key !== null) read(key, load);
     // The key names everything `load` depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

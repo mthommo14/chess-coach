@@ -23,12 +23,14 @@ uv run --no-sync --project engine python .claude/skills/verify/serve.py
 ```
 
 It serves on <http://127.0.0.1:8031> over a copy of the player's data in `.scratch_verify/data`, so nothing you press can harm the real one.
+A player of `.local/players.json` whose data is in a folder of its own is copied there as well, to `players/<id>`.
 It builds the web app first when its source is newer than the last build, which takes a few minutes.
 Wait until it prints `Serving at`, then until the address answers.
 
-- `--empty` starts with no data, which is what a new player meets.
+- `--empty` starts with no data and with nobody set up, which is what a new player meets, also on a computer whose `.local/player.json` names somebody.
   Look at that too when you change a first visit or an empty state.
-  A page that needs data is answered with 503 there, as the contract says, so give `look.py` the option `--allow 503`.
+  Until somebody is added there, a request about a player is answered with 404, and after that one that needs games with 503, as the contract says.
+  Where `look.py` reports those, give it the option `--allow 404,503`.
 - `--port` takes another port when 8031 is taken.
   Port 8000 and `engine/data` are the player's own: never use them.
 

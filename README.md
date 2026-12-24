@@ -23,6 +23,7 @@ If you want it from anywhere, you can also put a private copy online for one per
 | `scripts/` | `start.sh` and `stop.sh` for a browser on Linux, macOS or Git Bash, `start.ps1` and `stop.ps1` for Windows and the phone. |
 | `hosting/` | What the private copy on Vercel needs besides the code. `scripts/deploy.sh` puts it there. |
 | `docs/api.md` | The contract between the backend and the app. |
+| `docs/shared.json` | The names and numbers that both sides must have alike: pages, the coach's tools, the steps of Stockfish. A test on each side holds its own against it. |
 | `third_party/` | The Lichess puzzle tagger, vendored unchanged. See [third_party/README.md](third_party/README.md). |
 | `logs/` | Made by the start scripts. One log per service, the process ids and the QR code. Not committed. |
 | `.local/` | Your player settings, and the access token `start.ps1` makes on its first run. Not committed. |
@@ -110,7 +111,8 @@ It works at any width, on a phone's browser too.
 ## Use it from Claude, with no app
 
 The MCP server gives any connected Claude the same tools the app's coach has.
-It runs over stdio, opens no port and never calls a model itself.
+It runs over stdio and opens no port.
+It calls no model itself, unless you have turned on the look-up with `CHESS_COACH_JEV=1`: then its `search_knowledge` asks a small model on OpenRouter, within the day's limit.
 
 ```bash
 claude mcp add --scope user chess-coach -- uv --directory /path/to/chess-coach/engine run chess-coach mcp
@@ -147,14 +149,17 @@ To stop both and free ports 8000 and 8081:
 `start.ps1` also checks that Windows Firewall lets the phone in, and that the PC's address has not changed since the last start.
 If something needs your attention, it says what and which command to run.
 
-To work on the app on Linux or macOS, run each server in its own terminal:
+To work on the app on Linux or macOS, make an access token once, then run each server in its own terminal, from the top of the repository:
 
 ```bash
-cd engine && uv run chess-coach serve
-cd app && CHESS_COACH_API_TARGET=http://127.0.0.1:8000 npx expo start --port 8081
+mkdir -p .local && [ -f .local/chess-coach-token ] || openssl rand -hex 32 > .local/chess-coach-token
+(cd engine && CHESS_COACH_TOKEN="$(cat ../.local/chess-coach-token)" uv run chess-coach serve)
+(cd app && EXPO_PUBLIC_CHESS_COACH_TOKEN="$(cat ../.local/chess-coach-token)" CHESS_COACH_API_TARGET=http://127.0.0.1:8000 npx expo start --port 8081)
 ```
 
 Then open http://localhost:8081.
+The dev server answers the whole network and passes `/api` on to the backend, so the backend has to ask for the token, as it does when `start.ps1` starts it.
+With `--tunnel`, start the backend with `CHESS_COACH_ALLOWED_HOSTS=.exp.direct` as well: it refuses what the dev server was asked for under a name it was not given.
 
 ## Open it on the iPhone
 
@@ -221,6 +226,7 @@ Use a Supabase project that holds nothing else.
 After new games are analysed on your computer, run `publish` again.
 The site notices within a minute, with no new deployment.
 `./scripts/deploy.sh --production` replaces the live site, and wants the settings sent for it once with `--settings`.
+It refuses while something is not committed or the last commit is not on `origin`, because the site's notice links to the commit it was made from; a preview and `--dry-run` only say so.
 To go back to the deployment before it, run `vercel rollback <its address> --scope <your Vercel team>`.
 
 To let someone else in, make them a link:
@@ -236,8 +242,10 @@ Each browser stays signed in for 30 days, sees everything on the site, can add t
 
 The site can also hold the games of a second player, with a switch between the two.
 See [engine/README.md](engine/README.md#more-than-one-player); then run `publish`, and deploy once with `--settings`.
+Do the same after taking a player off the list: `--settings` sends the list as it is now, also when it is empty, and until then the site goes on showing them.
 
 `./scripts/deploy.sh --dry-run` builds the site on your computer and sends nothing.
+`./scripts/deploy.sh --stage <a new folder>` only lays out there the files that would be sent, without the web app, and builds and sends nothing.
 
 ## Refresh the data after more games
 
@@ -259,7 +267,7 @@ Puzzle sets and attempts are kept in a separate store, so a refresh never loses 
 
 Two sides play a whole game while you watch: Claude models on your own Claude login, or Stockfish at one of its steps.
 It can be paused, a side can be taken over at any move, and the coach can be asked about it.
-Until the app has a screen for it, it works through the API (`docs/api.md`, AI games).
+In the browser, the AI games page starts one, shows the one that is going on and keeps those that are over.
 It uses your Claude plan and never an API key, and `CHESS_COACH_AI_GAMES=0` turns it off.
 `uv run chess-coach ai-game` in `engine/` lets two Claude models play each other and keeps the game in `ai-games/`, one JSON file per game.
 Opus 5.5 has White and Opus 5.6 has Black unless you say otherwise with `--white` and `--black`.
@@ -331,6 +339,8 @@ In the browser setup the backend listens on `127.0.0.1` only, so nothing else on
 The phone setup is for a trusted home network and for testing.
 The dev server and its `/api` proxy answer anyone on the same network as this PC, and in tunnel mode anyone who has the tunnel link while it runs.
 The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
+It answers what came through the dev server only when that was asked for at `localhost`, at an IP address or at a name in `CHESS_COACH_ALLOWED_HOSTS`, so a website that points a name of its own at this PC gets nothing from it.
+`start.ps1` gives it the names of Expo's tunnels, `.exp.direct`.
 The coach runs on your own Claude Code login, for local testing by you only.
 
 The private copy online refuses every request until the browser has signed in, with a code sent to its owner or an invite link, except the sign-in itself and `/api/health`, which then says no more than that the site is up.

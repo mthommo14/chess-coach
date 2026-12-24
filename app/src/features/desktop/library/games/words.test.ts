@@ -98,8 +98,19 @@ describe('work that goes on', () => {
   });
 });
 
+test('a game of two others, or of two at one board, ended for White or Black and never for you', () => {
+  const said = (how: string, outcome: 'won' | 'lost' | 'drew', color: 'white' | 'black') => endedOf({ how, outcome, color, players: 'White against Black', verdict: null, start_fen: START_FEN }, 41);
+  // The server tells it from one side: whoever has that side "lost" when the other one won.
+  expect(said('resigned', 'lost', 'white')).toBe('White resigned after move 21.');
+  expect(said('resigned', 'lost', 'black')).toBe('Black resigned after move 21.');
+  expect(said('resigned', 'won', 'white')).toBe('Black resigned after move 21.');
+  expect(said('timeout', 'won', 'black')).toBe('White ran out of time on move 21.');
+  expect(said('abandoned', 'lost', 'black')).toBe('Black left the game after move 21.');
+  expect(said('agreed', 'drew', 'white')).toBe('They agreed a draw after move 21.');
+});
+
 test('how a game ended is said when neither the board nor the verdict says it', () => {
-  const said = (how: string, outcome: 'won' | 'lost' | 'drew', plies: number, verdict: string | null = null, start = START_FEN) => endedOf({ how, outcome, verdict, start_fen: start }, plies);
+  const said = (how: string, outcome: 'won' | 'lost' | 'drew', plies: number, verdict: string | null = null, start = START_FEN) => endedOf({ how, outcome, verdict, start_fen: start, players: null, color: 'white' }, plies);
   // After 121 plies it is Black's move 61, and after 62 it is White's move 32.
   expect(said('timeout', 'lost', 121)).toBe('You ran out of time on move 61.');
   expect(said('timeout', 'won', 62)).toBe('They ran out of time on move 32.');

@@ -71,6 +71,11 @@ def test_contexts_say_when_it_happened():
         ("L", "resigned", "win", [50] * 24 + [45, 45, 38, 38, 30, 30, 22, 22, 14, 14], "outplayed"),
         ("W", "win", "timeout", [50] * 30, "won_on_time"),
         ("W", "win", "resigned", [50] * 10 + [10] * 4 + [90, 95, 99], "comeback"),
+        ("W", "win", "resigned", [50] * 10 + [30] * 6 + [8] * 8, "opponent_gave_up"),
+        ("W", "win", "abandoned", [50] * 10 + [30] * 6 + [8] * 8, "opponent_gave_up"),
+        ("W", "win", "abandoned", [50] * 30, "opponent_gave_up"),
+        ("W", "win", "resigned", [50] * 28 + [60, 61], "controlled_win"),
+        ("W", "win", "checkmated", [50] * 10 + [10] * 4 + [90, 95, 8], "comeback"),
         ("W", "win", "checkmated", [55] * 20 + [80, 90, 100], "controlled_win"),
         ("W", "win", "checkmated", [55] * 20 + [30, 60, 90, 100], "hard_fought_win"),
         ("D", "agreed", "agreed", [55] * 20 + [90, 90, 50, 50], "drew_from_winning"),
@@ -80,6 +85,16 @@ def test_contexts_say_when_it_happened():
 )
 def test_every_story(outcome, mine, theirs, wins, expected):
     assert classify.story(outcome, mine, theirs, games.curve(*wins)) == expected
+
+
+@pytest.mark.parametrize("left", ["resigned", "abandoned"])
+def test_a_win_because_they_gave_up_while_ahead_is_not_told_as_a_comeback(left):
+    moves = games.curve(*[50] * 10, *[30] * 6, *[8] * 8)  # the player's win chance was 8% when it ended
+    name = classify.story("W", "win", left, moves)
+    assert classify.verdict(name, "W", moves) == "They gave up a position that was not lost."
+    told = classify.verdict(name, "W", moves, neutral=True)
+    assert told == "White won when the other side gave up a position that was not lost."
+    assert set(classify.STORIES_OF_OTHERS) <= set(classify.STORIES) and len(classify.STORIES) == 16
 
 
 def test_a_game_that_begins_with_a_queen_more_was_won_from_the_start():

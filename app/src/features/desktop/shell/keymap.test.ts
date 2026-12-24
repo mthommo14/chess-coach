@@ -1,4 +1,4 @@
-import { actOf, type Key, type Where } from './keymap';
+import { actOf, isComposing, type Key, type Where } from './keymap';
 
 const NOWHERE: Where = { over: false, typing: false, empty: false, onButton: false, onNothing: true, plays: false };
 const press = (key: string, held: Partial<Key> = {}, where: Partial<Where> = {}) =>
@@ -66,6 +66,13 @@ test('Enter goes on when the focus is on nothing, and from the text box while no
   expect(press('Enter', {}, { onNothing: false, typing: true, empty: true })).toBe('press');
   expect(press('Enter', {}, { onNothing: false, typing: true })).toBeNull();
   expect(press('Enter', { repeat: true })).toBeNull();
+});
+
+test('a key that ends a word of a Japanese or a Chinese keyboard is not the page\'s, in Safari too', () => {
+  expect(isComposing({ isComposing: true, keyCode: 229 })).toBe(true);
+  // Safari sends the Enter after the word is done.
+  expect(isComposing({ isComposing: false, keyCode: 229 })).toBe(true);
+  expect(isComposing({ isComposing: false, keyCode: 13 })).toBe(false);
 });
 
 test('a menu and a dialog close themselves, and a held key only steps', () => {

@@ -116,6 +116,11 @@ export class Engine {
     this.pump();
   }
 
+  /** Starts it once more when it did not start, at the moments the page reads everything again. One that runs is left alone. */
+  wake() {
+    if (this.state.status === 'failed') this.retry();
+  }
+
   private publish(state: EngineState) {
     this.state = state;
     for (const listener of this.listeners) listener();

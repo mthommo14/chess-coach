@@ -17,13 +17,16 @@ import chess
 import chess.pgn
 
 from chess_coach import accounts, collect, config, db, endpoints, lichess, openings, review, words
-from chess_coach.analyse import game_row, time_class_of
+from chess_coach.analyse import fits, game_row, time_class_of
 from chess_coach.config import CHESS_COM, LICHESS, STUDY
 
 LONGEST = 200_000  # characters
 MOST_PLIES = 1000
+MOST_WORDS = 120  # characters of a header's value; a name has the 40 of `words.short`, and so has a header's own name
+RATINGS = range(100, 4001)
 OTHERS_MONTHS, OWN_MONTHS = 3, 2  # how far back a game is looked for by its address
 _ILLEGAL = re.compile(r"san: '([^']*)'")
+_ADDRESS = re.compile(r"https://\S+(?<!\.\.\.)")  # a whole one: what was cut short leads nowhere
 _NO_ADDRESS = (
     "Chess.com does not let other programs look a game up by its address. "
     "Open the game there, press Share, copy the PGN and paste that here."
@@ -144,7 +147,21 @@ def _parse(pgn: str) -> tuple[chess.pgn.Game, int]:
     more = 0
     while chess.pgn.skip_game(stream):
         more += 1
+    _check(game.headers, board)
     return game, more
+
+
+def _check(headers: chess.pgn.Headers, start: chess.Board) -> None:
+    """Every header as it may be kept, put in a table and told to the coach, whoever wrote it: on one line, without
+    a quotation mark that could end the one it is told in, and cut where a name or a place is none any more."""
+    for name, value in list(headers.items()):
+        said = words.one_name(value).replace('"', "'")
+        if len(name) > len(words.short(name)):
+            del headers[name]
+        else:
+            headers[name] = words.short(said) if name in ("White", "Black") else words.short(said, MOST_WORDS)
+    if "FEN" in headers:
+        headers["FEN"] = start.fen()
 
 
 def _wrong(game: chess.pgn.Game) -> str:
@@ -226,6 +243,8 @@ def keep(pgn: str, side: str, yours: bool, result: str | None = None) -> str:
     if result is None:
         raise PastedError("The PGN does not say how the game ended. Say who won, or that it was a draw.")
     entry = _entry(game, board, side, yours, result) | ({"id": own} if own else {})
+    if not fits(game_row(entry)):
+        raise PastedError("A header of that PGN cannot be kept. Paste the moves without the lines in square brackets.")
     with _writing:
         path = pasted_file()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -237,10 +256,25 @@ def keep(pgn: str, side: str, yours: bool, result: str | None = None) -> str:
 
 
 def stored() -> list[dict]:
+    """The kept games. One from before the headers were checked where they come in is checked here."""
     try:
-        return json.loads(pasted_file().read_text(encoding="utf-8"))["games"]
+        return [_sound(entry) for entry in json.loads(pasted_file().read_text(encoding="utf-8"))["games"]]
     except FileNotFoundError:
         return []
+
+
+def _sound(entry: dict) -> dict:
+    """A kept game with names that are names and ratings that a player can have."""
+    sides = {}
+    for color in ("white", "black"):
+        name = words.short(words.one_name(str(entry[color]["username"]))).replace('"', "'") or color.title()
+        sides[color] = entry[color] | {"username": name, "rating": _rating(entry[color].get("rating"))}
+    return entry | sides
+
+
+def _rating(said: object) -> int | None:
+    found = re.fullmatch(r"[0-9]{3,4}", str(said))
+    return int(found.group()) if found and int(found.group()) in RATINGS else None
 
 
 def find(game_id: str) -> dict | None:
@@ -265,16 +299,15 @@ def _entry(game: chess.pgn.Game, board: chess.Board, side: str, yours: bool, res
         kind = config.time_class()  # all games of somebody without an account are pasted, and all of them count
     sides = {}
     for color, name in (("white", white), ("black", black)):
-        elo = headers.get(f"{color.title()}Elo", "")
         ended = _ended(headers, board, result, color)
-        sides[color] = {"username": name, "rating": int(elo) if elo.isdecimal() else None, "result": ended}
+        sides[color] = {"username": name, "rating": headers.get(f"{color.title()}Elo"), "result": ended}
     link = headers.get("Link") or headers.get("Site", "")
     opening = _header(headers, "Opening") or (_named(moves) if usual else None)
-    return {
-        "id": f"pgn{digest[:12]}", "url": link if link.startswith("https://") else None, "side": side,
+    return _sound({
+        "id": f"pgn{digest[:12]}", "url": link if _ADDRESS.fullmatch(link) else None, "side": side,
         "end_time": int(_when(headers).timestamp()), "time_class": kind, "time_control": clock, "rated": False,
         "rules": "chess" if yours else STUDY, "pgn": _one(game),
-    } | sides | ({"eco": f"/{lichess.plain(opening)}"} if opening else {})  # fmt: skip
+    } | sides | ({"eco": f"/{lichess.plain(opening)}"} if opening else {}))  # fmt: skip
 
 
 def _ended(headers: chess.pgn.Headers, board: chess.Board, result: str, color: str) -> str:

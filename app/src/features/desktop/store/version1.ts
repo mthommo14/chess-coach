@@ -65,7 +65,6 @@ function readBoard(stored: Fields): Board | null {
     orientation: oneOf(stored.orientation, COLORS, side),
     trial: readTrial(stored.trial),
     show: readShow(stored.show),
-    last: readShow(stored.last),
     retry: typeof stored.retry === 'number' ? stored.retry : null,
     opponent: STEPS[count(stored.opponent)] ?? 'near',
     revealed: flag(stored.revealed),

@@ -3,12 +3,15 @@
     uv run --no-sync --project engine python .claude/skills/verify/serve.py [--port 8031] [--empty] [--web FOLDER]
 
 The player's own app is on port 8000 over engine/data. This never touches either: what is pressed here changes the
-copy in .scratch_verify/data, made again at each start. --empty starts with no data, as a new player's first visit.
+copy in .scratch_verify/data, made again at each start. A player of .local/players.json whose data has a folder of its
+own is copied there too. --empty starts with no data and nobody set up, as a new player's first visit, whoever this
+computer's settings name.
 The web app is built when its source is newer than the last build. --web serves a build you have instead.
 --no-sync leaves the packages alone, which another agent may be using. It serves until it is stopped.
 """
 
 import argparse
+import json
 import os
 import shutil
 import socket
@@ -47,6 +50,42 @@ def copy_data(empty: bool) -> Path:
     return data
 
 
+def listed(data: Path) -> str:
+    """The players of .local/players.json, as CHESS_COACH_MORE_PLAYERS takes them, each with their data in the copy.
+
+    One whose `data` names a folder of their own has it copied to `players/<id>` in the copy, which is where a listed
+    player's data is when no folder is named. Otherwise the server would read and write the real one."""
+    text = os.environ.get("CHESS_COACH_MORE_PLAYERS", "").strip()
+    file = ROOT / ".local" / "players.json"
+    if not text and file.exists():
+        text = file.read_text(encoding="utf-8-sig")
+    players = json.loads(text or "[]")
+    for one in players:
+        theirs = one.pop("data", None)
+        folder = (data / "players" / str(one.get("id"))).resolve()
+        if theirs and (ROOT / theirs).is_dir() and folder.is_relative_to(data.resolve()):
+            shutil.copytree(ROOT / theirs, folder, ignore=LEFT_OUT, dirs_exist_ok=True)
+    return json.dumps(players)
+
+
+def settle(empty: bool, web: Path) -> None:
+    """Have the server read and write the copy alone, whatever this computer's settings say. With `empty` nobody is
+    set up either, as on a new installation."""
+    data = copy_data(empty)
+    # Read when chess_coach is imported, so set first.
+    os.environ |= {
+        "CHESS_COACH_DATA_DIR": str(data),
+        "CHESS_COACH_WEB_DIR": str(web),
+        "CHESS_COACH_MORE_PLAYERS": "[]" if empty else listed(data),
+    }
+    if empty:
+        from chess_coach import config
+
+        for name in ("CHESS_COACH_USERNAME", "CHESS_COACH_PLAYER_NAME", *config.COACHING_VARIABLES.values()):
+            os.environ.pop(name, None)
+        config.player_file = lambda: data / "no-player.json"
+
+
 def build() -> Path:
     """The web app built from this checkout's source, kept until the source changes."""
     built = OWN / "dist"
@@ -69,15 +108,13 @@ def build() -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Serve this checkout over a copy of the data.")
     parser.add_argument("--port", type=int, default=8031)
-    parser.add_argument("--empty", action="store_true", help="no data: a new player's first visit")
+    parser.add_argument("--empty", action="store_true", help="no data and nobody set up: a new player's first visit")
     parser.add_argument("--web", type=Path, help="serve this build instead of building")
     args = parser.parse_args()
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", args.port)) == 0:
             sys.exit(f"Port {args.port} is taken. Give another with --port, never 8000.")
-    web = args.web.resolve() if args.web else build()
-    # Read when chess_coach is imported, so set first.
-    os.environ |= {"CHESS_COACH_DATA_DIR": str(copy_data(args.empty)), "CHESS_COACH_WEB_DIR": str(web)}
+    settle(args.empty, args.web.resolve() if args.web else build())
     print(f"Serving at http://127.0.0.1:{args.port}", flush=True)
     uvicorn.run("chess_coach.server:create_app", factory=True, host="127.0.0.1", port=args.port, log_level="warning")
 

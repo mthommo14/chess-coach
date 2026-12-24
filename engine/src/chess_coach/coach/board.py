@@ -33,7 +33,7 @@ from chess_coach.puzzles import (
     clearly_best,
 )
 from chess_coach.stockfish import MATE_CP, win_pct
-from chess_coach.words import numbered
+from chess_coach.words import numbered, short
 
 MAX_CAPTION = 120
 MAX_PROMPT = 100
@@ -342,7 +342,7 @@ def _game_line(at: dict | None) -> str | None:
         )
     return (
         f"Mode: the player pressed Ask in the review of one game, {where}. It is game_id {game['game_id']} against "
-        f"{game['opp_username']}, {game['time_class']}, ended {queries.iso(game['end_time'])}. "
+        f'"{short(game["opp_username"])}", {game["time_class"]}, ended {queries.iso(game["end_time"])}. '
         "That settles which game is meant."
     )
 
@@ -805,6 +805,21 @@ def _playable(board: chess.Board, texts: list[str]) -> bool:
     return True
 
 
+def given_position(fen: str, session_id: str | None, instead: str) -> chess.Board:
+    """The position of a FEN that the coach names, which has to be one it was given. `instead` is the sentence that
+    says what it can do when it was not."""
+    try:
+        board = _legal_fen(str(fen))
+    except BoardError as err:
+        raise Refused(str(err)) from err
+    if not is_known(session_id, board):
+        raise Refused(
+            "That position did not come from the player's games, a puzzle, the board they sent, or a Stockfish "
+            f"line in this conversation. {instead}"
+        )
+    return board
+
+
 def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict | None]:
     """The position the coach names, by FEN, by game and ply, or by puzzle, after any `moves`.
 
@@ -819,16 +834,8 @@ def _source(args: dict, session_id: str | None) -> tuple[chess.Board, str, dict 
     if from_the_start:
         board, orientation = chess.Board(), "white"
     elif args.get("fen"):
-        try:
-            board = _legal_fen(str(args["fen"]))
-        except BoardError as err:
-            raise Refused(str(err)) from err
-        if not is_known(session_id, board):
-            raise Refused(
-                "That position did not come from the player's games, a puzzle, the board they sent, or a Stockfish "
-                "line in this conversation. Use game_id with ply, puzzle_id, or a FEN a tool gave you. "
-                f"{FROM_THE_START}"
-            )
+        instead = f"Use game_id with ply, puzzle_id, or a FEN a tool gave you. {FROM_THE_START}"
+        board = given_position(args["fen"], session_id, instead)
         orientation = "white" if board.turn else "black"
     elif args.get("game_id"):
         board, orientation = game_position(str(args["game_id"]), args.get("ply"))
@@ -1057,6 +1064,16 @@ def told_line(fen: str, ucis: list[str], orientation: str, caption: str, session
     state.save_board_event(event, session_id)
     remember(session_id, boards)
     return event
+
+
+def labelled(fen: str, ucis: list[str]) -> list[dict]:
+    """What `show_line` tells the coach about each move, for a line that goes on the board in another way."""
+    board = chess.Board(fen)
+    boards = [board.copy(stack=False)]
+    for uci in ucis:
+        board.push_uci(uci)
+        boards.append(board.copy(stack=False))
+    return _label_line(boards, [{"uci": uci} for uci in ucis])
 
 
 def _label_line(boards: list[chess.Board], moves: list[dict]) -> list[dict]:

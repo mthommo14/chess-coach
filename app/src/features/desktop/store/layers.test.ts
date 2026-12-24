@@ -3,7 +3,7 @@ import type { BoardEvent, TriedMove } from '@/api/types';
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
 import {
-  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, takeOver, triedFirst, tryMove,
+  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
 } from './layers';
 import { freeBoard, newBoard, START_FEN, type Board } from './model';
 import { conceals } from './status';
@@ -67,7 +67,6 @@ describe('a demonstration', () => {
     expect(new Set(seen).size).toBe(5);
     expect(shown).toMatchObject({ show: null, retry: 5 });
     expect(shown.line.cursor).toBe(4);
-    expect(shown.last!.title).toBe('3.Qh5');
   });
 
   test('does nothing by itself once it is paused, and stepping pauses it', () => {
@@ -78,18 +77,16 @@ describe('a demonstration', () => {
     expect(playShow(paused).show!.playing).toBe(true);
   });
 
-  test('gives the pieces to the player at any moment, by a press or by a move, as a trial from there', () => {
+  test('gives the pieces to the player at any moment, by a move, as a trial from there', () => {
     const board = game(5);
     const shown = step(startShow(board, why(board)), 2);
-    const taken = takeOver(shown);
-    expect(taken.show).toBeNull();
-    expect(shownFen(taken)).toBe(shownFen(shown));
-    expect(endTrial(taken).line).toBe(board.line);
     // Nothing is locked while the coach shows something: a move is tried from the step on the board.
     expect(canMove(shown)).toBe(true);
     const moved = move(shown, 'h5h7', 0);
     expect(moved.show).toBeNull();
+    expect(moved.trial!.line.start).toBe(shownFen(shown));
     expect(moved.trial!.line.moves.map((one) => one.san)).toEqual(['Qxh7']);
+    expect(endTrial(moved).line).toBe(board.line);
     expect(move(shown, 'h5a1', 0)).toBe(shown);
   });
 

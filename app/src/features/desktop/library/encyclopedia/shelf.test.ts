@@ -1,4 +1,4 @@
-import { foundWords, gameWords, levelWord, paragraphs, playOut, rankOf, sideOf, suits, writtenFor } from './shelf';
+import { foundWords, gameWords, levelWord, paragraphs, playOut, rankOf, suits, writtenFor } from './shelf';
 
 test('a note says who it is for only when that is above the player', () => {
   expect(writtenFor('club', rankOf('beginner'))).toBe('Written for club players');
@@ -35,7 +35,6 @@ test('an opening is played on from where it begins, by the side it belongs to', 
   const play = playOut(note('openings', [board(START, { moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'c7c6', san: 'c6' }], orientation: 'black' })]));
   expect(play).toMatchObject({ color: 'black', goal: null, title: 'Vienna Gambit against Stockfish' });
   expect(play!.fen).toMatch(/^rnbqkbnr\/pp1ppppp\/2p5\/8\/4P3\//);
-  expect(sideOf(play!.fen)).toBe('black');
 });
 
 test('an ending is won by the side that wins it, or held by the side with less', () => {

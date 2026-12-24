@@ -176,7 +176,8 @@ The same game always gets the same names.
 Every error event gets one of twelve patterns, the first rule that fits: missed a forced mate, walked into mate, moved a piece to a losing square, left a piece hanging, missed a winning capture, missed a tactic, allowed a tactic, let them win material, missed a strong check, slipped in the opening, slipped in the endgame, or slipped in the middlegame.
 Each also gets its circumstances, such as short of time, played at once or while winning.
 
-Every analysed game gets one of fourteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+Every analysed game gets one of sixteen stories, such as "Winning, then lost it", "In trouble from the opening" or "Slipped away over several moves", and the move where it turned.
+A game that was won because the other side resigned or left, while the player's win chance was 60 or less, is "They gave up a position that was not lost" and never a comeback.
 A game that began from a set-up position had no opening, so nothing is said about one: its phases go by the pieces that are left, and it can be "Began in a losing position".
 
 `get_mistakes` and the Progress screen rank the patterns by how much win chance they cost.
@@ -294,6 +295,8 @@ The rule has two halves:
 Of 175 of the puzzles found, 25 of each kind, our own Stockfish at depth 18 agreed about 172 of the 173 that the final rule keeps.
 Only puzzles with popularity 90 or more, 300 plays or more and a rating deviation of 90 or less are looked at, which is 2,158,169 of the 6.2 million.
 Bump `brilliant.VERSION` when the rule, the kinds or the score change, and the next `library` and `puzzles` make the lists again.
+`publish` sends the hosted copy the list that `library` made last, and says which rule that was, so the new list goes up only after `library` has run.
+The table below and the 172 of 173 were counted before version 4 of the rule, which no longer charges a move that takes back with what the other side had won by taking first, so they will shift a little at the next `library`.
 
 | Rating | Check | Queen | Left | Exchange | Capture | Quiet | Underpromotion | All |
 |---|---|---|---|---|---|---|---|---|
@@ -412,6 +415,9 @@ Two sides play a whole game while the player watches: Claude models on this mach
 `uv run chess-coach serve` serves every endpoint in `docs/api.md` with FastAPI and uvicorn on `127.0.0.1:8000`.
 
 - `CHESS_COACH_TOKEN`: when set, every `/api` request except `/api/health` needs `Authorization: Bearer <token>`; otherwise `401` with the contract's error body.
+- `CHESS_COACH_ALLOWED_HOSTS`: the names, with commas between, under which something in front of the backend may be asked, such as the Expo dev server through a tunnel.
+  `.exp.direct` stands for every name under `exp.direct`, and `start.ps1` sets that for the phone.
+  `localhost` and IP addresses need no naming; a request passed on from any other name gets `403` (`guard.py`).
 - `CHESS_COACH_MODEL`: the coach's model, `claude-opus-5-5` by default.
 - `CHESS_COACH_DATA_DIR`: the data directory, as for every command.
 - Every non-2xx response has the body `{"error": {"code", "message"}}`; invalid input is `400 bad_request`, a missing pipeline database is `503 unavailable`.
@@ -490,6 +496,8 @@ From the coach to the board, three tools, each checked before the app sees anyth
 
 The coach names a position by `game_id` and `ply` (the position before that move, from the `moves` table), by `puzzle_id`, or by FEN, and can play `moves` from it first.
 A FEN is accepted only if the position is in his games or the puzzles, or the coach has seen it in this conversation: in a board he sent, a Stockfish line from `analyse_position`, or an earlier board event.
+`teach` and `start_practice_game` take a FEN from the coach on the same terms (`board.given_position`), and a button of the app brings its own position.
+A line that the coach gives `teach` is labelled by Stockfish first, as in `show_line`: the labels go back to the coach, and a line in which a move of the player's side is a mistake or a blunder is refused.
 Positions match on the piece placement and the side to move.
 The conversation's positions are kept in memory, so after a restart the coach can still use his games, the puzzles and the board he sends with each message.
 Each event is stored in `board_events` and sent to the app as the chat event `board` after the tool's `tool_end`.
@@ -509,6 +517,16 @@ ANTHROPIC_API_KEY=sk-ant-... uv run chess-coach serve
 
 Claude Code's authentication precedence ranks `ANTHROPIC_API_KEY` above the subscription login, and the Agent SDK runs Claude Code non-interactively, where a present key is always used, so nothing else changes.
 Anthropic does not allow a claude.ai login to power a product offered to others, which is why the login is for local testing only.
+
+A key is billed for every answer, so the day's limit holds for Claude on a key as it does for the paid coach: `CHESS_COACH_DAILY_USD`, 1 dollar unless set, from midnight UTC, with each player's part of it when there are more.
+Before each answer 0.50 dollars are set aside (`MOST_AN_ANSWER_USD` in `coach/chat.py`), Claude Code is told to stop the answer at that cost, and what the answer did cost takes their place when it is over.
+An answer that never says what it cost counts as the 0.50.
+When the day has no room for another answer, the player reads "The coach has used up today's budget. It is back tomorrow.", as with the coach on OpenRouter.
+The one question at each start of the server is counted the same way, with 0.05 dollars set aside, and is not asked when the day has no room for it: `/api/health` then says `unavailable`.
+So with a key, set `CHESS_COACH_DAILY_USD` well above 0.50.
+The server knows that a key pays from `ANTHROPIC_API_KEY` in its environment, and from what Claude Code says in every session about where its credential came from, so a key that only Claude Code knows of is counted from its first answer on.
+On the Claude plan nothing is counted and nothing is stopped.
+The two amounts are a judgement and were not measured.
 
 ### Background jobs
 
@@ -538,7 +556,10 @@ What the coach answers stays in the conversation, like every answer.
 
 `uv run chess-coach mcp` serves the coach's tools over stdio to any MCP client (`src/chess_coach/mcp_server.py`).
 The connected Claude does the talking.
-The server never calls a model and opens no port.
+The server opens no port.
+It calls no model, with one exception that is off unless the owner turns it on: with `CHESS_COACH_JEV=1` and an `OPENROUTER_API_KEY`, `search_knowledge` sends the question to Jev over OpenRouter, and with `CHESS_COACH_MEANING=1` to the model for the meaning as well, both within the day's limit (`CHESS_COACH_DAILY_USD`).
+The tool is then announced with `openWorldHint` true.
+`CHESS_COACH_MEANING=1` without Jev calls no model there.
 
 ```
 claude mcp add --scope user chess-coach -- uv --directory /path/to/chess-coach/engine run chess-coach mcp
@@ -662,6 +683,7 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
 - `OPENROUTER_API_KEY` is the key.
 - `CHESS_COACH_DAILY_USD` is the most a day may cost, from midnight UTC; 1 dollar unless set.
   With more than one player, each can use at most 60% of it (`state.ONE_PLAYERS_PART`).
+  Claude on an API key counts towards the same limit (see "Authentication").
 - `CHESS_COACH_MODEL`, `CHESS_COACH_EFFORT` and `CHESS_COACH_ROUTE` change the model (`deepseek/deepseek-v4.1-flash-1214`), its reasoning effort (`medium`) and the providers tried first.
   `MODELS` in `coach/openrouter.py` has the providers and the highest price for each model that was measured; `qwen/qwen4-35b-a3b` is the other one.
 - Every request demands of whoever answers that nothing is kept after the answer and nothing is trained on (`PRIVACY` in the same file).

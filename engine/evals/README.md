@@ -19,6 +19,8 @@ uv run python -m evals.finding                                  # does the searc
 - A paid run needs `OPENROUTER_API_KEY` and `--budget`: the most that all paid runs together, ever, may have cost.
   It says before it starts what it will cost at the most, does not start when that could go over, and stops when the next question could.
   The running total is `.scratch_evals/paid.txt`.
+  A conversation may cost 5 cents at the most (`money.MOST_A_TALK`), and that much is set aside for it in `.scratch_evals/aside.json` until it is back, so several workers, or two programs at once, stay under the budget together.
+  What a program that died had set aside is free again after half an hour.
 - A run also needs Node for Stockfish and the opening book (`uv run chess-coach openings`).
 - `--only` takes names or jobs, `--first` a number, `--repeat` asks each question more than once, `--route` names the providers to ask, and `--effort` sets how long the model thinks.
 - The conversations and scores go to `.scratch_evals/<name>/`, which git ignores.
@@ -101,6 +103,8 @@ uv run python -m evals.threads from-traces               # the last conversation
 ```
 
 - Each point is a yes or a no. The shade comes from the weights: an answer has the share of its weights that it met, less a tenth for each weight of a thing that must not happen.
+- A mean says of how many conversations it is, and how many were asked: one whose coach ended in an error or ran out of money kept nothing and has no mark.
+  With fewer than two conversations in common, the report says that a change cannot be told from luck.
 - The words and numbers of the marks are in `../src/chess_coach/harness/7-mark.md`.
 - `from-traces` writes to `.scratch_evals/drafts/`, which git ignores, because a draft holds a player's own words. Take out what tells who it was before you move it here.
 - Each run keeps the commit and the harness it was made with, and each file of marks what it was measured with. `evals.compare` and the report stop when two runs were measured differently, and say what differs.
@@ -140,6 +144,7 @@ Nineteen of the answers are made up, so that things that must not happen do happ
 ### Which step lost it
 
 - `evals.blame` takes every point that Claude marked as missed, and looks for the first step that should have brought it, in what the turn kept of itself. Claude names the texts that hold it, with the words that say so.
+- A point that the shelf holds is put down to what the turn kept of its search: nothing was looked up (no search ran and the coach asked for no note, as when Jev is off), the search did not find the passage, Jev threw it out or the budget cut it, or it went in and the model did not use it.
 - That is a guess, and nobody has checked by hand how often it is right since Claude makes it. When Jev did, about four of five were.
 - `--replay` asks the turn again with the right passage and as often without. Only what comes with the passage and not without it was lost by the search or the choice.
 - Compare the two ways of asking again with each other, and never with the first answer: the turns were chosen because they went badly, so they get better by themselves.

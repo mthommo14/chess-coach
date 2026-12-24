@@ -11,6 +11,7 @@ import type { Board } from '../../store/model';
 import { resultOf } from '../../store/play';
 import { showToast } from '../../toast';
 import { Btn, IconBtn } from '../../ui';
+import { isComposing } from '../keymap';
 
 const KEY = 'chess-coach.no-name.v1';
 
@@ -64,7 +65,7 @@ export function AskName({ board }: { readonly board: Board }) {
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {
           // It stands in the form of the text box, which has an Enter of its own.
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          if (event.key !== 'Enter' || isComposing(event.nativeEvent)) return;
           event.preventDefault();
           save();
         }}

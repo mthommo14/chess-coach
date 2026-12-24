@@ -57,6 +57,23 @@ def test_a_move_that_is_not_legal_is_asked_for_again():
     assert '"Ke4" is not in the list' in seen[1] and "Legal moves: " in seen[0]
 
 
+@pytest.mark.parametrize("passed", ["--", "Z0", "0000", "@@@@"])
+def test_a_pass_is_not_a_move(passed):
+    in_check = chess.Board("4k3/8/8/8/7q/8/8/4K2R w K - 0 1")
+    ask, seen = script(passed, "Kd1")
+    choice = asyncio.run(aigame.choose(ask, in_check))
+    assert choice.move == chess.Move.from_uci("e1d1") and choice.refused == (passed,)
+    assert f'"{passed}" is not in the list' in seen[1]
+
+    class Passing(Scripted):
+        async def choose(self, board):
+            return await aigame.choose(script(passed, passed, passed)[0], board)
+
+    game = aigame.new("g", "claude-a", "claude-b", start=in_check)
+    asyncio.run(aigame.play_on(game, lambda game: None, lambda *_: Passing([])))
+    assert game["moves"] == [] and (game["result"], game["ended_by"]) == ("0-1", "no legal move given")
+
+
 def test_a_model_is_told_only_what_is_on_the_board():
     board = chess.Board("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1")
     board.push_san("Ke7")

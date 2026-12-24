@@ -35,7 +35,6 @@ OUT = money.OUT
 WRITTEN = {"cases": CASES, "held-out": HELD_OUT, "teaching": TEACHING}
 BANK = ("quick", "tuning", "held_out")
 THREADS = tuple(threads.PARTS)
-MOST_A_TALK = 0.05  # dollars: the coach's own daily limit, and each conversation has a day of its own
 GIVE_UP = 4  # questions in a row that end in an error: then it is the program, and not the questions
 WAIT_SECONDS = 900  # for one conversation, engine and all
 
@@ -68,14 +67,13 @@ async def run_case(
     n: int,
     messages: int | None = None,
 ) -> dict:
-    from chess_coach import state
     from chess_coach.coach import engine, trace
 
     # A place of its own each time: Windows may not have let go of the files of the conversation before.
     data = Path(tempfile.mkdtemp(prefix=f"data-{case.name}-", dir=folder))
     shutil.copytree(template, data, dirs_exist_ok=True)
     world.use(data)
-    os.environ["CHESS_COACH_DAILY_USD"] = str(MOST_A_TALK)
+    money.limit()
     row = {"case": case.name, "job": case.job, "level": case.about.get("level"), "n": n, "checks": 1, "failed": {},
            "seconds": 0, "calls": 0, "refused": 0, "tool_tokens": 0, "words": 0, "usage": {},
            "providers": {}}  # fmt: skip
@@ -103,7 +101,7 @@ async def run_case(
     finally:
         engine.close()  # it was opened for this case's data
         world.stop_jobs()
-        row["usd"] = state.spent_today()  # the data is new for each conversation, so this is what it cost
+        row["usd"] = money.paid_here()  # the data is new for each conversation, so this is what it cost
         shutil.rmtree(data, ignore_errors=True)
     return row
 
@@ -203,27 +201,28 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
     made = ruler.made()  # before the first answer, because others may change files while this runs
-    running: set[Future] = set()
+    running: dict[Future, str | None] = {}  # each with what is set aside for it
     # A new process every few conversations, so that nothing a coach leaves open piles up.
     broken = 0
     with ProcessPoolExecutor(args.workers, multiprocessing.get_context("spawn"), max_tasks_per_child=10) as pool:
         while todo or running:
             while todo and len(running) < args.workers:
-                if price and money.spent() + MOST_A_TALK * (len(running) + 1) > args.budget:
+                aside = money.set_aside(args.budget) if price else None
+                if price and not aside:
                     print("Stopped: the next question could go over the budget.", flush=True)
                     todo.clear()
                     break
                 c, n = todo.popleft()
                 rest = (template, folder, args.door, args.model, args.effort, price, n, args.messages)
-                running.add(pool.submit(_one, args.part, c.name, *rest))
-            finished, running = wait(running, return_when=FIRST_COMPLETED)
-            for done in finished:
+                running[pool.submit(_one, args.part, c.name, *rest)] = aside
+            for done in wait(running, return_when=FIRST_COMPLETED)[0]:
+                aside = running.pop(done)
                 try:
                     row = done.result()
                 except client.Billed as err:
                     pool.shutdown(cancel_futures=True)
                     sys.exit(str(err))
-                money.pay(row["usd"])
+                money.settle(aside, row["usd"])
                 rows.append(row)
                 broken = broken + 1 if "ran" in row["failed"] else 0
                 if broken == GIVE_UP and todo:

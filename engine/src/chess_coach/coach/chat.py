@@ -1,7 +1,9 @@
 """The chat runner: one Claude Agent SDK client per turn, streamed to the app as server-sent events.
 
 - Auth is the Claude Code login on this machine (local testing only). For production set ANTHROPIC_API_KEY; the
-  bundled Claude Code CLI uses it in preference to the login.
+  bundled Claude Code CLI uses it in preference to the login. A key is billed for every answer, so the day's limit
+  of the paid models holds for it: the most an answer may cost is set aside before it (`paid.set_aside`), Claude Code
+  stops the answer there, and what it did cost takes its place. On the plan nothing is counted.
 - The coach has only the in-process tools in `tools.py`: no built-in tools (`tools=[]`), no settings, CLAUDE.md
   or plugins (`setting_sources=[]`, plus CLAUDE_CODE_DISABLE_CLAUDE_MDS), no skills (`skills=[]`), no other MCP
   servers or claude.ai connectors (`strict_mcp_config`), no auto memory, and an empty working directory of its own.
@@ -37,6 +39,7 @@ from chess_coach.coach import (
     messages,
     offers,
     openrouter,
+    paid,
     recap,
     streams,
     tools,
@@ -48,7 +51,7 @@ from chess_coach.coach.halves import Halves
 from chess_coach.coach.messages import kind
 from chess_coach.coach.prompts import app_prompt as system_prompt
 from chess_coach.coach.sse import PING, Translator, sse
-from chess_coach.config import Player, data_dir, player, playing_as, shared_state
+from chess_coach.config import Player, data_dir, hosted, player, playing_as, shared_state
 from chess_coach.lazy import sdk
 
 log = logging.getLogger("chess_coach.chat")
@@ -64,6 +67,11 @@ LOOKED_UP = ANSWER.words("looked up already", "tool", "asked", "returned")
 EARLIER = 10  # turns: the lines told in these may be gone on with
 STILL_LIVE = 4  # turns: a game against somebody that was named in these may still be going on
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
+# When an API key pays for Claude and not the plan: what is set aside for one answer, where Claude Code is told to
+# stop it, and the same for the one question at the start. Judged, not measured.
+MOST_AN_ANSWER_USD = 0.50
+MOST_AT_THE_START_USD = 0.05
+ON_THE_PLAN = (None, "none")  # what Claude Code says of its credential when no key pays
 
 
 def model() -> str:
@@ -77,11 +85,15 @@ def workdir() -> Path:
     return path
 
 
-def options(session_id: str, resume: bool, mcp_server=None, with_tools: bool = True) -> sdk.ClaudeAgentOptions:
-    """Claude Code kept to itself. Without tools it is not the coach: it is told nothing, and needs no player."""
+def options(
+    session_id: str, resume: bool, mcp_server=None, with_tools: bool = True, most: float | None = None
+) -> sdk.ClaudeAgentOptions:
+    """Claude Code kept to itself. Without tools it is not the coach: it is told nothing, and needs no player.
+    `most` is what it may cost in dollars before Claude Code stops it, when a key pays for it."""
     allowed = [f"mcp__{tools.SERVER}__{name}" for name in tools.tool_names()] if with_tools else []
     return sdk.ClaudeAgentOptions(
         model=model(),
+        max_budget_usd=most,
         system_prompt=system_prompt() if with_tools else None,
         tools=[],  # no built-in tools at all
         allowed_tools=allowed,
@@ -195,6 +207,21 @@ def _claudes_own(session_id: str) -> str | None:
     return known if known and sdk.get_session_info(known, directory=str(workdir())) else None
 
 
+def forget_claudes(sessions: list[str]) -> None:
+    """Delete Claude Code's own files of conversations whose words were deleted for good (`state.forget_chats`). One
+    that has no file, such as after its 30 days or when another model answered, is no failure. Any other failure is
+    logged and stops nothing: the conversation is gone from the app already. The hosted copy has no such files."""
+    if hosted():
+        return
+    for known in sessions:
+        try:
+            sdk.delete_session(known, directory=str(workdir()))
+        except (FileNotFoundError, ValueError):  # there is none, or it is no id that Claude Code gives
+            pass
+        except Exception:
+            log.exception("could not delete the Claude session of a deleted conversation")
+
+
 def _offers(message: str, parsed: board.BoardState | None, told: list[tuple[str, dict]]) -> dict | None:
     """The buttons for an answer that has none of its own. The answer is there already, so nothing here may break it."""
     try:
@@ -217,13 +244,14 @@ def _reader(prompt: str, ran: list[first.Ran], parsed: board.BoardState | None, 
     return reader
 
 
-def new_client(session_id: str, claudes: str | None):
+def new_client(session_id: str, claudes: str | None, most: float | None = None):
     """Who does the talking: Claude on this machine's login, or a model from OpenRouter where that is turned on.
-    `claudes` is the Claude session to go on in, or None for a new one."""
+    `claudes` is the Claude session to go on in, or None for a new one, and `most` what the answer may cost when a
+    key pays for Claude."""
     if openrouter.enabled():
         return openrouter.OpenRouterClient(session_id, system_prompt())
     server = tools.build_server(session_id)
-    return sdk.ClaudeSDKClient(options=options(claudes or str(uuid.uuid4()), claudes is not None, server))
+    return sdk.ClaudeSDKClient(options=options(claudes or str(uuid.uuid4()), claudes is not None, server, most=most))
 
 
 async def _while_it_speaks(answer: AsyncIterator) -> AsyncIterator:
@@ -297,7 +325,39 @@ class ChatManager:
     def __init__(self) -> None:
         self.turns: dict[str, Turn] = {}
         self.status = "unknown"  # until `probe` or a question has shown whether the coach is "ready" or "unavailable"
+        self.paid_by: str | None = None  # where Claude Code said its credential came from, in the last session
         self._background: set[asyncio.Task] = set()  # wind-downs of turns whose app went away
+
+    # ----- Claude on a key -----
+
+    def _a_key_pays(self) -> bool:
+        """Whether Claude is paid for by an API key and not by the plan. The environment says so before the first
+        call, and Claude Code says in every session where its credential came from."""
+        return not openrouter.enabled() and (
+            bool(os.environ.get("ANTHROPIC_API_KEY")) or self.paid_by not in ON_THE_PLAN
+        )
+
+    @contextlib.asynccontextmanager
+    async def _set_aside(self, most: float) -> AsyncIterator[paid.Call | None]:
+        """The day's limit for a call of Claude that a key pays for (`paid.set_aside`). On the plan nothing is set
+        aside and nothing is counted."""
+        if not self._a_key_pays():
+            yield None
+            return
+        async with paid.set_aside(most) as call:
+            yield call
+
+    async def _count(self, msg, call: paid.Call | None) -> float:
+        """Note who pays for this session and what the call has cost. Returns the dollars, 0 on the plan."""
+        if kind(msg) == "SystemMessage" and msg.subtype == "init":
+            self.paid_by = msg.data.get("apiKeySource")
+        if kind(msg) != "ResultMessage" or not self._a_key_pays() or msg.total_cost_usd is None:
+            return 0.0
+        if call is not None:
+            call.cost = msg.total_cost_usd
+        else:  # only Claude Code knew of the key, so nothing was set aside for this one call
+            await asyncio.to_thread(state.add_spend, msg.total_cost_usd)
+        return msg.total_cost_usd
 
     # ----- sessions -----
 
@@ -468,34 +528,8 @@ class ChatManager:
             if await self._by_itself(turn, message, parsed, emit):
                 return
             claudes = await turn.work(_claudes_own, turn.session_id)
-            client = new_client(turn.session_id, claudes)
-            preparing = asyncio.create_task(self._prepare(turn, message, parsed, claudes is not None, emit))
-            try:
-                await client.connect()
-                prompt, ready, ran = await preparing
-                if parsed is not None and (kept := board.unsolved_of(turn.session_id)):
-                    tr.guard = unsolved.Guard(kept, message)
-                if turn.stopped.is_set():
-                    return
-                turn.client = client
-                await client.query(prompt, **ready)
-                for one in ran:
-                    tools.have_told(one.first.tool, turn.session_id)
-                async for msg in _while_it_speaks(client.receive_response()):
-                    trace.hear(msg)
-                    await emit(tr.feed(msg))
-                    if kind(msg) == "ResultMessage":
-                        await asyncio.to_thread(
-                            state.save_chat_session, turn.session_id, msg.session_id or turn.session_id
-                        )
-                        if not msg.is_error:
-                            self.status = "ready"
-                            tr.choices = tr.choices or await turn.work(_offers, message, parsed, tr.told)
-            finally:
-                preparing.cancel()
-                await asyncio.gather(preparing, return_exceptions=True)
-                with contextlib.suppress(Exception):
-                    await client.disconnect()
+            async with self._set_aside(MOST_AN_ANSWER_USD) as call:
+                await self._answer(turn, message, parsed, claudes, call, emit)
         except _StoppedError:
             pass
         except openrouter.OverBudgetError:
@@ -510,6 +544,39 @@ class ChatManager:
             await emit(tr.finish())
             await self._keep(turn)
             await queue.put(None)
+
+    async def _answer(
+        self, turn: Turn, message: str, parsed: board.BoardState | None, claudes: str | None,
+        call: paid.Call | None, emit,
+    ) -> None:  # fmt: skip
+        """Ask the coach and tell the app what it says. `call` is what was set aside when a key pays for Claude."""
+        tr = turn.translator
+        client = new_client(turn.session_id, claudes, MOST_AN_ANSWER_USD if call else None)
+        preparing = asyncio.create_task(self._prepare(turn, message, parsed, claudes is not None, emit))
+        try:
+            await client.connect()
+            prompt, ready, ran = await preparing
+            if parsed is not None and (kept := board.unsolved_of(turn.session_id)):
+                tr.guard = unsolved.Guard(kept, message)
+            if turn.stopped.is_set():
+                return
+            turn.client = client
+            await client.query(prompt, **ready)
+            for one in ran:
+                tools.have_told(one.first.tool, turn.session_id)
+            async for msg in _while_it_speaks(client.receive_response()):
+                trace.hear(msg, await self._count(msg, call))
+                await emit(tr.feed(msg))
+                if kind(msg) == "ResultMessage":
+                    await asyncio.to_thread(state.save_chat_session, turn.session_id, msg.session_id or turn.session_id)
+                    if not msg.is_error:
+                        self.status = "ready"
+                        tr.choices = tr.choices or await turn.work(_offers, message, parsed, tr.told)
+        finally:
+            preparing.cancel()
+            await asyncio.gather(preparing, return_exceptions=True)
+            with contextlib.suppress(Exception):
+                await client.disconnect()
 
     async def _prepare(
         self, turn: Turn, message: str, parsed: board.BoardState | None, remembers: bool, emit
@@ -590,23 +657,28 @@ class ChatManager:
 
     async def probe(self) -> str:
         """One tiny request with the same isolation and no tools, to see whether Claude can be reached.
-        A paid model is not asked: having its key is enough."""
+        A paid model is not asked: having its key is enough. When a key pays for Claude the request counts towards
+        the day's limit like an answer, and is not made when the day has no room for it."""
         if openrouter.enabled():
             self.status = "ready" if os.environ.get("OPENROUTER_API_KEY") else "unavailable"
             return self.status
         try:
             await asyncio.to_thread(sdk.load)  # takes a second or more, in which the app can already be used
-            client = sdk.ClaudeSDKClient(options=options(str(uuid.uuid4()), False, None, with_tools=False))
-            await client.connect()
-            try:
-                await client.query("Reply with the single word: ready")
-                ok = False
-                async for msg in client.receive_response():
-                    if kind(msg) == "ResultMessage":
-                        ok = not msg.is_error
-            finally:
-                with contextlib.suppress(Exception):
-                    await client.disconnect()
+            async with self._set_aside(MOST_AT_THE_START_USD) as call:
+                most = MOST_AT_THE_START_USD if call else None
+                asked = options(str(uuid.uuid4()), False, None, with_tools=False, most=most)
+                client = sdk.ClaudeSDKClient(options=asked)
+                await client.connect()
+                try:
+                    await client.query("Reply with the single word: ready")
+                    ok = False
+                    async for msg in client.receive_response():
+                        await self._count(msg, call)
+                        if kind(msg) == "ResultMessage":
+                            ok = not msg.is_error
+                finally:
+                    with contextlib.suppress(Exception):
+                        await client.disconnect()
             self.status = "ready" if ok else "unavailable"
         except Exception as err:
             log.warning("Claude probe failed: %s", err)

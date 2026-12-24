@@ -200,6 +200,41 @@ test('a second question waits until the first has its answer', async () => {
   expect(words()).toEqual(['Why?', '']);
 });
 
+describe('a first question that is stopped before the server has said which conversation it is', () => {
+  let tell!: Tell;
+  let signal!: AbortSignal;
+  beforeEach(async () => {
+    mockApi.interrupt.mockResolvedValue({});
+    mockStream.mockImplementation((_: unknown, to: Tell, stops: AbortSignal) => {
+      [tell, signal] = [to, stops];
+      return new Promise((resolve) => stops.addEventListener('abort', () => resolve({ completed: false })));
+    });
+    asks();
+    await wait(1000);
+    page.run(({ workspace, stopIn }) => stopIn(workspace.active().id));
+    await wait(1000);
+  });
+
+  test('is stopped on the server as soon as that is known', async () => {
+    expect(signal.aborted).toBe(false);
+    expect(mockApi.interrupt).not.toHaveBeenCalled();
+    expect(thread().chat.turn.status).toBe('stopping');
+    page.run(() => tell({ event: 'session', data: { session_id: 's1', turn: 1 } }));
+    await wait();
+    expect(mockApi.interrupt).toHaveBeenCalledWith('s1');
+    expect(thread().chat.sessionId).toBe('s1');
+    await wait(5000);
+    expect(thread().chat).toMatchObject({ turn: { status: 'idle' }, error: null, items: [{ text: 'Why?' }, { status: 'stopped' }] });
+  });
+
+  test('ends all the same when the server never says it', async () => {
+    await wait(20_000);
+    expect(signal.aborted).toBe(true);
+    expect(mockApi.interrupt).not.toHaveBeenCalled();
+    expect(thread().chat).toMatchObject({ turn: { status: 'idle' }, error: null, items: [{ text: 'Why?' }, { status: 'stopped' }] });
+  });
+});
+
 test('an answer that comes while the player is elsewhere goes to its own thread', async () => {
   let tell!: Tell;
   let end!: (how: { completed: boolean }) => void;
@@ -232,6 +267,87 @@ test('an answer that was cut off is read back once the server has finished it', 
   expect(thread().chat.turn.status).toBe('idle');
   expect(words()).toEqual(['Why?', 'Take the knight.']);
   expect(mockStream).toHaveBeenCalledTimes(1);
+});
+
+test('an answer that the server lost is said to be lost, and is neither announced nor asked after again', async () => {
+  mockStream.mockImplementation(answers([], false));
+  mockApi.chat.mockResolvedValue([turn({ status: 'failed', events: [] })]);
+  asks();
+  const asked = thread().id;
+  starts();
+  await wait(6000);
+  const lost = () => page.run(({ workspace }) => workspace.thread(asked))!;
+  expect(lost()).toMatchObject({ unread: false, cut: null, chat: { turn: { status: 'idle' }, error: { kind: 'failed', message: 'I lost my answer before it was whole. Ask me again.', retryOf: expect.any(String) } } });
+  expect(page.run(({ toast }) => toast())).toBeNull();
+  const read = mockApi.chat.mock.calls.length;
+  page.run(({ readAll }) => readAll());
+  await wait(6000);
+  expect(mockApi.chat).toHaveBeenCalledTimes(read);
+  expect(page.run(({ toast }) => toast())).toBeNull();
+  mockStream.mockImplementation(answers([text('Because.'), DONE]));
+  page.run(({ retryIn }) => retryIn(asked));
+  await wait();
+  expect(lost().chat).toMatchObject({ error: null, items: [{ text: 'Why?' }, { status: 'done' }] });
+});
+
+test('an answer that came here while the words of the thread could not be read is there once when they are read', async () => {
+  mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
+  asks();
+  await wait(1000);
+  page.close();
+  const again = browser.open(load);
+  mockApi.chat.mockRejectedValue(new Error('down'));
+  mockStream.mockImplementation(answers([text('Then the bishop.'), DONE]));
+  again.run(({ workspace, askIn }) => askIn(workspace.active().id, 'And then?'));
+  await wait(1000);
+  expect(words(again)).toEqual(['And then?', 'Then the bishop.']);
+  mockApi.chat.mockResolvedValue([turn(), turn({ id: 2, message: 'And then?', events: [text('Then the bishop.')] })]);
+  again.run(({ readAll }) => readAll());
+  await wait(3000);
+  expect(words(again)).toEqual(['Why?', 'Take the knight.', 'And then?', 'Then the bishop.']);
+  expect(thread(again)).toMatchObject({ words: 'here', chat: { error: null } });
+});
+
+describe('the conversations the server has', () => {
+  const known = (session_id: string, used_at: string) => ({ session_id, name: null, color: null, message: 'Why?', about: null, board: null, turns: 1, status: 'done', started_at: used_at, used_at });
+  const newest = known('new', '2026-12-23T00:00:00Z');
+  const older = known('old', '2026-12-01T00:00:00Z');
+  const listed = () => page.run(({ workspace }) => workspace.get().known.map((chat) => chat.session_id));
+  const reads = () => page.run(({ readKnown }) => void readKnown().catch(() => undefined));
+
+  test('are all read, the first hundred at once and the older ones as they come', async () => {
+    let arrive!: (page: object) => void;
+    mockApi.chats.mockImplementation((before: string | null) => (before === null ? Promise.resolve({ chats: [newest], next: '41' }) : new Promise((resolve) => (arrive = resolve))));
+    reads();
+    await wait();
+    expect(listed()).toEqual(['new']);
+    expect(mockApi.chats).toHaveBeenLastCalledWith('41');
+    arrive({ chats: [older], next: null });
+    await wait();
+    expect(listed()).toEqual(['new', 'old']);
+    expect(mockApi.chats).toHaveBeenCalledTimes(2);
+  });
+
+  test('stay in the list while they are read again, and go when the server has them no more', async () => {
+    mockApi.chats.mockImplementation(async (before: string | null) => (before === null ? { chats: [newest], next: '41' } : { chats: [older], next: null }));
+    reads();
+    await wait();
+    let arrive!: (page: object) => void;
+    mockApi.chats.mockImplementation((before: string | null) => (before === null ? Promise.resolve({ chats: [newest], next: '41' }) : new Promise((resolve) => (arrive = resolve))));
+    reads();
+    await wait();
+    expect(listed()).toEqual(['new', 'old']);
+    arrive({ chats: [], next: null });
+    await wait();
+    expect(listed()).toEqual(['new']);
+  });
+
+  test('are not asked for without end', async () => {
+    mockApi.chats.mockResolvedValue({ chats: [], next: '41' });
+    reads();
+    await wait(1000);
+    expect(mockApi.chats).toHaveBeenCalledTimes(10);
+  });
 });
 
 test('a question that the server never got, or cannot say anything about, can be sent again', async () => {

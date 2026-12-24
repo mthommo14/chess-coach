@@ -93,7 +93,7 @@ const withSession = (session: PuzzleSession): PuzzlesSubject => ({
 /** Shows a session's puzzle on its board. On the summary the board keeps the position it had. */
 export function withPuzzle(board: Board, session: PuzzleSession): Board {
   const { puzzle } = session;
-  const clean = { ...board, subject: withSession(session), trial: null, show: null, last: null, revealed: false };
+  const clean = { ...board, subject: withSession(session), trial: null, show: null, revealed: false };
   if (!puzzle) return clean;
   const side = puzzle.puzzle.orientation;
   return { ...clean, side, orientation: side, line: { start: puzzle.startFen, moves: puzzle.played, cursor: puzzle.played.length } };
@@ -118,7 +118,7 @@ export function setLoaded(board: Board, set: PuzzleSet, progress: SetProgress, n
   const over = same && isFinished(kept) && isFinished(puzzle);
   const again = withPuzzle(board, over ? { ...session, puzzle: kept } : half ? { ...session, puzzle: { ...kept, openedAt: now, startedAt: now } } : session);
   // What lies over it, and the way the board is turned, stay too.
-  return { ...again, orientation: board.orientation, trial: board.trial, show: board.show, last: board.last };
+  return { ...again, orientation: board.orientation, trial: board.trial, show: board.show };
 }
 
 /** Another puzzle of the set: any up to the one after the last that was finished. */
@@ -267,7 +267,7 @@ export function lessonLoaded(board: Board, lesson: Lesson, first: LessonLine): B
 /** Another line of the lesson, from where it leaves the others. */
 export function chooseBranch(board: Board, lesson: Lesson, line: LessonLine): Board {
   if (board.subject.kind !== 'lesson') return board;
-  return { ...board, subject: { ...board.subject, branch: line.id, drill: null }, trial: null, show: null, last: null, line: branchLine(line, sharedMoves(lesson)) };
+  return { ...board, subject: { ...board.subject, branch: line.id, drill: null }, trial: null, show: null, line: branchLine(line, sharedMoves(lesson)) };
 }
 
 function withDrill(board: Board, drill: Drill): Board {
@@ -277,7 +277,7 @@ function withDrill(board: Board, drill: Drill): Board {
 export const drillOf = (board: Board): Drill | null => (board.subject.kind === 'lesson' ? board.subject.drill : null);
 
 export const beginDrill = (board: Board, line: LessonLine): Board =>
-  board.subject.kind === 'lesson' ? withDrill({ ...board, trial: null, show: null, last: null }, startDrill(line)) : board;
+  board.subject.kind === 'lesson' ? withDrill({ ...board, trial: null, show: null }, startDrill(line)) : board;
 
 function drill(board: Board, how: (drill: Drill) => Drill): Board {
   const now = drillOf(board);
@@ -289,12 +289,6 @@ function drill(board: Board, how: (drill: Drill) => Drill): Board {
 export const drillTry = (board: Board, uci: string): Board => drill(board, (now) => drillMove(now, uci));
 export const drillAnswer = (board: Board): Board => drill(board, drillReply);
 export const drillHelp = (board: Board): Board => drill(board, drillShow);
-
-/** Back to reading the line, where the drill had got to. */
-export function endDrill(board: Board, lesson: Lesson): Board {
-  const now = drillOf(board);
-  return now ? { ...chooseBranch(board, lesson, now.line), line: branchLine(now.line, Math.max(now.at, sharedMoves(lesson))) } : board;
-}
 
 // ---------- a game between AIs ----------
 

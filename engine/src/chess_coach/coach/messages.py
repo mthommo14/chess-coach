@@ -70,8 +70,9 @@ def used_up_until(message: Any) -> int | None:
 
 
 def plan_limit(until: int | None, then: str) -> str:
-    """That the plan's limit is reached, and until when by the player's own clock. `then` is what to do after that."""
-    if until is None:
+    """That the plan's limit is reached, and until when by the player's own clock. `then` is what to do after that. A
+    time that has passed is no time to wait for, as in T3 Code's `usageLimitRecovery.ts`."""
+    if until is None or until <= _now().timestamp():
         return f"The Claude plan has reached its limit for now. {then} later."
     zone = time_zone()
     free = datetime.fromtimestamp(until + 59, UTC).astimezone(zone)  # never a minute too early

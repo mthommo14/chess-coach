@@ -23,6 +23,7 @@ A board is a base line and at most one layer over it.
 - Nothing is ever locked: touching the board while the coach shows something stops the coach and gives the player the pieces.
 - Something that is opened goes to the thread that has it already, or gets a new one.
 - An untouched thread leaves nothing behind, and deleting one offers Undo.
+  A delete or an Undo that the server could not do is taken back, with the server's words about it.
 - A page of the library opens in the sheet, and its own board stands in the middle.
   A move made on it starts a thread with that board.
 
@@ -33,7 +34,9 @@ A board is a base line and at most one layer over it.
 - The server keeps the words of a conversation and what the player says about an answer, the place in a lesson, results and games.
 - The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
-- All windows share the threads: the newest change of each thread wins, and a board that another window changed never plays by itself.
+- The list of threads has every conversation that the server keeps, up to 1,000.
+- All windows share the threads, and a board that another window changed never plays by itself.
+  Each board, and each other thing of a thread such as its name or its draft, is as in the window that changed it; what two windows both changed is as in the one that saved last (`withOwn` in `store/persist.ts`).
 - Every thread, every page of the library and what it has open is an entry in the browser's history with an address of its own, and so is each menu and window over the page.
   Back closes what lies over the page first, then goes to the place before, and leaves the app only from its first screen.
   An address holds a page's name or a thread's id, and nothing the player typed (`store/address.ts`, `shell/history.ts`).
@@ -66,6 +69,8 @@ It is the same build that analyses the games on the server.
 - One place owns it, with a row of askers: the opponent's move goes before the look at the position on the board.
 - A new position stops the search for the old one, and a result is only shown for the position it belongs to.
 - It rests while the page is hidden.
+- When it did not start, the line over the board says "Stockfish did not start" with "Try again" beside it, in a game against it too.
+  It is started again by itself when the tab is looked at again, the browser is online again or the server is back.
 - A game that was analysed on the server shows those numbers, so the review and the line over the board agree.
 - Scores are in pawns from White's side.
   The bar and the graph both use `100 / (1 + exp(-pawns / 3.7))`, kept between 2 and 98, with a mate at the very end.
@@ -97,6 +102,9 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 
 - A request that takes too long is given up.
   While the server is away one place asks for it every five seconds, one line over the text box says so, and what had failed is read again when it is back.
+- A board whose game, puzzles or lesson could not be read says the server's words in the line over it and has "Try again" under it.
+  It is read again by itself when the tab is looked at again, the browser is online again or the server is back.
+- An answer whose connection brings nothing for 30 seconds is given up and read back from the server.
 - The board, Stockfish and a game that has begun go on without it.
 - When the server is newer than the page, the same line offers to load it again.
 - A part that breaks says so and leaves the others alone.
@@ -140,6 +148,7 @@ Primary buttons are ink, and there is one on a screen at most.
 | Alt Up, Alt Down | The thread before, the thread after, but not from a field with something in it |
 | Alt N | A new thread, but not from a field with something in it |
 | F | Turns the board round |
+| F2, Delete | On a thread or a tab of a board: a new name, and delete or close, once for each press |
 | Escape | Out of what was entered last: a menu, the search, what is laid over the board, a page of the library |
 
 The list of threads, the tabs, the line of moves and the talk are one stop each, with arrow keys inside.
@@ -160,6 +169,8 @@ What the coach says is read out once it is whole.
 
 ## How to check it
 
-Build it, serve it, and drive it with `puppeteer-core` and an installed Chrome, with real mouse and touch events.
+Serve it and drive it with the `verify` skill (`.claude/skills/verify/` at the top of the repository).
+Its `serve.py` builds the site and serves it over a copy of the data, its `look.py` opens the pages you name in the installed Chrome through Playwright, and a script of your own drives it there with real clicks, keys and touches.
 Look at 1440 by 900, 1280 by 720, 1920 by 1080, 1100 by 800, 390 by 844, 320 by 568 and 844 by 390, in light and dark.
-`dev/fake-browser.ts` gives a test a browser with several windows that share what is kept.
+`look.py` opens 960 by 800 and not 1100 by 800, and no phone on its side, unless `--sizes` names them.
+`dev/fake-browser.ts` gives a test a browser with several windows that share what is kept, and `dev/fake-page.ts` a real document to draw a part of the page in.

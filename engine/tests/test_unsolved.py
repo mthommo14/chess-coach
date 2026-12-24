@@ -1,15 +1,23 @@
 """The move of an unsolved puzzle does not reach the player through the coach."""
 
+import dataclasses
+
 import chess
 import pytest
 
 from chess_coach import state
-from chess_coach.coach import board, direct, tools, unsolved
+from chess_coach.coach import board, direct, engine, tools, unsolved
 from chess_coach.coach.sse import Translator
 from tests import world
 from tests.test_board import board_json, state_puzzles
 
 CLUE = "Look at every check you have."
+
+
+@pytest.fixture(scope="module", autouse=True)
+def stop_engine():
+    yield
+    engine.close()
 
 
 def of(fen: str, *moves: str) -> unsolved.Unsolved:
@@ -51,6 +59,13 @@ def test_a_wrong_try_may_go_the_way_of_a_later_move_of_the_answer():
     assert not answer.told_by({"moves": [{"uci": "d4f2", "san": "Qf2"}, {"uci": "e2g4", "san": "Qxg4"}]})
     assert answer.told_by({"moves": [{"uci": "g4f2", "san": "Nf2+"}]}) and answer.told_by({"moves": ["g4f2"]})
     assert answer.told_by({"moves": [{"uci": "d4f2", "san": "Qxf2"}]})
+
+
+def test_a_promotion_is_named_with_the_letter_of_its_piece_too():
+    queens = of("8/4P1k1/8/8/8/8/8/4K3 w - - 0 60", "e7e8q")
+    for result in ({"rows": [["e7e8q"]]}, {"rows": [["e7e8"]]}, {"best_uci": "e7e8q"}, {"line": "60.e8=Q+ Kf6"}):
+        assert queens.told_by(result), result
+    assert queens.named_in("Push it: e7e8q.") and not queens.told_by({"rows": [["e6e7"]], "has": "a pawn on e7"})
 
 
 def said(message: str, *pieces: str) -> str:
@@ -105,6 +120,29 @@ def test_no_tool_tells_the_coach_the_move(built, monkeypatch):
     board.describe(_on_the_board(status="solved"), "s1")
     found, _ = tools.call(spec["analyse_position"], {"fen": world.FEN}, "s1", board=True)
     assert "Qxf7" in str(found)
+
+
+def test_a_tool_that_was_asked_about_something_else_does_not_tell_it_either(built):
+    """The puzzle is from their own game, so the review of that game has its answer as the better move."""
+    board.describe(_on_the_board(), "s1")
+    spec = {s.name: s for s in tools.specs("app")}
+    moment = {"ply": 7, "move": "4.Qf3", "by": "you", "label": "Blunder", "fen": world.FEN, "best_move": "Qxf7#"}
+    missed = {"game_id": "1", "ply": 7, "fen": world.FEN, "move": "4.Qxf7#", "played_instead": "Qf3"}
+    finds = {
+        "review_game": ({"game": "1"}, {"id": "1", "moments": [moment], "summary": "Reviewed your game"}),
+        "find_brilliant_moves": ({"which": "missed"}, {"moves": [missed], "summary": "Found 1 brilliant move"}),
+    }
+    for name, (args, result) in finds.items():
+        asked = dataclasses.replace(spec[name], run=lambda *_, result=result: dict(result))
+        found, ok = tools.call(asked, args, "s1", board=True)
+        assert ok and "Qxf7" not in str(found) and found["summary"] == "Kept the answer back", name
+        assert "has run" in found["kept_back"] and "clue" not in found, name
+    games, ok = tools.call(spec["list_games"], {}, "s1", board=True)
+    assert ok and games["games"] and "kept_back" not in games  # what does not name it is told as ever
+    board.describe(_on_the_board(status="solved"), "s1")
+    for name, (args, result) in finds.items():
+        asked = dataclasses.replace(spec[name], run=lambda *_, result=result: dict(result))
+        assert tools.call(asked, args, "s1", board=True)[0].items() >= result.items(), name
 
 
 def test_it_is_kept_as_well_while_the_coach_shows_a_line_over_the_puzzle(built):

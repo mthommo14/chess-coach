@@ -109,7 +109,6 @@ export function startShow(board: Board, show: Show): Board {
     ...hold(board),
     ...(session ? { subject: { ...(subject as Extract<typeof subject, { kind: 'puzzles' }>), session } } : {}),
     show,
-    last: show,
   };
 }
 
@@ -173,9 +172,6 @@ export function leaveShow(board: Board): Board {
 /** One thing less over the board: a demonstration, or the player's own moves with the try at a move of the game they began as. */
 export const outOf = (board: Board): Board => (board.show && board.trial ? { ...board, show: null } : leaveShow(endTrial(board)));
 
-/** The player takes the pieces where the demonstration is, as a trial. */
-export const takeOver = (board: Board): Board => (board.show ? startTrial(board) : board);
-
 /** White's evaluation of a step, once the engine has it. A number already there stays, so nothing on screen changes twice. */
 export function scoreStep(board: Board, fen: string, cp: number): Board {
   const { show } = board;
@@ -184,8 +180,7 @@ export function scoreStep(board: Board, fen: string, cp: number): Board {
   const start = show.start === fen && show.startCp === null;
   if (at === -1 && !start) return board;
   const steps = show.steps.map((step, index) => (index === at ? { ...step, cp } : step));
-  const scored = { ...show, steps, startCp: start ? cp : show.startCp };
-  return { ...board, show: scored, last: scored };
+  return { ...board, show: { ...show, steps, startCp: start ? cp : show.startCp } };
 }
 
 // ---------- what the coach puts on the board ----------

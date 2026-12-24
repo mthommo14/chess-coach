@@ -74,6 +74,15 @@ def test_what_cannot_be_played_is_explained():
         play.get("sim_none")
 
 
+@pytest.mark.parametrize("moves", [["0000"], ["e1d1", "0000"], ["e1f2"]])
+def test_a_game_from_the_apps_board_is_kept_only_with_legal_moves(moves):
+    in_check = "4k3/8/8/8/7q/8/8/4K2R w K - 0 1"  # a pass would leave the king to be taken
+    with pytest.raises(play.PlayError, match="not a legal move"):
+        play.keep("sim_passed", in_check, "white", 3, moves)
+    assert state.get_simulation("sim_passed") is None
+    assert play.keep("sim_played", in_check, "white", 3, ["e1d1", "h4h1"]) == {"id": "sim_played", "result": None}
+
+
 def test_a_move_made_while_stockfish_was_thinking_wins(monkeypatch):
     sim = play.start(fen=chess.STARTING_FEN)
 

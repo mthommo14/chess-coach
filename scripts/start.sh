@@ -20,15 +20,13 @@ command -v curl >/dev/null || fail "curl was not found."
 [ -d "$root/engine/node_modules/stockfish" ] || fail "Stockfish is missing. Run 'npm ci' in $root/engine."
 
 if curl -fsS "$url/api/health" >/dev/null 2>&1; then
-  # The phone's backend asks for a token, which the page in a browser does not have.
-  [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/jobs")" != 401 ] ||
+  # The phone's backend asks for a token, which the page in a browser does not have. The address is one that is
+  # about no player, because one about a player answers that nobody is set up before it asks for the token.
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/steps")" != 401 ] ||
     fail "Chess Coach is already running for the phone. Stop it with scripts/stop.ps1 in PowerShell, then start again."
   echo "Chess Coach is already running: $url"
   exit 0
 fi
-
-data="${CHESS_COACH_DATA_DIR:-$root/engine/data}"
-[ -f "$data/coach.duckdb" ] || fail "There are no analysed games yet. Run 'uv run chess-coach refresh --days 7' in $root/engine."
 
 page="$root/app/dist/index.html"
 if [ "${1:-}" = "--build" ] || [ ! -f "$page" ] ||

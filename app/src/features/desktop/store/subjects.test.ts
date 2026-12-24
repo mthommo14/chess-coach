@@ -9,9 +9,9 @@ import { step } from './line';
 import { freeBoard, START_FEN, type Board } from './model';
 import { canMove, move } from './moves';
 import { engineMove, gameFrom, playFen, positionBoard } from './play';
-import { conceals, contextOf, controllerOf, isGone, isLoading, stripOf, wayBack } from './status';
+import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, endDrill, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
+  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
@@ -45,6 +45,15 @@ test('a board says that it is loading until there is something on it', () => {
     expect(isGone(board, false)).toBe(false);
   }
   for (const board of [reviewed(), opened(), learning()]) expect(isLoading(board)).toBe(false);
+});
+
+test('a board whose game, puzzles or lesson could not be read says why, and what is on it already is left alone', () => {
+  const REFRESHING = 'The data is being refreshed. Try again in a moment.';
+  for (const board of [gameBoard('g', REVIEW), setBoard('p', 's1'), lessonBoard('l', { id: 'l1' })]) {
+    expect(failedOf(board, null)).toBeNull();
+    expect(stripOf(board, { failed: failedOf(board, REFRESHING) })).toMatchObject({ left: REFRESHING, right: null });
+  }
+  for (const board of [reviewed(), opened(), learning()]) expect(failedOf(board, REFRESHING)).toBeNull();
 });
 
 test('a game that is missing is gone when it was looked at before, and else it can be too new', () => {
@@ -203,7 +212,6 @@ describe('a lesson', () => {
     board = move(board, 'e2e4', 0);
     expect(canMove(board)).toBe(false);
     expect(drillAnswer(board).line.moves).toHaveLength(2);
-    expect(endDrill(drillAnswer(board), LESSON)).toMatchObject({ line: { cursor: 2 } });
     expect(drillOf(chooseBranch(board, LESSON, VIENNA))).toBeNull();
   });
 });

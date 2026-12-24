@@ -1,9 +1,10 @@
 // The search as it looks: one field and one list. Search.tsx gives it what was found.
-import { useState, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
 
 import { Icon } from '../Icon';
 import { Mini } from '../Mini';
 import { bestOf, type Found, type Goal } from './find';
+import { isComposing } from './keymap';
 import { closeOver, Over } from './Over';
 
 export function Finder({ typed, found, searching, onType, onGo, onClose }: {
@@ -20,17 +21,31 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   const at = found.findIndex((one) => one.id === chosen);
   const on = at < 0 ? bestOf(typed, found) : at;
   const nothing = typed.trim() !== '' && !searching && found.every((one) => one.goal.do === 'ask');
-  const go = (row: Found | undefined, event: SyntheticEvent<Element>) => {
-    if (!row) return;
-    closeOver(event);
+  const field = useRef<HTMLInputElement>(null);
+  /** Enter was pressed on a row that the server found for the words before. The answer to what is typed now takes it. */
+  const early = useRef(false);
+  const go = (row: Found | undefined, from: Element | null) => {
+    if (!row || row.old || !from) return;
+    closeOver({ currentTarget: from });
     onGo(row.goal);
   };
+  const best = found[on];
+  const arrived = useEffectEvent(() => {
+    if (!early.current || best?.old) return;
+    early.current = false;
+    go(best, field.current);
+  });
+  useEffect(() => arrived(), [found]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event.nativeEvent)) return;
     // The field is the only stop in here: the arrow keys move through what was found.
     const to = { ArrowDown: on + 1, ArrowUp: on - 1 }[event.key];
-    if (event.key === 'Enter') go(found[on], event);
-    else if (to !== undefined && found.length > 0) {
+    if (event.key === 'Enter') {
+      // Once for each press: held down, it would go on in whatever has the focus when this has closed.
+      if (event.repeat) return event.preventDefault();
+      if (best?.old) early.current = true;
+      else go(best, event.currentTarget);
+    } else if (to !== undefined && found.length > 0) {
       const next = (to + found.length) % found.length;
       setChosen(found[next]!.id);
       document.getElementById(`found-${next}`)?.scrollIntoView({ block: 'nearest' });
@@ -53,8 +68,10 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"
+          ref={field}
           value={typed}
           onChange={(event) => {
+            early.current = false;
             onType(event.target.value);
             setChosen(null);
           }}
@@ -83,7 +100,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
                   tabIndex={-1}
                   data-thread={row.color}
                   onPointerMove={() => index !== on && setChosen(row.id)}
-                  onClick={(event) => go(row, event)}
+                  onClick={(event) => go(row, event.currentTarget)}
                 >
                   {row.fen ? <Mini fen={row.fen} flip={row.flip} grey={!row.color} /> : null}
                   <span className="grow">

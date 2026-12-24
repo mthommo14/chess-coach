@@ -2,11 +2,13 @@
 back. In SQLite and in Postgres."""
 
 import threading
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from chess_coach import state
+from chess_coach.coach import chat
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
 from tests.test_chat_history import until
@@ -237,6 +239,43 @@ def test_after_a_while_every_word_of_it_is_deleted(client, monkeypatch):
     kept = state.counts()
     assert [kept[t] for t in ("chat_sessions", "chat_history", "chat_messages", "board_events")] == [1, 1, 1, 1]
     assert [s["id"] for s in client.get("/api/puzzle-sets").json()["sets"]] == [made["id"]]
+
+
+def test_claudes_own_file_of_it_goes_when_its_words_do(client, monkeypatch, caplog):
+    """Claude Code keeps a conversation in a file of its own on this computer, for up to 30 days."""
+    asked, fails = [], []
+
+    def delete_session(session_id, directory=None):
+        asked.append((session_id, directory))
+        if fails:
+            raise fails.pop()
+
+    monkeypatch.setattr(chat.sdk, "delete_session", delete_session)
+    first, second, third, fourth = (ask(client, said) for said in ("One", "Two", "Three", "Four"))
+    client.delete(f"/api/chat/{fourth}")
+    listed(client)
+    assert asked == []  # it can still be brought back
+    for sid, failure in ((first, None), (second, FileNotFoundError("gone after its 30 days")), (third, OSError("no"))):
+        fails[:] = [failure] if failure else []
+        with monkeypatch.context() as then:
+            long_ago(then, 11)
+            client.delete(f"/api/chat/{sid}")
+        assert sid not in [c["session_id"] for c in listed(client)]
+        assert client.post(f"/api/chat/{sid}/restore").status_code == 404
+    assert asked == [("s", str(chat.workdir()))] * 3
+    assert caplog.text.count("could not delete the Claude session") == 1  # the one that is gone already is no failure
+
+
+def test_the_file_is_deleted_where_claude_code_keeps_it(data_dir, tmp_path, monkeypatch):
+    from claude_agent_sdk._internal import sessions
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    known, never = str(uuid.uuid4()), str(uuid.uuid4())
+    folder = sessions._get_project_dir(sessions._canonicalize_path(str(chat.workdir())))
+    folder.mkdir(parents=True)
+    (folder / f"{known}.jsonl").write_text('{"type": "user"}\n', encoding="utf-8")
+    chat.forget_claudes([never, "no id of a session", known])
+    assert not (folder / f"{known}.jsonl").exists()
 
 
 def test_deleting_one_stops_its_answer(client):

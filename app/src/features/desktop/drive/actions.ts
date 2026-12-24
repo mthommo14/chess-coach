@@ -15,7 +15,7 @@ import { lineIn } from '../coach/moves';
 import { CLUE, withoutLateClue } from '../coach/late';
 import { gamesIn, gamesWords } from '../coach/pasted';
 import { isAboutShown } from '../coach/typed';
-import { answerCoach, askIn, askLater, deleteAway, deleteWords, hearIn, renameAway, restoreWords, retryIn, shareName, stopIn } from '../coach/turns';
+import { answerCoach, askIn, askLater, deleteAway, deleteWords, hearIn, renameAway, retryIn, shareName, stopIn } from '../coach/turns';
 import { drillTurn, type Drill } from '../drill';
 import { engine } from '../engine/engine';
 import { followJob } from '../jobs';
@@ -37,7 +37,7 @@ import { showToast } from '../toast';
 import { putAiGame } from './aiGames';
 import { beginIn } from './begins';
 import { missKey, moreKey } from './data';
-import { bestShow, missShow, replyShow, triedShow, whyShow } from './shows';
+import { bestShow, missShow, replyShow, triedShow } from './shows';
 import { goWalk, helpInWalk, messageOf, nextInWalk, showWalk, startWalk, tell, tryInWalk } from './walks';
 
 const { change, update } = workspace;
@@ -106,26 +106,15 @@ export function deleteThread(id: string) {
   const thread = workspace.thread(id);
   if (!thread) return deleteAway(id);
   stopIn(id);
-  update((space) => threads.closeThread(space, id, { thread: newThreadId(), board: newId() }, now()));
+  const show = (there: boolean) => update((space) => (there ? threads.reopenThread(space, id) : threads.closeThread(space, id, { thread: newThreadId(), board: newId() }, now())));
   // One that nothing happened in is no loss.
-  if (threads.isUntouched(thread)) return;
-  deleteWords(thread);
-  const undo = () => {
-    restoreWords(thread);
-    update((space) => threads.reopenThread(space, id));
-  };
-  showToast('Deleted.', { action: { label: 'Undo', run: undo } });
+  if (threads.isUntouched(thread)) return show(false);
+  showToast('Deleted.', { action: { label: 'Undo', run: deleteWords(thread, show) } });
 }
 
 // ---------- the boards of a thread ----------
 
 export const showBoard = (id: string) => update((space) => threads.showBoard(space, id));
-
-export function stepBoard(delta: number) {
-  const { boards, active } = threads.placeOf(workspace.get());
-  const next = boards[boards.findIndex((board) => board.id === active) + delta];
-  if (next) showBoard(next.id);
-}
 
 /** What an open page shows becomes a thread as soon as something is done with it, and any page gives way to the thread. */
 const settle = () => update((space) => threads.takeLook(space, newThreadId(), now()));
@@ -641,12 +630,6 @@ export const show = (made: Show | null) => {
   if (made) change((board) => startShow(board, made));
 };
 
-/** What a move of the game runs into. */
-export const showWhy = (ply: number) => {
-  const review = reviewOf(workspace.onShow());
-  show(review && whyShow(review, ply, plays()));
-};
-
 /** What Stockfish would have played instead of a move of the game. */
 export const showBest = (ply: number) => {
   const review = reviewOf(workspace.onShow());
@@ -666,9 +649,6 @@ export const showMiss = () => {
   const answer = miss && peek<WrongMoveAnswer>(missKey(miss));
   show(miss && answer && missShow(miss.fen, answer, plays()));
 };
-
-/** The last demonstration once more. */
-export const replay = () => change((board) => (board.last ? startShow(board, { ...board.last, at: 0, playing: plays() && board.last.steps.length > 0 }) : board));
 
 /** What the coach put on the board, once more. */
 export const showEvent = (event: BoardEvent) => change((board) => laidOver(board, event, plays()));

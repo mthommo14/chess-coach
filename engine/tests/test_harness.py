@@ -1,35 +1,31 @@
 """The harness: every word and number of a step in its file, read by the code, and a fault that names file and line."""
 
-import ast
+import asyncio
+import importlib
+import json
+import os
 import re
 import shutil
-from collections.abc import Iterator
+import subprocess
+import sys
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
+import httpx
 import pytest
 
 from chess_coach import harness
-from chess_coach.coach import proof
+from chess_coach.coach import known, proof, reread, streams
 
 ENGINE = Path(__file__).parents[1]
 STEPS = ["find", "choose", "streams", "answer", "check", "trace", "mark"]
-PARTS = ("Gets", "Does", "Hands on", "You see that it worked", "When it cannot work")
-READS = ("setting", "number", "share", "count", "words")
-TRIED_OUT = {"evals.ladder"}  # compares wordings side by side, before the best of them goes into a file
-
-
-def text_of(name: str) -> str:
-    return (harness.ROOT.parent / harness.step(name).file).read_text(encoding="utf-8")
 
 
 # ---------- the files ----------
 
 
 def test_every_step_is_there_in_order_and_says_the_same_five_things():
-    assert list(harness.read(harness.ROOT)) == STEPS
-    for name in STEPS:
-        text = text_of(name)
-        assert [p for p in PARTS if text.count(f"\n**{p}") != 1] == [], name
+    assert list(harness.read(harness.ROOT)) == STEPS  # a step that leaves one of `harness.SAYS` out cannot be read
 
 
 def test_the_map_shows_every_file_and_stays_small():
@@ -41,8 +37,10 @@ def test_the_map_shows_every_file_and_stays_small():
     assert [n for n in named if not any((place / n).exists() for place in places)] == []
 
 
-def test_no_file_has_an_em_dash():
-    assert [p.name for p in harness.ROOT.glob("*.md") if "\u2014" in p.read_text(encoding="utf-8")] == []
+def test_nothing_that_the_code_takes_from_a_step_has_an_em_dash():
+    for name, step in harness.read(harness.ROOT).items():
+        taken = [*step.head, *step.wording, *(text for _, text in [*step.head.values(), *step.wording.values()])]
+        assert [text for text in taken if "\u2014" in text] == [], name
 
 
 # ---------- a file with a fault ----------
@@ -53,6 +51,16 @@ most: 2
 model: some/model-1.16
 ---
 # 1. A step
+
+**Gets:** a question.
+
+**Does:** asks it.
+
+**Hands on:** a yes or a no.
+
+**You see that it worked** when it is asked.
+
+**When it cannot work:** nobody is asked.
 
 ## Words: asks
 
@@ -67,8 +75,13 @@ Yes or no.
 ## Something else
 
 ```
-not sent
+**Gets:** not sent
 ```
+
+## Still in the code
+
+- `some.module.NUMBER`: what a thing counts for
+- `another.WORDING`: what somebody is told
 """
 
 
@@ -84,6 +97,7 @@ def test_a_step_gives_its_numbers_and_its_words_as_they_stand(tmp_path):
     assert asks == "Is it {{this}}?\n\nYes or no."
     assert harness.fill(asks, this="a {{blank}} \\1") == "Is it a {{blank}} \\1?\n\nYes or no."
     assert list(step.wording) == ["asks"]
+    assert step.still == {"some.module.NUMBER": 36, "another.WORDING": 37}
 
 
 def test_it_does_not_matter_which_editor_saved_it(tmp_path):
@@ -102,13 +116,22 @@ def test_it_does_not_matter_which_editor_saved_it(tmp_path):
         ("0.5 ", "0,5 ", "line 2: `enough` must be a number such as 2 or 0.5, and it is `0,5`"),
         ("0.5 ", "5 ", "line 2: `enough` must be from 0 to 1, and it is 5"),
         ("most: 2", "most: -2", "line 3: `most` must be 0 or more, and it is -2"),
-        ("## Words: asks", "## Words: ask", "line 22: the part `## Words: asks` is missing"),
-        ("{{this}}", "{{that}}", "line 8: the blanks in `asks` must be {{this}}, and they are {{that}}"),
-        ("{{this}}", "it", "line 8: the blanks in `asks` must be {{this}}, and they are none"),
-        ("Is it {{this}}?\n\nYes or no.\n", "", "line 12: there is nothing between the fences of `asks`"),
-        ("not sent\n```", "not sent", "line 20: this fence is never closed"),
-        ("```\nIs it {{this}}?\n\nYes or no.\n```\n", "", "line 8: `asks` has no words between two lines ```"),
-        ("## Something else", "## Words: asks", "line 18: `## Words: asks` is there already, on line 8"),
+        ("## Words: asks", "## Words: ask", "line 37: the part `## Words: asks` is missing"),
+        ("{{this}}", "{{that}}", "line 18: the blanks in `asks` must be {{this}}, and they are {{that}}"),
+        ("{{this}}", "it", "line 18: the blanks in `asks` must be {{this}}, and they are none"),
+        ("Is it {{this}}?\n\nYes or no.\n", "", "line 22: there is nothing between the fences of `asks`"),
+        ("not sent\n```", "not sent", "line 30: this fence is never closed"),
+        ("```\nIs it {{this}}?\n\nYes or no.\n```\n", "", "line 18: `asks` has no words between two lines ```"),
+        ("## Something else", "## Words: asks", "line 28: `## Words: asks` is there already, on line 18"),
+        ("**Does:**", "**Gets:**", "line 10: `**Gets` is there already, on line 8"),
+        (
+            "- `some.module.NUMBER`",
+            "- some.module.NUMBER",
+            "line 36: under `## Still in the code` a line must read like - `coach.jev.MODEL`: what it is, and it is "
+            "`- some.module.NUMBER: what a thing counts for`",
+        ),
+        ("`another.WORDING`", "`WORDING`", "line 37: under `## Still in the code` a line must read like"),
+        ("another.WORDING", "some.module.NUMBER", "line 37: `some.module.NUMBER` is there already, on line 36"),
     ],
 )
 def test_a_fault_is_told_with_the_file_and_the_line(tmp_path, old, new, said):
@@ -119,9 +142,18 @@ def test_a_fault_is_told_with_the_file_and_the_line(tmp_path, old, new, said):
     assert said in str(told.value) and str(told.value).startswith(f"{tmp_path.name}/1-try.md, line ")
 
 
+@pytest.mark.parametrize("part", harness.SAYS)
+def test_a_step_that_leaves_out_one_of_the_five_things_is_told_too(tmp_path, part):
+    with pytest.raises(harness.BrokenError) as told:
+        made(tmp_path, GOOD.replace(f"\n**{part}", f"\n{part}", 1))
+    assert str(told.value) == (
+        f"{tmp_path.name}/1-try.md, line 37: no line begins with `**{part}`, and every step says that of itself"
+    )
+
+
 def test_a_file_that_is_not_utf8_is_told_too(tmp_path):
-    (tmp_path / "1-try.md").write_bytes(GOOD.replace("When", "\u201cWhen").encode("cp1252"))
-    with pytest.raises(harness.BrokenError, match=r"1-try\.md, line 10: it is not saved as UTF-8"):
+    (tmp_path / "1-try.md").write_bytes(GOOD.replace("When it is asked", "\u201cWhen it is asked").encode("cp1252"))
+    with pytest.raises(harness.BrokenError, match=r"1-try\.md, line 20: it is not saved as UTF-8"):
         harness.read(tmp_path)
 
 
@@ -166,144 +198,188 @@ def test_the_mark_is_the_same_on_windows_and_linux(copied):
 # ---------- one home for every word and number ----------
 
 
-def sources() -> dict[str, ast.Module]:
-    """Every module of the engine and of the evals by the name the files use: `coach.jev`, `evals.judge`."""
-    package = ENGINE / "src" / "chess_coach"
-    found = {p: p.relative_to(package) for p in package.rglob("*.py")}
-    found |= {p: p.relative_to(ENGINE) for p in (ENGINE / "evals").rglob("*.py")}
-    return {
-        ".".join(name.with_suffix("").parts): ast.parse(path.read_text(encoding="utf-8"))
-        for path, name in found.items()
-    }
+EVERY_MODULE = """
+import importlib, json, pkgutil, sys
+import chess_coach, evals
+from chess_coach import harness
 
-
-def assigned(tree: ast.Module) -> dict[str, ast.expr]:
-    """What stands at the top of a module, by name."""
-    out = {}
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-            out[node.targets[0].id] = node.value
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
-            out[node.target.id] = node.value
-    return out
-
-
-def step_of(node: ast.expr, named: dict[str, ast.expr]) -> str | None:
-    """The step that an expression is: `harness.step("choose")`, or a name for it."""
-    if isinstance(node, ast.Name):
-        return step_of(named[node.id], {}) if node.id in named else None
-    if isinstance(node, ast.Call) and ast.unparse(node.func) == "harness.step":
-        return ast.literal_eval(node.args[0])
-    return None
-
-
-def read_from_steps(tree: ast.Module) -> Iterator[tuple[str, str, bool]]:
-    """Every number and wording a module takes: the step, its name, and whether that is when the module is loaded."""
-    named = assigned(tree)
-    later = {n for f in ast.walk(tree) if isinstance(f, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda)
-             for n in ast.walk(f)}  # fmt: skip
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in READS
-            and (step := step_of(node.func.value, named))
-        ):  # fmt: skip
-            yield step, ast.literal_eval(node.args[0]), node not in later
-
-
-def test_everything_in_a_file_is_read_and_when_the_app_starts():
-    """A number that nobody reads is worse than none: it is changed, and nothing happens."""
-    read: dict[str, set[str]] = {name: set() for name in STEPS}
-    for module, tree in sources().items():
-        for step, name, at_start in read_from_steps(tree):
-            assert at_start, f"{module} reads `{name}` in the middle of its work. Read it at the top of the module"
-            read[step].add(name)
-    for name in STEPS:
-        step = harness.step(name)
-        assert {*step.head, *step.wording} == read[name], step.file
-
-
-def still_in_the_code() -> set[str]:
-    """What the files say has not moved yet: `coach.jev.MODEL` and so on."""
-    out = []
-    for name in STEPS:
-        listed = text_of(name).partition("\n## Still in the code\n")[2]
-        out += re.findall(r"^- `([\w.]+)`: ", listed, re.M)
-    assert len(out) == len(set(out))
-    return set(out)
-
-
-def test_what_is_still_in_the_code_is_there_and_has_not_moved():
-    modules = sources()
-    for place in still_in_the_code():
-        module, _, name = place.rpartition(".")
-        assert module in modules, place
-        value = assigned(modules[module]).get(name)
-        functions = {n.name for n in modules[module].body if isinstance(n, ast.FunctionDef)}
-        assert value or name in functions, f"{place} is gone. Take it off the list"
-        moved = isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute) and value.func.attr in READS
-        assert not moved, f"{place} is read from the harness now. Take it off the list"
-
-
-def own_words_for_jev(tree: ast.Module) -> set[str]:
-    """The wording and the thresholds that a module which asks Jev has of its own, by name or as they stand."""
-    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
-    asks = [n for n in calls if ast.unparse(n.func) in ("jev.question", "jev.decide")]
-    if not asks:
-        return set()
-    top, out = assigned(tree), set()
-
-    def written(node: ast.expr) -> bool:
-        return isinstance(node, ast.JoinedStr | ast.BinOp) or (
-            isinstance(node, ast.Constant) and isinstance(node.value, str)
-        )
-
-    def threshold(node: ast.expr) -> bool:
-        return isinstance(node, ast.Constant) and isinstance(node.value, float) and 0.01 <= node.value < 1
-
-    out |= {name for name, value in top.items() if threshold(value) or (written(value) and "?" in ast.unparse(value))}
-    for call in asks:
-        if ast.unparse(call.func) == "jev.question":
-            for given in [*call.args, *(k.value for k in call.keywords if k.arg in ("asks", "yes", "no"))]:
-                name = given.id if isinstance(given, ast.Name) else ""
-                if written(top.get(name, given)):
-                    out.add(name or ast.unparse(given))
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Compare):
-            out |= {ast.unparse(node) for part in [node.left, *node.comparators] if threshold(part)}
-    return out
-
-
-def test_no_wording_for_jev_and_no_threshold_stands_anywhere_else():
-    listed = still_in_the_code()
-    for module, tree in sources().items():
-        for own in own_words_for_jev(tree) if module not in TRIED_OUT else ():
-            assert f"{module}.{own}" in listed, f"{module} has `{own}` of its own. It belongs in a file of the harness"
-
-
-OF_ITS_OWN = """
-SURE = 0.5
-ASKS = "Does it answer?"
-YES = "It does"
-READ = CHOOSE.words("a part of it")
-WAIT = 2.5
-def choose(p):
-    jev.question(ASKS, yes=YES, passage=p)
-    jev.question("Is it " + p, no="It does not")
-    jev.question(READ)
-    return [x for x in p if x > 0.7 and x > SURE and x > 0]
+with harness.watching() as read:
+    for package in (chess_coach, evals):
+        for found in pkgutil.walk_packages(package.__path__, f"{package.__name__}."):
+            importlib.import_module(found.name)
+got = [one for every_time in read.values() for one in every_time]
+moved = []
+for place in sys.argv[1:]:
+    module, _, name = place.rpartition(".")
+    has = getattr(sys.modules.get(module), name, None)
+    if isinstance(has, str | float) and any(has is one for one in got):
+        moved.append(place)
+print(json.dumps({"read": sorted(read), "moved": moved}))
 """
 
 
-def test_that_test_finds_them():
-    assert own_words_for_jev(ast.parse(OF_ITS_OWN)) == {
-        "SURE",
-        "ASKS",
-        "YES",
-        "'Is it ' + p",
-        "'It does not'",
-        "x > 0.7",
-    }
-    assert own_words_for_jev(ast.parse('SURE = 0.5\nASKS = "Does it answer?"')) == set()  # it does not ask Jev
+def starting(*code: str, **env: str) -> subprocess.CompletedProcess:
+    """Python as it starts for the app, in a process of its own, so that every module is loaded anew."""
+    return subprocess.run(
+        [sys.executable, "-c", *code], cwd=ENGINE, env=os.environ | env, capture_output=True, encoding="utf-8"
+    )
+
+
+def still_in_the_code() -> dict[str, tuple[str, str]]:
+    """What the files say has not moved yet, as they name it, with its module and its name there. `coach.jev.MODEL` is
+    `MODEL` in `chess_coach.coach.jev`, and only the evals are named from the top."""
+    listed = [place for step in harness.read(harness.ROOT).values() for place in step.still]
+    assert len(listed) == len(set(listed)), "Two steps list the same thing"
+    out = {}
+    for place in listed:
+        module, _, name = place.rpartition(".")
+        out[place] = (module if module.split(".")[0] == "evals" else f"chess_coach.{module}", name)
+    return out
+
+
+@pytest.fixture(scope="module")
+def started() -> dict:
+    """A start of the app: what every module read from the files while it was loaded (`read`), and which of the things
+    that are still in the code got what they hold from a file (`moved`)."""
+    done = starting(EVERY_MODULE, *(f"{module}.{name}" for module, name in still_in_the_code().values()))
+    assert done.returncode == 0, done.stderr[-2000:]
+    return json.loads(done.stdout.splitlines()[-1])
+
+
+@pytest.fixture
+def another(tmp_path) -> Path:
+    """A harness of this test's own to change, for CHESS_COACH_HARNESS."""
+    folder = tmp_path / "harness"
+    shutil.copytree(harness.ROOT, folder, ignore=shutil.ignore_patterns("*.py", "__pycache__"))
+    return folder
+
+
+def test_everything_in_a_file_is_read_when_the_app_starts_and_nothing_else_is(started):
+    """A number that nobody reads is worse than none: it is changed, and nothing happens."""
+    read = {tuple(one) for one in started["read"]}
+    there = {(step.file, name) for step in harness.read(harness.ROOT).values() for name in [*step.head, *step.wording]}
+    assert there - read == set(), "Nobody reads these while the modules are loaded. Read them at the top of a module"
+    assert read - there == set()
+
+
+def test_a_module_that_reads_what_its_file_lacks_does_not_load(another):
+    path = another / "6-trace.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("longest result:", "longest:"), encoding="utf-8")
+    done = starting("import chess_coach.coach.trace", CHESS_COACH_HARNESS=str(another))
+    assert done.returncode != 0
+    assert "harness/6-trace.md, line 3: `longest result: ...` is missing above this line" in done.stderr
+
+
+def test_what_a_file_says_is_still_in_the_code_is_there_and_does_not_come_from_a_file(started):
+    """Whether it comes from a file can be told of a text and of a number with a point: what a module has from there is
+    the very one that the file gave. Of a whole number it cannot, because 3 is the same 3 wherever it comes from."""
+    for place, (module, name) in still_in_the_code().items():
+        assert hasattr(importlib.import_module(module), name), f"{place} is gone. Take it off the list"
+    assert started["moved"] == [], "A file gives these what they hold now. Take them off the list"
+
+
+# ---------- what Jev is asked, and what it decides by ----------
+
+PROMISED = "Keep your king safe. I've emailed you the puzzles."
+
+
+@pytest.fixture
+def on(data_dir, monkeypatch):
+    monkeypatch.setenv("CHESS_COACH_JEV", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+
+
+def with_jev(
+    asking: Callable[[httpx.AsyncClient], Awaitable], likely: float = 1.0, **more: float
+) -> tuple[object, list[dict]]:
+    """What `asking` comes to against a stand-in for Jev at the last step before the network, and what Jev was sent.
+    It finds a yes to every question `likely`, and to one that `more` names as likely as that says."""
+    sent = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"answers": {i: {"noul": more.get(i, likely)} for i in sent[-1]["questions"]}})
+
+    async def ask():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+            return await asking(http)
+
+    return asyncio.run(ask()), sent
+
+
+async def passages(http: httpx.AsyncClient) -> list[str]:
+    """What the coach is given to read for a question."""
+    found = await streams.gather(streams.Asked("what is a fork"), http=http)
+    return [p.id for p in found.passages]
+
+
+async def checked_answer(http: httpx.AsyncClient) -> list[str] | None:
+    """The question whose checked answer the player gets as it stands. None when Jev is not sure which it is."""
+    found = await known.sure_of("is it bad manners to resign early", http=http)
+    return found and [k.question for k in found]
+
+
+async def broken_promises(http: httpx.AsyncClient) -> list[str]:
+    """The sentences that are left out of an answer."""
+    return [said for said, _, _ in await reread.promises(PROMISED, http=http)]
+
+
+@pytest.mark.parametrize(
+    "asking, parts",
+    [
+        (passages, {"does the passage answer"}),
+        (checked_answer, {"is it English", "does the checked answer fit", "is it the known question"}),
+        (broken_promises, {"a promise it cannot keep"}),
+    ],
+)
+def test_jev_is_asked_in_the_words_of_a_file_and_in_no_others(on, asking, parts):
+    """Of everybody who asks Jev for the coach: `streams`, `known` and `reread`. What a question asks, and what counts
+    as a yes and as a no, is a part of a step's file, or it stands under "Still in the code". The ladder of the evals
+    asks Jev in words of its own, which it tries side by side before the best of them goes into a file."""
+    home = {text: name for step in harness.read(harness.ROOT).values() for name, (_, text) in step.wording.items()}
+    for place, (module, name) in still_in_the_code().items():
+        if isinstance(has := getattr(importlib.import_module(module), name, None), str):
+            home[has] = place
+    fixed = set()
+    for question in (one for body in with_jev(asking)[1] for one in body["questions"].values()):
+        asks = question["instructions"]
+        fixed |= {asks["question"] if isinstance(asks, dict) else asks, *question.get("criteria", {}).values()}
+    assert {home.get(words, words) for words in fixed if words} == parts
+
+
+# A number of a step, two values for it, who decides by it, and what Jev says that lies between the two.
+FOLLOWS = {
+    "sure of a passage": ("choose", (0.4, 0.8), passages, {"likely": 0.6}),
+    "passages let in": ("choose", (1, 3), passages, {}),
+    "sure of the checked answer": ("choose", (0.7, 0.95), checked_answer, {"likely": 0.8, "english": 1.0}),
+    "no checked answer": ("choose", (0.1, 0.5), checked_answer, {"likely": 0.3, "english": 1.0}),
+    "a plain yes": ("choose", (0.3, 0.7), checked_answer, {"english": 0.5}),
+    "broken promise": ("check", (0.6, 0.9), broken_promises, {"likely": 0.75}),
+}
+DECIDES = "import json, sys; from tests import test_harness; print(json.dumps(test_harness.decided(sys.argv[1])))"
+
+
+def decided(number: str) -> object:
+    """What is decided by one of FOLLOWS. A Python of its own runs this, started with another harness (DECIDES)."""
+    _, _, asking, says = FOLLOWS[number]
+    return with_jev(asking, **says)[0]
+
+
+@pytest.mark.parametrize("number", FOLLOWS)
+def test_what_is_decided_follows_the_number_in_the_file(on, another, number):
+    """A number that also stands in a module does not: the file is changed, and the same thing is decided."""
+    step, values, _, says = FOLLOWS[number]
+    path = another / Path(harness.step(step).file).name
+    decisions = []
+    for value in values:
+        text, changed = re.subn(rf"^{number}: +\S+", f"{number}: {value}", path.read_text(encoding="utf-8"), flags=re.M)
+        assert changed == 1
+        path.write_text(text, encoding="utf-8")
+        done = starting(DECIDES, number, CHESS_COACH_HARNESS=str(another))
+        assert done.returncode == 0, done.stderr[-2000:]
+        decisions.append(json.loads(done.stdout.splitlines()[-1]))
+    low, high = values
+    assert decisions[0] != decisions[1], f"`{number}` was {low} and then {high}, Jev said {says}, and nothing changed"
 
 
 # ---------- the first ones that moved ----------

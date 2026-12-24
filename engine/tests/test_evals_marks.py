@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import re
 
 import pytest
@@ -100,6 +101,34 @@ def test_two_runs_are_compared_conversation_by_conversation():
     assert (round(by, 3), round(off, 3), n) == (0.1, 0.0, 2)
 
 
+def test_one_conversation_cannot_tell_a_change_from_luck(thread, talk):
+    assert marking.spread([0.62]) == math.inf and marking.spread([]) == math.inf
+    by, off, n = marking.difference({"one": 0.62}, {"one": 0.71})
+    assert (round(by, 2), off, n) == (0.09, math.inf, 1)
+    assert marking.difference({"one": 0.62}, {"other": 0.71}) == (0.0, math.inf, 0)
+    assert "luck" in marking.luck(by, off, n) and "more than" not in marking.luck(by, off, n)
+    assert marking.luck(0.09, 0.05, 20).endswith("more than luck")
+    assert marking.luck(0.04, 0.05, 20).endswith("may be luck")
+
+    kept_run("before", talk, all_met(thread, 0, "want0"), all_met(thread, 1))
+    kept_run("after", talk, all_met(thread, 0), all_met(thread, 1))
+    both = page.write("after", "before").read_text(encoding="utf-8")
+    assert "more than luck" not in both and "inf" not in both and "give or take 0.00" not in both
+    assert "1 conversation in common, which cannot tell a change from luck" in both
+
+
+def test_a_mean_says_how_many_of_those_asked_it_is_of(thread, talk):
+    kept_run("run", talk, all_met(thread, 0), all_met(thread, 1))
+    assert marking.asked("run") == 1
+    ended = {"ran": "stopped with an error: RuntimeError"}
+    rows = [{"case": "one", "n": 1, "failed": {}}, {"case": "gone", "n": 1, "failed": ended}]
+    (money.OUT / "run" / "scores.json").write_text(json.dumps({"model": "m", "rows": rows}), encoding="utf-8")
+    assert marking.asked("run") == 2
+    line = marking.in_a_line("run")
+    assert "1.00" in line and "1 of 2 conversations asked" in line and "inf" not in line and "0.00" not in line
+    assert "1 of 2 asked" in page.write("run").read_text(encoding="utf-8")
+
+
 def test_claude_gets_every_answer_with_its_points_and_no_word_of_how_it_came_about(thread, talk):
     states = [marking.given(thread, talk, i) for i in range(2)]
     told = marking.paper(states, [threads.points(thread, i) for i in range(2)])
@@ -154,6 +183,12 @@ PASSAGE = Passage("note:a#0", "notes", "note", "A", "x", "The right text.")
          {"S1": "right text"}, "jev"),
         ([step("items", stream="notes", items=[item("note:a#0", False, "others answer better")]), ANSWERED],
          "knowledge", {"S1": "right text"}, "budget"),
+        ([ANSWERED], "knowledge", {"S1": "right text"}, "nothing"),  # Jev is off, and the model asked no tool
+        ([step("items", stream="notes", items=[item("note:a#0", True)]), ANSWERED], "knowledge", {"S1": "right text"},
+         "unused"),
+        ([step("search", stream="notes", query="x", found=0), ANSWERED], "knowledge", {"S1": "right text"}, "search"),
+        ([step("tool", name="search_knowledge", args={"query": "x"}, ok=True, result="Another text."), ANSWERED],
+         "knowledge", {"S1": "right text"}, "search"),
         ([ANSWERED], "tool", {}, "tool"),
         ([ANSWERED], "knowledge", {}, "shelf"),
         ([ANSWERED], "knowledge", {"S1": "words that do not stand there", "S9": "right text"}, "shelf"),
@@ -174,6 +209,17 @@ def test_the_first_step_that_should_have_brought_it_is_to_blame(
     asyncio.run(blame._steps([one], {"one.1": talk}, [[PASSAGE]]))
     assert one.step == expected
     assert one.right == (["note:a#0"] if "right text" in texts.get("S1", "") else [])
+
+
+def test_a_passage_that_went_in_is_not_put_down_to_the_search_or_to_jev():
+    chosen = step("items", stream="notes", items=[item("note:a#0", True), item("answer:a#1", False, "does not answer")])
+    assert blame.left_out([chosen], ["note:a#0"]) == ("unused", "note:a#0")
+    assert blame.left_out([chosen], ["note:a#0", "answer:a#1"]) == ("unused", "note:a#0")
+    assert blame.left_out([chosen], ["answer:a#1", "note:a#0"]) == ("unused", "note:a#0")
+    assert blame.left_out([chosen], ["answer:a#1"]) == ("jev", "answer:a#1")
+    assert blame.left_out([chosen], ["note:b#0"]) == ("search", "note:b#0")
+    assert blame.left_out([step("coach"), ANSWERED], ["note:a#0"]) == ("nothing", "note:a#0")
+    assert set(blame.STEPS) >= {"nothing", "unused", "jev", "budget", "search"}
 
 
 def test_what_must_not_happen_is_put_down_to_a_text_that_leads_there_or_to_the_model(thread, talk, monkeypatch):
@@ -239,6 +285,19 @@ def test_the_page_shows_every_answer_with_its_points_and_two_runs_side_by_side(t
     both = page.write("second", "first").read_text(encoding="utf-8")
     assert both.count("It is a rook.") >= 2 and "from first" in both and "second, marked by Claude" in both
     assert len(re.findall(r'<td class="at"><span', both)) == 2 * len(re.findall(r'<td class="at weight', both))
+
+
+def test_the_table_and_the_page_say_when_nothing_was_looked_up_and_when_the_model_had_it(thread, talk):
+    kept_run("run", talk, all_met(thread, 0, "want0", "want1"), all_met(thread, 1))
+    found = [
+        Lost("one.1", 0, "want0", "Says what it is", False, True, 0.3, "nothing", "note:a#0", ["note:a#0"]),
+        Lost("one.1", 0, "want1", "Shows it", False, True, 0.1, "unused", "note:a#0", ["note:a#0"]),
+    ]
+    blame._keep("run", found, {})
+    assert "| nothing was looked up | 1 | 0.300 | - |" in blame.table(found, 1)
+    told = page.write("run").read_text(encoding="utf-8")
+    assert "Nothing was looked up. The shelf has it in note:a#0." in told
+    assert "The model had it and did not use it (note:a#0). The shelf has it in note:a#0." in told
 
 
 # ---------- a draft from a conversation that was had ----------

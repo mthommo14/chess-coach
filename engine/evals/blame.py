@@ -43,6 +43,7 @@ FOR_CLAUDE = MARK.words("for the one who looks for the step")
 
 STEPS = {
     "shelf": "the shelf does not have it",
+    "nothing": "nothing was looked up",
     "search": "the search did not find it",
     "jev": "Jev threw it out",
     "budget": "the budget cut it",
@@ -57,7 +58,6 @@ STEPS = {
 }
 SEARCH, READ = "search_knowledge", "read_knowledge"
 PUT_IN = 2  # passages by hand, as many as the app lets in
-MOST_AN_ANSWER = 0.004  # dollars, to stop in time
 
 
 @dataclass
@@ -116,11 +116,17 @@ def by_the_model(steps: list[dict]) -> bool:
 
 
 def left_out(steps: list[dict], right: Sequence[str]) -> tuple[str, str]:
-    """What became of the passages that hold it, on the way to the model."""
+    """What became of the passages that hold it, on the way to the model, and which of them it is said of. Nothing was
+    looked up in the turn; or one of them went in, and the model had it; or the best of those that the search found
+    was left out, by Jev or for want of room; or the search found none of them."""
+    if not any(s["step"] in ("search", "items") or (s["step"] == "tool" and s["name"] == SEARCH) for s in steps):
+        return "nothing", right[0]
     items = {i["id"]: i for s in steps if s["step"] == "items" for i in s["items"]}
-    for i in right:
-        if i in items and not items[i]["taken"]:
-            return "jev" if items[i]["why"] == "does not answer" else "budget", i
+    found = [items[i] for i in right if i in items]
+    if went_in := [i for i in found if i["taken"]]:
+        return "unused", went_in[0]["id"]
+    if found:
+        return "jev" if found[0]["why"] == "does not answer" else "budget", found[0]["id"]
     return "search", right[0]
 
 
@@ -231,12 +237,12 @@ async def _steps(found: list[Lost], talks: dict[str, dict], near: list[list[Pass
 
 
 def find_steps(found: list[Lost], talks: dict[str, dict], books: Path | None) -> None:
-    before = state.spent_today()
+    before = money.paid_here()
     shelf.passages.folder().mkdir(parents=True, exist_ok=True)
     _shelf(books)
     with ThreadPoolExecutor(8) as pool:
         near = list(pool.map(lambda one: _near(one, talks[one.talk]), found))
-    money.pay(state.spent_today() - before)  # for the vectors
+    money.pay(money.paid_here() - before)  # for the vectors
     asyncio.run(_steps(found, talks, near))
 
 
@@ -288,7 +294,7 @@ def seed(talk: dict, turn: int) -> str | None:
 async def _answer(talk: dict, turn: int, passages: Sequence[Passage], model: str, price: money.Price) -> dict:
     if passages:
 
-        def with_them(session_id: str, _) -> Handed:
+        def with_them(session_id: str, *_) -> Handed:
             made = Handed(session_id, chat.system_prompt())
             made.passages = tuple(passages)
             return made
@@ -306,7 +312,7 @@ def _again(level: str, talk: dict, turn: int, passages: Sequence[Passage], model
     data = Path(tempfile.mkdtemp(prefix="data-again-", dir=money.OUT))
     shutil.copytree(money.OUT / "world", data, dirs_exist_ok=True)
     world.use(data)
-    os.environ["CHESS_COACH_DAILY_USD"] = "0.05"
+    money.limit()
     out = {"turn": None}
     try:
         set_level(level)
@@ -316,7 +322,7 @@ def _again(level: str, talk: dict, turn: int, passages: Sequence[Passage], model
     finally:
         engine.close()
         world.stop_jobs()
-        out["usd"] = state.spent_today()
+        out["usd"] = money.paid_here()
         shutil.rmtree(data, ignore_errors=True)
     return out
 
@@ -348,21 +354,21 @@ def replay(found: list[Lost], talks: dict[str, dict], args: argparse.Namespace) 
         for _ in range(args.replay) for (k, i), ids in chosen for way in ("with", "without")
     )  # fmt: skip
     print(f"{len(chosen)} turns, {len(todo)} answers to go. All paid runs so far: ${money.spent():.4f}.", flush=True)
-    waiting: dict[Future, tuple[str, int, str]] = {}
+    waiting: dict[Future, tuple[str, int, str, str]] = {}  # each with what is set aside for it
     with ProcessPoolExecutor(3, multiprocessing.get_context("spawn"), max_tasks_per_child=10) as pool:
         while todo or waiting:
             while todo and len(waiting) < 3:
-                if money.spent() + MOST_AN_ANSWER * (len(waiting) + 1) > args.budget:
+                if not (aside := money.set_aside(args.budget)):
                     print(f"Stopped with {len(todo)} to go: the next one could go over the budget.", flush=True)
                     todo.clear()
                     break
                 k, i, way, passages = todo.popleft()
                 level = known[k.rpartition(".")[0]].level
-                waiting[pool.submit(_again, level, talks[k], i, passages, args.model, price)] = k, i, way
+                waiting[pool.submit(_again, level, talks[k], i, passages, args.model, price)] = k, i, way, aside
             for done in as_completed(waiting):
-                k, i, way = waiting.pop(done)
+                k, i, way, aside = waiting.pop(done)
                 new = done.result()
-                money.pay(new["usd"])
+                money.settle(aside, new["usd"])
                 if new["turn"]:
                     out[f"{k} {i}"][way].append({"said": new["turn"]["said"], "shown": new["turn"]["shown"]})
                 print(f"{'ok ' if new['turn'] else 'NO '} {k} {i + 1} {way} {new.get('failed', '')}", flush=True)

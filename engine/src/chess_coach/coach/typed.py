@@ -28,7 +28,14 @@ _LEFT_OUT = ("", "w", "-", "-", "0", "1")
 _MOVE = r"(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)[+#!?]*\s*(?:\{[^}]*\}\s*)?"
 # A header, or at least two moves by White: "why is 1.e4 good" names a move and is no game.
 _BEGINS = re.compile(rf'^[ \t]*\[\w+ "|(?<![\w.])1\s?\.\s?{_MOVE}(?:1\s?\.\.\.\s?)?{_MOVE}2\s?\.', re.M)
-_RESULT = re.compile(r"(?<![\w\"/-])(?:1-0|0-1|1/2-1/2|\*)(?![\w\"/-])")  # after the moves, not in a header
+_RESULT = r"(?:1-0|0-1|1/2-1/2|\*)(?![\w\"/-])"
+# A game as it is written, which is all that is read as one: its headers, then move numbers, moves, comments, marks and
+# side lines, and the result when it has one. A word ends it, or the letters in it that make a move would be played.
+_PLAYED = r"(?:[KQRBN]?[a-h]?[1-8]?[-x]?[a-h][1-8](?:=?[QRBNqrbn])?|O-O(?:-O)?|0-0(?:-0)?|--|Z0)[+#!?]*"
+_WRITTEN = re.compile(
+    rf"(?:\s*\[[^\n]*(?:\n|$))*\s*"
+    rf"(?:(?:\d{{1,3}}\s?(?:\.{{1,3}}|\u2026)|{_PLAYED}|\{{[^}}]*\}}|\$\d+|[()])\s*)*(?:{_RESULT})?"
+)
 
 
 @dataclass(frozen=True)
@@ -73,10 +80,9 @@ def game(message: str) -> Game | None:
     if begins is None:
         return None
     before, text = message[: begins.start()], message[begins.start() :]
-    ends = _RESULT.search(text)
-    after = text[ends.end() :] if ends else ""
+    ends = _WRITTEN.match(text).end()
     try:
-        found = pasted.read(text[: ends.end()] if ends else text)
+        found = pasted.read(text[:ends])
     except config.PlayerNotSetError:  # only to see which side is theirs
         return None
     b = chess.Board(found["start_fen"])
@@ -84,7 +90,7 @@ def game(message: str) -> Game | None:
         b.push_uci(move["uci"])
     names = " against ".join(found[side] or "somebody" for side in ("white", "black"))
     title = f"{names}, {found['result'] or 'no result'}" if found["white"] or found["black"] else ""
-    return Game(b, title, found["yours"], f"{before} {after}".strip())
+    return Game(b, title, found["yours"], f"{before} {text[ends:]}".strip())
 
 
 def costliest(played: Game) -> dict[str, dict]:

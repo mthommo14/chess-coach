@@ -32,6 +32,7 @@ _WEIGHTS = "0, 10, 6, 1"  # id, title, keywords, text
 _PHRASE = 3  # what the best single phrase counts for, beside the words of the whole note
 ENOUGH = 0.5  # of the words that say something: with less than that in it, a note is about something else
 _LIKE = 0.75  # how alike a misspelling must be
+MOST_READINGS = 2000  # of a question's words as words of opening names, before it is taken to name no opening
 
 _STOP = frozenset(_WORD.findall(
     "a about all also am an and any anyone are as at be because been being but by can cant chess could did do "
@@ -202,6 +203,8 @@ def moves_in(text: str) -> tuple[list[str], list[str]]:
     for token in _MOVE_NUMBER.sub(" ", text).replace(",", " ").split():
         try:
             move = board.parse_san(token.strip(".?!"))
+            if not move:  # "--" is read as a pass, which is no move
+                raise ValueError(token)
         except ValueError:
             if san:
                 break
@@ -248,14 +251,63 @@ def openings_named(text: str, limit: int) -> list[Opening]:
     if len(uci) >= 2:
         found = book.deepest_name(uci)
         return [found] if found else []
-    wanted = [w for w in map(_singular, words(text)) if w not in _AROUND]
+    wanted = list(dict.fromkeys(w for w in map(_singular, words(text)) if w not in _AROUND))
     if not wanted or (len(wanted) == 1 and wanted[0] in _COMMON):
         return []
-    # The words as they are first, then what they may be a misspelling of: "kan" is a Sicilian, but not after "caro".
-    for meant in itertools.product(*map(_name_words_like, wanted)):
-        if named := [o for o in book.unique_names() if set(meant) <= set(_name_words(o.name))]:
-            return sorted(named, key=lambda o: (_place(o.name, meant), len(o.uci), len(o.name), o.name))[:limit]
-    return []
+    found = _names(book).first_reading([_name_words_like(w) for w in wanted])
+    if found is None:
+        return []
+    meant, named = found
+    return sorted(named, key=lambda o: (_place(o.name, meant), len(o.uci), len(o.name), o.name))[:limit]
+
+
+class _Names:
+    """The names of an opening book by the words in them, so that a question is not looked for in every name."""
+
+    def __init__(self, book: openings.Book):
+        self.book = book
+        self.names = book.unique_names()
+        self.with_word: dict[str, set[int]] = {}
+        for i, opening in enumerate(self.names):
+            for word in _name_words(opening.name):
+                self.with_word.setdefault(word, set()).add(i)
+
+    def first_reading(self, like: list[list[str]]) -> tuple[tuple[str, ...], list[Opening]] | None:
+        """The first way to read the words that some name holds whole, and the names that do. `like` has for each word
+        what it may be, the word as it is first: "kan" is a Sicilian, but not after "caro". The readings come in the
+        order of `itertools.product`, and one whose start is in no name is not gone on with. After MOST_READINGS
+        starts the question names no opening."""
+        tried, dead = 0, set()
+
+        def go(at: int, meant: tuple[str, ...], names: set[int]) -> tuple[tuple[str, ...], set[int]] | None:
+            nonlocal tried
+            if at == len(like):
+                return meant, names
+            for word in like[at]:
+                tried += 1
+                start = at, frozenset((*meant, word))
+                left = names & self.with_word.get(word, set())
+                if not left or start in dead or tried > MOST_READINGS:
+                    continue
+                if found := go(at + 1, (*meant, word), left):
+                    return found
+                dead.add(start)
+            return None
+
+        found = go(0, (), set(range(len(self.names))))
+        return found and (found[0], [self.names[i] for i in sorted(found[1])])
+
+
+_names_lock = threading.Lock()
+_names_of: _Names | None = None
+
+
+def _names(book: openings.Book) -> _Names:
+    global _names_of
+    with _names_lock:
+        if _names_of is None or _names_of.book is not book:
+            _names_of = _Names(book)
+        return _names_of
 
 
 def _place(name: str, meant: tuple[str, ...]) -> int:

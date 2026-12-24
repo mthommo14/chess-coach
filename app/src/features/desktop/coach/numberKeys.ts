@@ -1,6 +1,8 @@
 // The keys 1 to 9 for what can be pressed in the sheet, such as the answers on the text box.
 import { useEffect, useEffectEvent, useState } from 'react';
 
+import { isComposing } from '../shell/keymap';
+
 /** How long a number in an empty text box waits for more of it: "10 puzzles", "1.e4", "2100". After that it is an answer. */
 const MORE_MS = 500;
 
@@ -60,7 +62,7 @@ export function useNumberKeys(labels: readonly string[], onPress: (index: number
     if (!aim) return undefined;
     const timer = setTimeout(() => settle(true), MORE_MS);
     const onNext = (event: KeyboardEvent) => {
-      const pressed = event.key === 'Enter' && !event.isComposing;
+      const pressed = event.key === 'Enter' && !isComposing(event);
       if (pressed) {
         event.preventDefault();
         event.stopPropagation();

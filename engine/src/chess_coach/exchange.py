@@ -27,8 +27,12 @@ def _attacker_order(board: chess.Board, move: chess.Move) -> int:
 
 
 def _capture(board: chess.Board, square: chess.Square) -> chess.Move | None:
-    """How the side to move takes on `square`: with the piece it can best afford to lose."""
-    captures = [m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square]) if board.is_capture(m)]
+    """How the side to move takes on `square`: with the piece it can best afford to lose. A pawn that promotes there
+    makes a queen."""
+    captures = [
+        m for m in board.generate_legal_moves(to_mask=chess.BB_SQUARES[square])
+        if board.is_capture(m) and m.promotion in (None, chess.QUEEN)
+    ]  # fmt: skip
     return min(captures, key=lambda m: (_attacker_order(board, m), m.uci()), default=None)
 
 
@@ -37,8 +41,7 @@ def gain(board: chess.Board, square: chess.Square) -> int:
     move = _capture(board, square)
     if move is None:
         return 0
-    target = board.piece_at(square)
-    taken = VALUES[target.piece_type] if target else 0
+    taken = VALUES[board.piece_type_at(square) or chess.PAWN]  # nothing stands there en passant
     promoted = VALUES[move.promotion] - 1 if move.promotion else 0
     board.push(move)
     try:

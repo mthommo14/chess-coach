@@ -99,6 +99,35 @@ def test_a_pawn_that_can_still_be_taken_back_is_nothing_in_return():
     assert brilliant.gift(chess.Board(board.fen()), move) is None  # for all this one knows, the pawn on c3 is won
 
 
+def led(fen: str, lead: str) -> chess.Board:
+    return brilliant.set_up(fen, (fen, lead))
+
+
+def test_taking_back_after_losing_the_exchange_gives_nothing_up():
+    # 20.Bxf8 has won a rook for a bishop. 20...Kxf8 leaves the knight on c6 to the bishop on g2, guarded twice.
+    lost = "r4rk1/ppq2p1p/2n1p1pB/8/8/6P1/PPP2PBP/R2Q2K1 w - - 0 20"
+    board = led(lost, "h6f8")
+    back = board.parse_san("Kxf8")
+    assert brilliant.gift(board, back) is None and brilliant.describe(board.fen(), back.uci(), (lost, "h6f8")) is None
+    assert library._brilliant_ones([("x0001", 1500, lost, "h6f8", "g8f8")]) == []
+    assert brilliant.judge(board, back, lambda *_, **__: pytest.fail("searched")).fails == "it gives nothing up"
+    aside = board.parse_san("Ne5")  # and to leave the bishop on f8 offers nothing either
+    assert brilliant.gift(board, aside) is None
+
+
+def test_a_piece_that_is_lost_either_way_is_not_given_up_by_taking_back():
+    # Black has just taken a knight on d4. The rook that takes back leaves the piece on b1 to the rook on b8, and a
+    # move that saves that piece leaves the bishop on d4.
+    bishop = led("1r4k1/5p1p/5bp1/8/3N4/8/5PPP/1B1R2K1 b - - 0 30", "f6d4")
+    back = bishop.parse_san("Rxd4")
+    assert brilliant.gift(bishop, back) is None
+    said = brilliant.judge(bishop, back, lambda *_, **__: pytest.fail("searched")).fails
+    assert said == "what it leaves could not be saved anyway"
+    queen = led("1r4k1/5p1p/5bp1/8/3N4/8/5PPP/1Q1R2K1 b - - 0 30", "f6d4")  # a queen is worth more than the bishop
+    found = brilliant.gift(queen, queen.parse_san("Rxd4"))
+    assert (found.cost, found.take.uci()) == (9, "b8b1")
+
+
 def test_an_answer_to_a_check_is_not_a_choice():
     fen = "rnbqk1nr/pppp1ppp/8/4p3/1b1PP3/8/PPP2PPP/RNBQKBNR w KQkq - 1 3"
     board = chess.Board(fen)
@@ -204,6 +233,16 @@ def test_the_library_is_looked_through_once_for_each_import_and_rule(listed, mon
     assert library.index_brilliant()["rule"] == str(brilliant.VERSION)
 
 
+def test_the_part_for_a_hosted_copy_names_the_rule_its_list_was_made_with(listed, monkeypatch):
+    old = brilliant.VERSION
+    monkeypatch.setattr(brilliant, "VERSION", old + 1)  # the rule has changed, and the list is still the old one
+    assert library.part_for(1130)["rule"] == old  # so nothing new is published under the new number
+    library.index_brilliant()
+    assert library.part_for(1130)["rule"] == old + 1
+    library.brilliant_db().unlink()
+    assert library.part_for(1130)["rule"] is None
+
+
 def test_library_puzzles_say_what_makes_them_brilliant(listed):
     found = queries.get_puzzles([f"lichess:{i}" for i in ("pTMpH", "RrcVo")])
     assert found["lichess:pTMpH"]["brilliant"]["kind"] == "quiet" and found["lichess:RrcVo"]["brilliant"] is None
@@ -279,6 +318,17 @@ def test_a_game_of_other_people_is_not_the_players_own(played):
     db.build()
     assert brilliant_games.count(found=True) == 0 and brilliant_games.newest(True, 12) == []
     assert 21 in brilliant_games.in_game("1")
+
+
+def test_a_move_that_an_older_rule_kept_is_not_shown_until_the_table_is_made_again(played):
+    lost = "r4rk1/ppq2p1p/2n1p1pB/8/8/6P1/PPP2PBP/R2Q2K1 w - - 0 20"  # 20.Bxf8 Kxf8, which the older rule kept
+    path = config.parquet_dir() / "brilliants.parquet"
+    stale = {"lead_fen": lost, "lead_uci": "h6f8", "fen": led(lost, "h6f8").fen(), "uci": "g8f8"}
+    pl.read_parquet(path).with_columns(**{name: pl.lit(value) for name, value in stale.items()}).write_parquet(path)
+    db.build()
+    assert brilliant_games.newest(True, 12) == [] and brilliant_games.count(True) == 0
+    assert tools.find_brilliant_moves({})["moves"] == [] == tools.find_brilliant_moves({"which": "missed"})["moves"]
+    assert brilliant_games.in_game("1") == {}
 
 
 def test_a_database_from_before_there_was_such_a_list_has_none(built):
@@ -492,11 +542,16 @@ def test_the_coach_builds_a_brilliant_set(listed):
 # ---------- the day, and Stockfish ----------
 
 
-def test_the_day_is_the_players_own(listed, monkeypatch):
-    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Australia/Perth")
-    date, title = brilliant_section._day()
-    year, month, day = date.split("-")
-    assert title.startswith(f"Brilliant move, {int(day)} ") and len(year) == 4 and len(month) == 2
+def test_the_day_is_the_players_own(monkeypatch):
+    class Now(brilliant_section.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat("2026-12-24T17:30:00+00:00").astimezone(tz)
+
+    monkeypatch.setattr(brilliant_section, "datetime", Now)
+    assert brilliant_section._day() == ("2026-12-25", "Brilliant move, 25 Dec")  # in Perth, where nobody set another
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "America/New_York")
+    assert brilliant_section._day() == ("2026-12-24", "Brilliant move, 24 Dec")
 
 
 def test_the_move_of_the_same_day_last_year_is_not_todays(client, monkeypatch):

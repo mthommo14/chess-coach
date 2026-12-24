@@ -292,7 +292,7 @@ def _named(message: str, places: list[_Place]) -> list[tuple[_Place, chess.Move]
             continue  # "my knight on e5" names a square
         for place in places:
             b = place.board
-            if m["number"] and (int(m["number"]) != b.fullmove_number or (len(m["dots"]) > 1) == b.turn):
+            if m["number"] and (int(m["number"]) != b.fullmove_number or (m["dots"] != ".") == b.turn):
                 continue
             try:
                 move = b.parse_san(san)

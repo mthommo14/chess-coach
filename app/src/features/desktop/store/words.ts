@@ -15,6 +15,9 @@ const AFTER_ALL = Number.MAX_SAFE_INTEGER;
 export const FROM_BEFORE = -1;
 /** The clocks of two computers are not quite the same. */
 const CLOCKS_MS = 60_000;
+/** What the coach says of an answer that the server lost, for example because it was stopped in the middle of it. */
+export const LOST_MESSAGE = 'I lost my answer before it was whole. Ask me again.';
+const LOST: ChatEvent = { event: 'error', data: { code: 'internal', message: LOST_MESSAGE } };
 
 const isLocal = (item: TranscriptItem): boolean => item.local !== undefined;
 
@@ -109,7 +112,8 @@ function addTurn(state: ChatState, turn: ChatTurn, id: string, turns: readonly C
   next = chatReducer(next, { type: 'heard', turn: turn.id, heard: turn.heard });
   if (turn.status === 'running') return next;
   if (turn.status === 'stopped') next = chatReducer(next, { type: 'stop_requested' });
-  const events: ChatEvent[] = turn.status === 'failed' ? [...turn.events] : [...turn.events, { event: 'done', data: {} }];
+  // An answer that failed without a word about it was lost by the server, which no reading again brings back.
+  const events: ChatEvent[] = [...turn.events, turn.status === 'failed' ? LOST : { event: 'done', data: {} }];
   for (const [index, event] of events.entries()) next = chatReducer(next, { type: 'event', event, partId: `${id}:${index}` });
   return chatReducer(next, { type: 'stream_closed_early' });
 }
@@ -146,9 +150,6 @@ export function together(whole: ChatState, kept: readonly TranscriptItem[], cut:
 /** The question that waits to be sent stands last again, with its answer still to come. */
 export const waitingFor = (chat: ChatState, user: UserItem, { assistantId, startedAt }: { readonly assistantId: string; readonly startedAt: string }): ChatState =>
   chatReducer({ ...chat, items: chat.items.filter((item) => item.id !== user.id) }, { type: 'turn_started', user, assistantId, now: startedAt });
-
-/** The questions and answers of the server in a conversation, without what only this browser knows. */
-export const serverItems = (chat: ChatState): ChatState => ({ ...chat, items: chat.items.filter((item) => !isLocal(item)) });
 
 /** The answers to press that belong to the newest words, or null once something was said after them. */
 export function choicesFrom(turns: readonly ChatTurn[]): Choices | null {

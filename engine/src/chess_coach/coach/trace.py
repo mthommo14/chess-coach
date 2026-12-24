@@ -65,8 +65,9 @@ def note(step: str, **what: Any) -> None:
     turn.steps.append({"step": step, "at": round(time.monotonic() - turn.began, 2), **what})
 
 
-def hear(msg: Any) -> None:
-    """What a message of the coach says about its tools, and Claude's about what it used."""
+def hear(msg: Any, usd: float = 0.0) -> None:
+    """What a message of the coach says about its tools, and Claude's about what it used. `usd` is what Claude's
+    answer cost when a key paid for it."""
     if (turn := _turn.get()) is None:
         return
     if kind(msg) == "AssistantMessage":
@@ -84,7 +85,7 @@ def hear(msg: Any) -> None:
         used = msg.usage or {}
         fresh = (used.get("input_tokens") or 0) + (used.get("cache_creation_input_tokens") or 0)
         note("model", what="the answer", provider="Claude", fresh=fresh, written=used.get("output_tokens") or 0,
-             cached=used.get("cache_read_input_tokens") or 0, usd=0.0,
+             cached=used.get("cache_read_input_tokens") or 0, usd=usd,
              seconds=(getattr(msg, "duration_api_ms", None) or 0) / 1000)  # fmt: skip
 
 

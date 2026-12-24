@@ -1,0 +1,27 @@
+"""What a capture wins when each side takes back as it likes (`exchange.py`)."""
+
+import chess
+
+from chess_coach import exchange
+
+
+def test_a_pawn_taken_in_passing_is_a_pawn_won():
+    free = chess.Board("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
+    assert exchange.gain(free.copy(), chess.D6) == 1 and exchange.offered(free) == 1
+    guarded = chess.Board("4k3/2p5/8/3pP3/8/8/8/4K3 w - d6 0 1")
+    assert exchange.gain(guarded.copy(), chess.D6) == 0  # their other pawn takes back
+
+
+def test_the_count_waits_for_a_pawn_that_can_be_taken_in_passing():
+    before = chess.Board("4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1")
+    assert exchange.settled(before, ["d7d5"]) == []
+    assert [ply for ply, _ in exchange.settled(before, ["d7d5", "e5d6"])] == [2]
+    assert exchange.swing(before, ["d7d5", "e5d6"], chess.WHITE).last == 1
+
+
+def test_a_pawn_that_takes_on_the_last_rank_makes_a_queen():
+    b = chess.Board("1n5k/P7/8/8/8/8/8/K7 w - - 0 1")
+    assert exchange._capture(b, chess.B8) == chess.Move.from_uci("a7b8q")
+    assert exchange.gain(b.copy(), chess.B8) == 3 + 8  # their knight, and a queen for a pawn
+    held = chess.Board("1n2r2k/P7/8/8/8/8/8/K7 w - - 0 1")
+    assert exchange.gain(held.copy(), chess.B8) == 3 - 1  # their rook takes the new queen: a knight for a pawn

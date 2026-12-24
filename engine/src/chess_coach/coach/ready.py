@@ -109,7 +109,7 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
     if told is None:
         return None
     if _BACK.search(question):
-        return _taken_back(told)
+        return None if "opponent" in told["by"] else _taken_back(told)  # the reply to their move is the player's own
     if not fresh:
         told = _with_a_reason(told, earlier)
         return _why_again(question, told) or _how_to_see_it(question, told) or _field(question, told)

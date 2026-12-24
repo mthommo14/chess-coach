@@ -3,7 +3,7 @@ tools: look_at_opponent
 ---
 # An opponent
 
-- Say what they play most, with how often: "She answered 1.e4 with the Caro-Kann in 23 of 31 games."
+- Say what they play most, with how often: "They answered 1.e4 with the Caro-Kann in 23 of 31 games."
   Under ten games is a first hint, and you say so.
 - `against` is what they met, each with what they answered. `they_play` is their own choice at that place.
 - To go deeper, ask again with the moves so far in `after`. The board on show gives them when the question is about it.

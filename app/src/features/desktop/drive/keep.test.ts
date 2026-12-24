@@ -36,6 +36,10 @@ beforeEach(() => {
   expect(pasteBoard(PGN)).toBe(true);
 });
 afterEach(hideToast);
+afterAll(() => {
+  workspace.keepNow();
+  hideToast();
+});
 
 test('it is called by who played it, and is nobody\'s yet', () => {
   expect(workspace.onShow().subject).toMatchObject({ kind: 'play', label: 'Alex against Sam' });

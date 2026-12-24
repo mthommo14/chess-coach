@@ -2,7 +2,7 @@ import type { BoardEvent, ChatEvent, ChatTurn, Walk } from '@/api/types';
 import { INITIAL_CHAT_STATE, type ChatState, type NoticeItem, type TranscriptItem, type UserItem } from '@/features/chat/chatReducer';
 
 import { START_FEN } from './model';
-import { askedOf, choicesFrom, FROM_BEFORE, keptItems, pendingOf, say, sayStep, sayWords, settled, wordsFrom } from './words';
+import { askedOf, choicesFrom, FROM_BEFORE, keptItems, LOST_MESSAGE, pendingOf, say, sayStep, sayWords, settled, wordsFrom } from './words';
 
 const AT = '2026-12-24T00:00:00Z';
 const turn = (message: string, set: Partial<ChatTurn> = {}): ChatTurn => ({
@@ -45,6 +45,24 @@ describe('a conversation from the server', () => {
 
   test('has a question once when it failed and was asked again', () => {
     expect(said(wordsFrom('s', [turn('One', { status: 'failed', events: [] }), turn('One')], [], null))).toEqual(['One', 'About One']);
+  });
+
+  test('says of an answer that the server lost that it was lost, and that it can be asked again', () => {
+    const chat = wordsFrom('s', [turn('One'), turn('Two', { status: 'failed', events: [] })], [], null);
+    expect(said(chat)).toEqual(['One', 'About One', 'Two', '']);
+    expect(chat).toMatchObject({ turn: { status: 'idle' }, error: { kind: 'failed', message: LOST_MESSAGE, retryOf: 's:1' } });
+    expect(pendingOf(chat)?.text).toBe('Two');
+  });
+
+  test('says of an answer that failed what the server said about it', () => {
+    const broke: ChatEvent = { event: 'error', data: { code: 'internal', message: 'It broke.' } };
+    expect(wordsFrom('s', [turn('One', { status: 'failed', events: [broke] })], [], null).error).toMatchObject({ kind: 'failed', message: 'It broke.' });
+  });
+
+  test('has an answer once that came here before the words of the thread could be read', () => {
+    const answer: TranscriptItem = { kind: 'assistant', id: 'a', parts: [{ kind: 'text', id: 'p', text: 'About Two' }], createdAt: AT, status: 'done', turn: 2 };
+    const here = chatOf([remark('n', 1), asked('u2', 'Two'), answer]);
+    expect(said(wordsFrom('s', [turn('One'), turn('Two')], keptItems(here), null))).toEqual(['One', 'About One', 'n', 'Two', 'About Two']);
   });
 
   test('says how a move did that was played as an answer', () => {

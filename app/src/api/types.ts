@@ -45,10 +45,12 @@ export interface ClusterRef {
 
 export interface PuzzleGame {
   readonly id: string;
-  readonly url: string;
+  /** Where the game can be opened. Null for a pasted game that has no address. */
+  readonly url: string | null;
   readonly ended_at: IsoTimestamp;
   readonly opponent: string;
-  readonly opponent_rating: number;
+  /** Null when a pasted game does not say it. */
+  readonly opponent_rating: number | null;
   readonly my_color: Color;
   readonly move_no: number;
 }

@@ -13,7 +13,7 @@ import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icons';
 
-import { formatLine } from './moveText';
+import { formatLine, gameHeading, gameLink } from './moveText';
 import { isFinished, isFirstTry, type PuzzleState } from './puzzleMachine';
 import { joinWords, puzzlePrompt, puzzleSourceLabel, summarise, type SetProgress } from './setProgress';
 
@@ -183,6 +183,7 @@ export function ResultPanel(props: {
     state.revealed ? 'solution shown' : null,
   ].filter(Boolean);
   const game = puzzle.game;
+  const link = game && gameLink(game);
   const answer =
     puzzle.kind === 'tactic'
       ? `Solution: ${formatLine(puzzle.fen, puzzle.solution)}`
@@ -243,7 +244,7 @@ export function ResultPanel(props: {
       {game ? (
         <View style={[styles.section, styles.divided, { borderTopColor: colors.border }]}>
           <AppText textRole="footnote" weight="semibold">
-            Your game vs {game.opponent} ({game.opponent_rating})
+            {gameHeading(game)}
           </AppText>
           <AppText textRole="footnote" color={colors.foregroundSecondary}>
             {formatDateTime(game.ended_at)} {timeZoneLabel()} · you had {game.my_color === 'white' ? 'White' : 'Black'}
@@ -263,20 +264,22 @@ export function ResultPanel(props: {
               </AppText>
             </>
           ) : null}
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => {
-              haptics.selection();
-              if (Platform.OS === 'web') void Linking.openURL(game.url);
-              else void WebBrowser.openBrowserAsync(game.url);
-            }}
-            hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }}
-            style={styles.link}
-          >
-            <AppText textRole="footnote" weight="medium" color={colors.primaryText}>
-              Open the game on chess.com
-            </AppText>
-          </Pressable>
+          {link ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => {
+                haptics.selection();
+                if (Platform.OS === 'web') void Linking.openURL(link.url);
+                else void WebBrowser.openBrowserAsync(link.url);
+              }}
+              hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }}
+              style={styles.link}
+            >
+              <AppText textRole="footnote" weight="medium" color={colors.primaryText}>
+                {link.label}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </Animated.View>

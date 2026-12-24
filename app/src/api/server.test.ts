@@ -89,7 +89,7 @@ describe('a request that takes too long', () => {
   test('is not one that whoever asked has stopped', async () => {
     request.mockImplementation(silence);
     const stop = new AbortController();
-    const asked = expect(api.progress(stop.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    const asked = expect(api.searchEncyclopedia('fork', stop.signal)).rejects.toMatchObject({ name: 'AbortError' });
     stop.abort();
     await asked;
     await jest.advanceTimersByTimeAsync(40_000);

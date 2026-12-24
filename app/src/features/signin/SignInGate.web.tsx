@@ -14,14 +14,12 @@ import { First } from '@/features/desktop/shell/First';
 import { workspace } from '@/features/desktop/store/workspace';
 import { Btn } from '@/features/desktop/ui';
 import { offerThemBack } from '@/features/players/removed';
-import { playersOf, rightChoice } from '@/features/players/usePlayers';
-import { setTimeZone, timeZone } from '@/lib/time';
+import { rightChoice } from '@/features/players/usePlayers';
+import { timeZone } from '@/lib/time';
 
 import { Door, HalfALink, Join, SignIn } from './SignIn';
 import { inviteSecret } from './signInText';
-
-/** How often a server that did not answer is asked again. */
-const AGAIN_MS = 5000;
+import { AGAIN_MS, showTimesOf } from './zone';
 
 /** Makes the page about somebody who is here. False when the page is loaded again for that. */
 function settle({ players, hosted }: Health, open: boolean): boolean {
@@ -38,8 +36,7 @@ function settle({ players, hosted }: Health, open: boolean): boolean {
     }
     workspace.openAs(right);
   }
-  const { loaded } = playersOf(players, chosenPlayer());
-  if (loaded) setTimeZone(loaded.time_zone);
+  showTimesOf(players);
   return true;
 }
 

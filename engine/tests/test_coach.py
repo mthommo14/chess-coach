@@ -534,6 +534,13 @@ def test_whatever_goes_wrong_in_a_tool_comes_back_as_an_answer(built, monkeypatc
     assert ("Stockfish did not answer" in out["error"]) == isinstance(err, stockfish.EngineFailedError)
 
 
+def test_a_missing_opening_book_is_told_as_that_and_not_as_a_tool_that_broke(data_dir, monkeypatch):
+    monkeypatch.setenv("CHESS_COACH_OFFLINE", "1")
+    spec = next(s for s in tools.SPECS if s.name == "teach")
+    out, ok = tools.call(spec, {"opening": "Vienna Game"}, "s1")
+    assert not ok and out["error"] == out["summary"] == "The opening book is not here yet."
+
+
 def test_a_line_from_the_start_of_a_game_needs_no_fen():
     moves = ["e4", "c6", "d4", "d5"]
     spec = next(s for s in tools.SPECS if s.name == "analyse_position")
@@ -624,6 +631,21 @@ def test_a_review_says_why_the_move_that_turned_it_was_bad(monkeypatch):
     theirs = [found["moments"][0] | {"by": "opponent"}]
     for other in ({"yours": False}, {"report": None}, {"report": {"turning_ply": None}}, {"moments": theirs}):
         assert tools._what_turned_it(found | other, "s1") == {}
+
+
+def test_a_day_is_told_on_the_players_clock(built, monkeypatch):
+    """The games ended at 03:00 UTC on 2 November, which was the evening of the first in Los Angeles."""
+    monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "America/Los_Angeles")
+    ended = datetime(2026, 11, 2, 3, 0, tzinfo=UTC)
+    row = {"game_id": "1", "ply": 7, "opp_username": "opp", "end_time": ended, "outcome": "L", "san": "Qh5",
+           "spent_s": 4.0, "clock_s": 300.0, "mover_win_before": 90.0, "mover_win_after": 20.0}  # fmt: skip
+    monkeypatch.setattr(tools.review, "thrown_away", lambda limit, time_class: [row])
+    monkeypatch.setattr(tools, "_so_bad", lambda args, session_id, opening, show: ({"answer": opening}, None))
+    found = tools.find_thrown_games({}, "s1")
+    assert found["worst"]["date"] == "01 November 2026" and "on 01 November 2026" in found["answer"]
+    record = {"games": 1, "wins": 1, "draws": 0, "losses": 0, "last_played": "2026-11-02T03:00:00Z"}
+    assert tools._record_text(record)["last_played"] == "2026-11-01"
+    assert {p["played_on"] for p in tools.search_my_puzzles({})["puzzles"]} == {"2026-11-01"}
 
 
 def test_mistakes_and_thrown_games_are_of_the_kind_the_player_plays(built, monkeypatch):

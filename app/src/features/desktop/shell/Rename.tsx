@@ -1,3 +1,5 @@
+import { isComposing } from './keymap';
+
 /** A name being changed where it stands. Enter and leaving it keep what is typed, Escape does not. */
 export function Rename({ name, label, onDone }: {
   readonly name: string;
@@ -28,7 +30,7 @@ export function Rename({ name, label, onDone }: {
       onBlur={(event) => end(event.currentTarget, true, false)}
       onKeyDown={(event) => {
         event.stopPropagation();
-        if ((event.key !== 'Enter' && event.key !== 'Escape') || event.nativeEvent.isComposing) return;
+        if ((event.key !== 'Enter' && event.key !== 'Escape') || isComposing(event.nativeEvent)) return;
         // Or the same Enter presses whatever has the focus next.
         event.preventDefault();
         end(event.currentTarget, event.key === 'Enter', true);

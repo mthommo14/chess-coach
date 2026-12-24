@@ -3,7 +3,6 @@ import type { Color, EncyclopediaFound, LevelName, Note, NoteSummary } from '@/a
 
 import { plural } from '../../format';
 import { fenAt, lineFrom } from '../../store/line';
-import { other, turnOf } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
 // ---------- who a note is for ----------
@@ -81,9 +80,6 @@ function weaker(fen: string): Color | null {
   for (const letter of fen.split(' ')[0]!) balance += (WORTH[letter.toLowerCase()] ?? 0) * (letter === letter.toLowerCase() ? -1 : 1);
   return balance === 0 ? null : balance > 0 ? 'black' : 'white';
 }
-
-/** An opening belongs to the side that made its last move. */
-export const sideOf = (fen: string): Color => other(turnOf(fen));
 
 export const puzzleCount = (count: number) => count.toLocaleString('en-US');
 

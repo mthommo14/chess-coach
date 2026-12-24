@@ -4,6 +4,7 @@ import { formatDate } from '@/lib/time';
 
 import { firstSentences, gameTitle, plural } from '../../format';
 import type { Filter } from '../../games';
+import { colorName, other } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
 // ---------- the first sentence ----------
@@ -14,15 +15,19 @@ function numberAfter(start: string, plies: number): number {
   return Number(first) + Math.floor((plies + (turn === 'b' ? 1 : 0)) / 2);
 }
 
-/** How a game of so many plies ended, when the board does not show it and the verdict does not say it. */
-export function endedOf({ how, outcome, verdict, start_fen: start }: Pick<GameReview, 'how' | 'outcome' | 'verdict' | 'start_fen'>, plies: number): string | null {
-  const who = outcome === 'lost' ? 'You' : 'They';
+/**
+ * How a game of so many plies ended, when the board does not show it and the verdict does not say it. A game of others
+ * (`players`) is told from one side, and whoever lost it is White or Black there, never the player.
+ */
+export function endedOf({ how, outcome, verdict, start_fen: start, players, color }: Pick<GameReview, 'how' | 'outcome' | 'verdict' | 'start_fen' | 'players' | 'color'>, plies: number): string | null {
+  const lost = outcome === 'lost';
+  const who = players ? colorName(lost ? color : other(color)) : lost ? 'You' : 'They';
   const after = `after move ${numberAfter(start, plies - 1)}`;
   switch (how) {
     case 'timeout': return /on time/i.test(verdict ?? '') ? null : `${who} ran out of time on move ${numberAfter(start, plies)}.`;
     case 'resigned': return `${who} resigned ${after}.`;
     case 'abandoned': return `${who} left the game ${after}.`;
-    case 'agreed': return `You agreed a draw ${after}.`;
+    case 'agreed': return `${players ? 'They' : 'You'} agreed a draw ${after}.`;
     case 'repetition': return 'It was a draw because the same position came three times.';
     case '50move': return 'It was a draw after fifty moves without a capture or a pawn move.';
     case 'timevsinsufficient': return 'Time ran out, and it was a draw because the other side had too few pieces to give mate.';

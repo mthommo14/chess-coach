@@ -55,6 +55,7 @@ npm ci
    The phone must be on the same Wi-Fi as the computer.
    If it is not, use `npx expo start --tunnel` (or `npm run start:mock -- --tunnel`).
    Expo's tunnel needs you to be logged in once with `npx expo login`.
+   Through the tunnel the real backend answers only when it was started with `CHESS_COACH_ALLOWED_HOSTS=.exp.direct`, which `scripts/start.ps1` does.
 
 Never start the dev server with `CI=1`: it turns off reload in Expo Go.
 
@@ -92,7 +93,10 @@ Responses are piped through unbuffered, so the chat's server-sent events stream 
   `npm run start:mock` points it at the mock on port 8010.
 - On the phone, the app reads the dev server's address from the URL its bundle was loaded from, so it works on the LAN and through `expo start --tunnel` with no IP address in the code.
   On the web it uses relative URLs.
+- The proxy puts the name it was asked for in `X-Forwarded-Host`, and the backend refuses one that is not `localhost`, an IP address or a name in its `CHESS_COACH_ALLOWED_HOSTS` (`docs/api.md`, "Who may ask").
 - If the backend is down, the proxy answers `502` with the contract's `unavailable` error, and the app shows that the coach is unreachable.
+- When it starts, the phone app asks `GET /api/health` in which time zone to show days and times (`src/features/signin/zone.ts`).
+  It opens when that is answered, or after 2 seconds on the clock it has, and asks again every 5 seconds until the server has answered.
 
 ## Environment variables
 
@@ -134,7 +138,7 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 | `src/features/board/` | The chess board: geometry, piece tracking for animation, tap and drag, promotion picker, the coach's arrows and highlighted squares, pieces. |
 | `src/features/puzzle/` | The puzzle state machine (with the moves on the board and his wrong tries), the puzzle's parts in the pane, set progress and the attempt queue. |
 | `src/theme/`, `src/ui/` | Colour tokens, type scale and the small UI kit ported from T3 Code's mobile app. |
-| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon and About page generators. |
+| `dev/` | The mock backend, the `/api` proxy, the fixture, piece, icon and About page generators, and what the tests of the web workspace stand on: a browser with several windows (`fake-browser.ts`) and a real document to draw a part of the page in (`fake-page.ts`). |
 | `docs/t3-port-notes.md` | Which T3 Code files informed which of ours, and what was swapped to stay inside Expo Go. |
 | `docs/desktop-ux.md` | The design of the web workspace. |
 | `public/` | What the site serves as it is: Stockfish, piece sets, the typeface, the icons and the About page. |

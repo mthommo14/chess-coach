@@ -4,6 +4,10 @@ This is the interface between the backend (`engine/`) and the app (`app/`), on t
 Both sides are built against this file.
 If either side needs a change, change this file in the same commit and say so in the report: the other side depends on it.
 
+[`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and the windows that a button of the coach can open, every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
+Neither side reads it when it runs.
+A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
+
 ## Transport
 
 - The backend listens on `127.0.0.1:8000` only.
@@ -30,6 +34,8 @@ On the player's own computer nobody signs in, so the server looks at where a req
   It goes by `Sec-Fetch-Site`, and by `Origin` from a browser that does not send that.
   A program that sends neither, such as the phone app or `curl`, is let in.
 - Something that stands in between, such as the Expo dev server, sends its own `Host` and puts the one it was asked for in `X-Forwarded-Host`.
+  That one must be `localhost`, `127.0.0.1`, an IP address, or a name the owner gave the backend in `CHESS_COACH_ALLOWED_HOSTS`, for a tunnel.
+  Any other gets the same `403`, whatever is asked for.
 - The hosted copy does none of this, because its sign-in decides.
 
 ## Auth
@@ -248,6 +254,8 @@ Field rules:
 - `phase` is `opening`, `middlegame`, or `endgame`.
 - `cluster` is the error cluster this puzzle belongs to, or `null`.
 - `game` is filled for `mine` and `null` for `library`.
+  Its `url` is `null` for a pasted game that has no address, and its `opponent_rating` is `null` when a pasted game does not say it.
+  The app then shows no link to the game and no rating.
 - `brilliant` is a `Brilliant` when the answer is a brilliant move, and `null` otherwise.
   It gives the answer away, so the app shows it only after the puzzle is finished.
 - `explanation` is two to four short sentences built from engine output, never written by a language model at request time.
@@ -279,7 +287,9 @@ A move is brilliant when all of this is true:
 1. It gives something up: if the other side takes a piece, they come out at least 2 points of material ahead, after everything that can be taken in return.
    A pawn is 1 point, a knight or bishop 3, a rook 5 and a queen 9.
    Taking back a piece that they have just taken is the other half of a trade, and does not count as winning one.
+   What they won by taking first, such as a rook for a bishop, was lost before the move and is not counted against it.
 2. It is a choice: not the answer to a check, and another legal move would have cost no more than a pawn, or at least 2 points less.
+   When the move takes back, a move that does not is already behind by the piece it leaves.
 3. It is clearly the best move: it is within 2 points of win chance of Stockfish's choice, and the best other move is at least 5 points worse, which makes every other move an inaccuracy or worse.
 4. It is sound: the side that plays it has a win chance of 50 or more against the best defence.
 5. The game was not won anyway: the best other move leaves a win chance under 85.
@@ -958,6 +968,7 @@ Returns `200`:
 `claude` says whether the coach can answer: `ready`, `unavailable`, or `unknown` until that has been found out.
 The server asks once when it starts, which takes some seconds, and every question the player asks settles it again.
 So the app warns only on `unavailable`, and even then the player can still ask, because an answer turns it to `ready`.
+When an API key pays for Claude, that one question counts towards the day's limit, and it is not asked when the day has no room for it: `claude` is then `unavailable`.
 This endpoint needs no auth so the dev script can poll it.
 `hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games, adding and removing players, and changing a name.
 `signed_in` is always `true` when `hosted` is `false`.
@@ -976,7 +987,8 @@ Returns `200` with `{ "ok": true }` for every address, after the same time, whet
 `429` with `too_many` after three requests in 15 minutes or five in a day from one network for one email address.
 The owner's address gets at most five emails an hour and ten a day; past that the answer is the same and no email is sent.
 A second request within a minute of an email sends no other, because a new code would end the one on its way.
-`503` with `unavailable` when the last email could not be sent, for every address for an hour or until one is sent again.
+`503` with `unavailable` when the last email before this request could not be sent, for every address, for an hour or until one is sent again.
+The request whose own email fails still gets the `200`, and the first one whose email goes out after a failure still gets the `503`, so that no reply depends on the address.
 The app says for every address that the email can take a minute, and offers to send it again after 60 seconds.
 
 ### POST /api/sign-in
@@ -1181,6 +1193,7 @@ Request:
   A board with an illegal position or move gets `400` with `bad_request`.
 - `message` is 1 to 20,000 characters, so that a whole game fits.
   A position (FEN) or a game or line (PGN) in it is read and checked before the coach sees it, and the coach is told what it is, who is better, and which move cost each side the most.
+  A game ends at the first word that is no move, comment or mark, so a move in the question after it is not played.
   Its positions may then go on the board, which is up to the coach: the message by itself changes nothing there.
   A FEN or a PGN in it is read by the server, and its positions may then go on the board.
   It is empty only on a turn the app starts by itself because he answered a move the coach asked him to find (`board.answer` is set); any other empty message gets `400`.
@@ -1189,6 +1202,7 @@ Request:
 Response is `200` with `Content-Type: text/event-stream`.
 Each event is `event: <name>`, then `data: <one line of JSON>`, then a blank line.
 The backend sends a comment line `: ping` at least every 15 seconds while a turn is running (it sends one after 10 quiet seconds).
+The app takes a stream that brings nothing at all for 30 seconds, three of those pings, for a broken connection: it closes it and reads the answer back with `GET /api/chat/{session_id}`.
 
 | Event | Data | Meaning |
 |---|---|---|
@@ -1203,7 +1217,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | `play` | `PlayStart` | A game against Stockfish that starts now. |
 | `watch` | `{ "on": true }` | The player asked the coach to watch them solve, or to stop. The app then uses `POST /api/watch`, or no longer does, until they change it. |
 | `level` | `{ "level": Level }` | The player said how well they play, and it was kept. |
-| `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. |
+| `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. `unavailable` is also the code when the day's limit is used up ("The coach has used up today's budget. It is back tomorrow."), and when an API key pays for Claude and one answer reached the most it may cost ("This answer reached the most that one answer may cost and was stopped. Please ask for less at a time."). |
 | `done` | `{}` | Always last. |
 
 The app skips an event that it does not know or whose data is not as described here, and the answer goes on without it.
@@ -1360,6 +1374,8 @@ Returns `200 { "ok": true }`, also when it is deleted already, or `404` with `no
 
 It is gone from every address at once, and `POST /api/chat/{session_id}/restore` brings it back for 10 minutes.
 After that every word of it is deleted for good, the next time a list of conversations is asked for.
+On the player's own computer the file that Claude Code kept of the conversation is deleted with it.
+If that file cannot be deleted, the failure is logged and the list is answered all the same.
 What the coach made in it stays: puzzle sets, lessons, and lessons on the board.
 
 ### POST /api/chat/{session_id}/restore
@@ -2223,6 +2239,7 @@ Which step of Stockfish's strength gives away about as much win chance a move as
 
 The ten steps of Stockfish's strength as an opponent, for the app, which plays them itself in the browser.
 They are the same for everybody and need no player, so a first game can be played before anybody is added.
+The start scripts ask it as well, to see whether a backend that already runs wants a token: an address about a player says `404` on a new installation before the token is looked at.
 
 ```json
 {

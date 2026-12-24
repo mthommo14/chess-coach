@@ -122,9 +122,10 @@ def keep(sim_id: str, fen: str, color: str, level: int, moves: list[str], resign
         raise PlayConflict("Another game has that id.")
     for uci in moves:
         try:
-            b.push(b.parse_uci(uci))
+            b.push(board.parse_move(b, uci))
         except ValueError as err:
             raise PlayError(f"{uci} is not a legal move there.") from err
+    moves = [m.uci() for m in b.move_stack]
     result = _result(b) or (("0-1" if color == "white" else "1-0") if resigned else None)
     if old is None or (old["moves"], old["result"], old["level"]) != (moves, result, level):
         state.keep_simulation(sim_id, start, color, level, moves, result)

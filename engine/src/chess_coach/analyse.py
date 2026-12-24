@@ -49,8 +49,9 @@ def write_parquet(df: pl.DataFrame, path: Path) -> None:
 
 
 def parse_time_control(tc: str) -> tuple[int | None, int | None]:
-    """'600' -> (600, 0), '600+5' -> (600, 5). (None, None) for daily '1/86400' and the other ways a PGN can say it."""
-    found = re.fullmatch(r"(\d+)(?:\+(\d+))?", tc)
+    """'600' -> (600, 0), '600+5' -> (600, 5). (None, None) for daily '1/86400', for the other ways a PGN can say it
+    and for a number that no clock is set to."""
+    found = re.fullmatch(r"(\d{1,7})(?:\+(\d{1,5}))?", tc)
     return (int(found.group(1)), int(found.group(2) or 0)) if found else (None, None)
 
 
@@ -97,6 +98,15 @@ def game_row(g: dict) -> dict:
     }
 
 
+def fits(row: dict) -> bool:
+    """Whether games.parquet can hold this row."""
+    try:
+        pl.DataFrame([row], schema=schemas.GAMES)
+    except pl.exceptions.PolarsError:
+        return False
+    return True
+
+
 def build_games() -> pl.DataFrame:
     from chess_coach import pasted
 
@@ -105,8 +115,12 @@ def build_games() -> pl.DataFrame:
     rows = [game_row(g) for g in found if played_in(g)]
     if n := len(found) - len(rows):  # without the player in it there is no "my colour" and no result
         print(f"{n} game{'s' * (n > 1)} on disk {'are' if n > 1 else 'is'} not {username()}'s and left out.")
+    kept = [game_row(pasted.named_again(g)) for g in pasted.stored()]
+    for row in kept:  # one game that somebody pasted must not stop the others
+        if not fits(row):
+            print(f"The pasted game {row['game_id']} cannot be kept in the table and is left out.")
     # First, so that a game that was pasted before the site handed it out is replaced by the site's own copy.
-    rows = [game_row(pasted.named_again(g)) for g in pasted.stored()] + rows
+    rows = [row for row in kept if fits(row)] + rows
     df = pl.DataFrame(rows, schema=schemas.GAMES).unique("game_id", keep="last").sort("end_time")
     write_parquet(df, games_parquet())
     return df

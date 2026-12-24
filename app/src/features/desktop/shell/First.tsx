@@ -26,6 +26,7 @@ import { Btn, Dots, Field, Figurine, Segment } from '../ui';
 import { Alone } from './first/Alone';
 import { arrive, type Arrival } from './first/arrive';
 import { hasKeys, useFocusBack } from './first/focusBack';
+import { tries } from './first/tries';
 import { useAnswer } from './first/useAnswer';
 import { back, factsOf, found, LEVELS, named, NEW_VISIT, noteOf, otherSite, questionOf, remedyLabel, SITE_NAME, startsFor, stepsBack, troubleOf, typedAnswer, wayOf, type Remedy, type Visit } from './first/visit';
 import { Paste } from './Paste';
@@ -97,44 +98,32 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
   }, [trouble]);
 
   const press = useFocusBack(trouble, field);
-  /** Counts what was begun, so that an answer which somebody did not wait for changes nothing. */
-  const run = useRef(0);
-  const again = useRef<() => void>(() => undefined);
-  const go = (what: string, work: () => Promise<Visit | void>, quietly = false) => {
-    if (busy && !quietly) return;
-    const mine = ++run.current;
-    again.current = () => go(what, work, true);
-    if (!quietly) {
-      press();
-      setBusy(what);
-      setVisit((now) => ({ ...now, trouble: null }));
-    }
-    work().then(
-      (next) => {
-        if (mine !== run.current) return;
-        setBusy(null);
+  const [tried] = useState(() =>
+    tries<Visit | void>({
+      busy: setBusy,
+      done: (next) => {
         if (next) setVisit(next);
       },
-      (error: unknown) => {
-        if (mine !== run.current) return;
-        setBusy(null);
-        setVisit((now) => ({ ...now, trouble: troubleOf(now, failureOf(error)) }));
-      },
-    );
+      failed: (error) => setVisit((now) => ({ ...now, trouble: troubleOf(now, failureOf(error)) })),
+    }),
+  );
+  const go = (what: string, work: () => Promise<Visit | void>) => {
+    if (!tried.go(what, work)) return;
+    press();
+    setVisit((now) => ({ ...now, trouble: null }));
   };
   const enter = (what: string, arrival: Arrival) => go(what, () => arrive(arrival));
   const turn = (next: Visit) => {
-    run.current += 1;
-    setBusy(null);
+    tried.drop();
     setVisit(next);
   };
 
   const waits = trouble?.waits ?? false;
   useEffect(() => {
     if (!waits) return undefined;
-    const timer = setInterval(() => void api.health().then(() => again.current(), () => undefined), AGAIN_MS);
+    const timer = setInterval(() => void api.health().then(tried.again, () => undefined), AGAIN_MS);
     return () => clearInterval(timer);
-  }, [waits]);
+  }, [waits, tried]);
 
   // ---------- answers ----------
 
@@ -179,7 +168,8 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
       case 'open':
         return choosePlayer(choiceOf(trouble!.player!));
       case 'again':
-        return again.current();
+        if (tried.again()) press();
+        return undefined;
     }
   };
 
@@ -205,7 +195,7 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
   const before = back(visit);
   useOver(stepsBack(visit), () => before && turn(before));
   const way = trouble?.remedies.map((what) => (
-    <Btn key={what} look="quiet" disabled={busy !== null} onClick={() => remedy(what)}>{remedyLabel(what, visit.site)}</Btn>
+    <Btn key={what} look="quiet" disabled={busy !== null} busy={what === 'again' && busy !== null} onClick={() => remedy(what)}>{remedyLabel(what, visit.site)}</Btn>
   ));
   return (
     <Alone

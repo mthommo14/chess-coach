@@ -96,7 +96,7 @@ function add(board: Board, uci: string, by: 'me' | 'coach' | 'engine', now: numb
   const line = extend({ ...board.line, cursor: board.line.moves.length }, uci, by);
   if (!line) return board;
   const { clock } = playOf(board)!;
-  return change(board, { clock: clock && now !== null ? pressClock(clock, turnOf(playFen(board)), now) : clock }, { line: following ? line : { ...line, cursor: board.line.cursor }, last: null });
+  return change(board, { clock: clock && now !== null ? pressClock(clock, turnOf(playFen(board)), now) : clock }, { line: following ? line : { ...line, cursor: board.line.cursor } });
 }
 
 /** Whether the player has a move to make at the end of the line. Alone they move both sides, and two people do so in turn. */
@@ -140,7 +140,7 @@ export function playAgain(board: Board, game: string): Board {
     board,
     // One that began with a move on the free board has a name from now on, or without its moves it would count as nothing.
     { label: play.label ?? (isAgainst(board) ? AGAINST : null), resigned: false, warning: null, warned: null, takenTo: null, game, clock: play.clock && freshClock(play.clock) },
-    { orientation: board.side, trial: null, show: null, last: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
+    { orientation: board.side, trial: null, show: null, clue: null, revealed: false, line: { ...board.line, moves: [], cursor: 0 } },
   );
 }
 
@@ -231,7 +231,7 @@ export const positionBoard = (id: string, fen: string, set: Partial<Board> = {})
 export function onOwnBoard(board: Board, event: BoardEvent): Board | null {
   if (!isPlaying(board) || event.kind === 'find_move') return null;
   if (event.kind === 'position') {
-    return { ...board, subject: PLAY, opponent: null, trial: null, show: null, last: null, clue: null, line: { start: event.fen, moves: [], cursor: 0 }, orientation: event.orientation, side: event.orientation };
+    return { ...board, subject: PLAY, opponent: null, trial: null, show: null, clue: null, line: { start: event.fen, moves: [], cursor: 0 }, orientation: event.orientation, side: event.orientation };
   }
   if (!samePlace(playFen(board), event.fen)) return null;
   const at = { ...board, trial: null, show: null, line: { ...board.line, cursor: board.line.moves.length } };

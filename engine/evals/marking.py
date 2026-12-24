@@ -13,13 +13,14 @@ Claude does with them; run it again after every change.
 
 import asyncio
 import json
+import math
 import re
 import statistics
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from chess_coach import harness
-from evals import client, judge, ruler, threads
+from evals import client, judge, money, ruler, threads
 from evals.threads import Point, Thread, points
 
 MARK = harness.step("mark")  # how Claude is asked, and what its answers count
@@ -212,16 +213,37 @@ def of_run(run: str) -> dict[str, float]:
     return {name: statistics.mean(scores) for name, scores in sorted(found.items())}
 
 
+def asked(run: str) -> int:
+    """How many conversations a run was asked. One whose coach ended in an error or ran out of money kept no file, and
+    only `scores.json` still names it."""
+    path = money.OUT / run / "scores.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))["rows"] if path.exists() else []
+    return len({row["case"] for row in rows} | {name for name, _ in threads.talks(run)})
+
+
 def spread(values: Sequence[float]) -> float:
-    """How far a mean of so many conversations may be off by the choice of conversations, 95 times of 100."""
-    return 1.96 * statistics.stdev(values) / len(values) ** 0.5 if len(values) > 1 else 0.0
+    """How far a mean of so many conversations may be off by the choice of conversations, 95 times of 100. Fewer than
+    two cannot say, so it is without end."""
+    return 1.96 * statistics.stdev(values) / len(values) ** 0.5 if len(values) > 1 else math.inf
 
 
 def difference(before: dict[str, float], after: dict[str, float]) -> tuple[float, float, int]:
     """How much better the second run is on the conversations that both have, how far that may be off by luck, and how
     many those are. Conversation by conversation, because one is far harder than another."""
     both = [after[name] - before[name] for name in after if name in before]
-    return (statistics.mean(both), spread(both), len(both)) if both else (0.0, 0.0, 0)
+    return (statistics.mean(both), spread(both), len(both)) if both else (0.0, math.inf, 0)
+
+
+def off_by(off: float) -> str:
+    """What `spread` found, in words."""
+    return f"give or take {off:.2f}" if math.isfinite(off) else "too few conversations to say how far off that may be"
+
+
+def luck(by: float, off: float, n: int) -> str:
+    """What `difference` found, in words."""
+    if not math.isfinite(off):
+        return f"{n} conversation{'s' * (n != 1)} in common, which cannot tell a change from luck"
+    return f"give or take {off:.2f} over {n} conversations: {'more than' if abs(by) > off else 'may be'} luck"
 
 
 def in_a_line(run: str) -> str:
@@ -229,8 +251,8 @@ def in_a_line(run: str) -> str:
     if not scores:
         return f"{run}: nothing is marked yet."
     return (
-        f"{run}: {statistics.mean(scores):.2f} (give or take {spread(scores):.2f}) over {len(scores)} conversations, "
-        "marked by Claude"
+        f"{run}: {statistics.mean(scores):.2f} ({off_by(spread(scores))}) over {len(scores)} of {asked(run)} "
+        "conversations asked, marked by Claude"
     )
 
 

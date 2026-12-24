@@ -135,10 +135,12 @@ function Threads<View extends string>({ kind, threads, open, boards, board, onBo
     menu.current?.open(where);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, id: string) => {
-    if (event.key === 'F2') setRenaming(id);
-    else if (event.key === 'Delete') remove(id);
-    else return;
+    if (event.key !== 'F2' && event.key !== 'Delete') return;
     event.preventDefault();
+    // Once for each press: held down, the key would go on to the row that takes the focus next.
+    if (event.repeat) return;
+    if (event.key === 'F2') setRenaming(id);
+    else remove(id);
   };
   const onContextMenu = (event: MouseEvent<HTMLElement>, id: string) => {
     event.preventDefault();

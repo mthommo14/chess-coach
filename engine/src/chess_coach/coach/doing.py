@@ -10,10 +10,20 @@ them. `tools.run` keeps the one that belongs to the chat.
 import chess
 
 from chess_coach import config, knowledge, lessons, level, path, play, queries, state, training
+from chess_coach.coach import board as practice
 from chess_coach.coach import ideas, plan, setups, walks
 from chess_coach.words import numbered
 
 WAYS = (("Walk through it together", "together"), ("Let me play the moves", "you_play"), ("Play it for me", "watch"))
+WRONG = ("Mistake", "Blunder")  # labels that a move of the player's side in a lesson must not have
+# What the coach can do when a position it names is not one it was given, in a sentence.
+TEACH_INSTEAD = (
+    "Teach an opening or a note by its name, give the moves from the start of a game, "
+    "or use a FEN that a tool gave you."
+)
+PLAY_INSTEAD = (
+    "Use game_id with ply, an endgame, a FEN that a tool gave you, or leave the position out for a whole game."
+)
 LEVELS = {  # what the coach says when it hears how well somebody plays
     "new": "Then we take it from the start. I will use plain words and explain each one.",
     "beginner": "Good. I will keep it simple and stay with what decides your games.",
@@ -42,9 +52,10 @@ def _rated(rating: int, site: str | None) -> dict:
 
 def teach(args: dict, session_id: str | None) -> dict:
     """A lesson at its first step, or the ways of taking it to choose from when `how` is left out."""
-    made = plan.of_boards(path.step(args["step"])) if args.get("step") else _plan(args)
+    made = plan.of_boards(path.step(args["step"])) if args.get("step") else _plan(args, session_id)
+    told = {"moves": _labelled(made)} if args.get("moves") and not args.get("step") else {}
     if how := args.get("how"):
-        return _step(walks.start(made, how, session_id))
+        return _step(walks.start(made, how, session_id)) | told
     says = f"{_about(made)} How would you like it?"
     options = [{"label": label, "message": f"{label}.", "do": {"tool": "teach", "args": args | {"how": way}}}
                for label, way in WAYS]  # fmt: skip
@@ -56,10 +67,25 @@ def teach(args: dict, session_id: str | None) -> dict:
         "app": {"choices": {"prompt": None, "options": options}},
         "text": {"then": "Ask which of these they want and call teach again with it as `how`: together (you play the "
                  "moves and stop where they should find one), you_play (they play every move) or watch."},
-    }  # fmt: skip
+    } | told  # fmt: skip
 
 
-def _plan(args: dict) -> dict:
+def _labelled(made: dict) -> list[dict]:
+    """Stockfish's label for each move of a line that the coach gave, as `show_line` has them. The moves of the
+    player's side become what the lesson asks for, so none of them may be a mistake."""
+    part = made["parts"][0]
+    first, found = chess.Board(part["fen"]).turn, practice.labelled(part["fen"], part["moves"])
+    for i, told in enumerate(found):
+        mine = (first == (i % 2 == 0)) == (part["side"] == "white")
+        if mine and told.get("label") in WRONG:
+            raise plan.PlanError(
+                f"Stockfish calls {told['move']} a {told['label'].lower()}, so a lesson cannot ask the player for it. "
+                "Take the line from analyse_position, or show this one with show_line and say what is wrong with it."
+            )
+    return found
+
+
+def _plan(args: dict, session_id: str | None) -> dict:
     named = [k for k in ("opening", "note", "moves") if args.get(k)]
     if len(named) != 1:
         raise plan.PlanError("Say what to teach in exactly one way: opening, note, or moves with a title.")
@@ -72,6 +98,8 @@ def _plan(args: dict) -> dict:
             raise plan.PlanError(f"There is no note {args['note']}. Use an id from search_knowledge.")
         return plan.of_note(note, side)
     title = " ".join(str(args.get("title") or "The line").split())[:80]
+    if args.get("fen"):
+        practice.given_position(args["fen"], session_id, TEACH_INSTEAD)
     return plan.of_line(args.get("fen") or chess.STARTING_FEN, args["moves"], title, side)
 
 
@@ -126,6 +154,14 @@ def _latest(session_id: str | None) -> str:
 
 
 # ---------- games and puzzles ----------
+
+
+def from_the_coach(args: dict, session_id: str | None) -> dict:
+    """What `play_on` is asked for, once the position among it is one that the coach was given. A step of the path
+    and an endgame bring their own, which need no such look."""
+    if args.get("fen"):
+        practice.given_position(args["fen"], session_id, PLAY_INSTEAD)
+    return args
 
 
 def play_on(args: dict) -> dict:

@@ -3,12 +3,30 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { KEY, PIECE_SETS } from './appearance';
+import { JSDOM } from 'jsdom';
+
+import shared from '../../../../docs/shared.json';
+
+import { DEFAULT_APPEARANCE, KEY, PIECE_SETS } from './appearance';
 import { ENGINE_URL } from './engine/engine';
-import { FEELING, MATE, NOTICEABLE, OPPONENTS, SOONER } from './engine/steps';
+import { FEELING, MATE, NOTICEABLE, OPPONENTS, SOONER, stepOf } from './engine/steps';
+import type { Scheme } from './scheme';
+import { THREAD_COLORS } from './threads';
 
 const app = join(__dirname, '../../..');
 const read = (...path: string[]) => readFileSync(join(app, ...path), 'utf8');
+
+/** The page as a browser opens it, with the theme the player chose kept in it, on a computer that has its own. */
+function opened(chosen: Scheme | null, computer: Scheme) {
+  return new JSDOM(read('public/index.html'), {
+    url: 'http://localhost/',
+    runScripts: 'dangerously',
+    beforeParse(window) {
+      window.localStorage.setItem(KEY, JSON.stringify({ ...DEFAULT_APPEARANCE, theme: chosen }));
+      Object.assign(window, { matchMedia: () => ({ matches: computer === 'dark' }) });
+    },
+  }).window;
+}
 
 test("the browser's Stockfish is the version the games are analysed with", () => {
   const { stockfish } = JSON.parse(read('../engine/package.json')).dependencies;
@@ -19,13 +37,10 @@ test("the browser's Stockfish is the version the games are analysed with", () =>
 });
 
 test('a beginner among the steps is worth the same here and on the server', () => {
-  const rules = read('../engine/src/chess_coach/steps.py');
-  const number = (name: string) => Number(new RegExp(`^${name} = (\\d+)`, 'm').exec(rules)![1]);
-  expect({ MATE, SOONER, NOTICEABLE, FEELING }).toEqual({ MATE: number('MATE'), SOONER: number('SOONER'), NOTICEABLE: number('NOTICEABLE'), FEELING: number('FEELING') });
-  // Every step that has a name of its own is one the server sends.
-  const steps = [...rules.matchAll(/^ {4}(\d+): (?:Beginner|Skill)\(/gm)].map(([, step]) => Number(step));
-  expect(steps).toHaveLength(10);
-  for (const { value } of OPPONENTS) if (value !== 'near') expect(steps).toContain(value);
+  expect({ FEELING, MATE, NOTICEABLE, SOONER }).toEqual(shared.beginner);
+  // Every step that has a name of its own is one the server sends, and so is the one for whom nothing is measured.
+  for (const { value } of OPPONENTS) if (value !== 'near') expect(stepOf(value, shared.steps, null)?.step).toBe(value);
+  expect(stepOf('near', shared.steps, { level: null })).not.toBeNull();
 });
 
 test('every piece set has all twelve pieces, and the licence of who drew it', () => {
@@ -36,12 +51,21 @@ test('every piece set has all twelve pieces, and the licence of who drew it', ()
 });
 
 test('the page has its ground before the app has loaded', () => {
-  const page = read('public/index.html');
-  expect(page).toContain(KEY);
-  const tokens = read('src/features/desktop/styles/tokens.css');
-  for (const theme of ['light', 'dark']) {
-    const room = new RegExp(`\\[data-theme='${theme}'\\] \\[data-thread='blue'\\] \\{[^}]*--room: (#\\w+);`).exec(tokens)![1]!;
-    expect(page).toContain(`background: ${room};`);
+  const cases: readonly (readonly [Scheme | null, Scheme, Scheme])[] = [['light', 'dark', 'light'], ['dark', 'light', 'dark'], [null, 'dark', 'dark'], [null, 'light', 'light']];
+  for (const [chosen, computer, scheme] of cases) {
+    const page = opened(chosen, computer);
+    const root = page.document.documentElement;
+    const ground = page.getComputedStyle(root).backgroundColor;
+    const bar = page.document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content;
+    // Then the app loads: it brings its colours, and gives the page the theme and the first thread (page.ts).
+    page.document.head.appendChild(page.document.createElement('style')).textContent = read('src/features/desktop/styles/tokens.css');
+    root.dataset.theme = scheme;
+    root.dataset.thread = THREAD_COLORS[0];
+    const room = page.getComputedStyle(root).getPropertyValue('--room');
+    expect(room).toMatch(/^#[0-9a-f]{6}$/);
+    const swatch = page.document.createElement('i');
+    swatch.style.backgroundColor = room;
+    expect([chosen, computer, ground, bar]).toEqual([chosen, computer, swatch.style.backgroundColor, room]);
   }
 });
 

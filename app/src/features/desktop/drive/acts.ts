@@ -30,6 +30,7 @@ import {
   tryAgain,
   visit,
 } from './actions';
+import { readAgain } from './data';
 
 /** The page with more of what a board is about. */
 const PAGES: Readonly<Record<Board['subject']['kind'], LibraryView>> = { game: 'games', play: 'games', puzzles: 'puzzles', lesson: 'lessons', walk: 'lessons', ai: 'ai', note: 'encyclopedia' };
@@ -59,6 +60,7 @@ const DOES: Record<Act, () => void> = {
   white: () => void takeSide('white'),
   black: () => void takeSide('black'),
   others: () => visit(PAGES[workspace.onShow().subject.kind]),
+  reload: () => readAgain(workspace.onShow()),
 };
 
 export const act = (one: Act) => DOES[one]();
@@ -78,7 +80,7 @@ function stepsOf(board: Board): Facts['can'] {
   };
 }
 
-export function factsOf(board: Board, review: GameReview | null, gone: boolean): Facts {
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean): Facts {
   const { subject, line, retry, trial, show } = board;
   const move = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves[line.cursor - 1] : undefined;
   return {
@@ -89,5 +91,6 @@ export function factsOf(board: Board, review: GameReview | null, gone: boolean):
     graded: move?.by === 'you' && isBad(gradeOf(move)),
     playing: board.runs,
     gone,
+    failed,
   };
 }

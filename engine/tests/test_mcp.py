@@ -40,6 +40,21 @@ async def test_tools_prompts_and_notes_are_listed(ready):
         assert text.startswith("# ")
 
 
+async def test_looking_something_up_says_when_it_asks_a_model_outside(ready, monkeypatch):
+    """Off unless the owner turns it on, and then the tool is not announced as one that stays on this computer."""
+
+    async def open_world() -> tuple[bool, bool]:
+        async with Client(mcp_server.build()) as c:
+            said = {t.name: t.annotations.open_world_hint for t in (await c.list_tools()).tools}
+        return said["search_knowledge"], said["read_knowledge"]
+
+    monkeypatch.delenv("CHESS_COACH_JEV", raising=False)
+    assert await open_world() == (False, False)
+    monkeypatch.setenv("CHESS_COACH_JEV", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "a-key-for-the-test")
+    assert await open_world() == (True, False)
+
+
 async def test_the_rules_come_with_the_session_and_the_prompt(ready):
     async with Client(mcp_server.build()) as c:
         start, failed = await call(c, "start_session")

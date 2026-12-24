@@ -120,6 +120,95 @@ describe('a thread that is deleted while the coach answers', () => {
   });
 });
 
+describe('a thread that the server cannot delete or bring back', () => {
+  const away = () => page.run(({ ApiError }) => new ApiError('unavailable', 'Nobody there.', null));
+  const listed = () => page.run(({ workspace }) => workspace.get().known.map((chat) => chat.session_id));
+  const here = (id: string) => page.run(({ workspace }) => workspace.thread(id) !== null);
+  const deletes = (id: string) => page.run(({ deleteThread }) => deleteThread(id));
+  let id: string;
+  beforeEach(async () => {
+    asks();
+    await wait();
+    id = thread().id;
+    mockApi.chats.mockResolvedValue({ chats: [known(), known({ session_id: 's2' })] });
+    await page.run(({ readKnown }) => readKnown());
+  });
+
+  test('is back in the list when it was not deleted, with a word about it', async () => {
+    mockApi.deleteChat.mockRejectedValue(away());
+    deletes(id);
+    expect(here(id)).toBe(false);
+    await wait();
+    expect(thread().id).toBe(id);
+    expect(listed()).toContain('s1');
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not deleted. Nobody there.', action: null });
+  });
+
+  test('is gone again when it was deleted and Undo could not bring it back, with a word about it', async () => {
+    deletes(id);
+    await wait();
+    expect(toast().text).toBe('Deleted.');
+    mockApi.restoreChat.mockRejectedValue(away());
+    page.run(() => toast().action!.run());
+    expect(thread().id).toBe(id);
+    await wait();
+    expect(here(id)).toBe(false);
+    expect(listed()).toEqual(['s2']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
+  });
+
+  test('is the same for a conversation that only the server has', async () => {
+    mockApi.deleteChat.mockRejectedValueOnce(away());
+    deletes('s2');
+    expect(listed()).toEqual(['s1']);
+    await wait();
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not deleted. Nobody there.' });
+    deletes('s2');
+    await wait();
+    mockApi.restoreChat.mockRejectedValue(away());
+    page.run(() => toast().action!.run());
+    expect(listed().toSorted()).toEqual(['s1', 's2']);
+    await wait();
+    expect(listed()).toEqual(['s1']);
+    expect(toast()).toMatchObject({ tone: 'error', text: 'Not brought back. Nobody there.' });
+  });
+
+  test('is brought back only after the server has deleted it', async () => {
+    let deleted!: () => void;
+    mockApi.deleteChat.mockReturnValue(new Promise((resolve) => (deleted = () => resolve({}))));
+    deletes(id);
+    page.run(() => toast().action!.run());
+    await wait();
+    expect(mockApi.restoreChat).not.toHaveBeenCalled();
+    deleted();
+    await wait();
+    expect(mockApi.restoreChat).toHaveBeenCalledWith('s1');
+    expect(thread().id).toBe(id);
+  });
+});
+
+test('a thread that is deleted before the server has said which conversation it is, is deleted there once that is known', async () => {
+  let tell!: Tell;
+  mockStream.mockImplementation((_: unknown, to: Tell, stops: AbortSignal) => {
+    tell = to;
+    return new Promise((resolve) => stops.addEventListener('abort', () => resolve({ completed: false })));
+  });
+  asks();
+  await wait(2000);
+  const id = thread().id;
+  page.run(({ deleteThread }) => deleteThread(id));
+  await wait();
+  expect(mockApi.deleteChat).not.toHaveBeenCalled();
+  page.run(() => tell({ event: 'session', data: { session_id: 's1', turn: 1 } }));
+  await wait();
+  expect(mockApi.deleteChat).toHaveBeenCalledWith('s1');
+  page.run(() => toast().action!.run());
+  await wait();
+  expect(mockApi.restoreChat).toHaveBeenCalledWith('s1');
+  expect(thread().id).toBe(id);
+});
+
 describe('a name given while the server is away', () => {
   const away = () => mockApi.changeChat.mockRejectedValue(page.run(({ ApiError }) => new ApiError('unavailable', 'Nobody there.', null)));
   const lists = (set: Partial<ChatSummary>, on = page) => {

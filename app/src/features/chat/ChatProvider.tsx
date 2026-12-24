@@ -28,12 +28,11 @@ import {
 } from './chatReducer';
 import { readItem } from './readItem';
 import { runTurn } from './runTurn';
+import { stopFor, type Stop } from './stopTurn';
 import { shouldTickStreamHaptic, STREAM_HAPTICS_ENABLED, type StreamingMark } from './streamHaptics';
 
 const STORAGE_KEY = 'chess-coach.chat.v1';
 const SAVE_DELAY_MS = 400;
-/** If the stream has not ended this long after Stop, drop it locally. */
-const STOP_GRACE_MS = 5000;
 
 interface StoredChat {
   readonly version: 1;
@@ -81,6 +80,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
     stateRef.current = state;
   }, [state]);
   const abortRef = useRef<AbortController | null>(null);
+  const stopRef = useRef<Stop | null>(null);
   const profileRef = useRef<Profile | null>(null);
   useLayoutEffect(() => {
     profileRef.current = profile;
@@ -143,8 +143,10 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
           dispatch,
           onStart: (controller) => {
             abortRef.current = controller;
+            stopRef.current = stopFor(controller, () => abortRef.current === controller);
           },
           onEvent: (event) => {
+            if (event.event === 'session') stopRef.current?.found(event.data.session_id);
             if (event.event === 'board') for (const listener of boardListeners.current) listener(event.data);
           },
           onReach: (reached) => {
@@ -157,6 +159,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
         retry,
       ).finally(() => {
         abortRef.current = null;
+        stopRef.current = null;
       });
     },
     [loadProfile],
@@ -217,16 +220,7 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
     const current = stateRef.current;
     if (!canStop(current.turn, Date.now())) return;
     dispatch({ type: 'stop_requested' });
-    const controller = abortRef.current;
-    const sessionId = current.sessionId;
-    if (!sessionId) {
-      controller?.abort();
-      return;
-    }
-    api.interrupt(sessionId).catch(() => controller?.abort());
-    setTimeout(() => {
-      if (abortRef.current === controller) controller?.abort();
-    }, STOP_GRACE_MS);
+    stopRef.current?.ask(current.sessionId);
   }, []);
 
   const newChat = useCallback(() => {

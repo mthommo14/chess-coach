@@ -282,6 +282,8 @@ def run(do: Do, parsed: practice.BoardState | None, session_id: str) -> tuple[di
         spec = tools.Spec(do.tool, "", takes, {}, lambda args, session: own(args, parsed, session))
     else:
         spec = next(s for s in tools.specs("app") if s.name == do.tool)
+    if fen := do.args.get("fen"):  # the position of a button is the app's own, also after the server has restarted
+        practice.remember(session_id, [chess.Board(fen)])
     payload, ok = tools.run(spec, do.args, session_id, board=True)
     return payload, ok and bool(payload.get("says"))
 

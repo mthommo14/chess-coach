@@ -70,6 +70,9 @@ const GONE = { game: 'This game is no longer here', puzzles: 'These puzzles are 
 export const isGone = (board: Board, missing: boolean): boolean =>
   missing && board.subject.kind in GONE && (board.subject.kind !== 'game' || board.subject.moments !== null || isLoading(board));
 
+/** What the board is for could not be read and nothing of it is here: the words for it. Null when there is nothing to say. */
+export const failedOf = (board: Board, error: string | null): string | null => (isLoading(board) ? error : null);
+
 const ENDINGS = { checkmate: 'Checkmate', stalemate: 'Stalemate', draw: 'Draw', time: 'Time is up', resigned: 'You gave up', queen: 'The first queen' } as const;
 /** The themes that say that the answer wins. */
 const WINS = /^(crushing|advantage|mate)/;
@@ -97,6 +100,8 @@ function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, 
 }
 
 const HIDDEN = fact('Evaluation hidden while you play');
+/** The browser's Stockfish is not there, so neither its move nor a hint can come until it is started again. */
+export const NO_STOCKFISH = fact('Stockfish did not start');
 
 /** A game between AIs: whose move it is on the board, and at its newest move what goes on there. */
 function aboutAiGame(board: Board, subject: AiSubject, ai: AiGame | null): Pick<Strip, 'side' | 'left' | 'right'> {
@@ -135,7 +140,7 @@ export function howItEnded(board: Board): string | null {
   return `${ENDINGS[ending]}. ${winner === board.side ? 'You' : 'Stockfish'} won`;
 }
 
-function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
+function aboutPlay(board: Board, down: boolean): Pick<Strip, 'side' | 'left' | 'right'> {
   const { subject, line } = board;
   // On a board of one's own the end is a position like any other. A game that was played stays over while it is looked back at.
   const ended = isAgainst(board) || isTwo(board) || line.cursor === line.moves.length ? howItEnded(board) : null;
@@ -144,14 +149,14 @@ function aboutPlay(board: Board): Pick<Strip, 'side' | 'left' | 'right'> {
   const now = line.cursor === line.moves.length;
   const checked = now && checkSquare(playFen(board)) !== null;
   if (isTwo(board)) return { side: turnOf(shownFen(board)), left: `${toMove(shownFen(board))}${checked ? ', and in check' : ''}`, right: null };
-  if (isGame(board) && checked && !owesMove(board)) return { side: null, left: 'You are in check. Your move', right: HIDDEN };
+  if (isGame(board) && checked && !owesMove(board)) return { side: null, left: 'You are in check. Your move', right: down ? NO_STOCKFISH : HIDDEN };
   const theirs = other(board.side);
-  if (isGame(board)) return { side: theirs, left: opponentName(board), right: owesMove(board) ? fact('thinking') : HIDDEN };
+  if (isGame(board)) return { side: theirs, left: opponentName(board), right: down ? NO_STOCKFISH : owesMove(board) ? fact('thinking') : HIDDEN };
   return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
 }
 
 /** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
-export function stripOf(board: Board, { review = null, ai = null, gone = false, left = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean; /** Seen from a page, and not in its thread. */ readonly left?: boolean } = {}): Strip {
+export function stripOf(board: Board, { review = null, ai = null, gone = false, failed = null, down = false, left = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean; /** Why what it is for is not here (`failedOf`). */ readonly failed?: string | null; /** The browser's Stockfish did not start. */ readonly down?: boolean; /** Seen from a page, and not in its thread. */ readonly left?: boolean } = {}): Strip {
   const who = controllerOf(board);
   const { subject, trial, line } = board;
   const fen = shownFen(board);
@@ -163,11 +168,12 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
     return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
   }
   if (gone) return { who: 'you', side: null, left: GONE[subject.kind as keyof typeof GONE], right: null };
+  if (failed !== null) return { who: 'you', side: null, left: failed, right: null };
   if (isLoading(board)) return strip(LOADING[subject.kind], null);
   if (board.caption) return strip(board.caption.left, board.caption.right === null ? 'engine' : fact(board.caption.right));
   switch (subject.kind) {
     case 'play':
-      return { who, ...aboutPlay(board) };
+      return { who, ...aboutPlay(board, down) };
     case 'game':
       if (board.retry !== null) return strip(`Your move again, in place of ${nameAt(line, board.retry)}`, null);
       return strip(subject.players ?? review?.opponent ?? subject.opponent ?? 'Your game');

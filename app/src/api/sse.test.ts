@@ -1,4 +1,4 @@
-import { ChatProtocolError, readChatStream, SseParser, type ByteReader } from './sse';
+import { ChatProtocolError, PING_MS, readChatStream, SILENT_MS, SseParser, type ByteReader } from './sse';
 import type { ChatEvent } from './types';
 
 const encoder = new TextEncoder();
@@ -176,6 +176,50 @@ describe('readChatStream', () => {
     ]);
     expect(events).toEqual([{ event: 'board', data: line }, { event: 'done', data: {} }]);
     expect(result).toEqual({ completed: true });
+  });
+
+  describe('on a connection that may have gone silent', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    /** A reader that gives each chunk after its wait, and then never answers again. */
+    function slowReader(chunks: readonly (readonly [ms: number, chunk: string])[]): ByteReader & { cancelled: boolean } {
+      let index = 0;
+      return {
+        cancelled: false,
+        read() {
+          const next = chunks[index++];
+          if (!next) return new Promise(() => undefined);
+          return new Promise((resolve) => setTimeout(() => resolve({ done: false, value: encoder.encode(next[1]) }), next[0]));
+        },
+        async cancel() {
+          this.cancelled = true;
+        },
+      };
+    }
+
+    it('takes three missed pings for an early close, and closes the connection', async () => {
+      const events: string[] = [];
+      const reader = slowReader([[0, 'event: text_delta\ndata: {"text":"a"}\n\n']]);
+      const settled = jest.fn();
+      const reading = readChatStream(reader, (event) => events.push(event.event));
+      void reading.then(settled);
+      await jest.advanceTimersByTimeAsync(SILENT_MS - 1);
+      expect(settled).not.toHaveBeenCalled();
+      expect(reader.cancelled).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      await expect(reading).resolves.toEqual({ completed: false });
+      expect(reader.cancelled).toBe(true);
+      expect(events).toEqual(['text_delta']);
+    });
+
+    it('goes on for as long as the pings come', async () => {
+      const ping: readonly [number, string] = [PING_MS, ': ping\n\n'];
+      const reader = slowReader([ping, ping, ping, ping, ping, [PING_MS, 'event: done\ndata: {}\n\n']]);
+      const reading = readChatStream(reader, () => undefined);
+      await jest.advanceTimersByTimeAsync(6 * PING_MS);
+      await expect(reading).resolves.toEqual({ completed: true });
+    });
   });
 
   it('ignores unknown event names and rejects malformed JSON', async () => {

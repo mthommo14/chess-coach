@@ -1,7 +1,9 @@
 """The way from a question to its answer, as files that anybody can read and change: `MAP.md`, and one file a step.
 
-A step's file begins with its numbers. Then it says in plain words what the step does, and under `## Words: <name>`,
-between two fences, stands exactly what a model is sent. The code takes both from here and has no copy of its own:
+A step's file begins with its numbers. Then it says in plain words what the step gets, does and hands on, how you see
+that it worked and when it cannot work, each once and in bold at the start of a line. Under `## Words: <name>`, between
+two fences, stands exactly what a model is sent. Under `## Still in the code` stands what has not moved here yet, one to
+a line by its module and its name. The code takes numbers and words from here and has no copy of its own:
 
     CHOOSE = harness.step("choose")
     ENOUGH = CHOOSE.share("enough")
@@ -14,6 +16,7 @@ CHESS_COACH_HARNESS names another folder with these files, to try a change witho
 A folder `playbook` in it then takes the place of the coach's own.
 """
 
+import contextlib
 import hashlib
 import math
 import os
@@ -29,8 +32,11 @@ PLAYBOOK = ROOT / "playbook"  # what the coach itself is told; `coach/prompts.py
 if not PLAYBOOK.is_dir():
     PLAYBOOK = HERE.parent / "coach" / "playbook"
 
+SAYS = ("Gets", "Does", "Hands on", "You see that it worked", "When it cannot work")  # every step, about itself
 _IN_HEAD = re.compile(r"([a-z][a-z ]*): +(.+?)(?:\s+#.*)?")  # "enough: 0.5  # how sure Jev must be"
 _WORDS = re.compile(r"## Words: (.+)")
+_STILL = "## Still in the code"
+_PLACE = re.compile(r"- `(\w+(?:\.\w+)+)`: .+")  # "- `coach.jev.MODEL`: who decides"
 _FENCE = "```"
 _NUMBER = re.compile(r"-?\d+(\.\d+)?")
 _BLANK = re.compile(r"\{\{(\w+)\}\}")
@@ -48,12 +54,13 @@ class Step:
     file: str  # "harness/2-choose.md"
     head: dict[str, tuple[int, str]]  # by name: the line it is on, and its value
     wording: dict[str, tuple[int, str]]  # by name: the line of its heading, and the text
+    still: dict[str, int]  # what has not moved here yet, such as "coach.jev.MODEL", and the line that says so
     head_ends: int
     ends: int
 
     def setting(self, name: str) -> str:
         """A value that is no number, such as the name of a model."""
-        return self._in_head(name)[1]
+        return _gave(self.file, name, self._in_head(name)[1])
 
     def number(self, name: str, least: float = 0, most: float = math.inf) -> float:
         line, value = self._in_head(name)
@@ -62,7 +69,7 @@ class Step:
         if not least <= float(value) <= most:
             wanted = f"{least:g} or more" if most == math.inf else f"from {least:g} to {most:g}"
             raise BrokenError(self.file, line, f"`{name}` must be {wanted}, and it is {value}")
-        return float(value)
+        return _gave(self.file, name, float(value))
 
     def share(self, name: str) -> float:
         """A number from 0 to 1, such as how sure is sure enough."""
@@ -76,18 +83,46 @@ class Step:
 
     def words(self, name: str, *blanks: str) -> str:
         """What a model is sent, word for word. `blanks` are the places that `fill` fills in, `{{like_this}}`."""
+        _seen(self.file, name)
         if name not in self.wording:
             raise BrokenError(self.file, self.ends, f"the part `## Words: {name}` is missing, and the code sends it")
         line, text = self.wording[name]
         if (there := set(_BLANK.findall(text))) != set(blanks):
             wanted, found = _list(blanks), _list(sorted(there))
             raise BrokenError(self.file, line, f"the blanks in `{name}` must be {wanted}, and they are {found}")
-        return text
+        return _gave(self.file, name, text)
 
     def _in_head(self, name: str) -> tuple[int, str]:
+        _seen(self.file, name)
         if name not in self.head:
             raise BrokenError(self.file, self.head_ends, f"`{name}: ...` is missing above this line")
         return self.head[name]
+
+
+_watching: list[dict[tuple[str, str], list[str | float]]] = []  # one for everybody who is `watching` now
+
+
+@contextlib.contextmanager
+def watching() -> Iterator[dict[tuple[str, str], list[str | float]]]:
+    """Every number and wording that is read meanwhile, by the file of its step and its name, with what the code got
+    each time: the very text, and a number before it is made a whole one. One that is not there is among them, with
+    nothing. Modules that are loaded inside it show what the code takes from the files when the app starts."""
+    _watching.append({})
+    try:
+        yield _watching[-1]
+    finally:
+        _watching.pop()
+
+
+def _seen(file: str, name: str) -> None:
+    for read in _watching:
+        read.setdefault((file, name), [])
+
+
+def _gave[Got: (str, float)](file: str, name: str, got: Got) -> Got:
+    for read in _watching:
+        read.setdefault((file, name), []).append(got)
+    return got
 
 
 def _list(blanks: Iterable[str]) -> str:
@@ -172,7 +207,50 @@ def _parse(file: str, text: str) -> Step:
         if name in wording:
             raise BrokenError(file, n, f"`## Words: {name}` is there already, on line {wording[name][0]}")
         wording[name] = n, words
-    return Step(file, head, wording, ends + 1, len(lines))
+    _says_it_all(file, lines, ends + 1)
+    return Step(file, head, wording, _still(file, lines, ends + 1), ends + 1, len(lines))
+
+
+def _outside(lines: list[str], begin: int) -> Iterator[tuple[int, str]]:
+    """Every line that is not between two fences, with its number."""
+    fenced = False
+    for n, line in enumerate(lines[begin:], begin + 1):
+        if fenced:
+            fenced = line != _FENCE
+        elif line.startswith(_FENCE):
+            fenced = True
+        else:
+            yield n, line
+
+
+def _says_it_all(file: str, lines: list[str], begin: int) -> None:
+    """Raises unless each of SAYS begins one line, in bold and outside the fences."""
+    found: dict[str, int] = {}
+    for n, line in _outside(lines, begin):
+        if part := next((part for part in SAYS if line.startswith(f"**{part}")), None):
+            if part in found:
+                raise BrokenError(file, n, f"`**{part}` is there already, on line {found[part]}")
+            found[part] = n
+    for part in SAYS:
+        if part not in found:
+            raise BrokenError(file, len(lines), f"no line begins with `**{part}`, and every step says that of itself")
+
+
+def _still(file: str, lines: list[str], begin: int) -> dict[str, int]:
+    """What stands under `## Still in the code`, each with its line."""
+    found: dict[str, int] = {}
+    listed = False
+    for n, line in _outside(lines, begin):
+        if line.startswith("## "):
+            listed = line == _STILL
+        elif listed and line:
+            if not (m := _PLACE.fullmatch(line)):
+                wanted = "- `coach.jev.MODEL`: what it is"
+                raise BrokenError(file, n, f"under `{_STILL}` a line must read like {wanted}, and it is `{line}`")
+            if m[1] in found:
+                raise BrokenError(file, n, f"`{m[1]}` is there already, on line {found[m[1]]}")
+            found[m[1]] = n
+    return found
 
 
 def _worded(file: str, lines: list[str], begin: int) -> Iterator[tuple[int, str, str]]:

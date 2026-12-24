@@ -469,6 +469,12 @@
   font: var(--t-small);
   white-space: nowrap;
 }
+/* A way on beside the words: no higher than the lowest this line gets, and in its letters. */
+.above .btn {
+  height: 22px;
+  padding: 0 8px;
+  font: inherit;
+}
 /* Kept free while there are none, so that the board stays where it is. */
 .lines {
   display: flex;

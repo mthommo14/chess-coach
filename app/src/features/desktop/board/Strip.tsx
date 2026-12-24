@@ -5,7 +5,8 @@ import type { Color, Move } from '@/api/types';
 import type { Evaluation as Shown } from '../appearance';
 import type { Evaluation } from '../drive/evaluation';
 import { evaluationNumber, evaluationWords, sayMove } from '../format';
-import { Notation, Sign, SideSquare } from '../ui';
+import { NO_STOCKFISH } from '../store/status';
+import { Btn, Notation, Sign, SideSquare } from '../ui';
 import { pliesOf } from './plies';
 
 /** What stands over the board at the left: who or what it is about. */
@@ -18,7 +19,7 @@ export interface Who {
 }
 
 /** One line over the board: who or what it is about, and at the right Stockfish or a fact. */
-export function Strip({ who, fact, place = null, evaluation, shown, over = false, clocks = null }: {
+export function Strip({ who, fact, place = null, evaluation, shown, over = false, clocks = null, onAgain = null }: {
   readonly who: Who | null;
   /** Said at the right in place of Stockfish. */
   readonly fact: string | null;
@@ -31,6 +32,8 @@ export function Strip({ who, fact, place = null, evaluation, shown, over = false
   readonly over?: boolean;
   /** The time of both sides, in place of everything else at the right. */
   readonly clocks?: ReactNode;
+  /** Starts Stockfish once more, where what stands at the right says that it did not start. */
+  readonly onAgain?: (() => void) | null;
 }) {
   return (
     <div className="above">
@@ -42,6 +45,7 @@ export function Strip({ who, fact, place = null, evaluation, shown, over = false
       ) : null}
       {place !== null ? <span className="engine fact place">{place}</span> : null}
       {clocks ?? (fact !== null ? <span className="engine fact">{fact}</span> : evaluation && shown !== 'off' ? <Engine evaluation={evaluation} shown={shown} over={over} /> : null)}
+      {onAgain ? <Btn look="quiet" onClick={onAgain}>Try again</Btn> : null}
     </div>
   );
 }
@@ -49,7 +53,7 @@ export function Strip({ who, fact, place = null, evaluation, shown, over = false
 /** What Stockfish thinks, and for who reads numbers how deep it looked and its best line, unless that stands over it. */
 function Engine({ evaluation, shown, over }: { readonly evaluation: Evaluation; readonly shown: 'numbers' | 'words'; readonly over: boolean }) {
   const { cp, fen, lines, depth, status } = evaluation;
-  if (cp === null) return status === 'failed' ? <span className="engine fact">Stockfish did not start</span> : null;
+  if (cp === null) return status === 'failed' ? <span className="engine fact">{NO_STOCKFISH.says}</span> : null;
   if (shown === 'words') return <span className="engine fact">{evaluationWords(cp)}</span>;
   const deep = depth === null ? null : `depth ${depth}`;
   if (over && lines.length > 0) return <span className="engine fact">{deep && `Stockfish, ${deep}`}</span>;

@@ -1,7 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, isMeant, type Control, type Facts } from './controlTable';
 
-const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false };
+const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false, failed: false };
 const MOVES = [
   { uci: 'e2e4', san: 'e4', by: 'me', fen: '', note: null },
   { uci: 'e7e5', san: 'e5', by: 'engine', fen: '', note: null },
@@ -61,6 +61,12 @@ describe('what the server no longer has', () => {
   });
   test('and the moves that are here can still be gone through', () => expect(row(board({ kind: 'lesson', drill: null }, { line: at(1) }), { gone: true })).toBe(`${steps('')} | Other lessons (ink)`));
   test('but first out of what is laid over it', () => expect(row(board({ kind: 'walk' }, { show: { steps: [] } as unknown as Show }), { gone: true, back: 'Back to the lesson' })).toBe(`${steps('')} | Back to the lesson (ink)`));
+});
+
+test('what could not be read can be asked for again, and nothing else', () => {
+  expect(row(board({ kind: 'game', ready: false }), { failed: true })).toBe('Try again | ');
+  expect(row(board({ kind: 'puzzles', session: null }), { failed: true })).toBe('Try again | ');
+  expect(row(board({ kind: 'walk' }), { failed: true, phase: 'loading' })).toBe('Try again | ');
 });
 
 test('the second of two quick presses is not for the button that has come in its place', () => {

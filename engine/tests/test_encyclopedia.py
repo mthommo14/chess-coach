@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, knowledge, openings, state
+from chess_coach import api, knowledge, notesearch, openings, state
 
 BOOK = (
     "eco\tname\tpgn\n"
@@ -96,6 +96,19 @@ def test_openings_are_found_by_name_by_moves_and_misspelt(client, book):
     assert names("two nights defence") == ["Italian Game: Two Knights Defense"]
     assert names("how do I win with a rook and king") == []
     assert names("caro kann", "&topic=tactics") == []
+
+
+def test_a_search_that_names_no_opening_does_not_try_every_reading_of_it(client, book, monkeypatch):
+    """ "kan" may be "kann" each time it is said, which made 4,096 readings of this, each looked for in every name."""
+    looked = []
+    read = notesearch._name_words
+    monkeypatch.setattr(notesearch, "_name_words", lambda name: looked.append(name) or read(name))
+    found = client.get(f"/api/encyclopedia/search?q={'kan italian ' * 12}")
+    assert found.status_code == 200 and found.json()["openings"] == []
+    assert len(looked) <= 10 * len(BOOK.splitlines())
+
+    said_twice = client.get("/api/encyclopedia/search?q=kan kan sicilian kan").json()["openings"]
+    assert [o["name"] for o in said_twice] == ["Sicilian Defense: Kan Variation"]
 
 
 def test_a_set_of_puzzles_from_an_opening(client):

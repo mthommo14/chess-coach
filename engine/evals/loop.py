@@ -140,12 +140,6 @@ class Purse:
             )
 
 
-def _paid_here() -> float:
-    """Dollars that calls of this process and its data folder have cost, ever."""
-    with state.common() as con:
-        return con.execute("SELECT coalesce(sum(usd), 0) FROM model_spend").fetchone()[0]
-
-
 # ---------- the coach that is measured ----------
 
 
@@ -619,12 +613,12 @@ def _lost(stand: Stand, purse: Purse) -> str:
     found, _ = blame.kept(run)
     if not found:
         purse.need(0.02)
-        before = _paid_here()
+        before = money.paid_here()
         os.environ["CHESS_COACH_MEANING"] = "1"
         found = blame.lost(run)
         blame.find_steps(found, talks, None)
         blame._keep(run, found, {})
-        purse.spent += _paid_here() - before
+        purse.spent += money.paid_here() - before
     worst = sorted(found, key=lambda one: -one.cost)[:SHOWN]
     points = [
         f"- {blame.STEPS[one.step]}: {'it did what it must not: ' if one.never else ''}{one.text}" for one in worst
@@ -1053,7 +1047,7 @@ def luck(args: argparse.Namespace) -> None:
     _ready(stand)
     purse = Purse(args.cents / 100)
     if new:  # its shelf has just been built
-        purse.spent = _paid_here()
+        purse.spent = money.paid_here()
         money.pay(purse.spent)
     if (kept := _stand()) and kept.commit == stand.commit:
         stand.usd = kept.usd

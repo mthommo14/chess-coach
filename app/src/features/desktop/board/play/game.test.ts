@@ -1,6 +1,6 @@
 /** A game at this board from its first move to its end: the rules of the store, and what is said, asked and kept of it. */
 import { DEFAULT_APPEARANCE } from '../../appearance';
-import { howItEnded, conceals, stripOf } from '../../store/status';
+import { howItEnded, conceals, NO_STOCKFISH, stripOf } from '../../store/status';
 import { freeBoard, START_FEN, type Board } from '../../store/model';
 import { move } from '../../store/moves';
 import {
@@ -143,6 +143,18 @@ describe('the clock', () => {
     // White has only its king, so Black being late is a draw.
     expect([playEnding(ours), resultOf(ours)]).toEqual(['draw', 'drew']);
   });
+});
+
+test('a game against a Stockfish that did not start says so, and not that it is thinking', () => {
+  const theirs = plays(against(), 'e2e4');
+  expect(owesMove(theirs)).toBe(true);
+  expect(stripOf(theirs).right).toEqual({ says: 'thinking', since: null });
+  expect(stripOf(theirs, { down: true }).right).toBe(NO_STOCKFISH);
+  // A hint would not come either, so it is said on the player's own move as well.
+  expect(stripOf(against(), { down: true }).right).toBe(NO_STOCKFISH);
+  expect(NO_STOCKFISH.says).toBe('Stockfish did not start');
+  // A board of one's own has the evaluation there, which says it itself.
+  expect(stripOf(freeBoard('b1'), { down: true }).right).toBe('engine');
 });
 
 test('the evaluation is hidden from the start of a game against Stockfish, as the words over the board say, and not on a board nobody touched', () => {

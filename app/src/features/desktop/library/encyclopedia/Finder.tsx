@@ -9,6 +9,7 @@ import { formatLine } from '@/features/puzzle/moveText';
 import { ask, teach } from '../../drive/actions';
 import { Icon } from '../../Icon';
 import { openingName } from '../../shell/find';
+import { isComposing } from '../../shell/keymap';
 import { START_FEN } from '../../store/model';
 import { Blank, Btn, Failed, Field, IconBtn, Skeleton } from '../../ui';
 import { Rows, Section } from '../Page';
@@ -43,7 +44,7 @@ export function Finder({ finding, label, ...notes }: ForNotes & { readonly findi
     type(typed);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (about === '' || event.nativeEvent.isComposing) return;
+    if (about === '' || isComposing(event.nativeEvent)) return;
     if (event.key === 'ArrowDown') firstFound()?.focus();
     else if (event.key === 'Enter') {
       if (answer?.words === about) firstFound()?.click();

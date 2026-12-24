@@ -76,11 +76,6 @@ if (($Mode -ne 'browser' -or $Build) -and -not (Test-Path (Join-Path $AppDir 'no
 if (-not (Test-Path (Join-Path $EngineDir 'node_modules\stockfish'))) {
     Stop-WithError "The engine's Stockfish package is missing. Run 'npm ci' in $EngineDir, then start again."
 }
-$dataDir = Join-Path $EngineDir 'data'
-if ($env:CHESS_COACH_DATA_DIR) { $dataDir = $env:CHESS_COACH_DATA_DIR }
-if (-not (Test-Path (Join-Path $dataDir 'coach.duckdb'))) {
-    Stop-WithError "There is no analysed data in $dataDir yet. Run 'uv run chess-coach refresh' in $EngineDir first."
-}
 
 New-Item -ItemType Directory -Force -Path $Logs, $LocalDir | Out-Null
 
@@ -348,7 +343,12 @@ if ($backendUp) {
     Write-Step 'Starting the backend on 127.0.0.1:8000'
     $environment = 'PYTHONUNBUFFERED=1'
     # The service starts outside this window, so a data folder set only here is handed over.
-    if ($env:CHESS_COACH_DATA_DIR) { $environment += ";CHESS_COACH_DATA_DIR=$dataDir" }
+    if ($env:CHESS_COACH_DATA_DIR) { $environment += ";CHESS_COACH_DATA_DIR=$env:CHESS_COACH_DATA_DIR" }
+    # What comes through a tunnel is only answered under a name the backend was given. Expo's tunnels are under
+    # exp.direct, with a new name whenever the old one is taken.
+    $allowedHosts = $env:CHESS_COACH_ALLOWED_HOSTS
+    if (-not $allowedHosts -and $Mode -ne 'browser') { $allowedHosts = '.exp.direct' }
+    if ($allowedHosts) { $environment += ";CHESS_COACH_ALLOWED_HOSTS=$allowedHosts" }
     $tokenVariables = if ($Mode -eq 'browser') { '' } else { 'CHESS_COACH_TOKEN' }
     $backendPid = Start-Detached -Name 'backend' -WorkDir $EngineDir -Exe $Uv -Script '' -Arguments 'run chess-coach serve' `
         -Environment $environment -TokenVariables $tokenVariables -ExpoTokenFile ''

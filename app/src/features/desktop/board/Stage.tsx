@@ -6,16 +6,16 @@ import type { AiGame, GameReview } from '@/api/types';
 import { evaluationFor, linesOver, useAppearance } from '../appearance';
 import { act, factsOf } from '../drive/acts';
 import { draw, flip, goPart, goTo, pause, playOnBoard, stepTo } from '../drive/actions';
-import { useAiGame, useGone, usePlayer, useReview } from '../drive/data';
+import { useAiGame, useFailed, useGone, usePlayer, useReview } from '../drive/data';
 import type { Evaluation } from '../drive/evaluation';
 import { useEvaluation } from '../drive/useEvaluation';
-import { analysisOf, useEngine } from '../engine/engine';
+import { analysisOf, engine, useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
 import { isGame, playFen } from '../store/play';
-import { conceals, controllerOf, isLoading, isPicture, stripOf, type Fact } from '../store/status';
+import { conceals, controllerOf, isLoading, isPicture, NO_STOCKFISH, stripOf, type Fact } from '../store/status';
 import { isUnsolved, sessionOf } from '../store/subjects';
 import { useBoard, useWorkspace } from '../store/workspace';
 import { controlsOf } from './controlTable';
@@ -41,10 +41,13 @@ export function Controls() {
   const { data: ai } = useAiGame(board);
   const review = useReview(board).data;
   const gone = useGone(board);
+  const failed = useFailed(board) !== null;
   // A board that only shows what a page says has nothing to go through.
-  if (board.caption && board.retry === null && !board.trial && !board.show) return null;
-  return <Drive row={controlsOf(board, factsOf(board, review, gone))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
+  if (board.caption && board.retry === null && !board.trial && !board.show && !failed) return null;
+  return <Drive row={controlsOf(board, factsOf(board, review, gone, failed))} names={ai && { white: ai.white.name, black: ai.black.name }} onAct={act} onTurn={flip} />;
 }
+
+const startAgain = () => engine.retry();
 
 export function Stage({ size }: { readonly size: number }) {
   const board = useBoard();
@@ -52,6 +55,7 @@ export function Stage({ size }: { readonly size: number }) {
   const review = useReview(board).data;
   const ai = useAiGame(board).data;
   const gone = useGone(board);
+  const failed = useFailed(board);
   const evaluation = useEvaluation();
   const level = usePlayer().data?.level.name ?? null;
   const look = useAppearance();
@@ -59,7 +63,8 @@ export function Stage({ size }: { readonly size: number }) {
   const hidden = conceals(board) || isPicture(board, library);
   useEffect(listenForTouch, []);
 
-  const strip = stripOf(board, { review, ai, gone, left: library === 'lessons' });
+  const down = useEngine().status === 'failed';
+  const strip = stripOf(board, { review, ai, gone, failed, down, left: library === 'lessons' });
   const fact = useFact(strip.right === 'engine' ? null : strip.right);
   const session = isUnsolved(board) ? sessionOf(board) : null;
   const [refusal, refuse] = useRefusal(shownFen(board));
@@ -67,6 +72,8 @@ export function Stage({ size }: { readonly size: number }) {
   const over = linesOver(look, level) > 0;
   // Somebody who is not told in numbers has a lesson to follow, and no use for who mates in 9.
   const said = strip.right === 'engine' && !hidden && !(shown === 'words' && board.subject.kind === 'walk') ? evaluation : null;
+  // Where the words at the right say that Stockfish did not start, it is started again from beside them.
+  const stalled = strip.right === NO_STOCKFISH || (said !== null && shown !== 'off' && said.cp === null && said.status === 'failed');
   return (
     <>
       {over ? <Lines evaluation={said} /> : null}
@@ -74,10 +81,11 @@ export function Stage({ size }: { readonly size: number }) {
         who={refusal === null ? { text: strip.left, side: strip.side, sign: strip.who === 'coach' } : { text: refusal }}
         fact={fact}
         place={!session ? null : board.trial || board.show ? '' : session.set.puzzles.length > 1 ? pipsOf(session).count : null}
-        clocks={clock ? <Clocks clock={clock} fen={playFen(board)} /> : null}
+        clocks={clock && !stalled ? <Clocks clock={clock} fen={playFen(board)} /> : null}
         evaluation={said}
         shown={shown}
         over={over}
+        onAgain={stalled ? startAgain : null}
       />
       <div className="play">
         <EvalBar cp={hidden ? null : evaluation.cp} orientation={board.orientation} hidden={hidden || shown === 'off' || isLoading(board)} />

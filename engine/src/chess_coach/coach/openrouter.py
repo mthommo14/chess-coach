@@ -427,34 +427,31 @@ class OpenRouterClient:
         """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`). `what`
         says for the trace what it is asked for."""
         began = time.monotonic()
-        reserved = await asyncio.to_thread(state.reserve_spend, _most(body), paid.daily_usd())
-        if reserved is None:
-            raise OverBudgetError
         text, calls, usage, provider = "", {}, None, "nobody"
-        try:
-            async with self._http.stream("POST", URL, json=body) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if self._stop.is_set():
-                        break
-                    if not line.startswith("data: ") or line == "data: [DONE]":
-                        continue  # comments keep the connection open
-                    chunk = json.loads(line[6:])
-                    if chunk.get("error"):
-                        raise httpx.ReadError(str(chunk["error"].get("message")))
-                    usage = chunk.get("usage") or usage
-                    provider = chunk.get("provider") or provider
-                    delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
-                    if delta.get("content"):
-                        text += delta["content"]
-                    for part in delta.get("tool_calls") or []:
-                        _add_call(calls, part)
-        except httpx.HTTPStatusError:
-            usage = {"cost": 0}  # refused before it ran
-            raise
-        finally:
-            cost = self._count(usage, provider, what, time.monotonic() - began)
-            await asyncio.to_thread(state.settle_spend, reserved, cost)
+        async with paid.set_aside(_most(body)) as call:
+            try:
+                async with self._http.stream("POST", URL, json=body) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if self._stop.is_set():
+                            break
+                        if not line.startswith("data: ") or line == "data: [DONE]":
+                            continue  # comments keep the connection open
+                        chunk = json.loads(line[6:])
+                        if chunk.get("error"):
+                            raise httpx.ReadError(str(chunk["error"].get("message")))
+                        usage = chunk.get("usage") or usage
+                        provider = chunk.get("provider") or provider
+                        delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+                        if delta.get("content"):
+                            text += delta["content"]
+                        for part in delta.get("tool_calls") or []:
+                            _add_call(calls, part)
+            except httpx.HTTPStatusError:
+                usage = {"cost": 0}  # refused before it ran
+                raise
+            finally:
+                call.cost = self._count(usage, provider, what, time.monotonic() - began)
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]

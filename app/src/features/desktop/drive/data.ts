@@ -3,10 +3,10 @@ import { api } from '@/api/client';
 import type { Kept, LevelName, PlayerDetails, StockfishStep, Strength, WrongMove } from '@/api/types';
 import { settleAttempts } from '@/features/puzzle/attemptQueue';
 
-import { useResource } from '../resource';
+import { reload, useResource } from '../resource';
 import type { Board, Subject } from '../store/model';
 import { rowsOf } from '../store/names';
-import { isGone } from '../store/status';
+import { failedOf, isGone } from '../store/status';
 import { missOf, wantsMore } from '../store/subjects';
 import { activeThread } from '../store/threads';
 import { waitingOf } from '../store/waiting';
@@ -33,6 +33,20 @@ export const useLessonOf = (id: string | null) => useOne('lesson', id, api.lesso
 export function useGone(board: Board): boolean {
   const asked = [useReview(board), useLesson(board), useSet(board), useWalk(board), useAiGame(board)];
   return isGone(board, asked.some(({ missing }) => missing));
+}
+
+/** Why what the board is about is not on it, when it could not be read. Null when it is here, on its way or gone. */
+export function useFailed(board: Board): string | null {
+  const asked = [useReview(board), useLesson(board), useSet(board), useWalk(board), useAiGame(board)];
+  return failedOf(board, asked.find(({ error, missing }) => error !== null && !missing)?.error ?? null);
+}
+
+/** Under which name each kind of board keeps what it is about. */
+const ABOUT = { game: 'game', lesson: 'lesson', puzzles: 'set', walk: 'walk', ai: 'ai-game' } as const;
+
+/** Asks once more for what a board is about. */
+export function readAgain({ subject }: Board) {
+  if (subject.kind !== 'play' && subject.kind !== 'note') reload(`${ABOUT[subject.kind]}:${subject.id}`);
 }
 
 export const missKey = ({ fen, uci }: Pick<WrongMove, 'fen' | 'uci'>) => `miss:${fen} ${uci}`;

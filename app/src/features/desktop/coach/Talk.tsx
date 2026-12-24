@@ -12,6 +12,7 @@ import { reducedMotion } from '../motion';
 import type { Choices } from '../store/model';
 import { Btn, Dots, IconBtn, Mini, Row as MadeRow, San, SideSquare, Sign } from '../ui';
 import { aboutByRow, type About } from './context';
+import { afterScroll, NEAR_END, wentTo } from './follow';
 import { canBeJudged, Judge } from './Judge';
 import { Markdown } from './Markdown';
 import { answerOf, pictureOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
@@ -38,9 +39,6 @@ interface Around {
   readonly onBoard: (spot: Spot) => boolean;
   readonly hands: Hands;
 }
-
-/** How far from its end, in pixels, the talk still counts as read to the end. */
-const NEAR_END = 140;
 
 export function Talk({ chat, read, entries, choices, answers, ...around }: Around & {
   /** Whether all that was said in this thread is here. */
@@ -143,34 +141,27 @@ function useFollow(mine: string | null, answers: string | null) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [away, setAway] = useState(false);
-  /** Whether it goes along with what is new, and how far it went by itself: any other place was chosen by the player. */
-  const along = useRef(true);
-  const went = useRef(0);
+  const follow = useRef(wentTo(0));
   const go = (top: number) => {
     scroller.current!.scrollTop = top;
-    went.current = scroller.current!.scrollTop;
+    follow.current = wentTo(scroller.current!.scrollTop);
   };
   useLayoutEffect(() => {
-    along.current = true;
     go(scroller.current!.scrollHeight);
   }, [mine]);
   useLayoutEffect(() => {
     if (answers === null) return;
-    along.current = true;
     go(Math.min(scroller.current!.scrollHeight, readFrom(list.current!, scroller.current!.clientHeight)));
   }, [answers]);
   useEffect(() => {
     const box = scroller.current!;
     const left = () => box.scrollHeight - box.scrollTop - box.clientHeight;
     const onScroll = () => {
-      if (Math.abs(box.scrollTop - went.current) > 1) {
-        along.current = left() < NEAR_END;
-        went.current = NaN;
-      }
+      follow.current = afterScroll(follow.current, box.scrollTop, left());
       setAway(left() >= NEAR_END);
     };
     const observer = new ResizeObserver(() => {
-      if (along.current) {
+      if (follow.current.along) {
         const start = readFrom(list.current!, box.clientHeight);
         // Somebody who has gone on from there reads at the end, and stays there.
         const stop = box.scrollTop > start + 1 ? Infinity : start;
@@ -204,8 +195,7 @@ function useFollow(mine: string | null, answers: string | null) {
     const box = scroller.current!;
     // Away from the edges, because the answers to press come up from below a moment later.
     now.scrollIntoView({ block: now.clientHeight > box.clientHeight / 2 ? 'start' : 'center' });
-    along.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END;
-    went.current = box.scrollTop;
+    follow.current = { along: box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END, went: box.scrollTop };
   });
   const toEnd = () => scroller.current!.scrollTo({ top: scroller.current!.scrollHeight, behavior: reducedMotion() ? 'instant' : 'smooth' });
   return { scroller, list, away, toEnd };

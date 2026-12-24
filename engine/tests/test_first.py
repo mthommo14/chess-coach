@@ -71,6 +71,15 @@ def test_a_capture_in_words_is_the_move_it_means(message, at, move):
         assert first.calls(message, at) == [found]
 
 
+@pytest.mark.parametrize("dots", ["...", "\u2026", " \u2026 "])  # a phone turns three dots into one character
+def test_a_move_of_black_is_blacks_however_its_dots_were_typed(dots):
+    at = after("e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "d3", "Nf6", "O-O")
+    castled = first.calls(f"was 5{dots}O-O ok", at)
+    assert [(chess.Board(c.args["fen"]).turn, c.args["move"]) for c in castled] == [(chess.BLACK, "O-O")]
+    developed = first.calls(f"why is 2{dots}Nc6 good", at)
+    assert [(chess.Board(c.args["fen"]).fullmove_number, c.args["move"]) for c in developed] == [(2, "Nc6")]
+
+
 def test_of_two_moves_the_board_ends_with_the_first_one_named():
     got = first.calls("why is Qxe5+ worse than Nf3?", shown())
     assert [c.args["move"] for c in got] == ["Nf3", "Qxe5+"]

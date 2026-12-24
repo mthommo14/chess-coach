@@ -3,7 +3,7 @@
 // the board on show away from a player who has gone somewhere else.
 import { api, ApiError } from '@/api/client';
 import { coachIs } from '@/api/server';
-import type { BoardEvent, ChatEvent, ChatTurn, Heard, PlayStart } from '@/api/types';
+import type { BoardEvent, ChatEvent, ChatSummary, ChatTurn, Heard, PlayStart } from '@/api/types';
 import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type AssistantItem, type ChatAction, type UserItem } from '@/features/chat/chatReducer';
 import { runTurn } from '@/features/chat/runTurn';
 import { localId } from '@/lib/ids';
@@ -31,6 +31,10 @@ import { isAsking, myTurn } from './oneAtATime';
 
 /** The server is given this long to end a turn it was asked to stop. */
 const STOP_GRACE_MS = 4000;
+/** A first question that was stopped waits this long for the server to say which conversation it is in, so that it can be stopped there. */
+const SESSION_MS = 15_000;
+/** The conversations are read a hundred at a time, and no more pages than this. */
+const MOST_PAGES = 10;
 /** How often an answer that goes on without this page is asked after. */
 const READ_MS = 3000;
 /** An answer that this page did not see to its end can be on show in another window. That one goes first with what the answer does to the board. */
@@ -52,6 +56,15 @@ interface Turn {
   controller: AbortController | null;
   /** Another window is asking in the thread, and this question goes out after that one. */
   waits: boolean;
+  /** The conversation it is in, once the server has said so. Null when the answer ended before that. */
+  readonly session: Promise<string | null>;
+  readonly found: (session: string | null) => void;
+}
+
+function turnIn(thread: string, board: string, set: Partial<Turn> = {}): Turn {
+  let found!: Turn['found'];
+  const session = new Promise<string | null>((resolve) => (found = resolve));
+  return { thread, board, second: null, number: null, events: 0, controller: null, waits: false, session, found, ...set };
 }
 
 const turns = new Set<Turn>();
@@ -94,7 +107,7 @@ async function lineUp(turn: Turn, user: UserItem, signal: AbortSignal): Promise<
 
 function start(id: string, board: string, user: UserItem) {
   unsent.delete(id);
-  const turn: Turn = { thread: id, board, second: null, number: null, events: 0, controller: null, waits: false };
+  const turn = turnIn(id, board);
   let done: (() => void) | null = null;
   turns.add(turn);
   void runTurn(
@@ -113,6 +126,7 @@ function start(id: string, board: string, user: UserItem) {
     false,
   ).finally(() => {
     turns.delete(turn);
+    turn.found(null);
     // Whoever is next goes on from what this one has written down.
     workspace.keepNow();
     done?.();
@@ -183,7 +197,7 @@ async function read(id: string) {
     const later = !mine && question?.kind === 'user' && (await isAsking(id)) ? question : null;
     if (!workspace.thread(id) || turnOn(id)) return;
     workspace.changeThread((thread) => {
-      const kept = thread.words === 'here' ? keptItems(thread.chat) : thread.chat.items;
+      const kept = keptItems(thread.chat);
       const lost = thread.chat.sessionId !== null && session === null;
       const chat = found && session ? wordsFrom(session, found, kept, asked, thread.chat.error) : together(lost ? withNotice(thread) : INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
       // What was said here after the newest answer has its own.
@@ -212,7 +226,7 @@ async function showRest(id: string, answer: ChatTurn, asked: string) {
   if (thread?.cut !== asked || turnOn(id)) return;
   workspace.changeThread((now) => ({ ...now, cut: null }), id);
   const { board, second, events } = thread.acted?.turn === answer.id ? thread.acted : { board: thread.active, second: null, events: 0 };
-  const turn: Turn = { thread: id, board, second, number: answer.id, events, controller: null, waits: false };
+  const turn = turnIn(id, board, { second, number: answer.id, events });
   for (const event of [...answer.events.filter(isCounted).slice(events), DONE]) onEvent(turn, event);
 }
 
@@ -224,10 +238,24 @@ export function readAll() {
 
 /**
  * The conversations the server has. One that went on somewhere else is read again, and a name or a colour given
- * somewhere else is taken over, unless the server has yet to take the one that was given here.
+ * somewhere else is taken over, unless the server has yet to take the one that was given here. The first hundred are in
+ * the list at once, and the older ones as they come.
  */
 export async function readKnown() {
-  const { chats } = await api.chats();
+  let chats: readonly ChatSummary[] = [];
+  let before: string | null = null;
+  for (let pages = 1; pages <= MOST_PAGES; pages += 1) {
+    const page = await api.chats(before);
+    chats = [...chats, ...page.chats];
+    before = page.next ?? null;
+    takeKnown(chats, before !== null && pages < MOST_PAGES);
+    for (const { id, unshared, chat } of workspace.get().threads) if (unshared && page.chats.some((one) => one.session_id === chat.sessionId)) shareName(id);
+    if (before === null) return;
+  }
+}
+
+/** `more` is whether older ones are still being read: until they are here, those that were known before stay. */
+function takeKnown(chats: readonly ChatSummary[], more: boolean) {
   update((space) => {
     const by = new Map(chats.map((chat) => [chat.session_id, chat]));
     const threads = space.threads.map((thread) => {
@@ -242,9 +270,9 @@ export async function readKnown() {
       };
       return next.name === thread.name && next.color === thread.color && !further ? thread : next;
     });
-    return { ...space, known: chats, threads: threads.every((thread, index) => thread === space.threads[index]) ? space.threads : threads };
+    const known = more ? [...chats, ...space.known.filter((chat) => !by.has(chat.session_id))] : chats;
+    return { ...space, known, threads: threads.every((thread, index) => thread === space.threads[index]) ? space.threads : threads };
   });
-  for (const { id, unshared, chat } of workspace.get().threads) if (unshared && chats.some((one) => one.session_id === chat.sessionId)) shareName(id);
 }
 
 // ---------- what an answer does ----------
@@ -271,6 +299,8 @@ const isCounted = ({ event }: ChatEvent) => event !== 'session' && event !== 'te
 
 /** Acts on an event, and writes down how far the answer has got. */
 function onEvent(turn: Turn, event: ChatEvent) {
+  // Also for a thread that was deleted meanwhile: its conversation is deleted once it is known.
+  if (event.event === 'session') turn.found(event.data.session_id);
   const thread = workspace.thread(turn.thread);
   if (!thread) return;
   if (!workspace.board(turn.board)) turn.board = thread.active;
@@ -337,8 +367,9 @@ function onDone({ thread: id, board: about }: Turn) {
   // It can have made sets and lessons, saved a note or started an analysis on the way.
   for (const kind of ['sets', 'lesson', 'progress', 'walks', 'path', 'kept']) invalidate(kind);
   resumeJobs();
-  if (isOnShow(id) || !workspace.thread(id)) return;
-  workspace.changeThread((thread) => ({ ...thread, unread: true }), id);
+  // An answer that failed is no answer: the talk says what went wrong when the player comes to it.
+  if (isOnShow(id) || !thread || thread.chat.error) return;
+  workspace.changeThread((now) => ({ ...now, unread: true }), id);
   showToast('The coach has answered', { action: { label: 'Open', run: () => update((space) => openThread(space, id)) } });
 }
 
@@ -474,15 +505,20 @@ export function stopIn(id: string) {
   if (!chat || !canStop(chat.turn, Date.now())) return;
   reduce(id, { type: 'stop_requested' });
   const controller = turn?.controller;
-  if (!chat.sessionId || turn?.waits) {
-    controller?.abort();
-    return;
-  }
-  api.interrupt(chat.sessionId).catch(() => controller?.abort());
-  if (turn) {
-    setTimeout(() => {
-      if (turns.has(turn) && turn.controller === controller) controller?.abort();
-    }, STOP_GRACE_MS);
+  const end = () => controller?.abort();
+  const endAfter = (ms: number) => {
+    if (turn) setTimeout(() => turns.has(turn) && turn.controller === controller && end(), ms);
+  };
+  const stop = (session: string) => {
+    api.interrupt(session).catch(end);
+    endAfter(STOP_GRACE_MS);
+  };
+  if (turn?.waits) end();
+  else if (chat.sessionId) stop(chat.sessionId);
+  else if (turn) {
+    // A first question is in no conversation until the server has named one, and can only be stopped there after that.
+    void turn.session.then((session) => session !== null && stop(session));
+    endAfter(SESSION_MS);
   }
 }
 
@@ -527,34 +563,69 @@ export function renameAway(id: string, name: string | null) {
   });
 }
 
+/** Puts a conversation into the list of those the server has, or takes it out. */
+function list(chat: ChatSummary | undefined, there: boolean) {
+  if (!chat) return;
+  update((space) => {
+    const others = space.known.filter((one) => one.session_id !== chat.session_id);
+    return { ...space, known: there ? [...others, chat] : others };
+  });
+}
+
+/**
+ * Deletes a conversation on the server, once it is known which one it is. `show` takes it out of what is on show here,
+ * and puts it back with a word about it when the server could not delete it. What comes back is for Undo, after the
+ * conversation is on show again: the server brings it back, and when it cannot, the conversation goes once more.
+ */
+function deleteOn(session: Promise<string | null>, show: (there: boolean) => void): () => Promise<void> {
+  const fail = (what: string, there: boolean) => (error: unknown) => {
+    show(there);
+    showToast(`${what} ${messageOf(error)}`, { tone: 'error' });
+    return false;
+  };
+  show(false);
+  const deleted = session.then((id) => id !== null && api.deleteChat(id).then(() => true)).catch(fail('Not deleted.', true));
+  return async () => {
+    // Only what the server has deleted is brought back, and only after that.
+    const [id, was] = await Promise.all([session, deleted]);
+    if (id !== null && was) await api.restoreChat(id).catch(fail('Not brought back.', false));
+  };
+}
+
+/** Deletes a conversation that only the server has: its id is the one in the list of threads. */
 export function deleteAway(id: string) {
-  const { known } = workspace.get();
-  update((space) => ({ ...space, known: space.known.filter((chat) => chat.session_id !== id) }));
-  api.deleteChat(id).catch(() => undefined);
+  const gone = workspace.get().known.find((chat) => chat.session_id === id);
+  const show = (there: boolean) => list(gone, there);
+  const restore = deleteOn(Promise.resolve(id), show);
   const undo = () => {
-    update((space) => ({ ...space, known }));
-    api.restoreChat(id).catch(() => undefined);
+    show(true);
+    void restore();
   };
   showToast('Deleted.', { action: { label: 'Undo', run: undo } });
 }
 
-export function deleteWords(thread: Thread) {
-  const { sessionId } = thread.chat;
+/**
+ * Deletes the words of a thread. `show` closes the thread and opens it again. What comes back is for Undo. A question
+ * that the server has not yet put into a conversation is deleted as soon as it has.
+ */
+export function deleteWords(thread: Thread, show: (there: boolean) => void): () => void {
+  const { id, chat } = thread;
+  const turn = turnOn(id);
+  const gone = workspace.get().known.find((one) => one.session_id === chat.sessionId);
+  const session = Promise.resolve(chat.sessionId ?? turn?.session ?? null);
   // What an answer still does is read again if the thread comes back.
-  turnOn(thread.id)?.controller?.abort();
-  if (!sessionId) return;
-  update((space) => ({ ...space, known: space.known.filter((chat) => chat.session_id !== sessionId) }));
-  api.deleteChat(sessionId).catch(() => undefined);
-}
-
-/** The words of a thread that was brought back. */
-export function restoreWords({ id, chat: { sessionId } }: Thread) {
-  if (!sessionId) return;
-  restoring.set(
-    id,
-    api
-      .restoreChat(sessionId)
-      .catch(() => undefined)
-      .finally(() => restoring.delete(id)),
-  );
+  if (chat.sessionId) turn?.controller?.abort();
+  else void session.then(() => turn?.controller?.abort());
+  const both = (there: boolean) => {
+    list(gone, there);
+    show(there);
+  };
+  const restore = deleteOn(session, both);
+  return () => {
+    restoring.set(
+      id,
+      restore().finally(() => restoring.delete(id)),
+    );
+    both(true);
+  };
 }

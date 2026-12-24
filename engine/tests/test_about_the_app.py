@@ -1,19 +1,26 @@
-"""The coach knows the app it lives in: a page about it, and buttons that open the place it speaks of."""
+"""The coach knows the app it lives in: a page about it, and buttons that open the place it speaks of.
 
-import re
+What the engine and the app both name is listed in `docs/shared.json`. Each side holds its own values against that list,
+here and in the app's tests, and neither reads the other's code.
+"""
+
+import json
 from pathlib import Path
 
 import pytest
 
-from chess_coach import knowledge, notesearch
-from chess_coach.coach import doing, prompts, tools
+from chess_coach import knowledge, notesearch, steps
+from chess_coach.coach import prompts, tools
 
-APP = Path(__file__).parents[2] / "app" / "src" / "features" / "desktop"
+SHARED = json.loads((Path(__file__).parents[2] / "docs" / "shared.json").read_text("utf-8"))
+
+
+def choices() -> tools.Spec:
+    return next(s for s in tools.specs("app") if s.name == "offer_choices")
 
 
 def offer(*options: dict) -> tuple[dict, bool]:
-    spec = next(s for s in tools.specs("app") if s.name == "offer_choices")
-    return tools.call(spec, {"options": list(options)}, "s1", board=True)
+    return tools.call(choices(), {"options": list(options)}, "s1", board=True)
 
 
 def test_one_button_can_open_a_place_of_the_app():
@@ -27,12 +34,23 @@ def test_one_button_can_open_a_place_of_the_app():
 
 
 def test_every_page_of_the_app_can_be_opened_and_has_its_name_on_the_page_about_it():
-    kinds = re.search(r"export type LibraryView = ([^;]+);", (APP / "store" / "model.ts").read_text("utf-8"))
-    pages = re.findall(r"'(\w+)'", kinds[1])
-    assert sorted(doing.PLACES) == sorted([*pages, "new_game", "game_for_two", "set_up"])
-    names = re.findall(r"view: '\w+', label: '([^']+)'", (APP / "shell" / "places.ts").read_text("utf-8"))
+    pages, windows = SHARED["places"]["pages"], SHARED["places"]["windows"]
+    told = choices().schema["properties"]["options"]["items"]["properties"]["open"]["enum"]
+    assert sorted(told) == sorted([*pages, *windows])
+    for place in told:
+        sent, ok = offer({"label": "Go there", "open": place})
+        assert ok and sent["choices"]["options"][0]["open"] == place
     text = knowledge.notes()["computers/find-your-way"].text
-    assert len(names) == len(pages) - 1 and [n for n in names if f'"{n}"' not in text] == []
+    assert [name for name in pages.values() if f'"{name}"' not in text] == []
+
+
+def test_a_tool_has_the_name_and_the_label_that_the_app_is_sent():
+    assert SHARED["tools"] == tools.LABELS
+
+
+def test_stockfish_has_the_steps_and_the_numbers_that_the_app_plays_by():
+    assert steps.table() == SHARED["steps"]
+    assert {name: getattr(steps, name) for name in SHARED["beginner"]} == SHARED["beginner"]
 
 
 @pytest.mark.parametrize(

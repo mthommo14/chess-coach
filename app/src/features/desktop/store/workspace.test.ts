@@ -3,6 +3,7 @@ import type * as ToastModule from '../toast';
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 import version1 from '../../../../dev/fixtures/browser-version-1.json';
 
+import { makeShow } from './layers';
 import type { Thread } from './model';
 import type * as MovesModule from './moves';
 import type * as ThreadsModule from './threads';
@@ -87,6 +88,29 @@ describe('after a reload', () => {
   test('what cannot be read starts afresh', () => {
     browser.kept.set('chess-coach.threads.v2', '{"version":2,"order":["a"]');
     expect(lines(browser.open(load))).toEqual([[]]);
+  });
+
+  test('a board that was kept with the line shown on it last is there, and that line is kept no longer', () => {
+    const page = browser.open(load);
+    plays(page, 'e2e4');
+    starts(page);
+    plays(page, 'd2d4');
+    settle();
+    page.close();
+    // As the build before wrote each board: with `last`, on the first one after the line had left the board.
+    keys('chess-coach.thread.v2').forEach((key, at) => {
+      const kept = JSON.parse(browser.kept.get(key)!) as { readonly boards: readonly { readonly line: { readonly moves: readonly { readonly fen: string }[] } }[] };
+      const last = makeShow({ kind: 'line', title: 'The answer', start: kept.boards[0]!.line.moves[0]!.fen, steps: [{ uci: 'g8f6', san: 'Nf6', says: null, attacks: [], cp: null }] }, false);
+      browser.kept.set(key, JSON.stringify({ ...kept, boards: kept.boards.map((board) => ({ ...board, show: at === 0 ? null : { ...last, at: 1 }, last })) }));
+    });
+    const again = browser.open(load);
+    expect(lines(again)).toEqual([['e4'], ['d4']]);
+    const boards = all(again).map((thread) => thread.boards[0]!);
+    expect(boards.map((board) => board.show && [board.show.title, board.show.at])).toEqual([null, ['The answer', 1]]);
+    for (const board of boards) expect(board).not.toHaveProperty('last');
+    says(again, (thread) => ({ ...thread, draft: 'x' }));
+    settle();
+    expect(browser.kept.get(`chess-coach.thread.v2:${active(again).id}`)).not.toContain('"last"');
   });
 
   test('somebody else has threads of their own, under their name', () => {
@@ -175,6 +199,56 @@ describe('two windows on the same threads', () => {
     settle();
     expect(sans(active(first))).toEqual(['e4', 'e5']);
     expect(active(first)).toMatchObject({ words: 'here', chat: { items: [{ id: 'u' }, { id: 'a' }] } });
+  });
+
+  /** The first window reads an answer: what there is of it, and whether more comes. */
+  const reads = (page: Page, answer: string, more: boolean) =>
+    says(page, (thread) => {
+      const { chat } = talked(thread, answer);
+      const turn = more ? ({ status: 'running', startedAt: '2026-12-24T00:00:00Z', assistantId: 'a' } as const) : ({ status: 'idle', startedAt: null, assistantId: null } as const);
+      return { ...thread, asked: 'Why?', chat: { ...chat, turn } };
+    });
+
+  test('a move in one stays when the other reads an answer all the while and ends it with a board more', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    reads(first, 'It', true);
+    settle();
+    // Nothing settles from here on: a word comes every tenth of a second, and the move is saved between two of them.
+    const words = 'It takes the centre and opens a line'.split(' ');
+    words.forEach((_, at) => {
+      if (at === 2) plays(second, 'e7e5');
+      reads(first, words.slice(0, at + 1).join(' '), true);
+      jest.advanceTimersByTime(100);
+    });
+    expect(sans(active(first))).toEqual(['e4', 'e5']);
+    // The answer ends, and the coach has put a board of its own beside the game.
+    says(first, (thread) => ({ ...thread, boards: [...thread.boards, { ...thread.boards[0]!, id: 'shown', name: 'From the coach' }] }));
+    reads(first, 'It takes the centre and opens a line.', false);
+    settle();
+    for (const page of [first, second, browser.open(load)]) {
+      expect(active(page).boards.map((board) => [board.name, board.line.moves.map((one) => one.san)])).toEqual([[null, ['e4', 'e5']], ['From the coach', ['e4', 'e5']]]);
+    }
+    expect(active(first)).toMatchObject({ words: 'here', chat: { turn: { status: 'idle' }, items: [{ id: 'u' }, { id: 'a' }] } });
+  });
+
+  test('what each has changed since it last saved is kept, board by board, and what both changed is as in the one that saves last', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    says(first, (thread) => ({ ...thread, boards: [...thread.boards, { ...thread.boards[0]!, id: 'second', name: 'Another' }] }));
+    settle();
+    const named = (page: Page, id: string, name: string) => says(page, (thread) => ({ ...thread, boards: thread.boards.map((board) => (board.id === id ? { ...board, name } : board)) }));
+    // Each changes a board of its own, and both the same draft, a moment apart.
+    plays(first, 'e7e5');
+    says(first, (thread) => ({ ...thread, draft: 'from the first' }));
+    jest.advanceTimersByTime(100);
+    named(second, 'second', 'The ending');
+    says(second, (thread) => ({ ...thread, draft: 'from the second' }));
+    settle();
+    for (const page of [first, second, browser.open(load)]) {
+      expect(active(page).boards.map((board) => [board.name, board.line.moves.map((one) => one.san)])).toEqual([[null, ['e4', 'e5']], ['The ending', ['e4']]]);
+      expect(active(page).draft).toBe('from the second');
+    }
   });
 });
 

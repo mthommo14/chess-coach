@@ -84,9 +84,9 @@ def main() -> None:
     args = ap.parse_args()
     world.use(args.data or Path(tempfile.mkdtemp()))
     state.init()
-    before = state.spent_today()
+    before = money.paid_here()
     told = found() if args.what == "finding" else asyncio.run(chosen())
-    usd = state.spent_today() - before
+    usd = money.paid_here() - before
     money.pay(usd)
     print(f"{statistics.mean(told['scores']):.3f} of {len(told['scores'])} questions, for {100 * usd:.2f} cents")
     if args.out:

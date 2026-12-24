@@ -1,6 +1,20 @@
+import { isChatEvent } from '@/api/shapes';
+
+import shared from '../../../../../docs/shared.json';
+
+import { LIBRARIES } from '../store/persist';
 import { sidePlaces } from './places';
 
 const facts = (given: Partial<Parameters<typeof sidePlaces>[0]>) => sidePlaces({ name: null, games: null, due: null, live: false, ...given }).map((one) => [one.label, one.fact]);
+
+test('the pages are those the server knows, by the names it has for them, and a button of the coach opens each place', () => {
+  const { pages, windows } = shared.places;
+  expect([...LIBRARIES].sort()).toEqual(Object.keys(pages).sort());
+  expect(Object.fromEntries(sidePlaces({ name: null, games: null, due: null, live: false }).map(({ view, label }) => [view, label]))).toEqual(pages);
+  const opens = (place: string) => isChatEvent({ event: 'choices', data: { prompt: null, options: [{ label: 'Go there', message: 'Go there', open: place }] } });
+  for (const place of [...Object.keys(pages), ...windows]) expect([place, opens(place)]).toEqual([place, true]);
+  expect(opens('settings')).toBe(false);
+});
 
 test('somebody without a name yet is called You', () => {
   expect(facts({ name: '' }).at(-1)).toEqual(['You', null]);

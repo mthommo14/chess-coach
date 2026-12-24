@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import type { EncyclopediaFound, GameSummary } from '@/api/types';
 
-import { find, meaningOf, type Goal, type Known } from './find';
+import { askedAbout, find, type Goal, type Known } from './find';
 import { Finder } from './Finder';
 import { latest, type Answer } from './latest';
 
@@ -24,7 +24,7 @@ function useFound<T>(ask: (words: string, signal: AbortSignal) => Promise<T>) {
     }),
   );
   useEffect(() => asking.stop, [asking]);
-  return { data: answer?.data ?? null, waiting, type: asking.type, wait: setWaiting };
+  return { answer, waiting, type: asking.type, wait: setWaiting };
 }
 
 /** Mounted while it is open. */
@@ -41,14 +41,14 @@ export function SearchBox({ known, searches, onGo, onClose }: {
   const onType = (next: string) => {
     setTyped(next);
     // "Teach me the vienna" asks the server about the vienna.
-    const about = meaningOf(next).about.trim();
-    const other = about !== meaningOf(typed).about.trim();
+    const about = askedAbout(next);
+    const other = about !== askedAbout(typed);
     for (const one of [games, library]) {
       if (other) one.wait(about !== '');
       one.type(about);
     }
   };
   // The answer before stays until the next is here, so that the list does not jump with each letter.
-  const found = find(typed, { ...known, games: games.data ?? [], found: library.data });
+  const found = find(typed, { ...known, games: games.answer, found: library.answer });
   return <Finder typed={typed} found={found} searching={games.waiting || library.waiting} onType={onType} onGo={onGo} onClose={onClose} />;
 }

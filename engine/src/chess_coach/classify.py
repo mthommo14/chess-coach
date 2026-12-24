@@ -29,6 +29,7 @@ HELD_PLIES = 2  # a winning or losing position counts once it lasted this many p
 EARLY_PLY = 24  # the position after move 12
 EARLY_BAD = 25.0
 EVEN = 50.0
+GAVE_UP = ("resigned", "abandoned")  # how a game ends when the other side resigns it or leaves it
 SWING = 0.20  # expected points lost by one move: Chess.com's Blunder band
 KEY_MOMENTS = 5
 
@@ -102,6 +103,7 @@ STORIES: dict[str, str] = {
     "lost_from_the_start": "Began in a losing position",
     "comeback": "Came back from a losing position",
     "won_on_time": "Won on time without a winning position",
+    "opponent_gave_up": "They gave up a position that was not lost",
     "won_throughout": "Winning from the start to the end",
     "controlled_win": "Level or better all game",
     "hard_fought_win": "Won after a real fight",
@@ -120,6 +122,7 @@ STORIES_OF_OTHERS: dict[str, str] = {
     "lost_from_the_start": "{side} began in a losing position",
     "comeback": "{side} came back from a losing position",
     "won_on_time": "{side} won on time without a winning position",
+    "opponent_gave_up": "{side} won when the other side gave up a position that was not lost",
     "won_throughout": "{side} was winning from the start to the end",
     "controlled_win": "{side} was level or better all game",
     "hard_fought_win": "{side} won after a real fight",
@@ -242,6 +245,8 @@ def story(outcome: str, my_result: str, opp_result: str, moves: list[dict], set_
     if outcome == "W":
         if opp_result == "timeout" and curve[-1] <= 60:
             return "won_on_time"
+        if opp_result in GAVE_UP and curve[-1] <= 60:
+            return "opponent_gave_up"
         if was_losing:
             return "comeback"
         if set_up and _win_at_start(moves) >= WINNING and min(body) >= WINNING:

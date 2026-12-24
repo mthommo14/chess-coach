@@ -2,6 +2,7 @@
 
 import json
 
+import chess
 import pytest
 
 from chess_coach import level, state
@@ -350,6 +351,53 @@ def test_a_lesson_is_taught_in_one_way(stockfish):
 def test_any_line_can_be_taught(stockfish):
     step = use("teach", {"moves": ["e4", "e5", "Nf3"], "title": "Three moves", "how": "watch"})
     assert step["title"] == "Three moves" and step["board"]["walk"]["title"] == "Three moves"
+
+
+KINGS = "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1"  # a position that no game, puzzle or tool has given the coach
+
+
+def refused(name: str, args: dict, session_id: str) -> str:
+    spec = next(s for s in tools.specs("app") if s.name == name)
+    payload, ok = tools.call(spec, args, session_id, board=True)
+    assert not ok, payload
+    return payload["error"]
+
+
+def test_a_position_that_only_the_coach_vouches_for_is_not_taught_or_played(stockfish):
+    line = {"fen": KINGS, "moves": ["Kd2", "Kd5", "e4+"], "title": "The opposition"}
+    for how in ({}, {"how": "watch"}):
+        said = refused("teach", line | how, "kings")
+        assert "did not come from" in said and said.endswith("or use a FEN that a tool gave you.")
+    assert not board.is_known("kings", chess.Board(KINGS))  # and being refused does not make it known
+    said = refused("start_practice_game", {"fen": KINGS}, "kings")
+    assert "did not come from" in said and said.endswith("or leave the position out for a whole game.")
+    assert "not legal" in refused("teach", line | {"fen": "8/8/8/8/8/8/8/8 w - - 0 1"}, "kings")
+
+    board.remember("kings", [chess.Board(KINGS)])  # as when a tool gave it, or the player has it on their board
+    spec = next(s for s in tools.specs("app") if s.name == "teach")
+    step, ok = tools.call(spec, line | {"how": "watch"}, "kings", board=True)
+    assert ok and step["title"] == "The opposition"
+    spec = next(s for s in tools.specs("app") if s.name == "start_practice_game")
+    game, ok = tools.call(spec, {"fen": KINGS}, "kings", board=True)
+    assert ok and game["play"]["fen"] == KINGS
+
+
+def test_a_button_of_the_app_starts_from_its_own_position(stockfish):
+    """A lesson ends with "Play on from here", and another copy of the server may get the press."""
+    do = direct.Do("start_practice_game", {"fen": KINGS, "color": "white"})
+    payload, ok = direct.run(do, None, "pressed")
+    assert ok and payload["play"]["fen"] == KINGS
+
+
+def test_stockfish_labels_the_coachs_line_before_it_is_a_lesson(stockfish):
+    asked = use("teach", {"moves": ["e4", "e5", "Nf3"], "title": "Three moves"})
+    assert [m["move"] for m in asked["moves"]] == ["1.e4", "1...e5", "2.Nf3"]
+    assert all(m["label"] == "Best" for m in asked["moves"])
+    loses = {"moves": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nd4", "Nxe5"], "title": "Taking on e5"}
+    said = refused("teach", loses | {"how": "watch"}, "s1")  # the stand-in Stockfish calls 4.Nxe5 lost
+    assert said.startswith("Stockfish calls 4.Nxe5 a blunder") and "show_line" in said
+    theirs = use("teach", loses | {"side": "black"})  # a lesson may show the mistake of the other side
+    assert theirs["moves"][-1] == {"move": "4.Nxe5", "label": "Blunder", "eval_after": "-5.00 (White's view)"}
 
 
 def test_saying_how_well_you_play_is_kept_and_reaches_the_app(stockfish):

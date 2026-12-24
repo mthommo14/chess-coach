@@ -97,7 +97,9 @@ def _line(game: chess.pgn.Game, main: chess.pgn.GameNode, one: dict) -> Line:
     """The line on the board of the game, beside the move it stands in the place of."""
     node: chess.pgn.GameNode = game
     if instead_of := one.get("instead_of"):
-        node = _named(list(game.mainline()), instead_of, "the main line").parent or game
+        if not (played := list(game.mainline())):
+            raise PgnError("There is no main line yet. Give it first, as a line without `instead_of`.")
+        node = _named(played, instead_of, "the main line").parent or game
     elif main is not game and not game.has_variation(_move(game, one["moves"][0])):
         raise PgnError("Say with `instead_of` which move of the game this line stands in the place of.")
     line = Line()

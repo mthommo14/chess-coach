@@ -34,6 +34,8 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
 Where the code and the contract disagree, the code is wrong.
 A change to the API changes `docs/api.md` in the same commit, and the report says so, because the other side depends on it.
 Where the contract is silent and you have to choose, choose, make both sides match, and write the choice into `docs/api.md`.
+[docs/shared.json](docs/shared.json) lists what both sides must name alike: the pages, the coach's tools and the steps of Stockfish.
+A test on each side holds its own values against it, so a change to one of them changes the list and the other side in the same commit.
 
 ## Chess conventions
 
@@ -64,7 +66,8 @@ These come from the original analysis the project grew out of and must stay the 
 - The coach has only its own in-process tools and loads none of this machine's Claude settings, `CLAUDE.md` files, skills or MCP servers.
   Keep it that way.
 - `chess-coach mcp` is the other way in, for any Claude the owner connects.
-  It shares the tools in `coach/tools.py`, never copies them, and never calls a model.
+  It shares the tools in `coach/tools.py` and never copies them.
+  It calls no model unless the owner has turned Jev on (`CHESS_COACH_JEV=1`): then `search_knowledge` asks it, and with `CHESS_COACH_MEANING=1` the model for the meaning as well, within the day's limit.
 - What can be computed is computed: labels, patterns, stories and rankings come from fixed rules, and the model only explains them.
 
 ## App conventions
@@ -74,7 +77,7 @@ These come from the original analysis the project grew out of and must stay the 
   Read the docs for the installed version (`https://docs.expo.dev/versions/v58.0.0/`) before using an Expo or React Native API.
 - Add an app package with `npx expo install <package>`, which picks the version that fits the SDK.
 - A browser shows the workspace in `src/features/desktop/` at every width: plain DOM, its own stylesheets, no React Native views.
-  Drive the built site with `puppeteer-core` and the installed Chrome at 1440 by 900, 1280 by 720, 1920 by 1080, 960 wide, 390 by 844 and 320 by 568, in light and dark; `app/docs/desktop-ux.md` is the design.
+  Drive the built site with the `verify` skill, which opens it in the installed Chrome through Playwright, at 1440 by 900, 1280 by 720, 1920 by 1080, 960 wide, 390 by 844 and 320 by 568, in light and dark; `app/docs/desktop-ux.md` is the design.
 - The phone app (`index.tsx`, `sets.tsx` and the `chat`, `practice`, `puzzle` and `workspace` features) runs in Expo Go only.
 - React Compiler is on.
   A hook that reads an outside store must return what `useSyncExternalStore` gives it, or the compiler memoises a stale value.

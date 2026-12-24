@@ -6,7 +6,7 @@ import { makeShow, startShow, tryMove } from '../store/layers';
 import { lineFrom, shownFen } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type Board } from '../store/model';
 import { evaluationOf, looksFor } from './evaluation';
-import { bestShow, whyShow } from './shows';
+import { bestShow } from './shows';
 
 const MOVES = ['e2e4', 'e7e5', 'd1h5', 'g8f6'];
 const line = lineFrom(START_FEN, MOVES.map((uci) => ({ uci })), () => 'me');
@@ -43,11 +43,9 @@ test('a position the engine has not reached has no score, whatever it found for 
   expect(looksFor(tried, REVIEW, 1)).toMatchObject([{ depth: FULL_DEPTH }]);
 });
 
-test('"why" starts before the move, with the scores the game already has', () => {
-  const show = whyShow(REVIEW, 4, true)!;
-  expect(show.start).toBe(fenAfter(3));
-  expect(show.startCp).toBe(-20);
-  expect(show.steps.map((step) => step.says)).toEqual(['Loses the e5 pawn.', 'The queen takes the pawn.']);
+test('a demonstration shows the scores it brings, and only a step without one is looked at', () => {
+  const steps = [{ uci: 'g8f6', san: 'Nf6', says: 'Loses the e5 pawn.', attacks: [], cp: 250 }, { uci: 'h5e5', san: 'Qxe5+', says: 'The queen takes the pawn.', attacks: [], cp: null }];
+  const show = makeShow({ kind: 'why', title: '2...Nf6', start: fenAfter(3), startCp: -20, steps }, true);
   const board = startShow(game(4), show);
   expect(evaluationOf(board, NOTHING, REVIEW, 1)).toMatchObject({ cp: -20, depth: null });
   // Only the reply has no number of its own yet.

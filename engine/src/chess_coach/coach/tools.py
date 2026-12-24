@@ -13,6 +13,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import chess
@@ -54,12 +55,12 @@ from chess_coach.coach import (
     engine,
     explain,
     facts,
+    jev,
     pgn,
     plan,
     setups,
     streams,
     surprise,
-    unsolved,
     walks,
 )
 from chess_coach.lazy import sdk
@@ -178,6 +179,11 @@ def get_profile() -> dict:
     }
 
 
+def _on_their_clock(at: datetime | str) -> datetime:
+    """A time from the tables, or one as the API writes it, in the player's time zone: a day is the day it was there."""
+    return (datetime.fromisoformat(at) if isinstance(at, str) else at).astimezone(config.time_zone())
+
+
 def _compact_mine(found: dict) -> dict:
     p = found["puzzle"]
     return {
@@ -189,7 +195,7 @@ def _compact_mine(found: dict) -> dict:
         "cluster": p["cluster"]["id"] if p["cluster"] else None,
         "solution_moves": (len(p["solution"]) + 1) // 2 if p["solution"] else 0,
         "points_lost": p["played"]["loss"] if p["played"] else None,
-        "played_on": p["game"]["ended_at"][:10] if p["game"] else None,
+        "played_on": f"{_on_their_clock(p['game']['ended_at']):%Y-%m-%d}" if p["game"] else None,
     } | (
         {"safe_moves": found["safe_moves"], "legal_moves": found["legal_moves"]} if p["flavour"] == "safe_move" else {}
     )
@@ -264,7 +270,8 @@ def create_puzzle_set(args: dict, session_id: str | None) -> dict:
 def _record_text(record: dict | None) -> dict | None:
     if record is None:
         return None
-    return {k: record[k] for k in ("games", "wins", "draws", "losses")} | {"last_played": record["last_played"][:10]}
+    last = f"{_on_their_clock(record['last_played']):%Y-%m-%d}"
+    return {k: record[k] for k in ("games", "wins", "draws", "losses")} | {"last_played": last}
 
 
 def _san_moves(text) -> tuple[str, ...]:
@@ -687,7 +694,8 @@ def find_thrown_games(args: dict, session_id: str | None, *, show: bool = False)
         spent = f"{r['spent_s']:.0f} seconds" if r["spent_s"] is not None else "an unknown time"
         left = f" with {_clock_text(r['clock_s'])} left" if r["clock_s"] is not None else ""
         return {
-            "game_id": r["game_id"], "ply": r["ply"], "against": r["opp_username"], "date": f"{r['end_time']:%d %B %Y}",
+            "game_id": r["game_id"], "ply": r["ply"], "against": r["opp_username"],
+            "date": f"{_on_their_clock(r['end_time']):%d %B %Y}",
             "result": {"L": "you lost", "D": "you drew"}.get(r["outcome"], r["outcome"]),
             "the_move": f"{openings.move_number(r['ply'] - 1, r['san'])}: your win chance went from "
                         f"{r['mover_win_before']:.0f}% to {r['mover_win_after']:.0f}%, after {spent} of thought{left}",
@@ -892,7 +900,7 @@ def find_brilliant_moves(args: dict) -> dict:
         gives = f", which gives up the {m['brilliant']['gives']}" if m["brilliant"]["gives"] else ""
         return {
             "game_id": m["game"]["id"], "ply": m["ply"], "fen": m["fen"], "puzzle_id": m["puzzle_id"],
-            "in_the_game": f"against {m['game']['opponent']} on {m['game']['ended_at'][:10]}",
+            "in_the_game": f"against {m['game']['opponent']} on {_on_their_clock(m['game']['ended_at']):%Y-%m-%d}",
             "move": f"{numbered(m['fen'], [m['uci']])}{gives}", "kind": m["brilliant"]["title"],
             "win_chance": f"{m['win_after']:.0f}% with it, {m['win_otherwise']:.0f}% with the next best move",
         } | ({} if played else {"played_instead": m["played"]["san"]})  # fmt: skip
@@ -1226,7 +1234,7 @@ def start_session(args: dict) -> dict:
 # What a tool may refuse with a message the model can act on.
 REFUSALS = (ToolError, board.Refused, training.TrainingError, play.PlayError, stockfish.EngineFailedError,
             pgn.PgnError, surprise.SurpriseError, plan.PlanError, training_plan.PlanError, walks.WalkError,
-            setups.SetupError, path.UnknownStepError)  # fmt: skip
+            setups.SetupError, path.UnknownStepError, openings.BookMissingError)  # fmt: skip
 
 
 # ---------- the registry ----------
@@ -1248,6 +1256,14 @@ class Spec:
 READ_ONLY = dict(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 WRITES = dict(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
 FETCHES = dict(readOnlyHint=False, destructiveHint=False, openWorldHint=True)
+
+
+def announced(spec: Spec) -> dict:
+    """The annotations a tool has now. `search_knowledge` sends the question to a model outside this computer once the
+    owner has turned Jev on (`jev.enabled`), and its world is then an open one."""
+    asks_outside = spec.name == "search_knowledge" and jev.enabled()
+    return spec.annotations | {"openWorldHint": True} if asks_outside else spec.annotations
+
 
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
 
@@ -1993,7 +2009,7 @@ SPECS: list[Spec] = [
             },
         },
         annotations=WRITES,
-        run=lambda args, _: start_practice_game(args),
+        run=lambda args, session: start_practice_game(doing.from_the_coach(args, session)),
     ),
     Spec(
         "teach",
@@ -2260,8 +2276,8 @@ def have_told(tool_name: str, session_id: str | None) -> None:
 
 def _kept_back(tool_name: str, payload: dict, session_id: str | None) -> dict | None:
     """What the coach gets in place of a result that names the move of a puzzle the player is still solving."""
-    kept = board.unsolved_of(session_id) if tool_name in unsolved.ABOUT_A_POSITION else None
-    return kept.kept_back() if kept and kept.told_by(payload) else None
+    kept = board.unsolved_of(session_id)
+    return kept.kept_back(tool_name) if kept and kept.told_by(payload) else None
 
 
 def call(

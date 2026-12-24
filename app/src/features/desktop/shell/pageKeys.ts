@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent } from 'react';
 
 import { canUndo, pressToast, toastNow } from '../toast';
-import { actOf, type KeyAct } from './keymap';
+import { actOf, isComposing, type KeyAct } from './keymap';
 
 /** Everything but what only the page itself can do. */
 export type KeyActs = Readonly<Record<Exclude<KeyAct, 'press' | 'pause' | 'blur' | 'undo'>, () => void>>;
@@ -15,7 +15,7 @@ const theRoundButton = () => usable('.ib.main');
 
 export function usePageKeys(acts: KeyActs) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing) return;
+    if (event.defaultPrevented || isComposing(event)) return;
     const at = event.target instanceof Element ? event.target : document.body;
     const act = actOf(event, {
       over: document.querySelector(':popover-open, dialog[open]') !== null,

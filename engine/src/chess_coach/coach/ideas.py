@@ -141,10 +141,11 @@ def _purpose(
 
 
 def _pin(after: chess.Board, square: chess.Square) -> tuple[chess.Square, str] | None:
-    """The piece a bishop, rook or queen now holds in front of the king or the queen, and which of the two it is."""
+    """The piece a bishop, rook or queen now holds in front of the king or the queen, and which of the two it is. A
+    piece that can take the one that holds it is not held."""
     them = after.turn
     for at in after.attacks(square) & after.occupied_co[them]:
-        if after.piece_type_at(at) in (chess.PAWN, chess.QUEEN, chess.KING):
+        if after.piece_type_at(at) in (chess.PAWN, chess.QUEEN, chess.KING) or after.is_legal(chess.Move(at, square)):
             continue
         without = after.copy(stack=False)
         without.remove_piece_at(at)

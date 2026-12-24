@@ -305,8 +305,17 @@ def part_for(*ratings: int | None) -> dict:
     around = [round((rating or DEFAULT_RATING) / 100) * 100 for rating in ratings]
     source = (imported_meta() or {}).get("imported_at")
     return {"low": min(around) - BELOW, "high": max(around) + ABOVE, "per_theme": PER_THEME, "per_opening": PER_OPENING,
-            "per_kind": PER_KIND if brilliant_db().exists() else 0, "rule": brilliant.VERSION,
+            "per_kind": PER_KIND if brilliant_db().exists() else 0, "rule": listed_by(),
             "source": source}  # fmt: skip
+
+
+def listed_by() -> int | None:
+    """The version of the rule that the list of brilliant moves was made with, or None without a list. After a new
+    rule it is the old one until `index_brilliant` has run, so a part never says more of its list than is true."""
+    if not brilliant_db().exists():
+        return None
+    with contextlib.closing(duckdb.connect(str(brilliant_db()), read_only=True)) as con:
+        return int(con.execute("SELECT value FROM meta WHERE key = 'rule'").fetchone()[0])
 
 
 def write_part(target, part: dict) -> dict:

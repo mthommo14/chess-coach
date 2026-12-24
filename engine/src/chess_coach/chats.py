@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from chess_coach import aigame, review, state
 from chess_coach.api import ApiError
 from chess_coach.coach import typed
+from chess_coach.coach.chat import forget_claudes
 from chess_coach.pictures import after, picture
 
 MOST_LISTED = 100
@@ -145,7 +146,7 @@ def router(manager) -> APIRouter:
     async def listed(
         limit: Annotated[int, Query(ge=1, le=MOST_LISTED)] = 50, before: Annotated[int | None, Query(ge=1)] = None
     ) -> dict:
-        await asyncio.to_thread(state.forget_chats, _too_late())
+        await asyncio.to_thread(forget_claudes, await asyncio.to_thread(state.forget_chats, _too_late()))
         rows = await asyncio.to_thread(state.list_chats, limit + 1, before)
         older = len(rows) > limit
         return {"chats": await told(rows[:limit]), "next": str(rows[limit - 1]["last_turn"]) if older else None}

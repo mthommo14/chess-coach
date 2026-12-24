@@ -230,4 +230,7 @@ def error_for_result(msg: ResultMessage, problem: str | None = None, used_up_unt
         return {"code": "unavailable", "message": f"{who} is busy right now. Please try again in a minute."}
     if msg.subtype == "error_max_turns":
         return {"code": "internal", "message": "The coach took too many steps and stopped. Please ask again."}
+    if msg.subtype == "error_max_budget_usd":
+        return {"code": "unavailable", "message": "This answer reached the most that one answer may cost and was "
+                "stopped. Please ask for less at a time."}  # fmt: skip
     return {"code": "unavailable", "message": "The coach could not finish this reply. Please try again."}
