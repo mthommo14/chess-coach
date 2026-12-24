@@ -160,8 +160,8 @@ export function Workspace() {
   const lies = { two: right !== null, plan, worn, kept };
 
   return (
-    // The page of the library leaves the board its room.
-    <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-page={library ?? undefined} style={{ top: (typing ?? finding)?.top, ['--b' as string]: `${plan.size}px` }}>
+    // No size of the plan stands here for the styles: everything on the table would be styled again with each change of it.
+    <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-page={library ?? undefined} style={{ top: (typing ?? finding)?.top }}>
       <ErrorBoundary root>
         <Drivers beside={beside} />
         <Skips onText={type} />
@@ -172,7 +172,7 @@ export function Workspace() {
           {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={() => setRaised(false)} /> : null}
         </OnTable>
         {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={false} {...lies} />}
-        <Pill phone={phone} away={things.pill?.away === true} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
+        <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
         {things.score ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>Scoresheet</h2>} />}
