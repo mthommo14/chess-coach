@@ -22,6 +22,10 @@ Be careful in the first moves, because the diagonal to e8 is open.
   It is playable at every level and suits players who want to win with Black.
   The f-pawn takes the square e4, but leaves your king a little open.
   Take care in the first moves, because the diagonal to e8 is open.
+- How do I play against the Dutch as White?
+  Put the bishop on g2, play c4 and castle: then the bishop looks at the light squares that the f-pawn has left.
+  Aim for the push to e4, which opens the game against a loosened king.
+  A sharper way is the knight to c3 and the bishop to g5.
 
 ## Boards
 

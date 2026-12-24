@@ -26,6 +26,10 @@ It suits fighters who will spend time on it, because White has many different wa
   With little time to study, take the Alapin, 2.c3, or the closed way with 2.Nc3.
   Both are sound and avoid most of the theory.
   The open way, 2.Nf3 and 3.d4, is the most ambitious and asks for the most work.
+- Which Sicilian should I play at about 1200?
+  One with few plans to remember, such as the Accelerated Dragon: bishop to g7, castle, and hit the centre with ...d5.
+  Leave the Najdorf for later, because it needs the most study.
+  Also prepare something against 2.c3, 2.Nc3 and an early bishop to c4.
 
 ## Boards
 

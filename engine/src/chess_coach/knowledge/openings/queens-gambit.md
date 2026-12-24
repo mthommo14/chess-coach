@@ -25,6 +25,10 @@ It is as sound as an opening can be, and suits players who like steady pressure 
   Protect d5 with ...e6 and develop behind it: that is solid and easy to understand.
   With ...c6 you keep the light-squared bishop free.
   You may take on c4 too, but do not try to keep the pawn.
+- What is the difference between the Queen's Gambit Accepted and Declined?
+  Accepted means Black takes on c4, lets White have the centre for a while and develops fast with ...e6 and ...c5.
+  Declined means Black guards d5 with ...e6 and keeps the centre, but the light-squared bishop is shut in.
+  Both are sound.
 
 ## Boards
 

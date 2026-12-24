@@ -40,6 +40,14 @@ Most games below master level leave known theory early, so the first ten moves n
   Not much below about 1500.
   Learn the first moves of one opening, the reason for each, and the plan after them.
   Most games at that level are decided later, by pieces left where they can be taken.
+- What is a tabiya?
+  A well-known position that many games reach by the same moves, and where the real game begins.
+  The word is Arabic and comes from the old form of chess.
+  Learn the plans from there, because that helps you more than another five moves of theory.
+- Should I learn the exact move order, or play by ideas?
+  Ideas first: where each piece goes and which pawn push you are aiming for.
+  Learn the exact order only in sharp lines, where one slip loses something.
+  If two orders both seem fine, ask what the opponent can do against each.
 
 ## Practise
 

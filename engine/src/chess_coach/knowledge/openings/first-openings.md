@@ -34,6 +34,14 @@ Leave tricky gambits and heavy theory for later.
   There is no best one: all the main openings give both sides a fair game.
   What decides below master level is what comes after.
   Choose one whose positions you enjoy, and stay with it for some months.
+- Can I play the same set-up every game, with White and with Black?
+  Nearly.
+  With White the London or the King's Indian Attack works against most replies, and with Black a bishop on g7 with ...d6 and ...Nf6 does.
+  You still have to look at each move, because a set-up does not see a threat.
+- Which opening suits a tactical player?
+  With White 1.e4 and the open games: the Italian with a quick d4, the Scotch Gambit or the Vienna.
+  With Black take the Sicilian against 1.e4 and the King's Indian against 1.d4.
+  They all lead to open lines or attacks on the king.
 
 ## Boards
 

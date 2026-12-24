@@ -41,6 +41,32 @@ A small lead in development counts for little in a closed position and a lot in 
   Only for a while.
   White moves first, so sooner or later one of the moves comes with a check or a capture, and then you cannot copy it.
   Use your own plan: centre, pieces out, castle.
+- Why do people move the pawn in front of the king first?
+  It opens the way for the bishop and the queen at once, and it takes space in the centre.
+  The bishop comes out next, and you can castle after three or four moves.
+  The queen's pawn is just as good and leads to slower games.
+- My opponent only moves pawns in the opening. How do I punish that?
+  Do not hunt the pawns.
+  Take your share of the centre, bring out the knights and bishops and castle.
+  Then open a line in the middle with a pawn, because your pieces are ready to use it and theirs are still at home.
+- Is it a real rule to bring out knights before bishops?
+  It is a habit, and a useful one.
+  A knight nearly always belongs on f3 or c3, so you can decide that early.
+  The bishop has more choices, so it often waits until you see where the pawns go.
+  Break the rule when a bishop move is clearly good.
+- Does White really have an advantage from moving first?
+  A small one.
+  Over many games White scores between 52 and 56 percent, and Stockfish gives White about a quarter of a pawn at the start.
+  With good play it should still be a draw.
+  Among beginners the first move hardly matters.
+- What is the worst first move in chess?
+  By Stockfish it is 1.g4, the Grob: it weakens your own king and leaves White about a pawn worse.
+  The pawn to f3 and the knight to a3 are poor as well.
+  None of them loses by force.
+- When is the opening over?
+  When both sides have their pieces out and the kings are safe, often somewhere between move 10 and move 15.
+  A good sign is that your rooks see each other along the back row.
+  From then on you need a plan.
 
 ## Practise
 

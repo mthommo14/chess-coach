@@ -25,6 +25,10 @@ Beware as White of letting the bishop on b3 be trapped by Black's pawns.
   Ask the bishop with 3...a6, then develop with ...Nf6 and ...Be7 and castle.
   After that ...b5 gains space on the queenside.
   If you like endings, 3...Nf6, the Berlin, is a solid choice.
+- What is the point of the pawn move to a6 in the Ruy Lopez?
+  It asks the bishop at once what it wants to do.
+  If it goes back to a4, Black has ...b5 ready whenever it is needed.
+  If it takes on c6, White cannot win the pawn on e5, because the queen comes to d4 and gets it back.
 
 ## Boards
 

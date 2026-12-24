@@ -18,6 +18,18 @@ If you face one, take when it is safe, give the pawn back when that finishes you
   You give a pawn, sometimes more, in the opening to get your pieces out faster or to hold the centre.
   You may never get it back, so it has to be used quickly.
   The Queen's Gambit is hardly one, because White can nearly always win the pawn back.
+- Should I accept a gambit?
+  Take the pawn when nothing bad happens at once, because then the opponent has to prove something.
+  After that do not chase a second pawn: get your pieces out and castle.
+  If it looks dangerous and you do not know it, a calm developing move is fine too.
+- Should I give the pawn back after accepting a gambit?
+  Often, yes.
+  Give it back when that lets you finish your development or trades the queens, because then their attack is gone.
+  Holding on to it with your pieces at home is the usual way to lose.
+- What are good opening traps for Black?
+  The best ones come from normal moves: the Elephant Trap in the Queen's Gambit and the Noah's Ark trap in the Spanish.
+  If White sees them, you still have a good game.
+  Avoid tricks that leave you worse when they fail.
 
 ## Practise
 

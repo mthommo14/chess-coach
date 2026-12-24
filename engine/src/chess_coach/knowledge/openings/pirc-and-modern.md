@@ -23,6 +23,10 @@ They suit players who know the King's Indian and want one set-up against everyth
   They are sound but demanding, because White gets much space and easy attacking moves.
   Black lets White have the centre and hits it later with ...e5 or ...c5.
   The bishop on g7 is the main piece.
+- How do I play against the Pirc as White?
+  Take the centre with e4 and d4 and put the knight on c3.
+  Then the bishop to e3, the queen to d2 and castling long gives an easy attack: trade the bishop on g7 and push the h-pawn.
+  If you like it calm, play the knight to f3, the bishop to e2 and castle.
 
 ## Boards
 

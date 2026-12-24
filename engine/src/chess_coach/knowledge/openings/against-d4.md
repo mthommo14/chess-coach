@@ -21,3 +21,7 @@ Many opponents play the London instead of 2.c4, so have a plan for that first.
   The Queen's Gambit Declined, 1...d5 and then ...e6, is solid and easy to understand.
   If you like to attack the king, take the King's Indian.
   Many people play the London, so have a plan for that first.
+- Can I play the knight to c6 against 1.d4?
+  You can, but the knight stands in front of your c-pawn, and that pawn is your best way to hit White's centre.
+  White can also chase the knight with d5 later.
+  First 1...d5 or 1...Nf6 is easier to play.
