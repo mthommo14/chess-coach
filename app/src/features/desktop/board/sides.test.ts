@@ -25,6 +25,18 @@ test('the names of both sides', () => {
   expect(namesOf(board({ subject: { ...GAME, players: 'Alex against example_player' } }), {})).toEqual({ white: 'Alex', black: 'example_player' });
 });
 
+test('a pasted game has the names it came with, before it is kept', () => {
+  const pasted = (pgn: string, set: Partial<Board> = {}) => board({ subject: { ...PLAY, pasted: pgn }, ...set });
+  const one = pasted('[Event "?"]\n[White "Alex"]\n[Black "Sam"]\n\n1. e4 e5 *');
+  expect(hasSides(one)).toBe(true);
+  expect(namesOf(one, {})).toEqual({ white: 'Alex', black: 'Sam' });
+  // What it does not say is not made up.
+  expect(namesOf(pasted('[White "?"]\n[Black "Sam"]\n\n1. e4 *'), {})).toEqual({ white: 'White', black: 'Sam' });
+  expect(namesOf(pasted('1. e4 e5 *'), {})).toEqual({ white: 'White', black: 'Black' });
+  // Who goes on in it against Stockfish plays it themself.
+  expect(namesOf(pasted('[White "Alex"]\n[Black "Sam"]\n\n1. e4 *', { opponent: 4, side: 'black' }), {})).toEqual({ white: 'Stockfish, step 4', black: 'You' });
+});
+
 test('two AIs have their names once the game is here', () => {
   const live = board({ subject: { kind: 'ai', id: 'a_1', title: 'Opus against Stockfish', status: 'playing', mine: null } });
   expect(namesOf(live, {})).toEqual({ white: '', black: '' });

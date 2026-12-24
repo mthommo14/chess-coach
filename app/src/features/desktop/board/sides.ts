@@ -12,7 +12,18 @@ export type Names = Readonly<Record<Color, string>>;
 const named = (side: Color, mine: string, theirs: string): Names => (side === 'white' ? { white: mine, black: theirs } : { white: theirs, black: mine });
 
 /** Whether two sides play here at all. It follows from the board alone, so that their places are there before their names. */
-export const hasSides = (board: Board): boolean => !board.caption && (board.subject.kind === 'game' || board.subject.kind === 'ai' || isAgainst(board) || isTwo(board));
+export const hasSides = (board: Board): boolean => !board.caption && (board.subject.kind === 'game' || board.subject.kind === 'ai' || isAgainst(board) || isTwo(board) || pastedOn(board) !== null);
+
+const pastedOn = ({ subject }: Board): string | null => (subject.kind === 'play' ? subject.pasted : null);
+
+/** Who a pasted game says that they are. One that it does not name is called by the colour. */
+function writtenIn(pgn: string): Names {
+  const name = (side: 'White' | 'Black') => {
+    const found = plainName(new RegExp(`^\\[${side} "(.*)"\\]`, 'm').exec(pgn)?.[1] ?? '');
+    return /^\?*$/.test(found) ? side : found;
+  };
+  return { white: name('White'), black: name('Black') };
+}
 
 /** What the two sides are called. Empty where that has yet to come. */
 export function namesOf(board: Board, { review = null, ai = null }: { readonly review?: GameReview | null; readonly ai?: AiGame | null }): Names {
@@ -27,6 +38,8 @@ export function namesOf(board: Board, { review = null, ai = null }: { readonly r
     const [white = '', black = ''] = players.split(' against ').map(plainName);
     return { white, black };
   }
+  const pasted = pastedOn(board);
+  if (pasted !== null && !isAgainst(board)) return writtenIn(pasted);
   return isTwo(board) ? { white: 'White', black: 'Black' } : named(side, 'You', `Stockfish${opponentStep(board)}`);
 }
 
