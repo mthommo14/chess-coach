@@ -172,7 +172,7 @@ export function Workspace() {
           </div>
           {up ? <button type="button" className="lower" aria-label="Back to the board" onClick={() => setRaised(false)} /> : null}
         </main>
-        <Pill phone={phone} away={things.pill?.away === true} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
+        <Pill phone={phone} room={things.pill?.w ?? 0} boarded={lying.page !== 'none'} away={things.pill?.away === true} heard={inSight.talk && !listOver} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
         {things.score ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>Scoresheet</h2>} />}
