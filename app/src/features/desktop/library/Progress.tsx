@@ -59,7 +59,7 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
   const { analysed_games: seen, over_time: over, games, lost_in: lost, puzzles } = report;
   const [all, setAll] = useState(false);
   const starts = useStarts(player?.level.name ?? null).data;
-  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null);
+  const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null, useSite().hosted);
 
   const dots = games.map((game) => ({
     id: `game:${game.id}`,
@@ -199,9 +199,9 @@ function Turned({ id }: { readonly id: string }) {
 function Acts({ does, report, player, newest }: { readonly does: 'kind' | 'look' | 'begin'; readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null }) {
   const { hosted } = useSite();
   const [opened] = useState(Date.now);
+  // Only their own computer can fetch and analyse, and only for who has an account. Puzzles count everywhere.
+  if (hosted) return <Btn look="ink" onClick={() => visit('puzzles')}>Solve puzzles</Btn>;
   if (does === 'kind') return <Btn look="ink" onClick={() => visit('you', 'change')}>Count another kind</Btn>;
-  // Only their own computer can fetch and analyse, and only for who has an account.
-  if (hosted) return <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>;
   if (does === 'begin' || !player?.site) return <Bring site={player?.site ?? null} />;
   const more = newest && moreToAnalyse(newest.games, report.analysed_games, report.games_needed, opened);
   return <LookBtn days={more?.days}>{more ? lookWords(more.games, report.analysed_games, newest.total) : 'Look for new games'}</LookBtn>;

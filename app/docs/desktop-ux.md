@@ -378,6 +378,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   A mouse opens the game that it points at; a finger chooses one, and what opens it stands under the chart.
 - Below it are what costs most, the first moves the player meets most, as bars of won, drawn and lost with White and with Black, and the part of the game in which lost games turned.
 - What rests on fewer than twenty games says so.
+- The hosted copy cannot fetch or look at a game, so without any that were looked at the page speaks of the puzzles, which count there, and leads to them.
 
 ### AI games
 

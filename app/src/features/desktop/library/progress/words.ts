@@ -38,12 +38,16 @@ function before({ recent, previous, games_needed: needed }: NonNullable<Progress
   return same || Math.abs(recent.affected - previous.affected) >= NOT_LUCK ? was : `${was} That can still be luck.`;
 }
 
-/** `here` is how many games of the kind that counts are here, looked at or not. `looked` is how many of any kind were. */
-export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number, looked: number, site: PlayerSite | null): Lead {
+/**
+ * `here` is how many games of the kind that counts are here, looked at or not. `looked` is how many of any kind were. The
+ * hosted copy can neither fetch a game nor look at one, so there only puzzles count.
+ */
+export function leadOf(report: Pick<ProgressReport, 'analysed_games' | 'games_needed' | 'mistakes' | 'trend' | 'time_class'>, here: number, all: number, looked: number, site: PlayerSite | null, hosted = false): Lead {
   const { analysed_games: seen, games_needed: needed, mistakes, trend } = report;
   const kind = speedName(report.time_class, site);
   const mistake = mistakes.find(({ pattern }) => pattern === trend?.pattern) ?? mistakes[0] ?? null;
   if (seen === 0) {
+    if (hosted) return { lead: 'Your puzzles count here.', about: 'With each one you solve I see better which ideas you know. Games against Stockfish do not count.', does: 'begin', mistake: null };
     if (all === 0) return { lead: 'No games to count yet.', about: 'I show here what costs you most, once your own games are here. Those against Stockfish do not count.', does: 'begin', mistake: null };
     if (here === 0) return { lead: `There are no ${kind} games here yet.`, about: 'This page counts one kind of game, and you can say which.', does: 'kind', mistake: null };
     return { lead: `I have not looked at your ${looked > 0 ? `${kind} ` : ''}${here === 1 ? 'game' : 'games'} yet.`, about: `It takes ${needed} of them to see a pattern.`, does: 'look', mistake: null };
