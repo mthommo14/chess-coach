@@ -7,6 +7,7 @@ from chess_coach import cli, harness, state
 from chess_coach.coach import trace
 from tests import world
 from tests.chat_fakes import FakeClient, parse_stream, result, text_block_events, tool_call
+from tests.test_apart import _addresses
 from tests.test_openrouter import ask, asks, server, stream
 
 __all__ = ["server"]  # a fixture
@@ -69,7 +70,7 @@ def test_no_address_and_no_query_of_the_coach_gives_it_out(server):
     from chess_coach import server as app
 
     assert "turn_traces" in state.NOT_SHOWN
-    assert not [r.path for r in app.create_app(probe=False).routes if "trace" in getattr(r, "path", "")]
+    assert not [path for path in _addresses(app.create_app(probe=False)) if "trace" in path]
 
 
 def test_the_command_lists_the_last_turns_and_tells_one(server, capsys):
