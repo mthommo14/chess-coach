@@ -75,7 +75,7 @@ export function TextBox({ value, placeholder, position = null, move = null, stat
       <div className="box">
         {children}
         <div className="type">
-          <MenuBtn title="Add to the talk" label="Add a game or a position" className="ib" bare items={menu}>
+          <MenuBtn title="Add to the talk" label="Add a game or a position" className="ib" bare start items={menu}>
             <Icon name="plus" size={18} />
           </MenuBtn>
           <textarea
