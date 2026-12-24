@@ -526,6 +526,7 @@ That menu is at the head of the coach's sheet, on a phone too.
 
 The board is worked out first, and its side is always a multiple of 8, with 18 for its front edge.
 On a table it is as high as the window less 44 for the rail, 78 for the pill and its edge.
+In a low window the pill is wider than the board, and goes aside for the talk and the list, which reach down to it.
 `geometry.ts` works all of this out, with tests, and no stylesheet has a width or a height for a thing on the table.
 
 | Window | How it is laid | Beside the board |

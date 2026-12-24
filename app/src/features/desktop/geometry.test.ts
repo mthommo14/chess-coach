@@ -66,7 +66,8 @@ test('at every size the board has whole squares, and nothing lies on another thi
     for (let height = 320; height <= 1500; height += 59) {
       for (const [name, lying, moved] of kinds) {
         const plan = at(width, height, lying, moved);
-        const things = inSight(plan).filter(([thing]) => sheets.includes(thing));
+        // In a hand the pill stands on the talk.
+        const things = inSight(plan).filter(([thing]) => sheets.includes(thing) || (thing === 'pill' && plan.hold === 'table'));
         const over = things.some(([, a], index) => things.slice(index + 1).some(([, b]) => meets(a, b)));
         const out = things.some(([, { x, y, w, h }]) => x < 0 || y < 0 || x + w > width || y + h > height || w < 0 || h < 0);
         // A window that is too small for a sheet and a board of any use is nobody's.

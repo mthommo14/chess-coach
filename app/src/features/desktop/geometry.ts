@@ -111,7 +111,7 @@ const UNDER = 20;
 /** The names over and under the board, and how wide their column is beside it. `stage.css` has the same. */
 export const NAMES = 34;
 const NAMES_BESIDE = 160;
-/** Between two sheets on one side. */
+/** Between two sheets on one side, and the least between the pill and a sheet that reaches down to it. */
 const BETWEEN = 14;
 /** How far a sheet that was put away looks out from under the edge. */
 const TONGUE = 14;
@@ -307,10 +307,14 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const talkPlace = talk ? talkAt : off(talkAt, moved.talk.side, W);
   const scorePlace = score ? scoreAt : off(scoreAt, moved.score.side, W);
 
-  // The pill stands under the middle of the board that is meant, and can be as wide as it is.
-  const span = clamp(b, LEAST_BOARD, 640);
+  // The pill stands under the middle of the board that is meant, and can be as wide as it is. In a low window it is wider
+  // than the board, and goes aside for the talk and the list, which reach down to it.
+  const from = (talk && moved.talk.side === 'l' ? talkAt.x + tw : list ? x0 + lw : 0) + BETWEEN;
+  const to = (talk && moved.talk.side === 'r' ? talkAt.x : W) - BETWEEN;
+  const span = Math.min(clamp(b, LEAST_BOARD, 640), to - from);
   const middle = Math.round((two === 'r' ? bx + b + between : bx) + b / 2 - span / 2);
-  const px = two ? clamp(middle, Math.min(bx, bx + boards - span), Math.max(bx, bx + boards - span)) : middle;
+  const under = two ? clamp(middle, Math.min(bx, bx + boards - span), Math.max(bx, bx + boards - span)) : middle;
+  const px = clamp(under, from, to - span);
   const along = (at: Rect, side: SideOf): Rect => ({ x: side === 'l' ? at.x + at.w : at.x - GAP, y: by, w: GAP, h: b });
   const tongue = (side: SideOf, y: number): Rect => ({ x: side === 'l' ? 0 : W - TONGUE, y, w: TONGUE, h: 132 });
   return {
