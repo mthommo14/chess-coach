@@ -133,6 +133,12 @@ export const cards = {
     const to = hanging.get(id);
     if (node && to) slide(id, node, alongside(from), to, DOWN_MS);
   },
+  /** One is let go here and lies on the table from now on. What is left of it at the edge comes in over that, and not from the hand. */
+  stays(id: string) {
+    const node = nodes.get(id);
+    const to = hanging.get(id);
+    if (node && to) slide(id, node, { x: to.x, y: to.y - to.h }, to, DOWN_MS);
+  },
   /** The board that lay here goes back to its place at the edge. */
   back(id: string, from: Rect) {
     const node = nodes.get(id);

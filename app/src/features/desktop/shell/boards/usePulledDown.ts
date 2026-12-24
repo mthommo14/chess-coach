@@ -90,6 +90,7 @@ export function usePulledDown({ id, row, fixed = false, beside, onHeld, onHang, 
             cards.comesFrom(place);
           });
           if (!done || !now.off) cards.drop(id, place);
+          else if (now.room) cards.stays(id);
         },
       };
     },
