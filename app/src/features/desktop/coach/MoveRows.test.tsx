@@ -1,0 +1,116 @@
+import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
+
+import * as format from '../format';
+import type { Grade } from '../reviewModel';
+import { extend } from '../store/line';
+import { START_FEN, type Line } from '../store/model';
+import type { Laid } from './branch';
+import { MoveRows } from './MoveRows';
+
+const UCIS = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 a7a6 f1e1 c5a7 h2h3 e8g8'.split(' ');
+const played = (start: string, ucis: readonly string[]): Line => ucis.reduce((line, uci) => extend(line, uci, 'me')!, { start, moves: [], cursor: 0 } as Line);
+const GAME = played(START_FEN, UCIS);
+/** After 4.c3 Black tries two moves. */
+const TRIED: Laid = { from: 7, start: GAME.moves[6]!.fen, moves: played(GAME.moves[6]!.fen, ['d7d6', 'd2d4']).moves, at: 1, point: null };
+const grades: readonly (Grade | null)[] = UCIS.map((_, index) => (index === 3 ? 'blunder' : null));
+const gradeAt = (index: number) => grades[index] ?? null;
+const none = () => null;
+const went = jest.fn();
+const tried = jest.fn();
+let page: Drawn;
+
+const rows = (cursor: number, branch: Laid | null = null, moves = GAME.moves) => (
+  <MoveRows line={{ start: START_FEN, moves, cursor }} branch={branch} gradeAt={gradeAt} tried={none} sentence="No moves yet" onGo={went} onTried={tried} />
+);
+beforeEach(() => {
+  went.mockClear();
+  tried.mockClear();
+  // One move of each side in a row, as on a narrow sheet.
+  jest.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ gridTemplateColumns: 'none' }) as CSSStyleDeclaration);
+  globalThis.getComputedStyle = window.getComputedStyle;
+});
+afterEach(() => {
+  page.end();
+  jest.restoreAllMocks();
+});
+
+const stops = () => [...page.box.querySelectorAll<HTMLElement>('.ply')].filter((ply) => ply.tabIndex === 0);
+const current = () => page.box.querySelector('[aria-current]')?.getAttribute('aria-label') ?? null;
+
+test('the Tab key stops once: at the move on the board, or at the first one while there is none', () => {
+  page = draw(rows(5));
+  expect(current()).toBe('3. bishop c4');
+  expect(stops().map((one) => one.getAttribute('aria-label'))).toEqual(['3. bishop c4']);
+  page.again(rows(0));
+  expect(current()).toBeNull();
+  expect(stops().map((one) => one.getAttribute('aria-label'))).toEqual(['1. pawn e4']);
+});
+
+test('up and down go a row, and stop at both ends', () => {
+  page = draw(rows(5));
+  stops()[0]!.focus();
+  expect(press('ArrowDown')).toBe(false);
+  press('ArrowUp');
+  expect(went.mock.calls).toEqual([[7], [3]]);
+  page.again(rows(16));
+  // The focus goes along with the move on the board.
+  expect(document.activeElement).toBe(stops()[0]);
+  press('ArrowDown');
+  page.again(rows(1));
+  press('ArrowUp');
+  expect(went.mock.calls.slice(2)).toEqual([[16], [0]]);
+  // Left and right are those of the page, and a key with Alt is another one.
+  expect([press('ArrowLeft'), press('ArrowRight'), press('ArrowUp', { altKey: true })]).toEqual([true, true, true]);
+});
+
+test('on a wide sheet with two moves of each side in a row they go over both', () => {
+  jest.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ gridTemplateColumns: '160px 160px' }) as CSSStyleDeclaration);
+  globalThis.getComputedStyle = window.getComputedStyle;
+  page = draw(rows(9));
+  stops()[0]!.focus();
+  press('ArrowDown');
+  press('ArrowUp');
+  expect(went.mock.calls).toEqual([[13], [5]]);
+});
+
+test('in what is tried a press and the keys go along that, and the game has no move on the board', () => {
+  page = draw(rows(7, TRIED));
+  expect(current()).toBe('4... pawn d6');
+  expect(stops()).toHaveLength(1);
+  stops()[0]!.focus();
+  press('ArrowDown');
+  press('ArrowUp');
+  expect(tried.mock.calls).toEqual([[2], [1]]);
+  doing(() => [...page.box.querySelectorAll<HTMLElement>('.branch .ply')][1]!.click());
+  expect(tried).toHaveBeenLastCalledWith(2);
+  expect(went).not.toHaveBeenCalled();
+});
+
+test('a grade is said and marked', () => {
+  page = draw(rows(4));
+  const bad = page.box.querySelector('.ply.bad')!;
+  expect(bad.getAttribute('aria-label')).toBe('2... knight c6, blunder');
+  expect(bad.querySelector('em')!.textContent).toBe('??');
+});
+
+test('a step draws the row that it leaves and the one that it comes to, and no other', () => {
+  const said = jest.spyOn(format, 'sayMove');
+  page = draw(rows(8));
+  expect(said.mock.calls.length).toBeGreaterThanOrEqual(GAME.moves.length);
+  said.mockClear();
+  page.again(rows(9));
+  expect(current()).toBe('5. pawn d3');
+  expect(new Set(said.mock.calls.map(([san]) => san)).size).toBeLessThanOrEqual(4);
+  said.mockClear();
+  // The same moves with the same one on the board: nothing at all.
+  page.again(rows(9));
+  expect(said).not.toHaveBeenCalled();
+});
+
+test('without a move there is a sentence, and the rows come with the first one', () => {
+  page = draw(rows(0, null, []));
+  expect(page.box.textContent).toBe('No moves yet');
+  page.again(rows(1, null, GAME.moves.slice(0, 1)));
+  expect(current()).toBe('1. pawn e4');
+  expect(page.box.textContent).not.toContain('No moves yet');
+});

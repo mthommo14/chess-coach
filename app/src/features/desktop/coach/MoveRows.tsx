@@ -74,8 +74,9 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
           <Pair
             key={row.number}
             number={row.number}
-            white={row.white}
-            black={row.black}
+            ply={row.white?.ply ?? row.black!.ply - 1}
+            white={row.white?.san ?? null}
+            black={row.black?.san ?? null}
             on={inRow(row, at) ? at : 0}
             stop={inRow(row, at) ? at : first && inRow(row, least) ? least : 0}
             grades={`${row.white ? (gradeAt(row.white.ply - 1) ?? '') : ''} ${row.black ? (gradeAt(row.black.ply - 1) ?? '') : ''}`}
@@ -93,10 +94,13 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
   );
 }
 
-const Pair = memo(function Pair({ number, white, black, on, stop, grades, onGo }: {
+/** It is given words and numbers and no objects, so that one with the same moves as before is not drawn again. */
+const Pair = memo(function Pair({ number, ply, white, black, on, stop, grades, onGo }: {
   readonly number: number;
-  readonly white: Cell | null;
-  readonly black: Cell | null;
+  /** The place of White's move, also where Black's is the first. */
+  readonly ply: number;
+  readonly white: string | null;
+  readonly black: string | null;
   /** The move of this row that is on the board, and the one that the Tab key stops at; 0 is none of them. */
   readonly on: number;
   readonly stop: number;
@@ -104,12 +108,12 @@ const Pair = memo(function Pair({ number, white, black, on, stop, grades, onGo }
   readonly onGo: (ply: number) => void;
 }) {
   const [forWhite, forBlack] = grades.split(' ').map((grade) => (grade || null) as Graded);
-  const move = (cell: Cell | null, grade: Graded = null) => (cell ? <Move cell={cell} grade={grade} on={cell.ply === on} stop={cell.ply === stop} onPress={onGo} said={`${number}${cell === black ? '...' : '.'} `} /> : <span />);
+  const move = (san: string | null, at: number, dots: string, grade: Graded = null) => (san === null ? <span /> : <Move cell={{ ply: at, san }} grade={grade} on={at === on} stop={at === stop} onPress={onGo} said={`${number}${dots} `} />);
   return (
     <li>
       <span className="num" aria-hidden>{number}</span>
-      {move(white, forWhite)}
-      {move(black, forBlack)}
+      {move(white, ply, '.', forWhite)}
+      {move(black, ply + 1, '...', forBlack)}
     </li>
   );
 });
