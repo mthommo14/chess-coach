@@ -51,7 +51,8 @@ export function writePicture(app: Element): string | null {
 
   const saysOf = (node: Element) => {
     const says: Record<string, string | number> = {};
-    for (const { name, value } of node.attributes) {
+    // They stand on an element in the order in which it was given them, which is another one on a page that has been used.
+    for (const { name, value } of [...node.attributes].sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (SAYS.test(name) && !UNREAD.test(name)) says[name] = name === 'href' && node.localName === 'a' ? '' : short(value);
     }
     if (node instanceof HTMLInputElement) says.value = node.value;

@@ -32,7 +32,7 @@ test('what is seen comes back as it was: the words, the drawings, what is typed,
   app.querySelector('input')!.value = 'Sicilian';
   app.querySelector('.list')!.scrollTop = 70;
   const drawn = drawPicture(writePicture(app)!);
-  expect(drawn.querySelector('.rail')!.outerHTML).toBe('<header class="rail"><button class="tab on" aria-current="page">Caf\u00e9 &amp; &lt;b&gt;</button></header>');
+  expect(drawn.querySelector('.rail')!.outerHTML).toBe('<header class="rail"><button aria-current="page" class="tab on">Caf\u00e9 &amp; &lt;b&gt;</button></header>');
   expect(drawn.querySelector<HTMLElement>('.sheet')!.style.cssText).toBe('transform: translate(4px, 8px); width: 320px;');
   expect(drawn.querySelector('path')!.namespaceURI).toBe('http://www.w3.org/2000/svg');
   expect(drawn.querySelector('img')!.getAttribute('src')).toBe('/pieces/celtic/wK.svg');
@@ -44,8 +44,8 @@ test('what is seen comes back as it was: the words, the drawings, what is typed,
 
 test('a drawing has everything that says how it is drawn: the holes in it, where its words stand, and what happens when it is stretched', () => {
   const drawing =
-    '<svg viewBox="0 0 24 24" preserveAspectRatio="none"><path fill="currentColor" fill-rule="evenodd" d="M0 0h24v24h-24z"></path>' +
-    '<path d="M0 9h9" stroke-width="2" vector-effect="non-scaling-stroke"></path><text x="12" y="12" text-anchor="middle">??</text></svg>';
+    '<svg preserveAspectRatio="none" viewBox="0 0 24 24"><path d="M0 0h24v24h-24z" fill="currentColor" fill-rule="evenodd"></path>' +
+    '<path d="M0 9h9" stroke-width="2" vector-effect="non-scaling-stroke"></path><text text-anchor="middle" x="12" y="12">??</text></svg>';
   expect(again(drawing).innerHTML).toBe(drawing);
 });
 
@@ -61,11 +61,14 @@ test('it is the same text for the same page, which is how the first screen knows
   const inside = '<p class="says">White is a little better here.</p><p class="says">White is a little better here.</p>';
   expect(writePicture(page(inside))).toBe(writePicture(page(inside)));
   expect(writePicture(page(inside))).not.toBe(writePicture(page(inside.replace('better', 'worse'))));
+  // A place that became the open one while the page was used, and one that has been open from the beginning.
+  const [became, began] = ['data-stop="1" aria-current="page"', 'aria-current="page" data-stop="1"'].map((says) => writePicture(page(`<button class="the way to all the games" ${says}>Games</button>`)));
+  expect(became).toBe(began);
 });
 
 test('what is there for a hand or a reader is left out, and so is where a link goes', () => {
   const drawn = again('<span class="sr-only">Board</span><div class="grid"><i data-square="e4"></i></div><a href="/games/g1" data-testid="game" class="game">A game</a><div class="tip">Alt</div>');
-  expect(drawn.innerHTML).toBe('<a href="" class="game">A game</a>');
+  expect(drawn.innerHTML).toBe('<a class="game" href="">A game</a>');
 });
 
 test('what is far out of sight is not looked into, and is as high as it was, so that nothing else moves', () => {
