@@ -91,6 +91,11 @@ def test_a_line_starts_where_the_moves_do():
         ("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 +- 7. Bb3 d6 -/+ who is better?", 14,
          "who is better?"),
         ("1. e4 e5 2. Nf3 Nc6 3. Bb5 ; the Ruy Lopez\n3... a6 4. Ba4 Nf6 5. O-O Be7 += what now?", 10, "what now?"),
+        ("1. e4 e5 2. Nf3 Nc6 3. Bb5 ; the Ruy Lopez\n; as in 1561\n3... a6 what now?", 6, "what now?"),
+        ("1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7; why is Nxf7 good here?", 11,
+         "; why is Nxf7 good here?"),
+        ("Here is my game: 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6; I had White.\nWas 3.Bb5 right?", 6,
+         "Here is my game: ; I had White. Was 3.Bb5 right?"),
     ],
 )  # fmt: skip
 def test_a_line_ends_where_the_moves_do(message, moves, asked):
@@ -117,6 +122,13 @@ def test_the_first_look_is_at_the_move_they_name_or_the_one_that_cost_the_most(b
     assert first.calls(f"Why is Qxe5 bad?\n{GAME}", None) == [worst]
     [asked] = first.calls(f"{GAME}\nWhat about 3.Nf3?", None)
     assert asked.args == {"fen": HANGS, "move": "Nf3"}
+
+
+def test_a_question_after_a_semicolon_is_no_comment_of_the_game():
+    moves = "1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7"
+    [asked] = first.calls(f"{moves}; why is Nxf7 good here?", None)
+    before = typed.game(moves).positions()[-2].fen()
+    assert asked == first.First("explain_move", {"fen": before, "move": "Nxf7"})
 
 
 @pytest.mark.parametrize(
