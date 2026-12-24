@@ -10,6 +10,9 @@ import { Notation } from '../ui';
 import type { Laid } from './branch';
 import { rowsOf, type Cell, type SheetRow } from './sheetRows';
 
+/** Over the first row and under the last. `score.css` has the same. */
+const PADDING = 6;
+
 /** The grades of a row, as one word each, so that a row knows that nothing has changed. */
 type Graded = Grade | null;
 
@@ -41,12 +44,18 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
     opened.current = true;
   }, [shown, moves.length]);
-  // A sheet that is pulled or finds another place has more or fewer rows in sight, and that move is one of them.
+  // A sheet that is pulled or finds another place has more or fewer rows in sight, and that move is one of them. They are
+  // whole ones: what is left under the last of them stays empty.
   const none = rows.length === 0;
   useEffect(() => {
     if (none || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }));
-    observer.observe(list.current!);
+    const root = list.current!;
+    const observer = new ResizeObserver(() => {
+      const row = root.querySelector<HTMLElement>('li:not(.branch)')!.offsetHeight;
+      root.style.setProperty('--rest', `${Math.max(0, root.clientHeight - 2 * PADDING) % row}px`);
+      root.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(root, { box: 'border-box' });
     return () => observer.disconnect();
   }, [none]);
   if (none) return <div className="moves empty">{sentence ? <p>{sentence}</p> : null}</div>;

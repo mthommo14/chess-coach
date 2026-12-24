@@ -32,18 +32,22 @@
 .score-in > .moves {
   flex: 1;
   min-height: 0;
-  padding: 6px 8px;
+  /* Nothing is seen in what is left under the last whole row (coach/MoveRows.tsx). */
+  --foot: calc(100% - var(--rest, 0px));
+  padding: 6px 8px calc(6px + var(--rest, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* The move on the board has one more row in sight before it and after it. */
-  scroll-padding: 34px 0;
-  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent);
+  /* The move on the board has one more row in sight before it and after it, and the list comes to rest with a whole row at its top. */
+  scroll-padding: calc(var(--row) + 6px) 0 calc(var(--row) + 6px + var(--rest, 0px));
+  scroll-snap-type: y proximity;
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(var(--foot) - 8px), transparent var(--foot));
 }
 .moves > li {
   display: grid;
   grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   min-height: var(--row);
+  scroll-snap-align: start;
 }
 .moves .num {
   padding-right: 6px;
@@ -110,7 +114,7 @@
   background: var(--sunk);
 }
 .branch .num {
-  padding: 0 0 0 4px;
+  padding: 0 2px 0 4px;
 }
 .branch .ply {
   padding: 3px 4px;
