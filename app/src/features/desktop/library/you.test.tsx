@@ -1,6 +1,7 @@
 /** The page about the player as it is drawn from what the server gives. */
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { setSite } from '@/api/site';
 import type { Kept, PlayerDetails } from '@/api/types';
 
 import { visit } from '../drive/actions';
@@ -43,6 +44,16 @@ test('without an account the page asks for one', () => {
   const html = page();
   expect(html).toContain('Find my games');
   expect(html).not.toContain('Look for new games');
+});
+
+test('beside the way out of the hosted copy stands whose games are here, or that somebody is signed in', () => {
+  setSite({ hosted: true, access: 'in', players: null });
+  expect(page()).toContain('example_player on Chess.com');
+  provide('player', { ...player, site: null, username: '' });
+  const html = page();
+  setSite({ hosted: false, access: 'in', players: null });
+  for (const words of ['You are signed in', 'Sign out']) expect(html).toContain(words);
+  expect(html).not.toContain('No account');
 });
 
 test('what the coach keeps in mind is there in full, with today in the plan, and says how to change it', () => {

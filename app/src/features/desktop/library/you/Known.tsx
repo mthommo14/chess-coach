@@ -39,7 +39,7 @@ export function Known({ player }: { readonly player: PlayerDetails }) {
       <>
         <Level player={player} />
         <Section title="Your account">
-          <Setting title={accountWords(player)}><Btn look="quiet" onClick={leave}>Sign out</Btn></Setting>
+          <Setting title={player.site ? accountWords(player) : 'You are signed in'}><Btn look="quiet" onClick={leave}>Sign out</Btn></Setting>
         </Section>
       </>
     );
