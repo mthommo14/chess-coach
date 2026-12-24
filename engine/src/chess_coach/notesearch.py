@@ -94,7 +94,7 @@ class _Index:
         self._lock = threading.Lock()
         self._con = sqlite3.connect(":memory:", check_same_thread=False)
         rows = [
-            (n.id, *(" ".join(_words(part)) for part in (n.title, _keywords(n), " ".join([n.text, *_questions(n)]))))
+            (n.id, *(" ".join(words(part)) for part in (n.title, _keywords(n), " ".join([n.text, *_questions(n)]))))
             for n in notes().values()
         ]
         for table, tokenizer in (("stems", "porter unicode61"), ("exact", "unicode61")):
@@ -106,7 +106,7 @@ class _Index:
         self._con.executemany(
             "INSERT INTO phrases VALUES (?, ?)",
             [
-                (n.id, " ".join(_words(p)))
+                (n.id, " ".join(words(p)))
                 for n in notes().values()
                 for p in (n.title, *_keywords(n).split(","), *_questions(n))
             ],
@@ -148,26 +148,38 @@ class _Index:
     def share(self, note: str, text: str) -> float:
         """How much of what a question is about is in this note: 1 when all of its words are."""
         with self._lock:
-            found = [self._term(word) for word in dict.fromkeys(_words(text))]
+            found = [self._term(word) for word in dict.fromkeys(words(text))]
         return sum(term is not None and note in term[2] for term in found) / len(found) if found else 0.0
+
+    def meant(self, text: str) -> list[str]:
+        with self._lock:
+            found = [(word, self._term(word)) for word in dict.fromkeys(words(text))]
+        return list(dict.fromkeys(w for word, term in found for w in (word, term[0] if term else word)))
 
     def search(self, text: str) -> list[str]:
         """The ids of the notes with any of the words, best first."""
         with self._lock:
-            terms = {word: rest for word, *rest in filter(None, map(self._term, dict.fromkeys(_words(text))))}
+            terms = {word: rest for word, *rest in filter(None, map(self._term, dict.fromkeys(words(text))))}
             pairs = [self._scores(f'"{a} {b}"') for a, b in itertools.pairwise(terms)]
             phrase = self._best_phrase([query for query, _ in terms.values()])
-        words = [found for _, found in terms.values()]
+        single = [found for _, found in terms.values()]
         total: dict[str, float] = {}
-        for i in {i for found in words for i in found}:
+        for i in {i for found in single for i in found}:
             # A note with most of the words is a better answer than one that is full of a single rare word.
-            has = sum(i in found for found in words) / len(words)
-            total[i] = has * sum(found.get(i, 0) for found in [*words, *pairs]) + _PHRASE * phrase.get(i, 0)
+            has = sum(i in found for found in single) / len(single)
+            total[i] = has * sum(found.get(i, 0) for found in [*single, *pairs]) + _PHRASE * phrase.get(i, 0)
         return sorted(total, key=lambda i: (-total[i], i))
 
 
-def _words(text: str) -> list[str]:
+def words(text: str) -> list[str]:
+    """The words that say something, as the notes have them."""
     return [w for w in plain(text).split() if w not in _STOP]
+
+
+def meant(text: str) -> list[str]:
+    """The same for a question that is asked of more than the notes: beside a word that they do not have stands the one
+    it may be a misspelling of."""
+    return _index().meant(text)
 
 
 def _keywords(note: Note) -> str:
@@ -235,7 +247,7 @@ def openings_named(text: str, limit: int) -> list[Opening]:
     if len(uci) >= 2:
         found = book.deepest_name(uci)
         return [found] if found else []
-    wanted = [w for w in map(_singular, _words(text)) if w not in _AROUND]
+    wanted = [w for w in map(_singular, words(text)) if w not in _AROUND]
     if not wanted or (len(wanted) == 1 and wanted[0] in _COMMON):
         return []
     # The words as they are first, then what they may be a misspelling of: "kan" is a Sicilian, but not after "caro".
@@ -297,5 +309,5 @@ def about(text: str) -> Note | None:
     best = next(iter(search(text, limit=1)), None)
     if best is None:
         return None
-    named = {_singular(w) for w in _words(best.title)} <= {_singular(w) for w in _words(text)}
+    named = {_singular(w) for w in words(best.title)} <= {_singular(w) for w in words(text)}
     return best if named or _index().share(best.id, text) >= ENOUGH else None

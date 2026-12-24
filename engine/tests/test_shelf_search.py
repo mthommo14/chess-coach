@@ -3,10 +3,11 @@
 import dataclasses
 
 import chess
+import httpx
 import pytest
 
-from chess_coach import knowledge, openings, shelf
-from chess_coach.shelf import passages
+from chess_coach import knowledge, notesearch, openings, shelf
+from chess_coach.shelf import build, passages, stems, vectors
 
 A_BOOK = passages.Passage(
     "book:example-primer/1#0", "example-primer", "book", "Rooks belong behind passed pawns",
@@ -80,3 +81,120 @@ def test_the_position_on_the_board_finds_what_is_about_it():
 
 def test_only_the_kinds_that_were_asked_for():
     assert {f.passage.kind for f in shelf.find("how do i castle", kinds=("answer",), limit=10)} == {"answer"}
+
+
+# ---------- the store ----------
+
+SPACE = ("rook", "king", "pawn", "queen", "clock", "bishop")  # what a made-up vector tells apart
+
+
+def _vector(text: str) -> tuple[float, ...]:
+    said = [text.lower().count(word) + 0.01 for word in SPACE]
+    length = sum(x * x for x in said) ** 0.5
+    return tuple(x / length for x in said) + (0.0,) * (vectors.DIMENSIONS - len(SPACE))
+
+
+@pytest.fixture
+def made_up_vectors(monkeypatch):
+    """Stand-ins for the model that makes vectors. The list has every text it was asked for."""
+    asked: list[str] = []
+
+    def make(texts, patience):
+        asked.extend(texts)
+        return [_vector(text.removeprefix(vectors.ASKED)) for text in texts], 0.001
+
+    monkeypatch.setattr(vectors, "enabled", lambda: True)
+    monkeypatch.setattr(vectors, "_ask", make)
+    vectors._of_questions.cache_clear()
+    yield asked
+    vectors._of_questions.cache_clear()
+
+
+@pytest.fixture
+def with_a_book(data_dir):
+    passages.write(passages.folder() / "example-primer.jsonl", [A_BOOK])
+    return data_dir
+
+
+def test_a_book_is_found_by_its_words_without_any_vector(with_a_book, capsys):
+    build.run()
+    assert "725 passages from 2 sources" in capsys.readouterr().out
+    found = shelf.find("where does the rook go, behind the passed pawn?", kinds=("book",))
+    assert [f.passage for f in found] == [A_BOOK]
+    assert found[0].ranks == {"words": 1, "meaning": None, "position": None}
+
+
+def test_the_meaning_finds_too_and_a_passage_that_both_find_comes_first(with_a_book, made_up_vectors):
+    build.run()
+    found = shelf.find("rook rook rook pawn", limit=40)
+    assert any(f.ranks["meaning"] for f in found) and any(f.ranks["words"] for f in found)
+    assert found[0].ranks["meaning"] and found[0].ranks["words"]
+    assert [f.score for f in found] == sorted((f.score for f in found), reverse=True)
+
+
+def test_no_vector_is_paid_for_twice(with_a_book, made_up_vectors, capsys):
+    build.run()
+    first = len(made_up_vectors)
+    build.run()
+    assert len(made_up_vectors) == first == 725
+    passages.write(passages.folder() / "example-primer.jsonl", [dataclasses.replace(A_BOOK, title="Rooks at work")])
+    build.run()
+    assert len(made_up_vectors) == first + 1
+
+
+def test_a_question_that_goes_on_is_also_looked_for_with_the_last_one_in_front(with_a_book, made_up_vectors):
+    build.run()
+    made_up_vectors.clear()
+    before = ("what is the idea of the sicilian", "Black fights for d4 with a side pawn.")
+    found = shelf.find("and what do i play as white", before=before, limit=5)
+    assert made_up_vectors == [f"{vectors.ASKED}{q}" for q in ("and what do i play as white", f"{before[0]}\nand what do i play as white")]  # fmt: skip # noqa: E501
+    assert any(f.passage.note == "openings/sicilian" for f in found)
+
+
+def test_when_the_vectors_do_not_come_the_words_go_on_alone(with_a_book, made_up_vectors, monkeypatch):
+    build.run()
+
+    def too_slow(texts, patience):
+        raise httpx.ReadTimeout("no answer")
+
+    monkeypatch.setattr(vectors, "_ask", too_slow)
+    found = shelf.find("why cant i castle when the rook is attacked")
+    assert found[0].passage.note == "rules/castling" and all(f.ranks["meaning"] is None for f in found)
+
+
+def test_vectors_of_another_model_are_not_compared_with(with_a_book, made_up_vectors, monkeypatch):
+    build.run()
+    monkeypatch.setattr(vectors, "NAME", "another model")
+    assert all(f.ranks["meaning"] is None for f in shelf.find("rook and pawn"))
+
+
+def test_a_changed_note_is_read_as_it_is_now(with_a_book, monkeypatch):
+    build.run()
+    now = {i: dataclasses.replace(p, text="Changed.") for i, p in passages.of_notes().items()}
+    monkeypatch.setattr(passages, "of_notes", lambda: now)
+    assert {f.passage.text for f in shelf.find("how do i castle", limit=3)} == {"Changed."}
+
+
+def test_two_passages_with_one_id_are_an_error(with_a_book):
+    passages.write(passages.folder() / "example-other.jsonl", [A_BOOK])
+    with pytest.raises(ValueError, match="two passages are called book:example-primer/1#0"):
+        build.run()
+
+
+def test_a_word_that_the_notes_lack_is_looked_for_as_it_is_and_as_what_it_may_mean():
+    assert "zugzwang" in notesearch.meant("zugzwnag") and "zugzwnag" in notesearch.meant("zugzwnag")
+    assert stems.of_question("horses losing") == ["knight", "lose"]
+
+
+def test_a_vector_is_cut_short_and_has_the_length_one():
+    short = vectors._short([3.0, 4.0] + [0.0] * vectors.DIMENSIONS)
+    assert len(short) == vectors.DIMENSIONS and short[:2] == (0.6, 0.8)
+    with pytest.raises(ValueError):
+        vectors._short([1.0, 2.0])
+
+
+def test_nothing_is_sent_unless_it_was_turned_on(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "not a key")
+    monkeypatch.delenv("CHESS_COACH_MEANING", raising=False)
+    monkeypatch.setattr(vectors, "_ask", lambda *a: pytest.fail("it asked"))
+    assert vectors.of_questions(["how do i castle"]) is None
