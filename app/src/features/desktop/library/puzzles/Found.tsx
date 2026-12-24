@@ -19,7 +19,9 @@ export function Found() {
   return (
     <>
       <Back view="puzzles">Puzzles</Back>
-      {found ? (
+      {found?.count === 0 ? (
+        <Page lead="No brilliant move of yours yet." about="A move is brilliant here when it gives something up on purpose and is the best one. I look for them in every game of yours that I go through." />
+      ) : found ? (
         <Page lead={found.count === 1 ? 'You have played one brilliant move.' : `You have played ${found.count.toLocaleString('en')} brilliant moves.`} about={found.count > moves.length ? `The newest ${moves.length} are here.` : 'By the rule of this app: something was given up on purpose, and it was the best move.'}>
           <div className="best">
             <Rows
