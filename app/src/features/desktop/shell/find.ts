@@ -25,7 +25,9 @@ export type Goal =
   | { readonly do: 'practise'; readonly theme: string }
   | { readonly do: 'visit'; readonly view: LibraryView }
   | { readonly do: 'thread'; readonly id: string }
-  | { readonly do: 'teach' | 'play'; readonly opening: Opening }
+  /** How it should go is asked at the row before anything begins. */
+  | { readonly do: 'teach'; readonly opening: Opening }
+  | { readonly do: 'play'; readonly opening: Opening }
   | { readonly do: 'ask'; readonly words: string }
   | { readonly do: 'game'; readonly game: GameSummary }
   | { readonly do: 'set'; readonly set: PuzzleSetSummary }
@@ -154,7 +156,7 @@ const PLACES: readonly Found[] = MENU_PLACES.map(({ goes, label }) => ({ id: `pl
 
 const ends = new WeakMap<Opening, { readonly fen: string; readonly flip: boolean }>();
 /** Where the moves of an opening lead, from the side that it belongs to: the one that made its last move. */
-function endOf(opening: Opening) {
+export function endOf(opening: Opening) {
   let end = ends.get(opening);
   if (!end) {
     const fen = endFen(lineFrom(START_FEN, opening.moves, 'engine'));

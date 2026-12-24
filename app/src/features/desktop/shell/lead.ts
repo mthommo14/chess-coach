@@ -27,7 +27,6 @@ export interface Ways {
   readonly practise: (theme: string) => void;
   readonly visit: (view: LibraryView, at?: string) => void;
   readonly openThread: (id: string) => void;
-  readonly teach: (opening: string, title: string) => void;
   readonly play: (moves: readonly Move[], title: string) => void;
   readonly ask: (words: string) => void;
   readonly openGame: (game: GameSummary) => void;
@@ -58,7 +57,8 @@ export function aheadOf(goal: Goal): string | null {
   }
 }
 
-export function lead(goal: Goal, ways: Ways): void {
+/** A lesson is not among them: it asks at its row how it should go, and begins from there (Search.tsx). */
+export function lead(goal: Exclude<Goal, { readonly do: 'teach' }>, ways: Ways): void {
   switch (goal.do) {
     case 'new':
       return ways.newThread();
@@ -94,8 +94,6 @@ export function lead(goal: Goal, ways: Ways): void {
       return ways.visit(goal.view);
     case 'thread':
       return ways.openThread(goal.id);
-    case 'teach':
-      return ways.teach(goal.opening.name, openingName(goal.opening.name).short);
     case 'play':
       return ways.play(goal.opening.moves, openingName(goal.opening.name).short);
     case 'ask':

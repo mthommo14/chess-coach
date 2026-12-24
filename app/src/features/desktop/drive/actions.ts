@@ -267,17 +267,16 @@ function lookedAtNow(): Position {
   return threads.isLooking(workspace.get()) ? { fen: shownFen(board), orientation: board.orientation } : { fen: START_FEN, orientation: 'white' };
 }
 
-/** A lesson on the board, in a thread of its own. Without `how` it asks there first how the player would like it. */
-export function teach(source: LessonSource, title: string, how?: WalkHow, about: Position = lookedAtNow()) {
-  const board = how ? walkToCome(newId(), title, about) : freeBoard(newId());
+/** A lesson on the board, in a thread of its own. `library/teach.tsx` asks how it should go, where it was asked for. */
+export function teach(source: LessonSource, title: string, how: WalkHow, about: Position = lookedAtNow()) {
+  const board = walkToCome(newId(), title, about);
   const asked = source.opening || /^The /.test(title) ? `Teach me the ${title.replace(/^The /, '')}` : `Teach me this: ${title}`;
   update((space) => threads.startThread(space, newThreadId(), { boards: [board], active: board.id }, now(), { asked }));
   const { id } = workspace.active();
   const options = HOW.map((one) => ({ label: one.label, message: one.message, detail: null, start: { ...source, how: one.how } }));
-  const choices = { prompt: HOW_ASKED, options };
-  tell(id, [mine(asked)], { choices: how ? null : choices });
-  const chosen = options.find(({ start }) => start.how === how);
-  if (chosen) void beginIn(id, chosen, choices);
+  tell(id, [mine(asked)], { choices: null });
+  // When it cannot begin, the ways are offered again in the thread.
+  void beginIn(id, options.find(({ start }) => start.how === how)!, { prompt: HOW_ASKED, options });
 }
 
 // ---------- the library ----------

@@ -37,7 +37,7 @@ export function SearchBox({ known, searches, typing, rest, onMean, onGo }: {
   readonly typing?: boolean;
   readonly rest?: AtRest;
   readonly onMean?: (row: Found | null, byKey: boolean) => void;
-  readonly onGo: (goal: Goal, byKey: boolean) => void;
+  readonly onGo: (goal: Goal, byKey: boolean, at?: Element) => void;
 }) {
   const [typed, setTyped] = useState('');
   /** The kinds of which everything is listed, for the words that are typed. */

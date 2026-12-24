@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Choices as Offer } from '../store/model';
 import { useNumberKeys } from './numberKeys';
 
-export function Choices<One extends Offer>({ choices, own = false, question = null, waits = false, onChoose }: {
+export function Choices<One extends Offer>({ choices, own = false, question = null, waits = false, opens, onChoose }: {
   readonly choices: One | null;
   /** What the app offers by itself. Nobody was asked anything, so it is one quiet row and not a list to choose from. */
   readonly own?: boolean;
@@ -12,30 +12,39 @@ export function Choices<One extends Offer>({ choices, own = false, question = nu
   readonly question?: string | null;
   /** Nothing goes on before one of them is chosen. On a phone other things then make room for the coach's words. */
   readonly waits?: boolean;
-  /** `typed` when it was chosen by its number in the text box, which has to go from there. */
-  readonly onChoose: (choice: One['options'][number], typed: boolean) => void;
+  /** The small menu that one of them opens at its place, by its id. Nothing is chosen until something is chosen there. */
+  readonly opens?: (choice: One['options'][number]) => string | undefined;
+  /** `at` is what was pressed, and `typed` says that it was by its number in the text box, which has to go from there. */
+  readonly onChoose: (choice: One['options'][number], at: Element, typed: boolean) => void;
 }) {
   // What was on show stays while it goes away.
   const [kept, setKept] = useState(choices);
   const [quiet, setQuiet] = useState(own);
-  const [pressed, setPressed] = useState<number | null>(null);
+  const [taken, setTaken] = useState<number | null>(null);
   if (choices && choices !== kept) {
     setKept(choices);
     setQuiet(own);
-    setPressed(null);
+    setTaken(null);
   }
   const row = useRef<HTMLDivElement>(null);
   // Where they are one row that is pushed sideways, new ones begin at the first.
   useLayoutEffect(() => {
     if (row.current) row.current.scrollLeft = 0;
   }, [kept]);
-  const press = (index: number, typed = false) => {
+  const inBox = useRef(false);
+  const press = (index: number, at: Element) => {
+    const typed = inBox.current;
+    inBox.current = false;
     const option = choices?.options[index];
     if (!option) return;
-    setPressed(index);
-    onChoose(option, typed);
+    if (!opens?.(option)) setTaken(index);
+    onChoose(option, at, typed);
   };
-  const aimed = useNumberKeys(choices?.options.map(({ label }) => label) ?? [], press);
+  // By its number it is pressed as by hand, so that what it opens does so at its place.
+  const aimed = useNumberKeys(choices?.options.map(({ label }) => label) ?? [], (index, typed) => {
+    inBox.current = typed;
+    (row.current!.children[index] as HTMLElement).click();
+  });
   if (!kept) return null;
   return (
     <div className={`answers${choices ? '' : ' gone'}`} data-waits={(waits && choices !== null) || undefined} inert={!choices} onTransitionEnd={() => choices || setKept(null)}>
@@ -44,7 +53,7 @@ export function Choices<One extends Offer>({ choices, own = false, question = nu
           {kept.prompt ? <h3>{kept.prompt}</h3> : question ? <h3 className="again" aria-hidden>{question}</h3> : null}
           <div ref={row} className="opts">
             {kept.options.map((option, index) => (
-              <button key={index} type="button" className={`opt${pressed === index || aimed === index ? ' pressed' : ''}`} data-tip={quiet ? option.label : undefined} data-key={quiet ? index + 1 : undefined} onClick={() => press(index)}>
+              <button key={index} type="button" className={`opt${taken === index || aimed === index ? ' pressed' : ''}`} data-tip={quiet ? option.label : undefined} data-key={quiet ? index + 1 : undefined} popoverTarget={opens?.(option)} aria-haspopup={opens?.(option) ? 'menu' : undefined} onClick={(event) => press(index, event.currentTarget)}>
                 {quiet ? null : <kbd aria-hidden>{index + 1}</kbd>}
                 <span>
                   {option.label}

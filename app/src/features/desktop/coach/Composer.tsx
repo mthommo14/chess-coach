@@ -8,6 +8,7 @@ import { setPen } from '../board/pen';
 import { ask, askNext, flip, pasteBoard, playOnBoard, stop, write } from '../drive/actions';
 import { useDraft } from '../drive/data';
 import { useIsDown } from '../engine/engine';
+import { HOW_MENU } from '../library/teach';
 import { AskName } from '../shell/first/AskName';
 import { Paste } from '../shell/Paste';
 import { useViewport } from '../shell/viewport';
@@ -52,9 +53,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   // The game stands still until it runs, so this waits for nothing.
   const starts = startOffers(board, useIsDown() && phone && talk);
   const offers: Offers | null = library !== null ? null : (warningOffers(board) ?? starts ?? asked ?? (talk && status === 'idle' && choicesHere(thread) === null ? byItself : null));
-  const choose = (offer: Offer, typed: boolean) => {
+  const choose = (offer: Offer, at: Element, typed: boolean) => {
     if (typed) write('');
-    press(offer);
+    press(offer, at);
     backToText();
   };
   const send = () => {
@@ -71,8 +72,9 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
       }
     } else {
       write('');
-      if (offer) press(offer);
-      else playOnBoard(uci!);
+      // Its own button is pressed for it, because one can open a small menu there.
+      if (offer) return document.querySelectorAll<HTMLElement>('.answers .opt')[offers!.options.indexOf(offer)]?.click();
+      playOnBoard(uci!);
     }
     backToText();
   };
@@ -120,6 +122,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
           own={offers !== null && (offers === byItself || offers === starts)}
           question={asked && offers === asked ? questionIn(thread.chat.items) : null}
           waits={asked !== null && offers === asked && (board.subject.kind === 'walk' || board.line.moves.length === 0)}
+          opens={({ act }) => (act?.kind === 'opening' || act?.kind === 'teach' ? HOW_MENU : undefined)}
           onChoose={choose}
         />
       </TextBox>

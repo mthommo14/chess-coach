@@ -10,8 +10,8 @@ import { isLow, menuBox } from './measure';
 import { menu, useDrawnMenu, useMenu, type MenuNow } from './menu';
 import { usePulledMenu } from './pull';
 
-/** The bar with the button that opens it, and what has grown out of it. */
-const isInside = (target: EventTarget | null) => target instanceof Element && target.closest('.pill, .unfold') !== null;
+/** The bar with the button that opens it, what has grown out of it, and the small menu that a row of that has opened. */
+const isInside = (target: EventTarget | null) => target instanceof Element && target.closest('.pill, .unfold, .menu:popover-open') !== null;
 const field = () => document.querySelector<HTMLInputElement>('.unfold input');
 
 /** `children` draws what is in the menu, and is asked for as long as anything of it is seen. */
@@ -44,6 +44,8 @@ export function Unfold({ plan, children }: { readonly plan: Plan; readonly child
 function Leaving({ what }: { readonly what: MenuNow['what'] }) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || isComposing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    // A small menu lies over it, and the keys are for that.
+    if (document.querySelector(':popover-open')) return;
     if (event.key === 'Escape' || (event.key === '?' && what === 'keys')) {
       event.preventDefault();
       menu.leave();

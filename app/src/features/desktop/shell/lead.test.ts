@@ -1,7 +1,8 @@
 import type { EncyclopediaFound, GameSummary, LessonSummary, PuzzleSetSummary } from '@/api/types';
 
-import type { Goal } from './find';
 import { lead, type Ways } from './lead';
+
+type Goal = Parameters<typeof lead>[0];
 
 const opening: EncyclopediaFound['openings'][number] = { name: 'Vienna Game: Vienna Gambit', eco: 'C29', moves: [{ uci: 'e2e4', san: 'e4' }] };
 const game = { id: 'g1' } as GameSummary;
@@ -34,7 +35,6 @@ test.each<[Goal, unknown[]]>([
   [{ do: 'practise', theme: 'fork' }, ['practise', 'fork']],
   [{ do: 'visit', view: 'puzzles' }, ['visit', 'puzzles']],
   [{ do: 'thread', id: 't1' }, ['openThread', 't1']],
-  [{ do: 'teach', opening }, ['teach', 'Vienna Game: Vienna Gambit', 'Vienna Gambit']],
   [{ do: 'play', opening }, ['play', opening.moves, 'Vienna Gambit']],
   [{ do: 'ask', words: 'why?' }, ['ask', 'why?']],
   [{ do: 'game', game }, ['openGame', game]],

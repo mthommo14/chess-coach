@@ -265,6 +265,8 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
   useEffect(() => () => lift.current?.(), []);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Tab') return listRef.current!.hidePopover();
+    // Held down, the press that has opened it would choose the first line.
+    if (event.repeat && event.key === 'Enter') return event.preventDefault();
     const rows = [...listRef.current!.querySelectorAll('button')];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     // With no line chosen yet, up is to the last one.

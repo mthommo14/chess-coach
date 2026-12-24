@@ -345,6 +345,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   Only a note with a move to find has "Hint" and "Show me", because its page asks for the move itself.
 - "Learn something else" has things to press and no field of its own: what is not among them is typed into the text box, which asks "What do you want to learn?" on that page (`library/lessons/AnyLesson.tsx`).
 - "Teach me this" asks on the page how the lesson should go, in a small menu at the button (`library/teach.tsx`), and the page stays until one of the ways is chosen.
+  An opening found with the search asks at its row, and what the coach offers asks at its button: whoever leaves the small menu is where they were, and nothing has begun.
   The thread then begins with the lesson: what the page had on its board waits there for the first step, without a word of Stockfish beside it (`walkToCome` in `store/walk.ts`).
 - The browser's Back from a board to the page it was opened on ends where one was: as far down, with the focus on what was pressed there, and that is on the board again (`library/arrive.ts`).
   Any other way to a page begins at its top, and only Games keeps its row and its list then too.

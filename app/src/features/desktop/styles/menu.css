@@ -57,6 +57,11 @@
   pointer-events: auto;
 }
 
+/* The small menu that a row of it opens lies on the same wood, so it is one step lighter. */
+.unfold:not([inert]) ~ .menu {
+  --sheet: var(--ebony-2);
+}
+
 /* ---------- the field, where the bar was ---------- */
 
 /* It comes first for the keyboard and stands last, beside the button of the bar. */

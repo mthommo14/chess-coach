@@ -1,8 +1,9 @@
 // The menu of the pill as it looks: one field, and over it the places, or what was found for the words in it. Search.tsx
 // gives it both.
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { Icon } from '../Icon';
+import { HOW_MENU } from '../library/teach';
 import { SmallBoard } from '../Mini';
 import { bestOf, isSentence, signOf, type Found, type Goal, type Group } from './find';
 import { isComposing } from './keymap';
@@ -32,7 +33,8 @@ export function Finder({ typed, words = fieldWords(false), found, searching, typ
   readonly onMore: (group: Group) => void;
   /** This one is pointed at, or stands first for the words that are typed. */
   readonly onMean?: (row: Found | null, byKey: boolean) => void;
-  readonly onGo: (goal: Goal, byKey: boolean) => void;
+  /** `at` is the row, when it was pressed. */
+  readonly onGo: (goal: Goal, byKey: boolean, at?: Element) => void;
 }) {
   /** The row that was chosen. It stays chosen when the server's answer puts others above it. */
   const [chosen, setChosen] = useState<{ readonly id: string; readonly byKey: boolean } | null>(null);
@@ -48,9 +50,11 @@ export function Finder({ typed, words = fieldWords(false), found, searching, typ
   /** Enter was pressed with no row chosen, while the best one was still of the words before. The best one is taken when both searches have answered what is typed now. */
   const early = useRef(false);
 
-  const go = (row: Found | undefined, byKey: boolean) => {
+  const go = (row: Found | undefined, byKey: boolean, pressed?: Element) => {
     if (!row) return;
-    if (row.goal.do !== 'more') return onGo(row.goal, byKey);
+    // How a lesson should go is asked at its row, so by key that is pressed as by hand.
+    if (row.goal.do === 'teach' && !pressed) return document.getElementById(`found-${found.indexOf(row)}`)?.click();
+    if (row.goal.do !== 'more') return onGo(row.goal, byKey, pressed);
     // The first of the rest is in the place of the row that was pressed, and the hand is still there.
     setChosen({ id: row.goal.next, byKey: false });
     onMore(row.goal.group);
@@ -93,7 +97,8 @@ export function Finder({ typed, words = fieldWords(false), found, searching, typ
     onPointerMove: ({ pointerType, movementX, movementY }: PointerEvent) => {
       if (row.id !== chosen?.id && pointerType !== 'touch' && (movementX !== 0 || movementY !== 0)) setChosen({ id: row.id, byKey: false });
     },
-    onClick: () => go(row, false),
+    popoverTarget: row.goal.do === 'teach' ? HOW_MENU : undefined,
+    onClick: (event: MouseEvent) => go(row, false, event.currentTarget),
   });
   const placeOf = ({ goal }: Found): Goes | null => (goal.do === 'visit' ? goal.view : goal.do === 'begin' ? 'play' : null);
   const pictured = (empty && best && placeOf(best)) || (rest?.here && rest.here !== 'you' ? rest.here : 'games');

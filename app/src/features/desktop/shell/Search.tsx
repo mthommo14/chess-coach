@@ -10,11 +10,12 @@ import { AHEAD_MS } from '../ahead';
 import { setAppearance, useAppearance, wornColor } from '../appearance';
 import { glimpse } from '../board/glimpse';
 import { focusBoard, newGame, newGameForTwo, setUp } from '../board/play/open';
-import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, teach, visit } from '../drive/actions';
+import { ask, flip, newThread, openGame, openLesson, openSet, openThread, openWalk, playStockfish, visit } from '../drive/actions';
 import { readAhead, useEncyclopedia, useLessons, usePlayer, useRows, useSets, useWalks } from '../drive/data';
 import { openWhenMade } from '../drive/sets';
 import { messageOf } from '../drive/walks';
 import { refreshGames, useGames } from '../games';
+import { teachPress } from '../library/teach';
 import { useScheme } from '../scheme';
 import { endFen, lineFrom } from '../store/line';
 import { other, START_FEN, turnOf, type LibraryView } from '../store/model';
@@ -25,7 +26,7 @@ import { hasGame } from '../take/take';
 import { showToast } from '../toast';
 import { Foot, Picture } from './AtRest';
 import { back } from './boards/back';
-import type { Found, Goal } from './find';
+import { endOf, openingName, type Found, type Goal } from './find';
 import { menu } from './fold/menu';
 import { aheadOf, lead, type Ways } from './lead';
 import { SearchBox, type Searches } from './SearchBox';
@@ -74,7 +75,6 @@ const WAYS: Omit<Ways, 'paste'> = {
   refresh: () => void refreshGames(DAYS),
   visit,
   openThread,
-  teach: (opening, title) => teach({ opening }, title),
   play: playOpening,
   ask,
   openGame,
@@ -97,6 +97,19 @@ function go(what: () => void) {
   what();
   const to = workspace.get().library;
   if (to !== null && to !== from && !lastWasKey()) requestAnimationFrame(() => document.querySelector<HTMLElement>('.leaf:not([data-left]) .scroll')?.focus({ preventScroll: true }));
+}
+
+/** How a lesson should go is asked at its row, and the menu stays with it until that is chosen. */
+function learn(opening: Extract<Goal, { readonly do: 'teach' }>['opening'], at: Element) {
+  const { fen, flip } = endOf(opening);
+  const about = { fen, orientation: flip ? 'black' : 'white' } as const;
+  teachPress({ opening: opening.name }, openingName(opening.name).short, about, (begin) => {
+    if (lastWasKey()) atOnce();
+    go(() => {
+      begin();
+      back.close();
+    });
+  }).run(at);
 }
 
 /** Reads what a row leads to, and has the board show it for as long as it is meant. */
@@ -152,7 +165,8 @@ export function Search({ places, typing, touch, onPaste, onHome, onBoards }: {
     touch,
   };
   // What was chosen with a key is there at once.
-  const onGo = (goal: Goal, byKey: boolean) => {
+  const onGo = (goal: Goal, byKey: boolean, at?: Element) => {
+    if (goal.do === 'teach') return void (at && learn(goal.opening, at));
     if (byKey) atOnce();
     go(() => {
       lead(goal, { ...WAYS, paste: onPaste });

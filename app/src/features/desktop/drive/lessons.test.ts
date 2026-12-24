@@ -195,8 +195,9 @@ describe('an answer about a step that comes when the lesson has gone on to anoth
 });
 
 test('what is asked for reads as a sentence, whatever the title is', () => {
-  const asked = (...what: Parameters<typeof teach>) => {
-    teach(...what);
+  jest.spyOn(api, 'startWalk').mockReturnValue(new Promise(() => undefined));
+  const asked = (source: Parameters<typeof teach>[0], title: string) => {
+    teach(source, title, 'together');
     return workspace.active().asked;
   };
   expect(asked({ note: 'openings/vienna' }, 'The Vienna Game')).toBe('Teach me the Vienna Game');
