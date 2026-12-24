@@ -1,5 +1,5 @@
 import { planOf, type Frame, type Lying } from '../../geometry';
-import { BAR, barBox, menuBox, pageBox } from './measure';
+import { BAR, barBox, isLow, menuBox, pageBox } from './measure';
 
 const FRAMES: readonly Frame[] = [
   { width: 1440, height: 900 }, { width: 1920, height: 1080 }, { width: 1100, height: 800 }, { width: 1024, height: 560 }, { width: 390, height: 844 }, { width: 320, height: 568 }, { width: 844, height: 390 }, { width: 820, height: 1180 },
@@ -28,6 +28,17 @@ test('a pill that had more to say stays as wide while the menu is open, so that 
   // It was never measured, or there is no room for more.
   expect(menuBox(plan, places(0))!.w).toBe(BAR);
   expect(menuBox(plan, places(5000))!.w).toBe(plan.things.pill!.w);
+});
+
+test('over the keyboard of a phone there is no room for all of the menu, and it says so', () => {
+  const low = (frame: Frame, finding: number | null) => {
+    const plan = planOf(frame, { finding });
+    return isLow(plan, 'places', menuBox(plan, places(BAR))!);
+  };
+  for (const frame of FRAMES) expect(low(frame, null)).toBe(false);
+  expect(low({ width: 390, height: 844 }, 508)).toBe(false);
+  expect(low({ width: 360, height: 740 }, 440)).toBe(true);
+  expect(low({ width: 844, height: 390 }, 190)).toBe(true);
 });
 
 test('a finger has higher rows, and the sheet of the keys takes the whole place of the pill', () => {

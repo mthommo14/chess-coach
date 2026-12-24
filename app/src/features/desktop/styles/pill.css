@@ -263,6 +263,9 @@
   .pill .btn {
     padding: 0 12px;
   }
+  .pill .btn.of-said {
+    padding: 0 10px;
+  }
   .pill .told.move {
     min-width: 72px;
     margin-left: 4px;

@@ -33,6 +33,9 @@ export function menuBox(plan: Plan, { what, width }: Pick<MenuNow, 'what' | 'wid
   return boxOf({ x: middle(pill, w), y: pill.y + PILL - h, w, h }, ROUND);
 }
 
+/** There is no room for all of it, as over the keyboard of a phone: the names stand there alone, and scroll. */
+export const isLow = ({ hold }: Plan, what: MenuNow['what'], { h }: Pick<Rect, 'h'>): boolean => h < HIGH[what][hold];
+
 export function pageBox({ hold, things: { leaf } }: Plan): Box | null {
   return leaf && boxOf(leaf, ...LEAF[hold]);
 }

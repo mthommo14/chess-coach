@@ -6,7 +6,7 @@ import type { Plan } from '../../geometry';
 import { isComposing } from '../keymap';
 import { isSame } from '../table/way';
 import { ebonyRef, shadowRef, wordsRef } from './fold';
-import { menuBox } from './measure';
+import { isLow, menuBox } from './measure';
 import { menu, useDrawnMenu, useMenu, type MenuNow } from './menu';
 import { usePulledMenu } from './pull';
 
@@ -30,7 +30,7 @@ export function Unfold({ plan, children }: { readonly plan: Plan; readonly child
       <i ref={ebonyRef} className="ebony" data-open={now ? '' : undefined} aria-hidden />
       <div ref={wordsRef} className="unfold" data-ground="ebony" inert={!now}>
         {box ? (
-          <div className="panel" role="dialog" aria-label={drawn.what === 'keys' ? 'All keys' : 'Menu and search'} data-hold={plan.hold} style={{ left: box.x, top: box.y, width: box.w, height: box.h }} {...pulled}>
+          <div className="panel" role="dialog" aria-label={drawn.what === 'keys' ? 'All keys' : 'Menu and search'} data-hold={plan.hold} data-low={isLow(plan, drawn.what, box) ? '' : undefined} style={{ left: box.x, top: box.y, width: box.w, height: box.h }} {...pulled}>
             {children(drawn, box.w)}
           </div>
         ) : null}

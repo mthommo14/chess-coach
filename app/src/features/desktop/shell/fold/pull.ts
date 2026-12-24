@@ -48,7 +48,7 @@ function begin(): Pull | null {
   };
 }
 
-/** What was found is a list that scrolls under the finger, and in the field a finger puts the cursor somewhere. */
-const isBare = (target: Element) => target.closest('.finds, input') === null;
+/** A list that scrolls goes with the finger, and in the field a finger puts the cursor somewhere. */
+const isBare = (target: Element) => target.closest('.finds, [data-low] > .menu-places, input') === null;
 
 export const usePulledMenu = () => usePulled(begin, { after: STILL, on: isBare });

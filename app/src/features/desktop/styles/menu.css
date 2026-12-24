@@ -136,6 +136,18 @@
   font: var(--t-small);
 }
 
+/* Over the keyboard of a phone there is only room for the names. */
+.panel[data-low] > .menu-foot,
+.panel[data-low][data-hold='side'] .pictured {
+  display: none;
+}
+.panel[data-low] > .menu-places {
+  padding-bottom: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+}
+
 /* ---------- under them ---------- */
 
 .menu-foot {
@@ -228,6 +240,7 @@
   margin-bottom: 52px;
   padding: 6px 10px 0;
   overflow-y: auto;
+  mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
   outline: 0;
   font: var(--t-ui);
 }
@@ -274,7 +287,8 @@
 .panel:not([data-hold='table']) {
   touch-action: none;
 }
-.panel > .finds {
+.panel > .finds,
+.panel[data-low] > .menu-places {
   touch-action: pan-y;
 }
 .panel:not([data-hold='table']) .place {
