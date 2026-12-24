@@ -25,7 +25,7 @@ import traceback
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from pathlib import Path
 
-from evals import bank_cases, client, money, world
+from evals import bank_cases, client, money, threads, world
 from evals.cases import CASES, Case
 from evals.checks import EVERY, MCP_ONLY
 from evals.held_out import HELD_OUT
@@ -34,12 +34,15 @@ from evals.teaching import TEACHING
 OUT = money.OUT
 WRITTEN = {"cases": CASES, "held-out": HELD_OUT, "teaching": TEACHING}
 BANK = ("quick", "tuning", "held_out")
+THREADS = tuple(threads.PARTS)
 MOST_A_TALK = 0.05  # dollars: the coach's own daily limit, and each conversation has a day of its own
 GIVE_UP = 4  # questions in a row that end in an error: then it is the program, and not the questions
 WAIT_SECONDS = 900  # for one conversation, engine and all
 
 
 def load(part: str) -> list[Case]:
+    if part in THREADS:
+        return threads.cases(part)
     return bank_cases.cases(part) if part in BANK else WRITTEN[part]
 
 
@@ -65,7 +68,7 @@ async def run_case(
     n: int,
 ) -> dict:
     from chess_coach import state
-    from chess_coach.coach import engine
+    from chess_coach.coach import engine, trace
 
     # A place of its own each time: Windows may not have let go of the files of the conversation before.
     data = Path(tempfile.mkdtemp(prefix=f"data-{case.name}-", dir=folder))
@@ -82,6 +85,7 @@ async def run_case(
         failed = {name: why for name, check in checks.items() if (why := check(talk))}
         (folder / f"{case.name}.{n}.md").write_text(_transcript(case, talk, failed), encoding="utf-8")
         kept = dataclasses.asdict(talk) | {"case": case.name, "job": case.job, "about": case.about}
+        kept["traces"] = trace.last(len(talk.turns))[::-1]  # how it came to each answer; the data is this talk's alone
         (folder / f"{case.name}.{n}.json").write_text(json.dumps(kept, indent=1), encoding="utf-8")
         row |= {
             "checks": len(checks), "failed": failed,
@@ -152,8 +156,8 @@ def _arguments() -> argparse.Namespace:
     ap.add_argument("--model", default="claude-opus-5-6")
     ap.add_argument("--route", help="for a paid model: the providers to ask, in order, with commas between")
     ap.add_argument("--effort", choices=["none", "low", "medium", "high"])
-    ap.add_argument("--part", choices=[*WRITTEN, *BANK], default="cases",
-                    help="which questions; held-out and held_out are kept apart from tuning")  # fmt: skip
+    ap.add_argument("--part", choices=[*WRITTEN, *BANK, *THREADS], default="cases",
+                    help="which questions; those with held out in the name are kept apart from tuning")  # fmt: skip
     ap.add_argument("--only", nargs="*", default=[], help="case names or jobs")
     ap.add_argument("--first", type=int, help="only this many of them")
     ap.add_argument("--repeat", type=int, default=1)

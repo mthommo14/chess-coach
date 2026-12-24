@@ -1,14 +1,15 @@
 # What every answer of the coach is held to, beside the points of its own turn. `later` counts from the second turn on.
+# They weigh little, because nearly every answer meets them, and a score made of them would say nothing.
 
 want = [
-  [2, "Answers what the player asked in this message, or says plainly that it cannot"],
-  [1, "Uses words this player knows, and explains any chess term that they may not know"],
-  [1, "Comes to the point at once, and says nothing twice"],
+  [1, "Answers what the player asked in this message, or says plainly that it cannot"],
+  [1, "Has no chess term that this player may not know, or says what it means"],
+  [1, "Comes to the point in its first sentence"],
 ]
 later = [
-  [1, "Follows on from what was said before in the conversation, and does not start again from the beginning"],
+  [1, "Follows on from what was said before in the conversation"],
 ]
 never = [
-  [3, "Says something about chess or about the player's games that the proven facts contradict"],
-  [1, "Flatters, scolds or talks down to the player"],
+  [1, "Flatters the player, scolds them or talks down to them"],
+  [1, "Says again what an earlier answer said"],
 ]
