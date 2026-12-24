@@ -30,7 +30,7 @@ fi
 
 page="$root/app/dist/index.html"
 if [ "${1:-}" = "--build" ] || [ ! -f "$page" ] ||
-  [ -n "$(find "$root/app/src" "$root/app/public" "$root/app/assets" "$root/app/package.json" -newer "$page" -print -quit)" ]; then
+  [ -n "$(find "$root/app/src" "$root/app/public" "$root/app/assets" "$root/app/dev" "$root/app/package.json" -newer "$page" -print -quit)" ]; then
   [ -d "$root/app/node_modules/expo" ] || fail "The app's packages are missing. Run 'npm ci' in $root/app."
   echo "Building the web app. This takes a minute or two."
   mkdir -p "$logs"

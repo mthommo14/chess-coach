@@ -64,7 +64,7 @@ function Test-WebAppStale {
     $page = Join-Path $AppDir 'dist\index.html'
     if (-not (Test-Path $page)) { return $true }
     $built = (Get-Item $page).LastWriteTimeUtc
-    $sources = @('src', 'public', 'assets', 'package.json') | ForEach-Object { Join-Path $AppDir $_ }
+    $sources = @('src', 'public', 'assets', 'dev', 'package.json') | ForEach-Object { Join-Path $AppDir $_ }
     $newer = Get-ChildItem -Path $sources -Recurse -File | Where-Object { $_.LastWriteTimeUtc -gt $built } | Select-Object -First 1
     return $null -ne $newer
 }

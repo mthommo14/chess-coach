@@ -83,7 +83,7 @@ not_published() {
 stockfish="$root/engine/node_modules/stockfish/bin"
 [ -f "$stockfish/stockfish-19-lite-single.js" ] || fail "Stockfish is missing. Run 'npm ci' in $root/engine."
 if [ "$only_stage" = no ]; then
-  for tool in vercel npx python3; do command -v "$tool" >/dev/null || fail "$tool was not found."; done
+  for tool in vercel npm python3; do command -v "$tool" >/dev/null || fail "$tool was not found."; done
   [ -d "$root/app/node_modules/expo" ] || fail "The app's packages are missing. Run 'npm ci' in $root/app."
   scope="$(setting CHESS_COACH_VERCEL_SCOPE)"
   [ -n "$scope" ] || fail "Set CHESS_COACH_VERCEL_SCOPE in $root/.env to your Vercel team."
@@ -129,7 +129,7 @@ if [ "$only_stage" = yes ]; then
 fi
 
 echo "Building the web app. This takes a minute or two."
-(cd "$root/app" && npx expo export --platform web --output-dir "$staging/public") >"$staging/build.log" 2>&1 ||
+(cd "$root/app" && npm run build:web -- "$staging/public") >"$staging/build.log" 2>&1 ||
   fail "The build failed. See $staging/build.log."
 rm "$staging/build.log"
 # The mark that makes the page wait for the sign-in before it shows anything (app/src/api/site.ts).

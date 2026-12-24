@@ -68,7 +68,7 @@ All commands run from `app/`.
 |---|---|
 | `npm start` | Start the Expo dev server, proxying `/api` to the backend on `127.0.0.1:8000`. |
 | `npm run start:mock` | Start the mock backend and the Expo dev server proxying to it. Extra arguments go to `expo start`, for example `npm run start:mock -- --tunnel`. The mock serves the phone app only; the web workspace needs the real backend. |
-| `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves. |
+| `npm run build:web` | Build the web app into `dist/`, which `chess-coach serve` serves, or into a folder of your own: `npm run build:web -- <folder>`. It is Expo's export and what `dev/build-web.js` does to the page after it, so do not call the export by itself. |
 | `npm run web` | Start the dev server and open the web target. |
 | `npm run mock` | Start only the mock backend on `127.0.0.1:8010` (`--port` or `MOCK_API_PORT` to change it). |
 | `npm run typecheck` | Type check with `tsc --noEmit`. |
@@ -82,7 +82,6 @@ All commands run from `app/`.
 | `npm run icons` | Draw the app's icons and the favicon from the mark in `Brand.tsx`. It needs `CHROME=/path/to/chrome`. |
 | `npm run about` | Rebuild `public/about.html` from `THIRD_PARTY_NOTICES.md`. |
 | `npx expo export --platform ios` | Prove the iOS bundle builds (output in `dist/`). |
-| `npx expo export --platform web` | Build the web target (output in `dist/`). |
 
 ## How the app reaches the backend
 

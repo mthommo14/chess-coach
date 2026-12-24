@@ -63,7 +63,7 @@ def installed(tmp_path):
     tree = tmp_path / "tree"
     shutil.copytree(shell.SCRIPTS, tree / "scripts")
     (tree / "engine" / "node_modules" / "stockfish").mkdir(parents=True)
-    for folder in ("src", "public", "assets", "dist"):
+    for folder in ("src", "public", "assets", "dev", "dist"):
         (tree / "app" / folder).mkdir(parents=True)
     (tree / "app" / "package.json").write_text("{}")
     page = tree / "app" / "dist" / "index.html"
@@ -181,8 +181,8 @@ class Site:
         builds = '[ "$1" != build ] || mkdir -p .vercel/output/functions/api.func .vercel/output/static'
         shell.stand_in(self.first, "vercel", f"{says}\n{builds}")
         page = """echo '<html lang="en"></html>' >"$out/index.html\""""
-        folder = 'while [ $# -gt 1 ]; do [ "$1" != --output-dir ] || out="$2"; shift; done'
-        shell.stand_in(self.first, "npx", f'{folder}\nmkdir -p "$out"\n{page}')
+        folder = '[ "$1 $2 $3" = "run build:web --" ] || exit 1\nout="$4"'
+        shell.stand_in(self.first, "npm", f'{folder}\nmkdir -p "$out"\n{page}')
         shell.stand_in(self.first, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"')
 
     def git(self, *words: str) -> str:
