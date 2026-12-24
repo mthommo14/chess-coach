@@ -1,7 +1,7 @@
 ---
 title: How pawns move
 level: beginner
-keywords: pawn moves forward, two squares first move, can a pawn go backwards, pawn takes diagonally, pawn blocked, which way do pawns go, how far can a pawn move, how many squares a pawn moves, one or two squares, which way pawns move, how pawns capture, first move two squares, can pawns go backwards
+keywords: pawn moves forward, two squares first move, can a pawn go backwards, pawn takes diagonally, pawn blocked, which way do pawns go, how far can a pawn move, how many squares a pawn moves, one or two squares, which way pawns move, how pawns capture, first move two squares, can pawns go backwards, pawn gives check, pawn checkmate, can a pawn check the king
 related: rules/en-passant, rules/promotion, strategy/pawn-structure
 ---
 
@@ -27,6 +27,10 @@ A pawn that reaches the far side becomes another piece.
 - Can a pawn jump over a piece when it goes two squares?
   It cannot jump.
   Both squares in front of it have to be empty.
+- Can a pawn give check or checkmate?
+  A pawn can do both.
+  It attacks the two squares diagonally in front of it, so a king on one of them is in check.
+  It is mate when he cannot take the pawn and has no safe square.
 
 ## Boards
 

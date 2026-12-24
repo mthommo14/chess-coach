@@ -1,7 +1,7 @@
 ---
 title: Reading and writing moves
 level: beginner
-keywords: chess notation, algebraic notation, what does Nf3 mean, what does O-O mean, what does x mean, plus sign, hash sign, exclamation mark, question mark, coordinates, files and ranks, letters, letters and numbers, O-O, symbols
+keywords: chess notation, algebraic notation, what does Nf3 mean, what does O-O mean, what does x mean, plus sign, hash sign, exclamation mark, question mark, coordinates, files and ranks, letters, letters and numbers, O-O, symbols, 1-0, 0-1, 1/2-1/2, half, result of a game, two knights to the same square, Nbd2, N5f3, e.p., ep, P-K4, Kt-KB3, old notation, descriptive notation, old chess book moves
 related: tournaments/writing-moves-down, computers/pgn-and-fen
 ---
 
@@ -41,6 +41,21 @@ The rest is small signs:
   Without a capital letter it is a pawn: e4 means a pawn goes to e4.
   Ne4 means a knight goes there.
   K, Q, R, B and N are the king, queen, rook, bishop and knight.
+- What do 1-0, 0-1 and 1/2-1/2 mean?
+  They are the result, with White's points first: 1-0 is a win for White, 0-1 a win for Black, and 1/2-1/2 a draw.
+  It says who won and not how.
+- Two of my knights can go to the same square. How do I write that?
+  Add the letter of the file it comes from: Nbd2 is the knight from the b-file.
+  If both stand on the same file, add the number of the row instead: N5f3 is the one from the fifth row.
+  Rooks work the same way.
+- What does e.p. mean?
+  It stands for en passant, the pawn capture of a pawn that has just gone two squares.
+  In a list of moves you may see exd6 e.p., and many people leave the e.p. out.
+- What does P-K4 mean in an old chess book?
+  It is the old English way to write moves: pawn to the fourth square of the king's file, which is e4 for White.
+  Black counts from his own side, so his P-K4 is e5.
+  Kt or N is a knight.
+  Books changed to today's letters around 1980.
 
 ## Boards
 

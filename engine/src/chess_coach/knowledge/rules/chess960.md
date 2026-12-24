@@ -1,7 +1,7 @@
 ---
 title: Chess960
 level: everyone
-keywords: fischer random, freestyle chess, shuffled pieces, random starting position, 960 positions
+keywords: fischer random, freestyle chess, shuffled pieces, random starting position, 960 positions, king already on g1, king does not move when castling, castle in freestyle chess
 related: people/fischer, openings/principles
 ---
 
@@ -21,3 +21,7 @@ It is also played as Fischer Random or Freestyle chess.
   King and rook end on their usual squares, wherever they started.
   For White that is king g1 and rook f1, or king c1 and rook d1.
   The other rules of castling stay the same.
+- In Chess960 my king already stands on g1. How do I castle?
+  On the short side only the rook moves then, to f1.
+  The rules are the usual ones: king and rook have not moved, nothing else stands in between, and the king is not in check and crosses no attacked square.
+  In other positions both move, or only the king.

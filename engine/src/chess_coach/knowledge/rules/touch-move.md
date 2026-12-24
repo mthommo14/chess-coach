@@ -1,7 +1,7 @@
 ---
 title: Touch-move
 level: beginner
-keywords: touched a piece, have to move it, take a move back, let go of the piece, j'adoube, I adjust, change my mind, touched the wrong piece, touched a piece have to move it, took my hand off the piece, change my mind about a move
+keywords: touched a piece, have to move it, take a move back, let go of the piece, j'adoube, I adjust, change my mind, touched the wrong piece, touched a piece have to move it, took my hand off the piece, change my mind about a move, touched a piece that cannot move
 related: tournaments/first-tournament, rules/illegal-moves
 ---
 
@@ -20,6 +20,9 @@ At home you can agree on kinder rules, but agree before the game.
 - Can I take a move back?
   In a tournament you cannot: once you let go of a piece, the move stands.
   In a friendly game you may agree on it before you start.
+- I touched a piece that cannot move. What happens?
+  Nothing: if the piece has no legal move, you may play any other move.
+  The same goes for an enemy piece you touched and cannot take.
 
 ## Practise
 

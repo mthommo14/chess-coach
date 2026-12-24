@@ -1,7 +1,7 @@
 ---
 title: Not enough pieces to give mate
 level: beginner
-keywords: insufficient material, dead position, just a king left, bishop and king against king, knight and king against king, can you win with a bishop, only kings, win with only a bishop and king, win with only a knight, only kings left, not enough pieces to mate, bare king, only a king left
+keywords: insufficient material, dead position, just a king left, bishop and king against king, knight and king against king, can you win with a bishop, only kings, win with only a bishop and king, win with only a knight, only kings left, not enough pieces to mate, bare king, only a king left, win without a queen, lost my queen can I still win, dead position, blocked position draw, only kings and pawns left
 related: rules/draws, endgames/two-knights, rules/flag-fall
 ---
 
@@ -20,6 +20,13 @@ Two knights against a lone king cannot force mate, but the game does not stop, b
   A queen or a rook with the king is enough, and so are two bishops, or a bishop and a knight.
   One bishop or one knight is not.
   One pawn is enough to play on, because it can become a queen.
+- Can I still win without my queen?
+  You can: one rook with your king is enough for checkmate, and any pawn can become a new queen.
+  So after losing her, keep your pawns and your rooks, and keep playing.
+- What is a dead position?
+  One in which neither side could give mate by any series of legal moves, even if both helped.
+  The game is a draw at that moment.
+  If a mate is possible with help, even a silly one, the position is not dead, and the clock still counts.
 
 ## Boards
 

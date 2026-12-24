@@ -1,7 +1,7 @@
 ---
 title: Threefold repetition
 level: beginner
-keywords: same position three times, repeat moves, repetition draw, 3 fold, fivefold, moving back and forth, same position again and again, repeating moves, threefold repetition draw
+keywords: same position three times, repeat moves, repetition draw, 3 fold, fivefold, moving back and forth, same position again and again, repeating moves, threefold repetition draw, wrong draw claim, claim a draw wrongly, play the move before claiming, en passant pinned repetition
 related: rules/draws, tactics/perpetual-check
 ---
 
@@ -26,3 +26,14 @@ If you are winning, watch for it: a repetition is the easiest way to give away h
 - How do I claim a draw by repetition?
   Over the board, call the arbiter when it is your turn and before you touch a piece, and say which move makes it three times.
   Websites usually stop the game by themselves at the third time.
+- What happens if my draw claim is wrong?
+  The game goes on, and your opponent gets two extra minutes in a slow game, or one in rapid and blitz.
+  If you claimed with a move you were about to play, you must play it.
+  So check your scoresheet before you call the arbiter.
+- Do I play the move that repeats the position, or claim first?
+  Claim first: write the move down, do not play it, and tell the arbiter that it brings the position up for the third time.
+  Once you have played it, it is the opponent's turn, and only he can claim.
+- Does the first position count if en passant looked possible but the pawn was pinned?
+  It counts.
+  Positions are the same when all the possible moves are the same, and a capture that would leave the king in check was never possible.
+  If the capture was legal the first time, that position does not count.

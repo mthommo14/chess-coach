@@ -1,7 +1,7 @@
 ---
 title: Stalemate
 level: beginner
-keywords: no legal moves, no moves left but not in check, draw when winning, why was it a draw, difference between checkmate and stalemate, king not in check but no legal moves
+keywords: no legal moves, no moves left but not in check, draw when winning, why was it a draw, difference between checkmate and stalemate, king not in check but no legal moves, trapped the king and it was a draw, he could not move, I trapped him, king cannot move draw
 patterns: endgame_slip
 themes: endgame
 related: endgames/queen-mate, rules/draws, rules/check-and-mate

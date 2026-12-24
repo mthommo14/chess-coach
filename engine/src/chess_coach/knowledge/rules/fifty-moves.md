@@ -1,7 +1,7 @@
 ---
 title: The fifty-move rule
 level: beginner
-keywords: 50 moves, fifty move draw, 75 moves, no captures and no pawn moves, how many moves to checkmate, nobody captured anything for a long time
+keywords: 50 moves, fifty move draw, 75 moves, no captures and no pawn moves, how many moves to checkmate, nobody captured anything for a long time, mate on the 75th move, checkmate on move 75, seventy-five move rule, he only has his king and keeps running
 related: rules/draws, endgames/bishop-and-knight-mate, endgames/rook-mate
 ---
 
@@ -20,3 +20,6 @@ King and rook need at most sixteen moves with best play, so there is time, but n
 - What is the fifty-move rule?
   After fifty moves by each side with no capture and no pawn move, a player can claim a draw.
   Every capture and every pawn move starts the count again.
+- Is checkmate on the seventy-fifth move still a win?
+  It is a win.
+  After seventy-five moves by each side without a capture or a pawn move the game is drawn by itself, but a checkmate on the last of them comes first.

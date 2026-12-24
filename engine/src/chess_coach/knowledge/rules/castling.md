@@ -1,7 +1,7 @@
 ---
 title: Castling
 level: beginner
-keywords: castle kingside, castle queenside, O-O, O-O-O, king and rook move together, why can't I castle, castle out of check, castle through check, rook attacked, why am I not allowed to castle, when can I castle, castle after the king moved
+keywords: castle kingside, castle queenside, O-O, O-O-O, king and rook move together, why can't I castle, castle out of check, castle through check, rook attacked, why am I not allowed to castle, when can I castle, castle after the king moved, why won't it let me castle, castle nothing in the way, castle twice, castle with a promoted rook, castle with a new rook
 patterns: opening_slip
 themes: castling
 related: strategy/king-safety, openings/principles
@@ -49,6 +49,15 @@ Over the board, touch the king first, and use one hand.
 - Which piece do I touch first when I castle over the board?
   Touch the king first, move it two squares, then bring the rook over, all with one hand.
   Touch the rook first and you may be made to move only the rook.
+- Why can I not castle although nothing is in the way?
+  Look for four things: your king has moved before, that rook has moved before, your king is in check, or an enemy piece attacks a square he crosses or lands on.
+  The last one is the easiest to miss, so follow the lines of their bishops, rooks and queen.
+- Can I castle twice in a game?
+  Only once, because after it your king has moved.
+  So choose the side with care: it is where your king will live.
+- Can I castle with a rook that I got by promoting a pawn?
+  That is not possible.
+  Castling needs the king and a rook that has stood on its first square from the start, and a new rook appears on the far side of the board.
 
 ## Boards
 

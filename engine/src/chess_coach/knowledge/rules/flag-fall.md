@@ -1,7 +1,7 @@
 ---
 title: Running out of time
 level: beginner
-keywords: time runs out, flagged, flag fall, lose on time, timeout, he only has a king and my time ran out, timeout against insufficient material, ran out of time but opponent cannot mate, time ran out draw, two knights on time, blocked position time runs out
+keywords: time runs out, flagged, flag fall, lose on time, timeout, he only has a king and my time ran out, timeout against insufficient material, ran out of time but opponent cannot mate, time ran out draw, two knights on time, blocked position time runs out, timeout vs insufficient material, draw by timeout, I had a knight and he ran out of time, flagging, is flagging dirty, dirty flag
 related: time/time-trouble, rules/not-enough-material, tournaments/time-controls
 ---
 
@@ -39,3 +39,7 @@ Websites judge this by the pieces that are left, and their lists differ a little
   If it keeps happening to you, play with added seconds for each move.
 - He was checkmated and the time ran out at the same moment. Who wins?
   Checkmate ends the game at once, so if the mate was on the board before the time ran out, it counts.
+- Why does it say "timeout vs insufficient material" when I still had a knight or a bishop?
+  The site decided that your pieces could not give mate, so his running out of time is only a draw.
+  Over the board you may still win: there it is enough that a mate is possible, and his own pieces can stand in his king's way.
+  Keep a pawn and there is no argument.

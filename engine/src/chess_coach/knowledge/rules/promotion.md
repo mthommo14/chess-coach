@@ -1,7 +1,7 @@
 ---
 title: Pawn promotion
 level: beginner
-keywords: pawn reaches the other side, last rank, queening, get another queen, two queens, upside down rook, promote to a knight, get a piece back, three queens, more than one queen, pawn gets to the end, pawn becomes a queen, can a pawn become a king, what can a pawn turn into
+keywords: pawn reaches the other side, last rank, queening, get another queen, two queens, upside down rook, promote to a knight, get a piece back, three queens, more than one queen, pawn gets to the end, pawn becomes a queen, can a pawn become a king, what can a pawn turn into, no spare queen, no extra queen, upside down rook, second queen missing
 themes: promotion
 related: tactics/underpromotion, endgames/square-of-the-pawn
 ---
@@ -24,6 +24,9 @@ At a tournament, put the new piece on the board before you press the clock, and 
 - Can a pawn stay a pawn on the last row?
   It has to become something: a queen, rook, bishop or knight of its own colour.
   It cannot stay a pawn or become a king.
+- I have no spare queen. What do I use for the new one?
+  At home use whatever you both agree on, and many people turn a rook upside down.
+  In a tournament stop the clock and ask the arbiter for a queen, because an upside-down rook may be counted as a rook.
 
 ## Boards
 
