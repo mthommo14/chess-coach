@@ -1,7 +1,8 @@
-/** A set that is made on a press opens by itself only for somebody who still waits for it. */
+/** What the server has to bring first opens by itself only for somebody who still waits for it. */
 import { api } from '@/api/client';
-import type { PuzzleSet, PuzzleSetSummary } from '@/api/types';
+import type { GameReview, PuzzleSet, PuzzleSetSummary } from '@/api/types';
 
+import { START_FEN } from '../store/model';
 import { workspace } from '../store/workspace';
 import { hideToast, toastNow } from '../toast';
 import { newThread, playOnBoard } from './actions';
@@ -45,4 +46,20 @@ test('whoever has gone somewhere else is told that it is ready, and goes on ther
   expect(toastNow()).toMatchObject({ text: 'Forks is ready', action: { label: 'Open' } });
   toastNow()!.action!.run();
   expect(workspace.onShow().subject).toMatchObject({ kind: 'puzzles', id: 'set-2' });
+});
+
+test('a game that the server is slow to give pulls nobody back either', async () => {
+  let give!: (game: GameReview) => void;
+  jest.spyOn(api, 'game').mockReturnValue(new Promise((resolve) => (give = resolve)));
+  void beginIn(workspace.active().id, { ...FORKS, begins: { kind: 'game', id: 'g1', ply: 2 } }, null);
+  newThread();
+  playOnBoard('d2d4');
+  const { active } = workspace.get();
+  const moves = ['e2e4', 'e7e5', 'g1f3'].map((uci) => ({ uci }));
+  give({ id: 'g1', color: 'white', outcome: 'lost', opponent: 'example_friend', ended_at: null, players: null, start_fen: START_FEN, line: moves, moves: [], moments: [] } as unknown as GameReview);
+  await settled();
+  expect(workspace.get().active).toBe(active);
+  expect(toastNow()).toMatchObject({ text: 'Your game against example_friend is ready', action: { label: 'Open' } });
+  toastNow()!.action!.run();
+  expect(workspace.onShow()).toMatchObject({ subject: { kind: 'game', id: 'g1' }, line: { cursor: 2 } });
 });

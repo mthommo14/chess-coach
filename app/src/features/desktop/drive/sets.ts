@@ -1,22 +1,33 @@
-// A set of puzzles that the server makes on a press, and what the player sees of it.
+// What the server has to bring before it can open, such as a set of puzzles that it makes on a press, and what the player
+// sees of it.
 import { api } from '@/api/client';
-import type { PuzzleSetSummary } from '@/api/types';
+import type { GameSummary, PuzzleSetSummary } from '@/api/types';
 
 import { invalidate, provide } from '../resource';
 import { workspace } from '../store/workspace';
 import { showToast } from '../toast';
 
 /**
- * Opens a set once it is made. Whoever has gone somewhere else in the meantime is told that it is ready, and not pulled
- * back to it.
+ * Opens what was asked for once it is here. Whoever has gone somewhere else in the meantime is told that it is ready, and
+ * not pulled back to it.
  */
-export async function openWhenMade(make: () => Promise<PuzzleSetSummary>, open: (set: PuzzleSetSummary) => void): Promise<void> {
+export async function openWhenHere<T>(bring: () => Promise<T>, name: (brought: T) => string, open: (brought: T) => void): Promise<void> {
   const { active, library } = workspace.get();
-  const set = await make();
-  // Its puzzles are there before it opens, so that no empty board comes in between. Where they do not come, its thread says so.
-  await api.puzzleSet(set.id).then((whole) => provide(`set:${set.id}`, whole), () => undefined);
-  invalidate('sets');
+  const brought = await bring();
   const now = workspace.get();
-  if (now.active === active && now.library === library) open(set);
-  else showToast(`${set.title} is ready`, { action: { label: 'Open', run: () => open(set) } });
+  if (now.active === active && now.library === library) open(brought);
+  else showToast(`${name(brought)} is ready`, { action: { label: 'Open', run: () => open(brought) } });
 }
+
+/** What one of the player's games is called where it is ready. */
+export const nameOf = ({ opponent }: Pick<GameSummary, 'opponent'>): string => `Your game against ${opponent}`;
+
+/** Its puzzles are there before it opens, so that no empty board comes in between. Where they do not come, its thread says so. */
+async function whole(make: () => Promise<PuzzleSetSummary>): Promise<PuzzleSetSummary> {
+  const set = await make();
+  await api.puzzleSet(set.id).then((puzzles) => provide(`set:${set.id}`, puzzles), () => undefined);
+  invalidate('sets');
+  return set;
+}
+
+export const openWhenMade = (make: () => Promise<PuzzleSetSummary>, open: (set: PuzzleSetSummary) => void) => openWhenHere(() => whole(make), ({ title }) => title, open);

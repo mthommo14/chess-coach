@@ -3,6 +3,7 @@ import { api } from '@/api/client';
 import type { GameReview, GameSummary, ProgressMistake } from '@/api/types';
 
 import { openGame } from '../../drive/actions';
+import { nameOf, openWhenHere } from '../../drive/sets';
 import { readOnce } from '../../resource';
 import { retryMove } from '../../store/layers';
 import { shownFen } from '../../store/line';
@@ -47,10 +48,11 @@ export const gameSight = ({ id }: Pick<GameSummary, 'id'>, kind: Kind): Sight =>
 
 /** Opens the game at that move. */
 export function openThere(game: GameSummary, kind: Kind) {
-  read(game.id).then(
-    (review) => openGame(game, plyOf(review, kind) ?? undefined),
-    // The board says what went wrong with it.
-    () => openGame(game),
+  // Where it cannot be read, the board says what went wrong with it.
+  void openWhenHere(
+    () => read(game.id).catch(() => null),
+    () => nameOf(game),
+    (review) => openGame(game, (review && plyOf(review, kind)) ?? undefined),
   );
 }
 
@@ -66,5 +68,5 @@ export const turnSight = (row: string, id: string, ply?: number): Sight => ({
 
 /** Opens a game of which only the address is known. */
 export function openById(id: string, ply?: number) {
-  read(id).then((review) => openGame(review, ply), () => showToast('The game could not be opened. Try it again.'));
+  openWhenHere(() => read(id), nameOf, (review) => openGame(review, ply)).catch(() => showToast('The game could not be opened. Try it again.'));
 }

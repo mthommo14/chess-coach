@@ -14,7 +14,7 @@ import { gameFrom } from '../store/play';
 import { gameBoard, gameLoaded, setBoard } from '../store/subjects';
 import { changeThread, isUntouched, openSubject, threadOf } from '../store/threads';
 import { newId, workspace } from '../store/workspace';
-import { openWhenMade } from './sets';
+import { nameOf, openWhenHere, openWhenMade } from './sets';
 import { beginWalk, messageOf, tell, tellWords } from './walks';
 
 /** Nothing has been done on its board, whatever was said in it. */
@@ -30,7 +30,7 @@ export function vacated(space: Workspace, id: string): Workspace {
 const open = (thread: string, board: Board) => workspace.update((space) => openSubject(vacated(space, thread), localId('t'), [board], Date.now()));
 
 /** One of the player's games in a thread of its own, at a move of it. */
-export function openReview(thread: string, review: GameReview, ply: number) {
+function openReview(thread: string, review: GameReview, ply: number) {
   provide(`game:${review.id}`, review);
   open(thread, gameBoard(newId(), review));
   workspace.change((board) => gameLoaded(board, review, ply));
@@ -58,7 +58,7 @@ async function begin(thread: string, what: Begins) {
     case 'play':
       return open(thread, { ...gameFrom(newId(), {}), opponent: what.opponent });
     case 'game':
-      return openReview(thread, await api.game(what.id), what.ply);
+      return openWhenHere(() => api.game(what.id), nameOf, (review) => openReview(thread, review, what.ply));
     case 'reading':
       return followJob(await api.startJob({ kind: 'first' }));
     case 'account': {
