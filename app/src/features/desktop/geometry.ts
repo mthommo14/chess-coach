@@ -136,12 +136,13 @@ export const SCORE = { least: 168, most: 420, from: 176, to: 280, share: 0.42, l
 export const LIST = { least: 220, most: 400, w: 272 } as const;
 
 const PHONE = {
-  /** The boards that hang there, and the room of a name. */
+  /** The boards that hang there, and the room of a name over the board and under it. `stage.css` has the first of the two. */
   top: 36,
-  name: 36,
+  name: 30,
+  nameUnder: 34,
   margin: 10,
-  /** The talk under the board, so that three lines of it are in sight over the pill. */
-  talk: 112,
+  /** The talk under the board: its head, two lines of the coach, and a row of answers under them. Without those it has four. */
+  talk: 152,
   /** A tablet has this share of its height for it. */
   share: 0.3,
   /** The board while the sheet is pulled up. */
@@ -395,7 +396,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   const { width: W, height: full } = frame;
   const H = typing ?? full;
   const tablet = W >= PHONE_WIDTH;
-  const { top, name, margin } = PHONE;
+  const { top, name, nameUnder, margin } = PHONE;
   const raised = up || typing !== null;
   const wide = Math.min(W - 2 * margin, 640);
   const pill: Place = { x: Math.round((W - wide) / 2), y: H - margin - PILL, w: wide, h: PILL };
@@ -428,8 +429,9 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   const beside = tablet && scored ? SCORE.least + GAP : 0;
   const named = names && !raised && !scored;
   const head = named ? name : 8;
+  const foot = named ? nameUnder : 12;
   const least = tablet ? Math.round(H * PHONE.share) : PHONE.talk;
-  const low = squares(Math.min(W - (tablet ? 2 * GAP : 0) - beside, Math.max(240, H - top - head - EDGE - (named ? 40 : 12) - least - PILL - 2 * margin)));
+  const low = squares(Math.min(W - (tablet ? 2 * GAP : 0) - beside, Math.max(240, H - top - head - EDGE - foot - least - PILL - 2 * margin)));
   // On the narrowest phone the scoresheet beside it still has room for a move of each side.
   const most = tablet ? PHONE.smallOnTablet : Math.min(PHONE.small, H * 0.36, W - 36 - PHONE.beside);
   const small = squares(typing === null ? most : Math.min(most, H - top - EDGE - 14 - PHONE.typed));
@@ -439,7 +441,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
   const y = gone ? 8 : raised ? top + 2 : top + head;
   const x = raised ? (tablet ? GAP : 12) : tablet ? (scored ? GAP : Math.round((W - b) / 2)) : Math.round((W - b) / 2);
   const board: Rect = { x, y, w: b, h: b + EDGE };
-  const under = gone ? 8 : y + b + EDGE + (raised ? 12 : named ? 40 : 12);
+  const under = gone ? 8 : y + b + EDGE + (raised ? 12 : foot);
   const right = x + b + (tablet ? GAP : 12);
   const score: Rect = { x: right, y, w: Math.max(PHONE.beside, W - right - (tablet ? GAP : 12)), h: b + EDGE };
   return {

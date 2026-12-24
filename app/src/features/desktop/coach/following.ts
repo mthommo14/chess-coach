@@ -2,7 +2,7 @@
 // moves it. React draws the rows and says when something was sent. How it scrolls is no state of React's, because it
 // changes many times a second while the coach writes.
 import { msOf } from '../board/glide';
-import { afterScroll, AT_END, FROM_TOP, goesTo, turnsBack, wentTo, type Follow } from './follow';
+import { afterScroll, AT_END, fromTop, goesTo, turnsBack, wentTo, type Follow } from './follow';
 
 /** So long the talk has to be away from its end before the way back shows. It goes at once. */
 const AWAY_MS = 150;
@@ -90,7 +90,7 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     if (!from) return 0;
     const answer = from.matches('.me') ? (from.nextElementSibling as HTMLElement | null) : null;
     const row = answer && answer.offsetTop - from.offsetTop > box.clientHeight / 3 ? answer : from;
-    return Math.max(0, row.offsetTop - FROM_TOP);
+    return Math.max(0, row.offsetTop - fromTop(box.clientHeight));
   }
 
   const left = () => end() - top();
@@ -162,7 +162,7 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
     const seen = box.getBoundingClientRect();
     const x = seen.left + seen.width / 2;
     // The first lines can be the space between two messages.
-    for (let under = FROM_TOP; under < seen.height; under += 12) {
+    for (let under = fromTop(seen.height); under < seen.height; under += 12) {
       const caret = document.caretPositionFromPoint?.(x, seen.top + under);
       const old = caret ? null : document.caretRangeFromPoint?.(x, seen.top + under);
       const node = caret?.offsetNode ?? old?.startContainer;

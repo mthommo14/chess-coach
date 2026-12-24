@@ -3,8 +3,8 @@
 
 /** How far from the end, in pixels, still counts as at the end. */
 export const AT_END = 60;
-/** What was sent stands this far under the top. */
-export const FROM_TOP = 24;
+/** What was sent stands this far under the top of a talk of which `seen` is in sight. Of a few lines none is given away for it. */
+export const fromTop = (seen: number): number => (seen < 160 ? 10 : 24);
 
 export interface Follow {
   readonly on: boolean;

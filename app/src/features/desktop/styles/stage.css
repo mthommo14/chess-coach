@@ -745,7 +745,9 @@
     padding-left: 19px;
   }
 }
+/* As high as `PHONE.name` in geometry.ts. */
 .app[data-hold='phone'] .stage .side-line {
+  height: 30px;
   padding: 0 8px;
   transition: opacity var(--quick);
 }

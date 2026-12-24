@@ -541,8 +541,11 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 - The scoresheet goes by the room it has itself: from 320 it has two moves of each side in a row, and a low one keeps the moves before everything else.
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
-- While it is low, the answers to press are one row that is pushed sideways, so that the coach's words always have three lines.
+- While it is low, the answers to press are one row that is pushed sideways.
+  From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
   Under 700 high the small diagram beside them waits until the sheet is up.
+  Under 760 high a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
+- A comma or a full stop after a move is never the first sign of a line (`tied` in `coach/moves.ts`).
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
 - What the glass keeps for itself, a notch or the bar at the foot, counts for the margins: nothing to press lies there, and the sheets go on under it (`Frame.safe` in `geometry.ts`).
 - Everything to press is 44 high on a phone.

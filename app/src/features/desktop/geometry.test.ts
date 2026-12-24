@@ -23,10 +23,11 @@ test.each([
 test.each([
   // Window, how it is held, the board, where the talk begins; then the same while the sheet is pulled up.
   [768, 1024, 'phone', 536, 610, 320, 388],
-  [430, 932, 'phone', 424, 554, 200, 268],
-  [390, 844, 'phone', 384, 514, 200, 268],
-  [390, 664, 'phone', 344, 474, 200, 268],
-  [320, 568, 'phone', 248, 378, 152, 220],
+  [430, 932, 'phone', 424, 542, 200, 268],
+  [390, 844, 'phone', 384, 502, 200, 268],
+  [390, 664, 'phone', 320, 438, 200, 268],
+  [360, 640, 'phone', 296, 414, 192, 260],
+  [320, 568, 'phone', 240, 358, 152, 220],
   [844, 390, 'side', 352, 8, 352, 8],
   [667, 375, 'side', 336, 8, 336, 8],
 ] as const)('%i by %i lies in a hand as the design has it', (width, height, hold, board, talk, small, high) => {
@@ -35,6 +36,15 @@ test.each([
   expect(low.things.talk?.y).toBe(talk);
   const up = at(width, height, { names: true, up: true });
   expect([up.size, up.things.talk?.y]).toEqual([small, high]);
+});
+
+test('under the board of a phone there is room for the head of the sheet, two lines of the coach and a row of answers', () => {
+  for (const [width, height] of [[390, 844], [390, 664], [360, 740], [360, 640], [412, 700]] as const) {
+    for (const names of [true, false]) {
+      const { talk, pill } = at(width, height, { names }).things;
+      expect(pill!.y - 10 - talk!.y).toBeGreaterThanOrEqual(46 + 10 + 2 * 25 + 46);
+    }
+  }
 });
 
 test('at every size the board has whole squares, and nothing lies on another thing or over the edge', () => {

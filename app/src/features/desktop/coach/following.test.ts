@@ -94,6 +94,15 @@ test('what was sent stands near the top, and the answer grows under it', () => {
   }
 });
 
+test('where only a few lines are in sight, what was said stands right at the top', () => {
+  seen = 108;
+  open('low');
+  const answer = row('answer', 200, 'say');
+  answer.dataset['starts'] = '';
+  talk.said();
+  expect(answer.offsetTop - box.scrollTop).toBe(10);
+});
+
 test.each([
   ['the wheel', () => act('wheel', { deltaY: -40 })],
   ['PageUp', () => act('keydown', { key: 'PageUp' })],

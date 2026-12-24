@@ -33,7 +33,7 @@
 .pull::before {
   content: '';
   position: absolute;
-  top: 6px;
+  top: 5px;
   left: calc(50% - 18px);
   width: 36px;
   height: 4px;
@@ -51,9 +51,9 @@
   align-items: center;
   gap: 8px;
   max-width: 592px;
-  height: 52px;
+  height: 46px;
   margin-inline: auto;
-  padding: 14px 6px 0 16px;
+  padding: 10px 6px 0 16px;
 }
 .app[data-hold='side'] .tabs {
   height: 44px;
@@ -102,6 +102,8 @@
 .app[data-hold='phone'] > .sheet .page {
   display: flex;
   flex-direction: column;
+  max-width: 592px;
+  margin-inline: auto;
   padding-top: 4px;
 }
 .app[data-hold='phone'] > .sheet .page > :is(.lead, .acts) {
@@ -139,7 +141,14 @@
   & > .middle::after {
     top: auto;
     bottom: 0;
+    height: 6px;
     background: linear-gradient(transparent, var(--sheet));
+  }
+  & > .middle .talk {
+    padding-bottom: 10px;
+    & > li:last-child > .under {
+      margin-bottom: 0;
+    }
   }
   /* On a low phone the small diagram would take their place. The board right over them has that position with a press. */
   @media (max-height: 700px) {
@@ -154,7 +163,8 @@
     gap: 6px;
     min-width: 0;
     margin-right: -8px;
-    padding-right: 8px;
+    /* The first begins where the words over it do. */
+    padding: 0 8px;
     overflow: auto hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -162,9 +172,12 @@
     mask-image: linear-gradient(to left, transparent, #000 var(--more, 0px));
     animation: more-behind linear both;
     animation-timeline: scroll(self inline);
+    @media (min-width: 700px) {
+      padding-left: 16px;
+    }
   }
   & > .foot .ask {
-    padding: 4px 0;
+    padding: 2px 0 0;
     border: 0;
   }
   & > .foot .ask > h3 {
@@ -186,8 +199,7 @@
     background: var(--pen-2);
   }
   & > .foot .opt:only-child {
-    flex: 1;
-    max-width: none;
+    max-width: 100%;
   }
   & > .foot .opt > span {
     overflow: hidden;

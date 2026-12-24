@@ -50,6 +50,34 @@
     width: 96px;
   }
 }
+/* Low in a hand there is room for four lines, and beside the board of a small phone on its side for no picture either. What
+   to press is in sight before anything is scrolled. */
+@media (max-height: 760px) {
+  .app[data-hold='phone'] > .sheet:not([data-up]) .first-way {
+    min-height: 100px;
+    & > .its-board {
+      display: none;
+    }
+    & > :last-child {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--s-3);
+      align-items: center;
+    }
+    & > :last-child > p {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    & .btn {
+      margin-top: 0;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .app[data-hold='side'] .its-board {
+    display: none;
+  }
+}
 .its-board:active {
   scale: 0.97;
 }
