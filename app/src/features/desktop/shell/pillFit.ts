@@ -56,7 +56,8 @@ const SAID = 20;
 /** The move between the steps. */
 const MOVE = 96;
 const MOVE_TIGHT = 72;
-/** The field of the menu, when it is cut. */
+/** The padding of the menu's field, and the field when it is cut. */
+const FOUND = 18;
 const FINDS = 60;
 
 export type Measure = (text: string) => number;
@@ -80,7 +81,7 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
     return unless(goes, one.look === 'step' ? step : quiet(one.label, one.icon !== undefined));
   };
   const said = (): readonly Part[] => {
-    if (!saying) return finds === null ? [] : [(given) => (given.has('lines') ? FINDS : wide(finds) + 6)];
+    if (!saying) return finds === null ? [] : [(given) => (given.has('lines') ? FINDS : wide(finds) + FOUND)];
     const { words, button } = saying;
     if (words.kind !== 'words') return [unless('lines', () => Math.max(tight ? MOVE_TIGHT : MOVE, words.kind === 'move' ? wide(`${words.number}${words.san}??`) + 8 : 0))];
     const long = wide(words.text);
