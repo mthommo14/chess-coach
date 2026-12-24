@@ -1,11 +1,12 @@
 // What a page of the library is made of: its name, one true sentence, and parts with rows, small boards or entries. What is
 // pointed at in one of them is on the board beside the page, and `UnderBoard` says what that is.
-import { createContext, use, useEffect, useLayoutEffect, useRef, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
+import { Children, createContext, startTransition, use, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useAppearance, wornColor } from '../appearance';
 import { Icon, type IconName } from '../Icon';
 import { SmallBoard } from '../Mini';
+import { wentBack } from '../shell/history';
 import { usePick } from '../store/pick';
 import { colorToCome } from '../store/threads';
 import { MenuBtn, pressed, Row, useStops, type MenuItem, type Press, type RowProps } from '../ui';
@@ -31,6 +32,7 @@ export function Page({ name, lead, about, acts, begin, tools, children }: {
 }) {
   const title = <h1 className="lead">{name ?? lead}</h1>;
   const band = use(BandPlace);
+  const { drawn, more } = useParts(children);
   // All its small boards lie in one wood, that of the thread which begins here, as the board beside the page does.
   const wood = wornColor(useAppearance(), usePick(colorToCome));
   return (
@@ -40,9 +42,36 @@ export function Page({ name, lead, about, acts, begin, tools, children }: {
       {about ? <p className="about">{about}</p> : null}
       {begin ? <div className="acts on-phone">{begin}</div> : null}
       {acts ? <div className="acts">{acts}</div> : null}
-      {children}
+      {drawn}
+      {more ? <div className="skeleton" aria-hidden /> : null}
     </div>
   );
+}
+
+/** Whether a page is open. In the frame that answers the press it is not yet: there it has its head, and the board of before. */
+export const Opened = createContext(true);
+
+/** A page that opens. What it shows on the board and what is under its head come after the first frame, and nobody waits for them. */
+export function Opening({ children }: { readonly children: ReactNode }) {
+  // Whoever comes back finds the page as it was, down to where they were in it.
+  const [opened, setOpened] = useState(wentBack);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => startTransition(() => setOpened(true)));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <Opened value={opened}>{children}</Opened>;
+}
+
+/** The parts of a page that opens, one after another. Each is a frame of its own, so that the page goes on growing meanwhile. */
+function useParts(children: ReactNode) {
+  const opened = use(Opened);
+  const parts = Children.toArray(children);
+  const [many, setMany] = useState(opened ? Infinity : 0);
+  const more = many < parts.length;
+  useEffect(() => {
+    if (opened && more) startTransition(() => setMany(many + 1));
+  }, [opened, more, many]);
+  return { drawn: more ? parts.slice(0, many) : parts, more };
 }
 
 /**

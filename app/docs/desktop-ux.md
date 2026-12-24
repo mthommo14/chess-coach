@@ -477,7 +477,12 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
 - React says what is open, and `fold.ts` takes the shape there from wherever it is seen.
   So it can be turned round at any moment, and the browser's Back does the same as the button.
 - Where the bar has another place on the page, it goes there by its middle, as long as the shape and the board take, so it is inside the shape in every frame.
-- By key everything is there at once.
+- By key everything is in its place at once.
+- A page has its head in the first frame, and beside it still the board of before.
+  Its own board and what hangs at the edge come after that, and then its parts one after another, each in a frame of its own, so the shape goes on growing meanwhile (`Opening` in `library/Page.tsx`).
+  Whoever comes back with the browser's Back finds all of it at once, down to where they were in it.
+- The board of the thread goes back to the edge from under that of the page.
+  The scoresheet keeps the moves that were seen on it until it is over the edge.
 - A page brings its own colours, and the colour of the thread stays under it: a new one on the whole page would style everything on the table again in the frame in which the page begins to grow.
 - The board on the table is that of the thread again as soon as a page begins to fold, so the page folds with a picture of its own board on it.
 - On a phone a page without a board grows over the sheet, and the board of the thread goes back to the edge as it comes.
@@ -670,6 +675,8 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - From 40 pixels on, a small board shows which piece is which.
   Up to 95 it has shapes drawn for that size, and from 96 the player's own set.
   One step back the pieces of each are one picture (`board/stamps.ts`) and not an element each, because there are hundreds of them in sight.
+- A rule for what stands after something else, or that counts, names a class, an attribute or an id there (not `* + *`, and not a bare `:nth-child`).
+  Without one the browser styles everything behind any element that comes or goes, down to each piece of each board.
 - The typeface is Commissioner, in two files that `dev/build-font.py` makes: the letters of western Europe, and those of the rest of Europe and of Vietnamese, which are only fetched for a name that needs them.
 
 ## Keys

@@ -26,7 +26,7 @@ import { sheetName, tabName, titleOf } from '../store/names';
 import { usePick, usePickSame } from '../store/pick';
 import { wayBack } from '../store/status';
 import { activeThread, boardOnShow, isLooking, pairOf, tintOf } from '../store/threads';
-import { workspace } from '../store/workspace';
+import { OnBoard, workspace } from '../store/workspace';
 import { Tip } from '../Tip';
 import { back, useBack } from './boards/back';
 import { useForward } from './boards/forward';
@@ -86,7 +86,6 @@ export function Workspace() {
   const pair = usePickSame((space) => (space.library === null ? pairOf(activeThread(space)) : null));
   const [left, right] = (phone ? null : pair) ?? [board, null];
   const beside = left === board ? right : left;
-  const sheet = usePick((space) => (right === null ? null : tabName(activeThread(space), board)) ?? sheetName(boardOnShow(space)));
   const place = usePick((space) => space.library ?? space.active);
   const thread = usePick((space) => titleOf(activeThread(space)));
   const places = usePlaces();
@@ -121,6 +120,10 @@ export function Workspace() {
   const inSight = { talk: isInSight('talk', plan), score: isInSight('score', plan), list: isInSight('list', plan) };
   const inPlace = phone && !inSight.score && movesOf === active;
   const sides = { talk: sideOf('talk', plan, moved), score: sideOf('score', plan, moved) };
+  /** The board that the scoresheet is about. While nobody can see it, it keeps the one that was seen on it last. */
+  const [scored, setScored] = useState(board);
+  if (inSight.score && scored !== board) setScored(board);
+  const sheet = usePick((space) => (right === null ? null : tabName(activeThread(space), scored)) ?? sheetName(workspace.board(scored) ?? boardOnShow(space)));
 
   const [here, setHere] = useState({ at: place, moved: false });
   if (here.at !== place) setHere({ at: place, moved: true });
@@ -210,9 +213,11 @@ export function Workspace() {
         {things.score ? (
           <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" data-over={plan.stacked || undefined} data-under={plan.under || undefined} aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>{sheet}</h2>} />}
-            <ErrorBoundary key={board}>
-              <Scoresheet />
-            </ErrorBoundary>
+            <OnBoard value={scored}>
+              <ErrorBoundary key={scored}>
+                <Scoresheet />
+              </ErrorBoundary>
+            </OnBoard>
           </aside>
         ) : null}
         {things.gripScore ? <Grip of="score" size={plan.stacked ? things.score!.h : things.score!.w} flat={plan.stacked} /> : null}

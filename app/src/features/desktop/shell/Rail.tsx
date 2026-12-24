@@ -86,22 +86,27 @@ export function Rail({ width, phone, color, boards, active, beside = null, edit,
   );
   const inHand = held && (threads.find(({ id }) => id === held.id)?.active ?? held.id);
   const shown = useRef(active);
+  /** How far a finger has pulled it along, as it was said last. To ask the row itself in the middle of a change lays the whole window out. */
+  const along = useRef(0);
   useLayoutEffect(() => {
     const row = rail.current!;
     const all = [...edge.own, ...edge.others.flat()];
     const places = new Map(all.map(({ id, x, behind }): [string, Rect] => [id, { x, y: behind * BEHIND.y - edge.w, w: edge.w, h: edge.w + LIP }]));
     // On a phone the row goes on past the edge of the window, and a board that comes to the table is in sight in it.
-    const before = row.scrollLeft;
+    const before = along.current;
     const place = places.get(active);
-    if (phone && place && shown.current !== active && (place.x < before || place.x + place.w > before + row.clientWidth - ROOM_FOR_ALL)) row.scrollLeft = place.x - 8;
+    if (phone && place && shown.current !== active && (place.x < before || place.x + place.w > before + row.clientWidth - ROOM_FOR_ALL)) {
+      row.scrollLeft = place.x - 8;
+      along.current = row.scrollLeft;
+    }
     shown.current = active;
-    cards.hang(places, { lies: [active, beside], held: inHand, along: () => row.scrollLeft, by: row.scrollLeft - before });
+    cards.hang(places, { lies: [active, beside], held: inHand, along: () => along.current, by: along.current - before });
   }, [edge, inHand, phone, active, beside]);
 
   const inSight = new Set([...edge.own.map(({ id }) => id), ...edge.others.map(([first]) => first!.id)]);
   const waits = [...boards, ...threads.map((thread) => ({ id: thread.active, state: thread.state }))].some(({ id, state }) => !inSight.has(id) && CALLS.includes(state));
   return (
-    <div ref={rail} className="rail" data-ground="table" style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
+    <div ref={rail} className="rail" data-ground="table" onScroll={() => (along.current = rail.current!.scrollLeft)} style={{ ['--w' as string]: `${edge.w}px`, ['--end' as string]: `${edge.plus}px` }}>
       <div className="along">
         {held?.room ? <i className={`room${beside === null ? '' : ' over'}`} style={{ left: held.room.at.x, top: held.room.at.y, width: held.room.at.w, height: held.room.at.h }} /> : null}
         {edge.own.length > 0 ? <BoardTabs edge={edge} color={color} boards={own} active={active} beside={beside} edit={edit} hover={hover} onHeld={setHeld} onOpen={onBoard} /> : null}

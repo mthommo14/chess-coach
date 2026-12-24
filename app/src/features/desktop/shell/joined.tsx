@@ -1,6 +1,6 @@
 // The rail and the list, joined to the threads. Each is a part of its own, so that what changes in one of them, or on the
 // board, does not draw the whole table again.
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
 import { newGame, setUp } from '../board/play/open';
@@ -37,8 +37,12 @@ export function ThreadRail({ width, phone, beside, worn, onNew, onAll }: { reado
   const open = usePick((space) => space.active);
   const active = usePick((space) => boardOnShow(space).id);
   const canCopy = usePick((space) => !isUnsolved(boardOnShow(space)));
-  const boards = usePickSame(hangingFirst);
-  const threads = usePickSame(hangingBeside);
+  const [firstNow, besideNow] = [usePickSame(hangingFirst), usePickSame(hangingBeside)];
+  const [firstLate, besideLate] = [useDeferredValue(firstNow), useDeferredValue(besideNow)];
+  // A page that opens has the board of the thread beside it until its own is there, and on a table that is where it was. So
+  // nothing at the edge has to move before the first frame of the page is out.
+  const waits = usePick((space) => space.library !== null && space.look === null) && !phone;
+  const [boards, threads] = waits ? [firstLate, besideLate] : [firstNow, besideNow];
   const worns = useMemo(() => threads.map((one) => ({ ...one, color: wornColor(look, one.color) })), [threads, look]);
   return (
     <Rail

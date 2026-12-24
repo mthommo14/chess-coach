@@ -10,6 +10,7 @@ import { titleIn, toTitle } from './arrive';
 import { Encyclopedia } from './Encyclopedia';
 import { Games } from './Games';
 import { Lessons } from './Lessons';
+import { Opening } from './Page';
 import { Play } from './Play';
 import { Progress } from './Progress';
 import { Puzzles } from './Puzzles';
@@ -64,5 +65,5 @@ export function Library({ view }: { readonly view: LibraryView }) {
       goOn();
     };
   }, []);
-  return <Page />;
+  return <Opening><Page /></Opening>;
 }

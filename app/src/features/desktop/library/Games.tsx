@@ -1,6 +1,6 @@
 // The page of games: a table of all of them, with what narrows it over it. The board beside it shows the game one is at,
 // where it turned, and under the board stands what happened there.
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { useSite } from '@/api/site';
 import type { GameReview, GameRow, GameSummary, Job } from '@/api/types';
@@ -21,7 +21,7 @@ import { aboutHere, endHere, gamesHere, rowHere, saidHere, type GameHere } from 
 import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers } from './games/table';
 import { GameTable, type Place, type TableHandle } from './games/GameTable';
 import { didTurn, endWords, jobWords, rowOf, timeLeft, turnWords, type Mark } from './games/words';
-import { Filter, Page, Rows, Section, UnderBoard } from './Page';
+import { Filter, Opened, Page, Rows, Section, UnderBoard } from './Page';
 
 // ---------- the board of the page ----------
 
@@ -60,14 +60,15 @@ function useBoardOf(first: Shown | null | undefined) {
   }, [id]);
   const { data: review } = useGame(game && (stayed === id || pointed === null) ? game.id : null);
   const empty = useWorkspace().look === null;
-  // Before anything is drawn, so that the board of the thread is not seen for a moment.
+  const opened = use(Opened);
   useLayoutEffect(() => {
+    if (!opened) return;
     if (here) lookAt([endHere(here, newId())]);
     else if (game) lookAt([boardFor(game, review)]);
     else if (none) lookAway();
     // Only another game, or its moves, change what is on show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, review, empty, none]);
+  }, [id, review, empty, none, opened]);
   return { shown, id, point: setPointed };
 }
 

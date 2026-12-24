@@ -64,6 +64,36 @@ test('a board comes forward from where it hung, and is sent back from wherever i
   expect(went[1]!.to).toBe('translate(60px, 80px) scale(0.4)');
 });
 
+test('while the page is at work a movement goes on by the time, although the browser has not told of it yet', () => {
+  // As in a browser: a movement that nobody has heard of has no beginning, and one that is asked for a moment says how far it is then.
+  class FakeEffect {
+    constructor(_: null, __: null, readonly timing: { readonly duration: number }) {}
+    at = 0;
+    getComputedTiming = () => ({ progress: this.at < this.timing.duration ? this.at / this.timing.duration : null });
+  }
+  class FakeAnimation {
+    constructor(readonly effect: FakeEffect) {}
+    set currentTime(at: number) {
+      this.effect.at = at;
+    }
+  }
+  Object.assign(globalThis, { Animation: FakeAnimation, KeyframeEffect: FakeEffect });
+  const clock = jest.spyOn(performance, 'now').mockReturnValue(1000);
+  const { node, went } = fake();
+  const mover = makeMover(node, false);
+  lay(mover, sheet(20));
+  lay(mover, sheet(420));
+  Object.assign(went[0]!, { startTime: null });
+  clock.mockReturnValue(1070);
+  expect(mover.seen()).toMatchObject({ x: 120 });
+  clock.mockReturnValue(1300);
+  expect(mover.seen()).toMatchObject({ x: 420 });
+  // From here on the browser says it.
+  Object.assign(went[0]!, { startTime: 1010, progress: 0.5 });
+  expect(mover.seen()).toMatchObject({ x: 220 });
+  clock.mockRestore();
+});
+
 test('what stands in the middle of its place goes by that, however wide the next one is', () => {
   const { node, went } = fake();
   const mover = makeMover(node, false, true);

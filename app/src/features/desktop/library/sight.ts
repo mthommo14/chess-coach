@@ -1,5 +1,5 @@
 // What a page of the library shows on the board beside it: something of its own at first, and whatever is pointed at.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { use, useLayoutEffect, useRef, useState } from 'react';
 
 import { api } from '@/api/client';
 import type { Lesson, LessonLine, LessonSummary, Picture, WalkSummary } from '@/api/types';
@@ -12,6 +12,7 @@ import { positionBoard } from '../store/play';
 import { chooseBranch, lessonBoard, lessonLoaded, noteBoards } from '../store/subjects';
 import { walkBoard, walkStep } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
+import { Opened } from './Page';
 
 export interface Sight {
   /** The id of the row it belongs to. */
@@ -54,13 +55,14 @@ export function useSight(view: LibraryView, first: Sight | null | undefined) {
     if (await showSight(view, sight, () => wanted.current === sight.id)) setShown(sight.id);
   };
   const id = first && first.id;
-  // Before anything is drawn, so that the board of the thread is not seen for a moment.
+  const opened = use(Opened);
   useLayoutEffect(() => {
+    if (!opened) return;
     if (first) void point(first);
     else if (first === null) lookAt([]);
     // Only something else to begin with changes the board, and not that the page was drawn again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, opened]);
   return { shown, point };
 }
 

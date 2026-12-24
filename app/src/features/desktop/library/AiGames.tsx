@@ -1,6 +1,6 @@
 // The page of AI games: the one that is going on, a new one to start, who leads, and those that are over. The board beside
 // it shows the game that goes on, or the one that is pointed at, at the move it turned on.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';
 import type { AiGame, AiGameRow } from '@/api/types';
@@ -21,7 +21,7 @@ import { useArrival } from './arrive';
 import { finishedRow, isOpen, lastWords, leadGame, leadOf, openRow, overWords, standingsOf, standingWords } from './ai/words';
 import { Went } from './games/Went';
 import { dayWord } from './games/words';
-import { Page, Rows, Section, UnderBoard } from './Page';
+import { Opened, Page, Rows, Section, UnderBoard } from './Page';
 
 const keyOf = (id: string) => `ai-game:${id}`;
 
@@ -67,13 +67,14 @@ function All() {
   const first = lead ?? games[0] ?? null;
   const [known, empty] = [data !== null, space.look === null];
   const firstId = first?.id ?? null;
-  // Before anything is drawn, so that the board of the thread is not seen for a moment.
+  const opened = use(Opened);
   useLayoutEffect(() => {
+    if (!opened) return;
     if (first) lookAt([boardFor(first)]);
     else if (known) lookAway();
     // The game itself changes with every look at the list, and the board follows it by itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstId, empty, known]);
+  }, [firstId, empty, known, opened]);
 
   if ((!data && !error) || (!players.data && !players.error)) return <Page name="AI games"><Skeleton label="Loading the games" rows={4} /></Page>;
   if (!data && !players.data) {

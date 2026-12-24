@@ -39,6 +39,19 @@ interface Going {
   readonly way: Way;
   readonly ms: number;
   readonly ease: string;
+  readonly begun: number;
+}
+
+/**
+ * How much of a movement is done. The browser says that only once the page has heard that it is seen, and while the page is
+ * at work half of the way can be over by then. Until it says so the time counts since the movement was begun: what is begun
+ * now is seen as much later as that was.
+ */
+function doneOf({ animation, ms, ease, begun }: Going): number {
+  if (animation.startTime !== null) return animation.effect?.getComputedTiming().progress ?? 1;
+  const same = new Animation(new KeyframeEffect(null, null, { duration: ms, easing: ease }));
+  same.currentTime = performance.now() - begun;
+  return same.effect!.getComputedTiming().progress ?? 1;
 }
 
 /** `scales` is for a board, and `middle` for what stands in the middle of its place. */
@@ -52,7 +65,7 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
   /** How it is drawn in the window, so far from its place. A board that was drawn for another size makes up for that. */
   const at = (to: Place, way: Way) => drawn({ x: to.x + way.x, y: to.y + way.y, s: scales && drawnFor > 0 ? way.s * (to.w / drawnFor) : way.s });
   /** How far it is from its place now. */
-  const now = (): Way => (going ? left(going.way, going.animation.effect?.getComputedTiming().progress ?? 1) : HOME);
+  const now = (): Way => (going ? left(going.way, doneOf(going)) : HOME);
   const seen = () => place && seenAt(place, now(), scales);
   const over = () => {
     if (going?.way.ground) node.toggleAttribute('data-turned', false);
@@ -71,7 +84,7 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
       ? node.animate([{ transform: groundOf(way) }, { transform: groundOf(HOME) }], { ...timing, pseudoElement: '::before' })
       : node.animate([{ transform: at(to, way) }, { transform: at(to, HOME) }], timing);
     if (passed) animation.currentTime = passed;
-    const mine = { animation, way, ms, ease };
+    const mine = { animation, way, ms, ease, begun: performance.now() - Number(passed) };
     going = mine;
     animation.onfinish = () => {
       if (going === mine) over();

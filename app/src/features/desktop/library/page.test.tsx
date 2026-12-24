@@ -1,13 +1,23 @@
 /** What every page of the library is made of, in a document: a name that stays, a list that points, and the words under the board. */
 import { draw, type Drawn } from '../../../../dev/fake-page';
 
-import { act } from 'react';
+import { act, useLayoutEffect } from 'react';
 
+import { visit } from '../drive/actions';
+import { freeBoard } from '../store/model';
+import { workspace } from '../store/workspace';
 import { Back } from './Back';
-import { BandPlace, Entries, Page, UnderBoard, UnderPlace, WithContents } from './Page';
+import { BandPlace, Entries, Opening, Page, UnderBoard, UnderPlace, WithContents } from './Page';
+import { useSight } from './sight';
+
+let mockBack = false;
+jest.mock('../shell/history', () => ({ ...jest.requireActual<object>('../shell/history'), wentBack: () => mockBack }));
 
 let drawn: Drawn;
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockBack = false;
+});
 afterEach(() => {
   drawn.end();
   jest.useRealTimers();
@@ -23,6 +33,48 @@ test('a page of the menu keeps its name as the title, whatever is true today', (
   drawn.again(<Page lead="Forks" />);
   expect(drawn.box.querySelector('h1')?.textContent).toBe('Forks');
   expect(drawn.box.querySelector('.today')).toBeNull();
+});
+
+describe('a page that opens', () => {
+  /** How many parts the page had as each of them came. */
+  let came: number[];
+  function Part({ name }: { readonly name: string }) {
+    useLayoutEffect(() => void came.push(document.querySelectorAll('section').length), []);
+    return <section>{name}</section>;
+  }
+  /** Shows a board of its own beside it, as every page does. */
+  function Lessons() {
+    useSight('lessons', { id: 'fork', boards: () => [freeBoard('the fork')] });
+    return <Page name="Lessons" about="All of them."><Part name="Next" /><Part name="Openings" /></Page>;
+  }
+  const onShow = () => workspace.get().look?.boards.map(({ id }) => id) ?? null;
+  const nextFrame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  beforeEach(() => {
+    jest.useRealTimers();
+    came = [];
+    visit('lessons');
+  });
+  afterEach(() => workspace.keepNow());
+
+  test('has its head first, and then its board and its parts, one after another', async () => {
+    drawn = draw(<Opening><Lessons /></Opening>);
+    expect(drawn.box.textContent).toBe('LessonsAll of them.');
+    expect(onShow()).toBeNull();
+    // It says that more is on its way.
+    expect(drawn.box.querySelector('.skeleton')).not.toBeNull();
+    await nextFrame();
+    expect(drawn.box.textContent).toBe('LessonsAll of them.NextOpenings');
+    expect(came).toEqual([1, 2]);
+    expect(onShow()).toEqual(['the fork']);
+    expect(drawn.box.querySelector('.skeleton')).toBeNull();
+  });
+
+  test('is there at once for who comes back to it, so that it can be scrolled to where it was', () => {
+    mockBack = true;
+    drawn = draw(<Opening><Lessons /></Opening>);
+    expect(drawn.box.textContent).toBe('LessonsAll of them.NextOpenings');
+    expect(came).toEqual([2, 2]);
+  });
 });
 
 test('what is pointed at with the keyboard is told once the focus has rested on it', () => {
