@@ -151,7 +151,15 @@ interface Before {
   readonly lies: Lies;
   readonly stepped: boolean;
   readonly hung: Places;
+  readonly page: string | null;
 }
+
+/** The page of the library that is open, down to what is open in it. */
+function pageNow(): string | null {
+  const { library, at } = workspace.get();
+  return library === null ? null : `${library} ${at ?? ''}`;
+}
+const isOfPage = (id: string): boolean => workspace.get().look?.boards.some((board) => board.id === id) ?? false;
 
 /** What has come to the table comes from where it was seen, and what is gone from it goes back to its place. */
 function forward({ lies: was, stepped, hung }: Before, now: Lies, steps: boolean) {
@@ -178,15 +186,22 @@ const hungNow = (): Places => new Map([...hanging.keys()].map((id) => [id, cards
 
 /**
  * `board` and `beside` are the ids of what lies on the table, and `steps` whether that is seen from one step back. To be
- * used before `useTable`, which takes them there.
+ * used before `useTable`, which takes them there. Null is a board on which nobody sees anything: a page of a phone has no
+ * room for it, so that of the thread goes back to the edge as the page comes.
  */
-export function useForward(board: string, beside: string | null, steps: boolean) {
+export function useForward(board: string | null, beside: string | null, steps: boolean) {
   const before = useRef<Before | null>(null);
   useLayoutEffect(() => {
-    if (before.current) forward(before.current, { board, beside }, steps);
+    const last = before.current;
+    const page = pageNow();
+    // From one place of the library to the next the board stays where it is, and only shows something else.
+    const turned = last !== null && last.page !== null && page !== null && page !== last.page;
+    if (last && !turned) forward(last, { board, beside }, steps);
+    // Until the next place has its own board, that of the thread is there, which nobody has called.
+    const waits = turned && board !== null && !isOfPage(board);
     // Asked once more as it is left, when the edge has not been laid out for the next ones yet.
     return () => {
-      before.current = { lies: { board, beside }, stepped: steps, hung: hungNow() };
+      before.current = waits ? last : { lies: { board, beside }, stepped: steps, hung: hungNow(), page };
     };
   }, [board, beside, steps]);
 }
