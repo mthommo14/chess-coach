@@ -1,6 +1,6 @@
 // The coach's sheet: the talk of the thread that is open, and the text box at its foot. On a table it is carried by its head.
 // On a phone it lies under the board and is pulled up over it, and has the moves too, where they have no sheet of their own.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { useAppearance, wornColor } from '../appearance';
 import { askAgain, deleteThread, goBack, goTo, hear, openLesson, openPuzzleAt, openSet, renameThread, showBoard, showEvent, showEventAt, showMoves } from '../drive/actions';
@@ -148,10 +148,14 @@ function Tabs({ moves, onMoves }: { readonly moves: boolean; readonly onMoves: (
   );
 }
 
-/** How the board stands. The pill of a phone has only room for a move, and for what goes away again. */
+/**
+ * How the board stands. The pill of a phone has only room for a move, and for what goes away again. A sentence that has no
+ * room is left out as a whole: "Your move." and not "Your move. Find the...".
+ */
 function Aside() {
   const { words } = useSays();
-  return <span className="says clip">{words.kind === 'words' ? words.text : ''}</span>;
+  const sentences = words.kind === 'words' ? (words.text.match(/\S.*?(?:[.?!](?=\s)|$)/g) ?? []) : [];
+  return <span className="says">{sentences.map((one) => <Fragment key={one}><span className="clip">{one}</span> </Fragment>)}</span>;
 }
 
 const lessonStep = ({ subject }: Board) => (subject.kind === 'walk' ? (subject.walk?.board.id ?? null) : null);

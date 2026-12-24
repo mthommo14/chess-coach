@@ -68,12 +68,21 @@
   font: var(--t-ui);
   pointer-events: none;
 }
+/* One line. A sentence that has no room beside the one before it goes to the next, which is not seen. */
 .tabs > .says {
   flex: 1;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
   color: var(--ink-3);
   font: var(--t-small);
   text-align: right;
   pointer-events: none;
+  & > .clip {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+  }
 }
 .tabs > .rename {
   margin: 0;
@@ -239,6 +248,13 @@
   & > .foot .opt small {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+/* With a question of the app and its answers under it a low phone has less than two lines left. The coach's one fits there, and
+   half of what the player has said themselves is only in the way. */
+@container hand (max-height: 48px) {
+  .talk > .me:last-child {
+    visibility: hidden;
   }
 }
 @keyframes more-behind {
