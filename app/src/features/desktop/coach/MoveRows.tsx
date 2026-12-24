@@ -74,7 +74,7 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
           <Pair
             key={row.number}
             number={row.number}
-            ply={row.white?.ply ?? row.black!.ply - 1}
+            ply={row.ply}
             white={row.white?.san ?? null}
             black={row.black?.san ?? null}
             on={inRow(row, at) ? at : 0}

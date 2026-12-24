@@ -113,4 +113,13 @@ test('without a move there is a sentence, and the rows come with the first one',
   page.again(rows(1, null, GAME.moves.slice(0, 1)));
   expect(current()).toBe('1. pawn e4');
   expect(page.box.textContent).not.toContain('No moves yet');
+  // The same in a puzzle that Black begins.
+  const black = played('r1b1r1k1/ppq2ppp/2p5/4n3/3p4/1B4P1/PPP1NP1P/R2QR1K1 b - - 0 18', ['e5f3', 'g1g2']);
+  const from = (cursor: number) => <MoveRows line={{ ...black, moves: black.moves.slice(0, cursor), cursor }} branch={null} gradeAt={none} tried={none} sentence="Black to play and win" onGo={went} onTried={tried} />;
+  page.again(from(0));
+  expect(page.box.textContent).toBe('Black to play and win');
+  page.again(from(1));
+  expect([current(), stops().length]).toEqual(['18... knight f3, check', 1]);
+  page.again(from(2));
+  expect([current(), stops().length]).toEqual(['19. king g2', 1]);
 });

@@ -17,6 +17,10 @@ test('two moves to a row, and the last one alone', () => {
 test('a line that Black begins', () => {
   const line = { start: 'r1b1r1k1/ppq2ppp/2p5/4n3/3p4/1B4P1/PPP1NP1P/R2QR1K1 b - - 0 18', moves: moves('Nf3+', 'Kg2', 'Nxe1+') };
   expect(drawn(line)).toEqual(['18 - Nf3+', '19 Kg2 Nxe1+']);
+  // Before its first move there is no row, and a row knows its place also where White has no move in it.
+  expect(drawn({ start: line.start, moves: [] })).toEqual([]);
+  expect(drawn({ start: line.start, moves: [] }, tried(0, 'b18', 'c5'))).toEqual(['(18...c5)']);
+  expect(rowsOf(line).map((row) => row.kind === 'pair' && row.ply)).toEqual([0, 2]);
   expect(drawn(line, tried(0, 'b18', 'c5', 'c4'))).toEqual(['(18...c5 19.c4)', '18 - Nf3+', '19 Kg2 Nxe1+']);
 });
 
