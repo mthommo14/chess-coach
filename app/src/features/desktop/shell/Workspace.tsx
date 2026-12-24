@@ -193,9 +193,12 @@ export function Workspace() {
     <div className="cc app" data-hold={hold} data-typing={typing ? '' : undefined} data-page={library ?? undefined} data-back={stepped ? '' : undefined} style={{ top: (typing ?? finding)?.top }}>
       <ErrorBoundary root>
         <Drivers beside={beside} />
-        <Skips onText={type} />
+        {/* Among all boards there is nothing to go past, and what these lead to is not there. */}
+        {stepped ? null : <Skips onText={type} />}
         {/* Where one is now, for who does not see that another thread or page has come. */}
         <span className="sr-only" role="status">{here.moved ? title : ''}</span>
+        {/* The title of a thread stands on the coach's sheet, and here while that is put away. */}
+        {library === null && !stepped && (!inSight.talk || listOver) ? <h1 className="sr-only">{title}</h1> : null}
         {hold === 'side' || stepped ? null : <ThreadRail width={frame.width} phone={phone} beside={beside} worn={worn} onNew={begin} onAll={stepBack} />}
         <EveryThread frame={frame} hold={hold} beside={beside} />
         <OnTable at="board" id={left} meant={left === board} away={listOver || stepped !== null || things.board?.away === true} under={up || pressed} {...lies}>

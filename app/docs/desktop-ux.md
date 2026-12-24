@@ -664,6 +664,8 @@ A press with the mouse on a button of the bar leaves the keyboard where it was, 
 The list of threads, the boards on the rail, the moves on the scoresheet, the talk and each tray of pieces are one stop each, with arrow keys inside.
 A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
+Every page and every thread has one title of the first rank, also while the coach's sheet with it is put away, and among all boards each thread has one of the second.
+The first two stops lead to the text box and to the board, and are not there among all boards, where neither is.
 What the coach says is read out once it is whole.
 A board that is turned says which side is at the bottom now (`board/Turned.tsx`).
 The board says its moves by itself, but not while somebody goes along the scoresheet or a page: what has the focus there has said what it is.

@@ -256,7 +256,7 @@ function Name({ head, thread, large, children }: { readonly head: Rect; readonly
     <div className={`thread-head${large ? ' large' : single ? ' single' : ''}`} style={{ width: head.w, transform: at(head) }}>
       {children ?? (
         <>
-          <h3 data-tip={thread.title}>{thread.title}</h3>
+          <h2 data-tip={thread.title}>{thread.title}</h2>
           <small className="clip">
             <Calls state={waits} />
             {waits ?? thread.about}

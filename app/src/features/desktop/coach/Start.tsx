@@ -128,7 +128,7 @@ function First({ way, wood, busy, onGo }: { readonly way: Way; readonly wood: Th
         </button>
       ) : null}
       <div>
-        <h1 className="lead">{way.lead}</h1>
+        <h2 className="lead">{way.lead}</h2>
         <p>{way.says}</p>
         <Btn look="ink" busy={busy} hotkey="Enter" data-goes-on onClick={onGo}>{way.act}</Btn>
       </div>

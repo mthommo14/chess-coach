@@ -48,7 +48,7 @@
   overflow: hidden;
   padding-left: 2px;
 }
-.thread-head > h3 {
+.thread-head > h2 {
   flex: none;
   overflow: hidden;
   color: var(--ink);
@@ -62,7 +62,7 @@
   font: var(--t-small);
 }
 /* Over one board there is little room for a name, so a long one takes the line of what the thread is about too. */
-.thread-head.single > h3 {
+.thread-head.single > h2 {
   display: -webkit-box;
   overflow-wrap: break-word;
   white-space: normal;
@@ -77,7 +77,7 @@
   gap: 0 12px;
   padding-top: 14px;
 }
-.thread-head.large > h3 {
+.thread-head.large > h2 {
   flex: 0 1 auto;
   font: var(--t-head);
 }
