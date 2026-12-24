@@ -121,7 +121,7 @@ The sheet takes what is left.
 |---|---|---|---|
 | 1600 wide and over | 272 | 440, then all that is left | 228 high, 64 wide |
 | 1280 to 1599 | 256 | 440 | 228 high, 64 wide |
-| 1280 and over, 779 high or less | 240 | 440 | 184 high, 64 wide |
+| 1280 and over, 779 high or less | 240 | As in the two rows above | 184 high, 64 wide |
 | 901 to 1279 | 64, small boards only | 360, then up to 440 | 228 high, or 184 when 779 high or less, 48 wide |
 | 900 and less | In a drawer | Under the board, as wide as the window | 416 high, 6 wide; the board has 264 at least, and 280 from a height of 660 |
 

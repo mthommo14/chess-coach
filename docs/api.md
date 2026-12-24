@@ -6,7 +6,7 @@ If either side needs a change, change this file in the same commit and say so in
 
 [`shared.json`](shared.json), beside this file, lists what both sides must name alike: the pages of the library with their names and the windows that a button of the coach can open, every tool of the coach with its label, the ten steps of Stockfish, and the four numbers that a beginner's step plays by.
 Neither side reads it when it runs.
-A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
+A test on each side holds its own values against it (`engine/tests/test_about_the_app.py`, and `coach/messages.test.ts`, `served.test.ts` and `shell/places.test.ts` under `app/src/features/desktop/`), so a change to one of them changes the list and the other side in the same commit.
 
 ## Transport
 
@@ -61,7 +61,7 @@ An id that nobody has gets `404` with `not_found`.
 - The Lichess library, the opening book and the coach's daily spending limit are shared.
   With more than one player, what is spent on one of them can be at most 60% of the limit, so that nobody's day is used up by another.
 - Everyone who is signed in can choose any player.
-- `GET /api/health`, everything under `/api/players`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
+- `GET /api/health`, `GET /api/steps`, everything under `/api/players`, the `sign-in` endpoints, `POST /api/sign-out` and `POST /api/join` are not about a player, and ignore the header.
   `/api/player`, without the s, is about the one the header names.
 - A new installation has nobody: `players` is empty, a request about a player gets `404` with `not_found`, and the app shows its first visit.
   The usual player is only there when they are set up in `.local/player.json` or the environment.
@@ -258,7 +258,7 @@ Field rules:
   The app then shows no link to the game and no rating.
 - `brilliant` is a `Brilliant` when the answer is a brilliant move, and `null` otherwise.
   It gives the answer away, so the app shows it only after the puzzle is finished.
-- `explanation` is two to four short sentences built from engine output, never written by a language model at request time.
+- `explanation` is a few short sentences built from engine output, never written by a language model at request time.
   For a player of the level `strong` or `master` that of a library puzzle also names the quiet moves that are the only ones to win: "39...Kg6 and 40...Kf6 are the only moves that win."
   For a tactic it says what the first move achieves, the idea when the themes name one, the engine's line after the solution, and for his own games what he played and how the game stood after it.
   For a `safe_move` puzzle it names the best move and how many moves count, the engine's line after the best move, and what his move did.
@@ -546,7 +546,7 @@ The coach has set up a game against Stockfish for the player: the data of the ch
 
 ```json
 {
-  "id": "play_01JFZ3M0XK",
+  "id": "sim_01JFZ3M0XK",
   "title": "Win the rook endgame",
   "fen": "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1",
   "color": "white",
@@ -562,7 +562,7 @@ The coach has set up a game against Stockfish for the player: the data of the ch
   Steps 1 to 3 make a beginner's mistakes on purpose, and the others only look less far; `engine/src/chess_coach/steps.py` says how.
   They are steps in strength, not ratings, and the app must not show a rating for them.
   Stockfish moves first when it is its turn.
-- `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, and `null` for a plain game.
+- `goal` is `win` or `draw` when the position was chosen for that, checked with Stockfish, `queen` for the game with pawns only, which the first to promote a pawn has won, and `null` for a plain game.
 - `place` is `here` or `second`, as for a `BoardEvent`.
 - `clock` is what each side has, with the seconds that every move adds, or `null` for a game without a clock.
   The app keeps the time, and the server does not know how much is left.
@@ -669,7 +669,6 @@ One move of an opening lesson's line.
 - `by` is `you` for a move of the side the player plays in the lesson and `opponent` for the other side's.
 - `note` is one or two short sentences from the coach on the idea of the move, or `null`.
 - `win` is the player's win chance from 0 to 100 after the move, from Stockfish at depth 18.
-  With few pieces left (a rook and a bishop each, or less) the marked moves were searched again at depth 22, and at 26 with pawns only, with the move before them by the same side, so that the mark stands at the move that threw the game away.
 - `games` is how many of his games as the lesson's side reached the position before this move, in any move order.
   `popularity` is the share of those games, from 0 to 1, that played this move there, or `null` when `games` is 0.
   The Lichess opening explorer needs an account, so these counts come from his own games only, and a share of 3 games is a share of 3 games.
@@ -788,7 +787,7 @@ One of the player's games in a list.
   Its `time_class` is `other`, `color` is the side the review is written for, and `players` names both, such as "Morphy against Duke Karl".
   `players` is `null` for the player's own games, and for one against Stockfish in the app, whose PGN calls them `You`.
 - `rating` and `opponent_rating` are `null` when a pasted game does not say them.
-- `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` or `win` when nobody said more.
+- `how` is Chess.com's word for how the game ended, for example `resigned`, `checkmated`, `timeout` or `repetition`, and `lose` when nobody said more.
 - `story`, `verdict`, `accuracy`, `opponent_accuracy`, `mistakes` and `blunders` are `null` and `patterns` is empty until the game is analysed.
 - `story` and `patterns` are fixed labels worked out by rule from Stockfish's evaluations, never by a language model; `engine/README.md` lists them.
 - `verdict` is one or two sentences built only from stored numbers.
@@ -869,6 +868,7 @@ A `GameSummary` plus everything the review screen shows.
   `pattern` is the title of the kind of mistake and is `null` for the opponent's moves.
 - `moves` has every move.
   `label` is the Chess.com-style band, `eval_cp` is White's evaluation after the move in centipawns, `win` is the player's win chance after the move, and `best` is Stockfish's move in that position.
+  With few pieces left (a rook and a bishop each, or less) the marked moves were searched again at depth 22, and at 26 with pawns only, with the move before them by the same side, so that the mark stands at the move that threw the game away.
   A mate is stored as 10000 centipawns less the distance: `9998` is mate in 2 for White.
   `clock_s` is what the mover had left and `spent_s` what the move took; both are `null` when the game has no clock data.
   `puzzles` lists the ids of the player's own puzzles made from that move.
@@ -879,6 +879,7 @@ A `GameSummary` plus everything the review screen shows.
   `best_comment` is one sentence on what Stockfish's move would have done, and `null` when it was played or there is nothing particular to say.
   It says so when that move was a brilliant one that the player missed.
   `best_line` is up to 5 plies from the position before the move and is empty when the move was Stockfish's choice; `reply_line` is up to 5 plies from the position after it.
+  Either is longer, up to the 8 plies that are stored, when the sentence about it is about something later in the line.
   `says` is one short sentence about what a move of a line does on the board, said to the player: `you` is their side and `they` the opponent.
   Every move has one, by fixed rules from the position, never written by a model.
   `attacks` are the squares of the pieces the moved piece now attacks, when that is the point of the move, for arrows: two or more for a fork, and usually none.
@@ -916,7 +917,7 @@ Long work in the background.
 
 - `kind` is `refresh` (fetch the newest games and analyse the new rapid ones), `game` (analyse one game) or `first` (a new player's games).
   `first` starts by itself when a player with an account is added.
-  It fetches their newest games, then analyses the newest few in full, which takes a minute or two, and works out their mistakes and puzzles, so every screen has something on it; then it does the same for the rest of their newest 40, ten at a time.
+  It fetches their newest games, then analyses the newest few in full, which takes a minute or two, and works out their mistakes and puzzles, so every screen has something on it; then it does the same for the rest of their newest 40, in parts of 10, 10 and 16.
   After each part the screens can be read again: `ready` on the job counts the analysed games that are on them.
 - A `game` has its first moments after some seconds, and `GET /api/games/{id}` shows them as they come.
   `ready` turns from `null` to 1 when the whole review is there and the game is among the others.
@@ -1223,8 +1224,9 @@ The app skips an event that it does not know or whose data is not as described h
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
-A `board` event follows the `tool_end` of the coach tool that made it (`show_position`, `show_line`, `set_find_move`, `explain_move`, `find_thrown_games`, `show_again` or `show_better`), a `puzzle_set` event follows the `tool_end` of `create_puzzle_set`, `build_training_set` or `open_puzzle_set`, and a `lesson` event follows the `tool_end` of `create_opening_lesson`.
+A `board` event follows the `tool_end` of the coach tool that made it, such as `show_position`, `show_line` or `explain_move`, a `puzzle_set` event that of a tool such as `create_puzzle_set` or `build_training_set`, and a `lesson` event that of `create_opening_lesson` or `opening_lines`.
 The others follow the `tool_end` of the tool that made them in the same way.
+`SHOWN` in `engine/src/chess_coach/coach/tools.py` says which tool can make which.
 A step of a lesson on the board is a `board` event whose `walk` is set.
 When a question plainly needs one look-up, the server runs it before the model is asked, so its `tool_start`, `tool_end` and `board` come first and the words after them.
 
@@ -1234,7 +1236,10 @@ Some messages are answered by the server at once, without the model:
 - "teach me the Alien Gambit", when exactly one opening or note has that name;
 - with a lesson on the board "next", "go back", "pause", "carry on", "again", "a clue", "just tell me" and the like, or a move typed as the answer;
 - in a puzzle "give me a clue" and "show me the answer";
-- "show me this on the board" and the like, once the coach has told a line: that line comes as a `board` event, or a few words say that it is on the board already.
+- "show me this on the board" and the like, once the coach has told a line: that line comes as a `board` event, or a few words say that it is on the board already;
+- "what should I do next" and "show me my path", unless the board comes with moves played on it, where it is a question about that game;
+- a message that is only the player's rating, such as "I'm 1200";
+- "what is my plan today" and the like, once there is a training plan, with the same exception.
 
 The stream looks the same, and this works also when the coach itself cannot answer, for example without a Claude login.
 
@@ -1244,6 +1249,7 @@ The exception is a turn whose app has gone away (closed, reloaded or cut off mid
 This is what lets Retry work right after the app is reopened.
 
 When the app goes away and asks nothing new, the turn goes on to its end and the answer is kept.
+One that has not ended 10 minutes after the app went away is stopped.
 `GET /api/chat/{session_id}` reads it back.
 
 ### GET /api/chat/{session_id}
@@ -1840,15 +1846,16 @@ Body: `{ "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3
 ```
 
 - When there was a mate in five moves or less, `comment` says that first: "That takes a bishop. There was checkmate."
-- Nothing else in `comment` is about Stockfish's choice, and nothing names it: it says what the wrong move allows and what win chance that leaves, and `line` stops before the player would play that choice a move later.
+- Nothing else in `comment` is about Stockfish's choice, and nothing names it: it says what the wrong move allows and what that leaves, and `line` stops before the player would play that choice a move later.
 - `line` starts with the move itself, from the position in the request, and goes on until the damage is done: to the mate when it is five moves away or less, to the last capture that matters, or only to the reply when nothing is lost at once.
 - `fen` is the position after the move, `says` and `attacks` mean what they do on a `ReviewMove`, and the win chances are those of the side that moved.
 - `label` is `Inaccuracy`, `Mistake` or `Blunder`, and `null` for a move that is sound but is not the answer.
   A puzzle is checked with another search than this one, so close to its limit it can refuse a move that this one likes, and nothing that was refused is called good.
   `comment` then says that there is a better one, and `line` has only the move itself, because there is nothing bad to show.
 - A position in one of the analysed games is answered from there, and any other is searched to depth 18, which takes a few seconds.
-  With few pieces left it is depth 22, or 26 with pawns only, for at most 8 seconds, and always a new search.
-- `comment` ends with what it comes to: a win chance, or the score in pawns for a player of the level `strong` or `master`.
+  With few pieces left it is depth 22, or 26 with pawns only, and always a new search.
+  Each of the two searches, before the move and after it, stops after 2.5 seconds at the latest.
+- `comment` ends with what it comes to: a win chance, or the score in pawns for a player of the level `strong` or `master`, and no number for one of the level `new`.
 - An illegal move or position, or one where the game is over, gets `400` with `bad_request`.
 
 ### GET /api/jobs
@@ -2107,7 +2114,7 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
-  `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is or where it comes from.
+  `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is, how much the answer wins or where it comes from.
 - `lessons` is about the lines of the opening lessons.
   A line is learned when its last drill had no mistakes.
   It is due again 1, 3, 7, 16, 35 and then every 75 days after that drill, one step for each day it was drilled without a mistake since the last mistake; a line whose last drill had mistakes is due the next day.

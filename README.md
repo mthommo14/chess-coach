@@ -12,7 +12,7 @@ It is a working prototype.
 
 Stockfish decides every chess fact, and Claude picks and explains.
 Everything runs on your own computer.
-If you want it from anywhere, you can also put a private copy online for one person.
+If you want it from anywhere, you can also put a private copy online, for you and the people you invite.
 
 ## What is where
 
@@ -78,7 +78,7 @@ uv run chess-coach refresh --days 7
 Allow about three minutes a game on a small two-core computer.
 It analyses rapid games.
 If you play another speed, add `--time-class blitz` (or `bullet`, `daily` or `all`), and to look further back, `--days 30`.
-Games of every speed can be reviewed and give puzzles, but the rating and the progress numbers count rapid games only.
+Games of every speed can be reviewed and give puzzles, but the rating and the progress numbers count one kind of game only: rapid, unless your `time_class` says another (see [engine/README.md](engine/README.md#what-coaching-goes-by)).
 
 ## Use it in a browser
 
@@ -220,6 +220,7 @@ Use a Supabase project that holds nothing else.
    ```
 
    `--settings` sends the settings to Vercel as secrets, and is only needed the first time and when one changes.
+   It sends your username and name as well, from `.local/player.json` or from `CHESS_COACH_USERNAME` and `CHESS_COACH_PLAYER_NAME`, and stops when one of the two is missing.
    Without `--production` you get a preview with an address of its own.
    Vercel makes the very first deployment of a new project the live one, so it refuses a preview until there has been one with `--production`.
 
@@ -259,7 +260,7 @@ uv run chess-coach refresh --days 14
 `refresh` downloads the new games from Chess.com, analyses the new rapid games with Stockfish, and rebuilds the mistakes, clusters, puzzles and cluster titles.
 Analysis takes about a second per position per worker, so keep `--days` to the games you have not analysed yet.
 The next request in the app sees the new data, so nothing needs a restart.
-In the browser, "Check for new games" on the Games screen does the same for the last week, and "Analyse" does one game.
+In the browser, "Look for new games" under "Add games" on the Games page does the same for the last week, and "Look at it now" does one game.
 Puzzle sets and attempts are kept in a separate store, so a refresh never loses them.
 [engine/README.md](engine/README.md) describes every step and its options.
 
@@ -338,12 +339,12 @@ If it says that running scripts is disabled, run `powershell -ExecutionPolicy By
 In the browser setup the backend listens on `127.0.0.1` only, so nothing else on the network can reach it.
 The phone setup is for a trusted home network and for testing.
 The dev server and its `/api` proxy answer anyone on the same network as this PC, and in tunnel mode anyone who has the tunnel link while it runs.
-The backend checks an access token on every request except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
+The backend checks an access token on every request under `/api` except `/api/health`, but the token is built into the app bundle that the dev server hands out, so anyone who can load the app can read it.
 It answers what came through the dev server only when that was asked for at `localhost`, at an IP address or at a name in `CHESS_COACH_ALLOWED_HOSTS`, so a website that points a name of its own at this PC gets nothing from it.
 `start.ps1` gives it the names of Expo's tunnels, `.exp.direct`.
 The coach runs on your own Claude Code login, for local testing by you only.
 
-The private copy online refuses every request until the browser has signed in, with a code sent to its owner or an invite link, except the sign-in itself and `/api/health`, which then says no more than that the site is up.
+The private copy online refuses every request until the browser has signed in, with a code sent to its owner or an invite link, except the sign-in itself and `/api/health`, which then says that the site is up, and nothing of a player or the data.
 The session is a cookie that scripts cannot read.
 The database tables and the published files are closed to Supabase's public addresses, and no key reaches the browser.
 Vercel's standard protection puts a second lock, a Vercel login, in front of previews, but it leaves the live site's main address open, so there the sign-in is the only one.

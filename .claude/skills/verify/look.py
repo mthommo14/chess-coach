@@ -6,7 +6,7 @@
 
     uv run .claude/skills/verify/look.py http://127.0.0.1:8031 [page ...] [--sizes 1440x900,390x844] [--allow 503]
 
-A page is its address without the first slash (`library`), which Git Bash would turn into a Windows folder.
+A page is its address without the first slash (`games`), which Git Bash would turn into a Windows folder.
 A page fails when it does not load, shows nothing, throws an error, asks its own server for something that
 fails, or scrolls sideways. --allow names the answers that are right this time: a server without data says 503.
 The pictures go to the folder; a page can pass and still look wrong, so look at them.

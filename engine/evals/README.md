@@ -29,7 +29,7 @@ uv run python -m evals.finding                                  # does the searc
 
 | `--part` | How many | What for |
 |---|---|---|
-| `cases` | 45 | Each job of the coach on the made-up player's games, with checks on tools and on what was stored |
+| `cases` | 48 | Each job of the coach on the made-up player's games, with checks on tools and on what was stored |
 | `teaching` | 26 | Every level from never played to master, lessons with choices, questions in the middle, being watched, people in trouble, silly requests, long talks |
 | `quick` | 40 | The bank's questions for a cheap look; they are part of `tuning` |
 | `tuning` | 264 | The bank's questions to improve the coach on |
@@ -277,7 +277,7 @@ Two more runs of the same questions at the end of the night, both with DeepSeek 
   It has now been run at least five times, and names of questions with the checks they failed were on the screen after the last one.
   Nothing was changed for one of them, but write new questions before the next big decision.
 
-### Six models on the 40 quick questions
+### Seven models on the 40 quick questions
 
 These questions belong to the tuning part, and 40 is few: about 15 points either way are luck.
 The first line has the answers from the notes, which were written with these questions in view, so it is not fair to the others.

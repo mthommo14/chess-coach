@@ -48,7 +48,7 @@ These come from the original analysis the project grew out of and must stay the 
   It will not match Chess.com's accuracy exactly.
 - Move labels use Chess.com's expected-points-lost bands: Best (the engine's move), Excellent (under 0.02), Good (under 0.05), Inaccuracy (under 0.10), Mistake (under 0.20), Blunder (0.20 or more).
 - When coaching began, the coaching focus and the time zone are settings of each player (`config.coaching()`), never constants.
-  The benchmark is the rapid games of the 30 days before coaching began; a player without that setting has none.
+  The benchmark is the games of the 30 days before coaching began, of the kind the player's numbers are about (`config.time_class()`, rapid unless set); a player without that setting has none.
 - A single game is noise; about 20 games are needed before calling a change.
 - Timestamps are stored in UTC and shown in the player's time zone, Perth's (AWST, UTC+8) unless set.
 - Stockfish is the source of truth for every chess fact.

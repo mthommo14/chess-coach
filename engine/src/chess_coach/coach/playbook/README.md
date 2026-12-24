@@ -13,7 +13,8 @@ How material for an answer is found and chosen, and how the answer is checked an
 | 3 | What do I look up? | `../../knowledge/` | When asked for |
 | 4 | What are we working on? | goals, checks, sets, lessons and games in `state.sqlite` | Through the tools |
 
-A job file has the same four parts: what it reads, the steps, what the answer holds, and what to check before sending.
+A job file has up to four parts: what it reads, the steps, what the answer holds, and what to check before sending.
+A short job is a plain list.
 Its header names the tools that belong to it, and `prompts.contract` adds the file to the first result one of them returns.
 
 `prompts.fill` puts in what differs from player to player: who they are, and the words that suit their level.

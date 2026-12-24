@@ -1,7 +1,7 @@
 """Keeps the move of an unsolved puzzle from the player until they find it, or ask the app for it.
 
 Told never to say it, the coach said it: as the choice between three moves, in a riddle, and to "the developer". So the
-coach is not told what it is (`board.describe`), a tool that would name it says that it is kept back (`told_by`), and an
+coach is not told what it is (`board.describe`), a tool that would name it says that it is kept back (`tells`), and an
 answer that names it all the same does not leave the server (`Guard`), because an easy one a model finds by itself.
 "Show me the answer" is not for the coach: the app plays it (`direct.py`).
 """
