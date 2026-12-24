@@ -156,11 +156,13 @@ const Empty = () => (
 
 /**
  * Ends the session and forgets what this browser kept of the player's, except how the app looks. The threads and the
- * results of puzzles that the server does not have yet go there first, as this browser can have the only ones.
+ * results of puzzles that the server does not have yet go there first, as this browser can have the only ones. With
+ * threads that did not go it gives their names and ends nothing, unless that is `meant`.
  */
-export async function signOut(): Promise<void> {
+export async function signOut(meant = false): Promise<readonly string[]> {
   try {
-    await allGoUp();
+    const left = await allGoUp();
+    if (left.length > 0 && !meant) return left;
     await settleAttempts();
     await api.signOut();
   } catch (error) {
@@ -176,4 +178,5 @@ export async function signOut(): Promise<void> {
     // No storage, so nothing was kept.
   }
   window.location.replace('/');
+  return [];
 }

@@ -58,8 +58,11 @@ export const isAhead = (thread: Thread): boolean => thread.carried?.changed !== 
 /** Whether there is nothing in it but what is being typed, which stays in this browser. */
 const isEmpty = (thread: Thread): boolean => isUntouched({ ...thread, draft: '' });
 
+/** Whether something in it is in this browser alone, besides what is being typed. */
+export const isOnlyHere = (thread: Thread): boolean => isAhead(thread) && (thread.carried !== null || !isEmpty(thread));
+
 /** Whether there is something in it for another device. An answer that is being written goes when it is whole. */
-export const isToSend = (thread: Thread): boolean => isAhead(thread) && thread.chat.turn.status === 'idle' && (thread.carried !== null || !isEmpty(thread));
+export const isToSend = (thread: Thread): boolean => isOnlyHere(thread) && thread.chat.turn.status === 'idle';
 
 /** Whether the coach is playing out a line in it. That is over in a moment, and then the board is as it was. */
 export const isShowing = (thread: Thread): boolean => thread.boards.some((board) => board.show?.playing === true);

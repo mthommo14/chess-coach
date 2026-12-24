@@ -1,6 +1,6 @@
 import type { Job, PlayerDetails } from '@/api/types';
 
-import { accountTrouble, dayWords, detailOf, fetchedWords, fetchingWords, gamesWords, levelChoices, levelWords, pickedLevel, planWords, removing } from './words';
+import { accountTrouble, dayWords, detailOf, fetchedWords, fetchingWords, gamesWords, leavingWords, levelChoices, levelWords, pickedLevel, planWords, removing } from './words';
 
 const player: PlayerDetails = {
   id: 'main',
@@ -103,6 +103,11 @@ describe('several players', () => {
     expect(removing({ ...player, games: 1, saved: nobody.saved }).says).toBe('Their 1 game leaves ChessBrain. Nothing is erased, and you can bring them back on this page.');
     expect(removing(nobody)).toEqual({ asks: 'Remove this player?', says: 'They have nothing saved here yet. You can bring them back on this page.' });
   });
+});
+
+test('signing out says what would be gone, by its name when it is one', () => {
+  expect(leavingWords(['Evening'])).toBe('Something in "Evening" is only in this browser, and is gone when you sign out.');
+  expect(leavingWords(['Evening', 'Morning'])).toBe('Something in 2 threads is only in this browser, and is gone when you sign out.');
 });
 
 describe('an account for somebody who is here already', () => {

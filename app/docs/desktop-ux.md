@@ -145,6 +145,10 @@ A board is a base line and at most one layer over it.
 - What is being typed, a question that has not arrived and an answer that is on its way stay in the browser.
 - A deleted thread goes from every device, and Undo brings it back everywhere, with its conversation.
   A device that has it on show says that it was deleted on another device, and offers Undo too.
+- A browser signs what it sends with a name that it made up for itself.
+  An answer of the server can be lost, and by that name it knows its own older state again when that comes back, and goes on from it.
+- What a thread can hold has a number, `FORMAT` in `store/persist.ts`, which goes up with every new thing.
+  A page that is still of an older version leaves a thread alone that a newer one has written, because it would send it back without what it does not know.
 - A thread in which nothing has happened is not sent, and neither is anything from a first visit before it has a player.
 - The list of threads has every conversation that the server keeps, up to 1,000.
 - All windows share the threads, and a board that another window changed never plays by itself.
@@ -539,7 +543,9 @@ That menu is at the head of the coach's sheet, on a phone too.
   What is new comes with the next new thread.
 - The hosted copy opens at once for somebody who was here before, as long as their session holds by its own date (`signin/session.ts`).
   If it was ended somewhere else, the sign-in takes the place of the app as soon as the server says so.
-- Signing out clears all of this, and the answers about a player who was removed go at the next start.
+- Signing out sends what only this browser has, and clears all of this after it.
+  Without the server nobody is signed out, and what the server does not take is named before it goes.
+  The answers about a player who was removed go at the next start.
 - What somebody is about to open is read before they do: after 60 ms under the pointer or with the focus, and at once when the pointer goes down.
   A row or a button gets this with `data-ahead` and the name of what it opens (`ahead.ts`, and `readAhead` in `drive/data.ts`).
   Only for what is plainly read, never for what makes something.

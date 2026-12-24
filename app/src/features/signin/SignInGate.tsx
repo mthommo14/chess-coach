@@ -13,6 +13,6 @@ export function SignInGate({ children }: { readonly children: ReactNode }) {
   return open ? children : null;
 }
 
-export function signOut(): Promise<void> {
-  return Promise.resolve();
+export function signOut(_meant = false): Promise<readonly string[]> {
+  return Promise.resolve([]);
 }

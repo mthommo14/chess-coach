@@ -108,6 +108,10 @@ function listOf(parts: readonly string[]): string {
   return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
+/** The question before somebody signs out of a browser that has the only copy of something in these threads. */
+export const leavingWords = (names: readonly string[]): string =>
+  `${names.length === 1 ? `Something in "${names[0]!}"` : `Something in ${plural(names.length, 'thread')}`} is only in this browser, and is gone when you sign out.`;
+
 /** The question before somebody is removed. What is not there is not counted. */
 export function removing(player: Pick<PlayerDetails, 'name' | 'username' | 'games' | 'saved'>): { readonly asks: string; readonly says: string } {
   const { games, saved } = player;

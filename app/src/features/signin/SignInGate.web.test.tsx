@@ -83,6 +83,24 @@ describe('signing out', () => {
     expect(out).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(SESSION)).toBe(soon);
   });
+
+  test('waits for a yes when the server does not take a thread, which would be gone', async () => {
+    open(soon);
+    await say(inside);
+    evening();
+    const { name } = workspace.active();
+    jest.spyOn(api, 'keepThread').mockRejectedValue(new ApiError('bad_request', 'too many', 400));
+    const out = jest.spyOn(api, 'signOut').mockResolvedValue({ ok: true } as never);
+    expect(await signOut()).toEqual([name]);
+    expect(out).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(SESSION)).toBe(soon);
+
+    jest.spyOn(workspace, 'end').mockReturnValue(undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined); // jsdom cannot go to another page
+    await signOut(true).catch(() => undefined);
+    expect(out).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(SESSION)).toBeNull();
+  });
 });
 
 /** These forget for good, as the page is loaded again after them, so they come last. */

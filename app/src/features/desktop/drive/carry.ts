@@ -8,7 +8,7 @@ import type { KeptThread } from '@/api/types';
 import { localId } from '@/lib/ids';
 
 import { restoreWords } from '../coach/turns';
-import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isFromNewer, isKeptThere, isNews, isShowing, isToSend, partsSent, sentOf, withoutTwins, type Signed } from '../store/carry';
+import { asNew, bringIn, changedAt, isAhead, isDeletedThere, isFromNewer, isKeptThere, isNews, isOnlyHere, isShowing,isToSend, partsSent, sentOf, withoutTwins, type Signed } from '../store/carry';
 import { goingOf } from '../store/going';
 import { atRest } from '../store/hands';
 import type { Board, Parts, Thread, Workspace } from '../store/model';
@@ -274,11 +274,16 @@ async function sendAll() {
   if (trouble !== null) throw trouble;
 }
 
-/** Before this browser forgets everything: what has changed here goes up, and it is over when the server has it. Fails when that cannot be. */
-export async function allGoUp(): Promise<void> {
-  if (!isSomebody()) return;
+/**
+ * Before this browser forgets everything: what has changed here goes up, and it is over when the server has it. Fails
+ * when that cannot be now. Gives the names of the threads that did not go: the server does not take them, or the coach
+ * is still at work in them.
+ */
+export async function allGoUp(): Promise<readonly string[]> {
+  if (!isSomebody()) return [];
   await sending;
   await sendAll();
+  return workspace.get().threads.filter(isOnlyHere).map((thread) => cut(titleOf(thread)));
 }
 
 function goUp() {
