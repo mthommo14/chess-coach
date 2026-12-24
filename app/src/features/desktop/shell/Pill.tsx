@@ -60,7 +60,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   const board = useBoard();
   const ai = useAiGame(board).data;
   const pen = usePen();
-  const { words, refused, row: buttons } = useSays();
+  const { words, refused, row: buttons } = useSays(heard);
   /** All boards are in sight, so nothing is said of this one, and there is the field to find another. */
   const stepped = useBack() !== null;
   const row = boarded && !stepped ? buttons : null;

@@ -469,6 +469,8 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
   It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.
   Before the first move the bar says "Start", which has the place of a move, because a long name there would do the same.
+- That a piece can be taken is asked over the text box, with its answers.
+  The bar, and the head of a phone's sheet, only say "Stockfish waits" then, and the bar says it itself where the coach's sheet is put away.
 - In a game the bar has room for "Your move" and for "Stockfish is thinking" all the time (`among` in `shell/pillWords.ts`), so it does not grow and shrink with every move.
   In a puzzle it has room for what there is to find and for "Not that one. Your move".
 - On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.

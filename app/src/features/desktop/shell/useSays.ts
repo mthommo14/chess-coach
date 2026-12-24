@@ -19,7 +19,8 @@ export interface Says {
   readonly row: ControlRow | null;
 }
 
-export function useSays(): Says {
+/** `asked` is whether what is asked over the text box is in sight. */
+export function useSays(asked: boolean): Says {
   const board = useBoard();
   const left = usePick((space) => space.library === 'lessons');
   const review = useReview(board).data;
@@ -34,5 +35,5 @@ export function useSays(): Says {
   const besides = still ? { left: [], right: [] } : onlyLooks(board, all);
   const row = usePick((space) => space.library !== null) ? besides : all;
   const strip = stripOf(board, { review, ai, gone, failed, down, left });
-  return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai }), refused, row: still && row === all ? null : row };
+  return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai, asked }), refused, row: still && row === all ? null : row };
 }

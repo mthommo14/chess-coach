@@ -7,7 +7,7 @@ import { gradesFor } from '../board/plies';
 import { gradeOf, isColoured, worthMarking, type Grade } from '../reviewModel';
 import { nameAt } from '../store/line';
 import type { Board } from '../store/model';
-import { isAgainst, isGame, owesMove } from '../store/play';
+import { isAgainst, isGame, owesMove, warningOf } from '../store/play';
 import { NO_STOCKFISH, saidInPuzzle, type Strip } from '../store/status';
 
 export type PillWords =
@@ -27,9 +27,11 @@ const isThinking = ({ right }: Strip) => right !== null && right !== 'engine' &&
 const goesAlong = ({ subject, show, trial, retry, caption }: Board, controls: readonly Control[]) =>
   !show && !trial && !caption && retry === null && subject.kind !== 'walk' && subject.kind !== 'puzzles' && controls.some(({ act }) => act === 'back');
 
-export function pillWords(board: Board, strip: Strip, controls: readonly Control[], { review = null, ai = null }: { readonly review?: GameReview | null; readonly ai?: AiGame | null } = {}): PillWords {
+/** `asked` is whether the question about a piece that can be taken is in sight, with its answers: then it is not said here too. */
+export function pillWords(board: Board, strip: Strip, controls: readonly Control[], { review = null, ai = null, asked = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly asked?: boolean } = {}): PillWords {
   const { subject, line, show, trial } = board;
   const last = line.cursor === line.moves.length;
+  if (asked && last && !show && !trial && warningOf(board)) return says('Stockfish waits', [YOUR_MOVE, thinks('Stockfish')]);
   // In a game that is being played the strip has the name of the other side, which says nothing of what goes on.
   if (!show && !trial && last && strip.side !== null) {
     if (strip.right === NO_STOCKFISH) return says(NO_STOCKFISH.says);

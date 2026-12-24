@@ -2,10 +2,11 @@ import type { GameReview, PuzzleSet } from '@/api/types';
 import { EMPTY_PROGRESS } from '@/features/puzzle/setProgress';
 
 import { controlsOf } from '../board/controlTable';
+import { riskOf } from '../board/play/risk';
 import { lineFrom } from '../store/line';
 import { freeBoard, START_FEN, type Board, type GameSubject } from '../store/model';
 import { move } from '../store/moves';
-import { AGAINST } from '../store/play';
+import { AGAINST, playFen, warn } from '../store/play';
 import { NO_STOCKFISH, stripOf } from '../store/status';
 import { actOnPuzzle, setBoard, setLoaded } from '../store/subjects';
 import { factsOf } from '../drive/acts';
@@ -54,6 +55,16 @@ test('in a game against Stockfish it says whose turn it is, and not what the oth
   expect(pillWords(waits, stripOf(waits, { down: true }), [])).toEqual({ kind: 'words', text: NO_STOCKFISH.says });
   // Scholar's mate.
   expect(read(against('e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'))).toBe('Checkmate. You won');
+});
+
+test('that a piece can be taken is said here only where the question about it is out of sight', () => {
+  const line = moves('e2e4', 'h7h6', 'd1h5', 'a7a6', 'h5h6');
+  const of = freeBoard('b_1', { opponent: 4, line: { ...line, cursor: 5 }, subject: { ...freeBoard('x').subject, label: AGAINST } as Board['subject'] });
+  const warned = warn(of, playFen(of), riskOf(line.moves[3]!.fen, 'h5h6')!);
+  const says = (asked: boolean) => pillWords(warned, stripOf(warned), [], { asked });
+  expect(says(false)).toMatchObject({ text: 'Your queen on h6 can be taken' });
+  expect(says(true)).toMatchObject({ text: 'Stockfish waits', among: ['Your move', 'Stockfish is thinking'] });
+  expect(pillWords(of, stripOf(of), [], { asked: true })).toMatchObject({ text: 'Stockfish is thinking' });
 });
 
 test('after a wrong try in a puzzle the words are others, and the buttons beside them stay where they are', () => {

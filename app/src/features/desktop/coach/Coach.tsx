@@ -153,7 +153,7 @@ function Tabs({ moves, onMoves }: { readonly moves: boolean; readonly onMoves: (
  * room is left out as a whole: "Your move." and not "Your move. Find the...".
  */
 function Aside() {
-  const { words } = useSays();
+  const { words } = useSays(true);
   const sentences = words.kind === 'words' ? (words.text.match(/\S.*?(?:[.?!](?=\s)|$)/g) ?? []) : [];
   return <span className="says">{sentences.map((one) => <Fragment key={one}><span className="clip">{one}</span> </Fragment>)}</span>;
 }
