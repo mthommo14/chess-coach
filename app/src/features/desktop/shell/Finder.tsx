@@ -145,7 +145,8 @@ export function Finder({ typed, words = fieldWords(false), found, searching, typ
           <div className="pictured" onClick={() => go(found.find((row) => placeOf(row) === pictured), false)}>{rest?.picture(pictured)}</div>
         </div>
       ) : (
-        <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching}>
+        // It scrolls, and a browser gives what scrolls a stop of its own.
+        <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching} tabIndex={-1}>
           {nothing ? <p className="nothing" role="status">Nothing by that name.</p> : null}
           {/* The kinds stand in the order in which they were found, so that the best row is the first. */}
           {[...new Set(found.map(({ group }) => group))].map((group) => (
@@ -171,7 +172,7 @@ function Hit({ row, on, option }: { readonly row: Found; readonly on: boolean; r
         <b className="clip">{row.title}</b>
         {row.detail ? <small className="clip">{row.detail}</small> : null}
       </span>
-      {row.hotkey ? <kbd>{row.hotkey}</kbd> : on ? <kbd>Enter</kbd> : null}
+      {row.hotkey ? <kbd>{row.hotkey}</kbd> : on ? <kbd aria-hidden>Enter</kbd> : null}
     </button>
   );
 }

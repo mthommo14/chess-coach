@@ -256,7 +256,8 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, back =
           const on = order.sort === sort;
           return (
             <span key={name} role="columnheader" aria-sort={on ? (order.rising ? 'ascending' : 'descending') : undefined}>
-              <button type="button" className={on ? 'on' : undefined} onClick={() => onSort(sort)}>
+              {/* On a narrow page nobody sees the heads. */}
+              <button type="button" className={on ? 'on' : undefined} tabIndex={seen.two ? -1 : undefined} onClick={() => onSort(sort)}>
                 {name}
                 {on ? <Icon name={order.rising ? 'arrow-up' : 'arrow-down'} size={14} /> : null}
               </button>
