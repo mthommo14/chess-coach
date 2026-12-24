@@ -14,7 +14,6 @@ import type {
   Move,
   PlayerSite,
   PlayStart,
-  TimeClass,
   TrainingSetRequest,
   TriedMove,
   Walk,
@@ -78,7 +77,6 @@ export interface PlaySubject {
 export interface GameSubject {
   readonly kind: 'game';
   readonly id: string;
-  readonly speed: TimeClass;
   readonly outcome: GameOutcome;
   /** Null until it is known, for a game opened by its id alone. */
   readonly opponent: string | null;

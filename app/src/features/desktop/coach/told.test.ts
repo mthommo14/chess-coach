@@ -49,7 +49,7 @@ describe('a game', () => {
       move(4, 'd5'),
     ],
   } as unknown as GameReview;
-  const subject: GameSubject = { kind: 'game', id: 'g', speed: 'blitz', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: [3] };
+  const subject: GameSubject = { kind: 'game', id: 'g', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: [3] };
 
   test('says the verdict, and a moment only once the player has come to it', () => {
     expect(words(toldOf(board(subject), { ...NOTHING, review }))).toEqual(['Slipped away over several moves.', '1...c6 gives their advantage away.']);
@@ -230,7 +230,7 @@ test('a note says what it is about', () => {
 });
 
 test('the talk stays with the game while a second board is looked at', () => {
-  const game = newBoard('g', { kind: 'game', id: 'g', speed: 'rapid', outcome: 'won', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] });
+  const game = newBoard('g', { kind: 'game', id: 'g', outcome: 'won', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] });
   const beside = freeBoard('p');
   expect(toldBoard({ boards: [game, beside], active: 'p' })).toBe(game);
   expect(toldBoard({ boards: [game, beside], active: 'g' })).toBe(game);
@@ -249,7 +249,7 @@ test('a lesson that waits says at which move', () => {
 
 
 test('a game that is not analysed says so, and what goes on while it is', () => {
-  const subject: Subject = { kind: 'game', id: 'g', speed: 'rapid', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
+  const subject: Subject = { kind: 'game', id: 'g', outcome: 'lost', opponent: 'example_friend', endedAt: null, players: null, ready: true, moments: null, toSee: null };
   const review = { analysed: false, moments: [], moves: [], line: [], start_fen: START_FEN } as unknown as GameReview;
   const job = { kind: 'game', status: 'running', step: 'Stockfish is looking at the moves', done: 34, total: 80, error: null } as Job;
   const said = (known: Partial<Known>) => words(toldOf(board(subject), { ...NOTHING, ...known }));

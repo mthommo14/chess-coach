@@ -24,7 +24,7 @@ const REVIEW = {
   })),
 } as unknown as GameReview;
 
-const game = (cursor: number): Board => ({ ...newBoard('t', { kind: 'game', id: 'g1', speed: 'rapid', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] }), line: { ...line, cursor } });
+const game = (cursor: number): Board => ({ ...newBoard('t', { kind: 'game', id: 'g1', outcome: 'lost', opponent: null, endedAt: null, players: null, ready: true, moments: null, toSee: [] }), line: { ...line, cursor } });
 /** The browser's engine, having looked at one position. */
 const found = (fen: string, cp: number, move: string): EngineState => ({ status: 'ready', found: new Map([[`1 ${fen}`, { fen, depth: 12, finished: 0, lines: [{ cp, moves: [move] }] }]]) });
 /** What is drawn on the board without the engine's arrows. */

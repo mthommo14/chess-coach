@@ -107,7 +107,7 @@ export const OPPONENTS: readonly { readonly value: Opponent; readonly label: str
 ];
 
 /** The step an opponent plays at. Null until the steps are here, or while it is not known which is near the player's level. */
-export function stepOf(opponent: Opponent, steps: readonly StockfishStep[] | null, strength: Pick<Strength, 'level'> | null): StockfishStep | null {
+export function stepOf(opponent: Opponent, steps: readonly StockfishStep[] | null, strength: { readonly level: Strength['level'] | null } | null): StockfishStep | null {
   const wanted = opponent === 'near' ? (strength ? (strength.level ?? GENTLE) : null) : opponent;
   return steps?.find((one) => one.step === wanted) ?? null;
 }

@@ -38,7 +38,7 @@ import {
 
 const NOW = 1_000_000;
 const FRESH = { thread: 'fresh', board: 'fresh-b' };
-const game = (id: string): Board => gameBoard(`b-${id}`, { id, time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' });
+const game = (id: string): Board => gameBoard(`b-${id}`, { id, outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' });
 const ids = (space: Workspace) => space.threads.map((thread) => thread.id);
 const begun = (space: Workspace, uci = 'e2e4') => changeBoard(space, boardOnShow(space).id, (board) => move(board, uci, NOW));
 
@@ -86,7 +86,7 @@ describe('starting a thread', () => {
 });
 
 test('a game that has a thread is gone to, not opened twice', () => {
-  const space = openSubject(openThread(three(), 'a'), 'x', [gameBoard('other', { id: '1', time_class: 'rapid', outcome: 'lost', color: 'white' })], NOW + 5);
+  const space = openSubject(openThread(three(), 'a'), 'x', [gameBoard('other', { id: '1', outcome: 'lost', color: 'white' })], NOW + 5);
   expect(ids(space)).toEqual(['a', 'b', 'c']);
   expect(space.active).toBe('c');
   expect(findSubject(space, PLAY)).toBeNull();

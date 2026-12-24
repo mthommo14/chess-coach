@@ -10,7 +10,7 @@ const MOVES = ['e2e4', 'e7e5', 'g1f3'].map((uci) => ({ uci }));
 const board = (id: string): Board => ({ ...gameFrom(id, { color: 'white', level: 3 }), line: lineFrom(START_FEN, MOVES, 'me') });
 const over = (id: string) => resign(board(id));
 const thread = (id: string, boards: readonly Board[], used: number): Thread => ({ ...makeThread(id, 'blue', boards), used });
-const review = gameBoard('r', { id: 'pgn1', time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'Stockfish, step 3' });
+const review = gameBoard('r', { id: 'pgn1', outcome: 'lost', color: 'white', opponent: 'Stockfish, step 3' });
 
 describe('the games against Stockfish that nobody has gone through', () => {
   it('are those that are over, the last thread first', () => {

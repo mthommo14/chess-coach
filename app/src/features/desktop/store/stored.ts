@@ -1,7 +1,7 @@
 // The parts of a board and of a conversation as they come out of storage, whichever version wrote them. Pure. Everything
 // is checked and lines are rebuilt from their moves, so what cannot be read is its fallback and never a crash later on.
 import { isBoardEvent, isFen } from '@/api/shapes';
-import type { AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TimeClass, TriedMove } from '@/api/types';
+import type { AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TriedMove } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { readItem as readSaid } from '@/features/chat/readItem';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
@@ -13,7 +13,6 @@ import { lineFrom } from './line';
 import type { Drawn, Line, Marks, PuzzlesSubject, Show, Subject, Trial } from './model';
 
 export const COLORS: readonly Color[] = ['white', 'black'];
-export const SPEEDS: readonly TimeClass[] = ['rapid', 'blitz', 'bullet', 'daily'];
 export const OUTCOMES: readonly GameOutcome[] = ['won', 'lost', 'drew'];
 const PLAYERS: readonly MoveBy[] = ['me', 'coach', 'puzzle', 'engine', 'lesson'];
 const SHOWS: readonly Show['kind'][] = ['why', 'best', 'line', 'lesson'];

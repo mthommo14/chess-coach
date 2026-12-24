@@ -19,7 +19,7 @@ const line = (...sans: string[]): readonly Move[] => {
   return sans.map((san) => ({ san, uci: chess.move(san).lan }));
 };
 const others = (sans: readonly Move[], set: Partial<Parameters<typeof playedBoard>[1]> = {}) =>
-  playedBoard('b', { id: 'g', time_class: 'rapid', outcome: 'lost', color: 'black', opponent: 'example_friend', ended_at: '2026-11-12T03:00:00Z', ...set }, new Chess().fen(), sans);
+  playedBoard('b', { id: 'g', outcome: 'lost', color: 'black', opponent: 'example_friend', ended_at: '2026-11-12T03:00:00Z', ...set }, new Chess().fen(), sans);
 /** Each side is moved by hand. */
 const played = (board: Board, ...ucis: string[]) => ucis.reduce((now, uci) => playMove(now, uci, 0), board);
 

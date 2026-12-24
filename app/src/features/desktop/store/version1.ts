@@ -7,7 +7,7 @@ import { count, fields, flag, known, list, oneOf, text, type Fields } from '@/li
 import { nextColor } from '../threads';
 import { newBoard, PLAY, type Board, type LibraryView, type Opponent, type Subject, type Thread } from './model';
 import { positionBoard } from './play';
-import { COLORS, countsOf, OUTCOMES, readDrill, readItem, readLine, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
+import { COLORS, countsOf, OUTCOMES, readDrill, readItem, readLine, readMoves, readResume, readShow, readTrial } from './stored';
 import { isUntouched, makeThread } from './threads';
 import { FROM_BEFORE } from './words';
 
@@ -40,7 +40,7 @@ function readSubject(value: unknown): Subject | null {
   if (id === null) return null;
   switch (stored.kind) {
     case 'game':
-      return { kind: 'game', id, speed: oneOf(stored.speed, SPEEDS, 'rapid'), outcome: oneOf(stored.outcome, OUTCOMES, 'drew'), opponent: null, endedAt: null, players: null, ready: flag(stored.ready), moments: null, toSee: [] };
+      return { kind: 'game', id, outcome: oneOf(stored.outcome, OUTCOMES, 'drew'), opponent: null, endedAt: null, players: null, ready: flag(stored.ready), moments: null, toSee: [] };
     case 'puzzles': {
       const session = fields(stored.session);
       const { puzzle: _, ...puzzle } = fields(session.puzzle);

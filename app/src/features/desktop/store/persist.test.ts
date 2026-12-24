@@ -20,7 +20,7 @@ const holding = (board: Board, set: Partial<Thread> = {}) => makeThread('t', 'te
 const boardAgain = (board: Board) => again(holding(board)).boards[0]!;
 
 const game = (): Board => ({
-  ...gameBoard('g', { id: '1', time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' }),
+  ...gameBoard('g', { id: '1', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' }),
   line: { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'e7e5' }], 'me'), cursor: 1 },
 });
 /** A question on its way, with what has come of its answer. */
@@ -136,7 +136,7 @@ describe('what cannot be read', () => {
 
 describe('two windows', () => {
   const FRESH = { thread: 'z', board: 'z-b' };
-  const plain = (id: string) => makeThread(id, 'teal', [gameBoard(`${id}-b`, { id, time_class: 'rapid', outcome: 'won', color: 'white', opponent: 'example_friend', ended_at: '' })]);
+  const plain = (id: string) => makeThread(id, 'teal', [gameBoard(`${id}-b`, { id, outcome: 'won', color: 'white', opponent: 'example_friend', ended_at: '' })]);
   const row = (...ids: string[]): Workspace =>
     ids.reduce((space, id, at) => startThread(space, id, { boards: plain(id).boards, active: `${id}-b` }, at), newWorkspace(ids[0]!, 'x', 0));
 

@@ -121,7 +121,7 @@ const REPLY_LEAST_MS = 450;
 const LEVEL_WAIT_MS = 3000;
 
 /** The player's level, or no level at all when it does not come in time. */
-function useLevel(): Pick<Strength, 'level'> | null {
+function useLevel(): { readonly level: Strength['level'] | null } | null {
   const { data, error } = useStrength();
   const [late, setLate] = useState(false);
   useEffect(() => {

@@ -202,6 +202,8 @@ export type PlayerChange =
 export interface Health {
   readonly ok: boolean;
   readonly version: string;
+  /** Which build of the app the server hands out. */
+  readonly build: string;
   /** Unknown until the server has found out, some seconds after it starts. */
   readonly claude: 'ready' | 'unavailable' | 'unknown';
   /** The copy on the internet, which cannot fetch or analyse games. */
@@ -217,7 +219,9 @@ export interface Health {
 export interface Profile {
   readonly player: {
     readonly username: string;
-    readonly name: string;
+    /** What the coach calls the player. Null when no name is set. */
+    readonly name: string | null;
+    readonly level: PlayerLevel;
     /** Null for a player with no rapid games yet. */
     readonly rapid_rating: number | null;
     readonly analysed_games: number;
@@ -630,9 +634,11 @@ export type MoveLabel = 'Best' | 'Excellent' | 'Good' | 'Inaccuracy' | 'Mistake'
 
 export interface GameSummary {
   readonly id: string;
-  readonly url: string;
+  /** Null for a game that was pasted without an address. */
+  readonly url: string | null;
   readonly ended_at: IsoTimestamp;
-  readonly time_class: TimeClass;
+  /** `other` is a game of others that was pasted. */
+  readonly time_class: TimeClass | 'other';
   readonly time_control: string;
   readonly color: Color;
   readonly outcome: GameOutcome;
@@ -1007,9 +1013,9 @@ export interface ProgressReport {
 
 /** Which step of Stockfish's strength gives away about as much a move as the player does. */
 export interface Strength {
-  /** Null until enough games are analysed. */
-  readonly level: number | null;
-  /** How surely it is that step and not the next: the player's own average is only known so well. */
+  /** From the player's level until enough games are analysed. */
+  readonly level: number;
+  /** How surely it is that step and not the next: the player's own average is only known so well. Null until enough games are analysed. */
   readonly confidence: 'good' | 'fair' | 'low' | null;
   /** Analysed rapid games of the player's it rests on, and how many it takes. */
   readonly games: number;

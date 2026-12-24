@@ -104,7 +104,7 @@ test('one that is among their games already is that game', async () => {
   const review = { id: '77', analysed: false, time_class: 'blitz', outcome: 'lost', color: 'white', opponent: 'Sam', players: null, ended_at: '2026-12-20T10:00:00Z', moves: [], moments: [], line: MOVES, start_fen: START_FEN } as unknown as GameReview;
   const game = jest.spyOn(api, 'game').mockResolvedValue(review);
   await keepPasted(workspace.onShow());
-  expect(workspace.onShow().subject).toMatchObject({ kind: 'game', id: '77', speed: 'blitz' });
+  expect(workspace.onShow().subject).toMatchObject({ kind: 'game', id: '77', outcome: 'lost' });
   newThread();
   pasteBoard(PGN);
   game.mockRejectedValue(new ApiError('not_found', 'No game.', 404));

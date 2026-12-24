@@ -52,6 +52,6 @@ export const foundSight = ({ game, ply }: BrilliantMove): Sight => ({
   id: `${game.id} ${ply}`,
   boards: async () => {
     const review = await readOnce<GameReview>(`game:${game.id}`, () => api.game(game.id));
-    return [gameLoaded(gameBoard(newId(), { id: game.id, time_class: review.time_class, outcome: review.outcome, color: game.my_color }), review, ply)];
+    return [gameLoaded(gameBoard(newId(), { id: game.id, outcome: review.outcome, color: game.my_color }), review, ply)];
   },
 });

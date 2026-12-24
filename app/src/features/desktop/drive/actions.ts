@@ -60,7 +60,7 @@ function boardOfChat(chat: ChatSummary): Board {
   const title = titleAway(chat);
   switch (about?.kind) {
     case 'game':
-      return gameBoard(id, { id: about.id, time_class: 'rapid', outcome: 'drew', color: board?.orientation ?? 'white' });
+      return gameBoard(id, { id: about.id, outcome: 'drew', color: board?.orientation ?? 'white' });
     case 'ai_game':
       return aiBoard(id, { id: about.id, title });
     case 'puzzles':
@@ -507,7 +507,7 @@ export async function goThroughIt() {
   try {
     const { id, job } = await api.keepGame(keepGame(board, new Date()));
     followJob(job, isTwo(board) ? 'your game' : `your game against ${opponent}`);
-    const review = playedBoard(newId(), { id, time_class: 'rapid', outcome, color: board.side, opponent }, board.line.start, board.line.moves);
+    const review = playedBoard(newId(), { id, outcome, color: board.side, opponent }, board.line.start, board.line.moves);
     update((space) => threads.putBoardAfter(space, thread, board.id, isTwo(board) ? { ...review, name: 'The game again' } : review));
     focusBoard();
   } catch {

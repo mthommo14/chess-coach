@@ -11,10 +11,10 @@ import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubje
 
 // ---------- a finished game ----------
 
-export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'time_class' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at' | 'players'>>): Board =>
+export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'outcome' | 'color'> & Partial<Pick<GameSummary, 'opponent' | 'ended_at' | 'players'>>): Board =>
   newBoard(
     id,
-    { kind: 'game', id: game.id, speed: game.time_class, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, players: game.players ?? null, ready: false, moments: null, toSee: null },
+    { kind: 'game', id: game.id, outcome: game.outcome, opponent: game.opponent ?? null, endedAt: game.ended_at ?? null, players: game.players ?? null, ready: false, moments: null, toSee: null },
     { side: game.color, orientation: game.color },
   );
 
@@ -45,11 +45,11 @@ const sameList = (a: readonly number[] | null, b: readonly number[] | null) => S
 export function gameLoaded(board: Board, review: GameReview, ply?: number): Board {
   if (board.subject.kind !== 'game' || board.subject.id !== review.id) return board;
   const { subject } = board;
-  const { time_class: speed, outcome, opponent, ended_at: endedAt, players, moves, color } = review;
+  const { outcome, opponent, ended_at: endedAt, players, moves, color } = review;
   // While Stockfish looks at it, there is something about its first moves only.
   const played = review.line.length > 0 ? review.line : moves;
   const moments = moves.length > 0 ? momentsOf(review) : subject.moments;
-  const known = { ...subject, speed, outcome, opponent, endedAt, players, ready: true };
+  const known = { ...subject, outcome, opponent, endedAt, players, ready: true };
   const placed = subject.ready && board.line.moves.length === played.length;
   if (placed && ply === undefined) {
     const toSee = moments && toSeeOf(subject, moments, board.line.cursor);

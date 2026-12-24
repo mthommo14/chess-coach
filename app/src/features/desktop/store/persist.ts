@@ -11,7 +11,7 @@ import { isThreadColor, nextColor } from '../threads';
 import { hold } from './line';
 import { newBoard, PLAY, type Acted, type Board, type Carried, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Parts, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
-import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
+import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
 import { askedOf, keptItems, pendingOf } from './words';
@@ -117,7 +117,6 @@ function readSubject(value: unknown): Subject | null {
       return {
         kind: 'game',
         id,
-        speed: oneOf(stored.speed, SPEEDS, 'rapid'),
         outcome: oneOf(stored.outcome, OUTCOMES, 'drew'),
         opponent: text(stored.opponent),
         endedAt: text(stored.endedAt),

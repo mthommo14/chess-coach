@@ -9,7 +9,7 @@ import { gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
 
 const thread = (board: Board, set: Partial<Thread> = {}) => makeThread('t', 'blue', [board], set);
-const game = () => gameBoard('g', { id: '1', time_class: 'rapid', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' });
+const game = () => gameBoard('g', { id: '1', outcome: 'lost', color: 'white', opponent: 'example_friend', ended_at: '2026-12-20T10:00:00Z' });
 const about = <K extends Board['subject']['kind']>(board: Board, set: Partial<Extract<Board['subject'], { kind: K }>>): Board => ({ ...board, subject: { ...board.subject, ...set } as Board['subject'] });
 const NOW = new Date('2026-12-24T10:00:00Z');
 

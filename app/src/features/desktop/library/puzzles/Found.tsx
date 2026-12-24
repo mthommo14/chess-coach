@@ -32,7 +32,7 @@ export function Found() {
                 detail: `${move.brilliant.title}, against ${move.game.opponent}`,
                 end: move.game.ended_at ? dayText(move.game.ended_at) : null,
                 current: shown === sight.id,
-                onClick: () => openGame({ id: move.game.id, time_class: 'rapid', outcome: 'drew', color: move.game.my_color }, move.ply),
+                onClick: () => openGame({ id: move.game.id, outcome: 'drew', color: move.game.my_color }, move.ply),
               }))}
               onPoint={(id) => {
                 const at = moves.find(({ sight }) => sight.id === id);
