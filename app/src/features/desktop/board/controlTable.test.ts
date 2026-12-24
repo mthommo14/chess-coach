@@ -1,7 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, isMeant, type Control, type Facts } from './controlTable';
 
-const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, playing: false, gone: false, failed: false, down: false };
+const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, slips: false, playing: false, gone: false, failed: false, down: false };
 const MOVES = [
   { uci: 'e2e4', san: 'e4', by: 'me', fen: '', note: null },
   { uci: 'e7e5', san: 'e5', by: 'engine', fen: '', note: null },
@@ -43,8 +43,11 @@ describe('what is laid over a board', () => {
 
 describe('a game', () => {
   const game = board({ kind: 'game', ready: true }, { line: at(1) });
-  test('on a move of the player that was graded', () => expect(row(game, { graded: true })).toBe(`${steps('Play')} | Try it again`));
-  test('on any other', () => expect(row(game)).toBe(`${steps('Play')} | `));
+  test('on a mistake of the player it can be tried again, and on every other move the button keeps its place', () => {
+    expect(row(game, { graded: true, slips: true })).toBe(`${steps('Play')} | Try it again`);
+    expect(row(game, { slips: true })).toBe(`${steps('Play')} | Try it again (off)`);
+  });
+  test('without a mistake there is nothing to try again', () => expect(row(game)).toBe(`${steps('Play')} | `));
   test('without moves there is nothing to play', () => expect(row(board({ kind: 'game' }), { can: { back: false, on: false } })).toContain('Play (off)'));
   test('while its moves are played', () => expect(row(game, { playing: true })).toBe(`${steps('Pause')} | `));
   test('at the ends the steps stay where they are', () => {
@@ -170,7 +173,7 @@ test('a line of an opening, and a board of a note', () => {
 test('there is never more than one ink button', () => {
   const all = [
     controlsOf(board(PLAY), { ...FACTS, over: true }),
-    controlsOf(board({ kind: 'game' }), { ...FACTS, back: 'Back to the game', graded: true }),
+    controlsOf(board({ kind: 'game' }), { ...FACTS, back: 'Back to the game', graded: true, slips: true }),
   ];
   for (const { left, right } of all) expect([...left, ...right].filter((one) => one.look === 'ink')).toHaveLength(1);
 });

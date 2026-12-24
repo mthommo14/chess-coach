@@ -1,5 +1,5 @@
 // What the buttons under the board do. Which buttons there are is a table of its own (board/controlTable.ts).
-import type { GameReview } from '@/api/types';
+import type { GameReview, ReviewMove } from '@/api/types';
 
 import type { Act, Facts } from '../board/controlTable';
 import { gradeOf, isBad } from '../reviewModel';
@@ -83,13 +83,15 @@ function stepsOf(board: Board): Facts['can'] {
 
 export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false): Facts {
   const { subject, line, retry, trial, show } = board;
-  const move = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves[line.cursor - 1] : undefined;
+  const moves = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves : [];
+  const isSlip = (move: ReviewMove | undefined) => move?.by === 'you' && isBad(gradeOf(move));
   return {
     phase: phaseOf(board),
     back: wayBack(board),
     can: stepsOf(board),
     over: (isAgainst(board) || isTwo(board)) && playEnding(board) !== null,
-    graded: move?.by === 'you' && isBad(gradeOf(move)),
+    graded: isSlip(moves[line.cursor - 1]),
+    slips: moves.some(isSlip),
     playing: board.runs,
     gone,
     failed,

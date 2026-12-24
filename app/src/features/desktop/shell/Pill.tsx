@@ -77,7 +77,8 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   // The button beside the words takes the move back, and there is no second one for that.
   const stays = (one: Control) => one !== next && !(saying?.what === 'lost' && one.act === 'takeBack');
   const left = idle ? [] : (row?.left ?? []).filter(stays);
-  const right = idle ? [] : (row?.right ?? []).filter(stays);
+  // A phone has no room for a button that is only pale to keep its place: turning the board stands there until it is needed.
+  const right = idle ? [] : (row?.right ?? []).filter((one) => stays(one) && !(phone && one.act === 'again' && one.off));
   const at = left.findIndex(({ act }) => act === 'on');
   const [before, after] = at < 0 ? [left, []] : [left.slice(0, at), left.slice(at)];
 

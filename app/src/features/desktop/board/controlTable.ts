@@ -44,8 +44,10 @@ export interface Facts {
   readonly can: { readonly back: boolean; readonly on: boolean; readonly start?: boolean; readonly end?: boolean };
   /** A game against Stockfish or between two people is over. */
   readonly over: boolean;
-  /** The move on the board is the player's own, and the review has a grade for it. */
+  /** The move on the board is a mistake of the player, so it can be tried again. */
   readonly graded: boolean;
+  /** There is such a mistake somewhere in the game. */
+  readonly slips: boolean;
   /** The moves of a game are being played one after another. */
   readonly playing: boolean;
   /** The server no longer has what the board is about. */
@@ -109,7 +111,9 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
     case 'game':
       return {
         left: steps(facts, runs(board, facts)),
-        right: facts.graded ? [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }] : [],
+        // Pale on every other move. If it came only with a mistake, the step under the mouse would go away from there, and
+        // the next press would be for "To the end".
+        right: facts.slips ? [off({ act: 'again', look: 'quiet', label: 'Try it again', icon: 'undo-2' }, !facts.graded)] : [],
       };
 
     case 'puzzles': {
