@@ -330,6 +330,21 @@ export interface Watch {
   readonly said: readonly { readonly set: string; readonly puzzle: string | null; readonly reason: WatchReason; readonly text: string }[];
 }
 
+/**
+ * How far the coach's newest answer has done its work here: a game set up, a board put beside another. It is kept
+ * together with the boards, so that an answer that is read back goes on from there and does nothing twice.
+ */
+export interface Acted {
+  /** The server's number for the answer. */
+  readonly turn: number;
+  /** How many of its events were acted on. The words are not counted. */
+  readonly events: number;
+  /** The board it is about. */
+  readonly board: string;
+  /** The second board that it has made. */
+  readonly second: string | null;
+}
+
 export interface Thread {
   readonly id: string;
   readonly color: ThreadColor;
@@ -345,6 +360,9 @@ export interface Thread {
   readonly words: 'kept' | 'reading' | 'here' | 'failed';
   /** The question whose answer had not come whole when this was kept, by its id. Null once the words have been read. */
   readonly cut: string | null;
+  readonly acted: Acted | null;
+  /** The server has yet to take the name and the colour that were given here. */
+  readonly unshared: boolean;
   /** The first thing the player said, for the title. */
   readonly asked: string | null;
   readonly draft: string;

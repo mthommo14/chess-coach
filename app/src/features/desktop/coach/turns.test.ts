@@ -2,7 +2,7 @@
 import { FakeBrowser, type FakeWindow } from '../../../../dev/fake-browser';
 
 import type * as ClientModule from '@/api/client';
-import type { BoardEvent, ChatEvent, ChatTurn, Heard, PuzzleSetSummary } from '@/api/types';
+import type { BoardEvent, ChatEvent, ChatTurn, Heard, PlayStart, PuzzleSetSummary } from '@/api/types';
 
 import type * as ToastModule from '../toast';
 import type * as MovesModule from '../store/moves';
@@ -154,6 +154,33 @@ describe('a question that is sent while the coach answers', () => {
     expect(thread()).toMatchObject({ draft: 'And then?', later: false });
     expect(mockStream).toHaveBeenCalledTimes(1);
   });
+});
+
+test('a second question sent while the words of the thread are read stays in the box and goes out after the first', async () => {
+  mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
+  asks();
+  await wait(1000);
+  page.close();
+  const again = browser.open(load);
+  let arrive!: (turns: readonly ChatTurn[]) => void;
+  mockApi.chat.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+  const writes = (draft: string) =>
+    again.run(({ workspace, askIn }) => {
+      workspace.changeThread((now) => ({ ...now, draft }));
+      return askIn(workspace.active().id, draft);
+    });
+  expect(writes('And the bishop?')).toBe(true);
+  expect(writes('Or the rook?')).toBe(false);
+  expect(thread(again).draft).toBe('Or the rook?');
+  again.run(({ workspace, askLater }) => askLater(workspace.active().id));
+  await wait();
+  // Before the question that waited goes out, the talk is read once more.
+  mockApi.chat.mockResolvedValue([turn(), turn({ id: 2, message: 'And the bishop?' })]);
+  arrive([turn()]);
+  await wait(1000);
+  const answer = 'Take the knight.';
+  expect(words(again)).toEqual(['Why?', answer, 'And the bishop?', answer, 'Or the rook?', answer]);
+  expect(thread(again)).toMatchObject({ draft: '', later: false });
 });
 
 test('an answer stands under its question, with the thread named after it', async () => {
@@ -356,4 +383,117 @@ test('a page that closed in the middle of an answer finds it again, also when it
   await wait(3000);
   expect(words(again)).toEqual(['Why?', 'Take the knight.']);
   expect(thread(again).chat).toMatchObject({ sessionId: 's9', error: null });
+});
+
+describe('an answer that is read back goes on where it was left', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const game = (place: PlayStart['place']): ChatEvent => ({ event: 'play', data: { id: 'p1', title: 'A game', fen: START, color: 'white', level: 4, goal: null, place, clock: null } });
+  const rook = (id: string, caption: string): ChatEvent => ({
+    event: 'board',
+    data: { id, kind: 'position', place: 'second', fen: '4k3/8/8/8/8/8/8/4K2R w K - 0 1', orientation: 'white', caption, arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null },
+  });
+  const plays = (uci: string, on = page) => on.run(({ workspace, move }) => workspace.change((board) => move(board, uci, 0)));
+  const onShow = (on = page) => on.run(({ workspace }) => workspace.onShow());
+  const sans = (on = page) => onShow(on).line.moves.map((one) => one.san);
+  const names = (on = page) => thread(on).boards.map((board) => board.name);
+  /** What a board that the coach puts up asks its window for. */
+  const moving = (on: Page) => {
+    on.run(() => Object.assign(window, { matchMedia: () => ({ matches: false }) }));
+    return on;
+  };
+  /** The server has the whole answer, and this page reads it. */
+  const comesBack = async (events: readonly ChatEvent[], set: Partial<ChatTurn> = {}, on = page) => {
+    mockApi.chat.mockResolvedValue([turn({ events, ...set })]);
+    on.run(({ readAll }) => readAll());
+    await wait(6000);
+    expect(thread(on)).toMatchObject({ cut: null, chat: { error: null, turn: { status: 'idle' } } });
+  };
+  /** Closes the page in the middle of an answer and opens it again. */
+  const reload = async (events: readonly ChatEvent[]) => {
+    mockStream.mockImplementation((_: unknown, tell: Tell) => {
+      tell({ event: 'session', data: { session_id: 's1', turn: 1 } });
+      events.forEach(tell);
+      return new Promise(() => undefined);
+    });
+    asks();
+    await wait(1000);
+    page.close();
+    return moving(browser.open(load));
+  };
+  beforeEach(() => void moving(page));
+
+  test('and leaves a game alone that the player has begun since its stream broke', async () => {
+    mockStream.mockImplementation(answers([game('here'), text('Your ')], false));
+    mockApi.chat.mockResolvedValue([turn({ status: 'running', events: [] })]);
+    asks();
+    await wait();
+    expect(onShow()).toMatchObject({ opponent: 4, subject: { game: 'p1' } });
+    plays('e2e4');
+    await comesBack([game('here'), text('Your move.')]);
+    expect(sans()).toEqual(['e4']);
+    expect(words()).toEqual(['Why?', 'Your move.']);
+  });
+
+  test('and shows what is new on the second board it has made already', async () => {
+    plays('e2e4');
+    mockStream.mockImplementation(answers([rook('one', 'A rook'), text('Look')], false));
+    mockApi.chat.mockResolvedValue([turn({ status: 'running', events: [] })]);
+    asks();
+    await wait();
+    expect(names()).toEqual([null, 'A rook']);
+    await comesBack([rook('one', 'A rook'), text('Look here.'), rook('two', 'And again')]);
+    expect(names()).toEqual([null, 'And again']);
+    expect(onShow().show).toMatchObject({ event: 'two' });
+  });
+
+  test('also after a reload, with every board once', async () => {
+    plays('d2d4');
+    const again = await reload([text('A game.'), rook('one', 'A rook')]);
+    expect(names(again)).toEqual([null, 'A rook']);
+    await comesBack([text('A game. And a rook.'), rook('one', 'A rook'), game('second')], {}, again);
+    expect(names(again)).toEqual([null, 'A rook', null]);
+    expect(onShow(again).subject).toMatchObject({ game: 'p1' });
+  });
+
+  test('also when the page is closed again while the answer is waited for', async () => {
+    plays('d2d4');
+    const second = await reload([rook('one', 'A rook')]);
+    mockApi.chat.mockResolvedValue([turn({ status: 'running', events: [] })]);
+    second.run(({ readAll }) => readAll());
+    await wait(1000);
+    second.close();
+    const third = moving(browser.open(load));
+    await comesBack([rook('one', 'A rook')], {}, third);
+    expect(names(third)).toEqual([null, 'A rook']);
+  });
+
+  test('and does all of it, once, when the stream broke before the first event', async () => {
+    plays('e2e4');
+    // The answer before had as much on the board.
+    mockStream.mockImplementation(answers([rook('one', 'A rook'), DONE]));
+    asks('And a rook?');
+    await wait(100_000);
+    mockStream.mockResolvedValue({ completed: false });
+    mockApi.chat.mockResolvedValue([turn({ message: 'And a rook?', events: [rook('one', 'A rook')] }), turn({ id: 2, events: [game('second')] })]);
+    asks();
+    await wait(6000);
+    expect(thread().boards.map(({ subject }) => (subject.kind === 'play' ? subject.game : null))).toEqual([null, null, 'p1']);
+    plays('e2e4');
+    page.run(({ readAll }) => readAll());
+    await wait(6000);
+    expect(thread().boards).toHaveLength(3);
+    expect(sans()).toEqual(['e4']);
+  });
+
+  test('and does all of it when the page never heard that it had begun', async () => {
+    plays('e2e4');
+    mockStream.mockImplementation(() => new Promise(() => undefined));
+    asks();
+    await wait(1000);
+    page.close();
+    const again = moving(browser.open(load));
+    mockApi.chats.mockResolvedValue({ chats: [{ session_id: 's9', message: 'Why?', started_at: new Date().toISOString(), used_at: new Date().toISOString() }] });
+    await comesBack([rook('one', 'A rook')], {}, again);
+    expect(names(again)).toEqual([null, 'A rook']);
+  });
 });

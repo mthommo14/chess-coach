@@ -111,8 +111,8 @@ export function deleteThread(id: string) {
   if (threads.isUntouched(thread)) return;
   deleteWords(thread);
   const undo = () => {
-    update((space) => threads.reopenThread(space, id));
     restoreWords(thread);
+    update((space) => threads.reopenThread(space, id));
   };
   showToast('Deleted.', { action: { label: 'Undo', run: undo } });
 }

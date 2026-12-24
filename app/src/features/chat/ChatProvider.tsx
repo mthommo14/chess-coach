@@ -26,6 +26,7 @@ import {
   type TranscriptItem,
   type UserItem,
 } from './chatReducer';
+import { readItem } from './readItem';
 import { runTurn } from './runTurn';
 import { shouldTickStreamHaptic, STREAM_HAPTICS_ENABLED, type StreamingMark } from './streamHaptics';
 
@@ -91,8 +92,9 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
     void readJson<StoredChat>(STORAGE_KEY).then((stored) => {
       if (cancelled) return;
       if (stored?.version === 1 && Array.isArray(stored.items)) {
-        dispatch({ type: 'hydrate', sessionId: stored.sessionId, items: stored.items });
-        setInitialIds(new Set(stored.items.map((item) => item.id)));
+        const items = stored.items.flatMap((item) => readItem(item) ?? []);
+        dispatch({ type: 'hydrate', sessionId: stored.sessionId, items });
+        setInitialIds(new Set(items.map((item) => item.id)));
       }
       setHydrated(true);
     });

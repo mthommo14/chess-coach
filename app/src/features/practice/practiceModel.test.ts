@@ -8,12 +8,10 @@ import fixtures from '../../../dev/fixtures/puzzles.json';
 
 import {
   aboutBoard,
-  atPoint,
   boardForCoach,
   canMove,
   canReset,
   INITIAL_PRACTICE,
-  isOnBoard,
   practiceReducer,
   replayBoard,
   shownFen,
@@ -300,6 +298,18 @@ describe('a puzzle set on the board', () => {
     expect(boardForCoach(state).puzzle?.status).toBe('solved');
   });
 
+  it('counts the attempt as saved also when the coach has put something on the board in between', () => {
+    const state = run(open(), [
+      { type: 'puzzle', action: { type: 'skip', now: 5 } },
+      { type: 'board_event', event: event({}), id: 'a1' },
+    ]);
+    expect(state.suspended!.pendingAttempt).toMatchObject({ puzzle_id: FORK.id, result: 'skipped' });
+    const saved = practiceReducer(state, { type: 'attempt_saved' });
+    expect(saved.suspended!.pendingAttempt).toBeNull();
+    expect(saved.suspended!.progress).toBe(state.suspended!.progress);
+    expect(practiceReducer(saved, { type: 'attempt_saved' })).toBe(saved);
+  });
+
   it('lets him look back but not move until he is at the live position', () => {
     let state = run(open(), [{ type: 'puzzle', action: { type: 'lead_in_played', now: 10 } }, { type: 'step', delta: -1 }]);
     expect(canMove(state)).toBe(false);
@@ -354,16 +364,6 @@ describe('a puzzle set on the board', () => {
     expect(state.activity.session.progress.started).toBeNull();
   });
 
-  it('opens a finished puzzle or the next one to do, and none beyond it', () => {
-    const three = { ...SET, count: 3, puzzles: [...SET.puzzles, { ...FORK, id: 'last' }] };
-    let state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: three, progress: EMPTY_PROGRESS, restart: false, id: 'p1', now: 0 });
-    state = run(state, [{ type: 'puzzle', action: { type: 'skip', now: 5 } }, { type: 'attempt_saved' }, { type: 'next_puzzle', id: 'p2', now: 6 }]);
-    expect(practiceReducer(state, { type: 'open_puzzle', index: 2, id: 'p3', now: 7 })).toBe(state);
-    const back = practiceReducer(state, { type: 'open_puzzle', index: 0, id: 'p3', now: 7 });
-    expect(back.activity).toMatchObject({ session: { index: 0, puzzle: { phase: 'skipped' }, pendingAttempt: null } });
-    expect(practiceReducer(back, { type: 'open_puzzle', index: 1, id: 'p4', now: 8 }).activity).toMatchObject({ session: { index: 1 } });
-  });
-
   it('resumes a set at the first puzzle without a result', () => {
     const progress = { version: 1 as const, results: { [FORK.id]: { result: 'solved' as const, firstTry: true, mistakes: 0, hints: 0 } } };
     const state = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress, restart: false, id: 'p1', now: 0 });
@@ -379,49 +379,22 @@ describe('a puzzle set on the board', () => {
   });
 });
 
-test('a position from a review starts the free board there and keeps an open set to go back to', () => {
-  let state = practiceReducer(INITIAL_PRACTICE, {
-    type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'a1', now: 0,
-  });
-  state = practiceReducer(state, { type: 'free_position', fen: AFTER_E4, orientation: 'black', id: 'f1' });
-  expect(state.activity).toEqual({ kind: 'free', id: 'f1' });
-  expect(shownFen(state)).toBe(AFTER_E4);
-  expect(state.orientation).toBe('black');
-  expect(state.moves).toEqual([]);
-  expect(state.suspended?.set.id).toBe('set_1');
-  expect(boardForCoach(state)).toMatchObject({ mode: 'free', event_id: null, start_fen: AFTER_E4, fen: AFTER_E4, moves: [] });
-});
-
 describe('what the board is about', () => {
   const set = practiceReducer(INITIAL_PRACTICE, { type: 'open_set', set: SET, progress: EMPTY_PROGRESS, restart: false, id: 'p', now: 0 });
 
   test('a line stops where it makes its point, and the player steps on to the rest', () => {
     let state = practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: { ...LINE, point: 1 }, id: 'l' });
-    expect(atPoint(state)).toBe(false);
     state = practiceReducer(state, { type: 'autoplay_step' });
     expect(state).toMatchObject({ cursor: 1, autoplay: false });
-    expect(atPoint(state)).toBe(true);
     expect(practiceReducer(state, { type: 'autoplay_step' })).toBe(state);
     state = practiceReducer(state, { type: 'step', delta: 1 });
     expect(state.cursor).toBe(2);
-    expect(atPoint(state)).toBe(false);
   });
 
-  test('it has a name for the puzzle, the coach’s caption, the place it came from, or the move number', () => {
+  test('it has a name for the puzzle, the coach’s caption, or the move number', () => {
     expect(aboutBoard(INITIAL_PRACTICE)).toBeNull();
     expect(aboutBoard(set)).toBe('Puzzle 1 of 2, Forks');
     expect(aboutBoard(practiceReducer(INITIAL_PRACTICE, { type: 'board_event', event: LINE, id: 'l' }))).toBe(LINE.caption);
-    const free = { type: 'free_position', fen: AFTER_E4, orientation: 'white', id: 'f' } as const;
-    expect(aboutBoard(practiceReducer(INITIAL_PRACTICE, free))).toBe('Move 1, Black to play');
-    expect(aboutBoard(practiceReducer(INITIAL_PRACTICE, { ...free, label: '1.e4 against Alex' }))).toBe('1.e4 against Alex');
-  });
-
-  test('an earlier message still fits the board while its position or its puzzle is there', () => {
-    const played = practiceReducer(INITIAL_PRACTICE, { type: 'move', uci: 'e2e4', now: 0 });
-    expect(isOnBoard(played, { fen: START_FEN, puzzleId: null })).toBe(true);
-    expect(isOnBoard(played, { fen: AFTER_E4, puzzleId: null })).toBe(true);
-    expect(isOnBoard(set, { fen: START_FEN, puzzleId: null })).toBe(false);
-    expect(isOnBoard(set, { fen: START_FEN, puzzleId: FORK.id })).toBe(true);
-    expect(isOnBoard(played, { fen: FORK.fen, puzzleId: FORK.id })).toBe(false);
+    expect(aboutBoard(practiceReducer(INITIAL_PRACTICE, move('e2e4')))).toBe('Move 1, Black to play');
   });
 });

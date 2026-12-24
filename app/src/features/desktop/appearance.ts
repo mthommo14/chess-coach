@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from 'react';
 
 import type { LevelName } from '@/api/types';
+import { fields, oneOf } from '@/lib/check';
 
 import type { Scheme } from './scheme';
-import { fields, oneOf } from './store/check';
 import { THREAD_COLORS, type ThreadColor } from './threads';
 
 export const PIECE_SETS = ['classic', 'flat', 'chessnut', 'celtic', 'fantasy', 'spatial'] as const;

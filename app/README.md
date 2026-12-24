@@ -34,7 +34,7 @@ Only the `.web.tsx` routes load it, so the phone app never does.
   When the coach shows something, the chat gets a small snapshot of it at that point; tapping it puts it back on the board and opens Practice.
   On the board, the coach's reply to his answer to a find-the-move shows under the board, so the back and forth needs no switching.
 - The Practice pane holds one board and what it is doing: his own board, a position or a line from the coach, a move the coach asked him to find, or a puzzle set with its prompt, hint, solution, skip, result, progress and summary.
-  Back, forward, reset and flip are always under the board; on a computer the arrow keys step too.
+  Back, forward, reset and flip are always under the board.
 - Every message carries the board (`BoardState` in `docs/api.md`): what it is used for, the moves since the coach last saw it and who played each, and the position on screen.
   An answer to a find-the-move goes to the coach by itself, as soon as the coach is free.
 - The conversation, the board, where he was in a set and the pane on screen are kept on the device, so a reload carries on where it was.

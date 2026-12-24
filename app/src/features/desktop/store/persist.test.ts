@@ -119,6 +119,15 @@ describe('what cannot be read', () => {
     expect(thread).toMatchObject({ draft: '', choices: null, active: 'g', words: 'here', chat: { items: [] } });
   });
 
+  test('is left out of what was said, and the rest of the talk is there', () => {
+    const said = { kind: 'assistant', id: 'a', createdAt: '2026-12-22T00:00:00Z', status: 'done', local: 0 };
+    const words = { kind: 'text', id: 't', text: 'Look here.' };
+    // A field of a board that an earlier build did not have.
+    const event = { id: 'e', fen: START_FEN, moves: [], answers: [], arrows: [], highlights: [] };
+    const stored = { ...keptThread(holding(game())), items: [{ ...said, parts: [{ kind: 'board', id: 'b', event }, words] }, { ...said, id: 'c', parts: [{ kind: 'board', id: 'b' }] }] };
+    expect(readThread(written(stored))!.thread.chat.items).toEqual([{ ...said, parts: [words] }]);
+  });
+
   test('moves that are not legal end the line, and the cursor stays inside it', () => {
     const line = { start: START_FEN, moves: [{ uci: 'e2e4' }, { uci: 'e2e4' }, { uci: '?' }], cursor: 40 };
     expect(board({ ...game(), line })!.line).toMatchObject({ cursor: 1, moves: [{ san: 'e4' }] });

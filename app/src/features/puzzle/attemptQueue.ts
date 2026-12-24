@@ -2,8 +2,11 @@
 // device and are sent the next time a puzzle screen opens or another attempt goes out.
 import { api, ApiError } from '@/api/client';
 import type { AttemptRequest, LessonProgressRequest } from '@/api/types';
+import { fields, known, list, text } from '@/lib/check';
 import { localId } from '@/lib/ids';
 import { readJson, writeJson } from '@/lib/storage';
+
+import { readAttempt } from './puzzleMachine';
 
 const KEY = 'chess-coach.pending-attempts.v1';
 
@@ -21,8 +24,15 @@ function isPermanent(error: unknown): boolean {
   return error instanceof ApiError && (error.code === 'not_found' || error.code === 'bad_request');
 }
 
-async function kept(): Promise<QueuedAttempt[]> {
-  return (await readJson<QueuedAttempt[]>(KEY)) ?? [];
+function readQueued(value: unknown): QueuedAttempt | null {
+  const { id, attempt, drill } = fields(value);
+  const whole = text(id) !== null && (readAttempt(attempt) !== null || text(fields(drill).lesson_id) !== null);
+  return whole ? (value as QueuedAttempt) : null;
+}
+
+/** What waits on the device. What is no result is left out, so that it cannot hold up the others. */
+async function kept(): Promise<readonly QueuedAttempt[]> {
+  return known(list(await readJson<unknown>(KEY)).map(readQueued));
 }
 
 export const submitAttempt = (attempt: AttemptRequest): Promise<void> => submit({ attempt });

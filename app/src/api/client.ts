@@ -6,6 +6,7 @@ import { fetch as streamingFetch } from 'expo/fetch';
 import { apiOrigin } from './origin';
 import { playerHeaders } from './player';
 import { coachIs, heard, missed } from './server';
+import { isChatEvent } from './shapes';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
 import type {
@@ -246,8 +247,9 @@ export const api = {
   morePuzzles: async (id: string, have: number) => (await post<{ puzzles: Puzzle[] }>(`/puzzle-sets/${encodeURIComponent(id)}/more`, { have })).puzzles,
   postAttempt: (attempt: AttemptRequest) =>
     requestJson<OkResponse>('/attempts', { method: 'POST', body: attempt }),
+  /** The conversation, with the same events of each answer that the stream of it let through. */
   chat: async (sessionId: string, signal?: AbortSignal) =>
-    (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId), { signal })).turns,
+    (await requestJson<{ turns: ChatTurn[] }>(chatPath(sessionId), { signal })).turns.map((turn): ChatTurn => ({ ...turn, events: turn.events.filter(isChatEvent) })),
   interrupt: (sessionId: string) => post<OkResponse>(`${chatPath(sessionId)}/interrupt`),
   /** Keeps what the player says about an answer. Null takes it back. */
   hear: (sessionId: string, turn: number, said: Heard | null) =>
@@ -335,7 +337,7 @@ export const api = {
  * Sends one chat turn and calls `onEvent` for each server-sent event as it arrives.
  * Rejects with ApiError when the turn cannot start (for example `409` while a turn runs,
  * or the backend being unreachable). Resolves with `completed: false` when the stream
- * closed before `done`.
+ * closed before `done`, also because `signal` stopped it.
  */
 export async function streamChat(
   request: ChatRequest,
@@ -364,13 +366,5 @@ export async function streamChat(
   if (!response.body) {
     throw new ApiError('internal', 'The coach sent an empty reply.', response.status);
   }
-  try {
-    return await readChatStream(response.body.getReader(), onEvent);
-  } catch (error) {
-    if (isAbort(error) || signal?.aborted) throw error;
-    if (error instanceof ApiError) throw error;
-    // A dropped connection mid-stream reads as an early close.
-    if (error instanceof TypeError) return { completed: false };
-    throw error;
-  }
+  return readChatStream(response.body.getReader(), onEvent);
 }

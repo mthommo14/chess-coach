@@ -1,3 +1,5 @@
+import { chatReducer, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
+
 import { makeShow, startShow } from './layers';
 import { freeBoard, newBoard, PLAY, START_FEN, type Board, type Thread, type Workspace } from './model';
 import { move } from './moves';
@@ -8,6 +10,7 @@ import {
   addBoard,
   boardOnShow,
   changeBoard,
+  changeThread,
   closeBoard,
   closeLibrary,
   closeThread,
@@ -118,6 +121,14 @@ describe('deleting a thread', () => {
     expect(back.active).toBe('a');
     expect(back.closed).toEqual([]);
     expect(reopenThread(back, 'a')).toBe(back);
+  });
+
+  test('leaves behind what the coach was doing in it, and its words are read again', () => {
+    const user = { kind: 'user', id: 'u', text: 'Why?', createdAt: '2026-12-24T00:00:00Z' } as const;
+    const chat = chatReducer({ ...INITIAL_CHAT_STATE, sessionId: 's' }, { type: 'turn_started', user, assistantId: 'x', now: user.createdAt });
+    const asked = changeThread(three(), 'a', (thread) => ({ ...thread, chat: chatReducer(chat, { type: 'stop_requested' }) }));
+    const back = threadOf(reopenThread(closeThread(asked, 'a', FRESH, NOW), 'a'), 'a');
+    expect(back).toMatchObject({ words: 'kept', cut: 'u', chat: { sessionId: 's', turn: { status: 'idle' }, items: [{ id: 'u', local: 0 }] } });
   });
 });
 

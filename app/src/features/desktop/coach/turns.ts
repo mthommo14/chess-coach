@@ -37,6 +37,7 @@ const READ_MS = 3000;
 const OTHERS_FIRST_MS = 1500;
 /** The clocks of two computers are not quite the same. */
 const CLOCKS_MS = 60_000;
+const DONE: ChatEvent = { event: 'done', data: {} };
 
 interface Turn {
   readonly thread: string;
@@ -44,6 +45,10 @@ interface Turn {
   board: string;
   /** The second board that this answer has made. */
   second: string | null;
+  /** The server's number for the answer, once it has said it. */
+  number: number | null;
+  /** How many of its events were acted on. */
+  events: number;
   controller: AbortController | null;
   /** Another window is asking in the thread, and this question goes out after that one. */
   waits: boolean;
@@ -56,6 +61,10 @@ const answered = new Map<string, string>();
 const unsent = new Set<string>();
 /** Threads whose words are being read. */
 const reading = new Map<string, Promise<void>>();
+/** Threads with a question that goes out as soon as their words are here. */
+const asking = new Set<string>();
+/** Threads whose conversation is being brought back. Until then the server says that it has none. */
+const restoring = new Map<string, Promise<unknown>>();
 
 const { change, update } = workspace;
 const turnOn = (id: string) => [...turns].find((turn) => turn.thread === id) ?? null;
@@ -85,7 +94,7 @@ async function lineUp(turn: Turn, user: UserItem, signal: AbortSignal): Promise<
 
 function start(id: string, board: string, user: UserItem) {
   unsent.delete(id);
-  const turn: Turn = { thread: id, board, second: null, controller: null, waits: false };
+  const turn: Turn = { thread: id, board, second: null, number: null, events: 0, controller: null, waits: false };
   let done: (() => void) | null = null;
   turns.add(turn);
   void runTurn(
@@ -156,6 +165,7 @@ async function read(id: string) {
     let found: readonly ChatTurn[] | null;
     let session: string | null;
     try {
+      await restoring.get(id);
       session = await sessionOf(workspace.thread(id) ?? first);
       found = session ? await api.chat(session) : null;
     } catch (error) {
@@ -194,15 +204,16 @@ async function read(id: string) {
 const withNotice = (thread: Thread) =>
   thread.asked === null ? INITIAL_CHAT_STATE : chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [{ kind: 'notice', id: localId('n'), text: SESSION_LOST_MESSAGE, createdAt: new Date().toISOString() }] });
 
-/** What an answer that nobody saw to its end does besides its words. */
+/** What an answer that was not seen to its end does besides its words, from where this browser has got to with it. */
 async function showRest(id: string, answer: ChatTurn, asked: string) {
   await wait(OTHERS_FIRST_MS);
   const thread = workspace.thread(id);
   // Another window has shown it, and this one has taken that over.
   if (thread?.cut !== asked || turnOn(id)) return;
   workspace.changeThread((now) => ({ ...now, cut: null }), id);
-  const turn: Turn = { thread: id, board: thread.active, second: null, controller: null, waits: false };
-  for (const event of [...answer.events, { event: 'done', data: {} } as const]) onEvent(turn, event);
+  const { board, second, events } = thread.acted?.turn === answer.id ? thread.acted : { board: thread.active, second: null, events: 0 };
+  const turn: Turn = { thread: id, board, second, number: answer.id, events, controller: null, waits: false };
+  for (const event of [...answer.events.filter(isCounted).slice(events), DONE]) onEvent(turn, event);
 }
 
 /** Reads the words of the thread on show, and every answer that was cut off. */
@@ -213,7 +224,7 @@ export function readAll() {
 
 /**
  * The conversations the server has. One that went on somewhere else is read again, and a name or a colour given
- * somewhere else is taken over.
+ * somewhere else is taken over, unless the server has yet to take the one that was given here.
  */
 export async function readKnown() {
   const { chats } = await api.chats();
@@ -226,14 +237,14 @@ export async function readKnown() {
       const further = usedAt > thread.used + CLOCKS_MS && thread.chat.turn.status === 'idle';
       const next: Thread = {
         ...thread,
-        name: chat.name ?? thread.name,
-        color: isThreadColor(chat.color) ? chat.color : thread.color,
+        ...(thread.unshared ? {} : { name: chat.name ?? thread.name, color: isThreadColor(chat.color) ? chat.color : thread.color }),
         ...(further ? { words: 'kept' as const, chat: { ...thread.chat, items: keptItems(thread.chat) }, used: usedAt } : {}),
       };
       return next.name === thread.name && next.color === thread.color && !further ? thread : next;
     });
     return { ...space, known: chats, threads: threads.every((thread, index) => thread === space.threads[index]) ? space.threads : threads };
   });
+  for (const { id, unshared, chat } of workspace.get().threads) if (unshared && chats.some((one) => one.session_id === chat.sessionId)) shareName(id);
 }
 
 // ---------- what an answer does ----------
@@ -255,10 +266,25 @@ function putBeside(turn: Turn, board: Board): string {
   return put;
 }
 
+/** What the stream and the server's own record of an answer have the same number of: all but its frame, and words, which the server joins. */
+const isCounted = ({ event }: ChatEvent) => event !== 'session' && event !== 'text_delta' && event !== 'done';
+
+/** Acts on an event, and writes down how far the answer has got. */
 function onEvent(turn: Turn, event: ChatEvent) {
   const thread = workspace.thread(turn.thread);
   if (!thread) return;
   if (!workspace.board(turn.board)) turn.board = thread.active;
+  if (event.event === 'session') [turn.number, turn.events] = [event.data.turn, 0];
+  if (isCounted(event)) turn.events += 1;
+  try {
+    act(turn, thread, event);
+  } finally {
+    const { number, events, board, second } = turn;
+    if (number !== null && (isCounted(event) || event.event === 'session')) workspace.changeThread((now) => ({ ...now, acted: { turn: number, events, board, second } }), turn.thread);
+  }
+}
+
+function act(turn: Turn, thread: Thread, event: ChatEvent) {
   switch (event.event) {
     case 'session':
       // From now on the server has it, so its colour and its name are kept there too.
@@ -363,7 +389,8 @@ const userItem = (board: Board, thread: Thread, set: Partial<UserItem>): UserIte
 /** The question goes out as soon as the words before it are here, so that it stands after them. */
 function send(id: string, board: string, user: UserItem) {
   const begin = () => {
-    if (!workspace.thread(id) || turnOn(id)) return;
+    asking.delete(id);
+    if (!workspace.thread(id)) return;
     update((space) => {
       const asked = changeThread(space, id, (thread) => ({ ...thread, chat: settled(thread.chat), choices: null, unread: false, asked: thread.asked ?? (user.text || null) }));
       return touch(asked, id, Date.now());
@@ -371,13 +398,14 @@ function send(id: string, board: string, user: UserItem) {
     start(id, board, user);
   };
   const thread = workspace.thread(id)!;
-  if (thread.words === 'here') begin();
-  else void readWords(id).then(begin);
+  if (thread.words === 'here') return begin();
+  asking.add(id);
+  void readWords(id).then(begin);
 }
 
-const isBusy = (thread: Thread) => thread.chat.turn.status !== 'idle' || turnOn(thread.id) !== null;
+const isBusy = (thread: Thread) => thread.chat.turn.status !== 'idle' || turnOn(thread.id) !== null || asking.has(thread.id);
 
-/** Asks about a board of a thread, wherever the player goes afterwards. False while the coach is still answering. */
+/** Asks about a board of a thread, wherever the player goes afterwards. False while another question is on its way or being answered. */
 export function askIn(id: string, text: string): boolean {
   const thread = workspace.thread(id);
   const words = text.trim();
@@ -472,16 +500,31 @@ export function hearIn(id: string, turn: number, heard: Heard | null) {
 
 // ---------- on the server ----------
 
-/** A name or a colour is the same on every device. The browser has it already, so a server that is away loses nothing here. */
+/** A name or a colour is the same on every device. The thread remembers that the server has yet to take it, and `readKnown` sends it again. */
 export function shareName(id: string) {
   const thread = workspace.thread(id);
-  if (thread?.chat.sessionId) api.changeChat(thread.chat.sessionId, { name: thread.name, color: thread.color }).catch(() => undefined);
+  if (!thread?.chat.sessionId) return;
+  const { name, color } = thread;
+  workspace.changeThread((now) => ({ ...now, unshared: true }), id);
+  api.changeChat(thread.chat.sessionId, { name, color }).then(
+    // Unless it was given another one in the meantime.
+    () => workspace.changeThread((now) => (now.name === name && now.color === color ? { ...now, unshared: false } : now), id),
+    () => undefined,
+  );
 }
 
-/** The same for a conversation that only the server has: its id is the one in the list of threads. */
+/**
+ * The name of a conversation that only the server has: its id is the one in the list of threads. It stands there at once,
+ * and goes again when the server cannot keep it.
+ */
 export function renameAway(id: string, name: string | null) {
-  update((space) => ({ ...space, known: space.known.map((chat) => (chat.session_id === id ? { ...chat, name } : chat)) }));
-  api.changeChat(id, { name }).catch(() => undefined);
+  const before = workspace.get().known.find((chat) => chat.session_id === id)?.name ?? null;
+  const show = (given: string | null) => update((space) => ({ ...space, known: space.known.map((chat) => (chat.session_id === id ? { ...chat, name: given } : chat)) }));
+  show(name);
+  api.changeChat(id, { name }).catch((error) => {
+    show(before);
+    showToast(messageOf(error), { tone: 'error' });
+  });
 }
 
 export function deleteAway(id: string) {
@@ -497,12 +540,21 @@ export function deleteAway(id: string) {
 
 export function deleteWords(thread: Thread) {
   const { sessionId } = thread.chat;
+  // What an answer still does is read again if the thread comes back.
+  turnOn(thread.id)?.controller?.abort();
   if (!sessionId) return;
   update((space) => ({ ...space, known: space.known.filter((chat) => chat.session_id !== sessionId) }));
   api.deleteChat(sessionId).catch(() => undefined);
 }
 
 /** The words of a thread that was brought back. */
-export function restoreWords(thread: Thread) {
-  if (thread.chat.sessionId) api.restoreChat(thread.chat.sessionId).catch(() => undefined);
+export function restoreWords({ id, chat: { sessionId } }: Thread) {
+  if (!sessionId) return;
+  restoring.set(
+    id,
+    api
+      .restoreChat(sessionId)
+      .catch(() => undefined)
+      .finally(() => restoring.delete(id)),
+  );
 }

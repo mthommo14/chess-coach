@@ -1206,6 +1206,7 @@ The backend sends a comment line `: ping` at least every 15 seconds while a turn
 | `error` | `{ "code": "unavailable", "message": "..." }` | The turn failed. No more content follows except `done`. `signed_out` means Claude Code has no login on the backend's machine. |
 | `done` | `{}` | Always last. |
 
+The app skips an event that it does not know or whose data is not as described here, and the answer goes on without it.
 Text deltas that arrive after a `tool_end` belong to the same assistant message.
 The backend starts the first text after tool calls with a blank line, so it begins a new paragraph.
 The app renders tool calls, puzzle set cards, lesson cards and board snapshots inline in the order they arrive.
@@ -1263,6 +1264,8 @@ The whole conversation, for an app that was closed, reloaded or cut off, or that
   A turn whose server stopped in the middle of it is `failed`, with no events.
 - `events` is what the stream sent for that turn, in order, without `session` and `done`, and with text that follows text joined into one `text_delta`.
   Feeding them to the code that reads the stream rebuilds the answer.
+  An app that has seen a part of the answer counts the events it acted on, without the text, and does only what the ones after them say.
+  So these are the same events in the same order as in the stream.
   It is empty while the turn is `running`: ask again every few seconds until it is not.
 - `id` is the number of the turn, the `turn` of its `session` event.
 - `heard` is what the player said about the answer, or `null`.
@@ -1521,6 +1524,7 @@ Records one finished attempt at one puzzle.
 - `result` is `solved`, `failed` (the solution was revealed), or `skipped`.
 - `first_try` is true only when the puzzle was solved with no wrong move, no hint, and no reveal.
 - `set_id` may be `null` for a puzzle played outside a set.
+- `ms` is the time from the first position to the end, at most 86,400,000 (a day): the app sends that for a puzzle that stood on the board for longer, and more gets `400` with `bad_request`.
 
 Returns `200 { "ok": true }`.
 

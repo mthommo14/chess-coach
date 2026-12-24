@@ -1,7 +1,5 @@
-// The timers that play moves out on the Practice board, and its arrow keys. Shared by the phone's
-// Practice pane and the desktop screens; only the one on show passes `visible`.
+// The timers that play moves out on the phone's Practice board. They wait while the pane is not on screen.
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
 
 import { LEAD_IN_DELAY_MS, REPLAY_STEP_MS, REPLY_DELAY_MS, REVEAL_STEP_MS } from '@/features/puzzle/PuzzleParts';
 
@@ -47,22 +45,4 @@ export function useLineAutoplay(practice: ReturnType<typeof usePractice>, visibl
     const timer = setTimeout(() => dispatch({ type: 'autoplay_step' }), cursor === 0 ? 700 : LINE_STEP_MS);
     return () => clearTimeout(timer);
   }, [visible, autoplay, cursor, dispatch]);
-}
-
-/** On a computer, the left and right arrow keys step through the moves, as on chess sites. */
-export function useArrowKeys(practice: ReturnType<typeof usePractice>, visible: boolean) {
-  const { dispatch } = practice;
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !visible || typeof document === 'undefined') return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (event.key === 'ArrowLeft') dispatch({ type: 'step', delta: -1 });
-      else if (event.key === 'ArrowRight') dispatch({ type: 'step', delta: 1 });
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [visible, dispatch]);
 }

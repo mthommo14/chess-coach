@@ -86,6 +86,23 @@ describe('attempt queue', () => {
     expect(JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]')).toEqual([]);
   });
 
+  it.each([{ not: 'a list' }, 'text', 7])('takes a queue that cannot be read for an empty one: %j', async (stored) => {
+    postAttempt.mockResolvedValue({ ok: true });
+    await AsyncStorage.setItem(KEY, JSON.stringify(stored));
+    await submitAttempt(attempt('p1'));
+    expect(postAttempt).toHaveBeenCalledTimes(1);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('sends the results that are whole when one beside them is not', async () => {
+    postAttempt.mockResolvedValue({ ok: true });
+    const whole = { id: 'q1', attempt: attempt('p1') };
+    await AsyncStorage.setItem(KEY, JSON.stringify([null, 'text', { attempt: attempt('p0') }, { id: 'q0' }, { id: 'q2', attempt: { puzzle_id: 'p2' } }, whole]));
+    await flushAttempts();
+    expect(postAttempt.mock.calls).toEqual([[{ ...attempt('p1'), id: 'q1' }]]);
+    expect(await queued()).toEqual([]);
+  });
+
   it('drops attempts the backend refuses for good, such as a set that no longer exists', async () => {
     postAttempt
       .mockRejectedValueOnce(new ApiError('not_found', 'Puzzle set set_1 does not exist.', 404))

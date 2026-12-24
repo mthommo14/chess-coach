@@ -9,6 +9,7 @@
 import { Chess } from 'chess.js';
 
 import type { AttemptRequest, AttemptResult, Move, MoveBy, Puzzle, WrongMove } from '@/api/types';
+import { fields, text } from '@/lib/check';
 
 export type PuzzlePhase =
   | 'intro' // showing fen_before_lead_in, about to play the lead-in
@@ -255,6 +256,9 @@ export function isFirstTry(state: PuzzleState): boolean {
   return state.phase === 'solved' && state.mistakes === 0 && state.hints === 0 && !state.revealed;
 }
 
+/** The most the server takes for the time (docs/api.md). A page can stay open on a puzzle for days. */
+const MOST_MS = 86_400_000;
+
 /** The body for POST /api/attempts once the puzzle is finished. */
 export function attemptPayload(state: PuzzleState, setId: string | null): AttemptRequest | null {
   const result = attemptResult(state);
@@ -267,8 +271,17 @@ export function attemptPayload(state: PuzzleState, setId: string | null): Attemp
     first_try: isFirstTry(state),
     mistakes: state.mistakes,
     hints: state.hints,
-    ms: Math.max(0, Math.round((state.finishedAt ?? started) - started)),
+    ms: Math.min(MOST_MS, Math.max(0, Math.round((state.finishedAt ?? started) - started))),
   };
+}
+
+const RESULTS: readonly unknown[] = ['solved', 'failed', 'skipped'] satisfies readonly AttemptResult[];
+export const isResult = (value: unknown): value is AttemptResult => RESULTS.includes(value);
+
+/** That body as it comes back out of storage, or null when it is none. The server checks the rest of it. */
+export function readAttempt(value: unknown): AttemptRequest | null {
+  const { puzzle_id: puzzle, result } = fields(value);
+  return text(puzzle) !== null && isResult(result) ? (value as AttemptRequest) : null;
 }
 
 /**

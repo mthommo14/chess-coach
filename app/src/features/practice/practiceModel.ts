@@ -5,7 +5,7 @@
 // been played from there, each with who played it; `cursor` is how many of them are on screen.
 // Moving from an earlier position replaces what came after it. A puzzle keeps its grading in the
 // puzzle machine, and its moves are copied into the same history.
-import type { BoardAnswer, BoardEvent, BoardGame, BoardState, Color, PuzzleSet } from '@/api/types';
+import type { BoardAnswer, BoardEvent, BoardState, Color, PuzzleSet } from '@/api/types';
 import { isFinished, moveFromUci, playUci, type LastMove, type PlayedMove, type PuzzleAction, type PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { actOnSession, overlook, samePlace, sessionAt, type PuzzleSession } from '@/features/puzzle/session';
 import { restartedProgress, resumeIndex, type SetProgress } from '@/features/puzzle/setProgress';
@@ -19,8 +19,7 @@ export interface FindTry {
 }
 
 export type Activity =
-  /** `label` says where a position came from, such as "23.Qxd5 against Alex", and `game` which reviewed game that is. */
-  | { readonly kind: 'free'; readonly id: string; readonly label?: string; readonly game?: BoardGame }
+  | { readonly kind: 'free'; readonly id: string }
   | { readonly kind: 'position' | 'line'; readonly id: string; readonly event: BoardEvent }
   | { readonly kind: 'find_move'; readonly id: string; readonly event: BoardEvent; readonly tries: readonly FindTry[] }
   | { readonly kind: 'puzzle'; readonly id: string; readonly session: PuzzleSession };
@@ -65,8 +64,6 @@ export type PracticeAction =
   | { readonly type: 'autoplay_step' }
   | { readonly type: 'stop_autoplay' }
   | { readonly type: 'clear'; readonly id: string }
-  /** Puts any position on the free board, for example one from a game review. */
-  | { readonly type: 'free_position'; readonly fen: string; readonly orientation: Color; readonly id: string; readonly label?: string; readonly game?: BoardGame }
   | { readonly type: 'board_event'; readonly event: BoardEvent; readonly id: string }
   | {
       readonly type: 'open_set';
@@ -78,8 +75,6 @@ export type PracticeAction =
     }
   | { readonly type: 'puzzle'; readonly action: PuzzleAction }
   | { readonly type: 'next_puzzle'; readonly id: string; readonly now: number }
-  /** Back to a puzzle of the set that is already finished, or on to the one still to do. */
-  | { readonly type: 'open_puzzle'; readonly index: number; readonly id: string; readonly now: number }
   | { readonly type: 'play_again'; readonly id: string; readonly now: number }
   | { readonly type: 'attempt_saved' }
   | { readonly type: 'replay'; readonly on: boolean }
@@ -138,11 +133,6 @@ function playsUntil(state: PracticeState): number {
   return Math.min(state.moves.length, point ?? state.moves.length);
 }
 
-/** Whether the line has stopped where it makes its point, with moves still to come. */
-export function atPoint(state: PracticeState): boolean {
-  return state.activity.kind === 'line' && !state.autoplay && state.cursor > 0 && state.cursor === playsUntil(state) && state.cursor < state.moves.length;
-}
-
 export function findSolved(state: PracticeState): boolean {
   return state.activity.kind === 'find_move' && state.activity.tries.some((attempt) => attempt.correct);
 }
@@ -163,15 +153,7 @@ export function aboutBoard(state: PracticeState): string | null {
     const { set, index, puzzle } = activity.session;
     return puzzle ? `Puzzle ${index + 1} of ${set.puzzles.length}, ${set.title}` : set.title;
   }
-  if (activity.kind !== 'free') return activity.event.caption;
-  return activity.label ?? placeName(shownFen(state));
-}
-
-/** Whether a position is still one of those on the board, or its puzzle is the one there. */
-export function isOnBoard(state: PracticeState, of: { readonly fen: string; readonly puzzleId: string | null }): boolean {
-  const { activity } = state;
-  if (of.puzzleId !== null && activity.kind === 'puzzle' && activity.session.puzzle?.puzzle.id === of.puzzleId) return true;
-  return [state.start, ...state.moves.map((move) => move.fen)].some((fen) => samePlace(fen, of.fen));
+  return activity.kind === 'free' ? placeName(shownFen(state)) : activity.event.caption;
 }
 
 // ---------- the board the coach is told about ----------
@@ -209,7 +191,7 @@ export function boardForCoach(state: PracticeState, answer: BoardAnswer | null =
           revealed: session.puzzle?.revealed ?? false,
         }
       : null,
-    game: (activity.kind === 'free' && activity.game) || null,
+    game: null,
     orientation: state.orientation,
     start_fen: start,
     moves: state.moves.slice(seen).map(({ uci, san, by }) => ({ uci, san, by })),
@@ -330,21 +312,14 @@ function applyPuzzle(state: PracticeState, action: PuzzleAction): PracticeState 
   };
 }
 
-function normaliseHydrated(stored: PracticeState, now: number): PracticeState {
-  const state: PracticeState = { ...INITIAL_PRACTICE, ...stored, autoplay: false };
-  if (state.activity.kind !== 'puzzle') return { ...state, cursor: Math.min(state.cursor, state.moves.length) };
-  const { session } = state.activity;
-  // A puzzle that was half played when the app closed starts again; a finished one stays finished.
-  if (session.puzzle && !isFinished(session.puzzle)) {
-    return puzzleBoard(state, session, state.activity.id, now);
-  }
-  return { ...state, activity: { ...state.activity, session: { ...session, replay: null } } };
-}
-
 export function practiceReducer(state: PracticeState, action: PracticeAction): PracticeState {
   switch (action.type) {
-    case 'hydrate':
-      return action.state.version === 1 ? normaliseHydrated(action.state, action.now) : state;
+    case 'hydrate': {
+      const { activity } = action.state;
+      // A puzzle that was half played when the app closed starts again; a finished one stays finished.
+      const half = activity.kind === 'puzzle' && activity.session.puzzle && !isFinished(activity.session.puzzle);
+      return half ? puzzleBoard(action.state, activity.session, activity.id, action.now) : action.state;
+    }
 
     case 'move': {
       if (!canMove(state)) return state;
@@ -396,11 +371,6 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
     case 'clear':
       return freeBoard(action.id, state.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);
 
-    case 'free_position': {
-      const cleared = freeBoard(action.id, action.orientation, state.activity.kind === 'puzzle' ? state.activity.session : state.suspended);
-      return { ...cleared, activity: { kind: 'free', id: action.id, ...(action.label ? { label: action.label } : {}), ...(action.game ? { game: action.game } : {}) }, start: action.fen };
-    }
-
     case 'board_event':
       return fromEvent(state, action.event, action.id);
 
@@ -420,14 +390,6 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
       return puzzleBoard(state, { ...session, index }, action.id, action.now);
     }
 
-    case 'open_puzzle': {
-      if (state.activity.kind !== 'puzzle') return state;
-      const { session } = state.activity;
-      const wanted = session.set.puzzles[action.index];
-      const open = wanted && (session.progress.results[wanted.id] || action.index === resumeIndex(session.set, session.progress));
-      return open ? puzzleBoard(state, { ...session, index: action.index }, action.id, action.now) : state;
-    }
-
     case 'play_again': {
       if (state.activity.kind !== 'puzzle') return state;
       const { session } = state.activity;
@@ -435,10 +397,11 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
     }
 
     case 'attempt_saved': {
-      if (state.activity.kind === 'puzzle' && state.activity.session.pendingAttempt) {
-        return withSession(state, { ...state.activity.session, pendingAttempt: null });
-      }
-      return state;
+      // The coach can have put something on the board since the puzzle ended, and then its set waits behind that.
+      const session = state.activity.kind === 'puzzle' ? state.activity.session : state.suspended;
+      if (!session?.pendingAttempt) return state;
+      const saved = { ...session, pendingAttempt: null };
+      return state.activity.kind === 'puzzle' ? withSession(state, saved) : { ...state, suspended: saved };
     }
 
     case 'replay': {

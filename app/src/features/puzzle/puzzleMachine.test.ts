@@ -163,6 +163,12 @@ describe('puzzle state machine', () => {
     expect(puzzleReducer(skipped, { type: 'move', uci: 'd8g5', now: 5000 })).toBe(skipped);
   });
 
+  it('says a day at most for a puzzle that stood on the board for longer, because the server refuses more', () => {
+    const later = 1500 + 25 * 3_600_000;
+    const solved = puzzleReducer(opened(TWO_MATES), { type: 'move', uci: 'd1d8', now: later });
+    expect(attemptPayload(solved, 'set_1')).toMatchObject({ result: 'solved', ms: 86_400_000 });
+  });
+
   it('has no attempt payload before the puzzle is finished', () => {
     expect(attemptPayload(opened(FORK), 'set_1')).toBeNull();
   });

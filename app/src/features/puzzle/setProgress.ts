@@ -3,7 +3,10 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import type { AttemptResult, Puzzle, PuzzleSet, PuzzleSetSummary, WrongMove } from '@/api/types';
+import { count, fields, flag, text } from '@/lib/check';
 import { readJson, writeJson } from '@/lib/storage';
+
+import { isResult } from './puzzleMachine';
 
 export interface LocalResult {
   readonly result: AttemptResult;
@@ -53,9 +56,27 @@ function remember(setId: string, progress: SetProgress) {
   for (const listener of listeners) listener();
 }
 
+function isLocalResult(value: unknown): boolean {
+  const { result, firstTry, mistakes, hints } = fields(value);
+  return isResult(result) && typeof firstTry === 'boolean' && typeof mistakes === 'number' && typeof hints === 'number';
+}
+
+function readStarted(value: unknown): StartedPuzzle | null {
+  const { id, mistakes, hints, revealed, wrongMoves } = fields(value);
+  const whole = text(id) !== null && Array.isArray(wrongMoves);
+  return whole ? { id: id as string, mistakes: count(mistakes), hints: count(hints), revealed: flag(revealed), wrongMoves } : null;
+}
+
+/** Progress as it comes back out of storage. A result that cannot be read is left out, and the others count. */
+export function readProgress(value: unknown): SetProgress {
+  const stored = fields(value);
+  if (stored.version !== 1) return EMPTY_PROGRESS;
+  const results = Object.fromEntries(Object.entries(fields(stored.results)).filter(([, result]) => isLocalResult(result)));
+  return { version: 1, results: results as SetProgress['results'], started: readStarted(stored.started), restarted: flag(stored.restarted), round: count(stored.round) };
+}
+
 export async function loadProgress(setId: string): Promise<SetProgress> {
-  const stored = await readJson<SetProgress>(key(setId));
-  const progress = stored?.version === 1 && stored.results ? stored : EMPTY_PROGRESS;
+  const progress = readProgress(await readJson<unknown>(key(setId)));
   remember(setId, progress);
   return progress;
 }
@@ -63,8 +84,7 @@ export async function loadProgress(setId: string): Promise<SetProgress> {
 /** Keeps what is known on the device and adds this: the same set can be open in another tab. */
 export async function saveProgress(setId: string, progress: SetProgress): Promise<void> {
   remember(setId, progress);
-  const stored = await readJson<SetProgress>(key(setId));
-  const both = stored?.version === 1 && stored.results ? mergeProgress(stored, progress) : progress;
+  const both = mergeProgress(readProgress(await readJson<unknown>(key(setId))), progress);
   remember(setId, both);
   await writeJson(key(setId), both);
 }

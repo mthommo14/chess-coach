@@ -7,6 +7,7 @@ import { nextColor, type ThreadColor } from '../threads';
 import { hold } from './line';
 import { freeBoard, type Board, type LibraryView, type Look, type Subject, type Thread, type Workspace } from './model';
 import { hasBegun } from './play';
+import { keptItems, pendingOf } from './words';
 
 /** Deleted threads that can still be brought back. */
 const KEPT_CLOSED = 5;
@@ -109,6 +110,8 @@ export const makeThread = (id: string, color: ThreadColor, boards: readonly Boar
   chat: { ...INITIAL_CHAT_STATE, turn: IDLE_TURN },
   words: 'here',
   cut: null,
+  acted: null,
+  unshared: false,
   asked: null,
   draft: '',
   choices: null,
@@ -186,11 +189,18 @@ export function closeThread(space: Workspace, id: string, ids: { readonly thread
   return space.library ? { ...left, active: last.id } : openThread(left, last.id);
 }
 
+/** What was going on in a thread when it was deleted went on without it, so its words are read again. */
+function atRest(thread: Thread): Thread {
+  const { chat, words } = thread;
+  if (words === 'here' && chat.turn.status === 'idle') return thread;
+  return { ...thread, chat: { ...chat, items: keptItems(chat), turn: IDLE_TURN }, words: 'kept', cut: pendingOf(chat)?.id ?? thread.cut };
+}
+
 /** Brings a deleted thread back, and goes to it. */
 export function reopenThread(space: Workspace, id: string): Workspace {
   const back = space.closed.find((thread) => thread.id === id);
   if (!back) return space;
-  return openThread({ ...space, threads: [...space.threads, back], closed: space.closed.filter((thread) => thread !== back) }, id);
+  return openThread({ ...space, threads: [...space.threads, atRest(back)], closed: space.closed.filter((thread) => thread !== back) }, id);
 }
 
 const clean = (name: string): string | null => Array.from(plainName(name)).slice(0, LONGEST_NAME).join('').trim() || null;

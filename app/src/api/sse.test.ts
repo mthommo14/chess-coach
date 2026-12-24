@@ -142,8 +142,44 @@ describe('readChatStream', () => {
     expect(reader.cancelled).toBe(true);
   });
 
+  it('takes a read that fails for an early close, and keeps what came before it', async () => {
+    const events: string[] = [];
+    const reader = readerOf(['event: text_delta\ndata: {"text":"a"}\n\n']);
+    const read = reader.read.bind(reader);
+    // iOS says it with a plain Error, a browser with a TypeError.
+    for (const error of [new Error('The network connection was lost.'), new TypeError('Failed to fetch')]) {
+      reader.read = async () => (events.length === 0 ? read() : Promise.reject(error));
+      await expect(readChatStream(reader, (event) => events.push(event.event))).resolves.toEqual({ completed: false });
+    }
+    expect(events).toEqual(['text_delta']);
+  });
+
+  it('cancels the stream and passes on what the caller throws at an event', async () => {
+    const reader = readerOf(['event: text_delta\ndata: {"text":"a"}\n\n', 'event: done\ndata: {}\n\n']);
+    const fault = new TypeError('Cannot read properties of undefined');
+    const reading = readChatStream(reader, () => {
+      throw fault;
+    });
+    await expect(reading).rejects.toBe(fault);
+    expect(reader.cancelled).toBe(true);
+  });
+
+  it('skips an event whose data does not fit, and goes on with the next', async () => {
+    const line = { id: 'b', kind: 'line', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', orientation: 'white', caption: '', arrows: [], highlights: [], moves: [], prompt: null, answers: [], answer_kind: null };
+    const { moves: _, ...without } = line;
+    const { events, result } = await collect([
+      `event: board\ndata: ${JSON.stringify(without)}\n\n`,
+      'event: text_delta\ndata: {"words":"a"}\n\n',
+      'event: level\ndata: null\n\n',
+      `event: board\ndata: ${JSON.stringify(line)}\n\n`,
+      'event: done\ndata: {}\n\n',
+    ]);
+    expect(events).toEqual([{ event: 'board', data: line }, { event: 'done', data: {} }]);
+    expect(result).toEqual({ completed: true });
+  });
+
   it('ignores unknown event names and rejects malformed JSON', async () => {
-    const { events } = await collect(['event: future_thing\ndata: {}\n\nevent: done\ndata: {}\n\n']);
+    const { events } = await collect(['event: future_thing\ndata: not json\n\nevent: constructor\ndata: {}\n\nevent: done\ndata: {}\n\n']);
     expect(events.map((event) => event.event)).toEqual(['done']);
     await expect(collect(['event: text_delta\ndata: {not json}\n\n'])).rejects.toBeInstanceOf(
       ChatProtocolError,

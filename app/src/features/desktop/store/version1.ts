@@ -2,9 +2,9 @@
 // thread with its newest conversation, and each earlier conversation a thread of its own.
 import type { BoardState } from '@/api/types';
 import { INITIAL_CHAT_STATE, type ChatState, type TranscriptItem, type UserItem } from '@/features/chat/chatReducer';
+import { count, fields, flag, known, list, oneOf, text, type Fields } from '@/lib/check';
 
 import { nextColor } from '../threads';
-import { count, fields, flag, known, list, oneOf, text, type Fields } from './check';
 import { newBoard, PLAY, type Board, type LibraryView, type Opponent, type Subject, type Thread } from './model';
 import { positionBoard } from './play';
 import { COLORS, countsOf, OUTCOMES, readDrill, readItem, readLine, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';

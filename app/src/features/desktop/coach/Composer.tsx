@@ -67,8 +67,13 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
     // A move for the game on the board stays there: what was typed can be put right, and the coach is not asked.
     const refused = uci === null && !offer && library === null ? whyNotTyped(board, draft) : null;
     if (refused) return showToast(refused);
-    if (uci === null && !offer) ask(draft);
-    else {
+    if (uci === null && !offer) {
+      if (!ask(draft)) {
+        // Another question is on its way in the thread this one is about, so it waits in the box there.
+        write(draft);
+        return later();
+      }
+    } else {
       write('');
       if (offer) press(offer);
       else playOnBoard(uci!);

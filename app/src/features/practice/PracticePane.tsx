@@ -34,7 +34,7 @@ import {
   type PracticeState,
 } from './practiceModel';
 import { usePractice } from './PracticeProvider';
-import { useArrowKeys, useLineAutoplay, usePuzzleClock } from './practiceTimers';
+import { useLineAutoplay, usePuzzleClock } from './practiceTimers';
 
 const PAD = 12;
 const MAX_BOARD = 560;
@@ -74,7 +74,6 @@ export function PracticePane(props: PracticePaneProps) {
 
   usePuzzleClock(practice, props.visible);
   useLineAutoplay(practice, props.visible);
-  useArrowKeys(practice, props.visible);
 
   const boardSize =
     Math.floor(Math.min(props.width - PAD * 2, props.height - CHROME - props.bottomInset, MAX_BOARD) / 8) * 8;

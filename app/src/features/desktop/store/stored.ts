@@ -1,13 +1,13 @@
 // The parts of a board and of a conversation as they come out of storage, whichever version wrote them. Pure. Everything
 // is checked and lines are rebuilt from their moves, so what cannot be read is its fallback and never a crash later on.
-import { Chess } from 'chess.js';
-
+import { isBoardEvent, isFen } from '@/api/shapes';
 import type { AttemptRequest, BoardArrow, BoardEvent, Color, GameOutcome, MoveBy, PuzzleSet, TimeClass, TriedMove } from '@/api/types';
 import type { TranscriptItem } from '@/features/chat/chatReducer';
+import { readItem as readSaid } from '@/features/chat/readItem';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
+import { count, fields, known, list, oneOf, text } from '@/lib/check';
 
 import type { Drill } from '../drill';
-import { count, fields, known, list, oneOf, text } from './check';
 import { makeShow } from './layers';
 import { lineFrom } from './line';
 import type { Drawn, Line, Marks, PuzzlesSubject, Show, Subject, Trial } from './model';
@@ -18,15 +18,7 @@ export const OUTCOMES: readonly GameOutcome[] = ['won', 'lost', 'drew'];
 const PLAYERS: readonly MoveBy[] = ['me', 'coach', 'puzzle', 'engine', 'lesson'];
 const SHOWS: readonly Show['kind'][] = ['why', 'best', 'line', 'lesson'];
 
-function legalFen(value: unknown): string | null {
-  const fen = text(value);
-  if (fen === null) return null;
-  try {
-    return new Chess(fen) && fen;
-  } catch {
-    return null;
-  }
-}
+const legalFen = (value: unknown): string | null => (isFen(value) ? value : null);
 
 export function readLine(value: unknown): Line | null {
   const stored = fields(value);
@@ -41,11 +33,7 @@ export function readLine(value: unknown): Line | null {
   };
 }
 
-export function readEvent(value: unknown): BoardEvent | null {
-  const event = fields(value);
-  const whole = text(event.id) && legalFen(event.fen) && [event.moves, event.answers, event.arrows, event.highlights].every(Array.isArray);
-  return whole ? (value as BoardEvent) : null;
-}
+export const readEvent = (value: unknown): BoardEvent | null => (isBoardEvent(value) ? value : null);
 
 export function readTrial(value: unknown): Trial | null {
   const stored = fields(value);
@@ -145,10 +133,7 @@ export function countsOf(session: unknown): { readonly title: string | null; rea
 }
 
 export function readItem(value: unknown): TranscriptItem | null {
-  const item = fields(value);
-  if (!text(item.id) || !text(item.createdAt)) return null;
-  if (item.kind === 'user' || item.kind === 'notice') return text(item.text) === null ? null : (value as TranscriptItem);
-  const whole = item.kind === 'assistant' && Array.isArray(item.parts) && item.parts.every((part) => text(fields(part).id) && text(fields(part).kind));
+  const item = readSaid(value);
   // Whoever was still writing it has gone with the page.
-  return whole ? ({ ...item, status: item.status === 'streaming' ? 'stopped' : item.status } as unknown as TranscriptItem) : null;
+  return item?.kind === 'assistant' && item.status === 'streaming' ? { ...item, status: 'stopped' } : item;
 }

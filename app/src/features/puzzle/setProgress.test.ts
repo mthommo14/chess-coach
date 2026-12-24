@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import type { Puzzle, PuzzleSet } from '@/api/types';
 
 import fixtures from '../../../dev/fixtures/puzzles.json';
@@ -8,9 +10,11 @@ import {
   puzzlePrompt,
   puzzleSourceLabel,
   furthestIndex,
+  loadProgress,
   mergeProgress,
   restartedProgress,
   resumeIndex,
+  saveProgress,
   setProgressText,
   setStatus,
   joinWords,
@@ -183,5 +187,40 @@ describe('two records of one set', () => {
     expect(mergeProgress(old, again)).toBe(again);
     expect(mergeProgress(again, old)).toBe(again);
     expect(mergeProgress(again, restartedProgress(9)).round).toBe(9);
+  });
+});
+
+describe('progress as the device kept it', () => {
+  const KEY = 'chess-coach.set.set_1.v1';
+  const [first, second, third] = PUZZLES.map((puzzle) => puzzle.id) as [string, string, string];
+  const solved = { result: 'solved', firstTry: true, mistakes: 0, hints: 0, revealed: false, at: 5 } as const;
+  const started = { id: third, mistakes: 1, hints: 0, revealed: false, wrongMoves: [] };
+  const keep = (stored: unknown) => AsyncStorage.setItem(KEY, JSON.stringify(stored));
+
+  it('comes back as it was', async () => {
+    const progress: SetProgress = { version: 1, results: { [first]: solved }, started, restarted: true, round: 3 };
+    await keep(progress);
+    expect(await loadProgress('set_1')).toEqual(progress);
+  });
+
+  it.each([null, 'text', [], { version: 2, results: {} }, { version: 1, results: 'text' }])('is empty when it cannot be read: %j', async (stored) => {
+    await keep(stored);
+    const progress = await loadProgress('set_1');
+    expect(progress.results).toEqual({});
+    expect(setStatus(SET, progress)).toEqual({ kind: 'new', total: 3 });
+  });
+
+  it('keeps the results that are whole when one beside them is not', async () => {
+    await keep({ version: 1, results: { [first]: solved, [second]: null, [third]: { result: 'won' } }, started: { id: third } });
+    const progress = await loadProgress('set_1');
+    expect(progress.results).toEqual({ [first]: solved });
+    expect(progress.started ?? null).toBeNull();
+    expect(setStatus(SET, progress)).toMatchObject({ done: 1, firstTry: 1 });
+  });
+
+  it('is not spoilt by what was there when it is saved', async () => {
+    await keep({ version: 1, results: { [first]: solved, [second]: null } });
+    await saveProgress('set_1', { version: 1, results: { [third]: solved } });
+    expect(Object.keys((await loadProgress('set_1')).results).sort()).toEqual([first, third].sort());
   });
 });

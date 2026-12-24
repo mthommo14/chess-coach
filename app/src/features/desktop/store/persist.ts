@@ -5,11 +5,11 @@
 import type { Move, Walk } from '@/api/types';
 import { INITIAL_CHAT_STATE, type TurnError } from '@/features/chat/chatReducer';
 import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
+import { count, fields, flag, known, list, oneOf, text } from '@/lib/check';
 
 import { isThreadColor, nextColor } from '../threads';
-import { count, fields, flag, known, list, oneOf, text } from './check';
 import { hold } from './line';
-import { newBoard, PLAY, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
+import { newBoard, PLAY, type Acted, type Board, type Choice, type Choices, type Clock, type LibraryView, type Opponent, type Subject, type Thread, type Waiting, type Watch, type Workspace } from './model';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial, SPEEDS } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
@@ -199,6 +199,11 @@ const readWatch = (value: unknown): Watch => {
   return { asked: flag(asked), said: list(said).filter((one) => text(fields(one).set) && text(fields(one).text)) as Watch['said'] };
 };
 
+function readActed(value: unknown): Acted | null {
+  const { turn, events, board, second } = fields(value);
+  return typeof turn === 'number' && typeof events === 'number' && text(board) !== null ? { turn, events, board: board as string, second: text(second) } : null;
+}
+
 function readError(value: unknown, cut: string | null): TurnError | null {
   const error = fields(value);
   const message = text(error.message);
@@ -221,6 +226,8 @@ export function readThread(value: unknown): { readonly thread: Thread; readonly 
     chat: { ...INITIAL_CHAT_STATE, sessionId: session, items, error: readError(stored.error, cut) },
     words: session === null && cut === null ? 'here' : 'kept',
     cut,
+    acted: readActed(stored.acted),
+    unshared: flag(stored.unshared),
     asked: text(stored.asked),
     draft: text(stored.draft) ?? '',
     choices: readChoices(stored.choices),

@@ -97,3 +97,9 @@ describe('a request that takes too long', () => {
     expect(server.serverNow().away).toBe(false);
   });
 });
+
+test('an answer that is read back has the events that its stream had, without those that do not fit', async () => {
+  const text = { event: 'text_delta', data: { text: 'Look.' } };
+  request.mockResolvedValue(answer({ turns: [{ id: 1, events: [{ event: 'board', data: { id: 'b' } }, text, { event: 'of_tomorrow', data: {} }] }, { id: 2, events: [] }] }));
+  await expect(api.chat('s')).resolves.toEqual([{ id: 1, events: [text] }, { id: 2, events: [] }]);
+});
