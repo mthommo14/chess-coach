@@ -2,6 +2,7 @@
 // account is, and the way back from each. Every trouble has words and a way on. Pure.
 import type { Account, TimeClass, LevelName, PlayerSite } from '@/api/types';
 
+import { NOT_RUNNING } from '../../coach/trouble';
 import { sayMove } from '../../format';
 import { colorName, other, turnOf, type Board } from '../../store/model';
 import { hasBegun, owesMove, playEnding, playFen, resultOf } from '../../store/play';
@@ -143,8 +144,6 @@ export interface Failure {
   readonly message: string;
   readonly status: number | null;
 }
-
-export const NOT_RUNNING = 'ChessBrain is not running. Start it again and this page carries on.';
 
 const trouble = (says: string, remedies: readonly Remedy[] = [], waits = false): Trouble => ({ says, remedies, player: null, waits });
 

@@ -1,11 +1,11 @@
 // A position that is put together by hand, on a board of its own: pieces from the two trays, pressed or dragged, or put
 // down by their letter. The rules of it are in setup.ts. Stockfish has nothing to say here. Mounted while it is open.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { cellToSquare, pointToSquare, squareToCell } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
-import { pasteBoard } from '../../drive/actions';
+import { flip, pasteBoard } from '../../drive/actions';
 import { Icon } from '../../Icon';
 import { closeOver, Over } from '../../shell/Over';
 import { useViewport } from '../../shell/viewport';
@@ -48,10 +48,13 @@ function sizeFor(width: number, height: number): number {
 }
 
 export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
-  const shown = shownFen(useBoard());
+  const there = useBoard();
+  const shown = shownFen(there);
+  const { orientation } = there;
   const { width, height } = useViewport();
   const size = sizeFor(width, height);
-  const [setup, setSetup] = useState<Setup>(EMPTY);
+  // Most positions that somebody wants are nearly the one they are looking at, and an empty board is one press away.
+  const [setup, setSetup] = useState<Setup>(() => setupFrom(shown));
   const [tool, setTool] = useState<Tool>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [focus, setFocus] = useState('e1');
@@ -65,7 +68,7 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
 
   const cell = size / 8;
   const place = (square: string) => {
-    const { col, row } = squareToCell(square, 'white');
+    const { col, row } = squareToCell(square, orientation);
     return `translate(${col * cell}px, ${row * cell}px)`;
   };
   const problem = problemOf(setup);
@@ -93,6 +96,12 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
       setStatus(`${pieceName(setup.pieces[square])} picked up`);
     }
   };
+  const putOnBoard = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!pasteBoard(fenOf(setup))) return;
+    // It is seen from the side it was put together from.
+    if (orientation === 'black') flip();
+    closeForBoard(event);
+  };
   const start = (next: Setup) => {
     setSetup(next);
     setPicked(null);
@@ -102,7 +111,7 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
 
   const squareAt = (x: number, y: number) => {
     const { left, top } = board.current!.getBoundingClientRect();
-    return pointToSquare(x - left, y - top, size, 'white');
+    return pointToSquare(x - left, y - top, size, orientation);
   };
   const moveGhost = () => {
     if (!ghost.current || !root.current) return;
@@ -178,8 +187,8 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     const kind = KINDS.find((one) => one === event.key.toUpperCase());
     if (step) {
-      const { col, row } = squareToCell(square, 'white');
-      const next = cellToSquare(col + step[0]!, row + step[1]!, 'white');
+      const { col, row } = squareToCell(square, orientation);
+      const next = cellToSquare(col + step[0]!, row + step[1]!, orientation);
       if (next) {
         setFocus(next);
         board.current!.querySelector<HTMLElement>(`[data-square="${next}"]`)!.focus();
@@ -224,12 +233,12 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
       <div ref={root} className="hands" style={{ ['--cell' as string]: `${cell}px`, ['--size' as string]: `${size}px` }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={letGo} onKeyDown={onKeyDown}>
         <h2>Set up a position</h2>
         <div className="there">
-          {tray('b')}
+          {tray(orientation === 'white' ? 'b' : 'w')}
           <div className="board-wrap" style={{ width: size, height: size }}>
             <div ref={board} className={`desk still${tool ? ' ready' : ''}${drag ? ' dragging' : ''}`} onPointerDown={onBoardDown} onContextMenu={(event) => event.preventDefault()} data-testid="set-up-board" data-fen={fenOf(setup)}>
               <div className="under" aria-hidden>
                 {picked ? <i className="sq held" style={{ transform: place(picked) }} /> : null}
-                <Coordinates orientation="white" />
+                <Coordinates orientation={orientation} />
               </div>
               <div aria-hidden>
                 {[...at].map(([square, code]) => (
@@ -238,10 +247,10 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
                   </div>
                 ))}
               </div>
-              <SquareGrid orientation="white" label="The position" readOnly={false} pieces={at} selected={picked} targets={[]} check={null} stop={focus} />
+              <SquareGrid orientation={orientation} label="The position" readOnly={false} pieces={at} selected={picked} targets={[]} check={null} stop={focus} />
             </div>
           </div>
-          {tray('w')}
+          {tray(orientation === 'white' ? 'w' : 'b')}
         </div>
         <div className="how">
           <div className="fills">
@@ -264,7 +273,7 @@ export function SetUpWindow({ onClose }: { readonly onClose: () => void }) {
           </div>
           <p className="wrong" role="status">{blank ? (width < NARROW ? 'Take pieces from the trays.' : 'Take pieces from the trays, or type their letters on a square, twice for Black.') : (problem ?? ended)}</p>
           <div className="acts">
-            <Btn look="ink" disabled={problem !== null} onClick={(event) => pasteBoard(fenOf(setup)) && closeForBoard(event)}>Put it on the board</Btn>
+            <Btn look="ink" disabled={problem !== null} onClick={putOnBoard}>Put it on the board</Btn>
             <Btn look="quiet" disabled={problem !== null || ended !== null} onClick={() => newGame(fenOf(setup))}>Play from here</Btn>
             <Btn onClick={closeOver}>Cancel</Btn>
           </div>

@@ -65,7 +65,7 @@ test('the sentence and the second line say what is so', () => {
   expect([begun!.detail, begun!.says]).toEqual(['Part 2 of 2, If they decline', 'We stopped in the middle of the Alien Gambit.']);
   expect([played!.detail, played!.says]).toEqual(['22 December, Philidor Defense', 'You lost to example_friend on 22 December. One early blunder decided it.']);
   expect(due).toMatchObject({ title: 'The 14 puzzles that come back today', detail: 'The first 10 of them now', begin: { request: { count: 10, again: true } } });
-  expect(last!.detail).toBe('Step 4 of 10, near your level');
+  expect(last!.detail).toBe('Near your level, or as strong as you like');
   const [one] = waysOf({ ...NOTHING, due: 1 }, NOBODY, NOW);
   expect([one!.title, one!.detail, one!.says]).toEqual(['The puzzle that comes back today', 'It went wrong before', '1 puzzle that went wrong before comes back today.']);
   const [next] = waysOf({ ...NOTHING, path: path(step()) }, NOBODY, NOW);

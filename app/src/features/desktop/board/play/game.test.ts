@@ -255,10 +255,18 @@ describe('for the server', () => {
 });
 
 describe('what somebody wants of a new game', () => {
-  test('any opponent, a person here among them', () => {
-    expect(againstWhom(4).map(({ label, detail }) => `${label}, ${detail}`)).toEqual([
-      'Near my level, Step 4', 'My first games, Step 1', 'Gentle, Step 3', 'Balanced, Step 5', 'Strong, Step 7', 'Full, Step 10', 'A person here, Same board',
+  test('any opponent, by how they play and not by a number, and a person here among them', () => {
+    expect(againstWhom({ confidence: 'fair' }).map(({ label, detail }) => `${label}: ${detail}`)).toEqual([
+      'Near my level: As many mistakes as you',
+      'My first games: A blunder every 4 moves',
+      'Gentle: A blunder every 8 moves',
+      'Balanced: A blunder every 30 moves',
+      'Strong: A blunder every 100 moves',
+      'Full: It gives nothing away',
+      'A person here: Same board',
     ]);
+    // Before enough games were looked at, nobody has counted.
+    expect(againstWhom({ confidence: null })[0]!.detail).toBe('My best guess for you');
     expect(againstWhom(null)[0]!.detail).toBe('');
   });
 

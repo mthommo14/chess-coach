@@ -55,14 +55,15 @@ function Engine({ evaluation, shown, over }: { readonly evaluation: Evaluation; 
   const { cp, fen, lines, depth, status } = evaluation;
   if (cp === null) return status === 'failed' ? <span className="engine fact">{NO_STOCKFISH.says}</span> : null;
   if (shown === 'words') return <span className="engine fact">{evaluationWords(cp)}</span>;
+  // How deep it looked is for who asks, by resting on it, and for who cannot see how long it has thought.
   const deep = depth === null ? null : `depth ${depth}`;
-  if (over && lines.length > 0) return <span className="engine fact">{deep && `Stockfish, ${deep}`}</span>;
+  const tip = deep ? `Stockfish, ${deep}` : undefined;
+  if (over && lines.length > 0) return <span className="engine fact" data-tip={tip}>Stockfish</span>;
   const best = lines[0]?.moves ?? [];
   return (
-    <span className="engine">
+    <span className="engine" data-tip={tip}>
       <span className="sr-only">{`Stockfish: ${evaluationNumber(cp)}${deep ? `, ${deep}` : ''}${best.length > 0 ? `. Best line: ${spoken(best)}` : ''}`}</span>
       <b aria-hidden>{evaluationNumber(cp)}</b>
-      {deep ? <span className="depth" aria-hidden>{deep}</span> : null}
       <Plies fen={fen} moves={best} />
     </span>
   );

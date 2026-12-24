@@ -90,7 +90,7 @@ export function fetchingWords(job: Job | null, at: string | null, now?: Date): s
 /** What stands in the way of an account. Who is here already has nothing to start without it. */
 export function accountTrouble(visit: Pick<Visit, 'site' | 'username' | 'step'>, failure: Failure): Trouble {
   const trouble = troubleOf(visit, failure);
-  if (trouble.waits) return { ...trouble, says: 'ChessBrain is not running. Start it, and try again.', remedies: ['again'], waits: false };
+  if (trouble.waits) return { ...trouble, says: 'I cannot reach ChessBrain. Start it on its computer, and try again.', remedies: ['again'], waits: false };
   return trouble.remedies.includes('without') ? { ...trouble, says: `${SITE_NAME[visit.site]} is not answering. Try again in a moment.`, remedies: ['again'] } : trouble;
 }
 

@@ -128,7 +128,7 @@ function brilliantMove({ result, fen, orientation }: NonNullable<BrilliantPage['
 
 const stockfish = (level: number | null): Way => ({
   title: 'Play against Stockfish',
-  detail: level === null ? 'Gentle at first, or as strong as you like' : `Step ${level} of 10, near your level`,
+  detail: level === null ? 'Gentle at first, or as strong as you like' : 'Near your level, or as strong as you like',
   fen: START_FEN,
   flip: false,
   says: 'Ask me anything, or move a piece.',

@@ -26,7 +26,7 @@ export function NewGame({ fen, two: forTwo, onClose }: { readonly fen: string | 
   const shown = shownFen(board);
   const here = fen ?? (shown.split(' ')[0] === START_FEN.split(' ')[0] || isOver(shown) ? null : shown);
   const [from, setFrom] = useState<'start' | 'here'>(fen || (here && isSetUp(board)) ? 'here' : 'start');
-  const opponents = againstWhom(useStrength().data?.level ?? null);
+  const opponents = againstWhom(useStrength().data);
   const at = opponents.findIndex(({ value }) => value === wishes.against);
   const two = wishes.against === 'person';
   const wish = (change: Partial<Wishes>) => setWishes({ ...wishes, ...change });
