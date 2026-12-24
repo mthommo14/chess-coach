@@ -13,6 +13,14 @@ test('a move is a move however it is written', () => {
   expect(moveTyped('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a8=Q')).toBe('a7a8q');
 });
 
+test('a move that says more than it has to is the same move', () => {
+  for (const text of ['Ngf3', 'ngf3', 'N1f3', 'Ng1f3', 'Ng1-f3']) expect(moveTyped(START_FEN, text)).toBe('g1f3');
+  expect(moveTyped(START_FEN, 'ee4')).toBe('e2e4');
+  // The other knight does not go there, and a pawn that arrives has to say what it becomes.
+  for (const text of ['Nbf3', 'N2f3', 'de4']) expect(moveTyped(START_FEN, text)).toBeNull();
+  expect(moveTyped('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a8')).toBeNull();
+});
+
 test('a move can be said in words', () => {
   for (const text of ['I play e4', 'play e4', 'pawn to e4', 'Move my pawn to e4.', 'pawn e2 to e4']) expect(moveTyped(START_FEN, text)).toBe('e2e4');
   for (const text of ['knight f3', 'Knight to f3', 'I play my knight to f3!', 'the knight from g1 to f3']) expect(moveTyped(START_FEN, text)).toBe('g1f3');
