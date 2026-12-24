@@ -35,7 +35,7 @@ Looked up for this question in your checked notes, as `search_knowledge` would.
 With passages that Jev chose.
 
 ```
-These answer it. `read_knowledge` with a note's id has the rest of the note and its boards.
+These answer it. Build your answer from them: pick what this player needs at this point of the talk, and give its particulars, such as the test, the square or what to look for. `read_knowledge` with a note's id has the rest of the note and its boards.
 ```
 
 ## Words: nobody chose them
