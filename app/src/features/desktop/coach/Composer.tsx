@@ -44,7 +44,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   const { width } = useViewport();
-  const byItself = lossOffers(known.lost, thread.chat.items) ?? offersOf(board, known, thread);
+  const byItself = lossOffers(known.lost, thread.chat.items, phone) ?? offersOf(board, known, thread);
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;
   const asked = choices && withLesson(choices, thread.chat.items);

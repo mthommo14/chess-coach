@@ -66,8 +66,12 @@ export const lossWords = ({ piece, square, got }: Loss): string => `Your ${PIECE
 
 const whyWords = ({ piece }: Loss): string => `Why did I lose my ${PIECE_NAMES[piece]}?`;
 
-/** What can be done about it. Once "Why?" was asked, it is not offered again under the answer. */
-export function lossOffers(loss: Loss | null | undefined, items: readonly TranscriptItem[]): Offers | null {
+/**
+ * What can be done about it. `near` is the talk of a phone, which has said that the piece was lost. Beside a board the bar
+ * has said it, with "Take it back", and here is only what the bar has not. Once it was asked why, it is not offered again
+ * under the answer.
+ */
+export function lossOffers(loss: Loss | null | undefined, items: readonly TranscriptItem[], near: boolean): Offers | null {
   if (!loss) return null;
   const why = whyWords(loss);
   const last = items.findLast((item) => item.kind === 'user');
@@ -75,8 +79,8 @@ export function lossOffers(loss: Loss | null | undefined, items: readonly Transc
   return {
     prompt: null,
     options: [
-      offer('Take it back', { act: { kind: 'takeBack' } }),
-      ...(last?.kind === 'user' && last.text === why ? [] : [offer('Why?', { message: why })]),
+      ...(near ? [offer('Take it back', { act: { kind: 'takeBack' } })] : []),
+      ...(last?.kind === 'user' && last.text === why ? [] : [offer(near ? 'Why?' : why, { message: why })]),
       offer('Stop telling me', { act: { kind: 'noWarnings' } }),
     ],
   };

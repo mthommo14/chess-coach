@@ -84,11 +84,15 @@ describe('Stockfish has the last word', () => {
 
 test('it can be taken back, asked about once, and turned off', () => {
   const loss = lossOf(game(QUEEN)) as Loss;
-  const labels = (items: readonly TranscriptItem[]) => lossOffers(loss, items)!.options.map(({ label }) => label);
-  expect(labels([])).toEqual(['Take it back', 'Why?', 'Stop telling me']);
-  const why = lossOffers(loss, [])!.options[1]!;
+  const labels = (items: readonly TranscriptItem[], near: boolean) => lossOffers(loss, items, near)!.options.map(({ label }) => label);
+  expect(labels([], true)).toEqual(['Take it back', 'Why?', 'Stop telling me']);
+  const why = lossOffers(loss, [], true)!.options[1]!;
   expect(why).toMatchObject({ message: 'Why did I lose my queen?' });
   expect(why.act).toBeUndefined();
-  expect(labels([{ kind: 'user', id: 'u', text: why.message, createdAt: '' }])).toEqual(['Take it back', 'Stop telling me']);
-  expect(lossOffers(null, [])).toBeNull();
+  const asked: readonly TranscriptItem[] = [{ kind: 'user', id: 'u', text: why.message, createdAt: '' }];
+  expect(labels(asked, true)).toEqual(['Take it back', 'Stop telling me']);
+  expect(lossOffers(null, [], true)).toBeNull();
+  // The bar beside the board has "Take it back" already, and has said what was lost.
+  expect(labels([], false)).toEqual(['Why did I lose my queen?', 'Stop telling me']);
+  expect(labels(asked, false)).toEqual(['Stop telling me']);
 });

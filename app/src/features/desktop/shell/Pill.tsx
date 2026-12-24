@@ -50,7 +50,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   readonly boarded: boolean;
   /** It is under the keyboard of a phone. */
   readonly away: boolean;
-  /** The talk is in sight and says for itself that a piece was lost. */
+  /** The talk is in sight. On a phone it says for itself that a piece was lost. */
   readonly heard: boolean;
   /** Brings the text box, where there is none in sight. */
   readonly onAsk: (() => void) | null;
@@ -107,7 +107,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
     holdToast();
     return letToastGo;
   }, [waits, id]);
-  const aloud = saying?.words.kind === 'words' && (saying.what === 'toast' || (saying.what === 'lost' && !heard)) ? saying.words.text : '';
+  const aloud = saying?.words.kind === 'words' && (saying.what === 'toast' || saying.what === 'lost') ? saying.words.text : '';
   const held = saying?.what === 'toast' ? { onPointerEnter: holdToast, onPointerLeave: letToastGo, onFocus: holdToast, onBlur: letToastGo } : {};
 
   const pulled = usePulledMenu();

@@ -243,7 +243,8 @@ At most one thing at a time, and only on the board on show, or on the one of two
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
 - From the first second it says what the coach is doing, and only what is so: what it reads first, then the name of each tool that runs and what that found.
   After five seconds it says how long it has been.
-- Against Stockfish without a clock, a piece that was just lost has one quiet line, with "Take it back", "Why?" and "Stop telling me" (`board/play/loss.ts`).
+- Against Stockfish without a clock, a piece that was just lost is said once (`board/play/loss.ts`): beside a board in the bar, with "Take it back", and on a phone in the talk.
+  The coach beside a board says nothing about it until somebody asks, and offers only "Why did I lose my queen?" and "Stop telling me".
   The rules say what was taken, and Stockfish has to agree that it cost something, so a sacrifice is never called a loss.
   It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
 - A message in the pill that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
@@ -473,7 +474,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - On a phone the words about the board stand at the head of the sheet, and the bar has the move, the messages and the refusals.
   That a piece was lost is said by the talk right over the bar, with "Take it back", and the bar keeps "Hint" and "Ask"; it says it itself while the moves stand in place of the talk.
   A page of a phone has no board in sight, so the board's buttons are not there either.
-- It is read out once: the bar reads its messages, the board says why a piece went back, and the talk says that a piece was lost, or the bar does where the talk is put away.
+- It is read out once: the bar reads its messages, the board says why a piece went back, and that a piece was lost is read by the one that says it, the bar or the talk of a phone.
 
 ### Looking for something
 

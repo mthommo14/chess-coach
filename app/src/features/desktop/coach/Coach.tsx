@@ -100,7 +100,7 @@ export function Coach({ title, lies }: { readonly title: string; readonly lies: 
       )}
       <div className="middle">
         <ErrorBoundary key={`${thread.id} ${moves}`}>
-          {moves ? <Scoresheet /> : <Conversation thread={thread} />}
+          {moves ? <Scoresheet /> : <Conversation thread={thread} phone={phone} />}
         </ErrorBoundary>
       </div>
       {typing ? <Toaster /> : null}
@@ -197,7 +197,7 @@ const HANDS: Omit<Hands, 'side'> = {
   hear,
 };
 
-function Conversation({ thread }: { readonly thread: Thread }) {
+function Conversation({ thread, phone }: { readonly thread: Thread; readonly phone: boolean }) {
   const { chat, words, boards, active } = thread;
   const color = wornColor(useAppearance(), thread.color);
   const board = boardOf(thread);
@@ -210,7 +210,8 @@ function Conversation({ thread }: { readonly thread: Thread }) {
   if (words !== 'here' && chat.items.length === 0 && chat.sessionId !== null) return <div className="scroll"><div className="talk"><Skeleton label="Reading the talk" lines={4} /></div></div>;
   const hands: Hands = { ...HANDS, side: about.side };
   const lines = boardLines({ boards, active });
-  const stands = standsOf(about, known);
+  // That a piece was lost is said once: beside a board in the bar, which has no room for it on a phone.
+  const stands = standsOf(about, phone ? known : { ...known, lost: null });
   const entries = entriesOf(chat.items, toldOf(about, known, chat.items), stands);
   const step = about.subject.kind === 'walk' ? (chat.items.findLast((item) => item.local !== undefined)?.id ?? null) : null;
   if (entries.length === 0 && waits) return <div className="scroll"><div className="talk"><Skeleton label="Looking at it" /></div></div>;
