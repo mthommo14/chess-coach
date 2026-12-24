@@ -145,7 +145,7 @@ test('a thread says once what waits in it, and one board says no name twice', ()
   const words = (title: string) => page.box.querySelector<HTMLElement>(`section[aria-label="${title}"]`)!.textContent;
   expect(words('Vienna')).toBe('ViennaNew answerBoardGambit');
   expect(words('London')).toBe('LondonA game');
-  expect(words('Italian')).toBe('ItalianYour move');
+  expect(words('Italian')).toBe('ItalianA gameYour move');
   expect(board('Italian: Board').getAttribute('aria-label')).toBe('Italian, A game, Your move');
 });
 

@@ -75,8 +75,10 @@ Those that hang at the edge come down from there, and all of them go back the sa
 - The open thread is at the head with its boards large, as long as the threads used last are in sight beside them and under them.
   The others follow in the order they hang in, on the same columns, and the boards of a thread stay together.
   One that was put away from the edge is here too, after those.
-- The name of a thread stands over its boards, and the name of a board on its lip.
-  A thread with one board has no name on that a second time: the lip says what it is about, or what waits there.
+- The name of a thread stands over its boards with what it is about under it, so that all names of a row are on one line.
+  A long name over one board takes that second line too.
+- The name of a board is on its lip.
+  The one board of a thread has none, and its lip is empty until something waits there.
 - A press brings a board forward from where it is seen, with its thread.
 - The arrow keys go from one to the next as they lie, Enter opens, F2 names, and Delete closes one of several boards and deletes a thread that has only this one.
   A right press, and "..." on the lip, has all of that and "Put it beside".

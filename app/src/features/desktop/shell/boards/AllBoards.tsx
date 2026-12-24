@@ -244,18 +244,23 @@ export function AllBoards({ now, leaving, typed, frame, hold, threads: live, act
 /** What waits in a thread, where none of its boards says it by itself. */
 const waitsIn = ({ state, boards }: HungThread) => (CALLS.includes(state) && !boards.some((board) => board.state === state) ? state : null);
 
-/** The name of a thread over its boards. One board has the rest on its lip, and leaves two lines for a long name. `children` is the field for another name. */
+/**
+ * The name of a thread over its boards, and what it is about. Over one board a long name takes the second line too, and what
+ * waits there is on its lip. `children` is the field for another name.
+ */
 function Name({ head, thread, large, children }: { readonly head: Rect; readonly thread: HungThread; readonly large: boolean; readonly children: ReactNode }) {
   const single = thread.boards.length === 1;
   const waits = single ? null : waitsIn(thread);
   return (
     <div className={`thread-head${large ? ' large' : single ? ' single' : ''}`} style={{ width: head.w, transform: at(head) }}>
-      {children ?? <h3 data-tip={thread.title}>{thread.title}</h3>}
-      {single ? null : (
-        <small className="clip">
-          <Calls state={waits} />
-          {waits ?? thread.about}
-        </small>
+      {children ?? (
+        <>
+          <h3 data-tip={thread.title}>{thread.title}</h3>
+          <small className="clip">
+            <Calls state={waits} />
+            {waits ?? thread.about}
+          </small>
+        </>
       )}
     </div>
   );
@@ -298,7 +303,7 @@ function Card({ spot, thread, board, single, on, meant, tabIndex, onOpen, onMore
         {children ? null : (
           <span className="lip">
             <Calls state={state} />
-            <span className="clip">{single ? (waits ?? about) : board.name}</span>
+            <span className="clip">{single ? waits : board.name}</span>
           </span>
         )}
       </button>
