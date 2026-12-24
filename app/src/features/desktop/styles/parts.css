@@ -695,22 +695,40 @@ kbd {
 .set > .seg {
   flex: none;
 }
-/* Things chosen by eye: a board, a set of pieces, a table. */
+/* Things chosen by eye: a board, a set of pieces, a table. They lie in one row, or in two of the same length where one has
+   no room, so that none is ever left over in a row of its own. The middle of the clamp is far below nothing where there is
+   room for all of them, and far above the page where there is not. */
 .swatches,
 .pieces {
+  --many: 8;
+  --least: 64px;
+  --between: var(--s-2);
+  --half: calc(var(--many) / 2);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
-  gap: var(--s-4) var(--s-2);
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      clamp(
+        (100% - (var(--many) - 1) * var(--between)) / var(--many) - 1px,
+        (var(--many) * var(--least) + (var(--many) - 1) * var(--between) - 100%) * 999,
+        (100% - (var(--half) - 1) * var(--between)) / var(--half) - 1px
+      ),
+      1fr
+    )
+  );
+  gap: var(--s-4) var(--between);
   max-width: 720px;
   margin: var(--s-1) 0 var(--s-2);
 }
 .swatches.of-tables {
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: var(--s-3);
+  --many: 4;
+  --least: 110px;
+  --between: var(--s-3);
 }
 .pieces {
-  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-  gap: var(--s-4) var(--s-3);
+  --many: 6;
+  --least: 80px;
+  --between: var(--s-3);
 }
 :is(.swatches, .pieces) button {
   color: var(--ink-3);
