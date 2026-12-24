@@ -1,7 +1,7 @@
-"""A chess program that behaves as badly as it is told to. Its first argument is a folder: every start adds a line to
-`starts` there with the process number, and `ways` has one line for each start: well, hang, die, deaf (it does not
-even answer when it is started), slow (it takes its time and says so) or stubborn (it does not quit). After the last
-one it goes on well."""
+"""A chess program that behaves as badly as it is told to. Its first argument is a folder: every start leaves a file in
+`starts` there with its process number for a name, and `ways` has one line for each start: well, hang, die, deaf (it
+does not even answer when it is started), slow (it takes its time and says so) or stubborn (it does not quit). After
+the last one it goes on well."""
 
 import os
 import sys
@@ -9,9 +9,8 @@ import time
 from pathlib import Path
 
 folder = Path(sys.argv[1])
-with (folder / "starts").open("a") as f:
-    f.write(f"{os.getpid()}\n")
-started = len((folder / "starts").read_text().split())
+(folder / "starts" / str(os.getpid())).touch()  # not a line in one file: on Windows two at once can lose one
+started = len(list((folder / "starts").iterdir()))
 ways = (folder / "ways").read_text().split()
 way = ways[started - 1] if started <= len(ways) else "well"
 if way == "deaf":

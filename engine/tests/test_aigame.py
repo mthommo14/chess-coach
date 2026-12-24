@@ -1,11 +1,12 @@
 """A game between two sides, with scripted answers in place of the models."""
 
 import asyncio
+import re
 
 import chess
 import pytest
 
-from chess_coach import aigame, steps
+from chess_coach import aigame, analyse, steps
 from chess_coach.coach import board, tools
 
 SAVED = "2026-12-22-opus-5-5-vs-opus-5-6"  # of 120 moves, both sides together
@@ -142,13 +143,44 @@ def test_stockfish_takes_a_side_at_a_step(monkeypatch):
     assert asked == [2, 5] and [m["said"] for m in game["moves"]] == ["", ""]
 
 
+def reviewed(monkeypatch, game: dict, scores: list[int]) -> dict:
+    """The game with its review, where Stockfish gives each position the score that is next."""
+    left = iter(scores)
+    monkeypatch.setattr(analyse, "evaluate", lambda engine, b, depth, id: (next(left), None, list(b.legal_moves)[:1]))
+    monkeypatch.setattr(analyse.triage, "endings", lambda rows, deep: set())
+    aigame.review(game, None)
+    return game
+
+
 def test_nobody_watching_is_called_you(monkeypatch):
-    monkeypatch.setattr(aigame.commentary, "comments", lambda rows: [
-        {"comment": "Lets them win a rook. Your win chance went from 60% to 20%."},
-        {"comment": "You leave the knight to be taken, and it still works."},
-    ])  # fmt: skip
-    assert aigame._neutral([]) == ["Lets Black win a rook. White's win chance went from 60% to 20%.",
-                                   "White leaves the knight to be taken, and it still works."]  # fmt: skip
+    game = aigame.new("g", "claude-opus-5-5", "claude-opus-5-6", "low")
+    play_on(game, FOOLS_MATE)
+    reviewed(monkeypatch, game, [30, -120, -60, -10_000, -10_000])
+    said = [m["comment"] for m in game["moves"]]
+    assert all(said) and "White" in " ".join(said)
+    assert not [text for text in said if re.search(r"\b(you|your|they|them|their)\b", text, re.I)]
+
+
+def test_a_game_that_was_lost_from_its_start_has_no_turning_point(monkeypatch):
+    game = aigame.new("g", "claude-opus-5-5", "claude-opus-5-6", "low",
+                      start=chess.Board("8/8/8/8/8/5k2/3q4/6K1 w - - 0 1"))  # fmt: skip
+    play_on(game, {"White": ["Kh1"], "Black": ["Qg2#"]})
+    assert game["result"] == "0-1"
+    reviewed(monkeypatch, game, [-10_000, -10_000, -10_000])
+    assert game["analysis"]["start_cp"] == -10_000 and aigame.turning_ply(game) is None
+
+
+def test_a_file_that_cannot_be_read_is_left_out(data_dir, caplog):
+    """A power cut can leave one. It stopped the whole list, and the server from starting."""
+    good = aigame.new("good", "claude-opus-5-5", "claude-opus-5-6", "low")
+    aigame.write(aigame.live_folder() / "good.json", good)
+    whole = (aigame.live_folder() / "good.json").read_text(encoding="utf-8")
+    (aigame.live_folder() / "cut.json").write_text(whole[: len(whole) // 2], encoding="utf-8")
+    (aigame.live_folder() / "other.json").write_text("[]", encoding="utf-8")
+    assert aigame.kept("cut") is None and aigame.kept("other") is None
+    ids = [game["id"] for game in aigame.all_kept()]
+    assert "good" in ids and not {"cut", "other"} & set(ids)
+    assert "cut.json" in caplog.text
 
 
 def test_every_name_can_be_read():

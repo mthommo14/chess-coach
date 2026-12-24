@@ -1584,7 +1584,7 @@ An `AiGame`:
   "ended_by": "checkmate",
   "reviewed": 120,
   "turning_ply": 67,
-  "analysis": { "engine": "stockfish@19.0.1 lite-single", "depth": 18 },
+  "analysis": { "engine": "stockfish@19.0.1 lite-single", "depth": 18, "start_cp": 30 },
   "moves": [
     { "ply": 67, "san": "g3", "uci": "g2g3", "said": "I break up Black's f4 and h4 pawns.", "seconds": 16.0, "refused": [],
       "label": "Blunder", "eval_cp": -605, "best": "Kg1", "comment": "Lets Black win a pawn." }
@@ -1605,6 +1605,7 @@ An `AiGame`:
 - `said` is the side's own reason in one sentence, written before Stockfish saw the move, so it can be wrong.
   It is empty for Stockfish and for the player.
 - `label`, `eval_cp` (White's view), `best` and `comment` are Stockfish's and are there only when the game is `done`.
+  `start_cp` is the same for the position before the first move, and is missing in games that were reviewed before 24 December 2026.
   Until then the app can let the browser's Stockfish look at the position on screen; the models never see that.
 - `refused` on a move holds the illegal moves the side tried first.
   A side that names no legal move three times in one turn loses, with `ended_by` `no legal move given`.
@@ -1745,7 +1746,7 @@ Request: `{ "text": "...", "whose": null }`, with up to 200,000 characters.
 ```
 
 - `id` is filled when the game was played with the player's own account, and the app opens its review instead.
-  When `GET /api/games/{id}` answers `404` the game is too new to be here: start the job `game` with this `id`.
+  When `GET /api/games/{id}` answers `404` the game is not here, because only the newest ones are fetched or because it is newer than the last fetch: keep it with `POST /api/games`, under the same `id`.
 - `from` is `pgn`, `chess.com` or `lichess`.
 - `yours` is `white` or `black` when the player's username is on that side, and `null` otherwise.
 - `more` is how many further games were in the text; only the first is read.
@@ -1765,7 +1766,8 @@ Returns `{ "id": "pgn3f9a1c22b7d0", "job": Job }`.
 - `yours` says whether the player played it.
   Only then is it among their games and counts for their mistakes, puzzles and progress; any other is listed with `yours=false` and changes nothing else.
 - `result` is `1-0`, `0-1` or `1/2-1/2`, and is only looked at when `read` gave `null`: then the app asks how the game ended, because without it the answer is `400`.
-- A game from the player's own account is not kept a second time: `id` is then the one it has with their other games.
+- A game from the player's own account goes by the `id` that it has with their other games, and is only kept when it is not among them.
+  `side` and `yours` are then what the game says itself, and the site's own copy takes its place once it is fetched.
 - The same game kept again is the same `id`, with the newest `side` and `yours`.
   When `side` or `yours` changed, it is analysed again, and a job that still goes by the old answer is stopped.
 - Only standard chess can be kept, or the answer is `400`.

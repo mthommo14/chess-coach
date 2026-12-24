@@ -175,7 +175,7 @@ def _win(b: chess.Board, sim: dict) -> float:
 
 def compare(sim_id: str) -> dict:
     """How the practice game went: the win chance at the start and now, the player's move that cost the most, and what
-    happened in the real game from the same position."""
+    happened in the real game from the same position, when they had the same side in it."""
     sim, b = _load(sim_id)
     at_start = _win(chess.Board(sim["start_fen"]), sim)
     out = {
@@ -187,13 +187,13 @@ def compare(sim_id: str) -> dict:
     if sim["game_id"] and sim["ply"]:
         with db.connect() as con:
             row = con.execute(
-                "SELECT g.outcome, g.opp_username, m.mine, m.mover_win_before, m.mover_win_after "
+                "SELECT g.outcome, g.opp_username, g.my_color, m.mine, m.mover_win_before, m.mover_win_after "
                 "FROM games g JOIN moves m USING (game_id) "
                 "WHERE g.game_id = ? ORDER BY abs(m.ply - ?) LIMIT 1",
                 [sim["game_id"], sim["ply"] + max(len(sim["moves"]) - 1, 0)],
             ).fetchone()
-        if row:
-            outcome, opponent, mine, before, after = row
+        if row and row[2] == sim["color"][0]:  # from the other side it is another game
+            outcome, opponent, _, mine, before, after = row
             then = after if sim["moves"] else before
             out["game"] = {
                 "outcome": {"W": "won", "L": "lost", "D": "drew"}[outcome], "opponent": opponent,

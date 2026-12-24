@@ -343,8 +343,8 @@ def _find(game_id: str) -> dict:
             found = among(analyse.build_games())
     if not found:
         raise UnknownGameError(
-            f"Game {game_id} is not among your games. A new game can take a few minutes to appear, and somebody "
-            "else's can be pasted as a PGN."
+            f"Game {game_id} is not among your games. A new game can take a few minutes to appear, and an older one or "
+            "somebody else's can be pasted as a PGN."
         )
     if found["rules"] not in ("chess", analyse.STUDY):
         raise UnknownGameError("Only standard chess can be reviewed, and that game is a variant.")

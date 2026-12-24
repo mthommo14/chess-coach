@@ -243,6 +243,8 @@ def test_a_practice_game_from_a_move_of_a_game(client, monkeypatch):
     compared = play.compare(sim["id"])
     assert compared["win_now"] == 50.0 and compared["game"]["outcome"] == "lost"
     assert compared["color"] == "white" and compared["costliest"] is None
+    # From the other side it is another game: what happened in the real one is no measure of it.
+    assert play.compare(play.start(game_id="900001", ply=7, color="black")["id"])["game"] is None
     assert play.take_back(sim["id"])["moves"] == []
     with pytest.raises(play.PlayError, match="no move of yours"):
         play.take_back(sim["id"])

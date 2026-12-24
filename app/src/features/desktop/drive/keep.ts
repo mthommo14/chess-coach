@@ -3,7 +3,7 @@ import { api, ApiError } from '@/api/client';
 import type { Color, ReadGame } from '@/api/types';
 
 import { askAbout, focusBoard } from '../board/play/open';
-import { followJob, startJob } from '../jobs';
+import { followJob } from '../jobs';
 import { firstAnswers, isAnswered, outcomeOf, playersOf, sideOf, type Answered } from '../library/games/add';
 import { provide } from '../resource';
 import { colorName, other, type Board } from '../store/model';
@@ -38,17 +38,17 @@ export async function keepRead(read: ReadGame, answers: Answered, onto: string |
   show(read, id, side, answers.result, yours, onto);
 }
 
-/** One of the player's own games: its review when it is here, and else the game while it is fetched and looked at. */
-export async function openOwn(read: ReadGame, id: string, onto: string | null) {
+/** The review of one of the player's own games. False when it is not here: then it is kept like any other. */
+export async function openOwn(read: ReadGame, id: string, onto: string | null): Promise<boolean> {
   try {
     const review = await api.game(id);
     provide(`game:${id}`, review);
     if (onto === null) openGame(review);
     else workspace.change((board) => gameLoaded(playedBoard(board.id, review, read.start_fen, read.moves), review), onto);
+    return true;
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== 'not_found') throw error;
-    await startJob({ kind: 'game', game: id }, playersOf(read));
-    show(read, id, read.yours ?? 'white', read.result, true, onto);
+    return false;
   }
 }
 
@@ -56,7 +56,7 @@ export async function openOwn(read: ReadGame, id: string, onto: string | null) {
 export async function keepPasted({ id: board, subject }: Board) {
   if (subject.kind !== 'play' || subject.pasted === null) return;
   const read = await api.readGame(subject.pasted);
-  if (read.id !== null) return openOwn(read, read.id, board);
+  if (read.id !== null && (await openOwn(read, read.id, board))) return;
   const answers = { ...firstAnswers(read), who: read.yours ?? ('neither' as const) };
   if (!isAnswered(answers)) return askAbout(read, board);
   await keepRead(read, answers, board);

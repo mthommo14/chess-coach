@@ -39,8 +39,7 @@ export function AddGame({ known, onClose }: {
   };
   const look = work(async () => {
     const found = await api.readGame(text.trim());
-    if (found.id !== null) {
-      await openOwn(found, found.id, null);
+    if (found.id !== null && (await openOwn(found, found.id, null))) {
       closeOver();
       return;
     }

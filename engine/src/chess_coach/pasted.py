@@ -81,7 +81,9 @@ def _header(headers: chess.pgn.Headers, name: str) -> str | None:
 
 
 def _result(headers: chess.pgn.Headers, board: chess.Board) -> str | None:
-    """What the PGN says, or what the board does when it says nothing."""
+    """What the PGN says, unless the board says it: a mate is a mate."""
+    if board.is_checkmate() or board.is_stalemate():
+        return board.result()
     said = headers.get("Result", "*")
     said = said if said in ("1-0", "0-1", "1/2-1/2") else board.result()
     return None if said == "*" else said
@@ -94,7 +96,7 @@ def _yours(headers: chess.pgn.Headers) -> str | None:
 
 
 def _own_id(headers: chess.pgn.Headers) -> str | None:
-    """The id of a game from the player's own account, which is fetched with the others and not kept as pasted."""
+    """The id that a game from the player's own account has on their site, and here once it is fetched."""
     if not _yours(headers):
         return None
     if config.site() == LICHESS:
@@ -133,6 +135,10 @@ def _parse(pgn: str) -> tuple[chess.pgn.Game, int]:
         raise PastedError("Only standard chess can be read, and that game is a variant.")
     if not board.is_valid():
         raise PastedError("The starting position in that PGN is not a legal one.")
+    if passed := next((node for node in game.mainline() if not node.move), None):
+        before = passed.parent.board()
+        who = "White" if before.turn == chess.WHITE else "Black"
+        raise PastedError(f"Move {before.fullmove_number} for {who} is a pass, which is no move in chess.")
     if game.end().ply() > MOST_PLIES:
         raise PastedError(f"That game is longer than {MOST_PLIES // 2} moves.")
     more = 0
@@ -203,19 +209,23 @@ def _in_archives(game_id: str, whose: str | None) -> str:
 
 
 def keep(pgn: str, side: str, yours: bool, result: str | None = None) -> str:
-    """Store the game for `side`'s review and return its id. One from the player's own account only gets its id."""
+    """Store the game for `side`'s review and return its id. One from the player's own account goes by the id that it
+    has there, and is only stored when it is not here: the site hands out the newest ones, and theirs may be older."""
     if config.hosted():
         raise NotHereError("Games are analysed on your own computer, not on this site.")
     if len(pgn) > LONGEST:
         raise PastedError("That is too long. Paste one game at a time.")
     game, _ = _parse(pgn.strip())
-    if own := _own_id(game.headers):
+    own = _own_id(game.headers)
+    if own and _here(own):
         return own
+    if own:
+        side, yours = _yours(game.headers), True
     board = game.end().board()
     result = _result(game.headers, board) or result
     if result is None:
         raise PastedError("The PGN does not say how the game ended. Say who won, or that it was a draw.")
-    entry = _entry(game, board, side, yours, result)
+    entry = _entry(game, board, side, yours, result) | ({"id": own} if own else {})
     with _writing:
         path = pasted_file()
         path.parent.mkdir(parents=True, exist_ok=True)

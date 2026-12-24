@@ -1,5 +1,6 @@
 """Games that are pasted: read from text or an address, refused in words that help, and kept for a review."""
 
+import json
 import re
 
 import pytest
@@ -92,6 +93,16 @@ def test_what_cannot_be_read_is_told_in_words(client, sites, text, says):
     assert sites.asked == []
 
 
+def test_a_move_that_is_a_pass_is_not_chess(client):
+    text = "1. e4 e5 2. Nf3 -- 3. Nxe5 Nc6 1-0"
+    assert "Move 2 for Black is a pass" in refused(client.post("/api/games/read", json={"text": text}))
+
+
+def test_a_mate_on_the_board_counts_for_more_than_the_header(client):
+    text = '[White "Sam"]\n[Black "Robin"]\n[Result "0-1"]\n\n1. e4 e5 2. Qh5 Ke7 3. Qxe5# 0-1'
+    assert read(client, text)["result"] == "1-0"
+
+
 def test_too_much_text_is_refused(client):
     assert client.post("/api/games/read", json={"text": "1. e4 " * 50_000}).status_code == 400
 
@@ -171,6 +182,27 @@ def test_a_game_of_the_players_own_counts_like_the_others(client, quick_engine):
     assert found["ended_at"] == "2026-12-20T12:00:00Z" and len(found["moves"]) == 6
     assert [g["id"] for g in client.get("/api/games").json()["games"]] == [game_id]
     assert client.get("/api/progress").json()["analysed_games"] == 1
+
+
+def test_an_older_game_of_their_own_account_is_kept_until_the_site_hands_it_out(client, sites, quick_engine):
+    """Only the newest games are fetched, so an older one was turned away with the advice to paste it."""
+    link = "https://www.chess.com/game/live/71234567"
+    text = pgn("1. e4 e5 2. Qh5 Ke7 3. Qxe5#", "somebody", "Example_Player", "1-0", Date="2023.03.04", Link=link)
+    found = read(client, text)
+    assert (found["id"], found["yours"]) == ("71234567", "black")
+    assert client.get("/api/games/71234567").status_code == 404
+    assert keep(client, text, side="white") == "71234567"  # whatever is asked for: it says itself who they were
+    here = client.get("/api/games/71234567").json()
+    assert (here["color"], here["outcome"], here["url"], here["yours"]) == ("black", "lost", link, True)
+
+    # Once it is among the fetched ones, that copy counts, and there is one of it.
+    fetched = chess_com_game(71234567, "somebody", "Example_Player", NOW) | {"rated": True}
+    folder = config.raw_dir() / "games"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "2026-12.json").write_text(json.dumps({"games": [fetched]}), encoding="utf-8")
+    config.parquet_dir().mkdir(parents=True, exist_ok=True)
+    rows = analyse.build_games().filter(pl.col("game_id") == "71234567").to_dicts()
+    assert [row["rated"] for row in rows] == [True]
 
 
 def test_a_game_of_others_is_reviewed_and_counts_for_nothing(client, quick_engine):
@@ -256,8 +288,9 @@ def test_what_cannot_be_reviewed_is_not_kept(client, text):
     assert pasted.stored() == []
 
 
-def test_the_players_own_online_game_is_not_kept_twice(client):
+def test_the_players_own_online_game_is_not_kept_twice(client, monkeypatch):
     own = chess_com_game(1234567, "Example_Player", "opp", NOW)["pgn"]
+    monkeypatch.setattr(pasted, "_here", lambda game_id: own)
     assert keep(client, own) == "1234567"
     assert pasted.stored() == []
 

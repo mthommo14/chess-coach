@@ -11,7 +11,8 @@ plays a game, reviews it and reads the files back. `arena.py` runs them for the 
 import asyncio
 import dataclasses
 import json
-import re
+import logging
+import os
 import threading
 import time
 import uuid
@@ -303,30 +304,22 @@ def review(game: dict, engine: stockfish.Engine, on_move: Callable[[int, int], N
     """Add Stockfish's view of every move to a finished game: the label, the score, the best move and a sentence."""
     source = {"game_id": game["id"], "pgn": pgn(game), "my_color": "w", "base_s": None, "inc_s": None}
     rows = analyse.analyse_game(engine, source, DEPTH, on_move)
-    for m, r, said in zip(game["moves"], rows, _neutral(rows), strict=True):
-        m |= {"label": r["cls"], "eval_cp": r["eval_after_cp"], "best": r["best_san"], "comment": said}
+    for m, r, said in zip(game["moves"], rows, commentary.comments(rows, others=True), strict=True):
+        m |= {"label": r["cls"], "eval_cp": r["eval_after_cp"], "best": r["best_san"], "comment": said["comment"]}
     for side, key in (("w", "white"), ("b", "black")):
         mine = [r for r in rows if r["color"] == side]
         game[key] |= {
             "accuracy": round(sum(r["accuracy"] for r in mine) / len(mine), 1) if mine else None,
             "labels": {c: n for c in LABELS if (n := sum(r["cls"] == c for r in mine))},
         }
-    game["analysis"] = {"engine": stockfish.ENGINE_NAME, "depth": DEPTH}
-
-
-def _neutral(rows: list[dict]) -> list[str]:
-    """The review's sentences, with the sides named: nobody watching is "you"."""
-    words = {"Your opponent's": "Black's", "Your opponent": "Black", "your": "White's", "Your": "White's",
-             "You": "White", "you": "White", "Their": "Black's", "their": "Black's", "them": "Black",
-             "they": "Black", "They": "Black"}  # fmt: skip
-    pattern = re.compile(r"\b(" + "|".join(sorted(words, key=len, reverse=True)) + r")\b")
-    named = [pattern.sub(lambda m: words[m[1]], c["comment"]) for c in commentary.comments(rows)]
-    verbs = {"leave": "leaves", "keep": "keeps", "have": "has"}
-    return [re.sub(r"\bWhite (leave|keep|have)\b", lambda m: f"White {verbs[m[1]]}", text) for text in named]
+    start_cp = rows[0]["eval_before_cp"] if rows else 0
+    game["analysis"] = {"engine": stockfish.ENGINE_NAME, "depth": DEPTH, "start_cp": start_cp}
 
 
 # ---------- the files ----------
 
+log = logging.getLogger(__name__)
+NEEDED = {"id", "white", "black", "started_at", "start_fen", "moves", "result", "analysis"}
 _files = threading.Lock()  # Windows does not replace a file that is being read, and the app reads one every second
 
 
@@ -340,7 +333,10 @@ def write(path: Path, game: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(".part")
     with _files:
-        part.write_text(json.dumps(game, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        with part.open("w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(game, indent=1, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())  # or a power cut can leave the new name on an empty file
         for wait in (0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 0):
             try:
                 part.replace(path)
@@ -353,7 +349,10 @@ def write(path: Path, game: dict) -> None:
 
 def read(path: Path) -> dict:
     with _files:
-        return json.loads(path.read_text(encoding="utf-8"))
+        game = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(game, dict) or not game.keys() >= NEEDED:
+        raise ValueError(f"{path.name} is no AI game")
+    return game
 
 
 def _whose() -> str | None:
@@ -383,7 +382,11 @@ def kept(game_id: str) -> dict | None:
     for folder in (live_folder(), FOLDER):
         path = next((p for p in folder.glob("*.json") if p.stem == game_id), None)
         if path is not None:
-            game = read(path)
+            try:
+                game = read(path)
+            except (OSError, ValueError) as err:
+                log.warning("%s was left out: %s", path.name, err)
+                return None
             return game if folder != FOLDER or game["analysis"] else None
     return None
 
@@ -434,7 +437,8 @@ def turning_ply(game: dict) -> int | None:
         return None
     lost = chess.WHITE if game["result"] == "0-1" else chess.BLACK
     sign = 1 if lost else -1
-    board, before, worst = chess.Board(game["start_fen"]), 0, (0.0, None)
+    # Those that were reviewed before the start had a score all began at the usual position.
+    board, before, worst = chess.Board(game["start_fen"]), game["analysis"].get("start_cp", 0), (0.0, None)
     for m in game["moves"]:
         if board.turn == lost:
             cost = win_pct(sign * before) - win_pct(sign * m["eval_cp"])

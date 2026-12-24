@@ -105,9 +105,10 @@ test('one that is among their games already is that game', async () => {
   pasteBoard(PGN);
   game.mockRejectedValue(new ApiError('not_found', 'No game.', 404));
   readGame.mockResolvedValue(read({ id: '78', yours: 'white' }));
+  keepGame.mockResolvedValue({ id: '78', job });
   await keepPasted(workspace.onShow());
+  expect(keepGame).toHaveBeenCalledWith({ pgn: PGN, side: 'white', yours: true, result: '0-1' });
   expect(workspace.onShow().subject).toMatchObject({ kind: 'game', id: '78', players: null });
-  expect(keepGame).not.toHaveBeenCalled();
 });
 
 test('a game that is played again is told apart from the one before, until that is taken back', () => {

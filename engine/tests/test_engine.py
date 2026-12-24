@@ -31,7 +31,10 @@ def program(tmp_path, monkeypatch):
 
     def starts(*ways: str):
         (tmp_path / "ways").write_text("\n".join(ways))
-        return lambda: [int(pid) for pid in (tmp_path / "starts").read_text().split()]
+        (tmp_path / "starts").mkdir(exist_ok=True)
+        return lambda: [
+            int(f.name) for f in sorted((tmp_path / "starts").iterdir(), key=lambda f: f.stat().st_mtime_ns)
+        ]
 
     yield starts
     engine.close()
