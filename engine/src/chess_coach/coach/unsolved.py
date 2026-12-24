@@ -91,7 +91,7 @@ def _strings(value: Any) -> Iterator[str]:
         yield value
     elif isinstance(value, dict):
         for key, one in value.items():
-            # "d4f2" is their wrong queen move as well as the capture there two moves later: `san` tells which one it is.
+            # "d4f2" is their wrong queen move, and the capture there two moves later as well: `san` tells them apart.
             if key != "uci" or "san" not in value:
                 yield from _strings(one)
     elif isinstance(value, list | tuple):
