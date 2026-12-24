@@ -51,6 +51,19 @@ test('it has its place at once when it is first there, and goes to the next one 
   expect(went[1]!.from).toBe('translate(220px, 40px) scale(1)');
 });
 
+test('a board comes forward from where it hung, and is sent back from wherever it is', () => {
+  const { node, went } = fake();
+  const mover = makeMover(node, true);
+  lay(mover, sheet(200, 800));
+  mover.come({ x: 40, y: 6, w: 136, h: 139 }, 320, 'ease');
+  expect(went[0]).toMatchObject({ from: 'translate(40px, 6px) scale(0.17)', to: 'translate(200px, 40px) scale(1)', ms: 320 });
+  went[0]!.progress = 0.5;
+  expect(mover.seen()).toMatchObject({ x: 120, y: 23, w: 468 });
+  mover.lay({ x: 60, y: 80, w: 320, h: 328 }, 'travel', false);
+  expect(went[1]!.from).toBe('translate(120px, 23px) scale(0.585)');
+  expect(went[1]!.to).toBe('translate(60px, 80px) scale(0.4)');
+});
+
 test('where nothing has changed nothing is done, and what is asked for at once is there at once', () => {
   const { node, went, style } = fake();
   const mover = makeMover(node, false);

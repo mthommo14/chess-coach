@@ -47,8 +47,10 @@ export interface Lying {
   readonly page?: 'board' | 'none' | null;
   /** Two sides play on the board, and have names. */
   readonly names?: boolean;
-  /** A second board lies beside it. */
-  readonly two?: boolean;
+  /** A second board lies beside it. This is the side of the one that is meant, and the pill stands under that one. */
+  readonly two?: SideOf | null;
+  /** One step back: everything but the boards is away, and each board goes to where it hangs among all the others. */
+  readonly back?: { readonly board: Rect; readonly beside: Rect | null } | null;
   /** The sheet of a phone is pulled up. */
   readonly up?: boolean;
   /** The list of a phone is open. It is only there while something is looked for in it. */
@@ -100,6 +102,9 @@ export const NAMES = 34;
 const NAMES_BESIDE = 160;
 /** Between two sheets on one side. */
 const BETWEEN = 14;
+/** Between two boards, and the line under each that says which it is. `beside.css` has the same. */
+const APART = 28;
+export const LABEL = 34;
 
 /** The least a board has on a window that is wide enough for a sheet beside it. */
 const LEAST_BOARD = 400;
@@ -155,6 +160,11 @@ export function holdOf({ width, height }: Frame): Hold {
 }
 
 export function planOf(frame: Frame, lying: Lying = {}, moved: Moved = UNMOVED): Plan {
+  const plan = seatedAt(frame, lying, moved);
+  return lying.back ? steppedBack(plan, lying.back) : plan;
+}
+
+function seatedAt(frame: Frame, lying: Lying, moved: Moved): Plan {
   switch (holdOf(frame)) {
     case 'phone':
       return onPhone(frame, lying, moved);
@@ -189,10 +199,10 @@ function onTable(frame: Frame, lying: Lying, moved: Moved): Plan {
 function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]): Plan {
   const { width: W, height: H } = frame;
   const [talk, score, list] = (['talk', 'score', 'list'] as const).map((name) => lie.includes(name)) as [boolean, boolean, boolean];
-  const highest = H - TOP - FOOT - EDGE;
-  const two = Boolean(lying.two);
-  const between = two ? GAP + 8 : 0;
+  const two = lying.two ?? null;
+  const between = two ? APART : 0;
   const count = two ? 2 : 1;
+  const highest = H - TOP - FOOT - EDGE - (two ? LABEL : 0);
 
   const lw = clamp(moved.list.w ?? LIST.w, LIST.least, LIST.most);
   const listed = list ? lw + GAP : 0;
@@ -210,8 +220,9 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const tw = clamp(moved.talk.w ?? best, TALK.least, Math.max(TALK.least, Math.min(TALK.most, most)));
   const beside = moved.score.w === null ? clamp(leftBy(tw), SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, clamp(room - LEAST_BOARD - GAP - (talk ? tw + GAP : 0), SCORE.least, SCORE.most));
 
-  // The names stand on the scoresheet. Without it they stand at the board, where they take the least from it.
-  const named = Boolean(lying.names) && !score;
+  // The names stand on the scoresheet. Without it they stand at the board, where they take the least from it. Two boards
+  // have their own names under them instead.
+  const named = Boolean(lying.names) && !score && !two;
   const names: Plan['names'] = !named ? null : leftBy(tw) < NAMES_BESIDE ? 'over' : !talk ? moved.score.side : moved.talk.side === 'l' ? 'r' : 'l';
   const head = names === 'over' ? NAMES : 0;
   const tallest = squares(highest - 2 * head);
@@ -244,8 +255,10 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const talkPlace = talk ? talkAt : off(talkAt, moved.talk.side, W);
   const scorePlace = score ? scoreAt : off(scoreAt, moved.score.side, W);
 
-  // The pill stands under the middle of the board, or of the two, and can be as wide as they are.
-  const span = clamp(boards, LEAST_BOARD, 640);
+  // The pill stands under the middle of the board that is meant, and can be as wide as it is.
+  const span = clamp(b, LEAST_BOARD, 640);
+  const middle = Math.round((two === 'r' ? bx + b + between : bx) + b / 2 - span / 2);
+  const px = two ? clamp(middle, Math.min(bx, bx + boards - span), Math.max(bx, bx + boards - span)) : middle;
   const along = (at: Rect, side: SideOf): Rect => ({ x: side === 'l' ? at.x + at.w : at.x - GAP, y: by, w: GAP, h: b });
   const tongue = (side: SideOf, y: number): Rect => ({ x: side === 'l' ? 0 : W - 14, y, w: 14, h: 132 });
   return {
@@ -261,7 +274,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
       talk: talkPlace,
       score: scorePlace,
       list: list ? listAt : off(listAt, 'l', W),
-      pill: { x: Math.round(bx + boards / 2 - span / 2), y: H - 12 - PILL, w: span, h: PILL },
+      pill: { x: px, y: H - 12 - PILL, w: span, h: PILL },
       gripTalk: talk ? along(talkAt, moved.talk.side) : null,
       gripScore: !score ? null : stacked ? { x: scoreAt.x, y: over ? scoreAt.y + sh : scoreAt.y - BETWEEN, w: tw, h: BETWEEN } : along(scoreAt, sideOfScore),
       gripList: list ? { ...along(listAt, 'l'), y: TOP, h } : null,
@@ -293,6 +306,32 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
       talk: talk && off(talk, moved.talk.side, W),
       score: score && off(score, plan.stacked ? moved.talk.side : moved.score.side, W),
       pill: { x: Math.round(board.x + (b - span) / 2), y: H - 12 - PILL - 6, w: span, h: PILL },
+    },
+  };
+}
+
+/** The width of the pill while something is looked for among all the boards. */
+const FINDING = 480;
+
+/** The boards are drawn as large as they were, and only seen smaller, so that they are there again in one movement. */
+function steppedBack(plan: Plan, back: NonNullable<Lying['back']>): Plan {
+  const { frame, hold, things } = plan;
+  const { width: W, height: H } = frame;
+  const { list, talk, score, leaf, beside, pill } = things;
+  const right = (at: Place | null) => at && (at.away ? at : off(at, at.x + at.w / 2 < W / 2 ? 'l' : 'r', W));
+  const down = (at: Place | null): Place | null => at && { ...at, y: H + 40, away: true };
+  const span = Math.min(W - 2 * PHONE.margin, FINDING);
+  return {
+    ...plan,
+    things: {
+      ...NOTHING,
+      board: back.board,
+      beside: beside && (back.beside ?? beside),
+      list: right(list),
+      talk: hold === 'table' ? right(talk) : down(talk),
+      score: right(score),
+      leaf: down(leaf),
+      pill: pill && { x: Math.round((W - span) / 2), y: H - (hold === 'table' ? 12 : PHONE.margin) - PILL, w: span, h: PILL },
     },
   };
 }

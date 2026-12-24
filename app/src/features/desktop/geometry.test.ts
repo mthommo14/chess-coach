@@ -1,4 +1,4 @@
-import { between, EDGE, GAP, holdOf, listOpen, planAlone, planOf, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
+import { between, EDGE, GAP, holdOf, LABEL, listOpen, planAlone, planOf, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
 
 const at = (width: number, height: number, lying: Lying = {}, moved: Moved = UNMOVED) => planOf({ width, height }, lying, moved);
 const inSight = (plan: Plan) => (Object.entries(plan.things) as [Thing, Place | null][]).filter((entry): entry is [Thing, Place] => entry[1] !== null && !entry[1].away);
@@ -47,7 +47,8 @@ test('at every size the board has whole squares, and nothing lies on another thi
     ['the talk at the left', {}, { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } }],
     ['both at the right', {}, { ...UNMOVED, score: { ...UNMOVED.score, side: 'r' }, first: 'talk' }],
     ['pulled as wide as they go', {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 760 }, score: { ...UNMOVED.score, w: 420 } }],
-    ['two boards', { two: true }, UNMOVED],
+    ['two boards', { two: 'r' }, UNMOVED],
+    ['two boards with the list', { two: 'l', names: true }, WITH_LIST],
     ['pulled up', { names: true, up: true }, UNMOVED],
   ];
   const sheets: readonly Thing[] = ['board', 'beside', 'talk', 'score', 'list'];
@@ -173,6 +174,40 @@ test('a page has the board on it at the left, and only the list stays beside it'
   // On a phone the board is only there when the page shows something on it.
   expect(at(390, 844, { page: 'board' }).things.board).toMatchObject({ w: 104, h: 104 + EDGE });
   expect(at(390, 844, { page: 'none' }).things.board!.away).toBe(true);
+});
+
+test('two boards lie beside each other and are the same size, whichever is meant, and the pill stands under that one', () => {
+  const [left, right] = [at(1440, 900, { two: 'l' }), at(1440, 900, { two: 'r' })];
+  expect([left.things.board, left.things.beside]).toEqual([right.things.board, right.things.beside]);
+  expect(left.size).toBe(472);
+  const middle = (place: Place | null) => place!.x + place!.w / 2;
+  expect(middle(left.things.pill)).toBe(middle(left.things.board));
+  expect(middle(right.things.pill)).toBe(middle(right.things.beside));
+  // Under each there is room for its name, and the pill never stands out past the two.
+  for (const [width, height] of [[1100, 800], [1440, 900], [2560, 1080]] as const) {
+    const { board, beside, pill } = at(width, height, { two: 'r' }).things;
+    expect(board!.y + board!.h + LABEL).toBeLessThanOrEqual(pill!.y);
+    expect(pill!.x + pill!.w).toBeLessThanOrEqual(beside!.x + beside!.w);
+  }
+  // A phone shows the one that is meant.
+  expect(at(390, 844, { two: 'l' }).things).toEqual(at(390, 844).things);
+});
+
+test('one step back the sheets go to their own sides, and the board only looks smaller', () => {
+  const back = { board: { x: 60, y: 80, w: 320, h: 328 }, beside: null };
+  const plan = at(1440, 900, { back });
+  expect(plan.size).toBe(at(1440, 900).size);
+  expect(plan.things.board).toEqual(back.board);
+  expect(plan.things.talk).toMatchObject({ away: true, x: 1480 });
+  expect(plan.things.score).toMatchObject({ away: true });
+  expect(plan.things.score!.x).toBeLessThan(0);
+  expect(plan.things.gripTalk).toBeNull();
+  // A page goes down, and so does the talk of a phone.
+  expect(at(1440, 900, { page: 'board', back }).things.leaf!.y).toBeGreaterThan(900);
+  expect(at(390, 844, { back }).things.talk!.y).toBeGreaterThan(844);
+  // The pill comes to the middle, where the field to look for one of them is.
+  expect(plan.things.pill).toEqual({ x: 480, y: 836, w: 480, h: 52 });
+  expect(at(390, 844, { back }).things.pill).toMatchObject({ x: 10, w: 370 });
 });
 
 test('the keyboard of a phone leaves the words and the text box, and the board as far as it fits', () => {

@@ -29,6 +29,8 @@ export interface Mover {
   readonly hold: (x: number, y: number) => void;
   /** It goes from the hand to its place. */
   readonly drop: (ms: number, ease: string) => void;
+  /** It goes to its place from here, wherever it was before. */
+  readonly come: (from: Rect, ms: number, ease: string) => void;
   readonly end: () => void;
 }
 
@@ -103,6 +105,11 @@ export function makeMover(node: Node, scales: boolean): Mover {
       hand = null;
       settle(place);
       if (ms > 0) go(place, way, ms, ease);
+    },
+    come(from, ms, ease) {
+      if (!place || hand) return;
+      stop();
+      go(place, wayFrom(from, place, scales), ms, ease);
     },
     end: stop,
   };

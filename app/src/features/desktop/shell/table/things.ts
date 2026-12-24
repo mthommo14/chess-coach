@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 
 import { planOf, type Frame, type Lying, type Moved, type Plan, type Rect, type Thing } from '../../geometry';
 import { makeMover, type How, type Mover } from './mover';
-import { isStill } from './pace';
+import { DRAWER, FORWARD_MS, isStill } from './pace';
 
 /** These are drawn larger or smaller on their way. The others have text on them. */
 const SCALES: readonly Thing[] = ['board', 'beside'];
@@ -19,14 +19,22 @@ let taken = false;
 
 const isSameFrame = (a: Frame, b: Frame) => a.width === b.width && a.height === b.height;
 
+/** Where a thing comes from when it is laid next, because something else is on it now that was seen there. */
+const starts = new Map<Thing, Rect>();
+
 function lay(next: Plan, how: How, fresh: boolean) {
   // A window that is made larger or smaller takes everything along.
   const still = plan === null || !isSameFrame(plan.frame, next.frame) || isStill();
   plan = next;
   for (const [name, mover] of movers) {
     const place = next.things[name];
-    if (place) mover.lay(place, still ? 'now' : how, fresh);
+    if (!place) continue;
+    const start = still ? undefined : starts.get(name);
+    // One step back a board is only seen smaller, and still drawn as it was on the table.
+    mover.lay(place, still || start ? 'now' : how, fresh && (!SCALES.includes(name) || place.w === next.size));
+    if (start) mover.come(start, FORWARD_MS, DRAWER);
   }
+  starts.clear();
 }
 
 const refs = new Map<Thing, RefCallback<HTMLElement>>();
@@ -69,6 +77,10 @@ export const table = {
     return planOf(last.plan.frame, { ...last.lying, ...lying }, moved ?? last.moved);
   },
   mover: (name: Thing): Mover | null => movers.get(name) ?? null,
+  /** When it is laid next it comes from here: another board is on it, and was seen here until now. */
+  from(name: Thing, seen: Rect) {
+    starts.set(name, seen);
+  },
   take() {
     taken = true;
   },
