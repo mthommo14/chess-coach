@@ -40,6 +40,8 @@ TO_ITSELF = 80  # characters: words so short, and then a tool, are the coach tal
 # Unless there is a second sentence and they speak to the player. After a colon it is still the first.
 MORE = re.compile(r"[.!?][\"')*]*\s+\S|\n")
 TO_THE_PLAYER = re.compile(r"\byou", re.I)
+# "Terms need search_knowledge first." may also stand before the answer with no tool between them.
+NAMES_A_TOOL = re.compile(r"^[^.!?\n]*\b[a-z]+(?:_[a-z]+)+\b[^.!?\n]*(?:[.!?]+\s+|\n+)")
 
 
 class Translator:
@@ -80,13 +82,13 @@ class Translator:
             spoken = MORE.search(self.waiting) and TO_THE_PLAYER.search(self.waiting)
             if len(self.waiting) <= TO_ITSELF and not spoken:
                 return []
-            text, self.waiting = self.waiting, None
+            text, self.waiting = NAMES_A_TOOL.sub("", self.waiting), None
         text = self.lines.feed(text) if self.lines else text
         return self._text(self.guard.feed(text) if self.guard else text)
 
     def whole(self, text: str = "") -> list[tuple[str, dict]]:
         """The last words of a text, with those that were still held back."""
-        text, self.waiting = (self.waiting or "") + text, None
+        text, self.waiting = NAMES_A_TOOL.sub("", self.waiting or "") + text, None
         text = self.lines.feed(text) + self.lines.end() if self.lines else text
         return self._text(self.guard.feed(text) + self.guard.end() if self.guard else text)
 

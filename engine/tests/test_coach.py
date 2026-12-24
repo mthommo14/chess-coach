@@ -84,6 +84,8 @@ def test_what_the_coach_says_to_itself_before_a_tool_is_not_for_the_player():
     assert said(*noted, *looked, *text_block_events("A fork hits two.")) == "A fork hits two."
     noted = text_block_events("Need black record by opening. ", "Query data.")  # two of them, on his own games
     assert said(*noted, *looked, *text_block_events("1...Nc6 scores best.")) == "1...Nc6 scores best."
+    noted = text_block_events("Terms need search_knowledge ", "first.\n\nA fork", " hits two.")  # after the tool
+    assert said(*looked, *noted) == "A fork hits two."
     whole = "You were better there. The knight had to move."
     assert said(*text_block_events(whole), *looked, *text_block_events("So move it.")) == f"{whole}\n\nSo move it."
 
