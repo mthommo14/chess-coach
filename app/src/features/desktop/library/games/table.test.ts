@@ -99,6 +99,8 @@ describe('the sentence over the table', () => {
   test('says what was looked for', () => {
     expect(said({ words: 'sici' }, 412)).toBe('412 games, with “sici”.');
     expect(said({ words: 'sici', outcome: 'won' }, 200)).toBe('200 games you won, with “sici”.');
-    expect(said({ words: 'zzz' }, 0)).toBe('Nothing fits “zzz”.');
+    expect(said({ words: 'zzz' }, 0)).toBe('No game fits “zzz”.');
+    // What else is set can be why.
+    expect(said({ words: 'zzz', outcome: 'lost', kind: 'rapid' }, 0)).toBe('No rapid game you lost fits “zzz”.');
   });
 });

@@ -117,6 +117,7 @@ export function countWords(asked: Asked, total: number, seen: number | null, oth
   // Nobody has won a game between two others.
   const against = kind !== 'others' ? '' : outcome ? ' against Stockfish' : others;
   const which = `${outcome ? ENDED[outcome] : ''}${against}${asked.seen ? `${outcome ? ' and' : ''} that I have looked at` : ''}`;
-  if (words === '') return total === 0 ? `No ${kind === 'all' || kind === 'others' ? '' : `${kind} `}games${which}.` : `${games}${which}.`;
-  return total === 0 ? `Nothing fits “${words}”.` : `${games}${which}, with “${words}”.`;
+  const speed = kind === 'all' || kind === 'others' ? '' : `${kind} `;
+  if (words === '') return total === 0 ? `No ${speed}games${which}.` : `${games}${which}.`;
+  return total === 0 ? `No ${speed}game${which} fits “${words}”.` : `${games}${which}, with “${words}”.`;
 }

@@ -295,7 +295,8 @@ function All({ first, jobs, seen, add, board, children }: {
       ) : !list ? (
         <Skeleton label="Loading your games" rows={8} />
       ) : list.total === 0 ? (
-        <Blank title={list.asked.kind === 'others' && list.asked.words === '' ? 'You have kept no games of others.' : 'No game fits that.'} action={<Btn look="quiet" onClick={everything}>All games</Btn>} />
+        // The sentence under the name says it already.
+        <div className="acts"><Btn look="quiet" onClick={everything}>All games</Btn></div>
       ) : (
         <GameTable
           asked={list.asked}
