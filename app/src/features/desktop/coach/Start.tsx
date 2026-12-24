@@ -115,11 +115,14 @@ export function Start({ color }: { readonly color: ThreadColor }) {
   );
 }
 
-/** Its board can be pressed as well as its button, and for the keyboard there is the button. */
+/**
+ * Its board can be pressed as well as its button, and for the keyboard there is the button. A new game has none here,
+ * because it is the board beside this.
+ */
 function First({ way, wood, busy, onGo }: { readonly way: Way; readonly wood: ThreadColor; readonly busy: boolean; readonly onGo: () => void }) {
   return (
     <div className="first-way" data-thread={wood}>
-      {way.fen ? (
+      {way.fen && way.begin.kind !== 'play' ? (
         <button type="button" className="its-board" tabIndex={-1} aria-hidden onClick={onGo}>
           <SmallBoard fen={way.fen} flip={way.flip} />
         </button>

@@ -7,6 +7,10 @@
   container: start / inline-size;
   max-width: 680px;
 }
+/* Without a head over it the board would touch the names of the tabs. */
+.app:not([data-hold='table']) .start {
+  padding-top: var(--s-2);
+}
 .first-way {
   display: flex;
   align-items: flex-start;
@@ -104,9 +108,9 @@
 
 /* ---------- the next game ---------- */
 
-/* Everything on both pages ends at one line. */
+/* Everything on both pages ends at one line, and three places to begin from fit beside each other. */
 .play-page {
-  --wide: 720px;
+  --wide: 760px;
 }
 .play-page :is(.set, .entry) {
   max-width: var(--wide);
