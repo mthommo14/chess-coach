@@ -245,6 +245,9 @@
     color: var(--ink-2);
     text-overflow: ellipsis;
     white-space: nowrap;
+    @media (min-width: 700px) {
+      padding-left: 16px;
+    }
   }
   /* What is asked comes last in it, as in "... by the king on e8. Take it back?", so it may have a second line. */
   @media (min-height: 701px) {
