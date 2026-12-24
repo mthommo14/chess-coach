@@ -80,6 +80,15 @@ test('the whole path is there at one look, with what is known, what is next and 
   expect(html).toContain('class="came right"');
 });
 
+test('what else can be learned is there to press, and is typed into the one text box of every page', () => {
+  const html = page('lessons', 'any');
+  expect(html).not.toContain('<input');
+  for (const words of ['<b>The Vienna Game</b>', '<b>Forks</b>']) expect(html).toContain(words);
+  // What is not offered is one press further.
+  const rest = html.slice(html.indexOf('Everything else'));
+  for (const words of ['Openings', 'Endgames', 'Tactics']) expect(rest).toContain(words);
+});
+
 test('a step of the path says why, what there is to do and what to read', () => {
   const html = page('lessons', 'step:forks');
   for (const words of ['See a fork.', 'Why this', '8 puzzles: Fork', 'Read about it', 'About Forks.', 'Skip this']) expect(html).toContain(words);

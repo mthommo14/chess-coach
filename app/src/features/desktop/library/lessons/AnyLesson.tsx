@@ -1,16 +1,15 @@
-// "Learn something else": anything that can be taught on a board, found by its name or in one's own words, and a few that
-// would suit this player.
+// "Learn something else": a few things from the encyclopedia that would suit this player, and the way to all the others. In
+// one's own words it is asked for in the text box, which is on every page.
 import type { LevelName } from '@/api/types';
 
+import { visit } from '../../drive/actions';
 import { useEncyclopedia, useLessons, usePath, usePlayer, useWalks } from '../../drive/data';
 import { useNewestGames } from '../../games';
 import { reload } from '../../resource';
 import { Failed } from '../../ui';
 import { Back } from '../Back';
-import { Finder } from '../encyclopedia/Finder';
 import { rankOf } from '../encyclopedia/shelf';
-import { useFinding } from '../encyclopedia/useFinding';
-import { Coming, Entries, Page, Section } from '../Page';
+import { Coming, Entries, Page, Rows, Section } from '../Page';
 import { noteThing, useThings } from '../things';
 import { offersFrom } from './shelf';
 
@@ -24,39 +23,43 @@ const SHELVES = [
 const MOST = 4;
 
 export function AnyLesson() {
-  const finding = useFinding();
   const book = useEncyclopedia();
   const others = [useWalks(), usePath(), usePlayer(), useNewestGames(), useLessons()] as const;
   const [walks, path, player, newest, lessons] = others;
   const ready = book.data !== null && others.every((one) => one.data || one.error);
   const level: LevelName | null = player.data?.level.name ?? null;
-  const looking = finding.words.trim() !== '';
+  const topicsOf = (ids: readonly string[]) => ids.flatMap((id) => book.data?.topics.find((one) => one.id === id) ?? []);
   const shelves = SHELVES.map(({ title, topics }) => {
-    const notes = topics.flatMap((topic) => book.data?.topics.find((one) => one.id === topic)?.notes ?? []);
-    const offers = ready && !looking ? offersFrom(notes, { rank: rankOf(level), walks: walks.data ?? [], path: path.data, lessons: lessons.data ?? [], games: newest.data?.games ?? [], most: MOST }) : [];
+    const notes = topicsOf(topics).flatMap((topic) => topic.notes);
+    const offers = ready ? offersFrom(notes, { rank: rankOf(level), walks: walks.data ?? [], path: path.data, lessons: lessons.data ?? [], games: newest.data?.games ?? [], most: MOST }) : [];
     return { title, things: offers.map(({ note, detail }) => noteThing(note, 'teach', detail)) };
   }).filter((shelf) => shelf.things.length > 0);
-  const found = (looking ? (finding.answer?.data.notes ?? []) : []).map((note) => ({ ...noteThing(note, 'teach'), end: note.has_board ? undefined : 'To read' }));
-  const things = [...found, ...shelves.flatMap((shelf) => shelf.things)];
+  const things = shelves.flatMap((shelf) => shelf.things);
   const { choices, see, under } = useThings('lessons', things, things.find((thing) => thing.sight));
   return (
     <>
       <Back view="lessons">Lessons</Back>
-      <Page lead="What would you like to learn?" about="An opening, an ending or an idea.">
+      <Page lead="What would you like to learn?" about="Pick something, or say it below.">
         {things.length > 0 ? under : null}
-        <Finder finding={finding} label="Say it in your own words" entries={choices(found)} onPoint={see}>
-          {ready ? (
-            shelves.map(({ title, things: some }) => (
+        {ready ? (
+          <>
+            {shelves.map(({ title, things: some }) => (
               <Section key={title} title={title}>
                 <Entries label={title} entries={choices(some)} onPoint={see} />
               </Section>
-            ))
-          ) : book.error ? (
-            <Failed onRetry={() => reload('encyclopedia')}>{book.error}</Failed>
-          ) : (
-            <Coming what="entries" count={8} label="Loading what there is to learn" />
-          )}
-        </Finder>
+            ))}
+            <Section title="Everything else">
+              <Rows
+                label="Everything else"
+                rows={topicsOf(SHELVES.flatMap(({ topics }) => topics)).map(({ id, title, about, notes }) => ({ id, title, detail: about, end: notes.length, onClick: () => visit('encyclopedia', id) }))}
+              />
+            </Section>
+          </>
+        ) : book.error ? (
+          <Failed onRetry={() => reload('encyclopedia')}>{book.error}</Failed>
+        ) : (
+          <Coming what="entries" count={8} label="Loading what there is to learn" />
+        )}
       </Page>
     </>
   );
