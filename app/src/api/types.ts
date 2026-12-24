@@ -663,8 +663,22 @@ export interface GameSummary {
   readonly board: Picture | null;
 }
 
+/** How a game went: a chance to win after every move, 0 to 100, and the move that turned it. */
+export interface GameGraph {
+  readonly win: readonly number[];
+  readonly turned: number | null;
+}
+
+/** A game in the list. */
+export interface GameRow extends GameSummary {
+  /** The player's chances. Null for a game that is not analysed. */
+  readonly graph: GameGraph | null;
+}
+
+export type GameSort = 'played' | 'opponent' | 'opening' | 'accuracy';
+
 export interface GamesPage {
-  readonly games: readonly GameSummary[];
+  readonly games: readonly GameRow[];
   readonly total: number;
   readonly player: string;
   readonly newest_game: IsoTimestamp | null;
@@ -968,6 +982,35 @@ export interface ThemeRate {
   readonly rate: number | null;
 }
 
+/** An analysed game, as a dot over time. */
+export interface ProgressGame {
+  readonly id: string;
+  readonly ended_at: IsoTimestamp;
+  readonly accuracy: number;
+  readonly outcome: GameOutcome;
+}
+
+/** How the games that began with the same moves went, analysed or not. */
+export interface Beginning {
+  readonly color: Color;
+  /** "1.e4 e5 2.Nf3" */
+  readonly moves: string;
+  readonly name: string | null;
+  readonly games: number;
+  readonly won: number;
+  readonly drew: number;
+  readonly lost: number;
+  readonly board: Picture | null;
+}
+
+/** How many of the lost games were decided in one part of the game. */
+export interface LostPart {
+  readonly phase: 'opening' | 'middlegame' | 'endgame';
+  readonly games: number;
+  /** The move that turned the newest of them. */
+  readonly newest: { readonly game_id: string; readonly ply: number } | null;
+}
+
 export interface ProgressReport {
   readonly analysed_games: number;
   readonly games_needed: number;
@@ -988,6 +1031,11 @@ export interface ProgressReport {
     readonly change: 'better' | 'worse' | 'unclear' | null;
     readonly says: string | null;
   };
+  /** The analysed games one by one, the oldest first, at most the newest 400. */
+  readonly games: readonly ProgressGame[];
+  /** At most four with White, and then four with Black. */
+  readonly beginnings: readonly Beginning[];
+  readonly lost_in: { readonly games: number; readonly parts: readonly LostPart[] };
   readonly puzzles: {
     readonly tried: number;
     readonly first_try: number;
@@ -1158,6 +1206,8 @@ export interface AiGameRow extends AiGameSummary {
   readonly board: Picture | null;
   /** The move at `turning_ply`, such as "34.g3". */
   readonly turning_move: string | null;
+  /** White's chances. Null until the game is `done`. */
+  readonly graph: GameGraph | null;
 }
 
 export interface AiGame extends AiGameSummary {

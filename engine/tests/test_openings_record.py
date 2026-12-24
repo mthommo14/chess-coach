@@ -3,7 +3,7 @@ the games by the first two words of their names: "60% over 36 games" of 1...Nc6,
 
 import polars as pl
 
-from chess_coach import config, db, openings, queries, schemas
+from chess_coach import config, db, openings, progress, queries, schemas
 from chess_coach.coach import tools
 
 E4_NC6 = "1. e4 Nc6 2. d4 d5 1-0"
@@ -44,5 +44,23 @@ def test_the_record_goes_by_the_moves_and_not_by_the_name(built):
     assert found["what"].startswith("all 50 rapid games")
 
 
+def test_progress_has_the_beginnings_with_what_came_of_them(built):
+    _games(
+        (6, "b", "W", E4_NC6, "rapid"),
+        (3, "b", "D", E4_NC6, "rapid"),
+        (4, "b", "L", E4_NC6, "rapid"),
+        (10, "w", "W", "1. e4 e5 2. Nc3 1-0", "rapid"),
+        (9, "w", "W", "1. d4 d5 2. c4 1-0", "rapid"),  # too few
+    )
+    white, black = progress.beginnings()
+    assert (white["color"], white["moves"], white["games"]) == ("white", "1.e4 e5 2.Nc3", 10)
+    assert (black["color"], black["moves"]) == ("black", "1.e4 Nc6")
+    assert (black["games"], black["won"], black["drew"], black["lost"]) == (13, 6, 3, 4)
+    after = {"fen": "r1bqkbnr/pppppppp/2n5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2", "orientation": "black"}
+    assert black["board"] == after | {"last_move": {"uci": "b8c6", "san": "Nc6"}}
+    assert black["name"] is None  # no book here
+
+
 def test_a_player_without_these_games_has_no_record(built):
     assert queries.by_first_moves() is None and tools.get_profile()["by_first_moves"] is None
+    assert progress.beginnings() == []

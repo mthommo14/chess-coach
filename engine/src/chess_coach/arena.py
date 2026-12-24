@@ -319,7 +319,11 @@ def _at_a_glance(game: dict) -> dict:
     """A game as a row of the list."""
     seen, ucis = _view(game), [m["uci"] for m in game["moves"]]
     side = "black" if game["black"]["id"] == aigame.YOU else "white"
-    return seen | {"plies": len(ucis), "board": pictures.after(game["start_fen"], ucis, side),
+    graph = None
+    if seen["status"] == "done" and ucis:
+        win = [round(stockfish.win_pct(m["eval_cp"])) for m in game["moves"]]
+        graph = {"win": win, "turned": seen["turning_ply"]}
+    return seen | {"plies": len(ucis), "board": pictures.after(game["start_fen"], ucis, side), "graph": graph,
                    "turning_move": aigame.numbers(game).get(seen["turning_ply"])}  # fmt: skip
 
 

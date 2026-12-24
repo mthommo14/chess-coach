@@ -1736,8 +1736,9 @@ What a game can be started with.
 
 ### GET /api/ai-games
 
-Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn`, and with three more fields.
+Returns `{ "games": [AiGame, ...], "running": "aigame_01JFZ3M0XK" }`, newest first, each without `moves` and `pgn`, and with four more fields.
 `plies` is how many moves were made, `board` is the `Picture` of the last position, and `turning_move` is the name of the move at `turning_ply`, such as `34.g3`, or `null` when that is `null`.
+`graph` is how it went, `{ "win": [52, 49, ...], "turned": 67 }`: White's chance to win after every move, 0 to 100, and the `turning_ply`; it is `null` until the game is `done`.
 `running` is the id of the one that is `playing`, or `null`.
 
 ### POST /api/ai-games
@@ -1786,8 +1787,11 @@ Returns the `AiGame` with the other side thinking.
 
 ### GET /api/games
 
-Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `yours` (default `true`), `limit` (1 to 100, default 20) and `offset`.
-Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first.
+Query: `outcome` (`won`, `lost`, `drew`), `time_class` (`rapid`, `blitz`, `bullet`, `daily` or `all`, default the player's own), `q`, `yours` (default `true`), `sort` (`played`, `opponent`, `opening` or `accuracy`, default `played`), `order` (`asc` or `desc`, default `desc`), `limit` (1 to 100, default 20) and `offset`.
+Returns `{ "games": [GameSummary, ...], "total": 231, "player": "Alex", "newest_game": "...", "waiting": 2, "fetched_at": "..." }`, newest first unless `sort` and `order` say otherwise.
+Games that have nothing to sort by, such as the accuracy of one that is not analysed, are at the end in both orders, and those that are equal are newest first.
+Each game here has one field more than a `GameSummary`: `graph` is how it went, `{ "win": [50, 53, ...], "turned": 25 }`, with the player's chance to win after every move, 0 to 100, and the move that turned it or `null`.
+It is `null` for a game that is not analysed.
 `q` is what somebody types to find a game, up to 100 characters, such as `sicilian lost december`.
 
 - It looks through every game that is here, analysed or not, and with `q` the default of `time_class` is `all`.
@@ -2151,6 +2155,21 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
     "change": "unclear",
     "says": "Your last 20 games were 2.6 points more accurate than the 20 before. That is within what chance does."
   },
+  "games": [
+    { "id": "143211223344", "ended_at": "2026-12-19T10:00:00Z", "accuracy": 74.0, "outcome": "won" }
+  ],
+  "beginnings": [
+    { "color": "white", "moves": "1.e4 e5 2.Nf3", "name": "King's Knight Opening", "games": 120,
+      "won": 60, "drew": 6, "lost": 54, "board": Picture }
+  ],
+  "lost_in": {
+    "games": 6,
+    "parts": [
+      { "phase": "opening", "games": 1, "newest": { "game_id": "143211223344", "ply": 13 } },
+      { "phase": "middlegame", "games": 5, "newest": { "game_id": "143211223355", "ply": 41 } },
+      { "phase": "endgame", "games": 0, "newest": null }
+    ]
+  },
   "puzzles": {
     "tried": 64,
     "first_try": 38,
@@ -2174,6 +2193,10 @@ Body: `{ "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQk
   `affected` is how many of the games have the mistake named in `trend`.
   `change` is `better`, `worse` or `unclear`, from the accuracy of the last two groups, and `null` with fewer than two.
   It is `better` or `worse` only when the difference is more than chance would explain nineteen times in twenty; `says` puts it in one or two sentences, and the app claims no more than that.
+- `games` are the analysed games one by one, oldest first, at most the newest 400.
+- `beginnings` are the first moves the player meets most, at most four with White and then four with Black, two moves for their games as Black and three as White, each with at least ten games.
+  They count every game of the `time_class`, analysed or not, and `name` is `null` where the opening book has none.
+- `lost_in` says in which part of the game the analysed games that were lost were decided, by the move that turned them, and `newest` is that move in the newest of them.
 - `puzzles` counts each puzzle once, by its first attempt; skipped ones are left out.
   `rate` is `null` below `enough` puzzles, for all of them and for each theme, and the app then shows the count alone.
   `themes` has the ones tried most, at most 12, and leaves out those that only say how long a puzzle is, how much the answer wins or where it comes from.
