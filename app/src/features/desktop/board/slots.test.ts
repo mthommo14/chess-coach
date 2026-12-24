@@ -1,6 +1,6 @@
 import { newBoard, PLAY, START_FEN, type Subject } from '../store/model';
 import { pliesOf, sentenceFor } from './plies';
-import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, pipsToCome, plyAt, plyByKey, slotOf } from './slots';
+import { chaptersOf, courseOfAiGame, courseOfGame, pipsOf, passes, pipsToCome, plyAt, plyByKey, slotOf } from './slots';
 
 const review = {
   moves: [
@@ -61,6 +61,12 @@ describe('the course of a game', () => {
     expect([400, 401, 412, 420].map((x) => plyAt(x, 800, long))).toEqual([101, 101, 103, 105]);
     // Dragging goes through every move on the way.
     expect(plyAt(400, 800, long, 2)).toBe(100);
+  });
+
+  test('pulling comes to a moment or over it, and does not leave one twice', () => {
+    const over = (from: number, to: number) => passes(from, to, course.moments);
+    expect([over(1, 2), over(1, 3), over(3, 1), over(3, 2)]).toEqual([true, true, true, true]);
+    expect([over(2, 3), over(2, 1), over(0, 1), over(2, 2)]).toEqual([false, false, false, false]);
   });
 
   test('its keys', () => {

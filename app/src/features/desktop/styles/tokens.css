@@ -50,6 +50,26 @@
   --slide: 260ms;
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* The board. How long a piece slides says whose move it is: a hand that pressed twice knows where it goes, somebody
+     who goes along the moves has to see which piece it was, and where another's came from takes the longest to see. */
+  --slide-press: 140ms;
+  --slide-step: 120ms;
+  --slide-shown: 240ms;
+  --steady: cubic-bezier(0.3, 0, 0.1, 1);
+  /* A piece that is lifted or let down, one that goes back, and how long a wrong one stands. */
+  --settle: 90ms;
+  --back: 180ms;
+  --stands: 220ms;
+  /* A mark comes at the earliest this long after the move, its arrow this long after the mark. */
+  --mark-wait: 120ms;
+  --arrow-wait: 200ms;
+  --grow: 220ms;
+  --round: 300ms;
+  --bar: 500ms;
+  /* For a mark on a square and a solved puzzle, nothing else. A spring that goes 5% over. */
+  --pop: linear(0, 0.111, 0.34, 0.581, 0.781, 0.921, 1.004, 1.044, 1.054, 1.049, 1.036, 1.023, 1.012, 1.005, 1);
+  --pop-time: 510ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -57,6 +77,17 @@
     --quick: 1ms;
     --move: 1ms;
     --slide: 1ms;
+    --slide-press: 1ms;
+    --slide-step: 1ms;
+    --slide-shown: 1ms;
+    --settle: 1ms;
+    --back: 1ms;
+    --mark-wait: 1ms;
+    --arrow-wait: 1ms;
+    --grow: 1ms;
+    --round: 1ms;
+    --bar: 1ms;
+    --pop-time: 1ms;
   }
 }
 
@@ -71,6 +102,12 @@
   --inaccuracy: #88640d;
   --mistake: #a7520e;
   --blunder: #b63039;
+  /* On the board, whatever colour it has: the last move, and what an arrow means. */
+  --last-light: #fbe88a;
+  --last-dark: #f4db6a;
+  --better: #0f7a43;
+  --threat: #c22736;
+  --look: #1c5fc4;
   --on-sq-dark: #000000;
   --lift: 0 1px 2px rgb(0 0 0 / 5%), 0 6px 20px -8px rgb(0 0 0 / 14%);
   --float: 0 2px 6px rgb(0 0 0 / 7%), 0 18px 48px -12px rgb(0 0 0 / 26%);
@@ -90,8 +127,6 @@
   --sq-light: #e9e9e9;
   --sq-dark: #949494;
   --mark: #353535;
-  --last-light: #bebebe;
-  --last-dark: #6c6c6c;
 }
 
 [data-theme='light'][data-thread='blue'],
@@ -108,8 +143,6 @@
   --sq-light: #e6ecf3;
   --sq-dark: #7896bf;
   --mark: #2c6ab9;
-  --last-light: #a2c1ea;
-  --last-dark: #487bba;
 }
 
 [data-theme='light'][data-thread='walnut'],
@@ -126,8 +159,6 @@
   --sq-light: #f4e9dd;
   --sq-dark: #ae8f68;
   --mark: #714902;
-  --last-light: #d9ba89;
-  --last-dark: #9a7232;
 }
 
 [data-theme='light'][data-thread='teal'],
@@ -144,8 +175,6 @@
   --sq-light: #e2eeef;
   --sq-dark: #5b8d93;
   --mark: #045259;
-  --last-light: #92c9cf;
-  --last-dark: #2f7e86;
 }
 
 [data-theme='light'][data-thread='brick'],
@@ -162,8 +191,6 @@
   --sq-light: #f4e8e4;
   --sq-dark: #ad7563;
   --mark: #69240a;
-  --last-light: #e1b2a2;
-  --last-dark: #a65b42;
 }
 
 [data-theme='light'][data-thread='violet'],
@@ -180,8 +207,6 @@
   --sq-light: #eceaf2;
   --sq-dark: #8d7faa;
   --mark: #5d3b90;
-  --last-light: #c7b6e5;
-  --last-dark: #7e63ab;
 }
 
 [data-theme='light'][data-thread='olive'],
@@ -198,8 +223,6 @@
   --sq-light: #eaeddf;
   --sq-dark: #a1a976;
   --mark: #676f01;
-  --last-light: #bfc682;
-  --last-dark: #89923a;
 }
 
 [data-theme='light'][data-thread='plum'],
@@ -216,8 +239,6 @@
   --sq-light: #f2e8eb;
   --sq-dark: #bd8b9d;
   --mark: #ac4473;
-  --last-light: #e1acc3;
-  --last-dark: #ae5e81;
 }
 
 [data-theme='light'][data-thread='green'],
@@ -234,8 +255,6 @@
   --sq-light: #e4eee7;
   --sq-dark: #6d947b;
   --mark: #1b6a41;
-  --last-light: #9bccb1;
-  --last-dark: #35855f;
 }
 
 [data-theme='dark'] {
@@ -249,6 +268,12 @@
   --inaccuracy: #f1c961;
   --mistake: #f2994e;
   --blunder: #f47a7d;
+  /* On the board, whatever colour it has: the last move, and what an arrow means. */
+  --last-light: #fbe88a;
+  --last-dark: #f4db6a;
+  --better: #0f7a43;
+  --threat: #c22736;
+  --look: #1c5fc4;
   --on-sq-dark: #000000;
   --lift: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -10px rgb(0 0 0 / 60%);
   --float: 0 2px 8px rgb(0 0 0 / 40%), 0 20px 56px -12px rgb(0 0 0 / 75%);
@@ -268,8 +293,6 @@
   --sq-light: #d7d7d7;
   --sq-dark: #898989;
   --mark: #353535;
-  --last-light: #aeaeae;
-  --last-dark: #636363;
 }
 
 [data-theme='dark'][data-thread='blue'],
@@ -286,8 +309,6 @@
   --sq-light: #d4dae1;
   --sq-dark: #6d8bb3;
   --mark: #2c6ab9;
-  --last-light: #97b7e0;
-  --last-dark: #4376b5;
 }
 
 [data-theme='dark'][data-thread='walnut'],
@@ -304,8 +325,6 @@
   --sq-light: #e1d7cb;
   --sq-dark: #a3855d;
   --mark: #714902;
-  --last-light: #ceaf7f;
-  --last-dark: #946e2d;
 }
 
 [data-theme='dark'][data-thread='teal'],
@@ -322,8 +341,6 @@
   --sq-light: #d1dcdd;
   --sq-dark: #518288;
   --mark: #045259;
-  --last-light: #88bfc4;
-  --last-dark: #2a7981;
 }
 
 [data-theme='dark'][data-thread='brick'],
@@ -340,8 +357,6 @@
   --sq-light: #e2d6d2;
   --sq-dark: #a16b58;
   --mark: #69240a;
-  --last-light: #d7a798;
-  --last-dark: #a0563c;
 }
 
 [data-theme='dark'][data-thread='violet'],
@@ -358,8 +373,6 @@
   --sq-light: #dad8e0;
   --sq-dark: #8275a0;
   --mark: #5d3b90;
-  --last-light: #bcabdb;
-  --last-dark: #795fa6;
 }
 
 [data-theme='dark'][data-thread='olive'],
@@ -376,8 +389,6 @@
   --sq-light: #d8dbcd;
   --sq-dark: #979e6c;
   --mark: #676f01;
-  --last-light: #b5bb78;
-  --last-dark: #848c35;
 }
 
 [data-theme='dark'][data-thread='plum'],
@@ -394,8 +405,6 @@
   --sq-light: #dfd6d9;
   --sq-dark: #b28093;
   --mark: #ac4473;
-  --last-light: #d6a2b8;
-  --last-dark: #a9597c;
 }
 
 [data-theme='dark'][data-thread='green'],
@@ -412,6 +421,4 @@
   --sq-light: #d2dcd5;
   --sq-dark: #628970;
   --mark: #1b6a41;
-  --last-light: #91c1a6;
-  --last-dark: #30805a;
 }

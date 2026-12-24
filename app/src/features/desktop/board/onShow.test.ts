@@ -2,7 +2,7 @@ import type { AiGame } from '@/api/types';
 
 import { extend } from '../store/line';
 import { freeBoard, newBoard, START_FEN, type Board, type Line, type Subject } from '../store/model';
-import { aheadOf, lasting, lineOn, refusedOf, saidOf } from './onShow';
+import { aheadOf, courseOn, lasting, lineOn, refusedOf, saidOf } from './onShow';
 
 const line = (...ucis: string[]): Line => ucis.reduce((so, uci) => extend(so, uci, 'me')!, { start: START_FEN, moves: [], cursor: 0 } as Line);
 const board = (subject: object, set: Partial<Board> = {}) => newBoard('b', subject as Subject, set);
@@ -40,6 +40,16 @@ test('the line under the board is that of whatever is on it', () => {
   const under = { line: line('e2e4') };
   expect(lineOn(freeBoard('b', under)).moves[0]!.san).toBe('e4');
   expect(lineOn(freeBoard('b', { ...under, show }))).toMatchObject({ cursor: 1, moves: [{ san: 'd4' }] });
+});
+
+test('who goes along the moves takes steps, and what goes on by itself does not', () => {
+  const game = board({ kind: 'game', ready: true }, { line: line('e2e4', 'e7e5') });
+  expect(courseOn({ ...game, line: { ...game.line, cursor: 1 } })).toBe(courseOn(game));
+  expect(courseOn({ ...game, runs: true })).toBeNull();
+  // A move that is new makes new moves of it.
+  expect(courseOn({ ...game, line: line('e2e4', 'e7e5') })).not.toBe(courseOn(game));
+  const show = { start: START_FEN, steps: [], at: 0, until: 0, playing: false } as never;
+  expect(courseOn({ ...game, show })).not.toBe(courseOn(game));
 });
 
 test('every wrong move counts, wherever it was made', () => {

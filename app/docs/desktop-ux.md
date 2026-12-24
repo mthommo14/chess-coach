@@ -62,6 +62,32 @@ Shape says it, and the line over the board says it in words.
 | Both: a move the coach asked for, a try in a lesson | Four corners |
 | The coach is showing | A whole frame |
 
+## How a move moves
+
+The times are in `styles/tokens.css`, and `board/track.ts` says whose move it was.
+
+| Who | How long the piece slides | Why |
+|---|---|---|
+| A hand that drags | 0, and 90 ms from where it was let go to the middle of the square | The piece is there already |
+| A hand that presses twice | 140 ms | It knows where the piece goes |
+| The player, along the moves | 120 ms, and 0 when steps follow within 150 ms | Enough to see which piece it was, and nothing while leafing |
+| Stockfish, the coach, a puzzle | 240 ms, starting gently | Where the piece came from has to be seen |
+
+- A change of more than two pieces, another position and a board that is turned are shown at once.
+- The knock sounds 40 ms before the piece stands, and no two are quite alike.
+  A phone that can shake answers the player's own moves, and the switch for sounds is the one for that too.
+- A mark comes when the piece stands, 120 ms after the move at the earliest, and the arrow of what punishes it 200 ms later.
+- A move that is not the answer goes to its square, stands there under a red cross, and comes back.
+  The next press ends that at once.
+- A puzzle that is solved has one moment of about half a second: an edge runs once round the square, a green mark appears, and two notes rise.
+  Nothing waits for it.
+- One move can be lined up while the other side thinks.
+  Its two squares are blue, and its piece stays where it is until the move is played.
+- The last move has the same yellow on every board.
+- The colour of an arrow says what it means on every board: green is a better move, red and dashed is a threat, blue says look here.
+- The graph of a game stands the way the board does.
+  Pulling along it runs the game under the finger, with a tick at each mistake.
+
 ## Stockfish
 
 Stockfish runs in the browser, in a worker of its own (`engine/`), from `public/engine/<version>/`.

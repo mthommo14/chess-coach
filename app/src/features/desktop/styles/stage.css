@@ -23,6 +23,26 @@
   --deep-blunder: #b63039;
   /* What the player draws is of no thread, so it is told from the coach's by its colour as well as by its shape. */
   --drawn: #e88a00;
+  /* How long until the piece that has just been played stands on its square: what follows from the move waits for it. */
+  --glide: 0ms;
+  --mark-at: max(var(--mark-wait), var(--glide));
+  --arrow-at: var(--glide);
+}
+.board-wrap[data-way='press'] {
+  --glide: var(--slide-press);
+}
+.board-wrap[data-way='step'] {
+  --glide: var(--slide-step);
+}
+.board-wrap[data-way='shown'] {
+  --glide: var(--slide-shown);
+}
+.board-wrap[data-leaf] {
+  --glide: 0ms;
+}
+/* A mistake is seen first, and then what punishes it. */
+.board-wrap.marked {
+  --arrow-at: calc(var(--mark-at) + var(--arrow-wait));
 }
 .desk {
   position: absolute;
@@ -62,13 +82,14 @@
 .sq.held {
   background: var(--last-dark);
 }
-/* A move that waits for its turn: the same hue, and hatched, so it is not taken for one that was played. */
+/* A move that waits for its turn: another hue than one that was played, and an edge. */
 .sq.lined {
-  background: repeating-linear-gradient(135deg, var(--last-dark) 0 3px, var(--last-light) 3px 7px);
+  background: color-mix(in srgb, var(--look) 40%, transparent);
+  box-shadow: inset 0 0 0 3px var(--look);
 }
 .sq.point {
   box-shadow:
-    inset 0 0 0 4px var(--mark),
+    inset 0 0 0 4px var(--look),
     inset 0 0 0 5.5px rgb(255 255 255 / 75%);
 }
 .sq.check {
@@ -76,6 +97,46 @@
   box-shadow:
     inset 0 0 0 4px var(--deep-blunder),
     inset 0 0 0 5.5px rgb(255 255 255 / 75%);
+  animation: stage-in 60ms linear var(--glide) backwards;
+}
+/* The puzzle is solved: an edge runs once round the square, and is gone. */
+.sq.won {
+  box-shadow:
+    inset 0 0 0 5px var(--deep-good),
+    inset 0 0 0 7px rgb(255 255 255 / 85%);
+  opacity: 0;
+  animation:
+    stage-round var(--round) linear var(--mark-at) backwards,
+    stage-gone calc(var(--round) + var(--back)) linear var(--mark-at);
+}
+@keyframes stage-round {
+  from {
+    clip-path: polygon(50% 50%, 50% 0, 50% 0, 50% 0, 50% 0, 50% 0, 50% 0);
+  }
+  12.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 0, 100% 0, 100% 0, 100% 0);
+  }
+  37.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 100% 100%, 100% 100%, 100% 100%);
+  }
+  62.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 100%, 0 100%);
+  }
+  87.5% {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0);
+  }
+  to {
+    clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0);
+  }
+}
+@keyframes stage-gone {
+  from,
+  62% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 .desk .rank,
 .desk .file {
@@ -111,7 +172,15 @@
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 22%));
 }
 .pc {
-  transition: transform var(--move) var(--out);
+  transition: transform var(--glide) var(--out);
+}
+/* Where somebody else's piece comes from has to be seen, so it starts gently. */
+[data-way='shown'] .pc {
+  transition-timing-function: var(--steady);
+}
+/* The rook of somebody who castled by dragging the king. */
+[data-way='drag'] .pc {
+  transition-duration: var(--slide-press);
 }
 .desk.still .pc,
 .pc.put {
@@ -121,7 +190,8 @@
   z-index: 1;
 }
 .pc.taken {
-  animation: stage-out 90ms linear 50ms forwards;
+  /* Gone as the other one arrives. */
+  animation: stage-out var(--settle) linear calc(var(--glide) - var(--settle)) forwards;
 }
 .pc.lifted {
   opacity: 0.3;
@@ -143,10 +213,17 @@
 }
 .ghost img {
   transform: scale(1.08);
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 28%));
+  animation: stage-lift var(--settle) var(--out);
 }
 /* A fingertip hides a square, so the piece is held above it and larger; the ring says which square it is over. */
 .ghost.finger img {
   transform: translateY(-52%) scale(1.7);
+}
+@keyframes stage-lift {
+  from {
+    transform: none;
+  }
 }
 @keyframes stage-out {
   to {
@@ -212,40 +289,55 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The colour is what it means, on every board: green is better, red is a threat, blue says look here. */
 .arrow {
-  opacity: 0.92;
+  color: var(--look);
+  animation: stage-grow var(--grow) var(--out) var(--arrow-at) backwards;
+}
+.arrow.good {
+  color: var(--better);
+}
+.arrow.bad {
+  color: var(--threat);
+}
+.arrow.at-once {
   animation: stage-in var(--quick) linear;
+}
+@keyframes stage-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  40% {
+    opacity: 1;
+  }
 }
 .arrow .case {
   stroke: #fff;
-  stroke-width: 0.2;
-  stroke-opacity: 0.6;
+  stroke-width: 0.17;
+  stroke-opacity: 0.85;
 }
 .arrow .case.tip {
-  stroke-width: 0.05;
+  stroke-width: 0.06;
 }
 .arrow .shaft {
-  stroke: var(--mark);
-  stroke-width: 0.15;
+  stroke: currentColor;
+  stroke-width: 0.11;
 }
 .arrow .head {
-  fill: var(--mark);
+  fill: currentColor;
 }
-.arrow.warns .shaft {
-  stroke: var(--deep-blunder);
-  stroke-dasharray: 0.2 0.24;
-}
-.arrow.warns .head {
-  fill: var(--deep-blunder);
+.arrow.bad .shaft {
+  stroke-dasharray: 0.16 0.2;
 }
 .stroke {
   color: var(--drawn);
 }
 .stroke.good {
-  color: var(--deep-good);
+  color: var(--better);
 }
 .stroke.bad {
-  color: var(--deep-blunder);
+  color: var(--threat);
 }
 .stroke :is(path, circle) {
   stroke: currentColor;
@@ -274,7 +366,20 @@
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow: 0 0 0 2px #fff;
-  animation: stage-in var(--quick) linear 90ms backwards;
+  animation: stage-pop var(--pop-time) var(--pop) var(--mark-at) backwards;
+}
+@keyframes stage-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+/* It goes when its piece goes back. */
+.missed {
+  animation: stage-out var(--back) linear calc(var(--slide-press) + var(--stands)) forwards;
+}
+.missed .badge {
+  animation-delay: var(--mark-wait);
 }
 .badge.brilliant {
   background: var(--deep-brilliant);
@@ -291,7 +396,7 @@
 .badge.mistake {
   background: var(--deep-mistake);
 }
-.badge.blunder {
+.badge:is(.blunder, .not-it) {
   background: var(--deep-blunder);
 }
 .badge svg {
@@ -563,7 +668,7 @@
   background: #3b3941;
   transform: scaleY(var(--black));
   transform-origin: top;
-  transition: transform var(--slide) var(--out);
+  transition: transform var(--bar) var(--steady);
 }
 .eval.flip i {
   transform-origin: bottom;
@@ -632,6 +737,7 @@
   gap: 4px;
 }
 .pip {
+  position: relative;
   width: 26px;
   height: 6px;
   border-radius: 3px;
@@ -640,8 +746,18 @@
 .pips.many .pip {
   width: 10px;
 }
-.pip.yes {
+/* It fills when the puzzle is solved. */
+.pip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--good);
+  transform: scaleX(0);
+}
+.pip.yes::before {
+  transform: none;
+  transition: transform var(--pop-time) var(--pop) var(--mark-wait);
 }
 .pip.no {
   background: linear-gradient(var(--mistake), var(--mistake)) center / 100% 2px no-repeat;
@@ -699,6 +815,10 @@
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--g);
+}
+.graph .moment.on {
+  z-index: 1;
+  transform: scale(1.35);
 }
 
 /* ---------- the moves on one line ---------- */

@@ -2,16 +2,17 @@ import { arrowShape } from './arrows';
 
 test('a straight arrow starts beside its piece and ends just before the middle of the last square, from either side', () => {
   expect(arrowShape('e2', 'e4', 'white')).toEqual({
-    shaft: 'M4.5 6.16L4.5 4.94',
-    head: 'M4.5 4.6L4.7 4.94L4.3 4.94Z',
-    line: 'M4.5 6.16L4.5 4.6',
-    barbs: 'M4.7 4.94L4.5 4.6L4.3 4.94',
+    shaft: 'M4.5 6.06L4.5 4.91',
+    head: 'M4.5 4.6L4.67 4.91L4.33 4.91Z',
+    tail: { x: 4.5, y: 6.06 },
+    line: 'M4.5 6.06L4.5 4.6',
+    barbs: 'M4.67 4.91L4.5 4.6L4.33 4.91',
   });
-  expect(arrowShape('e2', 'e4', 'black')?.shaft).toBe('M3.5 1.84L3.5 3.06');
+  expect(arrowShape('e2', 'e4', 'black')?.shaft).toBe('M3.5 1.94L3.5 3.09');
 });
 
 test('an arrow over one square still shows a line behind its head', () => {
-  expect(arrowShape('f2', 'f3', 'white')?.shaft).toBe('M5.5 6.16L5.5 5.94');
+  expect(arrowShape('f2', 'f3', 'white')?.shaft).toBe('M5.5 6.06L5.5 5.91');
 });
 
 test('a slanted arrow keeps its distances along its own line', () => {
@@ -20,13 +21,13 @@ test('a slanted arrow keeps its distances along its own line', () => {
 });
 
 test('a knight arrow turns a corner, along its longer side first', () => {
-  expect(arrowShape('g1', 'f3', 'white')?.shaft).toBe('M6.5 7.16L6.5 5.5L5.94 5.5');
+  expect(arrowShape('g1', 'f3', 'white')?.shaft).toBe('M6.5 7.06L6.5 5.5L5.91 5.5');
 });
 
 test('the two arrows of a fork leave by different sides, each with its own corner', () => {
   // Two squares down and one right; two squares left and one up.
-  expect(arrowShape('f3', 'g1', 'white')?.shaft).toBe('M5.5 5.84L5.5 7.5L6.06 7.5');
-  expect(arrowShape('f3', 'd4', 'white')?.shaft).toBe('M5.16 5.5L3.5 5.5L3.5 4.94');
+  expect(arrowShape('f3', 'g1', 'white')?.shaft).toBe('M5.5 5.94L5.5 7.5L6.09 7.5');
+  expect(arrowShape('f3', 'd4', 'white')?.shaft).toBe('M5.06 5.5L3.5 5.5L3.5 4.91');
 });
 
 test('all eight knight moves turn a corner, from both sides of the board, and nothing else does', () => {

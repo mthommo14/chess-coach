@@ -2,6 +2,7 @@
 import type { AiGame, Color } from '@/api/types';
 
 import { drillTurn } from '../drill';
+import { goingOf } from '../store/going';
 import { colorName, turnOf, type Board, type Line } from '../store/model';
 import { fenAt, shownLine } from '../store/line';
 import { owesMove } from '../store/play';
@@ -13,6 +14,15 @@ export function lineOn(board: Board): Line {
   const { show } = board;
   if (!show) return shownLine(board);
   return { start: show.start, moves: show.steps.map(({ uci, san, fen }) => ({ uci, san, fen, by: 'coach', note: null })), cursor: show.at };
+}
+
+/**
+ * The moves that the player goes along by themselves. As long as they stay the same, another position of them is a step of
+ * the player's; null while the board goes on by itself.
+ */
+export function courseOn(board: Board): object | null {
+  if (goingOf(board, 'normal') !== null) return null;
+  return board.show ? board.show.steps : shownLine(board).moves;
 }
 
 /** The player's colour while the other side is about to move, so that a move can be lined up. */
@@ -42,6 +52,9 @@ export function aheadOf(board: Board, ai: AiGame | null): Color | null {
 /** How often a move on this board was not the answer. It only ever grows, so each one sends its piece back. */
 export const refusedOf = (board: Board): number =>
   board.subject.kind === 'note' ? board.subject.tries : (sessionOf(board)?.puzzle?.wrongCount ?? 0) + (drillOf(board)?.mistakes ?? 0);
+
+/** Whether the puzzle on the board was solved, and not shown or skipped. */
+export const solvedOf = (board: Board): boolean => sessionOf(board)?.puzzle?.phase === 'solved';
 
 /** The move that led to the position on the board, for who does not see it: "Black, knight takes f7". */
 export function saidOf(line: Line): string {

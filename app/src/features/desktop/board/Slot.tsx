@@ -1,8 +1,11 @@
 // The row that says what the board is about: Chapters, Graph or Pips.
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
+import type { Color } from '@/api/types';
+
 import { useStops } from '../ui';
-import { plyAt, plyByKey, type Chapter, type Course, type Pips as Pipped } from './slots';
+import { passes, plyAt, plyByKey, type Chapter, type Course, type Pips as Pipped } from './slots';
+import { buzz, playSound } from './sound';
 
 export const Slot = ({ children }: { readonly children?: ReactNode }) => <div className="slot">{children}</div>;
 
@@ -23,15 +26,25 @@ export function Chapters({ chapters, onGo }: { readonly chapters: readonly Chapt
   );
 }
 
-/** How the game went for White, as one filled shape, with the moments that decided it. Press or drag to go to a move. */
-export function Graph({ course, ply, onSeek }: { readonly course: Course; /** The move on the board. */ readonly ply: number; readonly onSeek: (ply: number) => void }) {
+/**
+ * How the game went, as one filled shape, with the moments that decided it. Who is at the bottom of the board is at the
+ * bottom here as well. Press to go to a move, or pull along it and the game runs under the finger.
+ */
+export function Graph({ course, orientation, ply, onSeek }: { readonly course: Course; readonly orientation: Color; /** The move on the board. */ readonly ply: number; readonly onSeek: (ply: number) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const { total, moments, names } = course;
   const x = (at: number) => (total === 0 ? 0 : (at / total) * 100);
+  const y = (share: number) => (orientation === 'white' ? 100 - share : share);
   const seek = (event: PointerEvent, reach?: number) => {
     const { left, width } = root.current!.getBoundingClientRect();
     const to = plyAt(event.clientX - left, width, course, reach);
-    if (to !== ply) onSeek(to);
+    if (to === ply) return;
+    // Only while it is pulled along: a press goes there without passing anything.
+    if (reach !== undefined && passes(ply, to, moments)) {
+      playSound('tick');
+      buzz(8);
+    }
+    onSeek(to);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -64,24 +77,24 @@ export function Graph({ course, ply, onSeek }: { readonly course: Course; /** Th
         if (event.buttons === 1 && root.current!.hasPointerCapture(event.pointerId)) seek(event, 2);
       }}
     >
-      <Shape shares={course.shares} total={total} />
+      <Shape shares={course.shares} total={total} flip={orientation === 'black'} />
       <i className="here" style={{ transform: `translateX(${x(ply)}%)` }} />
       {moments.map((one) => (
-        <i key={one.ply} className={`moment ${one.grade}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${100 - (course.shares[one.ply] ?? 50)}%` }} />
+        <i key={one.ply} className={`moment ${one.grade}${one === moment ? ' on' : ''}`} data-tip={one.name} style={{ left: `${x(one.ply)}%`, top: `${y(course.shares[one.ply] ?? 50)}%` }} />
       ))}
     </div>
   );
 }
 
 /** Drawn once for a game, and not again with every step. */
-function Shape({ shares, total }: { readonly shares: readonly number[]; readonly total: number }) {
+function Shape({ shares, total, flip }: { readonly shares: readonly number[]; readonly total: number; readonly flip: boolean }) {
   if (shares.length < 2 || total === 0) return null;
-  const line = shares.map((share, at) => `${at ? 'L' : 'M'}${((at / total) * 100).toFixed(2)} ${(100 - share).toFixed(1)}`).join('');
+  const line = shares.map((share, at) => `${at ? 'L' : 'M'}${((at / total) * 100).toFixed(2)} ${(flip ? share : 100 - share).toFixed(1)}`).join('');
   const end = (((shares.length - 1) / total) * 100).toFixed(2);
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-      <path className="graph-w" d={`${line}L${end} 100L0 100z`} />
-      <path className="graph-b" d={`${line}L${end} 0L0 0z`} />
+      <path className="graph-w" d={`${line}L${end} ${flip ? '0L0 0z' : '100L0 100z'}`} />
+      <path className="graph-b" d={`${line}L${end} ${flip ? '100L0 100z' : '0L0 0z'}`} />
     </svg>
   );
 }

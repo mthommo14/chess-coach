@@ -111,6 +111,10 @@ export function plyAt(x: number, width: number, course: Pick<Course, 'total' | '
   return Math.max(0, Math.min(names.length, Math.round((x / width) * total)));
 }
 
+/** Whether going from one move to another comes to a moment or over it. */
+export const passes = (from: number, to: number, moments: Course['moments']): boolean =>
+  moments.some(({ ply }) => (from < to ? ply > from && ply <= to : ply < from && ply >= to));
+
 /** Where a key leads on the graph: a move, or with Page Up and Page Down a moment. Null when the key is not for it. */
 export function plyByKey(key: string, ply: number, { names, moments }: Pick<Course, 'moments' | 'names'>): number | null {
   const last = names.length;

@@ -1,24 +1,26 @@
 // The board, in plain DOM: every piece is one element that CSS moves, so a move is one style change and nothing else on
 // the page is touched. The rules of a hand on it are in hand.ts, the tracking of pieces is the shared one.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 
-import type { BoardArrow, Color } from '@/api/types';
+import type { Color } from '@/api/types';
 import { cellToSquare, isLightSquare, pointToSquare, squareToCell } from '@/features/board/geometry';
-import { checkSquare, diffPieces, isPromotionMove, legalDestinations, type BoardPiece } from '@/features/board/pieces';
+import { checkSquare, isPromotionMove, legalDestinations } from '@/features/board/pieces';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { plural } from '../format';
-import { reducedMotion } from '../motion';
 import type { Grade } from '../reviewModel';
 import { colorName, turnOf } from '../store/model';
 import { Arrows, Coordinates, SquareGrid, Strokes } from './BoardParts';
-import { GradeMark } from './GradeMark';
+import { easingOf, isLeafing, msOf } from './glide';
+import { GradeMark, WrongMark } from './GradeMark';
 import { addStroke, aheadDestinations, aheadNow, aimedAt, isNext, lonePiece, ownSquares, toneOf, type Ahead, type Destinations, type Drawing, type Stroke } from './hand';
+import type { Pointed } from './overlay';
 import { PieceImage, pieceName } from './pieces';
 import { whyNot } from './play/refused';
 import { Promotion } from './Promotion';
 import { piecesOf } from './said';
-import { playSound, soundOf } from './sound';
+import { buzz, playSound, soundOf } from './sound';
+import { follow, type Tried } from './track';
 
 
 /** How far a press may wander and still be a press. A finger is less steady than a mouse. */
@@ -30,6 +32,8 @@ export interface DeskBoardProps {
   readonly orientation: Color;
   readonly size: number;
   readonly lastMove?: { readonly from: string; readonly to: string } | null;
+  /** The moves that the player goes along: while they are the same, another position is a step. Null when others move. */
+  readonly course?: object | null;
   /** The pieces of the side to move can be moved. */
   readonly interactive: boolean;
   /** The square of a piece that is in the hand when the board appears, to show somebody new what a press does. */
@@ -41,7 +45,9 @@ export interface DeskBoardProps {
   readonly frame?: 'both' | 'coach' | null;
   /** How good the last move was: a badge on its square. */
   readonly grade?: Grade | null;
-  readonly arrows?: readonly BoardArrow[];
+  /** The puzzle on the board is solved. The move that does it is made something of. */
+  readonly solved?: boolean;
+  readonly arrows?: readonly Pointed[];
   /** The squares the coach points at. */
   readonly squares?: readonly string[];
   readonly drawing?: Drawing | null;
@@ -56,35 +62,8 @@ export interface DeskBoardProps {
   readonly onRefuse?: (says: string) => void;
 }
 
-/** The pieces on the board and how they got there from the position before. */
-interface Track {
-  readonly fen: string | null;
-  readonly from: string | null;
-  readonly orientation: Color;
-  readonly size: number;
-  readonly pieces: readonly BoardPiece[];
-  readonly taken: readonly BoardPiece[];
-  readonly moved: ReadonlySet<string>;
-  /** Whether the change is one the eye can follow; anything bigger is shown at once. */
-  readonly glide: boolean;
-}
-
-const byId = (a: BoardPiece, b: BoardPiece) => (a.id < b.id ? -1 : 1);
 const NO_SQUARES: ReadonlySet<string> = new Set();
 const NO_MOVES: Destinations = new Map();
-
-function follow(before: Track | null, fen: string | null, orientation: Color, size: number): Track {
-  if (before && before.fen === fen) return { ...before, orientation, size, taken: [], moved: NO_SQUARES, glide: false };
-  if (fen === null) return { fen, from: null, orientation, size, pieces: [], taken: [], moved: NO_SQUARES, glide: false };
-  const pieces = diffPieces(before?.pieces ?? [], fen);
-  const squares = new Map(before?.pieces.map((piece) => [piece.id, piece.square]));
-  const ids = new Set(pieces.map((piece) => piece.id));
-  const moved = new Set(pieces.filter((piece) => squares.has(piece.id) && squares.get(piece.id) !== piece.square).map((piece) => piece.id));
-  const taken = before ? before.pieces.filter((piece) => !ids.has(piece.id)) : [];
-  const glide = squares.size > 0 && moved.size > 0 && moved.size <= 2 && taken.length <= 1 && before!.orientation === orientation && before!.size === size;
-  // Sorted by id: a node that keeps its place in the page keeps its transition.
-  return { fen, from: before?.fen ?? null, orientation, size, pieces: pieces.sort(byId), taken: glide ? taken : [], moved, glide };
-}
 
 /** What the pointer is doing, from its press to its release. */
 interface Held {
@@ -102,6 +81,12 @@ interface Held {
   dragging: boolean;
 }
 
+/** Where a piece was let go, and how it was held, as the page draws it. */
+interface Lift {
+  readonly at: string;
+  readonly held: string;
+}
+
 interface Picked {
   readonly fen: string;
   readonly square: string;
@@ -113,11 +98,14 @@ export function DeskBoard(props: DeskBoardProps) {
   const { fen, orientation, size, interactive, onMove, lastMove: last = null } = props;
   const cell = size / 8;
 
-  const [track, setTrack] = useState(() => follow(null, fen, orientation, size));
+  const { course = null, solved = false, refused = 0 } = props;
+  const [track, setTrack] = useState(() => follow(null, fen, orientation, size, null, false));
   // Each of these belongs to one position.
   const [picked, setPicked] = useState<Picked | null>(fen && props.start ? { fen, square: props.start, ahead: false } : null);
   const [promotion, setPromotion] = useState<{ readonly fen: string; readonly from: string; readonly to: string } | null>(null);
-  const [dropped, setDropped] = useState<{ readonly fen: string; readonly to: string } | null>(null);
+  const [tried, setTried] = useState<Tried | null>(null);
+  const [miss, setMiss] = useState<Tried | null>(null);
+  const [won, setWon] = useState<string | null>(null);
   const [lined, setLined] = useState<Ahead | null>(null);
   const [due, setDue] = useState<{ readonly fen: string; readonly uci: string } | null>(null);
   const [drag, setDrag] = useState<{ readonly square: string; readonly code: PieceCode; readonly finger: boolean } | null>(null);
@@ -125,26 +113,40 @@ export function DeskBoard(props: DeskBoardProps) {
   const [live, setLive] = useState<Stroke | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  const [was, setWas] = useState({ course, solved, refused });
   /** For who does not see the board. The same words are said again when they are so again. */
   const say = (words: string) => setStatus((now) => (now === words ? `${words}\u00a0` : words));
 
   let shown = track;
   if (track.fen !== fen || track.orientation !== orientation || track.size !== size) {
-    shown = follow(track, fen, orientation, size);
+    shown = follow(track, fen, orientation, size, tried, course !== null && course === was.course);
     setTrack(shown);
     if (track.fen !== fen) {
       // What was in the hand is not in it again when the same position comes back.
       if (picked && !(picked.ahead && fen && isNext(picked.fen, fen))) setPicked(null);
       if (promotion) setPromotion(null);
       if (status) setStatus('');
-      if (dropped && dropped.fen !== track.fen) setDropped(null);
+      if (tried) setTried(null);
+      if (miss) setMiss(null);
+    }
+  }
+  if (was.course !== course || was.solved !== solved || was.refused !== refused) {
+    setWas({ course, solved, refused });
+    if (was.solved !== solved) setWon(solved && shown.glide ? fen : null);
+    if (was.refused !== refused) {
+      // Asking for the answer counts like a wrong move, and then no piece comes back.
+      setMiss(refused > was.refused ? tried : null);
+      setTried(null);
     }
   }
 
   const next = lined && fen ? aheadNow(lined, fen) : 'wait';
   if (fen && next !== 'wait') {
     setLined(null);
-    if (next !== 'drop') setDue({ fen, uci: next.uci });
+    if (next !== 'drop') {
+      setDue({ fen, uci: next.uci });
+      setTried({ fen, from: next.uci.slice(0, 2), to: next.uci.slice(2, 4), dragged: false });
+    }
   }
 
   const turn = fen ? turnOf(fen) : 'white';
@@ -160,13 +162,16 @@ export function DeskBoard(props: DeskBoardProps) {
   const check = fen ? checkSquare(fen) : null;
   const at = new Map(shown.pieces.map((piece) => [piece.square, piece.code]));
 
+  const wrap = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const held = useRef<Held | null>(null);
   /** The piece that nobody has picked up themselves yet: the first press on it does not put it down. */
   const offered = useRef(props.start);
   const pointer = useRef({ x: 0, y: 0 });
-  const tried = useRef<{ readonly from: string; readonly to: string } | null>(null);
+  const lift = useRef<Lift | null>(null);
+  /** A piece that is on its way back by itself. The next press ends that. */
+  const back = useRef<readonly Animation[]>([]);
 
   const place = (square: string) => {
     const { col, row } = squareToCell(square, orientation);
@@ -178,34 +183,57 @@ export function DeskBoard(props: DeskBoardProps) {
     return aimedAt(fen, reach, from, to);
   };
 
-  /** Brings a piece back to its square from somewhere else, after a move that did not happen. */
-  const bringBack = (square: string, from: string, wait: number) => {
+  /** Lets a piece down on its square from where a hand held it. */
+  const letDown = (square: string, { at: from, held: how }: Lift, time: '--settle' | '--back') => {
     const node = root.current?.querySelector<HTMLElement>(`[data-on="${square}"]`);
-    if (!node || reducedMotion()) return;
-    node.animate(
-      [
-        { transform: from, zIndex: 3, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-        { transform: place(square), zIndex: 3 },
-      ],
-      { duration: 180, delay: wait, fill: 'backwards' },
-    );
+    if (!node) return;
+    const timing = { duration: msOf(node, time), easing: easingOf(node, '--out') };
+    node.animate([{ transform: from, zIndex: 3 }, { transform: place(square), zIndex: 3 }], timing);
+    node.firstElementChild!.animate([{ transform: how }, { transform: 'none' }], timing);
   };
 
-  const play = (from: string, to: string, byHand: boolean) => {
+  /** The move was not the answer: the piece goes there, stands for a moment under its mark, and comes back. */
+  const comeBack = ({ from, to, dragged }: Tried) => {
+    const node = root.current?.querySelector<HTMLElement>(`[data-on="${from}"]`);
+    if (!node) return;
+    const [there, stands, home] = [msOf(node, dragged ? '--settle' : '--slide-press'), msOf(node, '--stands'), msOf(node, '--back')];
+    const duration = there + stands + home;
+    const easing = easingOf(node, '--out');
+    const hand = dragged ? lift.current : null;
+    for (const way of back.current) way.cancel();
+    back.current = [
+      node.animate(
+        [
+          { transform: hand?.at ?? place(from), zIndex: 3, easing },
+          { transform: place(to), zIndex: 3, offset: there / duration },
+          { transform: place(to), zIndex: 3, offset: (there + stands) / duration, easing },
+          { transform: place(from), zIndex: 3 },
+        ],
+        { duration },
+      ),
+      // What it would have taken is out of sight meanwhile.
+      ...[root.current!.querySelector(`[data-on="${to}"]`)?.animate([{ opacity: 1 }, { opacity: 0, offset: there / duration }, { opacity: 0, offset: (there + stands) / duration }, { opacity: 1 }], { duration }) ?? []].flat(),
+      ...(hand ? [node.firstElementChild!.animate([{ transform: hand.held }, { transform: 'none' }], { duration: there, easing })] : []),
+    ];
+    playSound('move', dragged ? 0 : there);
+  };
+
+  const play = (from: string, to: string, dragged: boolean) => {
     if (!fen) return;
     if (early) {
       setLined({ fen, from, to });
       setPicked(null);
       say(`${pieceName(at.get(from)!)} to ${to} next, if it can`);
+      // It stays where it is until its move is played.
+      if (dragged && lift.current) letDown(from, lift.current, '--back');
       return;
     }
-    if (byHand) setDropped({ fen, to });
+    setTried({ fen, from, to, dragged });
     if (isPromotionMove(fen, from, to)) {
       setPromotion({ fen, from, to });
       return;
     }
     setPicked(null);
-    tried.current = { from, to };
     onMove(from + to);
   };
 
@@ -260,6 +288,9 @@ export function DeskBoard(props: DeskBoardProps) {
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     // A second finger, while the first has something in hand.
     if (promoting || held.current || !fen) return;
+    for (const way of back.current) way.cancel();
+    back.current = [];
+    setMiss(null);
     const { left, top } = root.current!.getBoundingClientRect();
     const { clientX: x, clientY: y, pointerId, pointerType } = event;
     const square = pointToSquare(x - left, y - top, size, orientation);
@@ -330,7 +361,7 @@ export function DeskBoard(props: DeskBoardProps) {
     const hand = held.current;
     if (!hand || hand.pointer !== event.pointerId) return;
     const square = pointToSquare(event.clientX - hand.left, event.clientY - hand.top, size, orientation);
-    const lifted = ghost.current?.style.transform;
+    lift.current = ghost.current && { at: ghost.current.style.transform, held: getComputedStyle(ghost.current.firstElementChild!).transform };
     letGo();
     if (hand.drawing) {
       if (square && fen) props.onDraw?.({ fen, strokes: addStroke(strokes, { from: hand.square, to: square, tone: toneOf(event) }) });
@@ -345,7 +376,7 @@ export function DeskBoard(props: DeskBoardProps) {
       play(hand.square, to, true);
       return;
     }
-    if (lifted) bringBack(hand.square, lifted, 0);
+    if (lift.current) letDown(hand.square, lift.current, '--back');
     if (square && square !== hand.square) refuse(hand.square, square);
   };
 
@@ -386,32 +417,34 @@ export function DeskBoard(props: DeskBoardProps) {
   useEffect(() => {
     if (!due || due === answered.current || due.fen !== fen || !interactive) return;
     answered.current = due;
-    tried.current = { from: due.uci.slice(0, 2), to: due.uci.slice(2, 4) };
     onMove(due.uci);
   }, [due, fen, interactive, onMove]);
 
-  useEffect(() => {
-    if (shown.fen && shown.glide) playSound(soundOf(shown.fen, shown.taken.length > 0));
-  }, [shown]);
-
-  const refusals = useRef(props.refused ?? 0);
-  useLayoutEffect(() => {
-    const count = props.refused ?? 0;
-    if (count === refusals.current) return;
-    if (count > refusals.current && tried.current) bringBack(tried.current.from, place(tried.current.to), 140);
-    refusals.current = count;
-    // Asking for the answer counts like a wrong move, and then no piece comes back.
-    tried.current = null;
+  // Before the page is drawn, because it says how long the pieces of this very change take.
+  const changed = useRef(-Infinity);
+  const onChange = useEffectEvent((now: number) => {
+    const board = wrap.current!;
+    board.toggleAttribute('data-leaf', isLeafing(shown.way, now - changed.current));
+    changed.current = now;
+    if (!shown.fen || !shown.glide) return;
+    const sound = won === shown.fen ? 'solved' : soundOf(shown.fen, shown.takes);
+    playSound(sound, msOf(board, '--glide'));
+    if (shown.put && lift.current) letDown(shown.put, lift.current, '--settle');
+    if (shown.way === 'drag' || shown.way === 'press') buzz(sound === 'move' || sound === 'capture' ? 8 : 16);
   });
+  useLayoutEffect(() => onChange(performance.now()), [shown]);
 
-  // A piece put down by hand is already where it goes, and what it took is gone with it.
-  const byHand = dropped !== null && dropped.fen === shown.from && shown.pieces.some((piece) => piece.square === dropped.to && shown.moved.has(piece.id));
+  const onMiss = useEffectEvent((what: Tried) => comeBack(what));
+  useLayoutEffect(() => {
+    if (miss) onMiss(miss);
+  }, [miss]);
+
   const stop = focus ?? inHand ?? (fen && mover ? lonePiece(fen, mover) : null) ?? cellToSquare(0, 7, orientation)!;
   const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
   const tile = (square: string, name: string, key = name) => <i key={`${key}${square}`} className={`sq ${name} ${shade(square)}`} style={{ transform: place(square) }} />;
 
   return (
-    <div className={`board-wrap${props.frame ? ` ${props.frame}` : ''}`} style={{ width: size, height: size, ['--cell' as string]: `${cell}px` }}>
+    <div ref={wrap} className={`board-wrap${props.frame ? ` ${props.frame}` : ''}${props.grade && last ? ' marked' : ''}`} data-way={shown.way} style={{ width: size, height: size, ['--cell' as string]: `${cell}px` }}>
       {props.frame === 'both' ? ['a', 'b', 'c', 'd'].map((corner) => <span key={corner} className={`corner ${corner}`} />) : null}
       <div
         ref={root}
@@ -431,12 +464,13 @@ export function DeskBoard(props: DeskBoardProps) {
           {waiting ? [waiting.from, waiting.to].map((square) => tile(square, 'lined')) : null}
           {inHand ? tile(inHand, 'held') : null}
           {check ? tile(check, 'check') : null}
+          {won !== null && won === fen && last ? tile(last.to, 'won') : null}
           {(props.squares ?? []).map((square) => tile(square, 'point'))}
           <Coordinates orientation={orientation} held={inHand} />
         </div>
 
         <div aria-hidden>
-          {(byHand ? [] : shown.taken).map((piece) => (
+          {shown.taken.map((piece) => (
             <div key={`x${piece.id}-${fen}`} className="pc taken" style={{ transform: place(piece.square) }}>
               <PieceImage code={piece.code} />
             </div>
@@ -446,7 +480,7 @@ export function DeskBoard(props: DeskBoardProps) {
               'pc',
               own.has(square) && 'mine',
               shown.moved.has(id) && 'moved',
-              ((byHand && dropped?.to === square) || (promoting?.from === square && dropped?.fen === fen)) && 'put',
+              (shown.put === square || (promoting?.from === square && tried?.dragged)) && 'put',
               drag?.square === square && 'lifted',
             ];
             return (
@@ -483,6 +517,11 @@ export function DeskBoard(props: DeskBoardProps) {
           <GradeMark grade={props.grade} />
         </i>
       ) : null}
+      {miss ? (
+        <i key={refused} className="sq at-badge missed" style={{ transform: place(miss.to) }}>
+          <WrongMark />
+        </i>
+      ) : null}
       {drag ? (
         <div ref={ghost} className={`ghost${drag.finger ? ' finger' : ''}`} aria-hidden>
           <PieceImage code={drag.code} />
@@ -496,12 +535,11 @@ export function DeskBoard(props: DeskBoardProps) {
             setPromotion(null);
             setPicked(null);
             focusSquare(promoting.to);
-            tried.current = promoting;
             onMove(promoting.from + promoting.to + piece);
           }}
           onCancel={() => {
             setPromotion(null);
-            setDropped(null);
+            setTried(null);
             focusSquare(promoting.from);
           }}
         />

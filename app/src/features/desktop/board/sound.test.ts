@@ -9,7 +9,7 @@ test('a position sounds like what just happened on it', () => {
 });
 
 test('every sound is short, stays well below the loudest there is, and begins and ends at nothing', () => {
-  for (const sound of ['move', 'capture', 'check', 'end'] as Sound[]) {
+  for (const sound of ['move', 'capture', 'check', 'end', 'solved', 'tick'] as Sound[]) {
     const wave = waveOf(sound, 48000);
     const loudest = wave.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
     expect(wave.length / 48000).toBeLessThan(1);

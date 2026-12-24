@@ -51,6 +51,10 @@ describe.each(['light', 'dark'])('%s', (theme) => {
     const low = (pairs: readonly (readonly [string, readonly string[]])[], least: number) =>
       pairs.flatMap(([front, grounds]) => grounds.filter((ground) => contrast(all[front]!, all[ground]!) < least).map((ground) => `${front} on ${ground}`));
     expect(low(TEXT, 4.5)).toEqual([]);
+    // The last move is seen on every board. A dark olive square is nearest to its yellow.
+    expect(contrast(all['last-dark']!, all['sq-dark']!)).toBeGreaterThan(thread === 'olive' ? 1.75 : 2);
+    // An arrow is told from its white edge, whatever is under it.
+    expect(['better', 'threat', 'look'].filter((tone) => contrast(all[tone]!, '#ffffff') < 4.5)).toEqual([]);
     // Lines that say something: the outline of a field, the ring of the focus.
     expect(low([['edge', ['room', 'sheet', 'raised', 'sunk']], ['accent', GROUNDS]], 3)).toEqual([]);
   });

@@ -23,7 +23,7 @@ import { DeskBoard } from './DeskBoard';
 import { Drive } from './Drive';
 import { EvalBar } from './EvalBar';
 import { Line } from './Line';
-import { aheadOf, lasting, lineOn, refusedOf } from './onShow';
+import { aheadOf, courseOn, lasting, lineOn, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { Clocks } from './play/Clocks';
 import { saidOn, type Said } from './said';
@@ -126,6 +126,8 @@ function Position({ board, review, ai, evaluation, hidden, gone, size, onRefuse 
       orientation={board.orientation}
       size={size}
       lastMove={shownMove(board)}
+      course={courseOn(board)}
+      solved={solvedOf(board)}
       interactive={!gone && ahead === null && canMove(board)}
       onMove={playOnBoard}
       ahead={ahead}
@@ -182,7 +184,7 @@ function About({ board, review, ai }: { readonly board: Board; readonly review: 
       return <Slot>{subject.kind !== 'puzzles' ? null : subject.session ? <Pips {...pipsOf(subject.session)} /> : subject.waits ? <Pips {...pipsToCome(subject.count)} /> : null}</Slot>;
     case 'graph':
       if (subject.kind === 'ai') return <Slot>{ai ? <AiGraph board={board} ai={ai} /> : null}</Slot>;
-      return <Slot>{review && review.moves.length > 0 ? <Graph course={courseOfGame(review)} ply={line.cursor} onSeek={goTo} /> : null}</Slot>;
+      return <Slot>{review && review.moves.length > 0 ? <Graph course={courseOfGame(review)} orientation={board.orientation} ply={line.cursor} onSeek={goTo} /> : null}</Slot>;
   }
 }
 
@@ -193,7 +195,7 @@ function AiGraph({ board, ai }: { readonly board: Board; readonly ai: AiGame }) 
   const { moves, cursor } = board.line;
   // Who plays in it is not told how they stand.
   const found = conceals(board) ? [] : moves.map(({ fen }) => (analysisOf(engine, fen, lines) ?? analysisOf(engine, fen))?.lines[0]?.cp ?? null);
-  return <Graph course={courseOfAiGame(ai, found)} ply={cursor} onSeek={goTo} />;
+  return <Graph course={courseOfAiGame(ai, found)} orientation={board.orientation} ply={cursor} onSeek={goTo} />;
 }
 
 function often(tick: () => void) {
