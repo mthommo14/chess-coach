@@ -666,6 +666,10 @@
 .taken > img:is(:first-child, .next-kind) {
   margin-left: 0;
 }
+/* By night a black piece on what it lies on has no edge of its own that can be seen at this size. */
+[data-theme='dark'] .taken > img {
+  filter: drop-shadow(0 0 0.6px currentcolor) drop-shadow(0 0 0.4px currentcolor);
+}
 .ahead {
   color: var(--ink-3);
   font: var(--t-small);
