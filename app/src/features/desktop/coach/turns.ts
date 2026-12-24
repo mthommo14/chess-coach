@@ -13,7 +13,6 @@ import { clockOf } from '../board/play/clock';
 import { messageOf, plays } from '../drive/walks';
 import { resumeJobs } from '../jobs';
 import { invalidate } from '../resource';
-import { signsStand } from '../signs';
 import { isThreadColor } from '../threads';
 import { showToast, toastNow } from '../toast';
 import { boardForCoach } from '../store/forCoach';
@@ -210,9 +209,6 @@ async function read(id: string) {
     if (!before || turnOn(id)) return;
     const said = chatOf(before);
     await readAhead(said.items, boardLines(before));
-    // A sign that did come up is not taken away at once. See signs.ts.
-    const stand = signsStand();
-    if (stand > 0) await wait(stand);
     if (!workspace.thread(id) || turnOn(id)) return;
     workspace.changeThread((thread) => {
       const chat = thread.chat === before.chat ? said : chatOf(thread);

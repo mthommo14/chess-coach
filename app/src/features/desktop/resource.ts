@@ -6,7 +6,6 @@ import { ApiError } from '@/api/client';
 import { onServerBack, serverNow } from '@/api/server';
 
 import { keepAnswer, keptAnswer, outdate, placeOf } from './answers';
-import { signsStand } from './signs';
 
 export interface Resource<T> {
   readonly data: T | null;
@@ -46,19 +45,11 @@ function fetchEntry(key: string, entry: Entry, ahead = false) {
   const place = placeOf(key);
   entry.stale = false;
   if (!entry.value.loading) publish(entry, { ...entry.value, loading: true });
-  /** Puts it on the page. A sign that has only just come up in its place stands for a moment first. */
-  const show = (value: () => Resource<unknown>) => {
-    const wait = entry.listeners.size > 0 && entry.value.data === null && entry.value.error === null ? signsStand() : 0;
-    if (wait === 0) return publish(entry, value());
-    setTimeout(() => {
-      if (run === entry.run) publish(entry, value());
-    }, wait);
-  };
   entry.coming = entry.load();
   entry.coming.then(
     (data) => {
       if (run !== entry.run) return;
-      show(() => ({ data, error: null, missing: false, loading: false }));
+      publish(entry, { data, error: null, missing: false, loading: false });
       keepAnswer(key, place, data, entry.stale);
     },
     (error: unknown) => {
@@ -67,7 +58,7 @@ function fetchEntry(key: string, entry: Entry, ahead = false) {
       // Whoever comes next asks again, unless there is nothing to ask for.
       entry.stale = !missing;
       if (ahead && entry.listeners.size === 0) return;
-      show(() => ({ ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false, kept: undefined }));
+      publish(entry, { ...entry.value, error: error instanceof ApiError ? error.message : 'Something went wrong while loading this.', missing, loading: false, kept: undefined });
     },
   );
 }

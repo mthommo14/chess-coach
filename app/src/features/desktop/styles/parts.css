@@ -772,11 +772,18 @@ kbd {
 :where(.page) > :where(.notice, .skeleton) {
   margin-top: 24px;
 }
-/* The shape of what is coming, and only when it takes a while. */
+/* The shape of what is coming, and only when it takes a while. It comes in slowly, so that it never flashes when the answer
+   is there a moment after it, and no answer has to wait for it. */
 .skeleton {
   display: grid;
   gap: 13px;
-  animation: late 1ms 200ms steps(1) backwards;
+  animation: late 500ms 200ms ease-in backwards;
+}
+/* It is there at once then, and only when it is likely to stay for a while. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation-delay: 500ms;
+  }
 }
 .skeleton > i {
   height: 12px;

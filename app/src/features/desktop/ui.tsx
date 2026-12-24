@@ -6,7 +6,6 @@ import { useServer } from '@/api/server';
 import { Icon, type IconName } from './Icon';
 import { SmallBoard } from './Mini';
 import { layOver } from './over';
-import { signUp } from './signs';
 import type { ThreadColor } from './threads';
 
 export { Sign } from './Brand';
@@ -447,9 +446,8 @@ export function Failed({ children, onRetry }: { readonly children: ReactNode; re
   );
 }
 
-/** The shape of what is still loading: `rows` of a list, or `lines` of words. When it shows itself is in signs.ts. */
+/** The shape of what is still loading: `rows` of a list, or `lines` of words. When it shows itself is in styles/parts.css. */
 export function Skeleton({ rows, lines = 3, label }: { readonly rows?: number; readonly lines?: number; readonly label: string }) {
-  useEffect(signUp, []);
   return (
     <div className={`skeleton${rows ? ' of-rows' : ''}`} role="status" aria-label={label}>
       {Array.from({ length: rows ?? lines }, (_, index) => (

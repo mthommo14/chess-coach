@@ -541,8 +541,10 @@ That menu is at the head of the coach's sheet, on a phone too.
 - What somebody is about to open is read before they do: after 60 ms under the pointer or with the focus, and at once when the pointer goes down.
   A row or a button gets this with `data-ahead` and the name of what it opens (`ahead.ts`, and `readAhead` in `drive/data.ts`).
   Only for what is plainly read, never for what makes something.
-- What still takes time shows nothing for 200 ms, and then a sign that stands for 400 ms at least (`signs.ts`).
-  `Skeleton` and `useResource` do both by themselves.
+- What still takes time shows nothing for 200 ms, and then its shape comes in over half a second (`.skeleton` in `styles/parts.css`).
+  An answer goes on the page the moment it is there, also when the shape has only just begun to come in.
+  It is still so pale by then that nothing flashes.
+  With less motion the shape is there at once, after half a second.
 
 ### The first screen
 

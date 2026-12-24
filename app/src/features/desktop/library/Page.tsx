@@ -6,7 +6,6 @@ import { createPortal } from 'react-dom';
 import { useAppearance, wornColor } from '../appearance';
 import { Icon, type IconName } from '../Icon';
 import { SmallBoard } from '../Mini';
-import { signUp } from '../signs';
 import { usePick } from '../store/pick';
 import { colorToCome } from '../store/threads';
 import { MenuBtn, pressed, Row, useStops, type MenuItem, type Press, type RowProps } from '../ui';
@@ -272,7 +271,6 @@ const Came = ({ how }: { readonly how: NonNullable<BoardChoice['came']> }) => (
 
 /** The shape of small boards or of entries that are still loading. For rows and words there is `Skeleton`. */
 export function Coming({ what, count, label }: { readonly what: 'boards' | 'entries'; readonly count: number; readonly label: string }) {
-  useEffect(signUp, []);
   return (
     <div className={`skeleton of-${what}`} role="status" aria-label={label}>
       {Array.from({ length: count }, (_, index) => <i key={index} />)}
