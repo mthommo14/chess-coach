@@ -750,6 +750,18 @@ describe('who it is about', () => {
     expect(mockServer.rows.size).toBe(1);
   });
 
+  test('somebody else while the question about the one before is still on its way: their threads come in as well', async () => {
+    await both();
+    const page = new FakeBrowser().open(load);
+    page.run(({ carryOn, comeIn }) => {
+      carryOn();
+      void comeIn();
+    });
+    page.run(({ workspace }) => workspace.openAs('example_player'));
+    await wait(100);
+    expect(list(page)).toEqual(['Evening']);
+  });
+
   test('a fresh start does not bring back what could not be drawn', async () => {
     const [laptop, phone] = await both();
     laptop.run(({ workspace }) => workspace.startFresh());

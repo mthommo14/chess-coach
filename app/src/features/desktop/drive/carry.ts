@@ -162,11 +162,14 @@ async function pull() {
 export function comeIn(): Promise<void> {
   // Whoever comes back to a page that is out of sight asks again.
   if (!isSomebody() || document.visibilityState === 'hidden') return Promise.resolve();
+  const who = player;
   pulling ??= pull()
     .catch(tryAgain)
     .finally(() => {
       pulling = null;
       goUpSoon();
+      // It was about whoever was here before.
+      if (chosenPlayer() !== who) void comeIn();
     });
   return pulling;
 }
