@@ -84,10 +84,18 @@
   height: calc(27px + var(--y));
   background: color-mix(in oklab, var(--lip) 72%, var(--black-side));
 }
-/* Its own board lies on the table, so the edge that is left here is turned over, in the light wood. */
-.card.on > .lip {
+/* Its own board lies on the table, so the edge that is left here is turned over, in the lighter wood. That of the one on
+   show is as light as a square. One step back they have the same. */
+:is(.card, .spot).lies .lip {
+  background: color-mix(in oklab, var(--sq-light) 40%, var(--sq-dark));
+  color: var(--black-side);
+}
+:is(.card, .spot).on .lip {
   background: var(--sq-light);
   color: var(--black-side);
+}
+:is(.card, .spot):is(.on, .lies) .calls {
+  background: currentcolor;
 }
 .card:focus-visible {
   outline: 0;
@@ -96,7 +104,7 @@
   outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
-.card.on:focus-visible > .lip {
+.card:is(.on, .lies):focus-visible > .lip {
   outline-color: var(--black-side);
 }
 .calls {

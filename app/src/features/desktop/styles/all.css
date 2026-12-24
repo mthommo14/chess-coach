@@ -123,14 +123,6 @@
   left: 0;
   border-radius: var(--r-mark) var(--r-mark) 0 0;
 }
-/* The same light edge as at the far edge of the table: this one is on show. */
-.spot.on .lip {
-  background: var(--sq-light);
-  color: var(--black-side);
-}
-.spot.on .calls {
-  background: var(--deep-good, var(--better));
-}
 .spot > .face > .lip {
   padding-right: 34px;
 }
@@ -155,7 +147,7 @@
   position: absolute;
   inset: -4px;
 }
-.spot.on > .more-of-spot {
+.spot:is(.on, .lies) > .more-of-spot {
   color: var(--black-side);
 }
 .spot:focus-within > .more-of-spot {

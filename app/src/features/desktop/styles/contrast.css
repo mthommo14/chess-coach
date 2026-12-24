@@ -29,6 +29,23 @@
     forced-color-adjust: none;
     background: ButtonText;
   }
+  /* The front edge of a board, at the far edge of the table and one step back, and the dot of what waits there. */
+  .cc :is(.lip, .whole-name) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .cc .calls {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .cc .spot.on :is(.lip, .more-of-spot) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .cc :is(.card, .spot).on .calls {
+    background: HighlightText;
+  }
   /* What can be pressed in a sentence. */
   .cc button.move {
     text-decoration: underline;

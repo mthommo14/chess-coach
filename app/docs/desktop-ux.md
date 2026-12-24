@@ -95,6 +95,7 @@ Those that hang at the edge come down from there, and all of them go back the sa
   "Put it beside" in its menu does the same, and so does the coach with a second board that belongs to the first.
 - Both can be played on and gone through, and a move is answered on either.
   The one that was touched last is meant: the pill stands under it, its name is the brighter one, and the scoresheet and the coach speak of it.
+  At the edge both have turned over what is left of them there, and the one that is meant is the lightest.
   What plays by itself only goes on there.
 - A third one takes the place of the one on its side, and another board of the thread lies there alone.
   The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
@@ -436,7 +437,7 @@ The bar grows into the menu, the menu into a page, and both fold back the same w
 - The menu has the places with their letters, and beside them a picture of where the one that is meant leads, with one sentence that is true (`shell/glances.ts`): the last game where it turned, the puzzle that comes next, the next lesson.
   All of it is read as soon as somebody points at the button that opens the menu.
 - Where the keyboard of a phone leaves no room for all of that, only the names are there, and they scroll.
-- With the high contrast of the system the bar and the menu have an edge, because their own ground is taken away.
+- With the high contrast of the system the bar, the menu and the hanging boards have an edge, because their own ground is taken away.
 - A mouse opens it when it goes down, and can go on to a place and be let go there.
 - A press beside it closes it and is not lost: it does what it was made on.
 

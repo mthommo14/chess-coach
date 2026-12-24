@@ -16,7 +16,7 @@ const EDIT: BoardEdit = { onRename: nothing, onClose: nothing, onHang: nothing, 
 const OF: ThreadEdit = { onOpen: nothing, onRename: nothing, onDelete: nothing, onAway: nothing, onHang: nothing };
 
 /** The rail as the page has it: a board that is closed is gone, and the one after it is on show. */
-function Page({ closed = [], first = BOARDS, edit, of, width = 1440, phone = false }: { readonly closed?: string[]; readonly first?: readonly HungBoard[]; readonly edit?: Partial<BoardEdit>; readonly of?: Partial<ThreadEdit>; readonly width?: number; readonly phone?: boolean }) {
+function Page({ closed = [], first = BOARDS, beside, edit, of, width = 1440, phone = false }: { readonly closed?: string[]; readonly first?: readonly HungBoard[]; readonly beside?: string; readonly edit?: Partial<BoardEdit>; readonly of?: Partial<ThreadEdit>; readonly width?: number; readonly phone?: boolean }) {
   const [boards, setBoards] = useState(first);
   const [active, setActive] = useState(first[0]!.id);
   const onClose = (id: string) => {
@@ -25,7 +25,7 @@ function Page({ closed = [], first = BOARDS, edit, of, width = 1440, phone = fal
     setBoards(left);
     setActive(left[0]!.id);
   };
-  return <Rail width={width} phone={phone} color="blue" boards={boards} active={active} edit={{ ...EDIT, onClose, ...edit }} threads={THREADS} of={{ ...OF, ...of }} onBoard={setActive} onNew={nothing} onAll={nothing} />;
+  return <Rail width={width} phone={phone} color="blue" boards={boards} active={active} beside={beside} edit={{ ...EDIT, onClose, ...edit }} threads={THREADS} of={{ ...OF, ...of }} onBoard={setActive} onNew={nothing} onAll={nothing} />;
 }
 
 let page: Drawn;
@@ -65,6 +65,13 @@ test('F2 that is held down names a board once, and the arrow keys go on along th
   expect(document.activeElement).toBe(tab('The ending'));
   press('F2');
   expect(document.activeElement).toBe(page.box.querySelector('input.rename'));
+});
+
+test('a board that lies beside the one on show says so, also to somebody who does not see it', () => {
+  page = draw(<Page beside="A try" />);
+  expect(tab('A try').getAttribute('aria-label')).toBe('A try, on the table');
+  expect(tab('Another try').getAttribute('aria-label')).toBe('Another try');
+  expect(['The game', 'A try', 'Another try'].map((name) => tab(name).classList.contains('lies'))).toEqual([true, true, false]);
 });
 
 test('as many threads hang there as have room, each says what waits in it, and a press opens it', () => {

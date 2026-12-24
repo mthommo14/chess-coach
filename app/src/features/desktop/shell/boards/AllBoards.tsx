@@ -18,7 +18,7 @@ import { toBoard } from '../Skips';
 import { isStill, LAY_MS } from '../table/pace';
 import { lookFor, spreadOf, stepTo, type Spot } from './all';
 import { back, type BackNow } from './back';
-import { Calls, wordsOf } from './Face';
+import { Calls, ON_TABLE, wordsOf } from './Face';
 import { fieldOfBoards } from './FindBoard';
 import { cards, rectOf } from './forward';
 
@@ -219,6 +219,7 @@ export function AllBoards({ now, leaving, typed, frame, hold, threads: live, act
                   board={thread.boards.find(({ id }) => id === spot.id)!}
                   single={single}
                   on={spot.id === active}
+                  lies={spot.id === beside}
                   meant={typed.trim() !== '' && spot.id === stop}
                   tabIndex={spot.id === stop ? 0 : -1}
                   onOpen={() => open(spot)}
@@ -267,13 +268,15 @@ function Name({ head, thread, large, children }: { readonly head: Rect; readonly
 }
 
 /** One board. `children` is the field for another name. */
-function Card({ spot, thread, board, single, on, meant, tabIndex, onOpen, onMore, onFocus, onKeyDown, children }: {
+function Card({ spot, thread, board, single, on, lies, meant, tabIndex, onOpen, onMore, onFocus, onKeyDown, children }: {
   readonly spot: Spot;
   readonly thread: HungThread;
   readonly board: HungBoard;
   /** It is the only one of its thread, whose name is over it already. */
   readonly single: boolean;
   readonly on: boolean;
+  /** It lies beside that one. */
+  readonly lies: boolean;
   /** Enter opens this one, wherever the keyboard is. */
   readonly meant: boolean;
   readonly tabIndex: number;
@@ -286,11 +289,11 @@ function Card({ spot, thread, board, single, on, meant, tabIndex, onOpen, onMore
   const state = single ? thread.state : board.state;
   const about = single ? thread.about : board.about;
   const waits = CALLS.includes(state) ? state : null;
-  const label = wordsOf(thread.title, single ? null : board.name, about, state);
+  const label = wordsOf(thread.title, single ? null : board.name, lies ? ON_TABLE : null, about, state);
   return (
     <div
       ref={cards.ref(spot.id)}
-      className={`spot${on ? ' on' : ''}`}
+      className={`spot${on ? ' on' : lies ? ' lies' : ''}`}
       style={{ ['--w' as string]: `${spot.w}px`, transform: at(spot) } as CSSProperties}
       onContextMenu={(event) => {
         event.preventDefault();

@@ -6,6 +6,9 @@ import { CALLS } from '../Side';
 /** Something is to be seen or done there. */
 export const Calls = ({ state }: { readonly state: ThreadState | null }) => (CALLS.includes(state) ? <i className="calls" /> : null);
 
+/** Of the board that lies beside the one on show. Who sees them sees it at the edge. */
+export const ON_TABLE = 'on the table';
+
 /** What a hanging board is called and what is so with it, for a screen reader too, which sees no dot. */
 export const wordsOf = (...words: readonly (string | null)[]): string => [...new Set(words)].filter(Boolean).join(', ');
 

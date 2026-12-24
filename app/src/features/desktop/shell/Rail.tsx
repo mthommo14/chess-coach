@@ -10,7 +10,7 @@ import type { HungBoard, HungThread } from '../store/hanging';
 import type { ThreadColor } from '../threads';
 import { Menu, MenuBtn, useStops, type MenuHandle, type MenuItem } from '../ui';
 import { BEHIND, edgeOf, LIP, type Edge, type Hanging } from './boards/edge';
-import { Face, wordsOf } from './boards/Face';
+import { Face, ON_TABLE, wordsOf } from './boards/Face';
 import { cards, rectOf } from './boards/forward';
 import { useComesDown } from './boards/useComesDown';
 import { usePulledDown, type Held } from './boards/usePulledDown';
@@ -252,7 +252,7 @@ function BoardTabs({ edge, color, boards, active, beside, edit, hover, onHeld, o
                 'aria-selected': on,
                 'aria-controls': on ? 'board' : undefined,
                 'aria-haspopup': on && edit ? 'menu' : undefined,
-                'aria-label': wordsOf(board.name, on ? '' : board.about, board.state),
+                'aria-label': wordsOf(board.name, ...(on ? [] : [lies ? ON_TABLE : null, board.about]), board.state),
                 tabIndex: on ? 0 : -1,
                 style: styleOf(place),
                 onKeyDown: (event) => onKeyDown(event, board.id),
