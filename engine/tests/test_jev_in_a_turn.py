@@ -12,7 +12,7 @@ FORK = next(k for k in known.questions() if k.question == "What is a fork?")
 def likely(monkeypatch):
     """How likely Jev finds a yes: what is set for the question, or 0.01."""
     monkeypatch.setenv("CHESS_COACH_JEV", "1")
-    set_to = {known.ENGLISH: 1.0, known.CLEAR: 1.0}
+    set_to = {known.ENGLISH: 1.0}
 
     async def decide(about, questions, *, what, http=None, patience=jev.PATIENCE):
         yes = {}

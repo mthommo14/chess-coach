@@ -11,13 +11,18 @@ coach words its own, with the note before it. On 139 answers that were judged it
 and caught 5 of the 9 that did not.
 
 Those are two calls, of 1.1 seconds together. So Jev (`jev.py`) is asked first, about every question with a checked
-answer in the notes nearest to the message, and where it is sure the two are not made (`sure_of`). Of 362 made-up
-messages it was sure of 207, and 329 came out right, against 321 with the two calls alone.
+answer in the notes nearest to the message, and where it is sure the two are not made (`sure_of`). Of 252 first
+messages it was sure of 159, and 229 came out right, against 226 with the two calls alone.
+
+In the middle of a conversation the same true words are often the wrong ones: "so it's like a lawnmower" got the text on
+two rooks again. There the player gets a checked answer only when Jev is sure of it and it was not said before, and the
+slower model does not choose any. Everything else goes to the coach with the notes that answer it (`streams.py`), and it
+words them for this moment. Of 206 such messages Jev was sure of 38, and all 38 answers were right.
 """
 
 import asyncio
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -34,7 +39,6 @@ NOTES = CHOOSE.count("notes with checked answers")
 FITS = CHOOSE.words("does the checked answer fit")
 SAME = CHOOSE.words("is it the known question")
 ENGLISH = CHOOSE.words("is it English")
-CLEAR = CHOOSE.words("is it clear by itself")
 _RULES = CHOOSE.words("which checked answer")
 COVERS = CHOOSE.words("does the answer say it")
 MOST = CHOOSE.count("checked answers")
@@ -80,22 +84,33 @@ def questions() -> tuple[Known, ...]:
 
 
 async def sure_of(
-    question: str, before: tuple[str, str] | None = None, *, on_the_board: bool = False,
+    question: str, before: tuple[str, str] | None = None, *, said: Sequence[str] = (), on_the_board: bool = False,
     http: httpx.AsyncClient | None = None,
 ) -> list[Known] | None:  # fmt: skip
     """The question they ask, as far as Jev is sure: that one, whose answer then says what they want to know, or an
-    empty list when it is none of them. None when Jev is not sure or not there, and the slower model has to say."""
+    empty list when none is to be said as it stands. None when the slower model has to say: when Jev is not there, or is
+    not sure of a first message. `before` is what they asked last and were told, and `said` all that the coach has said
+    so far."""
     if not jev.enabled():
         return None
     near = await asyncio.to_thread(_near, question)
     about = {"player_wrote_before": before[0], "coach_said": before[1]} if before else {}
     about |= {"player_wrote": question} | ({"on_the_board": ON_THE_BOARD} if on_the_board else {})
-    asks = {"english": jev.question(ENGLISH)} | ({"clear": jev.question(CLEAR)} if before else {})
+    asks = {"english": jev.question(ENGLISH)}
     for n, k in enumerate(near):
         asks[f"fits:{n}"] = jev.question(FITS, answers_the_question=k.question, answer=k.answer)
         asks[f"same:{n}"] = jev.question(SAME, known_question=k.question)
     told = await jev.decide(about, asks, what="which known question it is", http=http)
-    return None if told.failed else _settled(near, told.yes)
+    if told.failed:
+        return None
+    if before is None:
+        return _settled(near, told.yes)
+    return [k for k in _settled(near, told.yes) or [] if is_new(k.answer, [*said, before[1]])]
+
+
+def is_new(answer: str, said: Sequence[str]) -> bool:
+    """Whether the coach has not said this answer in this conversation yet."""
+    return not any(answer in text for text in said)
 
 
 def _near(question: str) -> list[Known]:
@@ -105,7 +120,7 @@ def _near(question: str) -> list[Known]:
 
 
 def _settled(near: list[Known], yes: Mapping[str, float]) -> list[Known] | None:
-    if yes["english"] < YES or yes.get("clear", 1) < YES:
+    if yes["english"] < YES:
         return None
     likely = [(yes[f"fits:{n}"] + yes[f"same:{n}"]) / 2 for n in range(len(near))]
     best = max(likely, default=0)

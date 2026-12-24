@@ -17,7 +17,7 @@ def on(data_dir, monkeypatch):
     monkeypatch.setenv("CHESS_COACH_JEV", "1")
 
 
-def settle(likely, question="is it bad manners to resign early", before=None, *, sent=None, **more):
+def settle(likely, question="is it bad manners to resign early", before=None, *, said=(), sent=None, **more):
     """What `sure_of` makes of a Jev that finds the known question `RESIGN` this `likely`, and nothing else. `more` is
     how likely a yes is to a question about the message itself."""
 
@@ -34,7 +34,7 @@ def settle(likely, question="is it bad manners to resign early", before=None, *,
 
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
-            return await known.sure_of(question, before, http=http)
+            return await known.sure_of(question, before, said=said, http=http)
 
     return asyncio.run(run())
 
@@ -50,11 +50,23 @@ def test_it_settles_only_what_it_is_sure_of():
 BEFORE = ("How do I stop hanging pieces?", "Before every move, look at what your opponent attacks.")
 
 
-def test_the_slower_model_reads_other_languages_and_what_means_nothing_alone():
+def test_the_slower_model_reads_a_first_message_in_another_language():
     for likely in (0.99, 0.01):
         assert settle(likely, english=0.2) is None
-        assert settle(likely, before=BEFORE, clear=0.2) is None
-        assert settle(likely, before=BEFORE) == settle(likely)  # a question of its own in the middle of a chat
+
+
+def test_in_the_middle_of_a_talk_only_what_jev_is_sure_of_is_said_as_it_stands():
+    assert settle(known.SURE, before=BEFORE) == settle(known.SURE)
+    assert settle(known.SURE - 0.01, before=BEFORE) == []  # the coach words it, and no slower model chooses
+    assert settle(0.01, before=BEFORE) == []
+    assert settle(0.99, before=BEFORE, english=0.2) == []
+
+
+def test_a_checked_answer_is_said_once_in_a_talk():
+    (found,) = settle(0.99)
+    assert settle(0.99, before=("Is it rude to resign?", found.answer)) == []
+    assert settle(0.99, before=BEFORE, said=[f"Hello. {found.answer}", BEFORE[1]]) == []
+    assert settle(0.99, before=BEFORE, said=["Something else."]) == [found]
 
 
 def test_both_questions_are_asked_of_every_answer_in_the_nearest_notes():
@@ -66,7 +78,7 @@ def test_both_questions_are_asked_of_every_answer_in_the_nearest_notes():
     }  # fmt: skip
     asked = body["questions"]
     pairs = {i.partition(":")[2] for i in asked if ":" in i}
-    assert set(asked) == {"english", "clear"} | {f"{way}:{n}" for way in ("fits", "same") for n in pairs}
+    assert set(asked) == {"english"} | {f"{way}:{n}" for way in ("fits", "same") for n in pairs}
     first = asked["fits:0"]["instructions"]
     assert first["answer"] in {k.answer for k in known.questions() if k.question == first["answers_the_question"]}
     assert known.NOTES <= len(pairs) < len(known.questions()) / 2
