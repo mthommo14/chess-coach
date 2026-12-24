@@ -483,8 +483,9 @@ const server = createServer(async (req, res) => {
         claude: 'ready',
         hosted: false,
         signed_in: true,
+        session_ends: null,
         players: [{ id: 'main', site: 'chess.com', username: 'example_player', name: 'Alex', time_zone: 'Australia/Perth', time_class: 'rapid', added_here: false }],
-        counts: { games: 3590, analysed_games: 230, error_events: 900, clusters: CLUSTERS.length, my_puzzles: 610, library_puzzles: 6217718 },
+        counts: null,
       });
       return;
     }

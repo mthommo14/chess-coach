@@ -7,6 +7,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,7 +95,7 @@ def test_health_says_little_to_a_stranger(site, supabase):
     assert re.fullmatch(r"[0-9a-f]{12}", said.pop("build"))  # which page this server goes with
     assert said == {
         "ok": True, "version": "0.1.0", "claude": "unknown", "hosted": True, "signed_in": False, "players": [],
-        "counts": None,
+        "session_ends": None, "counts": None,
     }  # fmt: skip
 
 
@@ -107,7 +108,13 @@ def test_a_code_signs_in_and_signing_out_ends_it(site, supabase, resend):
     for part in ("HttpOnly", "Secure", "SameSite=strict", "Path=/"):
         assert part in cookie
     assert "Domain" not in cookie and "theirs" not in str(reply.headers) + reply.text
-    assert site.get("/api/games").json()["games"] and site.get("/api/health").json()["counts"]["library_puzzles"] == 3
+    said = site.get("/api/health").json()
+    assert said["signed_in"] and [one["id"] for one in said["players"]] == ["main"] and said["counts"] is None
+    assert published._shelf("main").manifest is None  # nobody has to wait for the games to hear who is here
+    left = datetime.fromisoformat(said["session_ends"]) - datetime.now(UTC)
+    assert timedelta(days=29, hours=23) < left <= timedelta(days=30)
+    assert site.get("/api/games").json()["games"]
+    assert site.get("/api/health?counts=true").json()["counts"]["library_puzzles"] == 3
     token = site.cookies[signin.COOKIE]
     with state.common() as con:
         assert token not in str(con.execute("SELECT * FROM sign_ins").fetchall())

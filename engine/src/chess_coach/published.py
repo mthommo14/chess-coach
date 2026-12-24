@@ -281,6 +281,11 @@ def ensure() -> None:
         _shelf(name).ensure()
 
 
+def ensure_shared() -> None:
+    """Have what all players share here, and with it who they are and their time zones. No games are fetched."""
+    _shelf(SHARED).ensure()
+
+
 def coaching() -> config.Coaching:
     """The published coaching settings of the chosen player: none of them before anything was published."""
     named = (_shelf(SHARED).manifest or {}).get("players", {})

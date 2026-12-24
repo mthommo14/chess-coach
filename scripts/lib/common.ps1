@@ -67,7 +67,7 @@ function Test-BackendHealthy {
 }
 
 function Get-BackendHealth {
-    try { return Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/health' -TimeoutSec 5 } catch { return $null }
+    try { return Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/health?counts=true' -TimeoutSec 5 } catch { return $null }
 }
 
 # True when the running backend was given an access token, as it is for the phone. The address is one that is

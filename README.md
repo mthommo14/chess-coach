@@ -318,7 +318,7 @@ Without a token or an `npx expo login`, `start.ps1 -Tunnel` stops and says so.
 **The app says it can't reach the coach.**
 The backend is not running or not ready.
 Run `.\scripts\start.ps1`, which starts whatever is missing, and read `logs\backend.log` if it fails.
-http://127.0.0.1:8000/api/health on the PC shows the backend's state and data counts.
+http://127.0.0.1:8000/api/health?counts=true on the PC shows the backend's state and data counts.
 When it reports `"claude": "unavailable"`, the chat cannot answer.
 Check that Claude Code is signed in on this PC, then restart with `stop.ps1` and `start.ps1`.
 

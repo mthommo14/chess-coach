@@ -949,6 +949,7 @@ Returns `200`:
   "claude": "ready",
   "hosted": false,
   "signed_in": true,
+  "session_ends": null,
   "players": [
     { "id": "main", "site": "chess.com", "username": "example_player", "name": "Alex",
       "time_zone": "Australia/Perth", "time_class": "rapid", "added_here": false },
@@ -973,11 +974,14 @@ When an API key pays for Claude, that one question counts towards the day's limi
 This endpoint needs no auth so the dev script can poll it.
 `hosted` is `true` on the hosted copy, where the app hides what cannot be done there: fetching and analysing games, adding and removing players, and changing a name.
 `signed_in` is always `true` when `hosted` is `false`.
-On the hosted copy it says whether this browser has a session, and until it does `counts` is `null` and `players` is empty.
+On the hosted copy it says whether this browser has a session, and until it does `players` is empty.
+`session_ends` is when that session runs out by itself, and `null` without one.
+The app keeps that date, so that it can open with what the browser has before this has answered.
 `players` lists each [`Player`](#player) who is here, the usual player first and then in the order they came; the app offers a switch when there is more than one.
 It is empty when nobody has been set up yet, and then the app shows its first visit.
 `time_zone` is the IANA name of the zone their days and times are shown in.
-`counts` is about the usual player.
+`counts` is about the usual player, and `null` unless it was asked for with `?counts=true` by a browser that is signed in.
+Counting takes longer than everything else here together, and a first visit waits for this answer.
 
 ### POST /api/sign-in/code
 
@@ -1394,6 +1398,63 @@ Stops the running turn for that session.
 Returns `200 { "ok": true }` whether or not a turn was running.
 The open stream then ends with `done`, with no `error` event.
 A tool call that the interrupt cut off ends with `tool_end` `{ "ok": false, "summary": "Stopped" }`, and the app shows it as stopped rather than failed.
+
+### GET /api/threads
+
+The threads of the web app with their boards, so that a player finds the same ones on every device.
+A browser keeps its own and never waits for these.
+The words of a conversation are not in them: `GET /api/chat/{session_id}` has those.
+
+Query: `since` (default 0), the `rev` of the newest change that the browser has.
+
+```json
+{
+  "threads": [
+    { "id": "t_mz1k3f_1_x7c2q", "rev": 41, "age": 86400000, "thread": { "name": "My Alien Gambit", "color": "teal", "boards": [] } },
+    { "id": "t_mz1k9a_4_p0d8w", "rev": 42, "age": 1500, "thread": null }
+  ],
+  "rev": 42,
+  "more": false
+}
+```
+
+- Every change of any thread has the next number, `rev`, and a thread has that of its last one.
+  The answer has the threads whose number is higher than `since`, the lowest first.
+- `age` is how many milliseconds ago the player changed it.
+  It is no time of day, because the clocks of two devices are not the same.
+- `thread` is what the app sent, and the server does not read it.
+  The app checks it like everything else that comes out of storage.
+  It is `null` for a thread that is deleted.
+  With `since` 0 the deleted ones are left out.
+- The `rev` beside the list is that of the newest change of all.
+  When it is lower than what the browser has, the server has lost its threads, and the browser sends its own again.
+- An answer holds about a million characters.
+  With `more` there are others, and `since` with the `rev` of the last thread in the list gives them.
+
+### PUT /api/threads/{id}
+
+Keeps a thread as it is on this device now.
+`id` is the app's own, of letters, digits, `-` and `_`, at most 80.
+
+```json
+{ "rev": 41, "age": 1200, "thread": { "name": "My Alien Gambit", "color": "teal", "boards": [] } }
+```
+
+- `rev` is that of the change this device knew when the player changed the thread, and 0 for a thread that was never sent.
+- It is kept when that is still the thread's last change, and also when the server has no such thread.
+  Then the answer is `{ "rev": 43, "theirs": null }`, with the number of this change.
+- When somebody else has changed or deleted it since, nothing is kept, and `theirs` is the thread as `GET /api/threads` has it.
+  The app puts the two together and sends that, or takes the thread away when it is deleted.
+- A deleted thread comes back when `rev` is that of its deletion, which is what Undo does.
+- `400` with `bad_request` when the thread has more than 256,000 characters, or when it would be one more than the 1,000 that a player can have.
+  The app then keeps it in the browser only.
+
+### DELETE /api/threads/{id}
+
+Deletes a thread for every device, with everything in it.
+What stays is its id and that it is deleted.
+Returns `{ "rev": 44 }`, also when it is deleted already, or `404` with `not_found` when there never was one.
+Its conversation is deleted by `DELETE /api/chat/{session_id}`.
 
 ### POST /api/walks
 

@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from chess_coach import api, state, validate
+from chess_coach import api, queries, state, validate
 from tests import world
 
 TOKEN = "s3cret-token"
@@ -29,13 +29,16 @@ def _error(resp, status, code):
     return body
 
 
-def test_health_needs_no_auth_and_reports_counts(client):
-    resp = client.get("/api/health", headers={"Authorization": ""})
+def test_health_needs_no_auth_and_counts_only_when_asked(client, monkeypatch):
+    resp = client.get("/api/health?counts=true", headers={"Authorization": ""})
     assert resp.status_code == 200
     body = resp.json()
     assert body["ok"] is True and body["claude"] == "ready" and body["version"] == "0.1.0"
     assert body["counts"] == {"games": 2, "analysed_games": 1, "error_events": 1, "clusters": 2, "my_puzzles": 3,
                               "library_puzzles": 3}  # fmt: skip
+    monkeypatch.setattr(queries, "counts", lambda: pytest.fail("it was not asked for"))
+    plain = client.get("/api/health", headers={"Authorization": ""}).json()
+    assert plain == body | {"counts": None} and plain["session_ends"] is None
 
 
 @pytest.mark.parametrize("path", ["/api/profile", "/api/puzzle-sets", "/api/puzzle-sets/x"])
@@ -203,4 +206,4 @@ def test_missing_database_is_unavailable(data_dir, monkeypatch):
     monkeypatch.delenv("CHESS_COACH_TOKEN", raising=False)
     with TestClient(api.create_app()) as c:
         _error(c.get("/api/profile"), 503, "unavailable")
-        assert c.get("/api/health").json()["counts"]["games"] == 0
+        assert c.get("/api/health?counts=true").json()["counts"]["games"] == 0

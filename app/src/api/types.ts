@@ -208,17 +208,10 @@ export interface Health {
   readonly hosted: boolean;
   /** Always true when it is not hosted. */
   readonly signed_in: boolean;
+  /** When the session of this browser on the hosted copy runs out by itself. */
+  readonly session_ends: string | null;
   /** Whose games are here, the usual player first. Empty until this browser has signed in. */
   readonly players: readonly Player[];
-  /** Null until this browser has signed in. */
-  readonly counts: {
-    readonly games: number;
-    readonly analysed_games: number;
-    readonly error_events: number;
-    readonly clusters: number;
-    readonly my_puzzles: number;
-    readonly library_puzzles: number;
-  } | null;
 }
 
 export interface Profile {

@@ -136,18 +136,23 @@ def _start_session() -> str:
     return token
 
 
-def signed_in(token: str | None) -> bool:
-    """Whether the cookie is a live session. Naming another ALLOWED_EMAIL ends the ones given to the old address."""
+def session_ends(token: str | None) -> float | None:
+    """When the session of this cookie runs out, or None when it is no live session. Naming another ALLOWED_EMAIL ends
+    the ones given to the old address."""
     if not token:
-        return False
+        return None
     now = time.time()
     with state.common() as con:
         found = con.execute(
-            "SELECT 1 FROM sign_ins WHERE token_hash = ? AND email_hash = ? AND expires_at > ? "
-            "UNION ALL SELECT 1 FROM guest_sign_ins WHERE token_hash = ? AND expires_at > ?",
+            "SELECT expires_at FROM sign_ins WHERE token_hash = ? AND email_hash = ? AND expires_at > ? "
+            "UNION ALL SELECT expires_at FROM guest_sign_ins WHERE token_hash = ? AND expires_at > ?",
             (_hash(token), _hash(_allowed()), now, _hash(token), now),
         ).fetchone()
-    return found is not None
+    return found[0] if found else None
+
+
+def signed_in(token: str | None) -> bool:
+    return session_ends(token) is not None
 
 
 def _end_session(token: str) -> None:
