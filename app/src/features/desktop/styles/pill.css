@@ -167,6 +167,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* What else is said here from move to move lies unseen in the same place, so it is always as wide as the longest of it. */
+.pill .told:has(> .unsaid) {
+  display: grid;
+  justify-items: center;
+}
+.pill .told:has(> .unsaid) > span {
+  grid-area: 1 / 1;
+}
+.pill .unsaid {
+  visibility: hidden;
+}
 /* What goes away again comes softly, while the bar grows to the length of it (shell/fold/grow.ts). */
 .pill .told.passes,
 .pill .of-said {
@@ -210,7 +221,7 @@
 .pill[data-gives~='ask'] .to-ask,
 .pill[data-gives~='middle'] .mid > :not(.told, .of-said, .main),
 .pill[data-gives~='others'] .ends > :not(.main, .ink, .pencil, .flips, .to-board, .to-ask),
-.pill[data-gives~='lines'] .told.move,
+.pill[data-gives~='lines'] :is(.told.move, .unsaid),
 .pill[data-gives~='key'] :is(.btn.ink > .icon, .btn > kbd),
 .pill[data-gives~='words'] .btn:not(.ink) > .icon:first-child ~ :not(.icon) {
   display: none;

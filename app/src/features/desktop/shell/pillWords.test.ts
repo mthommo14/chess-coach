@@ -16,13 +16,15 @@ const words = (of: Board, review: GameReview | null = null) => pillWords(of, str
 /** As it is read. */
 const read = (of: Board, review: GameReview | null = null) => {
   const said = words(of, review);
-  return said.kind === 'move' ? `${said.number}${said.san}${said.bad ? ', bad' : ''}` : said.text;
+  return said.kind === 'move' ? `${said.number}${said.san}${said.bad ? ', bad' : ''}` : said.kind === 'words' ? said.text : said.kind;
 };
 
-test('in a game that is gone through it is the move on the board, and before the first one whose game it is', () => {
+test('in a game that is gone through it is the move on the board, and before the first one that it is the start', () => {
   const line = moves('e2e4', 'e7e5', 'g1f3');
   const at = (cursor: number) => board({ subject: GAME, line: { ...line, cursor } });
-  expect([0, 1, 2, 3].map((cursor) => read(at(cursor)))).toEqual(['example_friend', '1.e4', '1...e5', '2.Nf3']);
+  expect([0, 1, 2, 3].map((cursor) => read(at(cursor)))).toEqual(['start', '1.e4', '1...e5', '2.Nf3']);
+  // A game whose moves are not here has only its name.
+  expect(read(board({ subject: GAME }))).toBe('example_friend');
 });
 
 test('a move that gave something away has its sign, and a mistake is red', () => {
@@ -42,6 +44,8 @@ test('in a game against Stockfish it says whose turn it is, and not what the oth
   expect(read(against())).toBe('Your move');
   expect(read(against('e2e4'))).toBe('Stockfish is thinking');
   expect(read(against('e2e4', 'e7e5'))).toBe('Your move');
+  // Whoever has the move, there is room for both, so the buttons beside the words stay where they are.
+  for (const of of [against('e2e4'), against('e2e4', 'e7e5')]) expect(words(of)).toMatchObject({ among: ['Your move', 'Stockfish is thinking'] });
   // Without Stockfish nobody is thinking.
   const waits = against('e2e4');
   expect(pillWords(waits, stripOf(waits, { down: true }), [])).toEqual({ kind: 'words', text: NO_STOCKFISH.says });

@@ -11,7 +11,7 @@ const NOTHING = { refused: null, toast: null, loss: null, words: STATE };
 /** What is read, and the button beside it. */
 const read = (of: Partial<typeof NOTHING | { refused: string | null; toast: Toast | null; loss: Loss | null; words: PillWords | null }>) => {
   const said = sayingOf({ ...NOTHING, ...of });
-  return said && [said.what, said.words.kind === 'words' ? said.words.text : said.words.san, said.button?.label ?? null];
+  return said && [said.what, said.words.kind === 'words' ? said.words.text : said.words.kind, said.button?.label ?? null];
 };
 
 test('one thing at a time: why a piece went back, then what was just done, then a lost piece, and else how the board stands', () => {

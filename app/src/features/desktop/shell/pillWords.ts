@@ -13,9 +13,14 @@ import { NO_STOCKFISH, type Strip } from '../store/status';
 export type PillWords =
   /** "20.Ne2??", in red where it is `bad`. */
   | { readonly kind: 'move'; readonly number: string; readonly san: string; readonly grade: Grade | null; readonly bad: boolean }
-  | { readonly kind: 'words'; readonly text: string };
+  /** Before the first move of a game. It takes the place of a move, so that the steps beside it are where they will be. */
+  | { readonly kind: 'start' }
+  /** `among` is all that is said there from move to move. There is room for the longest of it, so that no button goes to and fro. */
+  | { readonly kind: 'words'; readonly text: string; readonly among?: readonly string[] };
 
-const says = (text: string): PillWords => ({ kind: 'words', text });
+const YOUR_MOVE = 'Your move';
+const thinks = (name: string) => `${name} is thinking`;
+const says = (text: string, among: readonly string[] = []): PillWords => ({ kind: 'words', text, ...(among.length > 0 ? { among } : {}) });
 const isThinking = ({ right }: Strip) => right !== null && right !== 'engine' && right.says === 'thinking';
 
 /** Boards whose moves are gone along by hand, with nothing asked and nothing shown on them. */
@@ -28,12 +33,17 @@ export function pillWords(board: Board, strip: Strip, controls: readonly Control
   // In a game that is being played the strip has the name of the other side, which says nothing of what goes on.
   if (!show && !trial && last && strip.side !== null) {
     if (strip.right === NO_STOCKFISH) return says(NO_STOCKFISH.says);
-    if (isThinking(strip)) return says(`${subject.kind === 'play' ? 'Stockfish' : strip.left} is thinking`);
-    if (isAgainst(board) && isGame(board) && !owesMove(board)) return says('Your move');
+    const against = isAgainst(board) && isGame(board);
+    const sides = against ? ['You', 'Stockfish'] : ai ? [ai.white.name, ai.black.name] : [];
+    const all = sides.map((name) => (name === 'You' ? YOUR_MOVE : thinks(name)));
+    if (isThinking(strip)) return says(thinks(against ? 'Stockfish' : strip.left), all);
+    if (against && !owesMove(board)) return says(YOUR_MOVE, all);
+    if (subject.kind === 'ai' && subject.status === 'your_move') return says(strip.left, all);
   }
   const live = last && subject.kind === 'ai' && subject.status !== 'done';
   const move = line.moves[line.cursor - 1];
-  if (!move || live || !goesAlong(board, controls)) return says(strip.left);
+  if (live || !goesAlong(board, controls)) return says(strip.left);
+  if (!move) return line.moves.length > 0 && (subject.kind === 'game' || subject.kind === 'ai') ? { kind: 'start' } : says(strip.left);
   const labels = (ai?.moves ?? []).map(({ label }): Grade | null => (label ? gradeOf({ label, mark: null }) : null));
   const grade = gradesFor(board, review, labels)(line.cursor - 1);
   return { kind: 'move', number: nameAt(line, line.cursor)!.slice(0, -move.san.length), san: move.san, grade: grade && worthMarking(grade) ? grade : null, bad: grade !== null && isRed(grade) };

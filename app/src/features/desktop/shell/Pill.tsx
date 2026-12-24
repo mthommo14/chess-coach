@@ -72,7 +72,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
   // A page has no use for buttons of which none does anything yet.
   const idle = onPage && all.every((one) => one === next || one.off);
   // A phone says at the head of its sheet how the board stands, and a page has its own words for what it shows.
-  const stands = row === null || idle || ((phone || onPage) && words.kind !== 'move') ? null : words;
+  const stands = row === null || idle || ((phone || onPage) && words.kind === 'words') ? null : words;
   const saying = sayingOf({ refused, toast, loss, words: stands });
   // The button beside the words takes the move back, and there is no second one for that.
   const stays = (one: Control) => one !== next && !(saying?.what === 'lost' && one.act === 'takeBack');
@@ -197,11 +197,15 @@ function Told({ saying }: { readonly saying: Saying }) {
   if (words.kind === 'words') {
     return (
       <>
-        <span className={`told${what === 'state' ? '' : ' passes'}`} data-tip={what === 'state' ? undefined : words.text}><span>{words.text}</span></span>
+        <span className={`told${what === 'state' ? '' : ' passes'}`} data-tip={what === 'state' ? undefined : words.text}>
+          <span>{words.text}</span>
+          {words.among?.map((text) => <span key={text} className="unsaid" aria-hidden>{text}</span>)}
+        </span>
         {button ? <Btn className="of-said" look="quiet" hotkey={button.hotkey} onClick={() => pressSaid(saying)}>{button.label}</Btn> : null}
       </>
     );
   }
+  if (words.kind === 'start') return <span className="told move"><span>Start</span></span>;
   const { number, san, grade, bad } = words;
   return (
     <span className={`told move${bad ? ' bad' : ''}`}>

@@ -82,11 +82,11 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
   const said = (): readonly Part[] => {
     if (!saying) return finds === null ? [] : [(given) => (given.has('lines') ? FINDS : wide(finds) + 6)];
     const { words, button } = saying;
-    if (words.kind === 'move') return [unless('lines', () => Math.max(tight ? MOVE_TIGHT : MOVE, wide(`${words.number}${words.san}??`) + 8))];
+    if (words.kind !== 'words') return [unless('lines', () => Math.max(tight ? MOVE_TIGHT : MOVE, words.kind === 'move' ? wide(`${words.number}${words.san}??`) + 8 : 0))];
     const long = wide(words.text);
     return [
-      // Lines are not broken in the middle, so there is a word's length to spare.
-      (given) => (given.has('lines') ? Math.min(long, long * 0.45 + 30) : long) + SAID,
+      // Lines are not broken in the middle, so there is a word's length to spare. They have only the room for what they say.
+      (given) => (given.has('lines') ? Math.min(long, long * 0.45 + 30) : Math.max(long, ...(words.among ?? []).map(wide))) + SAID,
       ...(button ? [light(button.label, false, button.hotkey)] : []),
     ];
   };

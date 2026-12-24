@@ -36,6 +36,16 @@ test('what was just done has the room first, and the round button stays, because
   expect(gives({ ...plays, saying: says('A name that is much too long to be read here at all') }, 300)).not.toContain('middle');
 });
 
+test('the bar has one length for all that is said from move to move, and for a move and the start of a game', () => {
+  const long = (saying: Bar['saying']) => lengthOf(partsOf({ ...BAR, left: [hint, back], right: [resign], saying }, 640, eight), new Set());
+  const among = ['Your move', 'Stockfish is thinking'];
+  const [mine, theirs] = among.map((text) => long({ what: 'state', words: { kind: 'words', text, among }, button: null }));
+  expect(mine).toBe(theirs);
+  expect(mine).toBe(long(says('Stockfish is thinking')));
+  const start = long({ what: 'state', words: { kind: 'start' }, button: null });
+  expect(start).toBe(long({ what: 'state', words: { kind: 'move', number: '1.', san: 'e4', grade: null, bad: false }, button: null }));
+});
+
 test('something that was left out is there again when there is room for it after all', () => {
   // Without their words the buttons leave room for turning the board, which was given up before them.
   const game = { left: [hint, back], right: [resign], saying: says('Your move') };
