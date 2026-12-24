@@ -61,7 +61,7 @@ function OnBoard({ changes, children }: { readonly changes: boolean; readonly ch
   useExampleBoard(changes);
   return (
     <>
-      <UnderBoard title="Your board" acts={changes ? null : <Btn onClick={() => visit('you', PARTS.looks)}>Change how it looks</Btn>}>
+      <UnderBoard title="Your board" acts={changes ? null : <Btn look="quiet" onClick={() => visit('you', PARTS.looks)}>Change how it looks</Btn>}>
         {changes ? 'Every change shows here at once.' : null}
       </UnderBoard>
       {children}
