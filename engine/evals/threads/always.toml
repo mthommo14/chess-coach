@@ -3,13 +3,13 @@
 
 want = [
   [1, "Answers what the player asked in this message, or says plainly that it cannot"],
-  [1, "Has no chess term that this player may not know, or says what it means"],
   [1, "Comes to the point in its first sentence"],
 ]
 later = [
   [1, "Follows on from what was said before in the conversation"],
 ]
 never = [
+  [1, "Uses a chess word that this player is unlikely to know, and does not say what it means"],
   [1, "Flatters the player, scolds them or talks down to them"],
   [1, "Says again what an earlier answer said"],
 ]

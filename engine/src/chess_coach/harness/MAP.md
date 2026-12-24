@@ -12,7 +12,7 @@ Its numbers stand at the top, and the exact words that a model is sent stand und
 | [4 answer](4-answer.md) | Connect it and word it, with tools for every fact | `coach/openrouter.py`, or `coach/chat.py` with Claude |
 | [5 check](5-check.md) | Read it before the player does | `coach/proof.py`, `coach/reread.py` |
 | [6 trace](6-trace.md) | Keep how it came to be | `coach/trace.py` |
-| [7 mark](7-mark.md) | Say how good it is, in shades | `evals/judge.py`, `evals/marking.py` |
+| [7 mark](7-mark.md) | Say how good it is, in shades | `evals/judge.py`, `evals/marking.py`, `evals/blame.py` |
 
 What else a question draws on, each in its own place:
 

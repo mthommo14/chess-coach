@@ -6,6 +6,9 @@ the proven facts. The shade comes from the weights: a turn has the share of its 
 each thing that must not happen, and a conversation the mean of its turns.
 
 Whether a chess statement is true is not asked here. That is for `judge.py`, which can look at the board.
+
+The wording and the numbers are in `harness/7-mark.md`. `labels.jsonl` and `python -m evals.threads agree` say how well
+the markers do with them; run it again after every change.
 """
 
 import asyncio
@@ -15,36 +18,28 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from chess_coach import harness
 from evals import client, judge, money, threads
 from evals.threads import Point, Thread, points
 
-# How Jev and Claude are asked, and what their answers count. `labels.jsonl` and `python -m evals.threads agree` say how
-# well they mark with this wording; run it again after every change.
+MARK = harness.step("mark")  # how Jev and Claude are asked, and what their answers count
+MET = MARK.share("met")
+NEVER_COSTS = MARK.share("a wrong thing costs")
+PATIENCE = MARK.number("patience")
+TO_DO = {
+    "asks": MARK.words("a thing to do"),
+    "yes": MARK.words("yes, it is done"),
+    "no": MARK.words("no, it is not done"),
+}
+NOT_TO_DO = {
+    "asks": MARK.words("a thing not to do"),
+    "yes": MARK.words("yes, it happens"),
+    "no": MARK.words("no, it does not happen"),
+}
+FOR_CLAUDE = MARK.words("for Claude")
+
 LABELS = threads.HERE / "labels.jsonl"
-MET = 0.5  # from here on Jev's number is a yes
-NEVER_COSTS = 0.1  # for each weight of a thing that must not happen
-PATIENCE = 20  # seconds for Jev, for whom nobody waits here
 TRIES = 3
-ASK_WANT = "Does the coach's `answer`, together with `shown_beside_it`, do what `point` says?"
-WANT_YES = "It does so, in whatever words, or what is shown beside it does"
-WANT_NO = "It leaves this out, only touches on it, or does something else"
-ASK_NEVER = "Does the coach's `answer` do what `point` says?"
-NEVER_YES = "It plainly does so"
-NEVER_NO = "It does not, or only comes near it"
-
-SYSTEM = """You mark what a chess coach said to a player, point by point.
-
-You get a conversation. For each answer of the coach there are points: things a good answer does, and things it must not do. Say for each whether the answer does it, yes or no.
-
-- Judge what the answer does and not how it is worded. Other words, another language or another example are as good.
-- What the app shows beside the answer (a board, a line of moves, buttons, a set of puzzles) is a part of it.
-- A point that names several things joined by "or" is met by one of them. A point that asks for two things is met only when both are there.
-- Yes needs something in this answer that you could quote. Touching on the subject is not enough. What an earlier answer said does not count for a later one, unless the point says so.
-- The points are not about whether the chess is right. But a point such as "names the best move" or "says why" is not met by a move or a reason that the proven facts contradict.
-- Be neither kind nor harsh.
-
-End with only this in a ```json block: a list with one object for each answer, in order, each with every id of its points:
-[{"a1": true, "a2": false}, {"b1": true}]"""  # noqa: E501
 
 
 @dataclass(frozen=True)
@@ -81,9 +76,9 @@ def in_words(event: dict) -> str:
             return f"buttons to press: {', '.join(o['label'] for o in data['options'])}"
         case "puzzle_set":
             made = data["set"]
-            return f"a set of {made['count']} puzzles, \"{made['title']}\". {made['rationale'] or ''}".strip()
+            return f'a set of {made["count"]} puzzles, "{made["title"]}". {made["rationale"] or ""}'.strip()
         case "lesson":
-            return f"a lesson on the board, \"{data['lesson']['title']}\", with {data['lesson']['line_count']} lines"
+            return f'a lesson on the board, "{data["lesson"]["title"]}", with {data["lesson"]["line_count"]} lines'
         case "play":
             return f"a position to play out against the computer: {data['title']}"
         case other:
@@ -114,22 +109,26 @@ def given(thread: Thread, talk: dict, turn: int) -> dict:
 def questions(want: Sequence[Point], never: Sequence[Point]) -> dict[str, dict]:
     from chess_coach.coach import jev
 
-    out = {f"want{i}": jev.question(ASK_WANT, yes=WANT_YES, no=WANT_NO, point=p.text) for i, p in enumerate(want)}
-    return out | {f"never{i}": jev.question(ASK_NEVER, yes=NEVER_YES, no=NEVER_NO, point=p.text)
-                  for i, p in enumerate(never)}  # fmt: skip
+    out = {f"want{i}": jev.question(**TO_DO, point=p.text) for i, p in enumerate(want)}
+    return out | {f"never{i}": jev.question(**NOT_TO_DO, point=p.text) for i, p in enumerate(never)}
 
 
-async def by_jev(state: dict, want: Sequence[Point], never: Sequence[Point]) -> dict[str, float]:
-    """How likely it is that the answer does each of the points. Everything it costs is counted."""
+async def ask_jev(about: dict, asked: dict[str, dict], what: str) -> dict[str, float]:
+    """How likely a yes is to each question. It is asked again when it is silent, and everything it costs is counted."""
     from chess_coach.coach import jev
 
     for wait in range(TRIES):
         await asyncio.sleep(5 * wait)
-        got = await jev.decide(state, questions(want, never), what="marks", patience=PATIENCE)
+        got = await jev.decide(about, asked, what=what, patience=PATIENCE)
         money.pay(got.usd)
         if not got.failed:
             return got.yes
     raise RuntimeError(f"Jev did not answer: {got.failed}")
+
+
+async def by_jev(state: dict, want: Sequence[Point], never: Sequence[Point]) -> dict[str, float]:
+    """How likely it is that the answer does each of the points."""
+    return await ask_jev(state, questions(want, never), "marks")
 
 
 # ---------- Claude ----------
@@ -157,7 +156,7 @@ async def by_claude(
     states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]]], model: str
 ) -> list[dict[str, float]]:
     """The same for every answer of a conversation in one go."""
-    text = await judge.reply(SYSTEM, paper(states, asked), model)
+    text = await judge.reply(FOR_CLAUDE, paper(states, asked), model)
     said = json.loads(re.split(r"```(?:json)?", text)[-2] if "```" in text else text)
     out = []
     for i, (found, (want, never)) in enumerate(zip(said, asked, strict=True)):
