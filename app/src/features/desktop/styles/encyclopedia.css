@@ -147,8 +147,9 @@
   margin-bottom: 10px;
   color: var(--ink-2);
 }
-.encyclopedia .says + .btn {
-  margin-left: -14px;
+/* Its words begin where those over it do. */
+.encyclopedia .section > .btn.pen {
+  margin-left: calc(-1 * var(--s-3));
 }
 /* On to the next page, or back to the one before. */
 .turn {
