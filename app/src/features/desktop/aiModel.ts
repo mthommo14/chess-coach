@@ -1,6 +1,7 @@
 // A game between two AIs, or against one, in words: who is who, how it ended and why it waits. Pure.
 import type { AiGameSummary, Color } from '@/api/types';
 
+import { upperFirst } from './format';
 import { colorName, other } from './store/model';
 
 type Sides = Pick<AiGameSummary, 'white' | 'black'>;
@@ -43,7 +44,7 @@ const ENDINGS: Readonly<Record<string, string>> = {
 
 /** How it ended, as the beginning of a sentence: "Checkmate". */
 export function endingWords({ ended_by: how }: Pick<AiGameSummary, 'ended_by'>): string | null {
-  return how ? (ENDINGS[how] ?? `${how[0]!.toUpperCase()}${how.slice(1)}`) : null;
+  return how ? (ENDINGS[how] ?? upperFirst(how)) : null;
 }
 
 /** Why a game waits, and what can be done about it. */

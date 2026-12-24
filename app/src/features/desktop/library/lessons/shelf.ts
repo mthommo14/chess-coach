@@ -2,7 +2,7 @@
 // words. Pure.
 import type { GameSummary, LessonLine, LessonSummary, NoteSummary, Path, PathDo, PathStep, ProgressReport, WalkSummary } from '@/api/types';
 
-import { countWord, plural } from '../../format';
+import { countWord, lowerFirst, plural, upperFirst } from '../../format';
 import { colorName } from '../../store/model';
 import { shortOpening } from '../../store/names';
 import { suits, type PlayerRank } from '../encyclopedia/shelf';
@@ -15,7 +15,6 @@ const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh
 export const inSentence = (title: string) => title.replace(/^The (?=\S)/, 'the ');
 /** A title as the end of a sentence. */
 const ended = (words: string) => (/[.?!]$/.test(words) ? words : `${words}.`);
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 // ---------- a lesson that was left half way ----------
 
@@ -132,7 +131,7 @@ export function firstLessons(notes: readonly NoteSummary[], path: Path | null, w
     return {
       note,
       piece: PIECES[name.toLowerCase()] ?? null,
-      name: name.charAt(0).toUpperCase() + name.slice(1),
+      name: upperFirst(name),
       about: ABOUT[note.id] ?? note.about,
       step: steps?.find((step) => teaches(step, note.id))?.id ?? null,
       done: isDone(note),

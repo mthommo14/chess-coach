@@ -3,7 +3,7 @@
 // game nobody has looked at, puzzles that are due, the next step on the path, today's brilliant move. Pure.
 import type { BrilliantPage, GameOutcome, GameSummary, Path, PathDo, Strength, TrainingSetRequest, WalkSummary } from '@/api/types';
 
-import { countWord, dayText, firstSentences, plural } from '../format';
+import { countWord, firstSentences, onDay, plural, upperFirst } from '../format';
 import { START_FEN, type Workspace } from '../store/model';
 import type { ThreadColor } from '../threads';
 import type { Stopped } from './stopped';
@@ -84,18 +84,12 @@ function halfWay(walks: readonly WalkSummary[], seen: Seen): Way | null {
 
 const MY_GAME: Readonly<Record<GameOutcome, string>> = { won: 'You beat', lost: 'You lost to', drew: 'You drew with' };
 
-/** "today", "yesterday" or "on 21 December". */
-function when(iso: string, now: Date): string {
-  const day = dayText(iso, now);
-  return /^\d/.test(day) ? `on ${day}` : day.toLowerCase();
-}
-
 /** The last game of the player's own that Stockfish has looked at, unless there is a thread about it. */
 function lastGame(games: readonly GameSummary[], seen: Seen, now: Date): Way | null {
   const game = games.find(({ analysed, yours }) => analysed && yours);
   if (!game || seen.games.has(game.id)) return null;
   const { outcome, opponent, ended_at, opening, verdict, board, color } = game;
-  const says = `${MY_GAME[outcome]} ${opponent} ${when(ended_at, now)}`;
+  const says = `${MY_GAME[outcome]} ${opponent} ${onDay(ended_at, now)}`;
   const why = verdict ? firstSentences(verdict, 1) : null;
   return {
     title: says,
@@ -114,7 +108,7 @@ function comingBack(due: number): Way | null {
   if (due === 0) return null;
   const count = Math.min(due, MOST_PUZZLES);
   const many = countWord(due);
-  const lead = due === 1 ? 'One puzzle comes back today' : `${many[0]!.toUpperCase()}${many.slice(1)} puzzles come back today`;
+  const lead = due === 1 ? 'One puzzle comes back today' : `${upperFirst(many)} puzzles come back today`;
   const went = due === 1 ? 'It' : 'They';
   return {
     title: lead,

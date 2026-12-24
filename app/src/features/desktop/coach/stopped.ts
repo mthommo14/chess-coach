@@ -3,7 +3,7 @@
 import { placementFromFen } from '@/features/board/pieces';
 
 import { PIECE_NAMES, riskTitle } from '../board/play/risk';
-import { countWord, plural } from '../format';
+import { countWord, plural, upperFirst } from '../format';
 import { shownFen } from '../store/line';
 import { colorName, turnOf, type Board, type Thread, type Workspace } from '../store/model';
 import { aboutOf, isMyMove, stateOf, titleOf } from '../store/names';
@@ -25,8 +25,6 @@ export interface Stopped {
 }
 
 type Words = Pick<Stopped, 'lead' | 'says'>;
-
-const upper = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 const KINDS: Readonly<Record<string, string>> = { K: PIECE_NAMES.k, Q: PIECE_NAMES.q, R: PIECE_NAMES.r, B: PIECE_NAMES.b, N: PIECE_NAMES.n };
 
@@ -60,8 +58,8 @@ function ofPuzzles(title: string, count: number, done: number): Words | null {
   const left = count - done;
   // One by itself is not a set, and practice without an end has none left.
   if (count < 2 || left <= 0) return null;
-  if (done === 0) return { lead: `${upper(countWord(count))} puzzles wait for you`, says: `${title}. None of them is done yet.` };
-  return { lead: left === 1 ? 'One puzzle is left' : `${upper(countWord(left))} puzzles are left`, says: `${title}: you have done ${done} of ${count}.` };
+  if (done === 0) return { lead: `${upperFirst(countWord(count))} puzzles wait for you`, says: `${title}. None of them is done yet.` };
+  return { lead: left === 1 ? 'One puzzle is left' : `${upperFirst(countWord(left))} puzzles are left`, says: `${title}: you have done ${done} of ${count}.` };
 }
 
 function wordsOf(thread: Thread, title: string): Words | null {
@@ -89,7 +87,7 @@ function wordsOf(thread: Thread, title: string): Words | null {
     case 'game': {
       const [all, left] = [subject.moments?.length ?? 0, subject.toSee?.length ?? 0];
       if (left === 0 || left === all) return null;
-      return { lead: left === 1 ? 'One moment is left to look at' : `${upper(countWord(left))} moments are left to look at`, says: `${title}: you have seen ${all - left} of ${all}.` };
+      return { lead: left === 1 ? 'One moment is left to look at' : `${upperFirst(countWord(left))} moments are left to look at`, says: `${title}: you have seen ${all - left} of ${all}.` };
     }
     case 'note':
       return null;

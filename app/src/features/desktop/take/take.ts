@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import type { AiGame, Color } from '@/api/types';
 
 import { lineOn } from '../board/onShow';
+import { upperFirst } from '../format';
 import { endingOf, nameAt, shownFen } from '../store/line';
 import { colorName, other, turnOf, type Board } from '../store/model';
 import { isAgainst, opponentStep, winnerOf } from '../store/play';
@@ -79,5 +80,5 @@ export function underPicture(board: Board): string {
   const ending = endingOf(line);
   const now = ending ? ENDS[ending] : `${colorName(turnOf(shownFen(board)))} to move`;
   const move = nameAt(line, line.cursor);
-  return move ? `${move}, ${now}` : `${now[0]!.toUpperCase()}${now.slice(1)}`;
+  return move ? `${move}, ${now}` : upperFirst(now);
 }

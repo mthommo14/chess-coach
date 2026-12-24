@@ -3,7 +3,7 @@
 import type { ProgressGame } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
-import { dayText } from '../../format';
+import { dayText, lowerFirst } from '../../format';
 
 export interface Spot {
   readonly left: number;
@@ -120,7 +120,4 @@ export function gameAfter(key: string, from: number, count: number): number | nu
 
 const RESULTS = { won: 'Won', lost: 'Lost', drew: 'Drawn' } as const;
 /** "Won, 22 December" */
-export const resultWords = ({ outcome, ended_at }: Pick<ProgressGame, 'outcome' | 'ended_at'>, now?: Date): string => {
-  const day = dayText(ended_at, now);
-  return `${RESULTS[outcome]}, ${day[0]!.toLowerCase()}${day.slice(1)}`;
-};
+export const resultWords = ({ outcome, ended_at }: Pick<ProgressGame, 'outcome' | 'ended_at'>, now?: Date): string => `${RESULTS[outcome]}, ${lowerFirst(dayText(ended_at, now))}`;

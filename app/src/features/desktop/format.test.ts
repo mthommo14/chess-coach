@@ -1,4 +1,4 @@
-import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, outcomeText, plainName, plyName, sayMove } from './format';
+import { barPercent, dayText, evaluationNumber, evaluationWords, firstSentences, lowerFirst, onDay, outcomeText, plainName, plyName, sayMove, upperFirst } from './format';
 
 test('the bar and the graph fill as the design has them, and only a mate fills them whole', () => {
   expect(barPercent(0)).toBe(50);
@@ -43,6 +43,19 @@ test('an evaluation in words, by how full the bar is', () => {
 
 test('an evaluation as a number has one decimal and a true minus sign', () => {
   expect([42, -221, 4, -4, 0, 9997, -9998, -10000].map(evaluationNumber)).toEqual(['+0.4', '−2.2', '0.0', '0.0', '0.0', 'Mate in 3', 'Mate in 2', 'Checkmate']);
+});
+
+test('a day in the middle of a sentence', () => {
+  const now = new Date('2026-12-22T12:00:00Z');
+  expect(['2026-12-22T09:00:00Z', '2026-12-21T09:00:00Z', '2026-12-04T09:00:00Z', '2025-05-04T09:00:00Z'].map((day) => onDay(day, now))).toEqual([
+    'today', 'yesterday', 'on 4 December', 'on 4 May 2025',
+  ]);
+});
+
+test('the first letter changes, and names keep theirs', () => {
+  expect(upperFirst('rapid 1500 on Lichess')).toBe('Rapid 1500 on Lichess');
+  expect(lowerFirst('Left a piece to Stockfish')).toBe('left a piece to Stockfish');
+  expect([upperFirst(''), lowerFirst('')]).toEqual(['', '']);
 });
 
 test('how a game went, in words', () => {

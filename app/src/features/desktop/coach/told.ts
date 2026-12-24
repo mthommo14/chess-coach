@@ -6,7 +6,7 @@ import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
 import { lossWords, type Loss } from '../board/play/loss';
-import { firstSentences, plural } from '../format';
+import { firstSentences, lowerFirst, plural } from '../format';
 import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
 import { gradeOf, isBad, isBest, momentsOf, tellsBetter } from '../reviewModel';
@@ -49,7 +49,7 @@ export interface Known {
 
 /** Names that keep their capital inside a sentence. */
 const NAME = /^(?:Stockfish|White|Black|I)\b/;
-const lower = (text: string) => (NAME.test(text) ? text : `${text[0]!.toLowerCase()}${text.slice(1)}`);
+const lower = (text: string) => (NAME.test(text) ? text : lowerFirst(text));
 /** The server's sentences about a move begin with what it does ("Lets them win a knight"), with what it is, or with something else. */
 const DOES = /^(?!This |Its |Always )[A-Z][a-z]*s\b/;
 const IS = /^(?:An? |The (?:only|right|best) |Checkmate|Stalemate)/;

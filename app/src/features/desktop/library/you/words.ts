@@ -3,7 +3,7 @@
 import type { Job, LevelName, NoteKind, Player, PlayerDetails, PlayerSite, TimeClass, TrainingPlan } from '@/api/types';
 import { calledOf } from '@/features/players/usePlayers';
 
-import { dayText, plural } from '../../format';
+import { lowerFirst, onDay, plural, upperFirst } from '../../format';
 import { doingWords } from '../../shell/first/told';
 import { SITE_NAME, speedName, troubleOf, type Failure, type Trouble, type Visit } from '../../shell/first/visit';
 
@@ -39,12 +39,9 @@ export function levelChoices({ level, rating }: Pick<PlayerDetails, 'level' | 'r
 /** Which of them is picked. None while nobody has said, and there is no rating. */
 export const pickedLevel = ({ level }: Pick<PlayerDetails, 'level'>): string | null => (level.source === 'rating' ? BY_RATING : level.source === 'said' ? level.name : null);
 
-const low = (words: string) => words[0]!.toLowerCase() + words.slice(1);
-const high = (words: string) => words[0]!.toUpperCase() + words.slice(1);
-
 /** The kinds of games to choose from, as they are called where this player plays. */
 export const speedChoices = (site: PlayerSite | null): readonly { readonly value: TimeClass; readonly label: string }[] =>
-  (['rapid', 'blitz', 'bullet', 'daily'] as const).map((value) => ({ value, label: high(speedName(value, site)) }));
+  (['rapid', 'blitz', 'bullet', 'daily'] as const).map((value) => ({ value, label: upperFirst(speedName(value, site)) }));
 
 /** "Club level, from your rapid rating of 1134 on Chess.com." */
 export function levelWords({ level, rating, site }: Pick<PlayerDetails, 'level' | 'rating' | 'site'>): string {
@@ -54,7 +51,7 @@ export function levelWords({ level, rating, site }: Pick<PlayerDetails, 'level' 
       return rating ? `${name}, from your ${speedName(rating.time_class, rating.site)} rating of ${rating.value} on ${SITE_NAME[rating.site]}.` : `${name}, from your rating.`;
     case 'said': {
       const other = level.by_rating !== null && level.by_rating !== level.name;
-      return `${name}, as you told me.${other ? ` Your rating${site ? ` on ${SITE_NAME[site]}` : ''} would say ${low(LEVEL_NAME[level.by_rating!])}.` : ''}`;
+      return `${name}, as you told me.${other ? ` Your rating${site ? ` on ${SITE_NAME[site]}` : ''} would say ${lowerFirst(LEVEL_NAME[level.by_rating!])}.` : ''}`;
     }
     case 'unknown':
       return `${name}, until I know better.`;
@@ -76,9 +73,7 @@ export const detailOf = (player: Pick<Player, 'site' | 'username' | 'name'>): st
 
 /** When their games were last fetched. */
 export function fetchedWords(at: string | null, now: Date = new Date()): string {
-  if (at === null) return 'Not fetched yet';
-  const day = dayText(at, now);
-  return /^[TY]/.test(day) ? `Last fetched ${low(day)}` : `Last fetched on ${day}`;
+  return at === null ? 'Not fetched yet' : `Last fetched ${onDay(at, now)}`;
 }
 
 /** Beside the look for new games: how far it is, what went wrong with it, or when it was last done. */

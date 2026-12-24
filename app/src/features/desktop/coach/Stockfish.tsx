@@ -10,7 +10,7 @@ import { pliesOf } from '../board/plies';
 import { useAiGame, useFailed, useGone, usePlayer, useReview } from '../drive/data';
 import { useEvaluation } from '../drive/useEvaluation';
 import { engine, useIsDown } from '../engine/engine';
-import { evaluationNumber, evaluationWords, sayMove } from '../format';
+import { evaluationNumber, evaluationWords, sayMove, upperFirst } from '../format';
 import { usePick } from '../store/pick';
 import { conceals, isPicture, NO_STOCKFISH, stripOf, type Fact } from '../store/status';
 import { useBoard } from '../store/workspace';
@@ -90,6 +90,5 @@ function Says({ fact }: { readonly fact: Fact }) {
   const since = fact.since ? Date.parse(fact.since) : null;
   const seconds = () => (since === null ? 0 : Math.max(0, Math.floor((Date.now() - since) / 1000)));
   const lasts = useSyncExternalStore(since === null ? never : often, seconds, seconds);
-  const says = lasting(fact.says, lasts);
-  return <p>{`${says[0]!.toUpperCase()}${says.slice(1)}`}</p>;
+  return <p>{upperFirst(lasting(fact.says, lasts))}</p>;
 }

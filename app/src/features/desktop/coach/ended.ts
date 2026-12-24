@@ -3,6 +3,7 @@
 import type { Color, LevelName } from '@/api/types';
 
 import { outOfTime } from '../board/play/clock';
+import { upperFirst } from '../format';
 import { drawnBy, fenAt } from '../store/line';
 import { colorName, other, turnOf, type Board } from '../store/model';
 import { isAgainst, isTwo, playEnding, playFen, winnerOf } from '../store/play';
@@ -16,8 +17,6 @@ const WHY = {
   material: 'Neither side has enough left to give checkmate.',
   fifty: 'For fifty moves nothing was taken and no pawn was moved.',
 } as const;
-
-const capital = (words: string) => words[0]!.toUpperCase() + words.slice(1);
 
 export function endOfPlay(board: Board, level: LevelName | null): string | null {
   const ending = playEnding(board);
@@ -47,10 +46,10 @@ export function endOfPlay(board: Board, level: LevelName | null): string | null 
     case 'time':
       return `${whose(other(winner))} time was up ${now}, so ${name(winner)} won.`;
     case 'queen':
-      return `${capital(name(winner))} got the first queen ${last}, so ${name(winner) === 'Stockfish' ? 'it' : name(winner)} won.`;
+      return `${upperFirst(name(winner))} got the first queen ${last}, so ${name(winner) === 'Stockfish' ? 'it' : name(winner)} won.`;
     default: {
       const why = isYou(winner) ? mateWords(fen, level) : null;
-      const how = why && level === 'new' ? `Checkmate ${last}, and the game is yours.` : `${capital(name(winner))} won by checkmate ${last}.`;
+      const how = why && level === 'new' ? `Checkmate ${last}, and the game is yours.` : `${upperFirst(name(winner))} won by checkmate ${last}.`;
       return why ? `${how} ${why}` : how;
     }
   }

@@ -1,16 +1,15 @@
 // What the page of progress says, and no more than the numbers can carry. Pure.
 import type { Beginning, LostPart, PlayerDetails, PlayerSite, ProgressMistake, ProgressReport, PuzzleStart, PuzzleStarts } from '@/api/types';
 
-import { plural } from '../../format';
+import { lowerFirst, plural } from '../../format';
 import { speedName } from '../../shell/first/visit';
 import { THEMES } from '../../themes';
 
 /** How far apart two groups of twenty have to be: chance does that less than once in thirty times. */
 const NOT_LUCK = 8;
 
-const low = (words: string) => words[0]!.toLowerCase() + words.slice(1);
 /** "left a piece hanging", for after "you". */
-export const didWhat = ({ title }: Pick<ProgressMistake, 'title'>): string => low(title);
+export const didWhat = ({ title }: Pick<ProgressMistake, 'title'>): string => lowerFirst(title);
 
 // ---------- the first sentence ----------
 

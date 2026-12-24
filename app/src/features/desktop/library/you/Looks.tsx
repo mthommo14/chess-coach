@@ -2,16 +2,16 @@
 import { evaluationFor, PIECE_SETS, setAppearance, TABLES, useAppearance, wornColor, type PieceSet, type Table } from '../../appearance';
 import { PieceImage } from '../../board/pieces';
 import { usePlayer } from '../../drive/data';
+import { upperFirst } from '../../format';
 import { SmallBoard } from '../../Mini';
 import { tintOf } from '../../store/threads';
 import { useWorkspace } from '../../store/workspace';
-import { THREAD_COLORS, type ThreadColor } from '../../threads';
+import { THREAD_COLORS } from '../../threads';
 import { Figurine, pickByKey, Segment, Toggle } from '../../ui';
 import { Section, Setting } from '../Page';
 
 const TABLE_NAMES: Record<Table, string> = { green: 'Green', slate: 'Slate', oak: 'Oak', paper: 'Paper' };
 const PIECE_NAMES: Record<PieceSet, string> = { classic: 'Classic', flat: 'Flat', chessnut: 'Chessnut', celtic: 'Celtic', fantasy: 'Fantasy', spatial: 'Spatial' };
-const colorName = (color: ThreadColor) => color[0]!.toUpperCase() + color.slice(1);
 /** A position with enough on it to tell two colours apart: the start, one move on. */
 const EXAMPLE = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 const BOARDS = ['threads', ...THREAD_COLORS] as const;
@@ -64,7 +64,7 @@ export function Looks() {
           {THREAD_COLORS.map((color, index) => (
             <button key={color} type="button" role="radio" data-thread={color} aria-checked={look.board === color} tabIndex={index === Math.max(0, boardAt - 1) ? 0 : -1} onClick={() => setAppearance({ board: color })}>
               <SmallBoard size={64} fen={EXAMPLE} />
-              {colorName(color)}
+              {upperFirst(color)}
             </button>
           ))}
         </div>

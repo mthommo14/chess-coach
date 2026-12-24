@@ -2,7 +2,7 @@
 // not made up: then there is no sentence, and the board stands at the start. Pure.
 import type { AiGamesPage, BrilliantPage, Encyclopedia, GamesPage, NoteSummary, Path, Picture, ProgressReport, PuzzleSetSummary, TrainingOptions, WalkSummary } from '@/api/types';
 
-import { countWord, dayText, plural } from '../format';
+import { countWord, lowerFirst, onDay, plural, upperFirst } from '../format';
 import { START_FEN } from '../store/model';
 import type { Goes } from './places';
 
@@ -30,25 +30,18 @@ type Seen = Pick<Picture, 'fen' | 'orientation'>;
 const glance = (board: Seen | null | undefined, says: string | null): Glance => ({ fen: board?.fen ?? START_FEN, flip: board?.orientation === 'black', says });
 const NOTHING = glance(null, null);
 
-/** "today", "yesterday" or "on 21 December", in the middle of a sentence. */
-function when(iso: string, now: Date): string {
-  const day = dayText(iso, now);
-  return /^\d/.test(day) ? `on ${day}` : day.toLowerCase();
-}
-const capital = (words: string) => `${words[0]!.toUpperCase()}${words.slice(1)}`;
-
 function gamesOf({ games: page }: Known, now: Date): Glance {
   if (!page) return NOTHING;
   const [last] = page.games;
   if (!last) return glance(null, 'Your games come here, and any other that you paste');
-  if (page.total === 1) return glance(last.board, `One game, played ${when(last.ended_at, now)}`);
-  return glance(last.board, `${page.total.toLocaleString('en')} games, the last one ${when(last.ended_at, now)}`);
+  if (page.total === 1) return glance(last.board, `One game, played ${onDay(last.ended_at, now)}`);
+  return glance(last.board, `${page.total.toLocaleString('en')} games, the last one ${onDay(last.ended_at, now)}`);
 }
 
 /** What is due comes first, then a set that was begun, then the brilliant move of the day. */
 function puzzlesOf({ training, brilliant, sets }: Known): Glance {
   const due = training?.again.due ?? 0;
-  if (due > 0) return glance(training!.again.first, due === 1 ? 'One puzzle that went wrong comes back today' : `${capital(countWord(due))} puzzles that went wrong come back today`);
+  if (due > 0) return glance(training!.again.first, due === 1 ? 'One puzzle that went wrong comes back today' : `${upperFirst(countWord(due))} puzzles that went wrong come back today`);
   const begun = sets?.find(({ attempted, count, endless }) => !endless && attempted > 0 && attempted < count);
   if (begun) return glance(begun.first_fen ? { fen: begun.first_fen, orientation: begun.orientation ?? 'white' } : null, `${begun.title}: ${begun.attempted} of ${begun.count} done`);
   const today = brilliant?.today;
@@ -86,7 +79,7 @@ function progressOf({ progress }: Known): Glance {
   if (seen === 0) return glance(null, 'What costs you points, once your games were looked at');
   const [worst] = mistakes;
   if (seen < needed || !worst) return glance(worst?.board, `${plural(seen, 'game')} looked at so far`);
-  return glance(worst.board, `Costs you most: ${worst.title[0]!.toLowerCase()}${worst.title.slice(1)}`);
+  return glance(worst.board, `Costs you most: ${lowerFirst(worst.title)}`);
 }
 
 function aiOf({ ai }: Known): Glance {

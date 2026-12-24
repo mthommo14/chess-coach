@@ -3,7 +3,7 @@
 import type { Account, TimeClass, LevelName, PlayerSite } from '@/api/types';
 
 import { NOT_RUNNING } from '../../coach/trouble';
-import { sayMove } from '../../format';
+import { sayMove, upperFirst } from '../../format';
 import { colorName, other, START_FEN, turnOf, type Board } from '../../store/model';
 import { hasBegun, owesMove, playEnding, playFen, resultOf } from '../../store/play';
 
@@ -180,7 +180,7 @@ export function factsOf(account: Account): readonly string[] {
   const played = SPEEDS.flatMap((speed) => (ratings[speed] === null ? [] : [`${speedName(speed, site)} ${ratings[speed]}`])).join(', ');
   const year = joined_at ? new Date(joined_at).getUTCFullYear() : null;
   return [
-    played ? played[0]!.toUpperCase() + played.slice(1) : 'No rated games yet',
+    upperFirst(played) || 'No rated games yet',
     year ? `On ${SITE_NAME[site]} since ${year}` : `On ${SITE_NAME[site]}`,
   ];
 }

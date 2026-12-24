@@ -2,7 +2,7 @@
 import type { GameReview, GameSummary, Job } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
-import { firstSentences, gameTitle, plural } from '../../format';
+import { firstSentences, gameTitle, plural, upperFirst } from '../../format';
 import { colorName, other } from '../../store/model';
 import { shortOpening } from '../../store/names';
 
@@ -69,7 +69,7 @@ export function turnWords(verdict: string | null): string {
   if (!turn) return verdict;
   const [, who, move, played, whose, before, after] = turn;
   const went = firstSentences(verdict, 1);
-  return `${went} ${who![0]!.toUpperCase()}${who!.slice(1)} played ${move}${played}, and ${whose} win chance went from ${before}% to ${after}%.`;
+  return `${went} ${upperFirst(who!)} played ${move}${played}, and ${whose} win chance went from ${before}% to ${after}%.`;
 }
 
 // ---------- by time ----------

@@ -2,6 +2,10 @@
 import type { GameOutcome, GameSummary } from '@/api/types';
 import { formatDate } from '@/lib/time';
 
+/** The same words at the beginning of a sentence, and in the middle of one. */
+export const upperFirst = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+export const lowerFirst = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
+
 /** Turns what follows it around, or is no letter at all. Joiners stay: names in some scripts are written with them. */
 const NOT_WRITTEN = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g;
 
@@ -67,6 +71,12 @@ function shortDay(iso: string, now: Date): string {
 /** The day alone, with the month in full: "21 December". */
 export function dayText(iso: string, now: Date = new Date()): string {
   return shortDay(iso, now).replace(/[A-Z][a-z]{2}(?= |$)/, (month) => MONTHS[month] ?? month);
+}
+
+/** "today", "yesterday" or "on 21 December", in the middle of a sentence. */
+export function onDay(iso: string, now?: Date): string {
+  const day = dayText(iso, now);
+  return /^\d/.test(day) ? `on ${day}` : lowerFirst(day);
 }
 
 const AGAINST: Record<GameOutcome, string> = { won: 'Beat', lost: 'Lost to', drew: 'Drew with' };
