@@ -188,6 +188,13 @@ def _shelf(args: argparse.Namespace) -> None:
         cut.run(args.only)
 
 
+def _heard(args: argparse.Namespace) -> None:
+    from chess_coach import heard
+
+    path = heard.write(args.days)
+    print(f"Wrote {path}\nIt repeats what players wrote, so keep it on this computer.")
+
+
 def _mcp(args: argparse.Namespace) -> None:
     from chess_coach import mcp_server
 
@@ -357,6 +364,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("what", choices=["fetch", "cut", "build", "push"], help="push: send it to the hosted copy")
     p.add_argument("only", nargs="?", default="", help="fetch or cut: only the sources whose id starts with this")
     p.set_defaults(func=_shelf)
+
+    p = sub.add_parser("heard", help="write a private page of what players ask and where the coach fails them")
+    p.add_argument("--days", type=int, metavar="N", help="only the questions of the last N days")
+    p.set_defaults(func=_heard)
 
     p = sub.add_parser("job", help="run one background job (started by the app and the MCP server)")
     p.add_argument("id")
