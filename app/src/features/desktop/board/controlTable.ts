@@ -187,3 +187,12 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       return { left: line.moves.length > 0 ? steps(facts, null) : [], right: [] };
   }
 }
+
+/**
+ * What is left of it for the board of a page. That is there to be looked at, and what begins the thing on it stands under
+ * it: a hint or "Skip" would be for a puzzle that nobody has begun. Only a note asks something on its page itself.
+ */
+export function onlyLooks({ subject, show }: Board, { left, right }: ControlRow): ControlRow {
+  if (subject.kind === 'note' || show) return { left, right };
+  return { left: left.filter(({ act, look }) => look === 'step' || act === 'play' || act === 'stop'), right: [] };
+}

@@ -1,5 +1,5 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
-import { controlsOf, isMeant, type Control, type Facts } from './controlTable';
+import { controlsOf, isMeant, onlyLooks, type Control, type Facts } from './controlTable';
 
 const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, slips: false, playing: false, gone: false, failed: false, down: false };
 const MOVES = [
@@ -168,6 +168,23 @@ test('a line of an opening, and a board of a note', () => {
   expect(row(board({ kind: 'note', answer: null }, { line: at(1) }))).toBe(`${steps('')} | `);
   // A position alone has nothing to go through.
   expect(row(board({ kind: 'note', answer: null }))).toBe(' | ');
+});
+
+test('beside a page the moves can be gone through, and nothing is begun, skipped or helped with', () => {
+  const beside = (one: Board, facts: Partial<Facts> = {}) => {
+    const { left, right } = onlyLooks(one, controlsOf(one, { ...FACTS, ...facts }));
+    return `${left.map(name).join(', ')} | ${right.map(name).join(', ')}`;
+  };
+  expect(beside(board({ kind: 'puzzles', session: { set: { endless: false, puzzles: [{}, {}] }, index: 0, puzzle: { phase: 'intro' } } }))).toBe(' | ');
+  expect(beside(board({ kind: 'game' }, { retry: 12 }))).toBe(' | ');
+  expect(beside(board(PLAY, { opponent: 'near' } as Partial<Board>))).toBe(' | ');
+  expect(beside(board({ kind: 'game', ready: true }, { line: at(1) }), { graded: true, slips: true })).toBe(`${steps('Play')} | `);
+  const line = { start: START_FEN, moves: [], cursor: 0 };
+  expect(beside(board({ kind: 'ai', status: 'done' }, { line }))).toBe(`${steps('Play (off)')} | `);
+  expect(beside(board({ kind: 'ai', status: 'playing' }, { line }))).toBe(`${steps('')} | `);
+  expect(beside(board({ kind: 'walk' }), { phase: 'waiting' })).toBe(`${steps('')} | `);
+  // A note asks for a move on its page itself.
+  expect(beside(board({ kind: 'note', answer: { uci: 'e5d6', san: 'exd6' } }))).toBe('Hint, Show me | ');
 });
 
 test('there is never more than one ink button', () => {

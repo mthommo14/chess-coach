@@ -321,6 +321,9 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 - What is pointed at, or has the focus, for 60 ms lies on the board beside the page.
   Its name, one or two lines about it and what begins it stand under the board, between the board and the pill (`UnderBoard`).
   A phone has no room there and has the main button in the page.
+- The bar has only the steps through the moves for that board, and the same length on every page (`onlyLooks` in `board/controlTable.ts`).
+  "Hint", "Skip" and "Try it again" are for something that was begun, and a page begins it with the button under the board.
+  Only a note with a move to find has "Hint" and "Show me", because its page asks for the move itself.
 - From one place of the pages to another the board stays where it lies and only shows something else.
   It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
 - Small boards nobody has talked about yet lie in the wood that the next thread will get, as the board beside them does.

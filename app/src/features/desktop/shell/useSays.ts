@@ -1,6 +1,6 @@
 // What the board on show has to say right now, for the pill and for the head of a phone's sheet.
 import type { ControlRow } from '../board/controlTable';
-import { controlsOf } from '../board/controlTable';
+import { controlsOf, onlyLooks } from '../board/controlTable';
 import { useRefused } from '../board/refusal';
 import { factsOf } from '../drive/acts';
 import { useAiGame, useFailed, useGone, useReview } from '../drive/data';
@@ -8,6 +8,7 @@ import { useIsDown } from '../engine/engine';
 import { shownFen } from '../store/line';
 import { usePick } from '../store/pick';
 import { stripOf } from '../store/status';
+import { isLooking } from '../store/threads';
 import { useBoard } from '../store/workspace';
 import { pillWords, type PillWords } from './pillWords';
 
@@ -28,8 +29,11 @@ export function useSays(): Says {
   const failed = useFailed(board);
   const refused = useRefused(shownFen(board));
   const down = useIsDown();
-  const row = controlsOf(board, factsOf(board, review, gone, failed !== null, down));
-  const strip = stripOf(board, { review, ai, gone, failed, down, left });
+  const all = controlsOf(board, factsOf(board, review, gone, failed !== null, down));
   const still = board.caption && board.retry === null && !board.trial && !board.show && failed === null;
-  return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai }), refused, row: still ? null : row };
+  // On a page it can always be turned, so that the bar is the same on all of them.
+  const besides = still ? { left: [], right: [] } : onlyLooks(board, all);
+  const row = usePick(isLooking) ? besides : all;
+  const strip = stripOf(board, { review, ai, gone, failed, down, left });
+  return { words: pillWords(board, strip, [...row.left, ...row.right], { review, ai }), refused, row: still && row === all ? null : row };
 }
