@@ -30,6 +30,10 @@ Before every move, look at what the opponent threatens, even when you are a rook
   Mate with the queen, then mate with the rook, then king and pawn against king.
   Beginners need those most often.
   After that learn the two rook endings everybody meets, Lucena and Philidor.
+- How do I practise endgames?
+  Take one ending at a time and play it out against the computer, first from the good side and then from the other.
+  Start with the king and pawn, and then Lucena and Philidor.
+  After that use the endings from your own games, at the moment where you went wrong.
 
 ## Practise
 

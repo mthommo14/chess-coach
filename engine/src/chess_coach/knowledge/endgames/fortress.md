@@ -18,6 +18,10 @@ Computers can show a big plus in a fortress and still make no progress, so when 
 - What is a fortress?
   A set-up that the stronger side cannot break, however much it has, so it is a draw.
   Suspect one when the engine shows a big plus that stays the same move after move.
+- How do I hold a worse endgame?
+  Trade pawns, not pieces, because with few pawns left many endings are drawn.
+  Keep your king and your rook active, even if it costs a pawn.
+  Look for a known draw to aim at: the wrong bishop, bishops of opposite colours, or the Philidor position with rooks.
 
 ## Boards
 
