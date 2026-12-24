@@ -67,6 +67,9 @@ test('at every size the board has whole squares, and nothing lies on another thi
     ['pulled as wide as they go', {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 760 }, score: { ...UNMOVED.score, w: 420 } }],
     ['two boards', { two: 'r' }, UNMOVED],
     ['two boards with the list', { two: 'l', names: true }, WITH_LIST],
+    ['two boards without the scoresheet', { two: 'l', names: true }, without('score')],
+    ['two boards without the talk', { two: 'r' }, without('talk')],
+    ['two boards, the talk at the left', { two: 'r' }, { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } }],
     ['pulled up', { names: true, up: true }, UNMOVED],
   ];
   const sheets: readonly Thing[] = ['board', 'beside', 'talk', 'score', 'list'];
