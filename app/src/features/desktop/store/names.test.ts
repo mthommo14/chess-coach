@@ -3,9 +3,9 @@ import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
 import { freeBoard, type Board, type Thread } from './model';
 import { move } from './moves';
-import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleOf } from './names';
+import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleAway, titleOf } from './names';
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
-import { gameBoard, lessonBoard, setBoard } from './subjects';
+import { aiBoard, gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
 import { walkBoard } from './walk';
 
@@ -66,6 +66,16 @@ describe('names', () => {
     const one = move(freeBoard('a'), 'e2e4', 0);
     expect(titleOf(thread(one))).toBe('Against Stockfish');
     expect(titleOf(thread(engineMove(one, playFen(one), 'e7e5', 4)))).toBe('Against Stockfish');
+  });
+
+  test('of an AI game that the player has a side in are the other side alone, here and with the server', () => {
+    const called = (title: string) => titleOf(thread(aiBoard('a', { id: 'x', title })));
+    expect(called('You against Stockfish, step 8')).toBe('Against Stockfish');
+    expect(called('Opus 5.6 against you')).toBe('Against Opus 5.6');
+    expect(called('Opus 5.6 against Stockfish, step 8')).toBe('Opus 5.6 against Stockfish, step 8');
+    const chat = { id: 'c', name: null, message: 'Who is better?', about: { kind: 'ai_game', id: 'x', title: 'Stockfish, step 8 against You' } } as unknown as ChatSummary;
+    expect(titleAway(chat)).toBe('Against Stockfish');
+    expect(titleAway({ ...chat, name: 'Sunday' })).toBe('Sunday');
   });
 
   test('that are a long question are cut at a word', () => {

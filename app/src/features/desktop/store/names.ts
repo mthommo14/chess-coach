@@ -43,12 +43,21 @@ function nameOf(board: Board): string | null {
       return subject.title ?? 'Puzzles';
     case 'lesson':
       return subject.name ? shortOpening(subject.name) : 'Lesson';
-    case 'walk':
     case 'ai':
-      return subject.title;
+      return aiName(subject.title);
+    case 'walk':
     case 'note':
       return subject.title;
   }
+}
+
+/**
+ * A game with an AI that the player has a side in is called by the other side, like one on a board of their own: "You against
+ * Stockfish, step 8" is "Against Stockfish".
+ */
+function aiName(title: string): string {
+  const other = (/^You against (.+)$/.exec(title) ?? /^(.+) against you$/i.exec(title))?.[1];
+  return other === undefined ? title : `Against ${other.replace(/, step \d+$/, '')}`;
 }
 
 /** What stands at the head of its scoresheet: what the list or the parts on it are of. A game has its two sides there, and needs no name. */
@@ -224,7 +233,10 @@ export interface ThreadRow {
 
 const ABOUT_AWAY = { game: 'Game', ai_game: 'AI game', puzzles: 'Puzzles', lesson: 'Lesson', walk: 'Lesson' } as const;
 
-export const titleAway = (chat: ChatSummary): string => plainName(chat.name ?? chat.about?.title ?? (chat.message.trim() ? titleOfWords(chat.message) : '')) || 'Question';
+export function titleAway({ name, about, message }: ChatSummary): string {
+  const title = about?.kind === 'ai_game' ? aiName(about.title) : about?.title;
+  return plainName(name ?? title ?? (message.trim() ? titleOfWords(message) : '')) || 'Question';
+}
 
 /** The colour a conversation was given, or one that suits when it never had any. */
 export const colorAway = (chat: ChatSummary, threads: readonly Pick<Thread, 'color' | 'used'>[]): ThreadColor => (isThreadColor(chat.color) ? chat.color : nextColor(threads));

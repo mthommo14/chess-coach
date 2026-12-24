@@ -693,6 +693,10 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
+/* The name has its room: on the narrowest sheet the step of Stockfish was cut by a gap before nothing. */
+.ahead:empty {
+  display: none;
+}
 .stage .side-line {
   position: absolute;
   right: 0;
