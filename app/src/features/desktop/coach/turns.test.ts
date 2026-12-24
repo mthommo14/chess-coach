@@ -290,6 +290,43 @@ test('an answer that the server lost is said to be lost, and is neither announce
   expect(lost().chat).toMatchObject({ error: null, items: [{ text: 'Why?' }, { status: 'done' }] });
 });
 
+describe('a conversation that the server no longer has', () => {
+  const gone = () => mockApi.chat.mockRejectedValue(page.run(({ ApiError }) => new ApiError('not_found', 'No such conversation.', 404)));
+  const cutOff = async (question: string) => {
+    mockStream.mockImplementation(answers([text('The')], false));
+    asks(question);
+    await wait(6000);
+  };
+
+  test('has nothing said of it when the question is the first one', async () => {
+    gone();
+    await cutOff('Why?');
+    expect(words()).toEqual(['Why?']);
+    expect(thread().chat).toMatchObject({ sessionId: null, error: { kind: 'dropped' } });
+  });
+
+  test('stays in sight, and what is new begins after it', async () => {
+    mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
+    asks();
+    await wait();
+    gone();
+    await cutOff('And then?');
+    expect(words()).toEqual(['Why?', 'Take the knight.', 'The coach no longer has the conversation above, so a new one starts here.', 'And then?']);
+  });
+
+  test('is said to be gone where its words were not on the page', async () => {
+    mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
+    asks();
+    await wait(1000);
+    page.close();
+    const again = browser.open(load);
+    mockApi.chat.mockRejectedValue(again.run(({ ApiError }) => new ApiError('not_found', 'No such conversation.', 404)));
+    again.run(({ readAll }) => readAll());
+    await wait(3000);
+    expect(words(again)).toEqual(['The coach no longer has what was said here before.']);
+  });
+});
+
 test('an answer that came here while the words of the thread could not be read is there once when they are read', async () => {
   mockStream.mockImplementation(answers([text('Take the knight.'), DONE]));
   asks();

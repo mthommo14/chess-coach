@@ -4,7 +4,7 @@
 import { api, ApiError } from '@/api/client';
 import { coachIs } from '@/api/server';
 import type { BoardEvent, ChatEvent, ChatSummary, ChatTurn, Heard, PlayStart } from '@/api/types';
-import { canStop, chatReducer, INITIAL_CHAT_STATE, SESSION_LOST_MESSAGE, type AssistantItem, type ChatAction, type UserItem } from '@/features/chat/chatReducer';
+import { canStop, chatReducer, INITIAL_CHAT_STATE, type AssistantItem, type ChatAction, type ChatState, type TranscriptItem, type UserItem } from '@/features/chat/chatReducer';
 import { runTurn } from '@/features/chat/runTurn';
 import { localId } from '@/lib/ids';
 
@@ -45,6 +45,8 @@ const OTHERS_FIRST_MS = 1500;
 /** The clocks of two computers are not quite the same. */
 const CLOCKS_MS = 60_000;
 const DONE: ChatEvent = { event: 'done', data: {} };
+/** In place of the words of a thread that neither the server nor this page has. */
+const GONE = 'The coach no longer has what was said here before.';
 
 interface Turn {
   readonly thread: string;
@@ -201,7 +203,8 @@ async function read(id: string) {
     const chatOf = (thread: Thread) => {
       const kept = keptItems(thread.chat);
       const lost = thread.chat.sessionId !== null && session === null;
-      return found && session ? wordsFrom(session, found, kept, asked, thread.chat.error) : together(lost ? withNotice(thread) : INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
+      if (found && session) return wordsFrom(session, found, kept, asked, thread.chat.error);
+      return lost ? lostWords(thread, kept, asked) : together(INITIAL_CHAT_STATE, kept, asked, thread.chat.error);
     };
     const before = workspace.thread(id);
     if (!before || turnOn(id)) return;
@@ -228,8 +231,18 @@ async function read(id: string) {
   }
 }
 
-const withNotice = (thread: Thread) =>
-  thread.asked === null ? INITIAL_CHAT_STATE : chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [{ kind: 'notice', id: localId('n'), text: SESSION_LOST_MESSAGE, createdAt: new Date().toISOString() }] });
+/** A conversation that the server no longer has. What stands on the page of it stays there, up to the question that is open. */
+function lostWords({ chat, words, asked: first }: Thread, kept: readonly TranscriptItem[], asked: string | null): ChatState {
+  const at = chat.items.findIndex((item) => item.id === asked);
+  const now = new Date().toISOString();
+  if (words === 'here' && at !== -1) {
+    const { error } = chat;
+    return { ...chatReducer({ ...chat, items: chat.items.slice(0, at + 1) }, { type: 'session_lost', noticeId: localId('n'), now }), error };
+  }
+  const question = chat.items[at];
+  const more = first !== null && !(question?.kind === 'user' && question.text === first);
+  return together(more ? chatReducer(INITIAL_CHAT_STATE, { type: 'said', items: [{ kind: 'notice', id: localId('n'), text: GONE, createdAt: now }] }) : INITIAL_CHAT_STATE, kept, asked, chat.error);
+}
 
 /** What an answer that was not seen to its end does besides its words, from where this browser has got to with it. */
 async function showRest(id: string, answer: ChatTurn, asked: string) {
