@@ -16,6 +16,12 @@
   opacity: 0;
   transition: opacity var(--quick) linear;
 }
+/* The table is there at once then, and a frame of these names over it would be a flash. */
+@media (prefers-reduced-motion: reduce) {
+  .everything[inert] {
+    transition: none;
+  }
+}
 .everything > div:first-child {
   position: relative;
 }
