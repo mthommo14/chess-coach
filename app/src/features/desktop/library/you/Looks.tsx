@@ -51,7 +51,7 @@ export function Looks() {
           <Segment
             label="Light or dark"
             value={look.theme ?? 'computer'}
-            options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'computer', label: 'As the computer' }]}
+            options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'computer', label: 'Automatic' }]}
             onChange={(theme) => setAppearance({ theme: theme === 'computer' ? null : theme })}
           />
         </Setting>
@@ -83,7 +83,7 @@ export function Looks() {
         </div>
       </Section>
       <Section title="On the page">
-        <Setting title="Evaluation" about="What Stockfish thinks, beside the board">
+        <Setting title="Evaluation" about="What Stockfish thinks, on the board's edge">
           <Segment
             label="Evaluation"
             value={evaluationFor(look, level)}
