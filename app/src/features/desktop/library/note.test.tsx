@@ -67,6 +67,15 @@ test('a lesson about it asks on the page how it should go, and only then begins 
   menu.end();
 });
 
+test('a note of words alone lets go of the board of the place before it, which is about something else', () => {
+  const words = 'tactics/hanging-pieces';
+  provide(`note:${words}`, { ...NOTE, id: words, title: 'Loose and hanging pieces', has_board: false, boards: [] });
+  expect(workspace.get().look?.boards).toHaveLength(1);
+  doing(() => visit('encyclopedia', words));
+  drawn.again(<UnderPlace value={under}><OneNote key={words} id={words} /></UnderPlace>);
+  expect(workspace.get().look).toBeNull();
+});
+
 test('a move after that is the reader’s own, and goes on in a thread', () => {
   doing(() => playOnBoard('d1d8'));
   doing(() => workspace.change((board) => ({ ...board, line: { ...board.line, cursor: 0 } })));

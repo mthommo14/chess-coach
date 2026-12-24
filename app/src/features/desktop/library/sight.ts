@@ -57,7 +57,7 @@ export function useSight(view: LibraryView, first: Sight | null | undefined) {
   // Before anything is drawn, so that the board of the thread is not seen for a moment.
   useLayoutEffect(() => {
     if (first) void point(first);
-    else if (first === null) lookAway();
+    else if (first === null) lookAt([]);
     // Only something else to begin with changes the board, and not that the page was drawn again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
