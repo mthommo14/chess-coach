@@ -5,6 +5,7 @@ so whoever adds one has to say which it is, and then the second one looks throug
 """
 
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -49,7 +50,8 @@ def _fill(who: str) -> dict:
     turn = state.add_chat_turn(f"chat_{word}", f"{word} question", None)
     state.end_chat_turn(turn, "done", [])
     state.add_memory("goal", f"{word} goal")
-    state.keep_thread("thread", 0, json.dumps({"name": f"{word} thread"}), 0, 1)
+    later = time.time() + 3600  # its age is told, and stays 0 while the test runs
+    state.keep_thread("thread", 0, json.dumps({"name": f"{word} thread"}), later, 1)
     training_plan.keep(f"{word} plan", [word])
     job, _ = state.add_job("game", {"game_id": word})
     game = pasted.keep(f'[White "{word}"]\n[Black "{word}s friend"]\n\n1. e4 e5 1-0', "white", True)
