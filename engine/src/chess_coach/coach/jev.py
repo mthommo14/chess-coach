@@ -27,7 +27,7 @@ log = logging.getLogger("chess_coach.jev")
 
 # Its thresholds were measured with this version (`streams.py`), so it is named, and no newer one takes its place.
 MODEL = "typesafe/jev-1.16"
-PATIENCE = 2.5  # seconds, about five times what it usually takes
+PATIENCE = 1.0  # seconds, twice what it usually takes; the slowest of 230 trials took 1.23
 USD_A_TOKEN = 0.042e-6  # its price from January 2027; until then it is half of that
 TOKENS_A_QUESTION = 40  # what a question counts beyond its own text, near enough
 

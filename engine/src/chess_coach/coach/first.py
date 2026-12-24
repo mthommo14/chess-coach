@@ -13,9 +13,9 @@ from dataclasses import dataclass
 
 import chess
 
-from chess_coach import brilliant, notesearch
+from chess_coach import brilliant, notesearch, openings
 from chess_coach.coach import board as practice
-from chess_coach.coach import drawn, known, proof, typed
+from chess_coach.coach import drawn, known, proof, streams, typed
 from chess_coach.words import numbered
 
 MOST = 2  # moves explained before the model speaks: the board can only show one of them, the last
@@ -120,6 +120,11 @@ _SACRIFICE = re.compile(
 _GOES_ON = re.compile(
     r"^\W*(?:and|but|also|then|even if|what about|how about|which one|why not)\b"
     r"|\b(?:after|before|about|like|than) (?:that|this|it)\b|\btak(?:e|ing) (?:it |that )?back\b", re.I
+)  # fmt: skip
+# A greeting, a yes or a thank you. "hi how do i castle" is more than that.
+_NO_QUESTION = re.compile(
+    r"^\W*(?:ok(?:ay)?|yes|yep|no|cool|nice|hi|hey|hello|carry on|go on|next)(?:\W+\w+){0,2}\W*$"
+    r"|\b(?:thanks|thank you|thx)\b[^?]{0,30}$", re.I
 )  # fmt: skip
 CLUE = re.compile(r"\b(?:clue|hint|nudge)s?\b", re.I)
 _TELL_ME = re.compile(r"\b(?:answer|solution|give up|tell me|show me|what (?:is|was) (?:it|the move))\b", re.I)
@@ -371,12 +376,18 @@ def _may_be_known(message: str, parsed: practice.BoardState | None, found: Seque
 def ready_for(message: str, parsed: practice.BoardState | None) -> dict:
     """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
     found, told = calls(message, parsed), opening(message, parsed)
+    general = _may_be_known(message, parsed, found, told)
+    on_the_board = parsed is not None and parsed.screen.board_fen() != chess.STARTING_BOARD_FEN
     return {
-        "question": message, "first": found, "opening": told,
-        "general": _may_be_known(message, parsed, found, told),
-        "on_the_board": parsed is not None and parsed.screen.board_fen() != chess.STARTING_BOARD_FEN,
+        "question": message, "first": found, "opening": told, "general": general, "on_the_board": on_the_board,
+        "look_up": _to_look_up(message, openings.key(parsed.screen) if on_the_board else None)
+        if general or any(f.tool == "search_knowledge" for f in found) else None,
         "secret": _secret(message, parsed),
     }  # fmt: skip
+
+
+def _to_look_up(message: str, key: str | None) -> streams.Asked | None:
+    return None if _NO_QUESTION.search(message) else streams.Asked(message, key=key)
 
 
 def _secret(message: str, parsed: practice.BoardState | None) -> str:

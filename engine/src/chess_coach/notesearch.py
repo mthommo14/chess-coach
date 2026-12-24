@@ -16,6 +16,7 @@ import itertools
 import re
 import sqlite3
 import threading
+from collections.abc import Callable
 from functools import lru_cache
 
 import chess
@@ -288,15 +289,21 @@ def _opening_words() -> frozenset[str]:
     return frozenset(w for o in openings.book().unique_names() for w in _name_words(o.name))
 
 
-def search(
-    text: str = "", topic: str | None = None, pattern: str | None = None, limit: int = 5, level: str | None = None
-) -> list[Note]:
-    """The best notes for a question, optionally within a topic, a level or for one of the mistake patterns."""
+def fitting(topic: str | None, pattern: str | None, level: str | None) -> Callable[[Note], bool]:
+    """Whether a note is one of those that were asked for. None leaves it open."""
 
     def fits(n: Note) -> bool:
         wanted = (topic, n.topic), (level, n.level)
         return all(not want or want == has for want, has in wanted) and (not pattern or pattern in n.patterns)
 
+    return fits
+
+
+def search(
+    text: str = "", topic: str | None = None, pattern: str | None = None, limit: int = 5, level: str | None = None
+) -> list[Note]:
+    """The best notes for a question, optionally within a topic, a level or for one of the mistake patterns."""
+    fits = fitting(topic, pattern, level)
     if not text.strip():
         return [n for n in notes().values() if fits(n)][:limit]
     opening = _by_moves(text)

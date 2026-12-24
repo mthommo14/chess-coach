@@ -32,8 +32,18 @@ def missed(session_id: str, remembers: bool) -> str:
     return f"[{opening}, oldest first:\n{'\n'.join(reversed(told))}]"
 
 
+def before(session_id: str) -> tuple[str, str] | None:
+    """What they asked last, and what they were told."""
+    ended = [t for t in state.chat_turns(session_id) if t["status"] != "running"]
+    return (ended[-1]["message"], _said(ended[-1])) if ended else None
+
+
+def _said(turn: dict) -> str:
+    return "".join(e["data"]["text"] for e in turn["events"] if e["event"] == "text_delta")
+
+
 def _told(turn: dict, by_itself: bool) -> str:
-    said = "".join(e["data"]["text"] for e in turn["events"] if e["event"] == "text_delta")
+    said = _said(turn)
     asked = f"The player: {_short(turn['message']) or '(played a move on the board)'}"
     return f"{asked}\n{'The app, for you' if by_itself else 'You'}: {_short(said) or '(no answer)'}"
 

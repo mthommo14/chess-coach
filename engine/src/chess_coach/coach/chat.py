@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 import os
 import uuid
@@ -25,11 +26,13 @@ from chess_coach.coach import (
     board,
     direct,
     first,
+    jev,
     lines,
     messages,
     offers,
     openrouter,
     recap,
+    streams,
     tools,
     trace,
     typed,
@@ -115,6 +118,24 @@ def _prompt(message: str, parsed: board.BoardState | None, session_id: str, reme
         parts.append(f"[They say their own rating is {rated[0]}: `set_level` with `rating` keeps it.]")
     short = "" if openrouter.enabled() or first.in_trouble(message) else SHORT
     return "\n\n".join(p for p in (*parts, message, short) if p)
+
+
+def _to_look_up(message: str, parsed: board.BoardState | None, session_id: str) -> streams.Asked | None:
+    asked = first.ready_for(message, parsed)["look_up"]
+    return asked and dataclasses.replace(asked, before=recap.before(session_id))
+
+
+async def _looked_up(turn: Turn, message: str, parsed: board.BoardState | None) -> str:
+    """What the notes say to the question, for Claude to have before it. A model from OpenRouter gets that as the result
+    of its own tool (`openrouter.py`)."""
+    if openrouter.enabled() or not jev.enabled():
+        return ""
+    asked = await turn.work(_to_look_up, message, parsed, turn.session_id)
+    context = await streams.gather(asked) if asked else None
+    if context is None:
+        return ""
+    context.given()
+    return f"{context.text}\n\n"
 
 
 def _claudes_own(session_id: str) -> str | None:
@@ -400,12 +421,14 @@ class ChatManager:
                 "coach", model=openrouter.model() if openrouter.enabled() else model(), level=plays.name, prompt=prompt
             )
             client = new_client(turn.session_id, claudes)
+            looking = asyncio.create_task(_looked_up(turn, message, parsed))  # while the coach gets ready
             await client.connect()
             turn.client = client
-            tr.lines = await turn.work(_reader, prompt, parsed, turn.session_id)
-            if parsed is not None and (kept := await turn.work(_unsolved, parsed, turn.session_id)):
-                tr.guard = unsolved.Guard(kept, message)
             try:
+                prompt = await looking + prompt
+                tr.lines = await turn.work(_reader, prompt, parsed, turn.session_id)
+                if parsed is not None and (kept := await turn.work(_unsolved, parsed, turn.session_id)):
+                    tr.guard = unsolved.Guard(kept, message)
                 if turn.stopped.is_set():
                     return
                 await client.query(prompt, **ready)

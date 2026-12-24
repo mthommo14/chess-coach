@@ -48,7 +48,20 @@ from chess_coach import (
     training_plan,
     validate,
 )
-from chess_coach.coach import board, doing, engine, explain, facts, pgn, plan, setups, surprise, unsolved, walks
+from chess_coach.coach import (
+    board,
+    doing,
+    engine,
+    explain,
+    facts,
+    pgn,
+    plan,
+    setups,
+    streams,
+    surprise,
+    unsolved,
+    walks,
+)
 from chess_coach.lazy import sdk
 from chess_coach.stockfish import MATE_CP, win_pct
 from chess_coach.words import numbered
@@ -937,8 +950,13 @@ def _note_text(note: knowledge.Note, session_id: str | None) -> dict:
 
 
 def search_knowledge(args: dict, session_id: str | None) -> dict:
-    query = args.get("query", "")
-    found = notesearch.search(query, args.get("topic"), args.get("pattern"), args.get("limit", 5), args.get("level"))
+    query, only = args.get("query", ""), (args.get("topic"), args.get("pattern"), args.get("level"))
+    if query.strip():
+        looking = streams.gather(streams.Asked(query), fits=notesearch.fitting(*only))
+        if chosen := asyncio.run(looking):
+            chosen.given()
+            return chosen.result()
+    found = notesearch.search(query, *only[:2], args.get("limit", 5), only[2])
     out = {"notes": [{"id": n.id, "title": n.title, "about": n.about, "for": n.level} for n in found]}
     if found and query.strip():
         out["best"] = _note_text(found[0], session_id)
@@ -1833,7 +1851,7 @@ SPECS: list[Spec] = [
         "Look up anything about chess in the checked notes: rules, terms, tactics, mates, endgames, plans, openings "
         "and gambits, study, tournaments, famous games and players. Ask in the player's own words; spelling does not "
         "matter. `best` is the closest note in full, with boards you may show; `notes` lists the closest ones, to read "
-        "another when `best` is about something else.",
+        "another when `best` is about something else. When it returns `passages`, `about` says what they are.",
         {
             "type": "object",
             "properties": {

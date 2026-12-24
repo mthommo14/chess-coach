@@ -11,6 +11,7 @@ CHESS_COACH_PROVIDER=openrouter, and never by the key alone.
 import asyncio
 import collections
 import contextlib
+import dataclasses
 import json
 import logging
 import os
@@ -26,7 +27,7 @@ import httpx
 from chess_coach import state
 from chess_coach.coach import board as practice
 from chess_coach.coach import first as rules
-from chess_coach.coach import known, paid, proof, ready, reread, tools, trace
+from chess_coach.coach import known, paid, proof, ready, reread, streams, tools, trace
 from chess_coach.coach.first import First
 from chess_coach.coach.messages import (
     AssistantMessage,
@@ -112,6 +113,8 @@ class OpenRouterClient:
         self._aside: list[dict] = []  # an answer that was sent back and why; it is never stored
         self._question = self._opening = ""
         self._detail = self._general = self._on_the_board = False
+        self._look_up: streams.Asked | None = None
+        self._looked_up: streams.Context | None = None  # until its tool has told the model
         self._stop = asyncio.Event()
 
     async def connect(self) -> None:
@@ -126,12 +129,13 @@ class OpenRouterClient:
 
     async def query(
         self, prompt: str, question: str, first: Sequence[First], opening: str,
-        *, general: bool = False, on_the_board: bool = False, secret: str = "",
+        *, general: bool = False, on_the_board: bool = False, look_up: streams.Asked | None = None, secret: str = "",
     ) -> None:  # fmt: skip
         """`prompt` is the player's `question` with the board described before it. `first` are the tools the question
         plainly needs (`first.py`): they run before the model is asked. When they answer it, with `opening` before
         them, the model is not asked at all (`ready.py`). A `general` question may have its answer in the notes
-        (`known.py`). `secret` is the move a lesson or a puzzle asks them for, which no answer may name."""
+        (`known.py`), and `look_up` is what to look for in them (`streams.py`). `secret` is the move a lesson or a
+        puzzle asks them for, which no answer may name."""
         self._stop.clear()
         self._new = [{"role": "user", "content": prompt, "question": question}]
         self._ready: list[str] = []  # what the last tools say themselves, in words that are right as they stand
@@ -143,6 +147,7 @@ class OpenRouterClient:
         self._question, self._opening = question, opening
         self._detail = bool(MORE.search(self._question))
         self._general, self._on_the_board, self._secret = general, on_the_board, secret
+        self._look_up, self._looked_up = look_up, None
 
     async def interrupt(self) -> None:
         self._stop.set()
@@ -155,7 +160,12 @@ class OpenRouterClient:
             habit = ""
             if not self._first and (own := await self._example()):
                 self._first, habit = [own[0]], own[1]
+            looking = None if habit or not self._look_up else asyncio.create_task(self._from_the_notes(self._look_up))
             answers = await self._known() if self._general and not habit else ""
+            if looking and answers:
+                looking.cancel()
+            elif looking:
+                self._put_in(await looking)
             for first in self._first:
                 call = {"id": f"first_{uuid.uuid4().hex[:12]}", "type": "function",
                         "function": {"name": first.tool, "arguments": json.dumps(first.args)}}  # fmt: skip
@@ -248,6 +258,17 @@ class OpenRouterClient:
         answer = "\n\n".join(k.answer for k in found)
         return answer if known.is_the_same(self._question, found) or await self._covers(answer) else ""
 
+    async def _from_the_notes(self, asked: streams.Asked) -> streams.Context | None:
+        return await streams.gather(dataclasses.replace(asked, before=self._before()), http=self._http)
+
+    def _put_in(self, context: streams.Context | None) -> None:
+        """The passages that answer take the place of the note that the rules or `_known` would have the model read.
+        They come as the result of its own tool, so whatever checks an answer finds them where it finds the rest. It is
+        told as well that there are none, unless `_known` has named a note."""
+        named = any(f.tool == "read_knowledge" for f in self._first)
+        if context and (context.passages or not named):
+            self._first, self._looked_up = [First("search_knowledge", {"query": self._question})], context
+
     async def _covers(self, answer: str) -> bool:
         """Whether the checked answer says what they asked. When nobody can tell, the coach words its own."""
         body = self._body(
@@ -323,6 +344,10 @@ class OpenRouterClient:
             problem = f"There is no tool called {name}."
         if problem:
             return {"error": problem, "summary": problem}, False
+        if name == "search_knowledge" and (context := self._looked_up):
+            self._looked_up = None
+            context.given()
+            spec = dataclasses.replace(spec, run=lambda *_: context.result())
         return await asyncio.to_thread(tools.call, spec, args, self.session_id, board=True)
 
     def _proof(self, text: str, *, last: bool) -> tuple[str, str | None]:
