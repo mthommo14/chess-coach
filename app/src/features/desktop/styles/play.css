@@ -404,7 +404,8 @@
   }
 }
 
-@media (max-width: 699px) {
+/* A large phone on its side is as wide as a tablet, and has less room still for who has which colour under the kings. */
+@media (max-width: 699px), (max-height: 480px) {
   .kings {
     gap: var(--s-3);
   }
