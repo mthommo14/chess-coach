@@ -133,7 +133,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: 0;
+  /* As high as its moves: with 0 its row in two columns had no height, and the moves of the game were written over it. */
+  min-height: auto;
   margin: 2px 0 4px var(--num);
   padding: 2px 4px;
   border-radius: var(--r-row);
