@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useAppearance, wornColor } from '../appearance';
-import { isSettingUp, newGame } from '../board/play/open';
+import { isSettingUp } from '../board/play/open';
 import { Table } from '../board/play/Table';
 import { hasSides } from '../board/sides';
 import { Stage } from '../board/Stage';
@@ -80,7 +80,7 @@ export function Workspace() {
 
   const moved = useKept();
   // The board of an open page has its place on a table. A phone has room for it only where one thing of the page is open.
-  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, up, list: listOver, typing: typing?.height ?? null, finding: finding?.height ?? null };
+  const lying: Lying = { page: library === null ? null : settingUp ? 'large' : !phone || (looking && opened) ? 'board' : 'none', names, up, list: listOver, typing: typing?.height ?? null };
   const plan = planOf(frame, lying, moved);
   const { things } = plan;
   useTable(plan, lying, moved);

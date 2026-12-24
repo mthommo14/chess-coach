@@ -20,9 +20,9 @@ import { Edge, Ranks } from './Edge';
 import { aheadOf, courseOn, refusedOf, solvedOf } from './onShow';
 import { overlayOf } from './overlay';
 import { usePen } from './pen';
-import { refuse } from './refusal';
 import { isSettingUp } from './play/open';
 import { SetBoard } from './play/SetBoard';
+import { refuse } from './refusal';
 import { saidOn } from './said';
 import { SideLine } from './SideLine';
 import { listenForTouch } from './sound';
@@ -30,7 +30,6 @@ import { listenForTouch } from './sound';
 /** `names` is where both sides stand at the board, because the scoresheet does not have them. */
 export function Stage({ size, names }: { readonly size: number; readonly names: Plan['names'] }) {
   const orientation = useBoard().orientation;
-  useEffect(listenForTouch, []);
   const settingUp = usePick(isSettingUp);
   useEffect(listenForTouch, []);
   if (settingUp) return <div className="on-stage"><Ranks orientation={orientation} /><SetBoard size={size} orientation={orientation} /></div>;
