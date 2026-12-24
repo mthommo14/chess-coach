@@ -22,6 +22,11 @@ It suits players who want a safe answer to 2.Nf3 with little to learn.
   It is very solid and a little dry.
   After White takes on e5, first chase the knight with 3...d6 and only then take on e4.
   Take at once, and after 4.Qe2 a careless knight move loses your queen to a discovered check.
+- Should I answer 2.Nf3 with the Petrov or with the knight to c6?
+  Both are sound.
+  The knight to c6 leads to many kinds of games, the Italian and the Spanish among them, and teaches more.
+  The Petrov has less to learn and is drier.
+  Take it if you want peace with Black.
 
 ## Boards
 

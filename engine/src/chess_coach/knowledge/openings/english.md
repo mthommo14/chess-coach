@@ -21,6 +21,9 @@ It suits patient players who like to choose the structure late.
   It is entirely sound and more about plans than long lines.
   White fights for d5 from the side with 1.c4 and keeps the centre pawns back.
   It often turns into openings that begin with 1.d4, so it helps to know those.
+- Why do people play 1.c4 instead of a centre pawn?
+  The c-pawn fights for d5 from the side, and White keeps the centre pawns back until it is clear where they belong.
+  It avoids much of the theory of 1.e4, and can still turn into a 1.d4 opening later.
 
 ## Boards
 

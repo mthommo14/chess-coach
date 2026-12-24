@@ -67,6 +67,11 @@ A small lead in development counts for little in a closed position and a lot in 
   When both sides have their pieces out and the kings are safe, often somewhere between move 10 and move 15.
   A good sign is that your rooks see each other along the back row.
   From then on you need a plan.
+- Can I attack when I am behind in development?
+  Better not.
+  An attack needs more pieces there than they have defenders, and yours are still at home.
+  When you open lines now, their pieces use them first.
+  Keep the centre closed, bring the pieces out, castle, and then look again.
 
 ## Practise
 

@@ -23,6 +23,10 @@ Many games at club level are won from lost positions, so keep setting problems w
   Make it hard: keep pieces on, look for counterplay, and set one problem after another.
   Winning positions are thrown away all the time below master level.
   Check what your opponent threatens first, and do not hurry.
+- All my pieces are tied down to defending. What do I do?
+  Look which single weakness they all guard, and ask whether you can give it up for activity.
+  Trade one of the attackers, or give the pawn and use the time to get a rook or a knight into play.
+  Just waiting usually loses slowly.
 
 ## Practise
 

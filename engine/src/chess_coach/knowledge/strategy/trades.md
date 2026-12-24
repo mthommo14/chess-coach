@@ -30,6 +30,11 @@ A trade that brings an enemy piece to a better square is often a small gift.
   Trading pieces so that the position gets easier to play.
   It is right when you are ahead in material or when you are under attack.
   When you are behind or have the attack yourself, keep the pieces on.
+- Should I take back with a piece or with a pawn?
+  Look at what each one leaves behind.
+  A piece keeps your pawns healthy and comes into play.
+  A pawn can hold more of the centre and opens a line for a rook, but it may leave a weak pawn.
+  Near your king, choose the way that keeps him covered.
 
 ## Practise
 

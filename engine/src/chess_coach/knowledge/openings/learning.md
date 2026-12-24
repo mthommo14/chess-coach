@@ -48,6 +48,10 @@ Most games below master level leave known theory early, so the first ten moves n
   Ideas first: where each piece goes and which pawn push you are aiming for.
   Learn the exact order only in sharp lines, where one slip loses something.
   If two orders both seem fine, ask what the opponent can do against each.
+- How do I know when I am out of book?
+  You are out of book when you no longer know the reason for the next move, and that is normal.
+  From there look at what their last move attacks, and go on with the usual aims: centre, pieces out, castle.
+  After the game look up that one move.
 
 ## Practise
 
