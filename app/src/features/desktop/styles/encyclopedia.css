@@ -48,7 +48,8 @@
 /* A topic can have many. Those out of sight are not drawn. */
 .encyclopedia .item {
   content-visibility: auto;
-  contain-intrinsic-size: auto 75px;
+  /* As high as the picture, and its padding comes to that. */
+  contain-intrinsic-size: auto 59px;
 }
 /* With the contents beside the page nothing has to say them again. */
 @container contents (min-width: 580px) {

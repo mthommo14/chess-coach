@@ -578,6 +578,9 @@ That menu is at the head of the coach's sheet, on a phone too.
   An answer goes on the page the moment it is there, also when the shape has only just begun to come in.
   It is still so pale by then that nothing flashes.
   With less motion the shape is there at once, after half a second.
+- Nothing on a page moves when its answer comes.
+  Small boards that are on their way have the size and the place of those that come, on a phone too, where the button of the page stands over them.
+  A line that gets its words later is as high before, and what stands at the end of a page comes with what is over it.
 
 ### The first screen
 

@@ -408,33 +408,64 @@
   grid-template-columns: repeat(auto-fill, minmax(max(132px, 17%), 1fr));
   gap: var(--s-5) var(--s-4);
 }
+.page > .skeleton.of-boards {
+  --grey: linear-gradient(var(--press), var(--press));
+  margin-top: 18px;
+}
 /* Right under the name of the page they come after its sentence, and in the lessons after the name of the path too. */
 .page > .skeleton.of-boards::before {
   content: '';
   grid-column: 1 / -1;
-  height: 42px;
+  height: 48px;
   background:
-    linear-gradient(var(--press), var(--press)) 0 0 / min(260px, 60%) 13px no-repeat,
-    linear-gradient(var(--press), var(--press)) 0 24px / min(520px, 90%) 11px no-repeat;
+    var(--grey) 0 0 / min(260px, 60%) 13px no-repeat,
+    var(--grey) 0 26px / min(520px, 90%) 11px no-repeat;
 }
 .lessons .page > .skeleton.of-boards::before {
-  height: 116px;
+  height: 122px;
   background:
-    linear-gradient(var(--press), var(--press)) 0 0 / min(220px, 54%) 13px no-repeat,
-    linear-gradient(var(--press), var(--press)) 0 24px / min(600px, 94%) 11px no-repeat,
-    linear-gradient(var(--press), var(--press)) 0 49px / min(240px, 46%) 11px no-repeat,
-    linear-gradient(var(--press), var(--press)) 0 106px / min(230px, 56%) 13px no-repeat;
+    var(--grey) 0 0 / min(220px, 54%) 13px no-repeat,
+    var(--grey) 0 26px / min(600px, 94%) 11px no-repeat,
+    var(--grey) 0 51px / min(240px, 46%) 11px no-repeat,
+    var(--grey) 0 112px / min(230px, 56%) 13px no-repeat;
 }
+/* With no board beside the page, the button for the one that is meant stands in the page too: this is the room for it. */
+.app:not([data-hold='table']) .page > .skeleton.of-boards::before {
+  height: 122px;
+  background-position: 0 9px, 0 37px;
+}
+.app:not([data-hold='table']) .lessons .page > .skeleton.of-boards::before {
+  height: 196px;
+  background-position: 0 9px, 0 37px, 0 62px, 0 182px;
+}
+/* A board is as high here as it will be, with its name under it. */
 .skeleton.of-boards > i {
   width: auto;
   height: auto;
-  aspect-ratio: 5 / 6;
-  background: linear-gradient(var(--press), var(--press)) top / 100% calc(100% - 34px) no-repeat, linear-gradient(var(--press), var(--press)) 0 calc(100% - 4px) / 62% 12px no-repeat;
+  background: none;
+}
+.skeleton.of-boards > i::before {
+  content: '';
+  display: block;
+  width: 100%;
+  width: round(down, 100%, 8px);
+  aspect-ratio: 24 / 25;
+  border-radius: var(--r-mark);
+  background: var(--press);
+}
+.skeleton.of-boards > i::after {
+  content: '';
+  display: block;
+  width: 62%;
+  height: 12px;
+  margin: 14px 0 4px;
+  border-radius: var(--r-mark);
+  background: var(--press);
 }
 /* Most lessons have a name of two lines, and how long they take under it. */
-.lessons .skeleton.of-boards > i {
-  aspect-ratio: 144 / 218;
-  background: linear-gradient(var(--press), var(--press)) top / 100% calc(100% - 68px) no-repeat, linear-gradient(var(--press), var(--press)) 0 calc(100% - 41px) / 78% 12px no-repeat;
+.lessons .skeleton.of-boards > i::after {
+  width: 78%;
+  margin-bottom: 42px;
 }
 .skeleton.of-entries {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
@@ -493,8 +524,34 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+  .skeleton.of-boards > i::after {
+    margin-bottom: 24px;
+  }
   .filter {
     margin-block: -12px;
     padding-block: 12px;
+  }
+}
+
+/* On a phone the sentence takes a line more, and the two buttons of the puzzles stand under the name of the page. */
+@media (max-width: 430px) {
+  .puzzles .page > .skeleton.of-boards {
+    margin-top: 8px;
+  }
+  .app:not([data-hold='table']) .puzzles .page > .skeleton.of-boards::before {
+    height: 202px;
+    background:
+      var(--grey) 0 64px / 72% 13px no-repeat,
+      var(--grey) 0 92px / 96% 11px no-repeat,
+      var(--grey) 0 117px / 76% 11px no-repeat;
+  }
+  .app:not([data-hold='table']) .lessons .page > .skeleton.of-boards::before {
+    height: 221px;
+    background:
+      var(--grey) 0 9px / 54% 13px no-repeat,
+      var(--grey) 0 37px / 96% 11px no-repeat,
+      var(--grey) 0 62px / 92% 11px no-repeat,
+      var(--grey) 0 87px / 46% 11px no-repeat,
+      var(--grey) 0 207px / 62% 13px no-repeat;
   }
 }

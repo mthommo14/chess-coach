@@ -39,6 +39,15 @@ test('who somebody is can be put right where it is said', () => {
   expect(html).not.toContain('Remove');
 });
 
+test('what the app is stands at the end, and is not there before what comes over it', () => {
+  provide('player', null);
+  const waiting = page();
+  expect(waiting).toContain('Loading what I know about you');
+  expect(waiting).not.toContain('About ChessBrain');
+  provide('player', player);
+  expect(page()).toMatch(/About ChessBrain and its licences<\/a><\/p><\/div>/);
+});
+
 test('without an account the page asks for one', () => {
   provide('player', { ...player, site: null, username: '' });
   const html = page();

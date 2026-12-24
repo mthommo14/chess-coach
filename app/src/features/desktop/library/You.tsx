@@ -74,7 +74,8 @@ function Mine({ called }: { readonly called: string }) {
   return (
     <Page name={called} lead={player ? levelWords(player) : undefined} about={player ? gamesWords(player) : undefined}>
       {player ? <Known player={player} /> : error ? <Failed onRetry={() => reload('player')}>{error}</Failed> : <Skeleton label="Loading what I know about you" rows={6} />}
-      <p className="licences"><a href={ABOUT} target="_blank" rel="noopener">About ChessBrain and its licences</a></p>
+      {/* It stands at the end, and what comes over it would push it away. */}
+      {player || error ? <p className="licences"><a href={ABOUT} target="_blank" rel="noopener">About ChessBrain and its licences</a></p> : null}
     </Page>
   );
 }

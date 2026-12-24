@@ -118,7 +118,8 @@ function Against({ confidence }: { readonly confidence: Parameters<typeof agains
         {opponents.map(({ value, label, detail }, index) => (
           <button key={value} type="button" role="radio" aria-checked={index === at} tabIndex={index === at ? 0 : -1} onClick={() => wish({ against: value })}>
             <b>{label}</b>
-            <small>{detail}</small>
+            {/* Its line is there before the words are, so that the name does not go up when they come. */}
+            <small>{detail || '\u00a0'}</small>
           </button>
         ))}
       </div>
