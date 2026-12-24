@@ -97,9 +97,12 @@ function meaning({ key, code, ctrlKey, metaKey, altKey, shiftKey }: Key, { over,
   // The Alt Gr key is Ctrl and Alt together, and writes a letter.
   if ((ctrlKey || metaKey) && altKey) return null;
   if (ctrlKey || metaKey) {
-    if (key.toLowerCase() === 'k') return 'search';
+    // With Shift as well they are the browser's: its bookmarks, its tools.
+    if (shiftKey) return null;
+    const letter = key.toLowerCase();
+    if (letter === 'k') return 'search';
     if (over) return null;
-    return key === 'z' ? (!typing || empty ? 'undo' : null) : (WITH_CTRL[key.toLowerCase()] ?? null);
+    return letter === 'z' ? (!typing || empty ? 'undo' : null) : (WITH_CTRL[letter] ?? null);
   }
   if (over) return null;
   if (altKey) {

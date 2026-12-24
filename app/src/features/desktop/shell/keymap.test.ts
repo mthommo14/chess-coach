@@ -62,6 +62,12 @@ test('Ctrl Z takes back what the page has done, and in a text what was written',
   expect(press('z', { ctrlKey: true, altKey: true })).toBeNull();
 });
 
+test('with Ctrl and Shift together a letter is the browser\'s, and Caps Lock changes nothing', () => {
+  // The bar of bookmarks, the tools of whoever builds pages, a page in private, and what was taken back once more.
+  for (const key of ['B', 'J', 'K', 'Z']) expect(press(key, { ctrlKey: true, shiftKey: true })).toBeNull();
+  expect(['K', 'B', 'J', 'Z'].map((key) => press(key, { ctrlKey: true }))).toEqual(['search', 'list', 'alone', 'undo']);
+});
+
 test('with Alt it goes from thread to thread, from an empty text box too', () => {
   const empty = { typing: true, empty: true, onNothing: false };
   expect(press('ArrowUp', { altKey: true }, empty)).toBe('threadBefore');
