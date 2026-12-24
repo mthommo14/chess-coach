@@ -172,6 +172,12 @@
     max-width: none;
   }
 }
+/* The board takes the whole width of a phone, and the words begin where those over and under them do. */
+@media (max-width: 599px) {
+  .app.first[data-hold='phone'] .under-it {
+    padding: 10px 13px 0;
+  }
+}
 /* On a low phone nothing stands under the board, and everything keeps to one line, so that there is room for the answers.
    geometry.ts has the same height. */
 @media (max-height: 800px) {
