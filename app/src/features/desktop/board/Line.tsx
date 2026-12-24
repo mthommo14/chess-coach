@@ -22,10 +22,12 @@ function place(line: HTMLElement) {
  * The moves on one line, the one on the board filled. It scrolls by itself. The Tab key stops once, at the move on the
  * board, and from there the arrow keys are those of the page: they step, and the focus goes along.
  */
-export function Line({ plies, at, sentence, onPick }: {
+export function Line({ plies, at, point = null, sentence, onPick }: {
   readonly plies: readonly Ply[];
   /** How many of them are on the board. */
   readonly at: number;
+  /** The one that what the coach shows is about, with more after it. */
+  readonly point?: number | null;
   /** What stands there while there are no moves. */
   readonly sentence: string | null;
   readonly onPick: (at: number) => void;
@@ -52,13 +54,13 @@ export function Line({ plies, at, sentence, onPick }: {
     <div ref={root} className="line" role={count > 0 ? 'group' : undefined} aria-label={count > 0 ? 'Moves' : undefined}>
       {count === 0 && sentence ? <span className="clip">{sentence}</span> : null}
       {plies.map((ply) => (
-        <Move key={ply.at} ply={ply} current={ply.at === at} later={ply.at > at} stop={ply.at === stop} onPick={onPick} />
+        <Move key={ply.at} ply={ply} current={ply.at === at} later={ply.at > at} point={ply.at === point} stop={ply.at === stop} onPick={onPick} />
       ))}
     </div>
   );
 }
 
-function Move({ ply, current, later, stop, onPick }: { readonly ply: Ply; readonly current: boolean; readonly later: boolean; readonly stop: boolean; readonly onPick: (at: number) => void }) {
+function Move({ ply, current, later, point, stop, onPick }: { readonly ply: Ply; readonly current: boolean; readonly later: boolean; readonly point: boolean; readonly stop: boolean; readonly onPick: (at: number) => void }) {
   const { san, number, grade } = ply;
   const symbol = grade ? GRADE_SYMBOL[grade] : undefined;
   return (
@@ -70,8 +72,8 @@ function Move({ ply, current, later, stop, onPick }: { readonly ply: Ply; readon
       ) : null}
       <button
         type="button"
-        className={`ply${current ? ' on' : ''}${later ? ' later' : ''}`}
-        aria-label={`${number ? `${number} ` : ''}${sayMove(san)}${grade && symbol ? `, ${gradeName(grade).toLowerCase()}` : ''}`}
+        className={`ply${current ? ' on' : ''}${later ? ' later' : ''}${point ? ' point' : ''}`}
+        aria-label={`${number ? `${number} ` : ''}${sayMove(san)}${grade && symbol ? `, ${gradeName(grade).toLowerCase()}` : ''}${point ? ', the point of the line' : ''}`}
         aria-current={current || undefined}
         tabIndex={stop ? 0 : -1}
         onClick={() => onPick(ply.at)}

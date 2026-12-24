@@ -81,12 +81,16 @@ test('the second of two quick presses is not for the button that has come in its
 describe('a puzzle', () => {
   const puzzle = (phase: string | null, index = 0) => board({ kind: 'puzzles', session: { set: { puzzles: [{}, {}] }, index, puzzle: phase && { phase } } });
   test.each(['intro', 'solving', 'replying'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Hint, Show me | Skip'));
-  test('while it is shown', () => expect(row(puzzle('revealing'))).toBe('Hint (off), Show me (off) | Skip (off)'));
+  test('while the answer plays there is a way on and a pause, and the way on stays where it is after it', () => {
+    expect(row(puzzle('revealing'))).toBe('Next puzzle (ink) | Pause');
+    expect(row(puzzle('revealing', 1))).toBe('See how it went (ink) | Pause');
+  });
   test.each(['solved', 'failed', 'skipped'])('%s', (phase) => expect(row(puzzle(phase))).toBe('Next puzzle (ink) | Try it again'));
   test('the last one leads to the count', () => expect(row(puzzle('solved', 1))).toBe('See how it went (ink) | Try it again'));
   test('one by itself has none after it', () => {
     const single = (phase: string) => board({ kind: 'puzzles', session: { set: { puzzles: [{}] }, index: 0, puzzle: { phase } } });
     expect(row(single('solving'))).toBe('Hint, Show me | ');
+    expect(row(single('revealing'))).toBe('Pause | ');
     expect(row(single('solved'))).toBe('Try it again | ');
   });
   test('practice without an end always has a next one', () => {

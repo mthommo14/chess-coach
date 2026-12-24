@@ -125,9 +125,12 @@ export function playNext(board: Board): Board {
   const { show } = board;
   if (!show?.playing) return board;
   if (show.at < show.until) return { ...board, show: { ...show, at: show.at + 1 } };
-  // A line that goes on past its point stops there, for the player to step on.
-  return show.until < show.steps.length && show.kind === 'line' ? { ...board, show: { ...show, playing: false } } : endShow(board);
+  // It stops at its point, for the player to play on or to step.
+  return pointOf(show) !== null ? { ...board, show: { ...show, playing: false } } : endShow(board);
 }
+
+/** How far into a line its point is, where it stops by itself with more to come. Null for one that is played whole. */
+export const pointOf = ({ kind, until, steps }: Show): number | null => (kind === 'line' && until < steps.length ? until : null);
 
 /** Plays on from here, from the start again when it has reached the end. */
 export function playShow(board: Board): Board {
@@ -204,7 +207,8 @@ export function showEvent(board: Board, event: BoardEvent, playing: boolean): Bo
       highlights: event.highlights,
       event: event.id,
       steps: event.moves.map((move) => ({ uci: move.uci, san: move.san, says: move.note, attacks: [], cp: null })),
-      ...(event.point ? { until: event.point } : {}),
+      // Without a point it is played whole (docs/api.md).
+      until: event.point ?? event.moves.length,
     },
     playing,
   );

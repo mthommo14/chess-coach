@@ -638,9 +638,6 @@
   color: var(--ink);
   font-weight: 600;
 }
-.engine .depth {
-  padding: 0 4px;
-}
 :is(.engine, .lines) .next {
   padding: 0 3px;
 }
@@ -886,6 +883,23 @@
 }
 :is(.line, .moves) .ply.on em {
   color: inherit;
+}
+/* Where a line of the coach makes its point: a dot under the move. */
+.line .ply.point {
+  position: relative;
+}
+.line .ply.point::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.line .ply.point.on::after {
+  background: var(--on-accent);
 }
 :is(.line, .moves) .ply:focus-visible {
   outline-offset: -2px;

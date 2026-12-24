@@ -179,6 +179,20 @@ export function actOnPuzzle(board: Board, action: PuzzleAction): Board {
   return { ...board, subject: withSession(next), line: { ...board.line, moves, cursor: atEnd ? moves.length : Math.min(board.line.cursor, moves.length) } };
 }
 
+/**
+ * An answer that plays by itself is there at once, for who goes on to the next puzzle or stops it. The board stays at the
+ * move it had got to, with the rest to step through.
+ */
+export function answerWhole(board: Board, now: number): Board {
+  let next = board;
+  while (sessionOf(next)?.puzzle?.phase === 'revealing') {
+    const played = actOnPuzzle(next, { type: 'auto_move_played', now });
+    if (played === next) return board;
+    next = played;
+  }
+  return next === board ? board : { ...next, line: { ...next.line, cursor: board.line.cursor } };
+}
+
 export function attemptSaved(board: Board): Board {
   const session = sessionOf(board);
   return session?.pendingAttempt ? { ...board, subject: withSession({ ...session, pendingAttempt: null }) } : board;

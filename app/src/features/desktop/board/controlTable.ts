@@ -119,16 +119,15 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       if (!phase) return { left: [{ act: 'again', look: 'ink', label: 'Once more', hotkey: 'Enter' }], right: [] };
       // One by itself has none after it.
       const single = !session.set.endless && session.set.puzzles.length === 1;
+      const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
+      const next = last ? { ...NEXT, label: 'See how it went' } : NEXT;
+      // Nobody has to watch the answer to its end, and the way on is where it will be after it.
+      if (phase === 'revealing') return single ? { left: [PAUSE], right: [] } : { left: [next], right: [PAUSE] };
       if (phase === 'solved' || phase === 'failed' || phase === 'skipped') {
         if (single) return { left: [{ act: 'again', look: 'quiet', label: 'Try it again', icon: 'rotate-ccw' }], right: [] };
-        const last = !session.set.endless && session.index >= session.set.puzzles.length - 1;
-        return {
-          left: [last ? { ...NEXT, label: 'See how it went' } : NEXT],
-          right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }],
-        };
+        return { left: [next], right: [{ act: 'again', look: 'bare', label: 'Try it again', icon: 'rotate-ccw' }] };
       }
-      const shown = phase === 'revealing';
-      return { left: [off(HINT, shown), off(SHOW, shown)], right: single ? [] : [off({ act: 'skip', look: 'bare', label: 'Skip' }, shown)] };
+      return { left: [HINT, SHOW], right: single ? [] : [{ act: 'skip', look: 'bare', label: 'Skip' }] };
     }
 
     case 'lesson': {

@@ -3,10 +3,10 @@ import type { BoardEvent, TriedMove } from '@/api/types';
 import { canMove, move } from './moves';
 import { canStep, lineFrom, shownFen, shownMove, step } from './line';
 import {
-  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
+  endShow, endTrial, holdFor, isAsked, judge, leaveShow, makeShow, outOf, pauseShow, playLead, playNext, playShow, pointOf, retryMove, scoreStep, showEvent, startShow, startTrial, triedFirst, tryMove,
 } from './layers';
 import { freeBoard, newBoard, START_FEN, type Board } from './model';
-import { conceals } from './status';
+import { conceals, stripOf } from './status';
 
 const moves = (text: string) => text.split(' ').map((uci) => ({ uci }));
 const game = (cursor: number): Board => ({
@@ -138,7 +138,22 @@ describe('what the coach puts on the board', () => {
   test('a line stops where it makes its point, and plays on when asked', () => {
     const at = playNext(playNext(showEvent(freeBoard('a'), event, true)));
     expect(at.show).toMatchObject({ at: 1, playing: false, event: 'e1' });
+    // It says so, and asks: nobody has to find out that a button is there.
+    expect(pointOf(at.show!)).toBe(1);
+    expect(stripOf(at).left).toBe('Here is the point. Play on?');
+    expect(stripOf(playShow(at)).left).toBe('The coach is showing you');
     expect(playNext(playShow(at)).show!.at).toBe(2);
+    expect(stripOf(step(at, 1)).left).toBe('That is the whole line');
+    expect(stripOf(step(at, -1)).left).toBe('Go on when you like.');
+  });
+
+  test('a line without a point is played whole, however long it is', () => {
+    const long = steps('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6').map(({ uci, san }) => ({ uci, san, note: null }));
+    let at = showEvent(freeBoard('a'), { ...event, point: null, moves: long }, true);
+    expect(pointOf(at.show!)).toBeNull();
+    for (let count = 0; count < long.length; count += 1) at = playNext(at);
+    expect(at.show).toMatchObject({ at: long.length, playing: true });
+    expect(playNext(at).show).toBeNull();
   });
 
   test('a move to find is a trial of its own', () => {

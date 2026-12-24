@@ -65,7 +65,10 @@ export function saidOn(board: Board, strip: Pick<Strip, 'left'>): Said {
   if (game !== null) return { news: game, asks: '' };
   const line = lineOn(board);
   const move = saidOf(line);
-  if (board.show) return { news: sentences([`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
+  if (board.show) {
+    const stands = !board.show.playing && board.show.steps.length > 0;
+    return { news: sentences(stands ? [line.cursor > 0 ? move : '', strip.left] : [`${strip.left}${line.cursor > 0 ? `: ${move}` : ''}`]), asks: '' };
+  }
   if (!isSaidOver(board)) {
     // A game says its own hint, also before its first move.
     const hint = board.subject.kind === 'play' && !isGame(board) ? hintOf(board, shownFen(board)) : null;

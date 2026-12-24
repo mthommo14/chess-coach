@@ -11,6 +11,7 @@ import type { Evaluation } from '../drive/evaluation';
 import { useEvaluation } from '../drive/useEvaluation';
 import { analysisOf, engine, useEngine } from '../engine/engine';
 import { gradeOf, type Grade } from '../reviewModel';
+import { pointOf } from '../store/layers';
 import { shownFen, shownMove } from '../store/line';
 import type { Board } from '../store/model';
 import { canMove } from '../store/moves';
@@ -161,7 +162,7 @@ function Moves({ board, review, ai, said }: { readonly board: Board; readonly re
     <div className="track">
       <div onFocus={() => setReading(true)} onBlur={() => setReading(false)}>
         <About board={board} review={review} ai={ai} />
-        <Line plies={board.caption && !board.trial && !board.show ? [] : pliesOf(line, gradesFor(board, review, labels))} at={line.cursor} sentence={sentenceFor(board)} onPick={stepTo} />
+        <Line plies={board.caption && !board.trial && !board.show ? [] : pliesOf(line, gradesFor(board, review, labels))} at={line.cursor} point={board.show && pointOf(board.show)} sentence={sentenceFor(board)} onPick={stepTo} />
       </div>
       <Controls />
       <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>

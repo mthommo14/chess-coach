@@ -56,9 +56,12 @@ test('that a move mates is said once', () => {
 });
 
 test('what the coach shows is not taken for a move of the game', () => {
-  const show = makeShow({ kind: 'line', title: 'Knight out', start: START_FEN, steps: [{ uci: 'g1f3', san: 'Nf3', cp: null, says: null, attacks: [] }] }, false);
+  const steps = [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'g8f6', san: 'Nf6' }].map((move) => ({ ...move, cp: null, says: null, attacks: [] }));
+  const show = makeShow({ kind: 'line', title: 'Knight out', start: START_FEN, steps, until: 1 }, true);
   expect(said(startShow(freeBoard('b'), { ...show, at: 0 }))).toBe('The coach is showing you.');
   expect(said(startShow(freeBoard('b'), { ...show, at: 1 }))).toBe('The coach is showing you: White, knight f3.');
+  // Once it stands still the move comes first, and then what is asked.
+  expect(said(startShow(freeBoard('b'), { ...show, at: 1, playing: false }))).toBe('White, knight f3. Here is the point. Play on?');
 });
 
 test('where the pieces are, side by side', () => {

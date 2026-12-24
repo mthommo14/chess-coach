@@ -11,7 +11,7 @@ import { canMove, move } from './moves';
 import { engineMove, gameFrom, playFen, positionBoard } from './play';
 import { conceals, contextOf, controllerOf, failedOf, isGone, isLoading, stripOf, wayBack } from './status';
 import {
-  actOnPuzzle, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
+  actOnPuzzle, answerWhole, beginDrill, chooseBranch, drillAnswer, drillOf, gameBoard, gameLoaded, isUnsolved, lessonBoard, lessonLoaded, missOf, openPuzzle, playedBoard, puzzleAgain, sessionOf, setBoard, setLoaded, sharedMoves,
 } from './subjects';
 
 const PUZZLES = fixtures as unknown as Puzzle[];
@@ -186,6 +186,18 @@ describe('a puzzle', () => {
     const last = actOnPuzzle(again, { type: 'skip', now: 5 });
     expect(sessionOf(last)!.progress.results).toEqual(first.progress.results);
     expect(sessionOf(last)!.pendingAttempt).toBeNull();
+  });
+
+  test('an answer that plays can be stopped: the rest is there to step through, and it counts as shown', () => {
+    const playing = actOnPuzzle(actOnPuzzle(opened(), { type: 'reveal', now: 1 }), { type: 'auto_move_played', now: 2 });
+    expect(stripOf(playing).left).toBe('The answer');
+    const stopped = answerWhole(playing, 3);
+    expect(stopped.line.cursor).toBe(playing.line.cursor);
+    expect(stopped.line.moves.length).toBe(1 + FORK.solution.length);
+    expect(sessionOf(stopped)).toMatchObject({ puzzle: { phase: 'failed' }, pendingAttempt: { puzzle_id: FORK.id, result: 'failed' } });
+    // And nobody has to see it to its end before the next one.
+    expect(contextOf(openPuzzle(stopped, 1, 4))).toMatch(/^Puzzle 2/);
+    expect(answerWhole(opened(), 3)).toEqual(opened());
   });
 
   test('is told with its wrong tries', () => {

@@ -29,7 +29,7 @@ import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn,
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
 import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
-import { actOnPuzzle, aiBoard, aiTitle, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
+import { actOnPuzzle, aiBoard, aiTitle, answerWhole, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard } from '../store/walk';
 import { newId, workspace } from '../store/workspace';
@@ -191,7 +191,7 @@ export function closeBoard(id: string) {
   if (!home || !board || home.boards.length < 2) return;
   update((space) => threads.closeBoard(space, id));
   if (threads.isBlank(board)) return;
-  showToast('Closed.', { action: { label: 'Undo', run: () => update((space) => threads.addBoard(space, home.id, board)) } });
+  showToast('Closed.', { of: home.id, action: { label: 'Undo', run: () => update((space) => threads.addBoard(space, home.id, board)) } });
 }
 
 // ---------- opening something, in the thread that has it already or in a new one ----------
@@ -316,7 +316,7 @@ export const goBack = () => change(outOf);
 /** Stops whatever plays by itself. */
 export function pause() {
   const { subject } = workspace.onShow();
-  change((board) => hold(pauseShow(board)));
+  change((board) => answerWhole(hold(pauseShow(board)), now()));
   if (subject.kind === 'ai' && subject.status === 'playing') void tellAiGame(subject.id, 'pause');
 }
 
@@ -412,6 +412,8 @@ function toPuzzle(how: (board: Board) => Board) {
 }
 export const openPuzzleAt = (index: number) => toPuzzle((board) => openPuzzle(board, index, now()));
 export function nextPuzzle() {
+  // Its answer can still be playing, and the puzzle counts as shown all the same.
+  change((board) => answerWhole(board, now()));
   const board = workspace.onShow();
   const session = sessionOf(board);
   const wants = wantsMore(board);
@@ -468,7 +470,7 @@ export function noWarnings() {
 export function resign() {
   const before = workspace.onShow();
   change(resigned);
-  if (workspace.onShow() !== before) showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { action: { label: 'Undo', run: () => change(() => before, before.id) } });
+  if (workspace.onShow() !== before) showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
 /** The same position against Stockfish once more, or the same line of a drill. */
@@ -482,7 +484,7 @@ export function playAgain() {
   const thread = workspace.active();
   // Between what was said of the last game and what will be said of this one.
   if (thread.chat.items.length > 0) tell(thread.id, [{ kind: 'notice', id: game, text: 'A new game.', createdAt: new Date().toISOString() }]);
-  showToast('A new game.', { action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
+  showToast('A new game.', { of: thread.id, action: { label: 'Undo', run: () => backTo(before, thread.id, game) } });
 }
 
 /** The game before is on its board again, and nothing in the talk says that another one began. */

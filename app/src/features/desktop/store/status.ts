@@ -6,9 +6,9 @@ import type { PuzzleState } from '@/features/puzzle/puzzleMachine';
 import { endingWords, pauseWords, wonBy } from '../aiModel';
 import { riskTitle } from '../board/play/risk';
 import { drillTurn } from '../drill';
-import { isAsked, isLeading } from './layers';
+import { isAsked, isLeading, pointOf } from './layers';
 import { endingOf, fenAt, moveName, nameAt, showName, shownFen, shownLine } from './line';
-import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView } from './model';
+import { colorName, other, START_FEN, turnOf, type AiSubject, type Board, type LibraryView, type Show } from './model';
 import { AGAINST, isAgainst, isGame, isTwo, opponentStep, owesMove, playEnding, playFen, winnerOf } from './play';
 import { drillOf, isMyAiGame, isMyAiMove, isUnsolved, missOf } from './subjects';
 import { phaseOf, walkQuestion } from './walk';
@@ -92,6 +92,7 @@ function aboutPuzzle({ puzzle, phase, revealed }: PuzzleState, missed: boolean, 
     return { left: phase === 'solved' ? (puzzle.themes.some((theme) => theme.startsWith('mate')) ? 'Checkmate' : 'Solved') : 'The answer', right: from };
   }
   const right = revealed ? 'engine' : NO_ENGINE;
+  if (phase === 'revealing') return { left: 'The answer', right };
   const side = colorName(puzzle.orientation);
   if (missed) return { left: 'Not that one. Your move', right };
   if (puzzle.kind === 'safe_move' && puzzle.acceptable.length > 1) return { left: `${side} to play. ${puzzle.acceptable.length} moves are good here.`, right };
@@ -155,6 +156,14 @@ function aboutPlay(board: Board, down: boolean): Pick<Strip, 'side' | 'left' | '
   return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
 }
 
+/** A line of the coach. It says that it stands still, or somebody waits for the next move of it. */
+function showing(show: Show): string {
+  const { at, steps, playing } = show;
+  if (playing || steps.length === 0) return 'The coach is showing you';
+  if (at === steps.length) return 'That is the whole line';
+  return at === pointOf(show) ? 'Here is the point. Play on?' : 'Go on when you like.';
+}
+
 /** The line over the board: what is going on there at the left, and the engine or a fact at the right. */
 export function stripOf(board: Board, { review = null, ai = null, gone = false, failed = null, down = false, left = false }: { readonly review?: GameReview | null; readonly ai?: AiGame | null; readonly gone?: boolean; /** Why what it is for is not here (`failedOf`). */ readonly failed?: string | null; /** The browser's Stockfish did not start. */ readonly down?: boolean; /** Seen from a page, and not in its thread. */ readonly left?: boolean } = {}): Strip {
   const who = controllerOf(board);
@@ -162,7 +171,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
   const fen = shownFen(board);
   const strip = (left: string, right: Strip['right'] = isUnsolved(board) ? NO_ENGINE : 'engine', side: Color | null = null): Strip => ({ who, side, left, right });
 
-  if (board.show) return strip('The coach is showing you');
+  if (board.show) return strip(showing(board.show));
   if (trial) {
     if (isLeading(trial)) return strip('The coach is showing you', null);
     return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
@@ -257,6 +266,16 @@ export function contextOf(board: Board): string {
       return subject.label && subject.label !== AGAINST ? `${subject.label}, ${place}` : place;
     }
   }
+}
+
+/** What the coach does with a question before it looks anything up: it reads the question and what that was asked about (`contextOf`). */
+export function lookingAt(about: string | null): string {
+  if (!about || about === 'Starting position') return 'Reading your question';
+  if (about.startsWith('Trying ')) return 'Looking at what you tried';
+  if (about.startsWith('Before ')) return `Looking at the position before ${about.slice(7)}`;
+  const [puzzle] = /^Puzzle \d+/.exec(about) ?? [];
+  if (puzzle) return `Looking at ${puzzle.toLowerCase()}`;
+  return about === 'Shown by the coach' || /^(?:White|Black) to move$/.test(about) ? 'Looking at the position' : `Looking at ${about.replace(/^The /, 'the ')}`;
 }
 
 /** Whether there is a move for the player to find, outside a puzzle: in place of a mistake, or one the coach asked for. */
