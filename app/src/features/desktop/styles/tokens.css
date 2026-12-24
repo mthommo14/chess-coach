@@ -100,15 +100,13 @@
   --tap: 110ms;
   --quick: 120ms;
   --move: 180ms;
-  /* The board and the sheets making room; a sheet put down, or pushed off the edge. */
+  /* The board and the sheets making room. How long one takes that is put down, pushed off the edge or comes forward is in
+     shell/table/pace.ts. */
   --slide: 280ms;
-  --put: 220ms;
-  /* A hanging board comes down under the pointer. How long that rests before is in shell/table/pace.ts. */
+  /* A hanging board comes down under the pointer. How long that rests before is there too. */
   --hang: 130ms;
-  /* The pill grows into the menu. A page folds back into it as long as everything on the table makes room (`--slide`). A
-     board comes forward, or all of them step back. */
+  /* The pill grows into the menu. A page folds back into it as long as everything on the table makes room (`--slide`). */
   --unfold-time: 200ms;
-  --forward: 320ms;
   /* A piece that was taken goes to the scoresheet, and a printed diagram to the board. */
   --fly: 340ms;
   /* The graph of a game that has just ended is drawn from the first move to the last, once. */
@@ -116,11 +114,10 @@
   /* Words that come in. The one movement that stays when the player has asked for less of it. */
   --fade: 150ms;
 
-  /* How they go: things that answer, things that travel, things to be seen starting, and the pill. */
+  /* How they go: things that answer, things that travel, and things to be seen starting. */
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --steady: cubic-bezier(0.3, 0, 0.1, 1);
-  --unfold: cubic-bezier(0.2, 0.9, 0.25, 1.02);
 
   /* The board. How long a piece slides says whose move it is: a hand that pressed twice knows where it goes, somebody
      who goes along the moves has to see which piece it was, and where another's came from takes the longest to see. */
@@ -185,10 +182,8 @@
     --quick: 1ms;
     --move: 1ms;
     --slide: 1ms;
-    --put: 1ms;
     --hang: 1ms;
     --unfold-time: 1ms;
-    --forward: 1ms;
     --fly: 1ms;
     --draw: 1ms;
     --fade: 90ms;
