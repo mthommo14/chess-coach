@@ -32,7 +32,8 @@ class Sure(dict):
         self.asked: list[tuple[dict, dict]] = []  # what it was sent: what is known, and the questions
 
     async def decide(self, about, questions, *, what, http=None, patience=jev.PATIENCE) -> jev.Decisions:
-        self.asked.append((about, questions))
+        if what == "which notes answer the question":  # a turn on the paid model asks it about more than that
+            self.asked.append((about, questions))
         return jev.Decisions({i: self.get(i, 0.1) for i in questions}, 0.4, 0.00001)
 
 

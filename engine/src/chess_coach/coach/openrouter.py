@@ -236,9 +236,24 @@ class OpenRouterClient:
         return await asyncio.to_thread(rules.example, self._question, proof.results(self._messages))
 
     async def _known(self) -> str:
-        """The checked answer to a question the notes know, once the model has said which one it is. The note is read
-        first, for what they ask after it. When it has to be put in other words, for somebody who writes in another
+        """The checked answer to a question the notes know, once Jev or the model has said which one it is. The note is
+        read first, for what they ask after it. When it has to be put in other words, for somebody who writes in another
         language or has said how they want to be spoken to, the model gets the note and says it."""
+        found = await known.sure_of(self._question, self._before(), on_the_board=self._on_the_board, http=self._http)
+        sure, in_english = found is not None, True  # Jev leaves every other language to the model
+        if found is None:
+            found, in_english = await self._sorted()
+        if not found or self._stop.is_set():
+            return ""
+        self._first = [First("read_knowledge", {"id": i}) for i in dict.fromkeys(k.note for k in found)]
+        if not in_english or await asyncio.to_thread(state.list_memory, "preference", limit=1):
+            return ""
+        answer = "\n\n".join(k.answer for k in found)
+        fits = sure or known.is_the_same(self._question, found) or await self._covers(answer)
+        return answer if fits else ""
+
+    async def _sorted(self) -> tuple[list[known.Known], bool]:
+        """Which known question it is by the model, and whether they wrote in English."""
         asked = known.asked(self._question, self._before(), on_the_board=self._on_the_board)
         body = self._body(
             [{"role": "system", "content": known.instructions()}, {"role": "user", "content": asked}],
@@ -249,15 +264,8 @@ class OpenRouterClient:
                 reply = await self._send(body, "which known question it is")
         except (TimeoutError, httpx.HTTPError) as err:
             log.warning("Nobody said which question it is: %r", err)
-            return ""
-        found, in_english = known.chosen(reply["content"] or "")
-        if not found or self._stop.is_set():
-            return ""
-        self._first = [First("read_knowledge", {"id": i}) for i in dict.fromkeys(k.note for k in found)]
-        if not in_english or await asyncio.to_thread(state.list_memory, "preference", limit=1):
-            return ""
-        answer = "\n\n".join(k.answer for k in found)
-        return answer if known.is_the_same(self._question, found) or await self._covers(answer) else ""
+            return [], True
+        return known.chosen(reply["content"] or "")
 
     async def _from_the_notes(self, asked: streams.Asked) -> streams.Context | None:
         return await streams.gather(dataclasses.replace(asked, before=self._before()), http=self._http)
@@ -284,12 +292,22 @@ class OpenRouterClient:
         return (reply["content"] or "").strip().upper().startswith("YES")
 
     async def _reread(self, text: str) -> str:
-        """The answer once more, before the player gets it: a second call holds every sentence to the board and to
-        what the tools said (`reread.py`), and puts right what is not so. When nobody reads it in time, it stays as it
-        is. Words that rest on no tool and no board, such as a kind word, are not read again."""
+        """The answer once more, before the player gets it (`reread.py`): without the promises that the app cannot keep,
+        and with what is not so put right."""
+        broken, wrong = await asyncio.gather(reread.promises(text, http=self._http), self._wrong(text))
+        found = [*broken, *wrong]
+        if not found or self._stop.is_set():
+            return text
+        self._send_back(text, "\n".join(f"- {why}: {said}" for said, why, _ in found))
+        return self._proof(reread.put_right(text, found), last=True)[0]
+
+    async def _wrong(self, text: str) -> list[tuple[str, str, str]]:
+        """What a second call finds wrong in an answer when it holds every sentence to the board and to what the tools
+        said. Nothing when nobody reads it in time, and in words that rest on no tool and no board, such as a kind
+        word."""
         results = proof.results(self._new) or proof.results(self._messages[self._last_turn() :])
         if not results and not self._on_the_board:
-            return text
+            return []
         side, prompt = practice.player_side(self.session_id), self._new[0]["content"]
         asked = reread.asked(self._question, self._before(), side, prompt, results, text)
         body = self._body(
@@ -301,12 +319,8 @@ class OpenRouterClient:
                 reply = await self._send(body, "a second reading")
         except (TimeoutError, httpx.HTTPError, OverBudgetError) as err:
             log.warning("Nobody read the answer again: %r", err)
-            return text
-        found = reread.wrong(reply["content"] or "", text)
-        if not found or self._stop.is_set():
-            return text
-        self._send_back(text, "\n".join(f"- {why}: {said}" for said, why, _ in found))
-        return self._proof(reread.put_right(text, found), last=True)[0]
+            return []
+        return reread.wrong(reply["content"] or "", text)
 
     def _send_back(self, said: str, problem: str) -> None:
         self.sent_back.append((said, problem))
