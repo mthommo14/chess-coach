@@ -170,15 +170,17 @@ const ahead = new Map<string, HTMLImageElement>();
  */
 function dress(app: Element, all?: string) {
   const art = keptArt();
+  // Every small board has them again.
+  const data = new Map(Object.entries(art?.drawn ?? {}).map(([code, drawn]) => [code, `data:image/svg+xml,${encodeURIComponent(drawn)}`]));
   for (const image of app.querySelectorAll('img, image')) {
     const name = image.localName === 'img' ? 'src' : 'href';
     const [, from, code] = FILE.exec(image.getAttribute(name) ?? '') ?? [];
     if (code === undefined) continue;
     const set = all ?? from!;
-    const drawn = art && art.set === set ? art.drawn[code] : undefined;
+    const drawn = art?.set === set ? data.get(code) : undefined;
     const file = `/pieces/${set}/${code}.svg`;
     if (drawn === undefined && set === 'classic') image.remove();
-    else image.setAttribute(name, drawn === undefined ? file : `data:image/svg+xml,${encodeURIComponent(drawn)}`);
+    else image.setAttribute(name, drawn ?? file);
     if (set === 'classic' || ahead.has(file)) continue;
     ahead.set(file, new Image());
     ahead.get(file)!.src = file;

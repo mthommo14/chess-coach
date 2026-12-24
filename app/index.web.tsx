@@ -4,11 +4,14 @@ import '@/features/desktop/styles';
 
 import { createRoot } from 'react-dom/client';
 
+import { whenPainted } from '@/features/desktop/early/painted';
 import { Workspace } from '@/features/desktop/shell/Workspace';
 import { SignInGate } from '@/features/signin/SignInGate';
 
-createRoot(document.getElementById('root')!).render(
-  <SignInGate>
-    <Workspace />
-  </SignInGate>,
+whenPainted(() =>
+  createRoot(document.getElementById('root')!).render(
+    <SignInGate>
+      <Workspace />
+    </SignInGate>,
+  ),
 );
