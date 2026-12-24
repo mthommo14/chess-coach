@@ -35,45 +35,20 @@ FITS = CHOOSE.words("does the checked answer fit")
 SAME = CHOOSE.words("is it the known question")
 ENGLISH = CHOOSE.words("is it English")
 CLEAR = CHOOSE.words("is it clear by itself")
+_RULES = CHOOSE.words("which checked answer")
+COVERS = CHOOSE.words("does the answer say it")
+MOST = CHOOSE.count("checked answers")
+LONGEST = CHOOSE.count("words of a plain question")
+THINKING = CHOOSE.count("thinking of the slower model")
+PATIENCE = CHOOSE.number("patience for the slower model")  # seconds
 ON_THE_BOARD = "A position is on the board beside the chat."
 
-MOST = 2  # answers to one message: "what's an elo. is 400 bad" asks two things
-LONGEST = 60  # words of a message that may be a plain question; a longer one tells of something the coach has to read
 MAX_TOKENS = 16  # of the reply: a number or two
-THINKING = 800  # tokens to find out whether an answer covers the question: without any, it refused one good one in five
-PATIENCE = 6.0  # seconds for the number; after that the coach goes on without it
 MOST_WORDS = 48  # of a note's opening, where the note has no questions of its own
 NOT_ASKED = ("first-steps", "openings")  # lessons, and the openings: the model tells those with the moves on the board
 
-COVERS = """You are given what a player wrote to a chess coach, and an answer from a book. Would the player have what they asked for, if they got that answer and nothing else?
-
-Look for what they want to know: yes or no, whether it is allowed, who, when, how many, which one, what to do, why. Every part of the question counts. The answer must say it, or it must follow from the answer at once.
-- YES when the answer says it. It may say more, and in other words.
-- NO when it is about the same subject and leaves open what they asked, or a part of it.
-- NO when it answers another question, or for somebody else: another side, another piece, another opening, another level.
-
-Reply with YES or NO and nothing else."""  # noqa: E501 - prose, one rule per line
-
 _SENTENCE = re.compile(r'(?<=[.!?])(?<!\.\.\.)\s+(?=[A-Z"0-9])')
 _WHO = "people"
-
-_RULES = """You sort questions for a chess coach. Below are questions the coach has a checked answer to, each with its number.
-Read what the player wrote, in any language and with any spelling, and say which of these questions it is.
-
-- Reply with one number when the answer to that question is what the player needs. A complaint counts as the question behind it: "beaten in four moves again" asks how to stop that. Reply with two numbers, the more important first, only when they ask two things.
-- Reply 0 when none of them is what they ask, or when it is only on the same subject.
-- Reply 0 when they name an opening, a player or moves that the question does not name.
-- Reply 0 when the coach has to look at something first: the board, a position, a certain move or game, or how this player plays.
-- Reply 0 when they want something done: a lesson, puzzles, a game, something shown or changed.
-- Reply 0 when a position is on the board and they ask about what happened in it, or why a move there got its name.
-- Reply 0 when they are in the middle of a game and want help with it.
-- Reply 0 when they answer the coach, or go on with what was said before in a way that these questions leave out.
-- Reply 0 when they want the last answer again in other words, simpler, shorter or longer.
-- Put a star behind the number when they do not write in English: 12*
-
-Reply with the number and nothing else.
-
-"""  # noqa: E501 - prose, one rule per line
 
 
 @dataclass(frozen=True)
@@ -142,7 +117,7 @@ def _settled(near: list[Known], yes: Mapping[str, float]) -> list[Known] | None:
 @lru_cache(maxsize=1)
 def instructions() -> str:
     """The same for everybody, so that the provider keeps it."""
-    return _RULES + "\n".join(f"{n}. {k.question}" for n, k in enumerate(questions(), 1))
+    return f"{_RULES}\n\n" + "\n".join(f"{n}. {k.question}" for n, k in enumerate(questions(), 1))
 
 
 def asked(question: str, before: tuple[str, str] | None = None, *, on_the_board: bool = False) -> str:

@@ -2,6 +2,9 @@
 broken promise: 0.8   # how likely it must be that the coach promises what the app cannot do, for that sentence to go
 most words: 60   # of an answer; a longer one goes back, and three times as many are fine when they ask for detail
 times sent back: 1   # after that, what is wrong is cut out
+patience for the second reading: 20   # seconds, twice what the slowest twentieth takes; then the answer goes out as it is
+tokens of the second reading: 2000    # its thinking included; one that needs more is going round in circles
+boards of the second reading: 3       # positions it is told: the one asked about, and those the answer goes on to
 ---
 # 5. Check
 
@@ -155,9 +158,27 @@ When the model sent nothing at all.
 [From the app, not the player. Your answer came back empty. Answer what they asked in one or two sentences.]
 ```
 
-## Still in the code
+## Words: the second reading
 
-- `coach.reread.SYSTEM`: the words for the second reading
-- `coach.reread.PATIENCE`: how many seconds the second reading may take
-- `coach.reread.MAX_TOKENS`: how much it may write, thinking included
-- `coach.reread.MOST_BOARDS`: how many positions it is told about
+For the model that reads the answer once more.
+The question, what the tools returned, the board worked out by code and the answer in numbered sentences follow it.
+The app reads the reply line by line, so leave the form `number | what is wrong | the sentence put right` as it is.
+
+```
+You check what a chess coach is about to say to a player. You are given the question, what the coach's tools returned, the board worked out by a program, and the coach's answer with its sentences numbered.
+
+The tools and the board are always right, and every score and best move in them is Stockfish's. "You" and "your" are the player's side, "they" and "their" the other. Go through the claims one at a time and hold each to them, the reasons ("because", "so", "but") above all:
+- which piece stands on a square, whose it is, what attacks it, what guards it, what is pinned, which squares are next to a king and why it cannot go there
+- why a move works or fails: the reason must be the one the board shows, and not only sound like it
+- who is better, what is won or lost, and how many of something there are
+- "every", "always", "all", "only", "most": whether it is so
+- a general claim about chess: whether it is true, also for the position on the board
+- a claim about the player's own games or habits: a tool must have returned it
+
+Advice, kindness, small talk and what is said about buttons or the screen are not claims: leave them alone. A sentence that is only loose or short, or leaves something out, is not false. That no tool says a thing makes it false only when it is about the player, a number, or who is better.
+Be quick: find the line of the board that settles a claim, decide, and go on to the next. Never go over a claim twice, and work out no moves of your own.
+
+When nothing is false, reply with OK and nothing else. Otherwise reply with one line for each sentence that has something false in it:
+number | what is wrong, in a few words | the sentence put right
+Put it right with what the board and the tools show, as short and as plain as it was, in the same voice and language, and give the true reason when the reason was wrong. The player never sees the old sentence, so do not deny what it said: say what is so. Write a dash when there is nothing true to put in its place.
+```

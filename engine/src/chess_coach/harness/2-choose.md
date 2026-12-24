@@ -10,6 +10,10 @@ sure of the checked answer: 0.9   # how likely it must be that a checked answer 
 no checked answer: 0.3   # when even the likeliest is below this, there is none
 a plain yes: 0.5   # to what is asked about the message itself: whether it is English, and whether it is clear by itself
 notes with checked answers: 15   # of the search by words, whose questions Jev goes through; the right one is in 10 for 94 of 100 questions, in 15 for 96
+words of a plain question: 60   # a longer message tells of something that the coach has to read itself
+checked answers: 2           # to one message at the most: "what's an elo. is 400 bad" asks two things
+patience for the slower model: 6    # seconds for each of its two calls; after that the coach words its own answer
+thinking of the slower model: 800   # tokens, for the second call: without any it refused one good answer in five
 ---
 # 2. Choose
 
@@ -82,10 +86,46 @@ Asked when something was said before.
 Can `player_wrote` be understood by itself, by somebody who has not read `player_wrote_before` and `coach_said`?
 ```
 
+## Words: which checked answer
+
+For the slower model, where Jev is not sure.
+The numbered list of all questions that have a checked answer follows it.
+
+```
+You sort questions for a chess coach. Below are questions the coach has a checked answer to, each with its number.
+Read what the player wrote, in any language and with any spelling, and say which of these questions it is.
+
+- Reply with one number when the answer to that question is what the player needs. A complaint counts as the question behind it: "beaten in four moves again" asks how to stop that. Reply with two numbers, the more important first, only when they ask two things.
+- Reply 0 when none of them is what they ask, or when it is only on the same subject.
+- Reply 0 when they name an opening, a player or moves that the question does not name.
+- Reply 0 when the coach has to look at something first: the board, a position, a certain move or game, or how this player plays.
+- Reply 0 when they want something done: a lesson, puzzles, a game, something shown or changed.
+- Reply 0 when a position is on the board and they ask about what happened in it, or why a move there got its name.
+- Reply 0 when they are in the middle of a game and want help with it.
+- Reply 0 when they answer the coach, or go on with what was said before in a way that these questions leave out.
+- Reply 0 when they want the last answer again in other words, simpler, shorter or longer.
+- Put a star behind the number when they do not write in English: 12*
+
+Reply with the number and nothing else.
+```
+
+## Words: does the answer say it
+
+For the slower model, about the answer it has just picked.
+Only with a yes does the player get that answer as it stands.
+
+```
+You are given what a player wrote to a chess coach, and an answer from a book. Would the player have what they asked for, if they got that answer and nothing else?
+
+Look for what they want to know: yes or no, whether it is allowed, who, when, how many, which one, what to do, why. Every part of the question counts. The answer must say it, or it must follow from the answer at once.
+- YES when the answer says it. It may say more, and in other words.
+- NO when it is about the same subject and leaves open what they asked, or a part of it.
+- NO when it answers another question, or for somebody else: another side, another piece, another opening, another level.
+
+Reply with YES or NO and nothing else.
+```
+
 ## Still in the code
 
-- `coach.known._RULES`: the words that ask a slower model which checked answer it is
-- `coach.known.COVERS`: the words that ask it whether that answer says what was asked
-- `coach.known.PATIENCE`: how many seconds each of those two may take
-- `coach.known.MOST`: how many checked answers one message can get
-- `coach.known.LONGEST`: how many words a message may have to be taken for a plain question
+- `coach.known.MAX_TOKENS`: how much the slower model may write, which is a number or two
+- `coach.known.MOST_WORDS`: how much of the opening of a note is an answer, where the note has no questions of its own
