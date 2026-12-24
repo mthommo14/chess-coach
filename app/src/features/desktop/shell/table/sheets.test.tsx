@@ -141,7 +141,10 @@ test('an edge is under the hand that pulls it, and is only kept when it is let g
   pull(grip, [from.x - 10, 400], [from.x - 110, 400]);
   expect(Math.abs(place(sheet('talk'))[0]! - (from.x - 100))).toBeLessThanOrEqual(1);
   expect(kept.get()).toEqual(UNMOVED);
+  // The styles hear of it, so that the board is only stretched on the way.
+  expect(document.documentElement.dataset.pulls).toBe('edge');
   hand('pointerup', from.x - 110, 400);
+  expect(document.documentElement.dataset.pulls).toBeUndefined();
   expect(kept.get().talk.w).toBe(Number.parseInt(sheet('talk').style.width, 10));
   expect(kept.get().talk.w).toBeGreaterThan(from.w);
   doing(() => grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));

@@ -17,6 +17,8 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
     const before = kept.get();
     let now = { moved: before, gone: false };
     let { stacked } = plan;
+    // The board is only stretched meanwhile (stage.css).
+    document.documentElement.dataset.pulls = 'edge';
     return {
       cursor: isFlat(name, plan) ? 'ns-resize' : 'ew-resize',
       to: (by) => {
@@ -28,7 +30,10 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
         ({ stacked } = draft);
         return true;
       },
-      end: (done) => table.release(() => done && kept.set(now.gone ? withSheet(now.moved, name, false) : now.moved)),
+      end: (done) => {
+        delete document.documentElement.dataset.pulls;
+        table.release(() => done && kept.set(now.gone ? withSheet(now.moved, name, false) : now.moved));
+      },
     };
   });
   const onKeyDown = (key: string): boolean => {

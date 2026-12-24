@@ -753,3 +753,8 @@
 [data-pulls='sheet'] .stage .side-line {
   opacity: 0;
 }
+/* While a hand pulls the board is only stretched. To draw it for every size on the way took longer than a frame, and it is
+   drawn for its new size when the hand lets go. */
+[data-pulls] .stage {
+  will-change: transform;
+}
