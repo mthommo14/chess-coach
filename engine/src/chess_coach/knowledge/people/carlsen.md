@@ -1,7 +1,7 @@
 ---
 title: Magnus Carlsen
 level: everyone
-keywords: highest rating ever, best player in the world, why did carlsen give up the title, number one
+keywords: highest rating ever, best player in the world, why did carlsen give up the title, number one, carlsen iq, magnus carlsen iq, carlsen unbeaten
 related: games/carlsen-karjakin, people/world-champions, endgames/converting
 ---
 
@@ -22,3 +22,6 @@ Study him for endgames, and for the habit of playing on when others would agree 
 - What is the highest rating ever?
   Magnus Carlsen reached 2882 in 2014, the highest classical rating a person has had.
   Engines are rated far higher, on lists of their own.
+- What is Magnus Carlsen's IQ?
+  Nobody outside knows, and the numbers you find on the internet have no source.
+  Chess strength comes mostly from years of work and from patterns learnt early, so an IQ would tell you little about it.

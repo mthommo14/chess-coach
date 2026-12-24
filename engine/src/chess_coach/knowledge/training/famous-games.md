@@ -1,7 +1,7 @@
 ---
 title: Learning from great games
 level: improver
-keywords: study master games, play through games, guess the move, which games should I study, watch grandmaster games, memorise famous games, learn games by heart, whose games should I study, which game to learn attacking, game to learn defending
+keywords: study master games, play through games, guess the move, which games should I study, watch grandmaster games, memorise famous games, learn games by heart, whose games should I study, which game to learn attacking, game to learn defending, best game ever played, best chess game of all time, short famous game, famous endgame
 related: games/opera-game, games/capablanca-tartakower, training/visualisation
 ---
 
@@ -32,3 +32,11 @@ One game studied for half an hour is worth more than ten clicked through.
 - Which famous game shows how to defend or play an ending?
   For an ending take Capablanca against Tartakower: he gives pawns so that his king and rook become active.
   For defence take Evans against Reshevsky, where White is lost and saves himself with a stalemate trick.
+- What is the best game ever played?
+  Nobody can settle that, but three come up again and again.
+  Kasparov against Topalov in 1999, for a king chased across the whole board.
+  Byrne against Fischer in 1956, called the Game of the Century.
+  And Anderssen's Immortal Game of 1851.
+- Show me a short famous game.
+  Morphy's Opera Game of 1858: seventeen moves, every piece comes out with a threat, and it ends with a queen given for mate.
+  It is the best first game to play through.
