@@ -34,7 +34,7 @@ A question that goes on from the last one ("and if he takes?") is looked for twi
 It never stops an answer.
 
 After a change of `model`, `numbers` or `longest`, `chess-coach shelf build` has to run again.
-Until then the search goes by words and position.
+Without that, another `model` or other `numbers` leave only the words and the position.
 `python -m evals.finding` says how often the right passage is found.
 
 ## Words: a question

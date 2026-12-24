@@ -1,4 +1,5 @@
-"""`chess-coach shelf build`: the notes and the books, made ready to be searched."""
+"""`chess-coach shelf build`: the notes and the books, made ready to be searched. `chess-coach shelf push` puts the same
+into the Postgres of the hosted copy, and nobody runs it but the owner."""
 
 from chess_coach import state
 from chess_coach.shelf import passages, vectors
@@ -34,3 +35,15 @@ def run() -> None:
     print(f"{len(found) - without} have a vector, {len(new) - without} of them new, for {usd:.4f} dollars.")
     if without:
         print(f"{without} have none. CHESS_COACH_MEANING=1 with an OPENROUTER_API_KEY makes them.")
+
+
+def push() -> None:
+    """Put what was built in place of what the hosted copy has. No vector is made for it, so it costs nothing."""
+    from chess_coach.shelf import store_postgres
+
+    here, found = Local(), everything()
+    made = here.vectors() if here.there() else {}
+    if missing := sum(made_from(p) not in made for p in found):
+        raise SystemExit(f"{missing} passages have no vector yet. Run `chess-coach shelf build` first.")
+    store_postgres.Hosted().replace(found, made, here.about())
+    print(f"{len(found)} passages are on the hosted copy's shelf. To take it away again: {store_postgres.UNDO};")

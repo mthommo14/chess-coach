@@ -1,13 +1,14 @@
 """The shelf: what the notes are cut into, and the one search over them and the books."""
 
 import dataclasses
+import random
 
 import chess
 import httpx
 import pytest
 
 from chess_coach import knowledge, notesearch, openings, shelf
-from chess_coach.shelf import build, finding, passages, stems, vectors
+from chess_coach.shelf import build, finding, passages, stems, store, vectors
 from evals import finding as benchmark
 
 A_BOOK = passages.Passage(
@@ -90,9 +91,11 @@ SPACE = ("rook", "king", "pawn", "queen", "clock", "bishop")  # what a made-up v
 
 
 def _vector(text: str) -> tuple[float, ...]:
-    said = [text.lower().count(word) + 0.01 for word in SPACE]
+    """With a little of its own for every text, as no two real ones are equally near to a question either."""
+    chance = random.Random(text)
+    said = [text.lower().count(word) + 0.01 for word in SPACE] + [chance.gauss(0, 0.05) for _ in range(40)]
     length = sum(x * x for x in said) ** 0.5
-    return tuple(x / length for x in said) + (0.0,) * (vectors.DIMENSIONS - len(SPACE))
+    return tuple(x / length for x in said) + (0.0,) * (vectors.DIMENSIONS - len(said))
 
 
 @pytest.fixture
@@ -182,6 +185,59 @@ def test_a_changed_note_is_read_as_it_is_now(with_a_book, monkeypatch):
     now = {i: dataclasses.replace(p, text="Changed.") for i, p in passages.of_notes().items()}
     monkeypatch.setattr(passages, "of_notes", lambda: now)
     assert {f.passage.text for f in shelf.find("how do i castle", limit=3)} == {"Changed."}
+
+
+@pytest.fixture
+def hosted(shared, with_a_book, made_up_vectors, monkeypatch):
+    """The shelf of this computer, sent to the Postgres of a hosted copy. Which of the two is used, `use` says."""
+    from chess_coach import postgres
+    from chess_coach.shelf import store_postgres
+
+    monkeypatch.setattr(store_postgres, "_hosted", store_postgres.Hosted())
+    with postgres.inside("public") as con:
+        if not con.execute("SELECT 1 FROM pg_available_extensions WHERE name = 'vector'").fetchone():
+            pytest.skip("this Postgres has no pgvector")
+        con.execute(store_postgres.UNDO.replace("SCHEMA", "SCHEMA IF EXISTS"))
+    assert store.store() is None  # nothing makes it but a push
+    build.run()
+    build.push()
+    yield lambda which: monkeypatch.setenv("CHESS_COACH_STATE", which)
+    with postgres.inside("public") as con:
+        con.execute(store_postgres.UNDO)
+
+
+def test_both_stores_give_the_same_answers(hosted):
+    asked = [
+        {"query": "why cant i castle when the rook is attacked"},
+        {"query": "rook pawn endings", "kinds": ("book",)},
+        {"query": "what is this", "key": _after("e4", "c6")},
+        {"query": "and what do i play as white", "before": ("what is the sicilian", "Black fights for d4.")},
+        {"query": "100% of my pawns?"},
+    ]
+    here, there = [], []
+    for which, found in (("sqlite", here), ("postgres", there)):
+        hosted(which)
+        found += [store.store().about(), *(shelf.find(limit=100, **one) for one in asked)]
+    assert here == there and all(here)
+    assert {type(f.ranks["meaning"]) for f in here[1]} == {int, type(None)}
+
+
+def test_the_hosted_shelf_is_closed_to_the_public_api(hosted):
+    from chess_coach import postgres
+    from chess_coach.shelf import store_postgres
+
+    with postgres.inside("public") as con:
+        tables = con.execute(
+            "SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = ?", (store_postgres.SCHEMA,)
+        ).fetchall()
+        assert len(tables) == 4 and all(closed for _, closed in tables)
+        assert not con.execute("SELECT 1 FROM pg_policies WHERE schemaname = ?", (store_postgres.SCHEMA,)).fetchone()
+
+
+def test_a_shelf_without_its_vectors_is_not_sent(with_a_book):
+    build.run()
+    with pytest.raises(SystemExit, match="passages have no vector yet"):
+        build.push()
 
 
 def test_two_passages_with_one_id_are_an_error(with_a_book):

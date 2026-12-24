@@ -1,7 +1,7 @@
 """What a text means, as a list of numbers: texts that say the same in other words, or in another language, lie close.
 
 A model on OpenRouter makes them. The passages have theirs from `chess-coach shelf build`, and a question gets its own
-when it is asked, in about a third of a second for next to nothing. Nobody waits long for it, and nothing depends on it:
+when it is asked, in a little under a second for next to nothing. Nobody waits long for it, and nothing depends on it:
 without it the shelf is searched by words. CHESS_COACH_MEANING=1 turns it on, and the key alone does not, because what a
 player writes then goes to one more company. That one must not keep it either (`paid.PRIVACY`).
 """
@@ -30,7 +30,6 @@ ASKED = FIND.words("a question", "question")
 PATIENCE = FIND.number("wait")  # seconds for a question
 AT_ONCE = 64  # passages in one request, when the shelf is built
 BUILDING = 60.0  # seconds for one of those
-KEPT = 300.0  # seconds that the connection is held open between two questions
 
 _http: httpx.Client | None = None
 _opening = threading.Lock()
@@ -94,11 +93,11 @@ def _ask(texts: list[str], patience: float) -> tuple[list[tuple[float, ...]], fl
 
 
 def _client() -> httpx.Client:
-    """One connection for all questions: opening one takes longer than the answer."""
+    """One for all questions, so that several in a row need not each open a connection."""
     global _http
     with _opening:
         if _http is None:
-            _http = httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT))
+            _http = httpx.Client()
         return _http
 
 

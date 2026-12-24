@@ -43,6 +43,7 @@ There are three databases, split by who writes them and how often.
 | `coach.duckdb` | every pipeline step, as a whole new file swapped in atomically | the API, read-only, one short connection per request |
 | `state.sqlite` | the API only | the API; the coach's SQL tool gets a copy without the conversations |
 | `lichess/library.duckdb` | `chess-coach library`, once | the API, read-only |
+| `shelf/shelf.sqlite` | `chess-coach shelf build`, all of it anew | the coach's search (see "The shelf") |
 
 The hosted copy keeps the state in Postgres and fetches the other two (see "The hosted copy").
 
@@ -104,6 +105,7 @@ All commands run from `engine/` as `uv run chess-coach <command>`.
 | `mcp` | Serves the coach's tools to an MCP client over stdio (see "The MCP server"). |
 | `knowledge [note-id]` | Checks the chess notes, or those whose id starts with `note-id`: their format, and what they claim about every position. With `--endings` it writes `endings.json` again. |
 | `shelf fetch [source]`, `shelf cut [source]`, `shelf build` | Downloads the free chess books that `shelf/sources.json` names, one request at a time; cuts out the passages that `shelf/chosen.json` names, with their moves played through and looked at by Stockfish; and makes the search from them and the notes. The texts stay in `<data>/shelf/` and are never committed. |
+| `shelf push` | Puts the built shelf into the hosted copy's Postgres (see "The shelf"). |
 | `job <id>` | Runs one background job. The app and the MCP server start it; nobody types it. |
 | `publish [--no-library]` | Uploads the analysed games, the opening book and part of the puzzle library for the hosted copy (see "The hosted copy"). Only what changed is sent. |
 | `invite make https://<site>`, `invite list`, `invite end <id>` | Makes the link that lets a guest in to the hosted copy and prints it once, lists the links, or ends one with the sessions it made. |
@@ -583,6 +585,29 @@ It is SQLite's full-text search, with everyday words and misspellings put right 
 `tests/data/questions.tsv` holds over four hundred questions as people ask them, and a test says how many must find the right note.
 Do not copy a book or a paid course into them.
 
+## The shelf
+
+The notes and the free books, cut into passages of at most 220 words, and one search over all of them (`shelf.find`).
+It looks by words, by meaning and by the position on the board, and adds up the places that each of them gives.
+`harness/1-find.md` has its numbers, and `python -m evals.finding` says how often the right passage is found.
+
+- By meaning needs numbers for every text, which `qwen/qwen3-embedding-8b` makes over OpenRouter.
+  `CHESS_COACH_MEANING=1` with an `OPENROUTER_API_KEY` turns it on, and what a player asks then goes to that model.
+  All the passages cost a fraction of a cent, and only new or changed ones are paid for.
+- Without it, or when it is late, the search goes by words and position.
+- `chess-coach shelf build` writes `<data>/shelf/shelf.sqlite` anew. Run it after the notes or the books have changed.
+
+The hosted copy can have the same shelf in its Postgres, with pgvector.
+Nothing makes it by itself, and until then that copy searches the words of its notes.
+
+1. Build the shelf here with `CHESS_COACH_MEANING=1`.
+2. `uv run --env-file ../.env chess-coach shelf push` makes the schema `chess_shelf` and fills it, in one step.
+   It turns on the extension `vector` if the project does not have it, and touches nothing of the players.
+3. Set `CHESS_COACH_MEANING=1` for the hosted copy.
+
+`DROP SCHEMA chess_shelf CASCADE;` in Supabase's SQL editor takes it away again.
+A new push puts everything in place of the old, and who searches meanwhile finds the old.
+
 ## Conventions
 
 - Engine: Stockfish 19 lite, single-threaded (npm `stockfish@19.0.1`, the `stockfish-19-lite-single.js` build, the one Chess.com runs in the browser), run through Node, depth 18 for game analysis.
@@ -635,6 +660,20 @@ Where there is none, it can use a model from OpenRouter, which costs money for e
   `MODELS` in `coach/openrouter.py` has the providers and the highest price for each model that was measured; `qwen/qwen4-35b-a3b` is the other one.
 - Every request demands of whoever answers that nothing is kept after the answer and nothing is trained on (`PRIVACY` in the same file).
 - A question that the notes know gets their checked answer, word for word: the model only says which question it is (`coach/known.py`).
+
+## What the coach reads before it answers
+
+With `CHESS_COACH_JEV=1` and an `OPENROUTER_API_KEY` a question about chess in general is looked up before the coach speaks (`coach/streams.py`).
+The search over the shelf brings back up to 28 passages, Jev, a small model that only decides, says of each whether it answers, and the best one or two go in.
+When none answers, the coach is told that.
+It works for the coach on Claude, for the coach on OpenRouter and for `search_knowledge` in other programs.
+
+- It costs about 0.01 cents a question, and it takes about 1.3 seconds, most of which pass while something else is done.
+- What the player writes then goes to Jev's maker, TypeSafe, and with `CHESS_COACH_MEANING=1` to the model for the meaning as well, for the coach on Claude too.
+  Both are told to keep nothing.
+- Nobody waits more than a second for Jev. When it is late, the first two passages of the search go in, with a word that nobody has checked them.
+- Without the setting, and when the search fails, the coach looks things up as it did before.
+- `harness/2-choose.md` and `harness/3-streams.md` say what each step does. `chess-coach traces <n>` shows every passage with how sure Jev was of it.
 
 ## More than one player
 

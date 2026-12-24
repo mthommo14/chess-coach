@@ -108,14 +108,14 @@ class Store:
         with self._connect() as con:
             return [row[0] for row in con.execute(
                 f"SELECT p.id, sum(w.weight) AS fits FROM passage_words w JOIN passages p ON p.number = w.passage "
-                f"WHERE w.word IN ({_marks(words)}){_only(kinds)} GROUP BY p.id ORDER BY fits DESC, p.id LIMIT ?",
+                f"WHERE w.word IN ({_marks(words)}){only(kinds)} GROUP BY p.id ORDER BY fits DESC, p.id LIMIT ?",
                 (*words, *kinds, limit),
             )]  # fmt: skip
 
     def by_position(self, key: str, kinds: Sequence[str], limit: int) -> list[str]:
         with self._connect() as con:
             return [row[0] for row in con.execute(
-                f"SELECT p.id FROM passages p WHERE p.key = ?{_only(kinds)} ORDER BY p.number LIMIT ?",
+                f"SELECT p.id FROM passages p WHERE p.key = ?{only(kinds)} ORDER BY p.number LIMIT ?",
                 (key, *kinds, limit),
             )]  # fmt: skip
 
@@ -126,10 +126,6 @@ class Store:
         with self._connect() as con:
             rows = con.execute(f"SELECT {_COLUMNS} FROM passages WHERE id IN ({_marks(ids)})", tuple(ids)).fetchall()
         return {row[0]: Passage(*row) for row in rows}
-
-    def vectors(self) -> dict[str, bytes]:
-        """Every vector that is there, packed, by what it was made from."""
-        raise NotImplementedError
 
     def replace(self, found: Sequence[Passage], made: Mapping[str, bytes], about: Mapping[str, str]) -> None:
         """Put these in place of everything that is there, in one step: who searches meanwhile finds the old ones.
@@ -145,12 +141,10 @@ class Store:
             con.executemany("INSERT INTO passage_words (word, passage, weight) VALUES (?, ?, ?)", list(weights(found)))
             hashes = ((number, made_from(p)) for number, p in enumerate(found))
             con.executemany(
-                f"INSERT INTO passage_vectors (passage, made_from, vector) VALUES (?, ?, {self._vector_mark})",
+                "INSERT INTO passage_vectors (passage, made_from, vector) VALUES (?, ?, ?)",
                 [(number, name, self._as_kept(made[name])) for number, name in hashes if name in made],
             )
             con.executemany("INSERT INTO about (name, value) VALUES (?, ?)", list(about.items()))
-
-    _vector_mark = "?"
 
     def _make_tables(self, con) -> None:
         raise NotImplementedError
@@ -159,7 +153,8 @@ class Store:
         raise NotImplementedError
 
 
-def _only(kinds: Sequence[str]) -> str:
+def only(kinds: Sequence[str]) -> str:
+    """The end of a WHERE that leaves in these kinds, or all of them."""
     return f" AND p.kind IN ({_marks(kinds)})" if kinds else ""
 
 
@@ -202,6 +197,7 @@ class Local(Store):
         return packed
 
     def vectors(self) -> dict[str, bytes]:
+        """Every vector that is there, packed, by what it was made from."""
         with self._open() as con:
             return dict(con.execute("SELECT made_from, vector FROM passage_vectors"))
 

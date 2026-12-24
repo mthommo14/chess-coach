@@ -7,6 +7,8 @@
 `finding.jsonl` has the questions, in the words of people and not in those of the notes, with every passage that would
 do: `note:<id>`, or the question of a checked answer. Those with `bank` are questions of the bank's tuning part, whose
 answers were in view when some of the notes were written, so they are easier and are counted apart.
+
+By meaning it only looks with CHESS_COACH_MEANING=1 and an OPENROUTER_API_KEY, which costs far less than a cent.
 """
 
 import argparse

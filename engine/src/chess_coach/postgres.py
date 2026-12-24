@@ -118,7 +118,7 @@ def schema() -> str:
     return f"{SCHEMA_NAME}_{chosen.id}" if chosen else SCHEMA_NAME
 
 
-def _connections(name: str) -> ConnectionPool:
+def _connections() -> ConnectionPool:
     global _pool
     with _opening:
         if _pool is None:
@@ -133,11 +133,16 @@ def _connections(name: str) -> ConnectionPool:
                 open=True,
             )
             atexit.register(close)
+        return _pool
+
+
+def _make_ready(name: str) -> None:
+    pool = _connections()
+    with _opening:
         if name not in _ready:
-            with _pool.connection() as con:
+            with pool.connection() as con:
                 migrate(con, name)
             _ready.add(name)
-        return _pool
 
 
 def close() -> None:
@@ -167,11 +172,11 @@ def migrate(con: psycopg.Connection, schema: str) -> None:
                 continue  # another copy took it meanwhile
             once = step.hosted_once if schema == SCHEMA_NAME else ""
             con.execute(from_sqlite(step.everywhere + step.hosted + once))
-            con.execute(_private(schema))
+            con.execute(private(schema))
             con.execute(_sql(migrations.DONE), (step.number, step.name, state.now_iso()))
 
 
-def _private(schema: str) -> str:
+def private(schema: str) -> str:
     """Close every table of the schema to everyone but its owner."""
     return f"""
 DO $$
@@ -191,10 +196,18 @@ END $$;
 
 @contextlib.contextmanager
 def connect() -> Iterator[Connection]:
-    """One transaction: it is kept when the block ends, and undone when the block fails."""
+    """One transaction in the player's schema, which is made first if it is not there."""
     name = schema()
-    with _connections(name).connection() as con, con.transaction():
-        con.execute(f"SET LOCAL search_path TO {name}")
+    _make_ready(name)
+    with inside(name) as con:
+        yield con
+
+
+@contextlib.contextmanager
+def inside(schemas: str) -> Iterator[Connection]:
+    """One transaction: it is kept when the block ends, and undone when the block fails."""
+    with _connections().connection() as con, con.transaction():
+        con.execute(f"SET LOCAL search_path TO {schemas}")
         yield Connection(con)
 
 

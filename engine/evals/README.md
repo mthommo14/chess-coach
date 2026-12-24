@@ -12,6 +12,7 @@ uv run python -m evals.run --door app --part quick --workers 4  # 40 questions o
 uv run python -m evals.run --door app --part quick --model deepseek/deepseek-v4.1-flash-1214 --budget 1
 uv run python -m evals.judge <run>                              # marks a finished run, on the Claude login
 uv run python -m evals.compare <before> <after>                 # two runs of the same questions side by side
+uv run python -m evals.finding                                  # does the search find the passage that answers?
 ```
 
 - A model with a slash in its name is a paid one on OpenRouter; any other runs on this machine's Claude login and stops before the first answer if it would be billed.
