@@ -65,7 +65,7 @@ test('what the coach keeps in mind is there in full, with today in the plan, and
   for (const words of ['tell me in the box below', 'Your goal', 'You want to reach 1300 rapid', 'A quiet week', 'Wednesday 23 December', '<li aria-current="date"><b>Today</b><span>Rest</span></li>']) expect(html).toContain(words);
   expect(html.match(/aria-label="Forget/g)).toHaveLength(2);
   // The contents say that there is something.
-  expect(html).toContain('What I keep in mind<small>2</small>');
+  expect(html).toContain('What I keep in mind</span><small>2</small>');
 });
 
 test('taking somebody away stands apart, says what goes with them, and is only there for who was added here', () => {

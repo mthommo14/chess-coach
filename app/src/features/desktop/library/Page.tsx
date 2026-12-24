@@ -109,6 +109,8 @@ export function Filter({ title, items, children }: { readonly title: string; rea
 export interface Chapter {
   readonly id: string;
   readonly title: string;
+  /** Its name in the strip of a narrow page, where all of them are to be in sight. */
+  readonly brief?: string;
   /** How many things there are in it. */
   readonly count?: number;
   readonly current?: boolean;
@@ -133,9 +135,9 @@ export function WithContents({ label, chapters, children }: { readonly label: st
     <div className="with-contents">
       <div>
         <nav ref={nav} className="contents" aria-label={label} {...list}>
-          {chapters.map(({ id: key, title, count, current, onClick }, index) => (
+          {chapters.map(({ id: key, title, brief, count, current, onClick }, index) => (
             <button key={key} type="button" aria-current={current ? 'page' : undefined} onClick={onClick} {...stop(index)}>
-              {title}
+              {brief === undefined ? title : <><span className="brief">{brief}</span><span className="whole">{title}</span></>}
               {count === undefined ? null : <small>{count}</small>}
             </button>
           ))}

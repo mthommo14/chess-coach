@@ -302,7 +302,15 @@
 .contents > button:focus-visible {
   outline-offset: -2px;
 }
+@container contents (max-width: 579.98px) {
+  .contents .whole {
+    display: none;
+  }
+}
 @container contents (min-width: 580px) {
+  .contents .brief {
+    display: none;
+  }
   .with-contents > div {
     display: grid;
     grid-template-columns: clamp(204px, 28%, 232px) minmax(0, 1fr);

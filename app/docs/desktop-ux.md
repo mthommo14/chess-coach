@@ -430,6 +430,7 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
 
 - The page has four parts beside its contents: the player, what the coach keeps in mind, looks and settings, and who plays here.
 - What is known about the player can be put right in the place where it is said.
+  On a narrow page the contents are a strip with shorter names, so that all four are in sight from 320 on.
 - What the coach keeps in mind is there in full, with a plan as a list of days in which today stands out.
   It is changed by telling the coach in the box at the foot of the page.
   It is deleted for good after a question, and the button that has the focus then is the one that keeps it.

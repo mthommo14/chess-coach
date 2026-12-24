@@ -38,12 +38,12 @@ export function You() {
   const { players, loaded } = usePlayers();
   const { hosted } = useSite();
   const kept = keptCount(useKept().data);
-  const chapters: readonly { readonly id: Part; readonly title: string; readonly count?: number }[] = [
-    { id: 'you', title: loaded ? calledOf(loaded) : 'You' },
-    { id: 'mind', title: 'What I keep in mind', count: kept || undefined },
-    { id: 'looks', title: 'Looks and settings' },
+  const chapters: readonly { readonly id: Part; readonly title: string; readonly brief: string; readonly count?: number }[] = [
+    { id: 'you', title: loaded ? calledOf(loaded) : 'You', brief: 'You' },
+    { id: 'mind', title: 'What I keep in mind', brief: 'In mind', count: kept || undefined },
+    { id: 'looks', title: 'Looks and settings', brief: 'Looks' },
     // The hosted copy is one player's.
-    ...(hosted ? [] : [{ id: 'players', title: 'Who plays here', count: players.length > 1 ? players.length : undefined } as const]),
+    ...(hosted ? [] : [{ id: 'players', title: 'Who plays here', brief: 'Players', count: players.length > 1 ? players.length : undefined } as const]),
   ];
   return (
     <div ref={place} className="you" {...arrival}>
