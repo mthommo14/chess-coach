@@ -28,7 +28,7 @@ import { fenAt, go, hold, lineFrom, run, shownFen, step } from '../store/line';
 import { freeBoard, other, PLAY, START_FEN, type Board, type Choice, type Drawn, type LibraryView, type Opponent, type PlaySubject, type Show, type Thread } from '../store/model';
 import { move } from '../store/moves';
 import { colorAway, rowsOf, titleAway } from '../store/names';
-import { gameFrom, isAgainst, hinted, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
+import { clockOff, gameFrom, isAgainst, hinted, isGame, isPlaying, isTwo, letStand, playAgain as again, playFen, positionBoard, resign as resigned, takeBack as takenBack } from '../store/play';
 import { actOnPuzzle, aiBoard, aiTitle, answerWhole, beginDrill, chooseBranch, drillHelp, drillOf, gameBoard, gameLoaded, isMyAiMove, lessonBoard, lessonLoaded, missOf, noteTry, openPuzzle, playedBoard, playSetAgain, puzzleAgain, sessionOf, setBoard, wantsMore } from '../store/subjects';
 import * as threads from '../store/threads';
 import { phaseOf, walkBoard, walkToCome } from '../store/walk';
@@ -521,15 +521,19 @@ export function noWarnings() {
   showToast('The coach no longer speaks up by itself. You can change that under You.', { action: { label: 'Undo', run: () => setAppearance({ speaksUp: true }) } });
 }
 
+/** The board on show as it is, to come back to. Until then the clock of its game stands. */
+const asItStands = () => clockOff(workspace.onShow(), now());
+
 export function resign() {
-  const before = workspace.onShow();
+  const before = asItStands();
+  if (!isGame(before)) return;
   change(resigned);
-  if (workspace.onShow() !== before) showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
+  showToast(isTwo(before) ? 'The game is over.' : 'You gave up.', { of: workspace.active().id, action: { label: 'Undo', run: () => change(() => before, before.id) } });
 }
 
 /** The same position against Stockfish once more, with the same side or the other one, or the same line of a drill. */
 export function playAgain(side?: Color) {
-  const before = workspace.onShow();
+  const before = asItStands();
   const drill = drillOf(before);
   if (drill) return drillLine(drill.line);
   const game = newId();

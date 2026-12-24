@@ -3,11 +3,14 @@ import { doing, draw, type Drawn } from '../../../../dev/fake-page';
 
 import type { GameReview } from '@/api/types';
 
+import { clockFor } from '../board/play/clock';
 import { provide } from '../resource';
-import { START_FEN } from '../store/model';
+import { START_FEN, type PlaySubject } from '../store/model';
+import { gameForTwo, playEnding } from '../store/play';
 import { gameBoard } from '../store/subjects';
-import { workspace } from '../store/workspace';
-import { leaveLibrary, lookAt, openGame, visit } from './actions';
+import { newId, workspace } from '../store/workspace';
+import { toastNow } from '../toast';
+import { leaveLibrary, lookAt, openGame, playAgain, playOnBoard, resign, startGame, visit } from './actions';
 import { Drivers } from './Drivers';
 
 const REVIEW = {
@@ -28,6 +31,40 @@ afterEach(() => {
 });
 
 const moves = () => workspace.onShow().line.moves.length;
+
+describe('the clock of a game that was given up or begun again', () => {
+  const clock = () => (workspace.onShow().subject as PlaySubject).clock!;
+  const pass = (seconds: number) => doing(() => void jest.advanceTimersByTime(seconds * 1000));
+  const undo = () => doing(() => toastNow()!.action!.run());
+
+  /** White has moved, and Black has thought for three seconds. */
+  beforeEach(() => {
+    doing(() => startGame(gameForTwo(newId(), { clock: clockFor('5'), turns: false })));
+    doing(() => playOnBoard('e2e4'));
+    pass(3);
+  });
+
+  test('stood until that was taken back, and goes on from there', () => {
+    doing(resign);
+    pass(9);
+    undo();
+    expect(playEnding(workspace.onShow())).toBeNull();
+    pass(2);
+    doing(() => playOnBoard('e7e5'));
+    expect(clock()).toMatchObject({ white: 300_000, black: 295_000 });
+  });
+
+  test('goes on as well when moves were made in the new game before that was taken back', () => {
+    doing(() => playAgain());
+    doing(() => playOnBoard('d2d4'));
+    pass(9);
+    undo();
+    expect(workspace.onShow().line.moves.map(({ uci }) => uci)).toEqual(['e2e4']);
+    pass(2);
+    doing(() => playOnBoard('e7e5'));
+    expect(clock()).toMatchObject({ white: 300_000, black: 295_000 });
+  });
+});
 
 test('a game in a thread is given its moves, and one beside a page is left to the page, which says at which move it stands', () => {
   doing(() => openGame({ ...REVIEW, color: 'white' }));

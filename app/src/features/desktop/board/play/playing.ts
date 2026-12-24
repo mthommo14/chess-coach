@@ -62,14 +62,18 @@ export function firstWarn(move: string | null, fen: string, id: string, answer: 
 function useClock(board: Board, seen: boolean) {
   const { id } = board;
   const runs = seen && isTimed(board);
+  const clock = board.subject.kind === 'play' && runs ? board.subject.clock : null;
+  // It can stand as well when an earlier game takes the place of one whose clock was running.
+  const stands = clock?.since === null;
+  useEffect(() => {
+    if (stands) change((now) => clockOn(now, Date.now()), id);
+  }, [stands, id]);
   useEffect(() => {
     if (!runs) return undefined;
-    change((now) => clockOn(now, Date.now()), id);
     return () => void change((now) => clockOff(now, Date.now()), id);
   }, [runs, id]);
 
   // The end is there on time, also while nobody moves.
-  const clock = board.subject.kind === 'play' && runs ? board.subject.clock : null;
   const turn = turnOf(playFen(board));
   useEffect(() => {
     if (!clock || clock.since === null) return undefined;
