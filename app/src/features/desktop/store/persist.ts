@@ -254,7 +254,7 @@ export function readThread(value: unknown): { readonly thread: Thread; readonly 
     watch: readWatch(stored.watch),
     unread: flag(stored.unread),
     used: count(stored.used),
-    hangs: count(stored.hangs) || null,
+    hangs: typeof stored.hangs === 'number' ? count(stored.hangs) : null,
     changed: count(stored.changed),
     carried: readCarried(stored.carried),
   });

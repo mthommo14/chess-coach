@@ -289,11 +289,16 @@ export function moveBoard(space: Workspace, id: string, to: number): Workspace {
   return boards.every((board, index) => board === home.boards[index]) ? space : changeThread(space, home.id, (thread) => ({ ...thread, boards }));
 }
 
+/** `Thread.hangs` of one that a hand has taken off the edge. It is still among all the boards, and hangs there again when it is used. */
+export const PUT_AWAY = 0;
+
+export const hangAt = (space: Workspace, id: string, hangs: number | null): Workspace =>
+  changeThread(space, id, (thread) => (thread.hangs === hangs ? thread : { ...thread, hangs }));
+
 /** Hangs a thread between two others, by the numbers these hang by. Null is the end of the row. */
 export function hangThread(space: Workspace, id: string, before: number | null, after: number | null): Workspace {
   if (before === null && after === null) return space;
-  const hangs = before === null ? after! + 1 : after === null ? before - 1 : (before + after) / 2;
-  return changeThread(space, id, (thread) => ({ ...thread, hangs }));
+  return hangAt(space, id, before === null ? after! + 1 : after === null ? before - 1 : (before + after) / 2);
 }
 
 /** Closing goes to the board beside it. The only board of a thread stays. */

@@ -173,16 +173,20 @@ function isPaused(board: Board): boolean {
 export const isThinking = ({ chat, cut, words }: Pick<Thread, 'chat' | 'cut' | 'words'>): boolean =>
   chat.turn.status !== 'idle' || (cut !== null && (words === 'kept' || words === 'reading') && chat.error === null);
 
+/** What waits on one board. */
+export function stateOn(board: Board): ThreadState | null {
+  // Puzzles always wait for a move, and how many are done says as much.
+  if (board.subject.kind !== 'puzzles' && isMyMove(board)) return 'Your move';
+  if (isPaused(board)) return 'Paused';
+  return board.subject.kind === 'ai' && board.subject.status === 'playing' ? 'Live' : null;
+}
+
 /** The word at the right of a thread, the first that is true, or null. */
 export function stateOf(thread: Thread): ThreadState | null {
   if (thread.chat.error?.retryOf) return 'Not sent';
   if (isThinking(thread)) return 'Thinking';
   if (thread.unread) return 'New answer';
-  const board = boardOf(thread);
-  // Puzzles always wait for a move, and how many are done says as much.
-  if (board.subject.kind !== 'puzzles' && isMyMove(board)) return 'Your move';
-  if (isPaused(board)) return 'Paused';
-  return thread.boards.some((one) => one.subject.kind === 'ai' && one.subject.status === 'playing') ? 'Live' : null;
+  return stateOn(boardOf(thread)) ?? (thread.boards.some((board) => stateOn(board) === 'Live') ? 'Live' : null);
 }
 
 // ---------- the list ----------

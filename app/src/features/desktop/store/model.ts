@@ -376,7 +376,7 @@ export interface Thread {
   readonly unread: boolean;
   /** Grows with every visit: the largest is the thread used last. In milliseconds, like the server's times. */
   readonly used: number;
-  /** Where a hand has hung it among the other threads, in the same numbers as `used`, until it is used again. */
+  /** Where a hand has hung it among the other threads, in the same numbers as `used`, until it is used again. See `PUT_AWAY` in threads.ts. */
   readonly hangs: number | null;
   /** When a hand last changed it, in milliseconds. What changes by itself after that counts on by one, so that it is never newer than a hand. */
   readonly changed: number;
