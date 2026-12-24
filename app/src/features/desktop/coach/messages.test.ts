@@ -4,7 +4,7 @@ import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/f
 import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
-import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, wholeWords, type Told } from './messages';
+import { answerOf, DOES, endOf, entriesOf, soFar, whereOf, wholeWords, type Told } from './messages';
 import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -169,11 +169,10 @@ test('the tools that are left out are tools of the server', () => {
 const LEAD = { fen: START, moves: [{ uci: 'e2e4', san: 'e4', note: null }, { uci: 'e7e5', san: 'e5', note: null }] };
 const AFTER = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
 
-test('the picture is the board as the event leaves it, from the side it is seen from', () => {
-  const line = event('b', { kind: 'line', orientation: 'black', moves: [...LEAD.moves, { uci: 'g1f3', san: 'Nf3', note: null }] });
+test('an event leaves the board with its line played as far as it plays by itself', () => {
+  const line = event('b', { kind: 'line', moves: [...LEAD.moves, { uci: 'g1f3', san: 'Nf3', note: null }] });
   expect(endOf({ ...line, point: 2 })).toBe(AFTER);
   expect(endOf(line)).toContain('5N2/PPPP1PPP');
-  expect(pictureOf({ kind: 'event', event: { ...line, point: 2 } })).toEqual({ fen: AFTER, flip: true });
 });
 
 test('moves in the words about a question are found in what led to it', () => {

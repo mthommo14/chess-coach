@@ -1,6 +1,6 @@
-// The still parts of the board: its letters and numbers, the arrows over it, and the squares as a screen reader has them.
+// The still parts of the board: the arrows over it, and the squares as a screen reader has them.
 import type { Color } from '@/api/types';
-import { cellToSquare, isLightSquare } from '@/features/board/geometry';
+import { cellToSquare } from '@/features/board/geometry';
 import type { PieceCode } from '@/features/board/pieceSvgs';
 
 import { arrowShape } from './arrows';
@@ -9,25 +9,6 @@ import type { Pointed } from './overlay';
 import { pieceName } from './pieces';
 
 const INDEXES = [0, 1, 2, 3, 4, 5, 6, 7];
-const shade = (square: string) => (isLightSquare(square) ? 'on-l' : 'on-d');
-
-/** In the squares, for a board without an edge. The one of the table has them on that (Edge.tsx). */
-export function Coordinates({ orientation }: { readonly orientation: Color }) {
-  return INDEXES.map((index) => {
-    const rank = cellToSquare(0, index, orientation)!;
-    const file = cellToSquare(index, 7, orientation)!;
-    return (
-      <span key={index}>
-        <b className={`rank ${shade(rank)}`} style={{ top: `${index * 12.5}%` }}>
-          {rank[1]}
-        </b>
-        <b className={`file ${shade(file)}`} style={{ left: `${index * 12.5}%` }}>
-          {file[0]}
-        </b>
-      </span>
-    );
-  });
-}
 
 /** The coach's arrows: solid, with a filled head, and grown from the piece. One that warns is dashed, so it differs by shape as well. */
 export function Arrows({ arrows, orientation }: { readonly arrows: readonly Pointed[]; readonly orientation: Color }) {

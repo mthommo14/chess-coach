@@ -236,9 +236,6 @@ export function endOf(event: BoardEvent): string {
   }
 }
 
-export const pictureOf = (spot: Spot): { readonly fen: string; readonly flip: boolean } =>
-  spot.kind === 'ply' ? spot : { fen: endOf(spot.event), flip: spot.event.orientation === 'black' };
-
 /** An unnumbered move in the words is about this position. */
 export function whereOf(spot: Spot | null, fen: string | null): { readonly line: KnownLine; readonly length: number } {
   if (spot?.kind !== 'event') return { line: { start: spot?.fen ?? fen ?? START_FEN, moves: [] }, length: 0 };

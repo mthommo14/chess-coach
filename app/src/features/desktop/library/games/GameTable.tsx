@@ -273,7 +273,7 @@ export function GameTable({ asked, order, total, old, shown, jobs, start, back =
           return <OneGame key={index} index={index} top={index * row} game={game} on={game !== null && game.id === shown} stop={index === at} doing={job ? jobWords(job) : null} onOpen={onOpen} />;
         })}
       </div>
-      {error ? <div className="at-foot"><Failed onRetry={again}>{error}</Failed></div> : null}
+      {error ? <Failed onRetry={again}>{error}</Failed> : null}
     </div>
   );
 }

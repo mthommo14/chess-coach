@@ -1,4 +1,4 @@
-import { DEFAULT_APPEARANCE, evaluationFor, linesOver, parseAppearance, wornColor } from './appearance';
+import { DEFAULT_APPEARANCE, evaluationFor, parseAppearance, wornColor } from './appearance';
 
 const old = (dark: string) => parseAppearance({ version: 2, board: { light: '#EBE7DA', dark }, pieces: 'classic' }).board;
 
@@ -43,6 +43,4 @@ test('a thread wears its own colour, or the one for all', () => {
 test('who is new reads words until they choose', () => {
   expect([evaluationFor({ evaluation: null }, 'new'), evaluationFor({ evaluation: null }, 'club'), evaluationFor({ evaluation: null }, null)]).toEqual(['words', 'numbers', 'numbers']);
   expect(evaluationFor({ evaluation: 'off' }, 'new')).toBe('off');
-  // Lines of moves are for who reads numbers, and a single one stands in the strip.
-  expect([linesOver({ evaluation: null, lines: 3 }, 'club'), linesOver({ evaluation: null, lines: 3 }, 'new'), linesOver({ evaluation: 'numbers', lines: 1 }, null)]).toEqual([3, 0, 0]);
 });

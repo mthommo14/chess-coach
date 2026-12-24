@@ -14,7 +14,6 @@ const MARGIN = 8;
 /** What stands beside them: the button for something new, and the one for all of them. */
 const NEW = 34;
 export const ALL = 124;
-export const ALL_ON_PHONE = 48;
 /** So much of each is still seen where a thread has more boards than hang beside each other. */
 const LEAST_SEEN = 60;
 /** The boards of the open thread leave room for so many others. */

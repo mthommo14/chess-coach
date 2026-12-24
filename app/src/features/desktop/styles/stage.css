@@ -136,29 +136,6 @@
     opacity: 0;
   }
 }
-/* The letters and numbers in the squares, for a board without an edge. */
-.desk .rank,
-.desk .file {
-  position: absolute;
-  font: 600 11px/1 var(--font);
-  pointer-events: none;
-}
-.desk .rank {
-  left: 4px;
-  margin-top: 4px;
-}
-.desk .file {
-  bottom: 4px;
-  width: 12.5%;
-  padding-right: 4px;
-  text-align: right;
-}
-.desk b.on-l {
-  color: color-mix(in oklab, var(--mark) 85%, #000);
-}
-.desk b.on-d {
-  color: #000;
-}
 
 /* ---------- pieces ---------- */
 
