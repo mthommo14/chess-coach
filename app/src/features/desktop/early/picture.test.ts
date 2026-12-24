@@ -42,6 +42,14 @@ test('what is seen comes back as it was: the words, the drawings, what is typed,
   expect(drawn.querySelector('.list')!.scrollTop).toBe(70);
 });
 
+test('a piece in front of a move is a drawing within the style, with a mask of its own in it', () => {
+  const style = `mask-image: url("data:image/svg+xml,${encodeURIComponent('<svg><mask id="cut"/><path mask="url(#cut)"/></svg>').replaceAll('(', '(')}"); width: 1em;`;
+  const app = page('<b>12.<span class="fig"></span>e2</b>');
+  app.querySelector('.fig')!.setAttribute('style', style);
+  expect(style).toContain('url(%23cut)');
+  expect(drawPicture(writePicture(app)!).querySelector('.fig')!.getAttribute('style')).toBe(style);
+});
+
 test('it is the same text for the same page, which is how the first screen knows that the app has got as far', () => {
   const inside = '<p class="says">White is a little better here.</p><p class="says">White is a little better here.</p>';
   expect(writePicture(page(inside))).toBe(writePicture(page(inside)));
@@ -74,6 +82,7 @@ test('text that somebody else has written makes nothing that can do anything', (
     '[[],["a",{"href":"javascript:alert(1)"}]]', '[[],["a",{"href":"https://example.com"}]]', '[[],["img",{"src":"https://example.com/x.svg"}]]',
     '[[],["img",{"src":"/pieces/celtic/wK.svg?x"}]]', '[[],["img",{"src":"/api/players"}]]', '[[],["svg",{},["image",{"href":"//example.com/x.svg"}]]]',
     '[[],["div",{"style":"background:url(https://example.com/x)"}]]', '[[],["div",{"style":"background:url(\\"/api/players\\")"}]]', '[[],["div",{"style":"background:u\\\\72l(x)"}]]',
+    '[[],["div",{"style":"background:URL(https://example.com/x)"}]]', '[[],["div",{"style":"background:url(\\"data:image/svg+xml,a\\"),url(https://example.com/x)"}]]',
   ];
   for (const written of bad) expect([written, (() => { try { return drawPicture(written).outerHTML; } catch { return 'nothing'; } })()]).toEqual([written, 'nothing']);
   // Words are words, whatever stands in them.

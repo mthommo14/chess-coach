@@ -13,8 +13,10 @@ const SAYS = /^(class|style|type|role|rows|placeholder|value|alt|src|href|inert|
 /** For a hand, a screen reader or the tests. */
 const UNREAD = /^data-(tip|key|testid|square|fen|board|ahead|on)$/;
 /** A picture is one of ours, or drawn in the text itself. Nothing is ever fetched from somewhere else. */
-const OURS =/^(\/pieces\/[a-z]+\/[wb][PNBRQK]\.svg$|data:image\/svg\+xml,)/;
-const ELSEWHERE = /url\((?!["']?data:image\/svg\+xml,)|image-set|\\/;
+const OURS = /^(\/pieces\/[a-z]+\/[wb][PNBRQK]\.svg$|data:image\/svg\+xml,)/;
+/** A drawing within a style, such as the piece in front of a move, as every browser writes it down. It can have a `url()` of its own. */
+const DRAWING = /url\("data:image\/svg\+xml,[^"\\]*"\)/g;
+const fetches = (style: string) => /url\(|image-set|\\/i.test(style.replace(DRAWING, ''));
 
 /** What only a hand, a screen reader or a program has a use for, and what is there for a moment only. */
 export const UNSEEN = '.sr-only, .skips, .grid, .grip, .tip, .toaster, [popover], link, script, style, template';
@@ -110,7 +112,7 @@ export function drawPicture(written: string): HTMLElement {
     const node = drawn ? document.createElementNS(SVG, name) : document.createElement(name);
     for (const [key, value] of Object.entries(says as object)) {
       const said = word(value);
-      const bad = !SAYS.test(key) || (key === 'style' && ELSEWHERE.test(said)) || (key === 'src' && !OURS.test(said)) || (key === 'href' && said !== '' && !(name === 'image' && OURS.test(said)));
+      const bad = !SAYS.test(key) || (key === 'style' && fetches(said)) || (key === 'src' && !OURS.test(said)) || (key === 'href' && said !== '' && !(name === 'image' && OURS.test(said)));
       if (bad) throw new Error('No attribute');
       node.setAttribute(key, said);
     }

@@ -372,9 +372,11 @@ describe('when the app stands', () => {
     page.document.getElementById('root')!.innerHTML = inside;
     await new Promise((done) => page.window.setTimeout(done, 40));
   };
-  /** Nothing has a size where nothing is laid out, so everything is everywhere. */
-  const everywhere = ({ window }: ReturnType<typeof open>) => {
+  /** Nothing has a size where nothing is laid out, so everything is everywhere, and what is named here lies on top. */
+  const everywhere = ({ window, document, screen }: ReturnType<typeof open>, onTop: string) => {
     window.Element.prototype.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 100 }) as DOMRect;
+    // A browser passes by what is inert.
+    document.elementFromPoint = () => (screen!.isConnected && !screen!.hasAttribute('inert') ? screen!.querySelector(onTop) : document.querySelector('#root [data-top], #root button, #root .desk > *'));
     window.requestAnimationFrame = (run) => window.setTimeout(run, 0) as unknown as number;
   };
 
@@ -389,17 +391,20 @@ describe('when the app stands', () => {
   test('what was pressed before is pressed in the app, when that has the same thing there', async () => {
     const pressed = async (what: string, inside: string) => {
       const page = open({ path: '/?player=new' });
-      everywhere(page);
+      everywhere(page, what);
       const heard: string[] = [];
       for (const kind of ['click', 'keydown']) page.document.getElementById('root')!.addEventListener(kind, ({ type, target }) => heard.push(`${type} ${(target as HTMLElement).dataset.square ?? (target as HTMLElement).textContent}`));
-      for (const one of page.all('button, textarea, .desk')) if (!one.matches(what)) one.remove();
       page.document.body.dispatchEvent(new page.window.MouseEvent('click', { clientX: 5, clientY: 5, bubbles: true }));
+      expect(page.screen!.hasAttribute('inert')).toBe(true);
       await stand(page, inside);
       return heard;
     };
     const opt = '<button>I know the rulesAnd I want to get better2</button>';
     expect(await pressed('.opt:nth-child(2)', opt)).toEqual(['click I know the rulesAnd I want to get better2']);
+    expect(await pressed('.opt:nth-child(2) *', opt)).toEqual(['click I know the rulesAnd I want to get better2']);
     expect(await pressed('.opt:nth-child(2)', '<button>Something else</button>')).toEqual([]);
+    // Something else lies over it there, as the bar of a phone does over the end of the talk.
+    expect(await pressed('.opt:nth-child(2)', `<nav data-top><button>Menu</button></nav>${opt}`)).toEqual([]);
     expect(await pressed('.desk', '<div class="desk"><i data-square="e2" tabindex="-1"></i></div>')).toEqual(['keydown e2']);
   });
 

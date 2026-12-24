@@ -310,12 +310,15 @@ interface Pressed {
   readonly what: string;
 }
 
-/** The part of the page that can be pressed at this place, among those that `within` has. */
-const partAt = (x: number, y: number, within: Element) =>
-  [...within.querySelectorAll<HTMLElement>(TO_PRESS)].findLast((one) => {
-    const { left, right, top, bottom } = one.getBoundingClientRect();
-    return x >= left && x < right && y >= top && y < bottom;
-  });
+/** What a finger at this place is on. The first screen is passed by, as nobody can reach it. */
+const partAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>(TO_PRESS) ?? null;
+/** The same on the first screen: only the browser knows what lies over what. */
+function drawnAt(x: number, y: number): HTMLElement | null {
+  screen.removeAttribute('inert');
+  const there = partAt(x, y);
+  screen.setAttribute('inert', '');
+  return there;
+}
 
 /** Two parts are the same when they are the same kind of thing, and what is seen on them says the same. */
 function saysOf(one: HTMLElement): string {
@@ -343,7 +346,7 @@ export function begin() {
     if (scene) show(() => scene);
   });
   const onPress = ({ clientX: x, clientY: y }: MouseEvent) => {
-    const what = partAt(x, y, screen);
+    const what = drawnAt(x, y);
     pressed = what ? { x, y, what: saysOf(what) } : null;
   };
   addEventListener('click', onPress, true);
@@ -398,7 +401,7 @@ export function begin() {
 
 /** Presses it now. A square is taken as with the keyboard, because the board follows a real hand from its press to its release. */
 function pressAgain({ x, y, what }: Pressed) {
-  const there = partAt(x, y, root);
+  const there = partAt(x, y);
   if (!there || saysOf(there) !== what) return;
   const square = there.matches('.desk') ? [...there.querySelectorAll<HTMLElement>('[data-square]')].find((one) => {
     const { left, right, top, bottom } = one.getBoundingClientRect();

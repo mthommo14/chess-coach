@@ -1,6 +1,7 @@
 // Writes down what lies on the table as the page goes, so that the next one begins with it before the app is there.
 import type { PieceCode } from '@/features/board/pieceSvgs';
 import { checkSquare } from '@/features/board/pieces';
+import { isFinished } from '@/features/puzzle/puzzleMachine';
 
 import { appearance, wornColor, type PieceSet } from '../appearance';
 import { CLASSIC } from '../board/pieceArt';
@@ -13,13 +14,21 @@ import { viewportNow } from '../shell/viewport';
 import { shownFen, shownMove } from '../store/line';
 import type { Board, Workspace } from '../store/model';
 import { isLoading } from '../store/status';
+import { sessionOf } from '../store/subjects';
 import { activeThread, boardOnShow, pairOf, tintOf } from '../store/threads';
 import { workspace } from '../store/workspace';
 import { CODES, keepArt, keptArt } from './art';
 import { noteKey, seenIn, sumOf, threadKey, versionOf, type BoardNote, type Note, type Picture } from './note';
 import { writePicture } from './picture';
 
-function boardNote(board: Board, weighed: boolean): BoardNote {
+/** A puzzle that is not over begins again before the move that it answers, and the app plays it from there. */
+const isPlayed = (board: Board) => {
+  const puzzle = sessionOf(board)?.puzzle;
+  return puzzle !== undefined && puzzle !== null && !isFinished(puzzle);
+};
+
+function boardNote(shown: Board, weighed: boolean): BoardNote {
+  const board = isPlayed(shown) ? { ...shown, line: { ...shown.line, moves: [], cursor: 0 } } : shown;
   const fen = isLoading(board) ? null : shownFen(board);
   const last = fen && shownMove(board);
   return { fen, turned: board.orientation === 'black', last: last ? [last.from, last.to] : null, check: fen && checkSquare(fen), weighed };
@@ -126,9 +135,14 @@ function giveWay(): () => void {
     firstScreen.give();
   };
   const isSame = () => writePicture(app) === firstScreen.drawn;
+  /** An answer is still to come, or a move that the app plays by itself. */
+  const isComing = () => {
+    const phase = sessionOf(boardOnShow(workspace.get()))?.puzzle?.phase;
+    return app.querySelector('.skeleton') !== null || phase === 'intro' || phase === 'replying';
+  };
   const wait = () => {
     clearTimeout(quiet);
-    quiet = setTimeout(() => app.querySelector('.skeleton') === null && over(), QUIET_MS);
+    quiet = setTimeout(() => !isComing() && over(), QUIET_MS);
   };
   const watch = new MutationObserver((changes) => {
     look ??= setTimeout(() => {
