@@ -200,6 +200,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* What is asked comes last in it, as in "... by the king on e8. Take it back?", so it may have a second line. */
+  @media (min-height: 701px) {
+    & > .foot .ask > h3:not(.again) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+    }
+  }
   & > .foot .opt {
     flex: none;
     width: auto;

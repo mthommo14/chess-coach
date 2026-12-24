@@ -552,6 +552,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - While it is low, the answers to press are one row that is pushed sideways.
+  Over 700 high the question over them may have two lines, because what is asked stands at its end.
   From 640 high the board leaves room for two lines of the coach with that row under them, or for four lines without it.
   Under 700 high the small diagram beside them waits until the sheet is up.
   Under 760 high a new thread has its main button beside its words, and the small board there waits as well, so that the button is always in sight.
