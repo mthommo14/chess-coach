@@ -32,6 +32,7 @@ Where the code and this page disagree, one of them has a mistake.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back.
 - For a set of puzzles the scoresheet has their list over the moves: the number, the rating, and a tick or a cross for how each went.
   A press opens one again, and those after the one where the player is now cannot be opened yet.
+  Who has picked one of the set on the page of puzzles can open them all here too.
   For a lesson it has the parts, with how far along each is.
 - How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
 - What was put away stays away: nothing brings a sheet back but the player, or a press on "Ask".

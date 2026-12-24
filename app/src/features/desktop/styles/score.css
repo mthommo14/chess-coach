@@ -313,17 +313,18 @@
   height: calc(3 * var(--row) + 12px);
 }
 .the-set > .count {
-  padding: 2px 14px 6px;
+  padding: 2px 14px 0;
   color: var(--ink-2);
   font: var(--t-small);
 }
 .tally {
   flex: 1;
   min-height: 0;
-  padding: 0 8px 8px;
+  padding: 6px 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 40px 0;
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent);
 }
 .tally button {
   display: grid;
@@ -435,6 +436,9 @@
     align-content: start;
     column-gap: 8px;
   }
+  .score-in > .the-set ~ .moves {
+    height: calc(2 * var(--row) + 12px);
+  }
   .chapters {
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
@@ -446,6 +450,9 @@
   .score-in:not(.finished) > .course,
   .score-in.finished > .stockfish {
     display: none;
+  }
+  .score-in > .the-set ~ .moves {
+    height: calc(var(--row) + 12px);
   }
 }
 @container score (max-height: 230px) {
