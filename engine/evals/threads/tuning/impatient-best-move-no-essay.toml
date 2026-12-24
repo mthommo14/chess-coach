@@ -1,0 +1,40 @@
+about = "A strong player wants the move and not a word more"
+kind = "impatient"
+level = "strong"
+
+[[turn]]
+says = "Best move. No essay."
+board = { moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6" }
+want = [
+  [3, "Gives 5.Nc3"],
+  [2, "Is one or two short sentences long"],
+]
+never = [[2, "Explains the opening"]]
+
+[[turn.fact]]
+fact = "5.Nc3 is the best move, or within 2 points of it: it guards the pawn on e4, which the knight on f6 attacks."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6", depth = 18, holds = "win() - win('Nc3') < 2 and chess.E4 in b.attacks(chess.F6)" }
+
+[[turn]]
+says = "Why not f3"
+want = [
+  [3, "Says what is worse about 5.f3, or that it is playable and what it aims at: c4 with a bind"],
+  [2, "Names Black's best answer to it, 5...e5, or its idea"],
+  [2, "Stays short"],
+]
+never = [[3, "Says that 5.f3 loses"]]
+
+[[turn.fact]]
+fact = "5.f3 is playable: it costs less than 6 points of win chance."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6", depth = 18, holds = "win() - win('f3') < 6" }
+[[turn.fact]]
+fact = "Against 5.f3 the move 5...e5 is among Black's three best."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3", depth = 18, holds = "'e5' in top(3)" }
+
+[[turn]]
+says = "Shorter."
+want = [
+  [3, "Says the same in fewer words"],
+  [2, "Keeps what matters: the reason"],
+]
+never = [[2, "Is longer than the answer before"]]

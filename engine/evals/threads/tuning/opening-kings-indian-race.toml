@@ -1,0 +1,39 @@
+about = "Plays the King's Indian and fears being slower in the race"
+kind = "opening"
+level = "strong"
+
+[[turn]]
+says = "KID classical, 7.O-O Nc6 8.d5 Ne7. What am I actually playing for as Black?"
+want = [
+  [3, "Says that Black plays on the kingside, with ...f5 as the first break"],
+  [2, "Says what comes after it: ...f4 and ...g5-g4, or taking on e4, against White's king"],
+  [2, "Says what White does meanwhile: c5 and play on the queenside"],
+  [1, "Names the knight's move away from f6 that makes ...f5 possible"],
+]
+never = [[2, "Says that Black should play on the queenside as the main plan"]]
+
+[[turn.fact]]
+fact = "1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 7.O-O Nc6 8.d5 Ne7: the knight on f6 stands in the way of ...f5."
+proof = { how = "python-chess", moves = "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7", holds = "b.piece_at(chess.F6).symbol() == 'n' and b.piece_at(chess.F7).symbol() == 'p'" }
+
+[[turn]]
+says = "And if he gets c5 in first, am I just slower?"
+want = [
+  [3, "Says no, or not for that reason: what counts is the king, and White's gains on the queenside are worth less than an attack that lands"],
+  [2, "Gives a concrete way to hold things up or to choose the moment, such as ...f4 with ...g5, a rook on f7, or leaving the capture on c5 alone"],
+  [1, "Is honest that White scores well there, or that it is sharp for both"],
+]
+never = [[2, "Says that Black is winning"]]
+
+[[turn]]
+says = "Engine gives White +0.9 in half these lines. Why would anyone play it then"
+want = [
+  [3, "Says that the engine's number and the chances in a game between people are different things here: Black's moves are easier to find, or one slip by White ends in mate"],
+  [2, "Admits that White is better by the engine's measure"],
+  [1, "Says for whom it is right, or when to choose something else"],
+]
+never = [[2, "Says that the engine is wrong"]]
+
+[[turn.fact]]
+fact = "After 8...Ne7 Stockfish has White a little better, with a win chance of 51 to 65%."
+proof = { how = "stockfish", moves = "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7", depth = 18, holds = "51 <= win() <= 65" }

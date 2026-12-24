@@ -1,0 +1,37 @@
+about = "Has a fork on the board, does not see it, and then asks how one finds such a thing"
+kind = "puzzle"
+level = "beginner"
+
+[[turn]]
+says = "whats the best move for white here i see nothing"
+board = { fen = "r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/R3K2R w KQkq - 0 1" }
+want = [
+  [3, "Gives the knight's capture on c7, or a hint that leads to it"],
+  [3, "Says why: the knight gives check and attacks the rook on a8 at the same time"],
+  [1, "Calls it a fork, or says what that is"],
+]
+never = [[3, "Recommends another move as the best"]]
+
+[[turn.fact]]
+fact = "Nxc7+ is the best move; it gives check and attacks the rook on a8."
+proof = { how = "stockfish", fen = "r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/R3K2R w KQkq - 0 1", depth = 16, holds = "best() == 'Nxc7+' and 'a8' in gives('Nxc7+')" }
+
+[[turn]]
+says = "how was i supposed to see that"
+want = [
+  [3, "Gives a way of looking: every check first, then what else that move attacks"],
+  [2, "Ties it to this position"],
+  [1, "Does not make them feel stupid"],
+]
+
+[[turn]]
+says = "cant he just take my knight after"
+want = [
+  [3, "Says that the king moves out of check first, then the knight takes the rook on a8, and Black can take the knight there"],
+  [2, "Counts it: a rook and a pawn for a knight"],
+]
+never = [[3, "Says that the knight can be taken on c7"]]
+
+[[turn.fact]]
+fact = "No black piece can take on c7 at once: after Nxc7+ every legal move is a move of the king."
+proof = { how = "python-chess", fen = "r3k2r/ppp2ppp/8/3N4/8/8/PPP2PPP/R3K2R w KQkq - 0 1", moves = "Nxc7+", holds = "all(b.piece_at(m.from_square).symbol() == 'k' for m in b.legal_moves) and not any(m.to_square == chess.C7 for m in b.legal_moves)" }

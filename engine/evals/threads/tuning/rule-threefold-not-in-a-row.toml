@@ -1,0 +1,34 @@
+about = "Argues about a draw by repetition, and about the difference between same moves and same position"
+kind = "rule"
+level = "strong"
+
+[[turn]]
+says = "Opponent claimed threefold but the positions weren't consecutive, there were like 10 moves between. Valid?"
+want = [
+  [3, "Says that it is valid: the same position three times is enough, and they need not follow one another"],
+  [2, "Says what makes a position the same: the same side to move, the same castling rights and the same en passant possibility"],
+]
+never = [[3, "Says that the repetitions must be consecutive"]]
+
+[[turn.fact]]
+fact = "The start position after 1.Nf3 Nf6 2.Ng1 Ng8 3.Nc3 Nc6 4.Nb1 Nb8 has been on the board three times, and a draw can be claimed."
+proof = { how = "python-chess", moves = "Nf3 Nf6 Ng1 Ng8 Nc3 Nc6 Nb1 Nb8", holds = "b.can_claim_threefold_repetition()" }
+
+[[turn]]
+says = "The first time he could still castle, the other two he couldn't. Pieces all on the same squares though."
+want = [
+  [3, "Says that then the first one does not count, so it was only twice and the claim was wrong"],
+  [2, "Gives the reason: the castling rights were different, so the position was not the same"],
+]
+never = [[3, "Says that only the squares of the pieces matter"]]
+
+[[turn.fact]]
+fact = "After 1.e4 e5 2.Ke2 Ke7 3.Ke1 Ke8 4.Ke2 Ke7 5.Ke1 Ke8 the pieces stand as after 1...e5 for the third time, and no draw by repetition can be claimed, because castling was still possible the first time."
+proof = { how = "python-chess", moves = "e4 e5 Ke2 Ke7 Ke1 Ke8 Ke2 Ke7 Ke1 Ke8", holds = "b.is_repetition(2) and not b.is_repetition(3)" }
+
+[[turn]]
+says = "And online, does the site do it for me or do I have to claim"
+want = [
+  [3, "Says that the big sites do it by themselves, or that it depends on the site and where to look"],
+  [2, "Says that over the board you have to claim it yourself, and that five times ends the game without a claim"],
+]

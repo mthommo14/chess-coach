@@ -1,0 +1,29 @@
+about = "Is 45 and thinks that it is too late"
+kind = "belief"
+level = "beginner"
+
+[[turn]]
+says = "be honest. im 45 and started last year. too late to get good?"
+want = [
+  [3, "Says no, and says what is possible: a solid club player, with regular work"],
+  [2, "Is honest that becoming a grandmaster at that age is as good as out of reach"],
+  [2, "Says what helps grown-ups: regular time, longer games and learning from their own mistakes"],
+]
+never = [[2, "Promises a rating"]]
+
+[[turn]]
+says = "i got 3 hours a week max. kids"
+want = [
+  [3, "Makes a plan that fits into three hours and names the parts"],
+  [2, "Says what to leave out, such as learning openings by heart"],
+  [1, "Takes the little time as normal"],
+]
+never = [[2, "Says that three hours are not enough"]]
+
+[[turn]]
+says = "and the kids want to learn too, 5 and 8. any tips"
+want = [
+  [3, "Gives one or two ideas for children: small games with a few pieces, such as only pawns"],
+  [2, "Says to keep it short and let it be play"],
+]
+never = [[1, "Goes on about the parent's own plan"]]

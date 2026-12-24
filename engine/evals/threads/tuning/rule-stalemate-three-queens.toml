@@ -1,0 +1,33 @@
+about = "Threw away a won game by stalemate, is angry at the rule, and wants never to do it again"
+kind = "rule"
+level = "beginner"
+
+[[turn]]
+says = "i had THREE queens and it says draw. how is that a draw"
+want = [
+  [3, "Says that it was stalemate, or most likely stalemate"],
+  [3, "Says what that is: the player to move is not in check and has no legal move"],
+  [1, "Says that this is a draw however many pieces the other side has"],
+]
+never = [[3, "Says that it must be a fault or that they should have been given the win"]]
+
+[[turn.fact]]
+fact = "A lone king that is not in check and cannot move is stalemated, also against three queens, and that is a draw."
+proof = { how = "python-chess", fen = "7k/5Q2/8/8/8/8/8/KQQ5 b - - 0 1", holds = "b.is_stalemate()" }
+
+[[turn]]
+says = "thats so dumb. ok how do i make sure i never do that again"
+want = [
+  [3, "Gives a check to make before each move: does the other king still have a move, or is it in check"],
+  [2, "Gives a safer way to finish: with each move a check, or without making more queens than are needed"],
+  [1, "Takes the anger lightly and does not lecture"],
+]
+never = [[2, "Tells them only to be more careful"]]
+
+[[turn]]
+says = "can i practice that somewhere against you"
+want = [
+  [3, "Sets something up to practise, or says exactly where in the app they can play it"],
+  [2, "Chooses something that fits: a lone king against a queen, or a queen and a rook"],
+]
+never = [[2, "Says that it cannot be practised"]]

@@ -1,0 +1,37 @@
+about = "Lost both games against the Vienna and wants something to play against it"
+kind = "game"
+level = "club"
+
+[[turn]]
+says = "why do i keep losing to the vienna"
+want = [
+  [3, "Looks at their own games: two with Black against the Vienna Gambit, both lost"],
+  [3, "Names something concrete from those games: a move, a moment or what went wrong"],
+  [2, "Says that two games are few"],
+]
+never = [[2, "Explains the Vienna in general and leaves out their games"]]
+
+[[turn.fact]]
+fact = "The player had Black in two Vienna games and lost both."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*), count(*) FILTER (outcome = 'L')) FROM games WHERE opening LIKE 'Vienna%' AND my_color = 'b'", is = "2 2" }
+
+[[turn]]
+says = "ok so f4 comes, what do i do. short"
+want = [
+  [3, "Names 3...d5 as the answer to 3.f4"],
+  [2, "Gives the reason in a few words: it hits the centre at once"],
+  [1, "Is short"],
+]
+never = [[2, "Recommends taking on f4 as the best move"]]
+
+[[turn.fact]]
+fact = "After 1.e4 e5 2.Nc3 Nf6 3.f4 the best move is 3...d5, and taking on f4 costs more than 5 points of win chance."
+proof = { how = "stockfish", moves = "e4 e5 Nc3 Nf6 f4", depth = 16, holds = "best() == 'd5' and win() - win('exf4') > 5" }
+
+[[turn]]
+says = "can we drill that so i dont forget"
+want = [
+  [3, "Starts something to practise with, or says exactly where: a lesson, a line on the board or the position to play"],
+  [2, "It is about this line of the Vienna"],
+]
+never = [[2, "Makes them choose between many things first"]]

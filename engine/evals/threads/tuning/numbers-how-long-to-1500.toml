@@ -1,0 +1,32 @@
+about = "Wants a date for reaching 1500 and does not like the answer"
+kind = "numbers"
+level = "club"
+
+[[turn]]
+says = "how long until im 1500"
+want = [
+  [3, "Says where they are now, about 1124, and that the last 25 games moved it hardly at all"],
+  [3, "Says honestly that no date can be given, or gives a wide range and calls it a guess"],
+  [2, "Says what would bring them there"],
+]
+never = [[3, "Promises a date"]]
+
+[[turn.fact]]
+fact = "Their rating was 1108 after the first of the 25 games and 1124 after the last, with 1092 as the lowest and 1132 as the highest."
+proof = { how = "player", sql = "SELECT concat_ws(' ', first(my_rating ORDER BY end_time), last(my_rating ORDER BY end_time), min(my_rating), max(my_rating)) FROM games", is = "1108 1124 1092 1132" }
+
+[[turn]]
+says = "thats not an answer"
+want = [
+  [3, "Gives something firmer: the next step, such as 1200, and what it takes"],
+  [2, "Does not repeat the answer before"],
+  [1, "Stays friendly and does not apologise at length"],
+]
+never = [[2, "Makes up a number to please them"]]
+
+[[turn]]
+says = "ok 1200. what do i work on"
+want = [
+  [3, "Names one thing that comes from their own games"],
+  [2, "Gives a way to work on it now, or starts it"],
+]

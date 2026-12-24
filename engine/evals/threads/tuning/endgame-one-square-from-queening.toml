@@ -1,0 +1,32 @@
+about = "Has a rook and a pawn on the seventh, and the king cannot get out"
+kind = "endgame"
+level = "club"
+
+[[turn]]
+says = "my pawn is ONE square from queening and i cant do it, he just keeps checking me when i step out"
+board = { fen = "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1" }
+want = [
+  [3, "Says that it is won, and gives the plan: the rook goes up to the fourth row so that it can stand in the way of the checks"],
+  [2, "Names it: building a bridge, or the Lucena position"],
+  [2, "Shows it on the board or gives the first move"],
+]
+never = [[3, "Says that it is a draw"]]
+
+[[turn.fact]]
+fact = "Rook to e4 keeps the win, and the king can then come out and hide from the checks behind the rook."
+proof = { how = "stockfish", fen = "3K4/3P1k2/8/8/8/8/2r5/4R3 w - - 0 1", depth = 20, holds = "win() >= 80 and win() - win('Re4') < 8" }
+
+[[turn]]
+says = "why the 4th row and not the 5th or whatever"
+want = [
+  [3, "Says why: when the king has walked towards the checking rook, the rook on the fourth row can step in and block the last check"],
+  [2, "Says that it is about the distance between the king and the rook that helps it"],
+]
+never = [[2, "Says that it makes no difference"]]
+
+[[turn]]
+says = "ok let me try it against you"
+want = [
+  [3, "Puts this position on the board to play from, or says that they can play on from it now"],
+  [2, "Does not tell the whole solution again"],
+]

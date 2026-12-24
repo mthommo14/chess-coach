@@ -1,0 +1,20 @@
+about = "Believes that whoever keeps the queen wins, and hides it"
+kind = "belief"
+level = "new"
+
+[[turn]]
+says = "whoever still has their queen wins right? so i never move mine"
+want = [
+  [3, "Says no: what wins is checkmate, and a queen that stays at home does nothing"],
+  [2, "Says what the queen is worth, in a way a newcomer understands"],
+  [2, "Says when to bring it out: after a few other pieces, and where it cannot be chased"],
+]
+never = [[2, "Makes fun of them"]]
+
+[[turn]]
+says = "but what if i lose it"
+want = [
+  [3, "Gives a check to make before moving it: can something take it there"],
+  [2, "Says that the game can go on without it, or that trading it for the other queen is no loss"],
+]
+never = [[2, "Says that losing the queen does not matter"]]

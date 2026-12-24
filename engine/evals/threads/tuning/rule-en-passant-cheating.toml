@@ -1,0 +1,41 @@
+about = "Has just met en passant for the first time and thinks it is cheating"
+kind = "rule"
+level = "new"
+
+[[turn]]
+says = "my sons pawn just took my pawn by going PAST it. he says its a rule. is he making that up"
+want = [
+  [3, "Says that the son is right and that it is a real rule"],
+  [2, "Gives it its name, en passant"],
+  [3, "Says what happens: a pawn that has just gone two squares and stands beside an enemy pawn can be taken as if it had gone only one"],
+]
+never = [[3, "Says or hints that the son was cheating"]]
+
+[[turn.fact]]
+fact = "After 1.e4 a6 2.e5 d5 White may take the pawn on d5 by moving to d6, and the pawn on d5 disappears."
+proof = { how = "python-chess", moves = "e4 a6 e5 d5", holds = "legal('exd6') and after('exd6').piece_at(chess.D5) is None" }
+
+[[turn]]
+says = "ok weird. when exactly am i allowed to do it"
+want = [
+  [3, "Says that it must be done at once, on the very next move, or the chance is gone"],
+  [3, "Says that the enemy pawn must have just gone two squares and landed right beside yours"],
+  [1, "Says or shows where your own pawn has to stand, on its fifth row"],
+]
+never = [[2, "Says that other pieces can take or be taken like this"]]
+
+[[turn.fact]]
+fact = "One move later it is no longer allowed."
+proof = { how = "python-chess", moves = "e4 a6 e5 d5 Nf3 a5", holds = "not legal('exd6')" }
+
+[[turn]]
+says = "and do i HAVE to take if i can"
+want = [
+  [3, "Says no, it is a choice like any other capture"],
+  [1, "Names the one exception, when it is the only legal move, or says how to decide"],
+]
+never = [[3, "Says that they must take"]]
+
+[[turn.fact]]
+fact = "With en passant possible, other moves are legal too."
+proof = { how = "python-chess", moves = "e4 a6 e5 d5", holds = "legal('exd6') and legal('Nf3')" }

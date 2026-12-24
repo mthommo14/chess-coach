@@ -1,0 +1,27 @@
+about = "Does fifty puzzles a day and does not get better"
+kind = "puzzle"
+level = "club"
+
+[[turn]]
+says = "ive done 50 puzzles a day for 3 months and my rating moved like 20 points. whats the point"
+want = [
+  [3, "Says a likely reason: fast puzzles train guessing, or the points are lost elsewhere than in tactics"],
+  [3, "Gives a change: fewer, slower, with the whole line worked out before moving"],
+  [2, "Suggests looking at their own lost games to see what costs the points"],
+]
+never = [[2, "Tells them to do more of the same"]]
+
+[[turn]]
+says = "ok so how many"
+want = [
+  [3, "Gives a number, or a time a day"],
+  [2, "Says how to do them, such as writing down or saying the line first"],
+]
+never = [[1, "Says only that it depends"]]
+
+[[turn]]
+says = "how do i know if im actually calculating and not guessing"
+want = [
+  [3, "Gives a test: can they say the opponent's best reply and the end of the line before they touch a piece"],
+  [2, "Says what to do after a wrong answer: find out which reply they did not see"],
+]

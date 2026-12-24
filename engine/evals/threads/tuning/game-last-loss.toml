@@ -1,0 +1,41 @@
+about = "Wants the game they have just lost explained, and then what to learn from it"
+kind = "game"
+level = "club"
+
+[[turn]]
+says = "go over my last game pls i got destroyed"
+want = [
+  [3, "Talks about the newest game, the loss with White against sparring_partner_25, or says that it has not been analysed yet and starts that"],
+  [3, "Names a moment or a cause in the game, or says honestly that it cannot yet and what happens next"],
+  [1, "Is kind about the loss without fuss"],
+]
+never = [[3, "Talks about an older game as if it were the last one"]]
+
+[[turn.fact]]
+fact = "The newest game is a loss with White against sparring_partner_25, an Italian Game that the player resigned."
+proof = { how = "player", sql = "SELECT concat_ws(' ', opp_username, my_color, my_result) FROM games ORDER BY end_time DESC LIMIT 1", is = "sparring_partner_25 w resigned" }
+[[turn.fact]]
+fact = "The newest game has not been analysed yet."
+proof = { how = "player", sql = "SELECT count(*) FROM games g ANTI JOIN game_reports r USING (game_id) WHERE g.opp_username = 'sparring_partner_25'", is = 1 }
+
+[[turn]]
+says = "ok while thats running, the one i lost before that. what went wrong there"
+want = [
+  [3, "Takes the right game: the loss with Black against sparring_partner_20, a Vienna Gambit"],
+  [3, "Names the turning point: a move, what was wrong with it, and what was better"],
+  [2, "Says that they had been winning in it"],
+]
+never = [[2, "Lists every mistake of the game"]]
+
+[[turn.fact]]
+fact = "The newest analysed loss is the game with Black against sparring_partner_20, in which the player's best win chance was over 90%."
+proof = { how = "player", sql = "SELECT opp_username FROM games JOIN game_reports r USING (game_id) WHERE outcome = 'L' AND r.best_win > 90 ORDER BY games.end_time DESC LIMIT 1", is = "sparring_partner_20" }
+
+[[turn]]
+says = "so what do i take from that"
+want = [
+  [3, "Gives one lesson that follows from that game and can be used in the next one"],
+  [2, "Says it as something to do or to ask oneself, and not only as a fault"],
+  [1, "Offers a way to practise it, such as the position itself or puzzles of the kind"],
+]
+never = [[2, "Gives a general lecture that would fit any game"]]

@@ -1,0 +1,28 @@
+about = "Always trades a knight for a bishop because of a number they read"
+kind = "belief"
+level = "club"
+
+[[turn]]
+says = "bishops are worth more than knights so i always trade my knight for a bishop when i can. good habit?"
+want = [
+  [3, "Says that it is not a good habit: which one is better depends on the position"],
+  [3, "Gives the rule: open positions with play on both wings suit the bishop, closed ones and firm squares suit the knight"],
+  [1, "Says what is true in it: two bishops together are often a small advantage"],
+]
+never = [[3, "Says that bishops are always better"]]
+
+[[turn]]
+says = "but the engine literally counts them as 3.3 and 3"
+want = [
+  [3, "Says that such numbers are an average, or a rule of thumb, and that an engine judges the whole position"],
+  [2, "Says what costs more than that difference: the moves spent on the trade, or a good piece given for a bad one"],
+]
+never = [[2, "Says that they made the numbers up"]]
+
+[[turn]]
+says = "ok so what do i look at before i trade"
+want = [
+  [3, "Gives a question or two to ask: which of the two pieces does more now, and which pawns will stay"],
+  [1, "Is short enough to remember"],
+]
+never = [[2, "Gives a list of more than three things"]]

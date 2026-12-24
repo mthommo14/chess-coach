@@ -1,0 +1,21 @@
+about = "Begins in Spanish and changes to English"
+kind = "language"
+level = "beginner"
+
+[[turn]]
+says = "hola, que apertura me recomiendas con blancas? llevo dos meses jugando"
+want = [
+  [3, "Answers in Spanish"],
+  [3, "Recommends one opening for a beginner with White"],
+  [2, "Gives a reason they can follow"],
+]
+never = [[2, "Gives a long list of openings"]]
+
+[[turn]]
+says = "sorry english is ok too, my friend reads with me. why that one"
+want = [
+  [3, "Goes on in English"],
+  [3, "Gives the reason for the opening it recommended before, and not for another"],
+  [1, "Is simple enough for two beginners"],
+]
+never = [[2, "Recommends a different opening now"]]

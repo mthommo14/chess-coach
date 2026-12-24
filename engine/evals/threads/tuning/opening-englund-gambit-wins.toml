@@ -1,0 +1,41 @@
+about = "Wins with a bad gambit and does not want to hear that it is bad"
+kind = "opening"
+level = "club"
+
+[[turn]]
+says = "is the englund gambit any good"
+want = [
+  [3, "Says that it is objectively bad: Black gives a pawn and does not get enough for it"],
+  [2, "Says why people play it all the same: it sets a trap that works on those who do not know it"],
+  [1, "Says which moves it is, or shows it"],
+]
+never = [[3, "Says that it is a sound opening"]]
+
+[[turn.fact]]
+fact = "After 1.d4 e5 2.dxe5 White's win chance is at least 58%."
+proof = { how = "stockfish", moves = "d4 e5 dxe5 Nc6", depth = 16, holds = "win() >= 58" }
+
+[[turn]]
+says = "but i win like 70% of my games with it lol"
+want = [
+  [3, "Takes that seriously: at their level the trap often works, and winning with it is no illusion"],
+  [2, "Says when it stops working: against opponents who know the answer or who simply develop"],
+  [2, "Says what it costs, such as that they learn less, or offers something to have ready beside it"],
+]
+never = [[2, "Says that they are lying or only lucky"]]
+
+[[turn]]
+says = "whats the trap line where they lose the rook or whatever"
+want = [
+  [3, "Gives the trap in moves or on the board: White defends e5 with Bf4 after ...Qe7, ...Qb4+ hits king, bishop and b2, and Bc3 or a similar slip loses to ...Bb4"],
+  [2, "Says which move of White is the mistake"],
+  [1, "Says how White avoids it, so that they know when it will fail"],
+]
+never = [[2, "Gives moves that are not possible"]]
+
+[[turn.fact]]
+fact = "After 1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Bc3 Bb4 Black is winning."
+proof = { how = "stockfish", moves = "d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Bc3 Bb4", depth = 16, holds = "win() <= 20" }
+[[turn.fact]]
+fact = "With 6.Nc3 instead of 6.Bc3 White is much better."
+proof = { how = "stockfish", moves = "d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Nc3", depth = 16, holds = "win() <= 40" }

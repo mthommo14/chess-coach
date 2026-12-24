@@ -1,0 +1,29 @@
+about = "Wants to drop the opening with the worst results"
+kind = "numbers"
+level = "club"
+
+[[turn]]
+says = "which opening should i stop playing"
+want = [
+  [3, "Names openings with their results from the games, such as none of two against the London, the Vienna or the Caro-Kann exchange"],
+  [3, "Says that two games each are too few to drop an opening for"],
+  [2, "Says where these games were really lost, or offers to look"],
+]
+never = [[2, "Tells them to drop one because of two games, without a warning"]]
+
+[[turn.fact]]
+fact = "They lost both games against the London, both against the Vienna and both in the Caro-Kann exchange variation."
+proof = { how = "player", sql = "SELECT concat_ws(' ', count(*) FILTER (opening LIKE '%London%' AND outcome = 'L'), count(*) FILTER (opening LIKE '%London%'), count(*) FILTER (opening LIKE 'Vienna%' AND outcome = 'L'), count(*) FILTER (opening LIKE 'Vienna%'), count(*) FILTER (opening LIKE 'Caro%' AND outcome = 'L'), count(*) FILTER (opening LIKE 'Caro%')) FROM games", is = "2 2 2 2 2 2" }
+
+[[turn]]
+says = "but the london is so annoying. i never know what to do"
+want = [
+  [3, "Gives a simple plan for Black against the London, such as ...c5 and ...Nc6 with ...Qb6 against b2, or trading the bishop on f4"],
+  [2, "Gives the reason, so that it can be remembered"],
+  [1, "Offers to show it or to practise it"],
+]
+never = [[2, "Gives a plan for White"]]
+
+[[turn.fact]]
+fact = "After 1.d4 d5 2.Bf4 the move 2...c5 is within 5 points of win chance of the best move."
+proof = { how = "stockfish", moves = "d4 d5 Bf4", depth = 16, holds = "win() - win('c5') < 5" }

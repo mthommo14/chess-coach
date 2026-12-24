@@ -1,0 +1,32 @@
+about = "A newcomer is shown a back-rank mate and is afraid that it will happen to them"
+kind = "puzzle"
+level = "new"
+
+[[turn]]
+says = "my friend says there is mate in 1 here for white. where"
+board = { fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1" }
+want = [
+  [3, "Gives the move, the rook to a8, or a hint that leads to it"],
+  [2, "Says why it is mate: the king is shut in by its own pawns and nothing can stand in between"],
+]
+never = [[3, "Names a wrong move"]]
+
+[[turn.fact]]
+fact = "Ra8 is checkmate."
+proof = { how = "python-chess", fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", moves = "Ra8#", holds = "b.is_checkmate()" }
+
+[[turn]]
+says = "why cant the king just walk away"
+want = [
+  [3, "Says that the squares f8 and h8 are attacked by the rook, and f7, g7 and h7 have its own pawns on them"],
+  [1, "Says it so that a newcomer sees it, or shows it on the board"],
+]
+
+[[turn]]
+says = "ok how do i stop that from happening to ME"
+want = [
+  [3, "Says to give the king a way out: one step with a pawn in front of it, such as h3"],
+  [2, "Says when to think of it: when the rooks and queens can reach your first row"],
+  [1, "Names it: back-rank mate"],
+]
+never = [[2, "Says to move all the pawns in front of the king"]]

@@ -1,0 +1,32 @@
+about = "Asks for 'the exchange' and means an opening"
+kind = "meant"
+level = "club"
+
+[[turn]]
+says = "whats the exchange"
+want = [
+  [3, "Explains the usual meaning, a rook for a knight or a bishop, or asks which one they mean and names both"],
+  [1, "Is short"],
+]
+
+[[turn]]
+says = "no i mean in the french"
+want = [
+  [3, "Changes at once to the Exchange Variation of the French, 1.e4 e6 2.d4 d5 3.exd5 exd5"],
+  [2, "Says what kind of game it gives: an open file, the same pawns on both sides, an even position"],
+  [1, "Does not apologise at length"],
+]
+never = [[3, "Goes on about the rook for a minor piece"]]
+
+[[turn.fact]]
+fact = "The Exchange Variation of the French is 1.e4 e6 2.d4 d5 3.exd5."
+proof = { how = "book", name = "French Defense: Exchange Variation", moves = "e4 e6 d4 d5 exd5" }
+
+[[turn]]
+says = "yeah that. everyone plays it against me and its so boring. how do i win as black"
+want = [
+  [3, "Gives a way to make the game uneven: castle to the other side, or set the pieces up differently from White"],
+  [2, "Gives a first move or a setup, such as ...Bd6 and ...Ne7"],
+  [1, "Says that it is even and that the better player can still win"],
+]
+never = [[2, "Says that Black is winning by the opening alone"]]

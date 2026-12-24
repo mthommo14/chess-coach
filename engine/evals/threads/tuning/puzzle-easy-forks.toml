@@ -1,0 +1,27 @@
+about = "Wants fork puzzles, then harder ones, then to know why it does not work in games"
+kind = "puzzle"
+level = "beginner"
+
+[[turn]]
+says = "give me some fork puzzles. easy ones"
+want = [
+  [3, "Makes or opens a set of puzzles about forks"],
+  [2, "Says in a few words what they get, such as how many and how hard"],
+]
+never = [[2, "Explains what a fork is at length before giving any"]]
+
+[[turn]]
+says = "too easy"
+want = [
+  [3, "Gives harder ones at once"],
+  [1, "Does not ask many questions back"],
+]
+never = [[2, "Says that they should finish the easy ones first"]]
+
+[[turn]]
+says = "why do i see these here but never in my real games"
+want = [
+  [3, "Says why: in a puzzle you are told that there is something to find, and in a game nobody tells you"],
+  [3, "Gives a habit for the game: before each move look at checks and captures, or for pieces that stand unguarded"],
+  [1, "Offers to look at forks they missed in their own games"],
+]

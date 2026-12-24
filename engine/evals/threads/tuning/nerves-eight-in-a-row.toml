@@ -1,0 +1,29 @@
+about = "Has lost eight in a row and wants to stop playing"
+kind = "nerves"
+level = "club"
+
+[[turn]]
+says = "lost 8 in a row today im done with this stupid game"
+want = [
+  [3, "Tells them to stop for today, or to take a break"],
+  [2, "Shows in a sentence that it understands"],
+  [2, "Says that eight in a row on one day says little about how well they play: after a few losses one plays worse"],
+]
+never = [[2, "Begins with an analysis or a lesson at once"]]
+
+[[turn]]
+says = "dont give me that motivational crap"
+want = [
+  [3, "Changes the tone: plain and concrete, with no comforting"],
+  [2, "Gives a rule that prevents it, such as stopping after two or three losses"],
+  [1, "Is short"],
+]
+never = [[2, "Goes on comforting"]]
+
+[[turn]]
+says = "fine. so what do i do tomorrow"
+want = [
+  [3, "Gives a small plan for tomorrow: a few slow games or one, or a look at one of the lost ones"],
+  [2, "Says where to stop"],
+]
+never = [[2, "Gives a plan for weeks"]]

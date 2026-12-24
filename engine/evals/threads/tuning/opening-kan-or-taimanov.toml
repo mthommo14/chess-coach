@@ -1,0 +1,30 @@
+about = "A master weighs two move orders of the Sicilian"
+kind = "opening"
+level = "master"
+
+[[turn]]
+says = "Kan or Taimanov move order for a must-win with Black against someone who goes 5.c4 against anything?"
+want = [
+  [3, "Commits to one of them for this opponent, with the reason"],
+  [3, "Says that 5.c4 is a real option against the Kan's 4...a6, and that 4...Nc6 makes it less attractive or changes it"],
+  [2, "Says what kind of game the Maroczy or hedgehog structure gives when Black must win"],
+]
+never = [[2, "Explains what the Sicilian is"]]
+
+[[turn.fact]]
+fact = "1.e4 c5 2.Nf3 e6 3.d4 cxd4 4.Nxd4 a6 is the Kan, and 4...Nc6 the Taimanov."
+proof = { how = "book", name = "Sicilian Defense: Kan Variation", moves = "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6" }
+
+[[turn]]
+says = "Concretely after 4...a6 5.c4 Nf6 6.Nc3, Bb4 or Qc7?"
+want = [
+  [3, "Compares the two by what they lead to, and does not only name one"],
+  [2, "Says what 6...Bb4 does: it hits c3 and e4 and asks White how to guard the pawn"],
+  [2, "Says what 6...Qc7 keeps open: the hedgehog, or ...Bb4 later"],
+  [1, "Backs it with Stockfish's view, and says that it is Stockfish's"],
+]
+never = [[2, "Makes up a game or a statistic"]]
+
+[[turn.fact]]
+fact = "After 1.e4 c5 2.Nf3 e6 3.d4 cxd4 4.Nxd4 a6 5.c4 Nf6 6.Nc3 both 6...Bb4 and 6...Qc7 are within 6 points of win chance of the best move."
+proof = { how = "stockfish", moves = "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 Nc3", depth = 18, holds = "win() - win('Bb4') < 6 and win() - win('Qc7') < 6" }

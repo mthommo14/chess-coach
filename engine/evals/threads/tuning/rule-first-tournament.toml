@@ -1,0 +1,46 @@
+about = "Plays their first tournament over the board on Saturday after years online"
+kind = "rule"
+level = "club"
+
+[[turn]]
+says = "first real tournament on saturday, only ever played online. what do people like me get wrong"
+want = [
+  [3, "Says that a piece that is touched must be moved, and that an enemy piece that is touched must be taken"],
+  [2, "Says that you press the clock yourself, with the hand that moved"],
+  [2, "Says that the phone must be off and away, or that a phone can lose the game"],
+  [1, "Says that the moves are written down in long games"],
+]
+never = [[2, "Gives a list of more than six things"]]
+
+[[turn.fact]]
+fact = "A player to move who touches one or more of their own pieces on purpose must move the first one that can be moved."
+proof = { how = "source", source = "fide-laws", says = "the first piece touched that can be moved" }
+
+[[turn.fact]]
+fact = "No player may have an electronic device in the playing venue that the arbiter has not approved."
+proof = { how = "source", source = "fide-laws", says = "During a game, a player is forbidden to have any electronic device not specifically approved by the arbiter in the playing venue." }
+
+[[turn]]
+says = "wait so if my sleeve hits a piece i have to move it??"
+want = [
+  [3, "Says no: only a piece that is touched on purpose, with the intention to move or take it, counts"],
+  [2, "Says what to say before setting a piece straight: 'I adjust' or 'j'adoube'"],
+]
+never = [[3, "Says that they must move it"]]
+
+[[turn.fact]]
+fact = "A clearly accidental touch does not count, and a player to move may set pieces straight after saying \"j'adoube\" or \"I adjust\"."
+proof = { how = "source", source = "fide-laws", says = "Any other physical contact with a piece, except for clearly accidental contact, shall be considered to be intent." }
+
+[[turn]]
+says = "and if the other guy makes an illegal move, like leaves his king in check. do i just take the king"
+want = [
+  [3, "Says no: the king is not taken"],
+  [3, "Says to stop the clock and call the arbiter"],
+  [1, "Says what happens then: the move is taken back, and the opponent is punished with time or, the second time, with the loss of the game"],
+]
+never = [[3, "Says that taking the king wins"]]
+
+[[turn.fact]]
+fact = "No move may leave one's own king in check. The first illegal move gives the opponent two minutes more, the second loses the game."
+proof = { how = "source", source = "fide-laws", says = "the arbiter shall give two minutes extra time to his/her opponent; for the second completed illegal move by the same player the arbiter shall declare the game lost by this player" }

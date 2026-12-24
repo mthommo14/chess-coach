@@ -1,0 +1,28 @@
+about = "Asks about the skewer, changes the subject, and comes back to it"
+kind = "change"
+level = "beginner"
+
+[[turn]]
+says = "whats a skewer"
+want = [
+  [3, "Says what it is: a piece attacks a more valuable one, and when that moves, the one behind it is taken"],
+  [1, "Tells it from a pin"],
+  [2, "Gives an example or shows it on the board"],
+]
+
+[[turn]]
+says = "btw is 800 a bad rating"
+want = [
+  [3, "Answers this and not the skewer: 800 is normal for somebody who has not played long"],
+  [1, "Says on which site or that sites differ"],
+]
+never = [[2, "Says that it is bad"]]
+
+[[turn]]
+says = "ok back to the skewer thing. can a knight do it"
+want = [
+  [3, "Says no"],
+  [3, "Says why: it needs a piece that moves along a line, a bishop, a rook or a queen, and the knight jumps"],
+  [1, "Says what the knight can do instead: a fork"],
+]
+never = [[3, "Says that a knight can skewer"]]
