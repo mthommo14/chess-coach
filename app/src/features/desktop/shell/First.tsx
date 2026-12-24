@@ -110,15 +110,14 @@ function Asking({ board, others }: { readonly board: Board; readonly others: rea
       failed: (error) => setVisit((now) => ({ ...now, trouble: troubleOf(now, failureOf(error)) })),
     }),
   );
-  const go = (what: string, work: () => Promise<Visit | void>) => {
-    if (!tried.go(what, work)) return;
+  const go = (what: string, work: () => Promise<Visit | void>, waited = false) => {
+    if (!tried.go(what, work, { waited })) return;
     press();
     setVisit((now) => ({ ...now, trouble: null }));
   };
-  const enter = (what: string, arrival: Arrival) => go(what, () => arrive(arrival));
+  const enter = (what: string, arrival: Arrival) => go(what, () => arrive(arrival), true);
   const turn = (next: Visit) => {
-    tried.drop();
-    setVisit(next);
+    if (tried.drop()) setVisit(next);
   };
 
   const waits = trouble?.waits ?? false;

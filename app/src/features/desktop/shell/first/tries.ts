@@ -8,29 +8,37 @@ interface Told<T> {
   readonly failed: (error: unknown) => void;
 }
 
+interface How {
+  /** It changes something on the server and cannot be taken back, so nothing goes on until it has ended. */
+  readonly waited?: boolean;
+}
+
 export interface Tries<T> {
   /** Says whether it was begun: nothing is while another try goes on. */
-  readonly go: (what: string, work: () => Promise<T>) => boolean;
+  readonly go: (what: string, work: () => Promise<T>, how?: How) => boolean;
   /** The last thing once more, and whether it was begun. */
   readonly again: () => boolean;
-  /** Somebody went on to something else: what comes of the try changes nothing, and the next one can begin. */
-  readonly drop: () => void;
+  /**
+   * Somebody wants to go on to something else. What comes of the try then changes nothing, and the next one can begin.
+   * False when it has to be waited for.
+   */
+  readonly drop: () => boolean;
 }
 
 export function tries<T>(tell: Told<T>): Tries<T> {
   /** Counts what was begun, so that an answer which somebody did not wait for changes nothing. */
   let run = 0;
-  let going = false;
+  let going: How | null = null;
   let last = () => false;
-  const go = (what: string, work: () => Promise<T>): boolean => {
+  const go = (what: string, work: () => Promise<T>, how: How = {}): boolean => {
     if (going) return false;
-    going = true;
+    going = how;
     const mine = ++run;
-    last = () => go(what, work);
+    last = () => go(what, work, how);
     tell.busy(what);
     const end = (say: () => void) => {
       if (mine !== run) return;
-      going = false;
+      going = null;
       tell.busy(null);
       say();
     };
@@ -44,9 +52,12 @@ export function tries<T>(tell: Told<T>): Tries<T> {
     go,
     again: () => last(),
     drop: () => {
+      if (going?.waited) return false;
       run += 1;
-      going = false;
+      going = null;
+      last = () => false;
       tell.busy(null);
+      return true;
     },
   };
 }
