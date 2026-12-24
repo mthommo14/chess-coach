@@ -3,16 +3,18 @@ import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 
 
 import { Icon } from '../Icon';
 import { Mini } from '../Mini';
-import { bestOf, type Found, type Goal } from './find';
+import { bestOf, isSentence, type Found, type Goal, type Group } from './find';
 import { isComposing } from './keymap';
 import { closeOver, Over } from './Over';
 
-export function Finder({ typed, found, searching, onType, onGo, onClose }: {
+export function Finder({ typed, found, searching, onType, onMore, onGo, onClose }: {
   readonly typed: string;
   readonly found: readonly Found[];
   /** The server has not answered yet. */
   readonly searching: boolean;
   readonly onType: (typed: string) => void;
+  /** Everything of one kind is to be listed. */
+  readonly onMore: (group: Group) => void;
   readonly onGo: (goal: Goal) => void;
   readonly onClose: () => void;
 }) {
@@ -26,10 +28,19 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
   const early = useRef(false);
   const go = (row: Found | undefined, from: Element | null) => {
     if (!row || !from) return;
+    if (row.goal.do === 'more') {
+      // The first of the rest is in the place of the row that was pressed, and the hand is still there.
+      setChosen(row.goal.next);
+      onMore(row.goal.group);
+      field.current?.focus();
+      return;
+    }
     closeOver({ currentTarget: from });
     onGo(row.goal);
   };
   const best = found[on];
+  /** Nobody else knows the words yet, and they are no question: what the server finds goes before asking the coach. */
+  const unsure = searching && best?.goal.do === 'ask' && !isSentence(typed.trim());
   const arrived = useEffectEvent(() => {
     if (!early.current || searching || best?.old) return;
     early.current = false;
@@ -44,7 +55,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
       // Once for each press: held down, it would go on in whatever has the focus when this has closed.
       if (event.repeat) return event.preventDefault();
       // A row that was chosen is taken for what it says. Without a choice, Enter waits for the answer to what is typed.
-      if (at < 0 && best?.old) early.current = true;
+      if (at < 0 && (best?.old || unsure)) early.current = true;
       else go(best, event.currentTarget);
     } else if (to !== undefined && found.length > 0) {
       const next = (to + found.length) % found.length;
@@ -85,9 +96,10 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
       </div>
       {nothing ? <p className="nothing" role="status">Nothing by that name.</p> : null}
       <div id="found" className="finds" role="listbox" aria-label="Found" aria-busy={searching}>
-        {(['Do', 'Threads and library'] as const).map((group) => {
+        {/* The kinds stand in the order in which they were found, so that the best row is the first. */}
+        {[...new Set(found.map(({ group }) => group))].map((group) => {
           const rows = found.map((row, index) => ({ row, index })).filter(({ row }) => row.group === group);
-          return rows.length === 0 ? null : (
+          return (
             <div key={group} role="group" aria-label={group}>
               <h2 aria-hidden>{group}</h2>
               {rows.map(({ row, index }) => (
@@ -96,7 +108,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
                   type="button"
                   id={`found-${index}`}
                   role="option"
-                  className={`row${index === on ? ' on' : ''}`}
+                  className={`row${index === on ? ' on' : ''}${row.goal.do === 'more' ? ' rest' : ''}`}
                   aria-selected={index === on}
                   tabIndex={-1}
                   data-thread={row.color}
@@ -108,7 +120,7 @@ export function Finder({ typed, found, searching, onType, onGo, onClose }: {
                     <b className="clip">{row.title}</b>
                     {row.detail ? <small className="clip">{row.detail}</small> : null}
                   </span>
-                  {row.hotkey ? <kbd>{row.hotkey}</kbd> : index === on ? <kbd>Enter</kbd> : row.end ? <span className="end">{row.end}</span> : null}
+                  {row.hotkey ? <kbd>{row.hotkey}</kbd> : index === on ? <kbd>Enter</kbd> : null}
                 </button>
               ))}
             </div>

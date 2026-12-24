@@ -464,6 +464,13 @@ dialog.drawer[data-leaving]::backdrop {
 .finds .row {
   min-height: 48px;
 }
+/* "3 more" is no answer itself, so it is quieter than one. */
+.finds .row.rest {
+  min-height: 44px;
+}
+.finds .row.rest b {
+  color: var(--ink-2);
+}
 .finds kbd,
 .ask-for kbd {
   color: var(--ink-2);

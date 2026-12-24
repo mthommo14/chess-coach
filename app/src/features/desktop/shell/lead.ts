@@ -1,6 +1,7 @@
 // Carries out what was chosen in the search. What it calls comes from outside, so that a test sees where each row leads.
-import type { GameSummary, LessonSummary, Move, PuzzleSetSummary } from '@/api/types';
+import type { Color, GameSummary, LessonSummary, Move, PuzzleSetSummary } from '@/api/types';
 
+import type { Scheme } from '../scheme';
 import type { LibraryView } from '../store/model';
 import { openingName, type Goal } from './find';
 
@@ -12,6 +13,16 @@ export interface Ways {
   readonly newGame: () => void;
   readonly setUp: () => void;
   readonly refresh: () => void;
+  readonly newGameForTwo: () => void;
+  /** Against Stockfish, with the pieces of this colour. */
+  readonly against: (color: Color) => void;
+  readonly copyGame: () => void;
+  readonly copyPosition: () => void;
+  readonly savePicture: () => void;
+  readonly theme: (theme: Scheme) => void;
+  readonly sounds: (on: boolean) => void;
+  /** Puzzles of one theme. */
+  readonly practise: (theme: string) => void;
   readonly visit: (view: LibraryView, at?: string) => void;
   readonly openThread: (id: string) => void;
   readonly teach: (opening: string, title: string) => void;
@@ -37,6 +48,22 @@ export function lead(goal: Goal, ways: Ways): void {
       return ways.setUp();
     case 'refresh':
       return ways.refresh();
+    case 'two':
+      return ways.newGameForTwo();
+    case 'against':
+      return ways.against(goal.color);
+    case 'copyGame':
+      return ways.copyGame();
+    case 'copyPosition':
+      return ways.copyPosition();
+    case 'picture':
+      return ways.savePicture();
+    case 'theme':
+      return ways.theme(goal.theme);
+    case 'sounds':
+      return ways.sounds(goal.on);
+    case 'practise':
+      return ways.practise(goal.theme);
     case 'visit':
       return ways.visit(goal.view);
     case 'thread':

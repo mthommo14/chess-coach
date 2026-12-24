@@ -99,6 +99,29 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 - A message that could not be sent stays, and is sent by itself when the server is back.
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
 
+## The search
+
+Ctrl or Cmd K looks through everything: things to do, places, threads, lessons, the encyclopedia, openings, puzzles and games.
+
+- Something called exactly what was typed comes first, then a name that begins so, then a whole word inside a name, then the start of a word, and last what is only written about a thing (`shell/match.ts`).
+  A slip in a long word is forgiven, and counts as the last of these.
+- The kind with the best row stands first, and within a kind the best row does (`shell/find.ts`).
+  Where two fit equally well, something to do comes before a place, and a place before what is in it.
+- Two of each kind are listed, and "3 more" shows the rest in the same place.
+- What the browser knows is there at once, so three letters and Enter are enough.
+  That includes the name of every note in the encyclopedia.
+- What the server finds comes after it and never pushes the best row away for something worse.
+  Enter waits for the server only when nothing else fits.
+- Asking the coach is the last row, and the first one for a question.
+
+## Taking something along
+
+The menu of a thread and the search copy the game as a PGN and the position as a FEN, and save the board as a picture (`take/`).
+
+- All three are about what is on the board now, but the game is always the whole game.
+- The picture is drawn from what the board is, not from the page: its colours and pieces, the last move, the arrows and what the player drew, with the last move and who is to move under it.
+- A computer puts it with the downloads, and a phone opens its share sheet.
+
 ## When something is missing
 
 - A request that takes too long is given up.
@@ -166,6 +189,7 @@ What the coach says is read out once it is whole.
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
 | `library/` | Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
 | `shell/` | The three places, the search, the keys and the first visit. |
+| `take/` | Copying the game and the position, and the picture of the board. |
 | `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |
 
 ## How to check it

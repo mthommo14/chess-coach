@@ -16,6 +16,8 @@ import { sessionOf } from '../store/subjects';
 import { activeThread, boardOf, isUntouched } from '../store/threads';
 import { choicesNow } from '../store/walk';
 import { useWorkspace } from '../store/workspace';
+import { copyGame, copyPosition, savePicture } from '../take/away';
+import { hasGame } from '../take/take';
 import { Failed, IconBtn, MenuBtn, Skeleton } from '../ui';
 import { Composer } from './Composer';
 import { useKnown, useWaits } from './known';
@@ -116,6 +118,9 @@ function Head({ title, thread, moves }: { readonly title: string; readonly threa
           bare
           items={[
             { id: 'rename', label: 'Rename', run: () => setRenaming(true) },
+            ...(hasGame(boardOf(thread)) ? [{ id: 'copy-game', label: 'Copy the game', run: copyGame }] : []),
+            { id: 'copy-position', label: 'Copy the position', run: copyPosition },
+            { id: 'picture', label: 'Save a picture of the board', run: () => void savePicture() },
             { id: 'delete', label: 'Delete', run: () => deleteThread(thread.id) },
           ]}
         >
