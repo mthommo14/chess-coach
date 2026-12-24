@@ -3,7 +3,7 @@ import { INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 
 import { freeBoard, type Board, type Thread } from './model';
 import { move } from './moves';
-import { aboutOf, boardNames, cut, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleAway, titleOf } from './names';
+import { aboutOf, boardNames, cut, laidName, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleAway, titleOf } from './names';
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
 import { aiBoard, gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
@@ -82,6 +82,13 @@ describe('names', () => {
     expect(cut('Why did I lose this game when I was a whole rook up?')).toBe('Why did I lose this game when I was a...');
     expect(cut('Short')).toBe('Short');
     expect(cut('a'.repeat(60))).toHaveLength(40);
+  });
+
+  test('that the coach laid are called by the move that led there, where its words over them begin with that', () => {
+    expect(laidName('After 24...Kb8: 25.Rb1 goes after your pawn on b7.')).toBe('After 24...Kb8');
+    expect(laidName('12.Qe2: the queen covers b2')).toBe('12.Qe2');
+    expect(laidName('White wins like this: 1.Kd5')).toBe('White wins like this: 1.Kd5');
+    expect(laidName('The rook ends on d1')).toBe('The rook ends on d1');
   });
 });
 

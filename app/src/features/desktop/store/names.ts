@@ -26,6 +26,9 @@ export function cut(text: string, most = LONGEST_TITLE): string {
   return `${line.slice(0, end > 0 ? end : most - 3)}...`;
 }
 
+/** A board that the coach laid, by its words over it. "After 24...Kb8: 25.Rb1 goes after your pawn" was "After 24...Kb8: 25...." on its tab. */
+export const laidName = (caption: string): string => cut(/^([^:]*\d\.[^:]*):\s/.exec(caption)?.[1] ?? caption);
+
 const OUTCOMES: Record<GameOutcome, string> = { won: 'A win', lost: 'A loss', drew: 'A draw' };
 
 /** What a board is called by itself. Null when it is nothing in particular. */
