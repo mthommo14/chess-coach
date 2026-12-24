@@ -1,7 +1,7 @@
 // The coach's Markdown as plain elements, by way of `marked`'s lexer. Nothing in it is ever set as HTML. The moves in it
 // are buttons where it is known which position each one is about.
 import { lexer, type Token, type Tokens } from 'marked';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import { San } from '../ui';
 import { Code } from './Code';
@@ -16,9 +16,18 @@ export interface Moves {
   readonly onMove: (line: KnownLine) => void;
 }
 
-export function Markdown({ text, moves }: { readonly text: string; readonly moves?: Moves }) {
-  return <div className="words">{draw(text, moves)}</div>;
+/**
+ * With `arriving` each word is an element of its own, so that a new one can fade in (`.fresh` in sheet.css). What came that
+ * way stays so when it is whole: the words that a reader has marked by then are still the same ones.
+ */
+export function Markdown({ text, moves, arriving = false }: { readonly text: string; readonly moves?: Moves; readonly arriving?: boolean }) {
+  const [came, setCame] = useState(arriving);
+  if (arriving && !came) setCame(true);
+  return <div className="words">{draw(text, moves, came)}</div>;
 }
+
+/** A word with the space before it, by where it begins, which never changes while more words come after it. */
+const wordsOf = (text: string): ReactNode => [...text.matchAll(/\s*\S+|\s+$/g)].map((word) => <span key={word.index} className="fresh">{word[0]}</span>);
 
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]!);
@@ -26,7 +35,7 @@ const decode = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, (enti
 const WEB_ADDRESS = /^(?:https?|mailto):/i;
 
 /** Twice through all the words: a move is read with those before and after it in mind, and then everything is drawn. */
-function draw(source: string, moves: Moves | undefined): ReactNode {
+function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNode {
   const tokens = lexer(source);
   const texts: string[] = [];
   drawn(tokens, (text) => {
@@ -38,7 +47,7 @@ function draw(source: string, moves: Moves | undefined): ReactNode {
   return drawn(tokens, () =>
     pieces[next++]!.map((piece, index) =>
       piece.kind === 'words' ? (
-        <Fragment key={index}>{piece.text}</Fragment>
+        <Fragment key={index}>{apart ? wordsOf(piece.text) : piece.text}</Fragment>
       ) : (
         <San key={index} number={piece.number} san={piece.san.replaceAll('0', 'O')} onPress={() => moves!.onMove(piece.line)} />
       ),

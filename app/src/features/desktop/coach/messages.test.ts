@@ -4,7 +4,7 @@ import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/f
 import shared from '../../../../../docs/shared.json';
 
 import { READING } from '../shell/first/told';
-import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, type Told } from './messages';
+import { answerOf, DOES, endOf, entriesOf, pictureOf, soFar, whereOf, wholeWords, type Told } from './messages';
 import { readMoves } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -45,13 +45,23 @@ test('it says what it looked at once each, and not what it did', () => {
   expect(answerOf(item(parts)).looked).toEqual(['Read 5 games', 'Did get_mistakes']);
 });
 
-test('it says what it is doing until its words come', () => {
-  const doing = (...parts: AssistantPart[]) => answerOf(item(parts, 'streaming')).doing;
-  expect(doing()).toBe('Thinking');
+test('it says what it is doing from the first moment until its words come', () => {
+  const doing = (...parts: AssistantPart[]) => answerOf(item(parts, 'streaming'), { about: '7.Nf3' }).doing;
+  expect(doing()).toBe('Looking at 7.Nf3');
+  expect(answerOf(item([], 'streaming')).doing).toBe('Reading your question');
   expect(doing(tool('list_games', { status: 'running' }))).toBe('Doing list_games');
-  expect(doing(tool('list_games'))).toBe('Thinking');
+  // What came of it, until there is something else to say.
+  expect(doing(tool('list_games'))).toBe('Did list_games');
+  expect(doing(tool('list_games'), tool('query_data', { status: 'failed', summary: 'No.' }))).toBe('Finding the words');
+  // What it did, and did not look up, is on the board already.
+  expect(doing(tool('show_line'))).toBe('Finding the words');
   expect(doing(tool('list_games'), text('You castled'))).toBeNull();
-  expect(answerOf(item([text('You castled')], 'streaming'), true).doing).toBe('Stopping');
+  // A first word that has only begun is no word yet, and the line about it stays until there is one.
+  expect(doing(tool('list_games'), text('Yo'))).toBe('Did list_games');
+  expect(answerOf(item([text('Yo')], 'streaming')).rows).toEqual([]);
+  expect(answerOf(item([text('You cas')], 'streaming')).rows).toMatchObject([{ parts: ['You'] }]);
+  expect(answerOf(item([text('You cas')])).rows).toMatchObject([{ parts: ['You cas'] }]);
+  expect(answerOf(item([text('You castled')], 'streaming'), { stopping: true }).doing).toBe('Stopping');
   expect(answerOf(item([])).doing).toBeNull();
 });
 
@@ -160,6 +170,15 @@ test('moves in the words about a question are found in what led to it', () => {
   const found = readMoves(['After 1...e5 there is Nc3.'], [where.line], where).pieces[0]!.flatMap((piece) => (piece.kind === 'move' ? [[piece.san, piece.line.moves.length]] : []));
   expect(found).toEqual([['e5', 2], ['Nc3', 3]]);
   expect(whereOf(null, AFTER)).toEqual({ line: { start: AFTER, moves: [] }, length: 0 });
+});
+
+test('a word that has only begun waits for the rest of it, and so does the number of a move', () => {
+  expect(wholeWords('Then the kni')).toBe('Then the ');
+  expect(wholeWords('Then the knight ')).toBe('Then the knight ');
+  expect(wholeWords('It is weak.')).toBe('It is weak.');
+  expect(wholeWords('White plays 7.')).toBe('White plays ');
+  expect(wholeWords('White plays 7.Nf')).toBe('White plays ');
+  expect(wholeWords('N')).toBe('');
 });
 
 test('words that are still arriving show no half of a sign', () => {

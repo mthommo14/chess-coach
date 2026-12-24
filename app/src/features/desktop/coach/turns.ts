@@ -28,6 +28,7 @@ import { walkBoard, walkOfEvent, walkStep } from '../store/walk';
 import { asChoices, choicesFrom, keptItems, pendingOf, settled, together, waitingFor, wordsFrom } from '../store/words';
 import { newId, workspace } from '../store/workspace';
 import { isAsking, myTurn } from './oneAtATime';
+import { perFrame } from './perFrame';
 
 /** The server is given this long to end a turn it was asked to stop. */
 const STOP_GRACE_MS = 4000;
@@ -113,7 +114,7 @@ function start(id: string, board: string, user: UserItem) {
   void runTurn(
     {
       sessionId: () => workspace.thread(id)?.chat.sessionId ?? null,
-      dispatch: (action) => reduce(id, action),
+      dispatch: perFrame((action) => reduce(id, action)),
       ready: async (signal) => {
         done = await lineUp(turn, user, signal);
       },

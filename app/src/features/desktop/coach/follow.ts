@@ -1,23 +1,33 @@
-// Whether the talk goes along with what is new. Pure.
+// Whether the talk follows what is new, and where it goes then. It has two states: it follows, or the reader has released
+// it. Only something the reader does releases it, and never what arrives. Pure. The page's part is in following.ts.
 
-/** How far from its end, in pixels, the talk still counts as read to the end. */
-export const NEAR_END = 140;
+/** How far from the end, in pixels, still counts as at the end. */
+export const AT_END = 60;
+/** What was sent stands this far under the top. */
+export const FROM_TOP = 24;
 
 export interface Follow {
-  /** Whether it goes along with what is new. */
-  readonly along: boolean;
-  /** Where it went by itself, and null once the reader has scrolled: any other place was chosen by the reader. */
-  readonly went: number | null;
+  readonly on: boolean;
+  /** Where the talk stood last, as far as the page knows. A scroll to any other place is the reader's. */
+  readonly went: number;
 }
 
-/** The page has gone to a place by itself, and goes along from there. */
-export const wentTo = (top: number): Follow => ({ along: true, went: top });
+/** The page has gone to a place by itself, and follows from there. */
+export const wentTo = (top: number): Follow => ({ on: true, went: top });
+
+/** The talk after a scroll to `top`, which leaves `left` pixels to its end. */
+export function afterScroll(follow: Follow, top: number, left: number): Follow {
+  if (Math.abs(top - follow.went) <= 1) return follow;
+  return { on: top > follow.went && left <= AT_END, went: top };
+}
 
 /**
- * The talk after a scroll to `top`, which leaves `left` pixels to its end. A scroll of the page's own changes nothing. The
- * reader's stops it, and starts it again once they are back near the end.
+ * Where the talk goes by itself while it follows: to its end, but no further than the start of the newest part, so that a
+ * long answer is read from its beginning. Who has gone on from there reads at the end, and stays there.
  */
-export function afterScroll(follow: Follow, top: number, left: number): Follow {
-  if (follow.went !== null && Math.abs(top - follow.went) <= 1) return follow;
-  return { along: left < NEAR_END, went: null };
+export function goesTo({ top, start, end }: { readonly top: number; readonly start: number; readonly end: number }): number {
+  return Math.max(top, top > start + 1 ? end : Math.min(start, end));
 }
+
+/** Whether a key takes the reader back up. Home belongs to the moves of the board. */
+export const turnsBack = ({ key, shiftKey }: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean => key === 'PageUp' || key === 'ArrowUp' || (key === ' ' && shiftKey);

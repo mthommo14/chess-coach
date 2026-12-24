@@ -7,6 +7,7 @@ import type { AssistantItem, AssistantPart, TranscriptItem, UserItem } from '@/f
 
 import { READING } from '../shell/first/told';
 import { START_FEN } from '../store/model';
+import { lookingAt } from '../store/status';
 import type { KnownLine } from './moves';
 
 /** What a piece of the talk is about, for the small picture beside it, and to put it back on the board. */
@@ -63,13 +64,24 @@ export const DOES: ReadonlySet<string> = new Set([
 const lookedAt = (parts: readonly AssistantPart[]) =>
   [...new Set(parts.flatMap((part) => (part.kind === 'tool' && part.status === 'ok' && part.summary && !DOES.has(part.name) ? [part.summary] : [])))];
 
-function doingOf({ parts, status }: AssistantItem, stopping: boolean): string | null {
+/** What is known of an answer that is not in it. */
+interface Asked {
+  readonly stopping?: boolean;
+  /** What the question was asked about (`contextOf`). */
+  readonly about?: string | null;
+}
+
+/** Never less than what is true: the question and its board are read first, then come the tools, each with what it found. */
+function doingOf({ parts, status }: AssistantItem, { stopping = false, about = null }: Asked): string | null {
   if (status !== 'streaming') return null;
   if (stopping) return 'Stopping';
   const running = parts.findLast((part) => part.kind === 'tool' && part.status === 'running');
   if (running?.kind === 'tool') return running.label;
-  const last = parts.at(-1);
-  return last?.kind === 'text' && last.text.trim() ? null : 'Thinking';
+  // Words of which none is whole yet are not there.
+  const last = parts.findLast((part) => part.kind !== 'text' || wholeWords(part.text).trim() !== '');
+  if (!last) return lookingAt(about);
+  if (last.kind === 'text') return null;
+  return last.kind === 'tool' && last.status === 'ok' && last.summary && !DOES.has(last.name) ? last.summary : 'Finding the words';
 }
 
 /** What a row about a board says when the coach put it up without a word. */
@@ -86,11 +98,13 @@ function rowsOf(item: AssistantItem): readonly Row[] {
     if (part.kind === 'board') rows.push({ id: part.id, spot: { kind: 'event', event: part.event }, parts: [] });
     else if (part.kind === 'puzzle_set') row().parts.push({ kind: 'set', set: part.set });
     else if (part.kind === 'lesson') row().parts.push({ kind: 'lesson', lesson: part.lesson });
-    else if (part.kind === 'text' && part.text.trim()) {
+    else if (part.kind === 'text') {
+      const text = (item.status === 'streaming' && part === item.parts.at(-1) ? wholeWords(part.text) : part.text).trim();
+      if (!text) continue;
       const { parts } = row();
       const before = parts.at(-1);
-      if (typeof before === 'string') parts[parts.length - 1] = `${before}\n\n${part.text.trim()}`;
-      else parts.push(part.text.trim());
+      if (typeof before === 'string') parts[parts.length - 1] = `${before}\n\n${text}`;
+      else parts.push(text);
     }
   }
   if (item.status === 'streaming') return rows;
@@ -105,7 +119,7 @@ function rowsOf(item: AssistantItem): readonly Row[] {
   return done;
 }
 
-export const answerOf = (item: AssistantItem, stopping = false): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, stopping) });
+export const answerOf = (item: AssistantItem, asked: Asked = {}): Answer => ({ looked: lookedAt(item.parts), rows: rowsOf(item), doing: doingOf(item, asked) });
 
 /**
  * After which of the rows about the board something stands that was asked, or said without being asked: the move or the
@@ -210,6 +224,12 @@ export function whereOf(spot: Spot | null, fen: string | null): { readonly line:
 }
 
 // ---------- as it arrives ----------
+
+/**
+ * The words up to the last whole one. A move that has only begun would be words first and a button a moment later, and
+ * its number belongs to it.
+ */
+export const wholeWords = (text: string): string => text.replace(/\S+$/, (last) => (/[.,;:!?)\]"'*`\u2026]$/.test(last) && !/\d\.+$/.test(last) ? last : ''));
 
 const MARKS = ['**', '*', '`'] as const;
 

@@ -161,6 +161,20 @@
   gap: 8px;
   color: var(--ink-3);
 }
+.doing > .lasts {
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+/* A word of an answer that is being written. Words that were there when the talk was opened do not fade in: `data-live`
+   comes a frame later (coach/following.ts). A table comes as it is. */
+.talk[data-live] .fresh {
+  transition: opacity var(--quick);
+}
+@starting-style {
+  .talk[data-live] :not(td, th, code) > .fresh {
+    opacity: 0;
+  }
+}
 .looked {
   color: var(--ink-3);
 }
