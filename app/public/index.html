@@ -49,12 +49,35 @@
         if (dark) document.querySelector('meta[name="theme-color"]').content = '#15171b';
       })();
     </script>
+    <!-- The first things every page asks for, asked for while the app is still on its way. src/api/early.web.ts takes the
+      answers. The names of what the browser keeps are those of src/api/player.ts and src/features/signin/session.ts. -->
+    <script>
+      (function () {
+        var player = null;
+        var holds = false;
+        try {
+          player = localStorage.getItem('chess-coach.player.v1');
+          holds = Date.parse(localStorage.getItem('chess-coach.session.v1')) > Date.now();
+        } catch (e) {}
+        if (/[?&]player=new(&|$)/.test(location.search)) player = 'new';
+        var known = player !== 'new' && (holds || document.documentElement.dataset.hosted !== 'yes');
+        var asked = {};
+        window.early = { player: player, asked: asked };
+        // By now the browser has asked for the app itself, which is what everything waits for.
+        document.addEventListener('readystatechange', function () {
+          if (document.readyState !== 'interactive') return;
+          (known ? ['/health', '/player', '/steps', '/strength'] : ['/health']).forEach(function (path) {
+            asked[path] = fetch('/api' + path, { headers: player ? { 'X-Chess-Player': player } : {}, priority: 'low' });
+            // Whoever takes it hears that it failed. Nobody has to.
+            asked[path].catch(function () {});
+          });
+        });
+      })();
+    </script>
   </head>
 
   <body>
-    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
     <noscript>ChessBrain needs JavaScript. Turn it on in the browser's settings, and load the page again.</noscript>
-    <!-- The root element for your Expo app. -->
     <div id="root"></div>
   </body>
 </html>

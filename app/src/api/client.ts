@@ -1,6 +1,7 @@
 // A small typed client for docs/api.md. Every call goes to `/api/...` on the dev server
 // the app was loaded from, which proxies to the backend.
 
+import { dropEarly, takeEarly } from './early';
 import { apiOrigin } from './origin';
 import { playerHeaders } from './player';
 import { coachIs, heard, missed } from './server';
@@ -197,10 +198,19 @@ async function requestJson<T>(
   }
 }
 
+/** The answer to what the page itself has asked for, if that went well. In every other case it is asked for again. */
+async function goodOne(early: Promise<Response>, signal: AbortSignal): Promise<Response | null> {
+  const stopped = new Promise<never>((_, stop) => signal.addEventListener('abort', () => stop(signal.reason), { once: true }));
+  const response = await Promise.race([early.catch(() => null), stopped]);
+  return response?.ok ? response : null;
+}
+
 async function answerTo<T>(path: string, init: { method?: string; body?: unknown; signal: AbortSignal }): Promise<T> {
+  if (init.method !== undefined) dropEarly();
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), {
+    const early = init.method === undefined ? takeEarly(path) : null;
+    response = (early && (await goodOne(early, init.signal))) ?? await fetch(apiUrl(path), {
       method: init.method ?? 'GET',
       headers: {
         Accept: 'application/json',
@@ -340,6 +350,7 @@ export async function streamChat(
   onEvent: (event: ChatEvent) => void,
   signal?: AbortSignal,
 ): Promise<ReadChatStreamResult> {
+  dropEarly();
   let response: Awaited<ReturnType<typeof streamingFetch>>;
   try {
     response = await streamingFetch(apiUrl('/chat'), {
