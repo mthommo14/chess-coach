@@ -79,10 +79,10 @@ export function writePicture(app: Element): string | null {
       const box = node.getBoundingClientRect();
       if (display !== 'contents' && !display.startsWith('inline') && isOut(box, sight)) {
         // It is as large as it is and as far from what is before it, so that what is in sight is where it is: the space over
-        // a part of a page can be that of its title, which is left out.
+        // a part of a page can be that of its title, which is left out. What sticks to the edge is not where its place is.
         let before = node.previousElementSibling;
         while (before && !isLaid(before)) before = before.previousElementSibling;
-        const stacked = before && getComputedStyle(node.parentElement!).display === 'block';
+        const stacked = before && getComputedStyle(before).position !== 'sticky' && getComputedStyle(node.parentElement!).display === 'block';
         const under = stacked ? `;margin-top:${Math.round(box.top - before!.getBoundingClientRect().bottom)}px` : '';
         return [name, { ...says, style: `${node.getAttribute('style') ?? ''};box-sizing:border-box;height:${node.offsetHeight}px;min-height:0${under}` }];
       }
