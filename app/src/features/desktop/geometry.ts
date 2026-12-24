@@ -72,8 +72,11 @@ export interface Plan {
   readonly hold: Hold;
   /** The side of the board: a multiple of 8. */
   readonly size: number;
-  /** The names of the two sides stand over and under the board. */
-  readonly names: boolean;
+  /**
+   * Where the names of the two sides stand, when they are not on the scoresheet: over and under the board, or in a column at
+   * its left or right, where they take nothing from its height.
+   */
+  readonly names: 'over' | SideOf | null;
   /** The scoresheet and the talk lie on one side, one over the other. */
   readonly stacked: boolean;
   /** Null is not there at all. */
@@ -92,8 +95,9 @@ export const GAP = 20;
 export const PILL = 52;
 /** A sheet on the table ends this far over the foot of the window. */
 const UNDER = 20;
-/** The names over and under the board. */
+/** The names over and under the board, and how wide their column is beside it. `stage.css` has the same. */
 export const NAMES = 34;
+const NAMES_BESIDE = 160;
 /** Between two sheets on one side. */
 const BETWEEN = 14;
 
@@ -185,10 +189,7 @@ function onTable(frame: Frame, lying: Lying, moved: Moved): Plan {
 function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]): Plan {
   const { width: W, height: H } = frame;
   const [talk, score, list] = (['talk', 'score', 'list'] as const).map((name) => lie.includes(name)) as [boolean, boolean, boolean];
-  // The names stand on the scoresheet, and without it at the board.
-  const names = Boolean(lying.names) && !score;
-  const head = names ? NAMES : 0;
-  const tallest = squares(H - TOP - FOOT - EDGE - 2 * head);
+  const highest = H - TOP - FOOT - EDGE;
   const two = Boolean(lying.two);
   const between = two ? GAP + 8 : 0;
   const count = two ? 2 : 1;
@@ -196,34 +197,43 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const lw = clamp(moved.list.w ?? LIST.w, LIST.least, LIST.most);
   const listed = list ? lw + GAP : 0;
   const room = W - 2 * GAP - listed;
-  const sizeWith = (cols: number) => Math.min(tallest, squares((room - cols - between) / count));
 
-  const own = moved.talk.w === null ? clamp(Math.round(W * TALK.share), TALK.from, TALK.to) : moved.talk.w;
-  let tw = clamp(own, TALK.least, Math.max(TALK.least, Math.min(TALK.most, room - GAP - LEAST_BOARD)));
-  // What is left for the scoresheet beside the largest board. A talk that nobody has pulled gives some of its own.
-  let left = room - tallest * count - between - (talk ? tw + GAP : 0) - GAP;
-  if (talk && moved.talk.w === null && left < SCORE.from && left + tw - TALK.easy >= SCORE.from) {
-    tw -= SCORE.from - left;
-    left = SCORE.from;
-  }
-  const beside = moved.score.w === null ? clamp(left, SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, SCORE.most);
-  const both = talk && score;
-  const stacked = both && (moved.score.side === moved.talk.side || (moved.score.w === null && left < SCORE.from) || sizeWith(tw + GAP + beside + GAP) < Math.min(LEAST_BOARD, tallest));
+  /** What is left beside the largest board and a talk of this width. */
+  const leftBy = (width: number) => room - squares(highest) * count - between - (talk ? width + GAP : 0) - GAP;
+  // The best width of the talk, which gives some of it to a scoresheet that would have no room else.
+  const wish = clamp(Math.round(W * TALK.share), TALK.from, TALK.to);
+  const best = leftBy(wish) < SCORE.from && leftBy(TALK.easy) >= SCORE.from ? wish - (SCORE.from - leftBy(wish)) : wish;
+  // The window says whether they fit beside each other, and no edge that is pulled: then the board gives way, and nothing
+  // leaps to another place under the hand.
+  const stacked = talk && score && (moved.score.side === moved.talk.side || leftBy(best) < SCORE.from);
+  const most = room - GAP - LEAST_BOARD - (score && !stacked ? SCORE.from + GAP : 0);
+  const tw = clamp(moved.talk.w ?? best, TALK.least, Math.max(TALK.least, Math.min(TALK.most, most)));
+  const beside = moved.score.w === null ? clamp(leftBy(tw), SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, clamp(room - LEAST_BOARD - GAP - (talk ? tw + GAP : 0), SCORE.least, SCORE.most));
+
+  // The names stand on the scoresheet. Without it they stand at the board, where they take the least from it.
+  const named = Boolean(lying.names) && !score;
+  const names: Plan['names'] = !named ? null : leftBy(tw) < NAMES_BESIDE ? 'over' : !talk ? moved.score.side : moved.talk.side === 'l' ? 'r' : 'l';
+  const head = names === 'over' ? NAMES : 0;
+  const tallest = squares(highest - 2 * head);
 
   const col = { l: 0, r: 0 };
   if (talk) col[moved.talk.side] = tw;
   const sideOfScore = stacked ? moved.talk.side : moved.score.side;
   if (score && !stacked) col[sideOfScore] = beside;
+  if (names === 'l' || names === 'r') col[names] = NAMES_BESIDE;
   const cols = (col.l ? col.l + GAP : 0) + (col.r ? col.r + GAP : 0);
-  const b = Math.max(160, sizeWith(cols));
+  const b = Math.max(160, Math.min(tallest, squares((room - cols - between) / count)));
 
   const boards = b * count + between;
-  const x0 = Math.max(GAP, Math.round((W - listed - cols - boards) / 2));
+  // All of it stands in the middle. What is less than a row of squares goes to both sides of the board, so that the outer
+  // edges are still while the board becomes smaller by whole squares.
+  const spare = Math.max(0, room - cols - boards);
+  const outer = Math.max(0, Math.round((spare - 7) / 2));
+  const x0 = GAP + outer;
   const xl = x0 + listed;
-  const bx = xl + (col.l ? col.l + GAP : 0);
+  const bx = xl + (col.l ? col.l + GAP : 0) + Math.floor((spare - 2 * outer) / 2);
   const by = TOP + head + Math.max(0, Math.round((tallest - b) / 2));
-  const xr = bx + boards + GAP;
-  const x = { l: xl, r: xr };
+  const x = { l: xl, r: Math.max(bx + boards + GAP, W - x0 - col.r) };
   const h = H - UNDER - TOP;
   const sh = clamp(moved.score.h ?? Math.round(h * SCORE.share), SCORE.low, Math.max(SCORE.low, h - SCORE.talk));
   const over = moved.first === 'score';
@@ -273,7 +283,7 @@ function withLeaf({ width: W, height: H }: Frame, plan: Plan, moved: Moved): Pla
   return {
     ...plan,
     size: b,
-    names: false,
+    names: null,
     things: {
       ...NOTHING,
       board,
@@ -312,7 +322,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
       frame,
       hold: 'phone',
       size: b,
-      names: false,
+      names: null,
       stacked: false,
       things: { ...common, board: page === 'board' && typing === null ? at : off(at, 'r', W), leaf: { x: 0, y: top, w: W, h: H - top }, talk: { x: 0, y: full + 30, w: W, h: H - top, away: true }, score: null },
     };
@@ -341,7 +351,7 @@ function onPhone(frame: Frame, { page = null, names = false, up = false, list = 
     frame,
     hold: 'phone',
     size: b,
-    names: named,
+    names: named ? 'over' : null,
     stacked: false,
     things: {
       ...common,
@@ -365,7 +375,7 @@ function onItsSide(frame: Frame, { page = null, list = false, typing = null }: L
       frame,
       hold: 'side',
       size: small,
-      names: false,
+      names: null,
       stacked: false,
       things: { ...common, leaf: { x: 0, y: 0, w: W, h: H }, board: { x: 12, y: edge, w: small, h: small + EDGE }, pill: { x: 12, y: full - edge - PILL, w: small, h: PILL } },
     };
@@ -378,7 +388,7 @@ function onItsSide(frame: Frame, { page = null, list = false, typing = null }: L
     frame,
     hold: 'side',
     size: b,
-    names: false,
+    names: null,
     stacked: false,
     things: { ...common, board: { x: 12, y: edge, w: b, h: b + EDGE }, talk, pill: typing === null ? pill : { ...pill, y: full + 40, away: true } },
   };
@@ -406,7 +416,7 @@ const FIRST_TYPED = 368;
 export function planAlone(frame: Frame, typing: number | null = null): Plan {
   const { width: W, height: full } = frame;
   const hold = holdOf(frame);
-  const alone = (size: number, x: number, y: number, talk: Rect): Plan => ({ frame, hold, size, names: false, stacked: false, things: { ...NOTHING, board: { x, y, w: size, h: size + EDGE }, talk } });
+  const alone = (size: number, x: number, y: number, talk: Rect): Plan => ({ frame, hold, size, names: null, stacked: false, things: { ...NOTHING, board: { x, y, w: size, h: size + EDGE }, talk } });
   if (hold === 'table') {
     const tw = clamp(Math.round(W * 0.34), TALK.from, 560);
     const tallest = squares(full - TOP - GAP - EDGE - FIRST_UNDER);

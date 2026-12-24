@@ -95,14 +95,24 @@ test('the list lies there from the beginning on a wide window, until it is put a
   expect(listOpen({ ...UNMOVED, list: { open: false, w: null } }, { width: 2560, height: 1440 })).toBe(false);
 });
 
-test('without the scoresheet the names stand over and under the board, and it makes room for them', () => {
+test('without the scoresheet the names stand beside the board where there is room, so that it does not become smaller', () => {
   const plan = at(1440, 900, { names: true }, without('score'));
-  expect(plan.names).toBe(true);
+  expect(plan).toMatchObject({ names: 'l', size: at(1440, 900, { names: true }).size });
+  expect(plan.things.board!.x).toBeGreaterThanOrEqual(20 + 160 + 20);
+  expect(plan.things.board!.x + plan.things.board!.w).toBeLessThan(plan.things.talk!.x);
+  // On the other side of the board than the talk, and with the board alone where the scoresheet was.
+  expect(at(1440, 900, { names: true }, { ...without('score'), talk: { ...UNMOVED.talk, side: 'l' } }).names).toBe('r');
+  expect(at(1440, 900, { names: true }, { ...without('score'), talk: { ...UNMOVED.talk, open: false } }).names).toBe('l');
+});
+
+test('where there is no such room they stand over and under it, and it makes room for them', () => {
+  const plan = at(1100, 800, { names: true }, without('score'));
+  expect(plan.names).toBe('over');
   expect(plan.things.board!.y).toBeGreaterThanOrEqual(78);
   expect(plan.things.board!.y + plan.things.board!.h + 34).toBeLessThanOrEqual(plan.things.pill!.y);
   // Nobody is named in a puzzle, and with the scoresheet they stand there.
-  expect(at(1440, 900, {}, without('score')).names).toBe(false);
-  expect(at(1440, 900, { names: true }).names).toBe(false);
+  expect(at(1440, 900, {}, without('score')).names).toBeNull();
+  expect(at(1440, 900, { names: true }).names).toBeNull();
 });
 
 test('a sheet that is put away gives its room to the board, and leaves a tongue at the edge on its side', () => {
@@ -122,6 +132,23 @@ test('what a hand has made wider stays within what the sheet and the board can b
   // The talk that nobody pulled gives way to the scoresheet, and one that was pulled does not.
   expect(at(1920, 1080).things.talk!.w).toBeLessThan(520);
   expect(at(1920, 1080, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 520 } }).things.talk!.w).toBe(520);
+});
+
+test('while an edge is pulled the board gives way: no sheet leaps to another place, and none moves that is not pulled', () => {
+  const wrong: string[] = [];
+  for (const width of [1024, 1280, 1440, 1700, 1920, 2560]) {
+    const plans = Array.from({ length: 460 }, (_, index) => at(width, 900, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w: 300 + index } }));
+    if (new Set(plans.map(({ stacked }) => stacked)).size > 1) wrong.push(`${width}: one over the other, or not`);
+    plans.slice(1).forEach(({ things, size }, index) => {
+      const before = plans[index]!;
+      const [now, last] = [things.talk!, before.things.talk!];
+      // The edge under the hand only ever goes one way, and the outer one is never pushed back.
+      if (now.x > last.x) wrong.push(`${width}: the edge comes back from ${last.x}`);
+      if (now.x + now.w < last.x + last.w) wrong.push(`${width}: the outer edge comes back from ${last.x + last.w}`);
+      if (size > before.size || size < 400) wrong.push(`${width}: a board of ${size}`);
+    });
+  }
+  expect(wrong).toEqual([]);
 });
 
 test('one over the other they share the height, and either can be on top', () => {

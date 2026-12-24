@@ -1,8 +1,9 @@
-import { makeMover, type Node } from './mover';
+import type { Place } from '../../geometry';
+import { makeMover, type How, type Mover, type Node } from './mover';
 
 /** An element that writes down what is done to it. A movement stands at `progress` until it is moved on. */
 function fake() {
-  const went: { readonly from: string; readonly to: string; readonly ms: number; stopped: boolean; progress: number }[] = [];
+  const went: { readonly from: string; readonly to: string; readonly ms: number; stopped: boolean; progress: number; currentTime: number }[] = [];
   const away = new Set<string>();
   const node: Node = {
     style: { width: '', height: '', transform: '' },
@@ -12,29 +13,40 @@ function fake() {
       return Boolean(on);
     },
     animate: ((frames: { transform: string }[], { duration }: { duration: number }) => {
-      const one = { from: frames[0]!.transform, to: frames[1]!.transform, ms: duration, stopped: false, progress: 0 };
+      const one = {
+        from: frames[0]!.transform,
+        to: frames[1]!.transform,
+        ms: duration,
+        stopped: false,
+        progress: 0,
+        currentTime: 0,
+        cancel: () => (one.stopped = true),
+        effect: { getComputedTiming: () => ({ progress: one.progress }) },
+      };
       went.push(one);
-      return { cancel: () => (one.stopped = true), effect: { getComputedTiming: () => ({ progress: one.progress }) } };
+      return one;
     }) as unknown as HTMLElement['animate'],
   };
   return { node, went, away, style: node.style };
 }
 
-const FRESH = { atOnce: false, fresh: true };
 const sheet = (x: number, w = 300) => ({ x, y: 40, w, h: 600 });
+/** As React lays it. */
+const lay = (mover: Mover, place: Place, how: How = 'travel') => mover.lay(place, how, true);
 
 test('it has its place at once when it is first there, and goes to the next one from where it is seen', () => {
   const { node, went, style } = fake();
   const mover = makeMover(node, false);
-  mover.lay(sheet(20), FRESH);
+  lay(mover, sheet(20));
   expect(style).toMatchObject({ width: '300px', height: '600px', transform: 'translate(20px, 40px) scale(1)' });
   expect(went).toHaveLength(0);
-  mover.lay(sheet(420), FRESH);
+  lay(mover, sheet(420));
   expect(style.transform).toBe('translate(420px, 40px) scale(1)');
   expect(went[0]).toMatchObject({ from: 'translate(20px, 40px) scale(1)', to: 'translate(420px, 40px) scale(1)', ms: 280 });
   // Half of the way there it is sent back.
   went[0]!.progress = 0.5;
-  mover.lay(sheet(20), FRESH);
+  expect(mover.seen()).toMatchObject({ x: 220 });
+  lay(mover, sheet(20));
   expect(went[0]!.stopped).toBe(true);
   expect(went[1]!.from).toBe('translate(220px, 40px) scale(1)');
 });
@@ -42,23 +54,38 @@ test('it has its place at once when it is first there, and goes to the next one 
 test('where nothing has changed nothing is done, and what is asked for at once is there at once', () => {
   const { node, went, style } = fake();
   const mover = makeMover(node, false);
-  mover.lay(sheet(20), FRESH);
-  mover.lay(sheet(20), FRESH);
+  lay(mover, sheet(20));
+  lay(mover, sheet(20));
   expect(went).toHaveLength(0);
-  mover.lay(sheet(420), FRESH);
-  mover.lay(sheet(420), { atOnce: true, fresh: true });
+  lay(mover, sheet(420));
+  lay(mover, sheet(420), 'now');
   expect(went).toHaveLength(1);
   expect(went[0]!.stopped).toBe(true);
   expect(style.transform).toBe('translate(420px, 40px) scale(1)');
 });
 
+test('while a hand moves its place it goes along, and what is left of an earlier way goes on', () => {
+  const { node, went, style } = fake();
+  const mover = makeMover(node, false);
+  lay(mover, sheet(20));
+  mover.lay(sheet(30), 'along', false);
+  expect(style.transform).toBe('translate(30px, 40px) scale(1)');
+  expect(went).toHaveLength(0);
+  mover.lay(sheet(430), 'travel', false);
+  went[0]!.currentTime = 90;
+  mover.lay(sheet(440), 'along', false);
+  // As far from its place as before, and at the same moment of its way.
+  expect(went).toHaveLength(2);
+  expect(went[1]).toMatchObject({ from: 'translate(40px, 40px) scale(1)', to: 'translate(440px, 40px) scale(1)', ms: 280, currentTime: 90 });
+});
+
 test('an edge that stays where it is does not move, whatever becomes of the other', () => {
   const { node, went } = fake();
   const mover = makeMover(node, false);
-  mover.lay(sheet(20, 300), FRESH);
-  mover.lay(sheet(20, 400), FRESH);
+  lay(mover, sheet(20, 300));
+  lay(mover, sheet(20, 400));
   // The right edge stays, and the left one is somewhere else.
-  mover.lay(sheet(120, 300), FRESH);
+  lay(mover, sheet(120, 300));
   expect(went).toHaveLength(0);
 });
 
@@ -66,36 +93,36 @@ test('a board is only drawn larger or smaller by a hand, and drawn anew by React
   const { node, went, style } = fake();
   const board = (w: number) => ({ x: 100, y: 40, w, h: w + 18 });
   const mover = makeMover(node, true);
-  mover.lay(board(800), FRESH);
+  lay(mover, board(800));
   expect(style).toMatchObject({ width: '', transform: 'translate(100px, 40px) scale(1)' });
-  mover.lay(board(400), { atOnce: true, fresh: false });
+  mover.lay(board(400), 'along', false);
   expect(style.transform).toBe('translate(100px, 40px) scale(0.5)');
   // The hand lets go, and React has drawn it for the size that it has by now: it is seen as large as before.
-  mover.lay(board(400), FRESH);
+  lay(mover, board(400));
   expect(style.transform).toBe('translate(100px, 40px) scale(1)');
   expect(went).toHaveLength(0);
-  mover.lay(board(800), FRESH);
+  lay(mover, board(800));
   expect(went[0]).toMatchObject({ from: 'translate(100px, 40px) scale(0.5)', to: 'translate(100px, 40px) scale(1)' });
 });
 
 test('what goes over the edge says so, and goes faster', () => {
   const { node, went, away } = fake();
   const mover = makeMover(node, false);
-  mover.lay(sheet(20), FRESH);
-  mover.lay({ ...sheet(-340), away: true }, FRESH);
+  lay(mover, sheet(20));
+  lay(mover, { ...sheet(-340), away: true });
   expect(away.has('data-away')).toBe(true);
   expect(went[0]!.ms).toBe(220);
-  mover.lay(sheet(20), FRESH);
+  lay(mover, sheet(20));
   expect(away.has('data-away')).toBe(false);
 });
 
 test('in the hand it stays with the hand, whatever becomes of its place, and is put down from there', () => {
   const { node, went, style } = fake();
   const mover = makeMover(node, false);
-  mover.lay(sheet(20), FRESH);
+  lay(mover, sheet(20));
   mover.hold(300, 90);
   expect(style.transform).toBe('translate(300px, 90px) scale(1)');
-  mover.lay(sheet(1000, 340), { atOnce: false, fresh: false });
+  mover.lay(sheet(1000, 340), 'travel', false);
   expect(style).toMatchObject({ width: '340px', transform: 'translate(300px, 90px) scale(1)' });
   expect(went).toHaveLength(0);
   mover.drop(220, 'ease');

@@ -27,6 +27,8 @@ Where the code and this page disagree, one of them has a mistake.
 - The scoresheet and the coach's sheet are carried by their heads, to the other side of the board or over and under each other.
   Everything else makes room while the sheet is still in the hand.
 - Their edges are pulled, with the pointer or with the arrow keys, and a double press gives the best size for the window again.
+  The edge stays under the hand and the board gives way by whole squares: whether the two sheets fit beside each other is said by the window, and never by a pull.
+- Without the scoresheet the two sides stand at the board, with what they took and their clocks: in a column beside it where there is room, so that the board stays as large as it was, and over and under it elsewhere.
 - One that is pushed over the edge of the window, pulled very narrow, or put away with its button leaves a tongue there, and a press on that brings it back.
 - How everything lies is kept in the browser (`shell/table/kept.ts`), and is the same for every thread.
 - What was put away stays away: nothing brings a sheet back but the player, or a press on "Ask".

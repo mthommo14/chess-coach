@@ -142,7 +142,7 @@ export function Workspace() {
         <span className="sr-only" role="status">{here.moved ? title : ''}</span>
         {hold === 'side' ? null : <ThreadRail width={width} phone={phone} worn={worn} onNew={begin} onAll={toggleList} />}
         <main ref={thing('board')} className="stage" id="board" aria-label="Board" data-thread={worn} inert={listOver || things.board?.away} {...kept}>
-          <div className="on-stage" inert={up}>
+          <div className="still" inert={up}>
             <ErrorBoundary key={board}>
               <Stage size={plan.size} names={plan.names} />
             </ErrorBoundary>

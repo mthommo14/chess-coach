@@ -1,7 +1,7 @@
 // One thing on the table, and everything that is ever written to its place. Every thing stands at the corner of the window
 // and is drawn where it belongs, so going somewhere never lays the page out again. Nothing is read from the page: where the
 // thing is seen follows from its last place and from how far a movement has come.
-import type { Place } from '../../geometry';
+import type { Place, Rect } from '../../geometry';
 import { AWAY_MS, DRAWER, LAY_MS } from './pace';
 import { drawn, HOME, isHome, isSame, left, seenAt, wayFrom, type Way } from './way';
 
@@ -11,12 +11,20 @@ export type Node = Pick<HTMLElement, 'toggleAttribute'> & {
   readonly animate?: HTMLElement['animate'];
 };
 
+/**
+ * `travel`: from where it is seen to its place. `now`: it is there at once. `along`: a hand moves its place under it, and it
+ * goes with it at once, while what is left of an earlier way goes on.
+ */
+export type How = 'travel' | 'now' | 'along';
+
 export interface Mover {
   /**
-   * Its place is this from now on, and it goes there from where it is seen, or is there `atOnce`. `fresh` is when React has
-   * just drawn it for this very size; in a hand's draft of the table a board is only drawn larger or smaller.
+   * Its place is this from now on. `fresh` is when React has just drawn it for this very size; in a hand's draft of the table
+   * a board is only drawn larger or smaller.
    */
-  readonly lay: (place: Place, how: { readonly atOnce: boolean; readonly fresh: boolean }) => void;
+  readonly lay: (place: Place, how: How, fresh: boolean) => void;
+  /** Where it is seen now, which is not its place while it is on its way. */
+  readonly seen: () => Rect | null;
   /** Somebody has it in the hand, with its corner here in the window. It stays there, whatever becomes of its place. */
   readonly hold: (x: number, y: number) => void;
   /** It goes from the hand to its place. */
@@ -24,25 +32,34 @@ export interface Mover {
   readonly end: () => void;
 }
 
+interface Going {
+  readonly animation: Animation;
+  readonly way: Way;
+  readonly ms: number;
+  readonly ease: string;
+}
+
 export function makeMover(node: Node, scales: boolean): Mover {
   let place: Place | null = null;
   /** The width that it was last drawn for. */
   let drawnFor = 0;
-  let going: { readonly animation: Animation; readonly way: Way } | null = null;
+  let going: Going | null = null;
   let hand: { readonly x: number; readonly y: number } | null = null;
 
   /** How it is drawn in the window, so far from its place. A board that was drawn for another size makes up for that. */
   const at = (to: Place, way: Way) => drawn({ x: to.x + way.x, y: to.y + way.y, s: scales && drawnFor > 0 ? way.s * (to.w / drawnFor) : way.s });
   /** How far it is from its place now. */
   const now = (): Way => (going ? left(going.way, going.animation.effect?.getComputedTiming().progress ?? 1) : HOME);
+  const seen = () => place && seenAt(place, now(), scales);
   const stop = () => {
     going?.animation.cancel();
     going = null;
   };
-  const go = (to: Place, way: Way, ms: number, ease: string) => {
+  const go = (to: Place, way: Way, ms: number, ease: string, passed: CSSNumberish = 0) => {
     if (isHome(way) || !node.animate) return;
     const animation = node.animate([{ transform: at(to, way) }, { transform: at(to, HOME) }], { duration: ms, easing: ease });
-    const mine = { animation, way };
+    if (passed) animation.currentTime = passed;
+    const mine = { animation, way, ms, ease };
     going = mine;
     animation.onfinish = () => {
       if (going === mine) going = null;
@@ -53,12 +70,14 @@ export function makeMover(node: Node, scales: boolean): Mover {
   };
 
   return {
-    lay(to, { atOnce, fresh }) {
-      const was = place && seenAt(place, now(), scales);
+    lay(to, how, fresh) {
       if (place && isSame(place, to) && place.away === to.away && (!fresh || !scales || drawnFor === to.w)) {
-        if (atOnce) stop();
+        if (how === 'now') stop();
         return;
       }
+      const was = seen();
+      const before = how === 'along' ? going : null;
+      const passed = before?.animation.currentTime ?? 0;
       stop();
       // A board has the size that it was drawn for, and the rest is done by its transform.
       if (!scales && place?.w !== to.w) node.style.width = `${to.w}px`;
@@ -68,8 +87,11 @@ export function makeMover(node: Node, scales: boolean): Mover {
       // The style sheet hides it, but not before it is over the edge.
       node.toggleAttribute('data-away', to.away === true);
       settle(to);
-      if (was && !atOnce && !hand) go(to, wayFrom(was, to, scales), to.away ? AWAY_MS : LAY_MS, DRAWER);
+      if (hand) return;
+      if (before) go(to, before.way, before.ms, before.ease, passed);
+      else if (was && how === 'travel') go(to, wayFrom(was, to, scales), to.away ? AWAY_MS : LAY_MS, DRAWER);
     },
+    seen,
     hold(x, y) {
       stop();
       hand = { x, y };

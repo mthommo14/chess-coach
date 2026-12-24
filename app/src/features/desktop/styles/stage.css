@@ -550,6 +550,7 @@
 .stage:focus {
   outline: none;
 }
+.stage > .still,
 .on-stage {
   display: contents;
 }
@@ -707,6 +708,42 @@
 }
 .stage .board-wrap ~ .side-line {
   top: 100%;
+}
+/* In a column beside it, each at its own end of the board, with what it has taken under its name. */
+.on-stage:is([data-names='l'], [data-names='r']) > .side-line {
+  right: calc(100% + 28px);
+  bottom: auto;
+  left: auto;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 8px;
+  width: 152px;
+  height: 50px;
+  padding: 0;
+}
+.on-stage[data-names='r'] > .side-line {
+  right: auto;
+  left: calc(100% + 20px);
+}
+.on-stage:is([data-names='l'], [data-names='r']) > .side-line:has(~ .board-wrap) {
+  top: 0;
+}
+.on-stage:is([data-names='l'], [data-names='r']) > .board-wrap ~ .side-line {
+  top: auto;
+  bottom: 18px;
+}
+.on-stage:is([data-names='l'], [data-names='r']) > .side-line {
+  & > b {
+    flex: 1 1 0;
+  }
+  & > .ahead {
+    order: 1;
+  }
+  & > .taken {
+    flex-basis: 100%;
+    order: 2;
+    padding-left: 19px;
+  }
 }
 .app[data-hold='phone'] .stage .side-line {
   padding: 0 8px;

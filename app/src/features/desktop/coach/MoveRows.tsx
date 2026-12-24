@@ -41,7 +41,15 @@ export function MoveRows({ line, branch, gradeAt, tried, sentence, onGo, onTried
     list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: opened.current ? 'nearest' : 'center' });
     opened.current = true;
   }, [shown, moves.length]);
-  if (rows.length === 0) return <div className="moves empty">{sentence ? <p>{sentence}</p> : null}</div>;
+  // A sheet that is pulled or finds another place has more or fewer rows in sight, and that move is one of them.
+  const none = rows.length === 0;
+  useEffect(() => {
+    if (none || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }));
+    observer.observe(list.current!);
+    return () => observer.disconnect();
+  }, [none]);
+  if (none) return <div className="moves empty">{sentence ? <p>{sentence}</p> : null}</div>;
   const least = rows.flatMap((row) => (row.kind === 'pair' ? [row.white?.ply ?? row.black?.ply ?? 0] : []))[0] ?? 0;
   const inRow = (row: SheetRow & { kind: 'pair' }, ply: number) => ply > 0 && (row.white?.ply === ply || row.black?.ply === ply);
   return (

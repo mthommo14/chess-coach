@@ -16,13 +16,16 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
     if (!plan) return null;
     const before = kept.get();
     let now = { moved: before, gone: false };
+    let { stacked } = plan;
     return {
       cursor: isFlat(name, plan) ? 'ns-resize' : 'ew-resize',
       to: (by) => {
-        now = pulled(name, by, plan, before);
+        now = pulled(name, by, plan, before, table.draft);
         if (now.gone) return false;
         const draft = table.draft(now.moved);
-        if (draft) table.lay(draft, true);
+        // Where a list that is pulled wide leaves no room for both sheets beside the board, one goes over the other.
+        table.lay(draft, draft.stacked === stacked ? 'along' : 'travel');
+        ({ stacked } = draft);
         return true;
       },
       end: (done) => table.release(() => done && kept.set(now.gone ? withSheet(now.moved, name, false) : now.moved)),
@@ -34,7 +37,7 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
     const by = { ArrowLeft: { x: -STEP, y: 0 }, ArrowRight: { x: STEP, y: 0 }, ArrowUp: { x: 0, y: -STEP }, ArrowDown: { x: 0, y: STEP } }[key];
     if (key !== 'Enter' && (!by || (by.y !== 0) !== isFlat(name, plan))) return false;
     atOnce();
-    kept.set(by ? pulled(name, by, plan, kept.get()).moved : untouched(name, plan, kept.get()));
+    kept.set(by ? pulled(name, by, plan, kept.get(), table.draft).moved : untouched(name, plan, kept.get()));
     return true;
   };
   return (

@@ -7,7 +7,7 @@ import { DOWN_MS, QUICK } from './pace';
 import { table } from './things';
 import { usePulled } from './usePulled';
 
-/** A press is never quite still, and a head is pressed twice to name a thread. */
+/** A press is never quite still. */
 const STILL = 6;
 
 const isSameLie = (a: Moved, b: Moved) => a.first === b.first && a.talk.side === b.talk.side && a.score.side === b.score.side && a.talk.open === b.talk.open && a.score.open === b.score.open;
@@ -16,8 +16,9 @@ export function useCarried(name: 'talk' | 'score') {
   return usePulled(
     () => {
       const plan = table.plan();
-      const from = plan?.things[name];
       const mover = table.mover(name);
+      // It can be caught on its way.
+      const from = mover?.seen();
       if (!plan || !from || !mover || plan.hold !== 'table') return null;
       const { board, beside } = plan.things;
       const left = board?.x ?? 0;
@@ -28,12 +29,15 @@ export function useCarried(name: 'talk' | 'score') {
       return {
         cursor: 'grabbing',
         to: (by, at) => {
-          mover.hold(from.x + by.x, from.y + by.y);
           const next = isOverTheEdge(at.x, plan.frame) ? withSheet(before, name, false) : carried(name, at, middle, plan, before);
-          if (isSameLie(next, now)) return true;
-          now = next;
-          const draft = table.draft(now);
-          if (draft) table.lay(draft, false);
+          if (!isSameLie(next, now)) {
+            now = next;
+            table.lay(table.draft(now), 'travel');
+          }
+          // It is as wide as where it would lie, and the hand keeps the same part of its head.
+          const width = table.plan()?.things[name]?.w ?? from.w;
+          const grip = at.x - by.x - from.x;
+          mover.hold(at.x - (grip * width) / from.w, from.y + by.y);
           return true;
         },
         end: (done) => {

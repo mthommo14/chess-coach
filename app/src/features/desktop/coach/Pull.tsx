@@ -23,17 +23,19 @@ export function Pull({ up, label, onUp, children }: {
 }) {
   const hands = usePulled(
     () => {
-      const [low, high] = [table.draft(null, { up: false })?.things, table.draft(null, { up: true })?.things];
-      if (!low?.talk || !high?.talk || !low.board || !high.board) return null;
+      const [low, high] = [table.draft(null, { up: false }).things, table.draft(null, { up: true }).things];
+      if (!low.talk || !high.talk || !low.board || !high.board) return null;
       const way = low.talk.y - high.talk.y;
       if (way <= 0) return null;
       const [talk, board] = [{ low: low.talk, high: high.talk }, { low: low.board, high: high.board }];
       const score = low.score && high.score && !high.score.away ? { low: low.score, high: high.score } : null;
+      // It can be caught on its way.
+      const from = (talk.low.y - (table.mover('talk')?.seen()?.y ?? (up ? talk.high.y : talk.low.y))) / way;
       let far = 0;
       return {
         to: ({ y }) => {
           far = up ? y : -y;
-          const share = held((up ? 1 : 0) - y / way);
+          const share = held(from - y / way);
           table.put({
             board: between(board.low, board.high, share),
             // As high as it will be up there, so that its words are laid out once and not with every step.

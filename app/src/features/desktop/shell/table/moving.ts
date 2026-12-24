@@ -23,8 +23,11 @@ export interface Pulled {
   readonly gone: boolean;
 }
 
-/** An edge is `x` and `y` away from where it was taken, in the plan that was there then. */
-export function pulled(name: SheetName, by: { readonly x: number; readonly y: number }, plan: Plan, moved: Moved): Pulled {
+/**
+ * An edge is `x` and `y` away from where it was taken, in the plan that was there then. Everything on the table stands in the
+ * middle, so a sheet that becomes wider moves as well: its width is the one that brings the edge to the hand.
+ */
+export function pulled(name: SheetName, by: { readonly x: number; readonly y: number }, plan: Plan, moved: Moved, draft: (moved: Moved) => Plan): Pulled {
   const from = plan.things[name];
   if (!from) return { moved, gone: false };
   if (isFlat(name, plan)) {
@@ -33,10 +36,20 @@ export function pulled(name: SheetName, by: { readonly x: number; readonly y: nu
     return { moved: { ...moved, score: { ...moved.score, h: Math.round(clamp(h, SCORE.low, Math.max(SCORE.low, column - SCORE.talk))) } }, gone: false };
   }
   const { least, most } = LIMITS[name];
-  const w = from.w + (sideOf(name, plan, moved) === 'l' ? by.x : -by.x);
+  const left = sideOf(name, plan, moved) === 'l';
+  const way = left ? by.x : -by.x;
   const to = (width: number | null): Moved => ({ ...moved, [name]: { ...moved[name], w: width } });
-  if (w < least * NOT_WANTED) return { moved: to(null), gone: true };
-  return { moved: to(Math.round(clamp(w, least, most))), gone: false };
+  if (from.w + way < least * NOT_WANTED) return { moved: to(null), gone: true };
+  /** How far the edge is into the table. It never comes back while the sheet becomes wider, so its width can be looked for. */
+  const edge = ({ things }: Plan) => (left ? things[name]!.x + things[name]!.w : -things[name]!.x);
+  const wanted = edge(plan) + way;
+  let [low, high] = [least as number, most as number];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (edge(draft(to(middle))) < wanted) low = middle + 1;
+    else high = middle;
+  }
+  return { moved: to(low), gone: false };
 }
 
 /** Back to the best size for the window. */

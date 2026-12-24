@@ -1,106 +1,100 @@
 // A pointer that takes something and pulls it: how far it has gone, once a frame at most, and how it ended.
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { table } from './things';
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
 
 /** What one pull does, from the moment it begins. */
 export interface Pull {
   /** So far from where it began. False ends the pull there and then, as done. */
-  readonly to: (by: { readonly x: number; readonly y: number }, at: { readonly x: number; readonly y: number }) => boolean;
+  readonly to: (by: Point, at: Point) => boolean;
   /** `done` is false when the browser or Escape took it out of the hand. `speed` is in pixels a millisecond. */
-  readonly end: (done: boolean, at: { readonly x: number; readonly y: number }, speed: { readonly x: number; readonly y: number }) => void;
+  readonly end: (done: boolean, at: Point, speed: Point) => void;
   readonly cursor?: string;
 }
 
-interface Hand {
-  readonly id: number;
-  readonly x: number;
-  readonly y: number;
-  readonly node: HTMLElement;
-  pull: Pull | null;
-  at: { x: number; y: number };
-  time: number;
-  speed: { x: number; y: number };
-  frame: number;
-}
+/** The last stretch says how fast it goes, and a pointer that has rested since then does not go at all. */
+const RESTED_MS = 60;
 
-/**
- * Handlers for what is taken. `begin` is asked once the pointer has gone `after` pixels, so that a press stays a press, and
- * gives null where there is nothing to pull. While it goes on the table is the hand's, and React hears of it at the end.
- */
-export function usePulled(begin: (from: { readonly x: number; readonly y: number }, node: HTMLElement) => Pull | null, { after = 0, on }: { readonly after?: number; /** Whether a press here is one on the thing itself, and not on a button in it. */ readonly on?: (target: Element) => boolean } = {}) {
-  const hand = useRef<Hand | null>(null);
+/** Follows one pointer from where it came down, and gives what ends it early. */
+function follow(down: PointerEvent, node: HTMLElement, after: number, begin: () => Pull | null, over: () => void) {
+  const from: Point = { x: down.clientX, y: down.clientY };
+  let pull: Pull | null = null;
+  let at = from;
+  let time = down.timeStamp;
+  let speed: Point = { x: 0, y: 0 };
+  let frame = 0;
+  const by = (): Point => ({ x: at.x - from.x, y: at.y - from.y });
 
-  const finish = (done: boolean) => {
-    const now = hand.current;
-    if (!now) return;
-    hand.current = null;
-    cancelAnimationFrame(now.frame);
-    if (!now.pull) return;
+  const finish = (done: boolean, now = time) => {
+    cancelAnimationFrame(frame);
+    for (const [type, listener] of heard) document.removeEventListener(type, listener as EventListener, true);
+    over();
+    if (!pull) return;
     // The last step may still be waiting for its frame.
-    if (done) now.pull.to({ x: now.at.x - now.x, y: now.at.y - now.y }, now.at);
-    delete now.node.dataset.held;
+    if (done && frame) pull.to(by(), at);
+    delete node.dataset.held;
     document.documentElement.style.removeProperty('cursor');
-    now.pull.end(done, now.at, now.speed);
+    pull.end(done, at, now - time > RESTED_MS ? { x: 0, y: 0 } : speed);
   };
   const step = () => {
-    const now = hand.current;
-    if (!now?.pull) return;
-    now.frame = 0;
-    if (!now.pull.to({ x: now.at.x - now.x, y: now.at.y - now.y }, now.at)) finish(true);
+    frame = 0;
+    if (pull && !pull.to(by(), at)) finish(true);
   };
+  const isOther = (event: PointerEvent) => event.pointerId !== down.pointerId;
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !hand.current?.pull) return;
+  // The page hears it all, because a quick hand is out of a low head before its first move is told.
+  const heard = [
+    ['pointermove', (event: PointerEvent) => {
+      if (isOther(event)) return;
+      const next: Point = { x: event.clientX, y: event.clientY };
+      if (!pull) {
+        if (Math.hypot(next.x - from.x, next.y - from.y) <= after) return;
+        pull = begin();
+        if (!pull) return finish(false);
+        node.setPointerCapture(event.pointerId);
+        node.dataset.held = '';
+        if (pull.cursor) document.documentElement.style.setProperty('cursor', pull.cursor);
+        table.take();
+      }
+      const passed = Math.max(1, event.timeStamp - time);
+      speed = { x: (next.x - at.x) / passed, y: (next.y - at.y) / passed };
+      at = next;
+      time = event.timeStamp;
+      frame ||= requestAnimationFrame(step);
+    }],
+    ['pointerup', (event: PointerEvent) => {
+      if (!isOther(event)) finish(true, event.timeStamp);
+    }],
+    ['pointercancel', (event: PointerEvent) => {
+      if (!isOther(event)) finish(false);
+    }],
+    ['keydown', (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !pull) return;
       event.preventDefault();
       event.stopPropagation();
       finish(false);
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => {
-      document.removeEventListener('keydown', onKey, true);
-      finish(false);
-    };
-    // Both read the hand as it is when they are called.
-  }, []);
+    }],
+  ] as const;
+  for (const [type, listener] of heard) document.addEventListener(type, listener as EventListener, true);
+  return () => finish(false);
+}
 
+/**
+ * The handler for what is taken. `begin` is asked once the pointer has gone `after` pixels, so that a press stays a press, and
+ * gives null where there is nothing to pull. While it goes on the table is the hand's, and React hears of it at the end.
+ */
+export function usePulled(begin: () => Pull | null, { after = 0, on }: { readonly after?: number; /** Whether a press here is one on the thing itself, and not on a button in it. */ readonly on?: (target: Element) => boolean } = {}) {
+  const letGo = useRef<(() => void) | null>(null);
+  useEffect(() => () => letGo.current?.(), []);
   return {
-    onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0 || hand.current || (on && !on(event.target as Element))) return;
-      const at = { x: event.clientX, y: event.clientY };
-      hand.current = { id: event.pointerId, ...at, node: event.currentTarget, pull: null, at, time: event.timeStamp, speed: { x: 0, y: 0 }, frame: 0 };
-      if (after === 0) event.currentTarget.setPointerCapture(event.pointerId);
-    },
-    onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      const now = hand.current;
-      if (!now || now.id !== event.pointerId) return;
-      const at = { x: event.clientX, y: event.clientY };
-      if (!now.pull) {
-        if (Math.hypot(at.x - now.x, at.y - now.y) <= after) return;
-        now.pull = begin({ x: now.x, y: now.y }, now.node);
-        if (!now.pull) {
-          hand.current = null;
-          return;
-        }
-        now.node.setPointerCapture(event.pointerId);
-        now.node.dataset.held = '';
-        if (now.pull.cursor) document.documentElement.style.setProperty('cursor', now.pull.cursor);
-        table.take();
-      }
-      const passed = Math.max(1, event.timeStamp - now.time);
-      now.speed = { x: (at.x - now.at.x) / passed, y: (at.y - now.at.y) / passed };
-      now.at = at;
-      now.time = event.timeStamp;
-      if (!now.frame) now.frame = requestAnimationFrame(step);
-    },
-    onPointerUp: (event: PointerEvent<HTMLElement>) => {
-      if (hand.current?.id !== event.pointerId) return;
-      hand.current.at = { x: event.clientX, y: event.clientY };
-      finish(true);
-    },
-    onPointerCancel: (event: PointerEvent<HTMLElement>) => {
-      if (hand.current?.id === event.pointerId) finish(false);
+    onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+      if (event.button !== 0 || letGo.current || (on && !on(event.target as Element))) return;
+      letGo.current = follow(event.nativeEvent, event.currentTarget, after, begin, () => (letGo.current = null));
     },
   };
 }

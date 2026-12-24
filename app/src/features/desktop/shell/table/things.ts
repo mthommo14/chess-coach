@@ -4,7 +4,7 @@ import { useLayoutEffect, type RefCallback } from 'react';
 import { flushSync } from 'react-dom';
 
 import { planOf, type Frame, type Lying, type Moved, type Plan, type Rect, type Thing } from '../../geometry';
-import { makeMover, type Mover } from './mover';
+import { makeMover, type How, type Mover } from './mover';
 import { isStill } from './pace';
 
 /** These are drawn larger or smaller on their way. The others have text on them. */
@@ -19,13 +19,13 @@ let taken = false;
 
 const isSameFrame = (a: Frame, b: Frame) => a.width === b.width && a.height === b.height;
 
-function lay(next: Plan, atOnce: boolean, fresh: boolean) {
+function lay(next: Plan, how: How, fresh: boolean) {
   // A window that is made larger or smaller takes everything along.
-  const still = atOnce || plan === null || !isSameFrame(plan.frame, next.frame) || isStill();
+  const still = plan === null || !isSameFrame(plan.frame, next.frame) || isStill();
   plan = next;
   for (const [name, mover] of movers) {
     const place = next.things[name];
-    if (place) mover.lay(place, { atOnce: still, fresh });
+    if (place) mover.lay(place, still ? 'now' : how, fresh);
   }
 }
 
@@ -40,7 +40,7 @@ export function thing(name: Thing): RefCallback<HTMLElement> {
     const mover = makeMover(node, SCALES.includes(name));
     movers.set(name, mover);
     const place = plan?.things[name];
-    if (place) mover.lay(place, { atOnce: true, fresh: true });
+    if (place) mover.lay(place, 'now', true);
     return () => {
       mover.end();
       if (movers.get(name) === mover) movers.delete(name);
@@ -54,7 +54,7 @@ export function thing(name: Thing): RefCallback<HTMLElement> {
 export function useTable(next: Plan, lying: Lying, moved: Moved) {
   useLayoutEffect(() => {
     last = { plan: next, lying, moved };
-    if (!taken) lay(next, false, true);
+    if (!taken) lay(next, 'travel', true);
   });
 }
 
@@ -63,23 +63,26 @@ export function useTable(next: Plan, lying: Lying, moved: Moved) {
 export const table = {
   /** Where everything is, or is on its way to. */
   plan: (): Plan | null => plan,
-  /** The plan as it would be with something else moved, or with something else lying there. */
-  draft: (moved: Moved | null, lying: Partial<Lying> = {}): Plan | null => last && planOf(last.plan.frame, { ...last.lying, ...lying }, moved ?? last.moved),
+  /** The plan as it would be with something else moved, or with something else lying there. For who has a plan already. */
+  draft(moved: Moved | null, lying: Partial<Lying> = {}): Plan {
+    if (!last) throw new Error('Nothing lies on the table yet');
+    return planOf(last.plan.frame, { ...last.lying, ...lying }, moved ?? last.moved);
+  },
   mover: (name: Thing): Mover | null => movers.get(name) ?? null,
   take() {
     taken = true;
   },
-  /** Lays everything as in a draft: at once under a pull, and on its way when something makes room. */
-  lay: (draft: Plan, atOnce: boolean) => lay(draft, atOnce, false),
+  /** Lays everything as in a draft: along with a pull, and on its way when something makes room for another. */
+  lay: (draft: Plan, how: 'travel' | 'along') => lay(draft, how, false),
   /** Lays only some things, somewhere between two plans, as while a finger pulls. */
   put(places: Partial<Record<Thing, Rect>>) {
-    for (const [name, place] of Object.entries(places) as [Thing, Rect][]) movers.get(name)?.lay(place, { atOnce: true, fresh: false });
+    for (const [name, place] of Object.entries(places) as [Thing, Rect][]) movers.get(name)?.lay(place, 'now', false);
   },
   /** `commit` tells React what has become of it. Where nothing has, everything goes back to where React has it. */
   release(commit: () => void) {
     taken = false;
     const before = last;
     flushSync(commit);
-    if (last && last === before) lay(last.plan, false, true);
+    if (last && last === before) lay(last.plan, 'travel', true);
   },
 };

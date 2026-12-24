@@ -8,6 +8,7 @@ import { evaluationFor, useAppearance } from '../appearance';
 import { draw, pause, playOnBoard } from '../drive/actions';
 import { useAiGame, useFailed, useGone, usePlayer, useReview } from '../drive/data';
 import { useEvaluation } from '../drive/useEvaluation';
+import type { Plan } from '../geometry';
 import { shownFen, shownMove } from '../store/line';
 import { other, type Board } from '../store/model';
 import { canMove } from '../store/moves';
@@ -24,19 +25,19 @@ import { saidOn } from './said';
 import { SideLine } from './SideLine';
 import { listenForTouch } from './sound';
 
-/** `names` is where the scoresheet does not have them: then both sides stand at the board. */
-export function Stage({ size, names }: { readonly size: number; readonly names: boolean }) {
+/** `names` is where both sides stand at the board, because the scoresheet does not have them. */
+export function Stage({ size, names }: { readonly size: number; readonly names: Plan['names'] }) {
   const orientation = useBoard().orientation;
   useEffect(listenForTouch, []);
   return (
-    <>
+    <div className="on-stage" data-names={names ?? undefined}>
       {names ? <SideLine side={other(orientation)} /> : null}
       <Ranks orientation={orientation} />
       <Position size={size} />
       <Weighed orientation={orientation} />
       {names ? <SideLine side={orientation} /> : null}
       <Heard />
-    </>
+    </div>
   );
 }
 

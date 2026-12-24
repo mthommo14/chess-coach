@@ -4,19 +4,31 @@ import { carried, isFlat, isOverTheEdge, pulled, sideOf, toggled, untouched } fr
 const FRAME = { width: 1440, height: 900 };
 const plan = (moved: Moved = UNMOVED) => planOf(FRAME, {}, moved);
 const width = (moved: Moved, name: 'talk' | 'score') => plan(moved).things[name]!.w;
+const pull = (name: 'talk' | 'score', x: number, y: number, moved: Moved, frame = FRAME) => pulled(name, { x, y }, planOf(frame, {}, moved), moved, (next) => planOf(frame, {}, next));
 
 test('an edge that is pulled away from its sheet makes it wider, on both sides', () => {
   const talk = width(UNMOVED, 'talk');
-  expect(pulled('talk', { x: -60, y: 5 }, plan(), UNMOVED)).toEqual({ gone: false, moved: { ...UNMOVED, talk: { ...UNMOVED.talk, w: talk + 60 } } });
+  expect(pull('talk', -60, 5, UNMOVED)).toEqual({ gone: false, moved: { ...UNMOVED, talk: { ...UNMOVED.talk, w: talk + 60 } } });
   const score = width(UNMOVED, 'score');
-  expect(pulled('score', { x: 30, y: 0 }, plan(), UNMOVED).moved.score.w).toBe(score + 30);
+  expect(pull('score', 30, 0, UNMOVED).moved.score.w).toBe(score + 30);
   const left: Moved = { ...UNMOVED, talk: { ...UNMOVED.talk, side: 'l' }, score: { ...UNMOVED.score, side: 'r' } };
-  expect(pulled('talk', { x: 60, y: 0 }, plan(left), left).moved.talk.w).toBe(width(left, 'talk') + 60);
+  expect(pull('talk', 60, 0, left).moved.talk.w).toBe(width(left, 'talk') + 60);
+});
+
+test('the edge is where the hand is, also where everything stands in the middle of a wide window', () => {
+  const wide = { width: 2560, height: 1080 };
+  const alone: Moved = { ...UNMOVED, score: { ...UNMOVED.score, open: false }, list: { open: false, w: null } };
+  const before = planOf(wide, {}, alone).things.talk!;
+  for (const by of [-90, -31, 12, 60]) {
+    const { moved } = pull('talk', by, 0, alone, wide);
+    expect(Math.abs(planOf(wide, {}, moved).things.talk!.x - before.x - by)).toBeLessThanOrEqual(1);
+  }
 });
 
 test('a sheet keeps its least and its most, and goes when it is pulled far past the least', () => {
-  expect(pulled('talk', { x: -2000, y: 0 }, plan(), UNMOVED).moved.talk.w).toBe(TALK.most);
-  const at = (w: number) => pulled('talk', { x: width(UNMOVED, 'talk') - w, y: 0 }, plan(), UNMOVED);
+  // The board has 400 at least, and the scoresheet its place.
+  expect(width(pull('talk', -2000, 0, UNMOVED).moved, 'talk')).toBe(TALK.most);
+  const at = (w: number) => pull('talk', width(UNMOVED, 'talk') - w, 0, UNMOVED);
   expect(at(TALK.least - 40)).toMatchObject({ gone: false, moved: { talk: { w: TALK.least } } });
   // It comes back as wide as is best, and not as narrow as it was when it went.
   expect(at(TALK.least * 0.5)).toMatchObject({ gone: true, moved: { talk: { w: null } } });
@@ -28,11 +40,11 @@ test('between two sheets on one side the edge goes up and down', () => {
   expect(isFlat('score', before)).toBe(true);
   expect(sideOf('score', before, both)).toBe('r');
   const high = before.things.score!.h;
-  expect(pulled('score', { x: 0, y: 40 }, before, both).moved.score.h).toBe(high + 40);
-  expect(pulled('score', { x: 0, y: -4000 }, before, both).moved.score.h).toBe(SCORE.low);
+  expect(pull('score', 0, 40, both).moved.score.h).toBe(high + 40);
+  expect(pull('score', 0, -4000, both).moved.score.h).toBe(SCORE.low);
   // Under the talk it grows upwards.
   const under: Moved = { ...both, first: 'talk' };
-  expect(pulled('score', { x: 0, y: -40 }, plan(under), under).moved.score.h).toBe(plan(under).things.score!.h + 40);
+  expect(pull('score', 0, -40, under).moved.score.h).toBe(plan(under).things.score!.h + 40);
 });
 
 test('two presses put an edge back to its best place', () => {
