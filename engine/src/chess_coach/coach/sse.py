@@ -63,6 +63,7 @@ class Translator:
         self.waiting: str | None = None  # the first words of a text, until it is plain that they are for the player
         self.to_itself = ""  # words before a tool, for when no others come
         self.interrupted = False
+        self.finished = False
         self.under = ""  # what goes under the words as a tool wrote it, such as a PGN
         self.choices: dict | None = None  # kept to the end, because they belong to the words that come before them
         self.told: list[tuple[str, dict]] = []  # what the tools returned, for `offers.py`
@@ -171,8 +172,7 @@ class Translator:
         elif what == "ResultMessage":
             self.result = msg
             if msg.is_error and not self.interrupted:
-                out += self.whole()
-                out.append(("error", error_for_result(msg, self.problem, self.used_up_until)))
+                out += self.finish(error_for_result(msg, self.problem, self.used_up_until))
         return out
 
     def _shown(self, fields: tuple[str, ...], payload: dict) -> list[tuple[str, dict]]:
@@ -189,20 +189,24 @@ class Translator:
                 out.append((NAMES.get(field, field), {field: found} if field in WRAPPED else found))
         return out
 
-    def finish(self) -> list[tuple[str, dict]]:
+    def finish(self, failed: dict | None = None) -> list[tuple[str, dict]]:
         """Close tool calls that never got a result (for example after an interrupt), and give the last words and the
-        buttons for what was said."""
+        buttons for what was said. When the turn `failed`, why it did comes last. It is done once: nothing follows."""
+        if self.finished:
+            return []
+        self.finished = True
         out = self.whole() + ([] if self.interrupted else self._held())
-        if not self.sent_text and not self.interrupted:
+        if not self.sent_text and not self.interrupted and not failed:
             out += self.whole(self.to_itself)
         out += [("tool_end", {"id": i, "ok": False, "summary": "Stopped"}) for i in self.open_tools]
         self.open_tools.clear()
         if self.under and not self.interrupted:
             self.tool_since_text = True  # a paragraph of its own
             out += self._text(self.under)
-        if self.choices and self.sent_text and not self.interrupted:
+        if failed:
+            out.append(("error", failed))
+        elif self.choices and self.sent_text and not self.interrupted:
             out.append(("choices", self.choices))
-        self.choices = None
         return out
 
 

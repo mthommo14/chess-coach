@@ -16,6 +16,11 @@ def one_name(text: str) -> str:
     return " ".join(_NOT_WRITTEN.sub("", " ".join(text.split())).split())
 
 
+def short(name: str, most: int = 40) -> str:
+    """A name that somebody else wrote, such as in the headers of a pasted game, cut where it is no name any more."""
+    return name if len(name) <= most else f"{name[: most - 3].rstrip()}..."
+
+
 def numbered(fen: str, ucis: list[str]) -> str:
     """Moves in SAN with move numbers, as a club player writes them: '13.Nf6', '18...Qxc6 19.Ne7+ Kh7'."""
     board = chess.Board(fen)

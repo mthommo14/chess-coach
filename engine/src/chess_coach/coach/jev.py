@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import httpx
+from pydantic import BaseModel, Field
 
 from chess_coach import harness, state
 from chess_coach.coach import paid, trace
@@ -38,6 +39,19 @@ class Decisions:
     seconds: float = 0.0
     usd: float = 0.0
     failed: str = ""  # why there is no answer
+
+
+class _Usage(BaseModel):
+    cost: float | None = None
+
+
+class _Answer(BaseModel):
+    noul: float = Field(ge=0, le=1)
+
+
+class _Reply(BaseModel):
+    answers: dict[str, _Answer]
+    usage: _Usage | None = None
 
 
 def enabled() -> bool:
@@ -67,7 +81,7 @@ async def decide(
         out = Decisions(failed=f"no answer in {patience:g} seconds")
     except paid.OverBudgetError:
         out = Decisions(failed="the day's budget is used up")
-    except (httpx.HTTPError, RuntimeError, ValueError, KeyError) as err:
+    except (httpx.HTTPError, RuntimeError, ValueError) as err:
         out = Decisions(failed=f"{type(err).__name__}: {err}"[:200])
     if out.failed:
         log.warning("Jev did not decide on %s: %s", what, out.failed)
@@ -92,9 +106,11 @@ async def _ask(body: dict, http: httpx.AsyncClient | None, patience: float) -> D
         if response.status_code != 200:
             usd = 0.0  # refused before it ran
         response.raise_for_status()
-        told = response.json()
-        cost = (told.get("usage") or {}).get("cost")
-        usd = usd if cost is None else float(cost)
-        return Decisions({i: float(a["noul"]) for i, a in told["answers"].items()}, usd=usd)
+        told = _Reply.model_validate(response.json())
+        if told.usage and told.usage.cost is not None:
+            usd = told.usage.cost
+        if missing := body["questions"].keys() - told.answers.keys():
+            return Decisions(usd=usd, failed=f"no answer to {len(missing)} of {len(body['questions'])} questions")
+        return Decisions({i: told.answers[i].noul for i in body["questions"]}, usd=usd)
     finally:
-        state.settle_spend(reserved, usd)
+        await asyncio.to_thread(state.settle_spend, reserved, usd)

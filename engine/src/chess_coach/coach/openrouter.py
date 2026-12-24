@@ -122,7 +122,7 @@ class OpenRouterClient:
         self._http = httpx.AsyncClient(
             headers=paid.headers(), timeout=httpx.Timeout(90, connect=10), transport=self._transport
         )
-        self._messages = state.chat_messages(self.session_id)
+        self._messages = await asyncio.to_thread(state.chat_messages, self.session_id)
 
     async def disconnect(self) -> None:
         if self._http is not None:
@@ -157,8 +157,8 @@ class OpenRouterClient:
         self._stop.set()
 
     async def receive_response(self) -> AsyncIterator[Any]:
-        """The turn, as Claude's client would tell it. It is stored only when it ends well, so a turn that broke
-        off never leaves a tool call without its answer in the conversation."""
+        """The turn, as Claude's client would tell it. It is stored only when it ends in an answer, so a turn that
+        broke off or was stopped never leaves a tool call without one in the conversation."""
         status, failed = None, None
         try:
             habit = ""
@@ -188,9 +188,10 @@ class OpenRouterClient:
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())
             # One more for each time the answer may go back, or a turn that used every round could end in silence.
             for round_no in range(0 if text else MAX_ROUNDS + 1 + MOST_PROOFS):
+                if self._stop.is_set():
+                    break
                 reply = await self._complete(use_tools=round_no < MAX_ROUNDS)
                 if self._stop.is_set():
-                    failed = "error_during_execution"
                     break
                 calls = reply.get("tool_calls") or []
                 if calls:
@@ -199,7 +200,6 @@ class OpenRouterClient:
                     async for piece in self._use(calls):
                         yield piece
                     if self._stop.is_set():
-                        failed = "error_during_execution"
                         break
                     text = " ".join(self._ready) if len(self._ready) == len(calls) else None
                     text = text or ready.verdict(self._question, proof.explained(self._new), earlier)
@@ -224,9 +224,11 @@ class OpenRouterClient:
             status, failed = err.response.status_code, "error_during_execution"
         except httpx.HTTPError:
             status, failed = 503, "error_during_execution"
+        if _answer(self._new) is None:
+            failed = "error_during_execution"
         if failed is None:
             self._messages += self._new
-            state.add_chat_messages(self.session_id, self._new)
+            await asyncio.to_thread(state.add_chat_messages, self.session_id, self._new)
         yield ResultMessage(
             subtype=failed or "success", is_error=failed is not None, session_id=self.session_id,
             api_error_status=status, total_cost_usd=self.cost, usage=dict(self.usage),
@@ -344,8 +346,8 @@ class OpenRouterClient:
         """What they asked before this, and what they were told."""
         if not self._messages:
             return None
-        asked, said = self._messages[self._last_turn()], self._messages[-1]
-        return asked.get("question") or asked["content"], said.get("content") or ""
+        turn = self._messages[self._last_turn() :]
+        return turn[0].get("question") or turn[0]["content"], (_answer(turn) or {}).get("content", "")
 
     async def _use(self, calls: list[dict]) -> AsyncIterator[Any]:
         """Run the tools of one reply. The app gets everything they return."""
@@ -424,7 +426,8 @@ class OpenRouterClient:
     async def _send(self, body: dict, what: str) -> dict:
         """One call to the model, as the whole message. Its words wait until they have been read (`proof.py`). `what`
         says for the trace what it is asked for."""
-        began, reserved = time.monotonic(), state.reserve_spend(_most(body), paid.daily_usd())
+        began = time.monotonic()
+        reserved = await asyncio.to_thread(state.reserve_spend, _most(body), paid.daily_usd())
         if reserved is None:
             raise OverBudgetError
         text, calls, usage, provider = "", {}, None, "nobody"
@@ -450,13 +453,15 @@ class OpenRouterClient:
             usage = {"cost": 0}  # refused before it ran
             raise
         finally:
-            self._count(usage, reserved, provider, what, time.monotonic() - began)
+            cost = self._count(usage, provider, what, time.monotonic() - began)
+            await asyncio.to_thread(state.settle_spend, reserved, cost)
         reply: dict = {"role": "assistant", "content": text or None}
         if calls:
             reply["tool_calls"] = [calls[i] for i in sorted(calls)]
         return reply
 
-    def _count(self, usage: dict | None, reserved: int, provider: str, what: str, seconds: float) -> None:
+    def _count(self, usage: dict | None, provider: str, what: str, seconds: float) -> float:
+        """Add a call to what this conversation has used. Returns what it cost."""
         usage = usage or {}
         cost = usage.get("cost")
         cost = paid.UNPRICED_USD if cost is None else float(cost)
@@ -469,9 +474,9 @@ class OpenRouterClient:
         self.providers[provider] += 1
         log.info("%s answered: %d tokens fresh, %d from its cache, %d written, $%.6f",
                  provider, fresh, cached, written, cost)  # fmt: skip
-        state.settle_spend(reserved, cost)
         trace.note("model", what=what, provider=provider, fresh=fresh, cached=cached, written=written, usd=cost,
                    seconds=seconds)  # fmt: skip
+        return cost
 
 
 def _asks(id: str, first: First) -> dict:
@@ -487,13 +492,21 @@ def _returned(id: str, payload: dict) -> dict:
     return {"role": "tool", "tool_call_id": id, "content": tools.as_text(told)}
 
 
+def _answer(turn: list[dict]) -> dict | None:
+    """The message a turn ended in, if it is what the coach said to the player."""
+    last = turn[-1]
+    return last if last["role"] == "assistant" and last.get("content") else None
+
+
 def _sent(kept: list[dict]) -> list[dict]:
-    """What the model gets of the conversation. The record keeps all of it, for `proof.py` and for the app."""
+    """What the model gets of the conversation. The record keeps all of it, for `proof.py` and for the app. A turn that
+    was kept without an answer is left out once it is an older one: half a tool call is refused."""
     begins = [i for i, m in enumerate(kept) if m["role"] == "user"]
     turns = [kept[i:j] for i, j in zip(begins, [*begins, len(kept)][1:], strict=True)]
     out = []
     for turn in turns[:-WHOLE_TURNS][-SHORT_TURNS:]:
-        out += [{"role": "user", "content": turn[0].get("question") or turn[0]["content"]}, turn[-1]]
+        if said := _answer(turn):
+            out += [{"role": "user", "content": turn[0].get("question") or turn[0]["content"]}, said]
     for turn in turns[-WHOLE_TURNS:]:
         out += [{k: v for k, v in m.items() if k != "question"} for m in turn]
     return out

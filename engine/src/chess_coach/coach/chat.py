@@ -500,13 +500,12 @@ class ChatManager:
             pass
         except openrouter.OverBudgetError:
             spent = "The coach has used up today's budget. It is back tomorrow."
-            await emit([*tr.whole(), ("error", {"code": "unavailable", "message": spent})])
+            await emit(tr.finish({"code": "unavailable", "message": spent}))
         except Exception as err:
             log.exception("chat turn failed", exc_info=err)
             self.status = "unavailable"
             if not turn.stopped.is_set():
-                failed = {"code": "unavailable", "message": "The coach is not available right now."}
-                await emit([*tr.whole(), ("error", failed)])
+                await emit(tr.finish({"code": "unavailable", "message": "The coach is not available right now."}))
         finally:
             await emit(tr.finish())
             await self._keep(turn)

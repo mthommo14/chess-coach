@@ -158,6 +158,21 @@ def test_result_errors(msg, code):
     assert events[0][1]["message"].endswith(".")
 
 
+def test_nothing_is_said_after_an_error():
+    """As docs/api.md has it. The app would put it under the message that says what went wrong."""
+    answer = "You keep leaving pieces where they can be taken, and that is what to work on first of all."
+    buttons = tool_call("t1", "offer_choices", {"choices": {"options": ["Practise this"]}, "summary": "Asked you"})
+    more = "Shall we practise it now, or would you rather see one of the games first?"
+    events = feed_all([*text_block_events(answer), *buttons, *text_block_events(more), result(True, 529)])
+    assert [name for name, _ in events][-1] == "error" and "choices" not in dict(events)
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == f"{answer}\n\n{more}"
+
+    tr = Translator()  # its program stops while a tool runs
+    events = tr.feed(AssistantMessage([ToolUseBlock("t2", "mcp__coach__explain_move", {})], model="m"))
+    events += tr.finish({"code": "unavailable", "message": "Not now."}) + tr.finish()
+    assert [name for name, _ in events] == ["tool_start", "tool_end", "error"]
+
+
 def test_a_used_up_plan_says_until_when(monkeypatch):
     """Claude Code says when the plan can be used again, and that can be days away."""
     monkeypatch.setenv("CHESS_COACH_TIME_ZONE", "Asia/Tokyo")

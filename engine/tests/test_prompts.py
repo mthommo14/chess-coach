@@ -82,7 +82,7 @@ def test_how_they_want_to_be_spoken_to_is_there_in_the_next_conversation(data_di
     kept = tools.remember({"kind": "preference", "text": said})["memory"]
     tools.remember({"kind": "check", "text": "Look at the clock."})
     for prompt in (prompts.app_prompt(), prompts.rules_for_text_chat()):
-        assert f'before any other rule here: "{said}"' in prompt and "Look at the clock" not in prompt
+        assert f'and after those about chess facts: "{said}"' in prompt and "Look at the clock" not in prompt
     tools.update_memory({"id": kept["id"], "status": "dropped"})
     assert prompts.app_prompt() == before
 

@@ -51,7 +51,12 @@ def _level() -> str:
 def _wishes() -> str:
     """How they said they want to be spoken to, as `remember` kept it, so that they say it once and not every time."""
     kept = " ".join(f'"{m["text"]}"' for m in state.list_memory("preference", limit=MOST_WISHES))
-    return f"\n  They asked this of you, so do it in every reply, before any other rule here: {kept}" if kept else ""
+    if not kept:
+        return ""
+    return (
+        "\n  They asked this of you, so do it in every reply, before the rules here about length and wording and after "
+        f"those about chess facts: {kept}"
+    )
 
 
 def _agreed() -> str:

@@ -338,7 +338,7 @@ def _game_line(at: dict | None) -> str | None:
     if others := review.of_others(game["game_id"]):
         return (
             f"Mode: the player pressed Ask in the review of a game of others that they pasted, {where}. It is game_id "
-            f"{game['game_id']}, {others}. That settles which game is meant."
+            f'{game["game_id"]}, by the names in it "{others}". That settles which game is meant.'
         )
     return (
         f"Mode: the player pressed Ask in the review of one game, {where}. It is game_id {game['game_id']} against "
@@ -713,8 +713,8 @@ def describe(parsed: BoardState, session_id: str | None) -> str:
     lines = [
         "[The Practice board, as the app sent it with this message. "
         "All of it was worked out by the app, so it is true.",
-        f"This is a game of others, {of_others}, and the player is in neither seat: no move of it is theirs. Say White "
-        'and Black or the names, and never "you" or "your opponent" about its moves.'
+        f'This is a game of others, by the names in it "{of_others}", and the player is in neither seat: no move of it '
+        'is theirs. Say White and Black or the names, and never "you" or "your opponent" about its moves.'
         if of_others
         else f'The player has {mine}: "you" and "your" mean {mine}, "they" and "their" mean {theirs}, the opponent.',
     ]

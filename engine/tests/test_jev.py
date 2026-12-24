@@ -49,12 +49,24 @@ def test_what_one_question_is_about_goes_with_it():
     [
         (lambda request: httpx.Response(503), "503"),
         (lambda request: httpx.Response(200, text="busy"), "JSONDecodeError"),
-        (lambda request: httpx.Response(200, json={"error": "none"}), "KeyError"),
+        (lambda request: httpx.Response(200, json={"error": "none"}), "answers"),
+        (lambda request: httpx.Response(200, json=[]), "ValidationError"),
+        (lambda request: answers({}), "no answer to 2 of 2 questions"),
+        (lambda request: answers({"a": {"noul": 0.9}}), "no answer to 1 of 2 questions"),
+        (lambda request: answers({"a": {"noul": 0.9}, "b": {"noul": None}}), "ValidationError"),
+        (lambda request: answers({"a": {"noul": 0.9}, "b": {"noul": 9}}), "ValidationError"),
+        (lambda request: answers([{"noul": 0.9}, {"noul": 0.9}]), "ValidationError"),
     ],
 )
 def test_no_answer_is_no_error(answer, why):
+    """Whatever is not a likelihood for every question counts as none: whoever asked reads all of them."""
     found = decide(answer)
     assert found.yes == {} and why in found.failed
+    assert 0 <= state.spent_today() < 0.0001
+
+
+def answers(given) -> httpx.Response:
+    return httpx.Response(200, json={"answers": given, "usage": {"cost": 0.00001}})
 
 
 def test_nobody_waits_for_it_long():

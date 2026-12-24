@@ -1,7 +1,9 @@
 """The coach on an OpenRouter model, against a stand-in for its server: no test spends money."""
 
+import asyncio
 import json
 import re
+import threading
 
 import httpx
 import pytest
@@ -463,6 +465,79 @@ def test_a_failed_turn_is_not_kept(server):
     events = ask(client, "Games?")
     assert "busy" in dict(events)["error"]["message"]
     assert state.chat_messages(events[0][1]["session_id"]) == []
+
+
+def test_an_answer_stopped_while_it_was_looked_up_is_not_kept(server, monkeypatch):
+    """It was kept as a turn without an answer, and once it was an old one every question after it was refused."""
+    _, replies, sent = server
+    replies.append(Number("1"))
+    question = f"tell me, {known.questions()[0].question.lower()}"
+    client = openrouter.OpenRouterClient("s1", "You are the coach.")
+    call = tools.call
+
+    async def stopped_in_the_middle() -> list:
+        loop = asyncio.get_running_loop()
+
+        def while_it_reads(*args, **more):
+            asyncio.run_coroutine_threadsafe(client.interrupt(), loop).result()
+            return call(*args, **more)
+
+        monkeypatch.setattr(tools, "call", while_it_reads)
+        await client.connect()
+        await client.query(question, question, [], "", general=True)
+        try:
+            return [msg async for msg in client.receive_response()]
+        finally:
+            await client.disconnect()
+
+    state.save_chat_session("s1", None)
+    *_, last = asyncio.run(stopped_in_the_middle())
+    assert last.is_error and not sent
+    assert state.chat_messages("s1") == []
+
+
+def test_a_turn_that_was_kept_without_its_answer_breaks_no_later_one(server):
+    """There may be such turns from before they were left out."""
+    client, replies, sent = server
+    replies.append(stream({"content": "Yes."}))
+    sid = ask(client, "Games?")[0][1]["session_id"]
+    half = [{"role": "user", "content": "And that one?"}, *_looked_up("list_games")]
+    state.add_chat_messages(sid, half)
+    for n in range(openrouter.WHOLE_TURNS + 1):
+        replies.append(stream({"content": f"Answer {n}."}))
+        assert "error" not in dict(ask(client, f"how many games is that from, number {n}", sid))
+    for body in sent:
+        told = body["messages"]
+        before = [told[i - 1] for i, m in enumerate(told) if m["role"] == "tool"]
+        assert all(m.get("tool_calls") or m["role"] == "tool" for m in before)
+    assert "And that one?" not in [m["content"] for m in sent[-1]["messages"]]
+
+
+def _looked_up(name: str) -> list[dict]:
+    call = {"id": "call_9", "type": "function", "function": {"name": name, "arguments": "{}"}}
+    return [{"role": "assistant", "content": None, "tool_calls": [call]},
+            {"role": "tool", "tool_call_id": "call_9", "content": "{}"}]  # fmt: skip
+
+
+def test_nobody_waits_for_the_state_of_another(server, monkeypatch):
+    """A slow Postgres would hold up every other answer if it were asked on the event loop."""
+    client, replies, _ = server
+    on_the_loop = []
+    for name in ("chat_messages", "add_chat_messages", "reserve_spend", "settle_spend"):
+        real = getattr(state, name)
+
+        def seen(*args, name=name, real=real, **more):
+            try:
+                asyncio.get_running_loop()
+                on_the_loop.append((name, threading.current_thread().name))
+            except RuntimeError:
+                pass
+            return real(*args, **more)
+
+        monkeypatch.setattr(state, name, seen)
+    replies.append(stream({"content": "Yes."}))
+    assert dict(ask(client, "Games?"))["text_delta"] == {"text": "Yes."}
+    assert on_the_loop == []
 
 
 def test_a_refused_key_is_not_called_a_claude_login(server):

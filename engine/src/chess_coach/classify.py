@@ -16,7 +16,7 @@ from itertools import pairwise
 
 import chess
 
-from chess_coach import db, exchange
+from chess_coach import db, exchange, words
 from chess_coach.analyse import write_parquet
 from chess_coach.config import STUDY, games_parquet, moves_parquet, parquet_dir
 from chess_coach.events import is_set_up, line_ucis, phase
@@ -281,7 +281,7 @@ def others(game: dict) -> str | None:
     names = []
     for side, tag in (("White", _WHITE), ("Black", _BLACK)):
         found = tag.search(game["pgn"] or "")
-        names.append(found.group(1) if found and found.group(1).strip("?") else side)
+        names.append(words.short(found.group(1)) if found and found.group(1).strip("?") else side)
     return None if "You" in names else " against ".join(names)
 
 
