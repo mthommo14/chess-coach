@@ -29,7 +29,7 @@ const WITH_PILL: Pace = { ms: LAY_MS, ease: DRAWER };
  */
 const WORDS_MS = 110;
 const AWAY_MS = 50;
-const TO_PAPER_MS = 120;
+const TO_PAPER_MS = 70;
 const STAYS_PAPER_MS = 50;
 const TO_EBONY_MS = 80;
 
