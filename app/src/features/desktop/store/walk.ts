@@ -214,3 +214,10 @@ export function choicesNow(thread: Thread): Choices | null {
   const board = thread.boards.find((one) => one.id === thread.active);
   return board && !board.trial && !board.show && phaseOf(board) === 'showing' ? null : thread.choices;
 }
+
+/** The first of them in the words of a button: "Next: the queen" is "Next lesson" there, because the coach has its name. */
+export function followsOf(choices: Choices | null): string | null {
+  const label = choices?.options[0]?.label;
+  if (!label) return null;
+  return label.startsWith('Next: ') ? 'Next lesson' : label.replace(/(: | from memory$).*/, '');
+}

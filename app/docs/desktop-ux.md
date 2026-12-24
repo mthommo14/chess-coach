@@ -472,6 +472,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
 - How wide everything in it is, is known before it is drawn, so what has no room is left out in one order (`shell/pillFit.ts`).
   How the board stands never takes the place of a button, and a message that goes away again does.
   The light button and the round one always stay, because Enter and Space press them.
+- After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
 - What is pressed many times in a row stays under the mouse.
   In a game with a mistake of the player's, "Try it again" stands in the bar on every move and is pale where there is nothing to try again.
   It once came only with the mistake: the bar grew, "To the end" came to lie under the mouse, and the next step was the end of the game.

@@ -8,7 +8,7 @@ import { isMyAiGame } from '../store/subjects';
 export type Act =
   | 'start' | 'back' | 'on' | 'end' | 'pause' | 'goOn' | 'play' | 'stop' | 'now'
   | 'take' | 'leave' | 'hint' | 'show' | 'skip' | 'next' | 'again' | 'takeBack' | 'resign' | 'playAgain' | 'otherColour' | 'through'
-  | 'close' | 'white' | 'black' | 'others' | 'reload';
+  | 'close' | 'white' | 'black' | 'others' | 'reload' | 'follow';
 
 /** `step` is an icon alone and `main` the round one between the steps. `sides` asks which side to take. */
 export interface Control {
@@ -38,6 +38,8 @@ export interface ControlRow {
 export interface Facts {
   /** Where a lesson on the board is (`phaseOf`); null for any other board. */
   readonly phase: 'loading' | 'showing' | 'paused' | 'asking' | 'looking' | 'answered' | 'waiting' | 'done' | null;
+  /** What the coach offers first after a lesson that is over (`followsOf`). */
+  readonly follows: string | null;
   /** "Back to the game", when something is laid over it. */
   readonly back: string | null;
   /** Which steps there are from here. A lesson goes on past the moves on the board, and then `start` and `end` say where those moves end. */
@@ -105,7 +107,9 @@ export function controlsOf(board: Board, facts: Facts): ControlRow {
       const looking = phase === 'looking';
       if (phase === 'asking' || looking) return { left: [off(HINT, looking), off(SHOW, looking)], right: [] };
       if (phase === 'showing') return { left: steps(facts, PAUSE), right: [{ act: 'take', look: 'quiet', label: 'Let me play', icon: 'hand' }] };
-      return { left: steps(facts, off(GO_ON, phase === 'loading' || phase === 'done')), right: [] };
+      // There is nothing to go on with in it any more, only something after it.
+      if (phase === 'done') return { left: steps(facts, null), right: facts.follows === null ? [] : [{ act: 'follow', look: 'ink', label: facts.follows, hotkey: 'Enter' }] };
+      return { left: steps(facts, off(GO_ON, phase === 'loading')), right: [] };
     }
 
     case 'game':

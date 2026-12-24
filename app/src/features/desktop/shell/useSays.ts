@@ -8,6 +8,8 @@ import { useIsDown } from '../engine/engine';
 import { shownFen } from '../store/line';
 import { usePick } from '../store/pick';
 import { stripOf } from '../store/status';
+import { activeThread } from '../store/threads';
+import { choicesNow, followsOf } from '../store/walk';
 import { useBoard } from '../store/workspace';
 import { pillWords, type PillWords } from './pillWords';
 
@@ -29,7 +31,8 @@ export function useSays(asked: boolean): Says {
   const failed = useFailed(board);
   const refused = useRefused(shownFen(board));
   const down = useIsDown();
-  const all = controlsOf(board, factsOf(board, review, gone, failed !== null, down));
+  const follows = usePick((space) => followsOf(choicesNow(activeThread(space))));
+  const all = controlsOf(board, factsOf(board, review, gone, failed !== null, down, follows));
   const still = board.caption && board.retry === null && !board.trial && !board.show && failed === null;
   // On a page it can always be turned, so that the bar is the same on all of them.
   const besides = still ? { left: [], right: [] } : onlyLooks(board, all);

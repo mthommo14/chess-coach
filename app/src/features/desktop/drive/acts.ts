@@ -7,9 +7,10 @@ import { canStep } from '../store/line';
 import { other, type Board, type LibraryView } from '../store/model';
 import { isAgainst, isTwo, playEnding } from '../store/play';
 import { wayBack } from '../store/status';
-import { phaseOf } from '../store/walk';
+import { choicesNow, phaseOf } from '../store/walk';
 import { workspace } from '../store/workspace';
 import {
+  choose,
   endAiGame,
   goBack,
   goOn,
@@ -62,6 +63,10 @@ const DOES: Record<Act, () => void> = {
   black: () => void takeSide('black'),
   others: () => visit(PAGES[workspace.onShow().subject.kind]),
   reload: () => readAgain(workspace.onShow()),
+  follow: () => {
+    const first = choicesNow(workspace.active())?.options[0];
+    if (first) choose(first);
+  },
 };
 
 export const act = (one: Act) => DOES[one]();
@@ -81,12 +86,13 @@ function stepsOf(board: Board): Facts['can'] {
   };
 }
 
-export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false): Facts {
+export function factsOf(board: Board, review: GameReview | null, gone: boolean, failed: boolean, down = false, follows: string | null = null): Facts {
   const { subject, line, retry, trial, show } = board;
   const moves = subject.kind === 'game' && review?.id === subject.id && retry === null && !trial && !show ? review.moves : [];
   const isSlip = (move: ReviewMove | undefined) => move?.by === 'you' && isBad(gradeOf(move));
   return {
     phase: phaseOf(board),
+    follows,
     back: wayBack(board),
     can: stepsOf(board),
     over: (isAgainst(board) || isTwo(board)) && playEnding(board) !== null,

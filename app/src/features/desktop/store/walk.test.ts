@@ -9,7 +9,7 @@ import { freeBoard, START_FEN, type Board } from './model';
 import { move } from './moves';
 import { stripOf } from './status';
 import { makeThread } from './threads';
-import { choicesNow, phaseOf, walkBoard, walkGoing, walkHelped, walkOf, walkOfEvent, walkQuestion, walkStep, walkTried } from './walk';
+import { choicesNow, followsOf, phaseOf, walkBoard, walkGoing, walkHelped, walkOf, walkOfEvent, walkQuestion, walkStep, walkTried } from './walk';
 
 const PLAYING = { plays: true };
 const fenAfter = (...ucis: string[]) => lineFrom(START_FEN, ucis.map((uci) => ({ uci })), 'coach').moves.at(-1)!.fen;
@@ -203,6 +203,15 @@ test('a lesson that waits says so in its thread, and where it was left on a page
   expect(stripOf(run(begun()), { left: true }).left).toBe('Where you stopped');
   expect(stripOf(begun(QUESTION, { plays: false }), { left: true }).left).toBe('Your move. What attacks the pawn?');
 });
+
+test.each([
+  ['Next: check, checkmate and stalemate', 'Next lesson'],
+  ['Next step: tactics', 'Next step'],
+  ['What comes next?', 'What comes next?'],
+  ['Practise its lines from memory', 'Practise its lines'],
+  ['Play on from here', 'Play on from here'],
+])('after a lesson the bar offers "%s" as "%s"', (label, button) =>
+  expect(followsOf({ prompt: null, options: [{ label, message: label, detail: null, start: null }] })).toBe(button));
 
 test('nothing can be pressed while the step is still being played', () => {
   const choices = { prompt: null, options: [{ label: 'Go on', message: 'Go on', detail: null, start: null }] };

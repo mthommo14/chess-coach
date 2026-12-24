@@ -1,7 +1,7 @@
 import { newBoard, PLAY, START_FEN, type Board, type Show, type Subject } from '../store/model';
 import { controlsOf, isMeant, onlyLooks, type Control, type Facts } from './controlTable';
 
-const FACTS: Facts = { phase: null, back: null, can: { back: true, on: true }, over: false, graded: false, slips: false, playing: false, gone: false, failed: false, down: false };
+const FACTS: Facts = { phase: null, follows: null, back: null, can: { back: true, on: true }, over: false, graded: false, slips: false, playing: false, gone: false, failed: false, down: false };
 const MOVES = [
   { uci: 'e2e4', san: 'e4', by: 'me', fen: '', note: null },
   { uci: 'e7e5', san: 'e5', by: 'engine', fen: '', note: null },
@@ -24,7 +24,12 @@ describe('a lesson on the board', () => {
   test('nothing changes its place while the move is looked at', () => expect(row(walk, { phase: 'looking' })).toBe('Hint (off), Show me (off) | '));
   test('past the moves on the board there is another step', () =>
     expect(row(walk, { phase: 'waiting', can: { back: true, on: true, start: true, end: false } })).toBe('To the start, Back one move, Go on, On one move, To the end (off) | '));
-  test('done', () => expect(row(walk, { phase: 'done' })).toBe(`${steps('Go on (off)')} | `));
+  test('done: there is what comes after it, and nothing to go on with', () => {
+    expect(row(walk, { phase: 'done', follows: 'Next lesson' })).toBe(`${steps('')} | Next lesson (ink)`);
+    expect(row(walk, { phase: 'done' })).toBe(`${steps('')} | `);
+  });
+  test('while it goes on, what the coach offers stands only over the text box', () =>
+    expect(row(walk, { phase: 'waiting', follows: 'Next lesson' })).toBe(`${steps('Go on')} | `));
 });
 
 describe('what is laid over a board', () => {
