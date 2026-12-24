@@ -54,6 +54,9 @@ export function Grip({ of: name, size, flat }: { readonly of: SheetName; /** How
       aria-orientation={flat ? 'horizontal' : 'vertical'}
       aria-label={flat ? 'How high the scoresheet is' : `How wide ${NAMES[name]} is`}
       aria-valuenow={Math.round(size)}
+      // Without them it is read as a part of a hundred.
+      aria-valuemin={0}
+      aria-valuemax={flat ? window.innerHeight : window.innerWidth}
       data-tip="Pull, or press twice for the best size"
       data-tip-side={name !== 'list' && !flat && sideOf(name, { stacked: false }, kept.get()) === 'l' ? 'right' : undefined}
       onDoubleClick={() => {

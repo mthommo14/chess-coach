@@ -2,7 +2,7 @@
 import { pointsText, type Standing } from './words';
 
 export const Standings = ({ standings }: { readonly standings: readonly Standing[] }) => (
-  <table className="standings">
+  <table className="standings" aria-label="Who leads">
     <thead>
       <tr>
         <th scope="col"><span className="sr-only">Place</span></th>
