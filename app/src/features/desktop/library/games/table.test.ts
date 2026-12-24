@@ -1,5 +1,5 @@
 import { EVERY, type Asked } from '../../games';
-import { countWords, filterWords, rowAfter, rowsInSight, scrolledTo, sortedBy } from './table';
+import { countWords, filterWords, rowAfter, rowsInSight, scrolledTo, sortedBy, whichOthers } from './table';
 
 describe('the rows that are drawn', () => {
   test('are those in sight with a few around them, however many there are', () => {
@@ -58,11 +58,11 @@ test('the filter says what it is set to', () => {
   expect(filterWords({ kind: 'blitz', seen: false })).toBe('Blitz');
   expect(filterWords({ kind: 'all', seen: true })).toBe('Looked at');
   expect(filterWords({ kind: 'rapid', seen: true })).toBe('Rapid, looked at');
-  expect(filterWords({ kind: 'others', seen: false })).toBe('Games of others');
+  expect(filterWords({ kind: 'others', seen: false })).toBe('Stockfish and others');
 });
 
 describe('the sentence over the table', () => {
-  const said = (set: Partial<Asked>, total: number, seen: number | null = 45) => countWords({ ...EVERY, ...set }, total, seen);
+  const said = (set: Partial<Asked>, total: number, seen: number | null = 45) => countWords({ ...EVERY, ...set }, total, seen, '');
 
   test('says how many there are, and how many were looked at', () => {
     expect(said({}, 3665)).toBe('3,665 games, and I have looked at 45 of them.');
@@ -79,9 +79,21 @@ describe('the sentence over the table', () => {
     expect(said({ outcome: 'lost', kind: 'blitz' }, 1)).toBe('1 blitz game you lost.');
     expect(said({ outcome: 'drew', seen: true }, 3)).toBe('3 games that you drew and that I have looked at.');
     expect(said({ seen: true }, 45)).toBe('45 games that I have looked at.');
-    expect(said({ kind: 'others' }, 2)).toBe('2 games of others.');
     expect(said({ kind: 'daily' }, 0)).toBe('No daily games.');
     expect(said({ outcome: 'drew' }, 0)).toBe('No games that you drew.');
+  });
+
+  test('does not call a game the player had against Stockfish one of others', () => {
+    const stockfish = { opponent: 'Stockfish, step 1', players: null };
+    const morphy = { opponent: '', players: 'Morphy against Duke Karl' };
+    const others = (games: Parameters<typeof whichOthers>[0], total = games.length, set: Partial<Asked> = {}) => countWords({ ...EVERY, kind: 'others', ...set }, total, null, whichOthers(games, total));
+    expect(others([stockfish])).toBe('1 game against Stockfish.');
+    expect(others([morphy, morphy])).toBe('2 games of others.');
+    expect(others([stockfish, morphy])).toBe('2 games against Stockfish and of others.');
+    // More of them than were read.
+    expect(others([stockfish], 80)).toBe('80 games against Stockfish and of others.');
+    expect(others([stockfish], 1, { outcome: 'won' })).toBe('1 game you won against Stockfish.');
+    expect(others([])).toBe('No games against Stockfish or of others.');
   });
 
   test('says what was looked for', () => {

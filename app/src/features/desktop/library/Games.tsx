@@ -7,7 +7,7 @@ import type { GameReview, GameRow, GameSummary, Job } from '@/api/types';
 
 import { goThroughIt, lookAt, openGame, openThread, playStockfish, showBoard, visit } from '../drive/actions';
 import { useGame, usePlayer } from '../drive/data';
-import { EVERY, pageKey, refreshGames, useGamePage, useGames, useOthers, type Asked } from '../games';
+import { EVERY, NOT_COUNTED, pageKey, refreshGames, useGamePage, useGames, type Asked } from '../games';
 import { Icon } from '../Icon';
 import { isGoing, startJob, useJobs } from '../jobs';
 import { reload } from '../resource';
@@ -17,7 +17,7 @@ import { newId, useWorkspace, workspace } from '../store/workspace';
 import { Blank, Btn, Failed, Field, IconBtn, MenuBtn, Notice, Segment, Skeleton, type MenuItem } from '../ui';
 import { AddGame } from './games/AddGame';
 import { aboutHere, endHere, gamesHere, rowHere, saidHere, type GameHere } from './games/here';
-import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy } from './games/table';
+import { countWords, filterWords, KINDS, ORDERS, OTHERS, sortedBy, whichOthers } from './games/table';
 import { GameTable, type Place, type TableHandle } from './games/GameTable';
 import { didTurn, endWords, jobWords, rowOf, timeLeft, turnWords, type Mark } from './games/words';
 import { Filter, Page, Rows, Section, UnderBoard } from './Page';
@@ -73,6 +73,9 @@ function useBoardOf(first: Shown | null) {
 /** What the list was narrowed to, and where in it one was, for when the page opens again. */
 let left: { readonly asked: Asked; readonly place: Place; readonly game: GameRow | null } = { asked: EVERY, place: { top: 0, row: 0 }, game: null };
 
+/** To where the player says what they are called on Chess.com or Lichess. */
+const bring = () => visit('you', 'change');
+
 export function Games() {
   const { data, error } = useGames();
   const { hosted } = useSite();
@@ -80,14 +83,18 @@ export function Games() {
   const jobs = useJobs();
   const [adding, setAdding] = useState(false);
   const newest = data?.games[0] ?? null;
-  const other = useOthers(data !== null && newest === null).data?.games[0] ?? null;
+  const none = data !== null && newest === null;
+  const others = useGamePage(NOT_COUNTED, none ? 0 : null);
+  const other = others.data?.games[0] ?? null;
   const here = gamesHere(useWorkspace().threads);
   const board = useBoardOf(left.game ?? newest ?? here[0] ?? other);
 
-  if (!data) return <Page name="Games">{error ? <Failed onRetry={() => reload(pageKey(EVERY, 0))}>{error}</Failed> : <Skeleton label="Loading your games" rows={8} />}</Page>;
+  const failed = error && !data ? { why: error, key: pageKey(EVERY, 0) } : others.error && !others.data ? { why: others.error, key: pageKey(NOT_COUNTED, 0) } : null;
+  // Whoever has only games against Stockfish is not told first that there are none.
+  if (!data || (none && !others.data)) return <Page name="Games">{failed ? <Failed onRetry={() => reload(failed.key)}>{failed.why}</Failed> : <Skeleton label="Loading your games" rows={8} />}</Page>;
 
   const ways: MenuItem[] = [
-    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: () => visit('you', 'change') } as const]),
+    ...(!player ? [] : player.site ? [{ id: 'look', label: 'Look for new games', icon: 'refresh-cw', run: () => void refreshGames() } as const] : [{ id: 'bring', label: 'From Chess.com or Lichess', icon: 'user', run: bring } as const]),
     { id: 'paste', label: 'Paste a game', icon: 'clipboard-paste', run: () => setAdding(true) },
   ];
   // The hosted copy has no computer that could fetch or analyse one.
@@ -107,7 +114,7 @@ export function Games() {
   return (
     <>
       {newest || other ? (
-        <All first={newest ? left.asked : { ...EVERY, kind: 'others' }} jobs={jobs} seen={player?.analysed_games ?? null} add={add} board={board}>
+        <All first={newest ? left.asked : NOT_COUNTED} jobs={jobs} seen={player?.analysed_games ?? null} add={add} board={board}>
           {goes}
         </All>
       ) : (
@@ -116,7 +123,12 @@ export function Games() {
             <Blank
               title="No games yet"
               detail={hosted ? 'Play one, and we go through it together.' : 'Play one, or bring yours, and we go through them together.'}
-              action={<Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>}
+              action={
+                <>
+                  <Btn look="ink" onClick={() => playStockfish()}>Play now</Btn>
+                  {hosted || !player || player.site ? null : <Btn onClick={bring}>From Chess.com or Lichess</Btn>}
+                </>
+              }
             />
           )}
           {goes}
@@ -214,8 +226,8 @@ function All({ first, jobs, seen, add, board, children }: {
   const [start] = useState(left.place);
   const { data, error } = useGamePage(asked, 0);
   /** The list that stands there until the next one is here. */
-  const [list, setList] = useState<{ readonly asked: Asked; readonly total: number } | null>(null);
-  if (data && (list?.asked !== asked || list.total !== data.total)) setList({ asked, total: data.total });
+  const [list, setList] = useState<{ readonly asked: Asked; readonly total: number; readonly others: string } | null>(null);
+  if (data && (list?.asked !== asked || list.total !== data.total)) setList({ asked, total: data.total, others: whichOthers(data.games, data.total) });
   // The board goes along to the first game of a list that was asked for here.
   const began = useRef(asked);
   const goAlong = useEffectEvent(() => {
@@ -239,7 +251,7 @@ function All({ first, jobs, seen, add, board, children }: {
     ...KINDS.map(({ value, label }) => ({ id: value, label, on: asked.kind === value, run: () => narrow({ kind: value }) })),
     { id: 'both', label: 'All of them', head: 'Which', on: !asked.seen, run: () => narrow({ seen: false }) },
     { id: 'seen', label: 'Only those I have looked at', on: asked.seen, run: () => narrow({ seen: true }) },
-    { id: 'others', label: OTHERS, head: 'Counts for nothing', on: asked.kind === 'others', run: () => narrow({ kind: 'others' }) },
+    { id: 'others', label: OTHERS, head: 'Not in your progress', on: asked.kind === 'others', run: () => narrow({ kind: 'others' }) },
   ];
   const orders: MenuItem[] = ORDERS.map(({ id, label, sort, rising }) => ({ id, label, on: asked.sort === sort && asked.rising === rising, run: () => narrow({ sort, rising }) }));
   const tools = (
@@ -274,7 +286,7 @@ function All({ first, jobs, seen, add, board, children }: {
     left = { asked, place, game: board.shown && !isHere(board.shown) ? board.shown : null };
   };
   return (
-    <Page name="Games" lead={list ? <span role="status">{countWords(list.asked, list.total, seen)}</span> : undefined} tools={tools}>
+    <Page name="Games" lead={list ? <span role="status">{countWords(list.asked, list.total, seen, list.others)}</span> : undefined} tools={tools}>
       {children}
       {error && !data ? (
         <Failed onRetry={() => reload(pageKey(asked, 0))}>{error}</Failed>

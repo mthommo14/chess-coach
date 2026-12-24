@@ -1,8 +1,9 @@
 // What the table of games is worked out from: which of its rows are drawn, its order, and what it says it shows. Pure.
-import type { GameOutcome, GameSort } from '@/api/types';
+import type { GameOutcome, GameSort, GameSummary } from '@/api/types';
 
 import { plural } from '../../format';
 import { EVERY, type Asked } from '../../games';
+import { isStockfish } from './here';
 
 // ---------- which rows ----------
 
@@ -76,7 +77,8 @@ export const KINDS: readonly { readonly value: Asked['kind']; readonly label: st
   { value: 'bullet', label: 'Bullet' },
   { value: 'daily', label: 'Daily' },
 ];
-export const OTHERS = 'Games of others';
+/** Those that count for nothing: against Stockfish, and between other people. */
+export const OTHERS = 'Stockfish and others';
 
 /** What the filter is set to, in as few words as it takes. */
 export function filterWords({ kind, seen }: Pick<Asked, 'kind' | 'seen'>): string {
@@ -90,8 +92,19 @@ const ENDED: Readonly<Record<GameOutcome, string>> = { won: ' you won', lost: ' 
 /** Whether the list is all there is of the player's games, in whatever order. */
 export const isEvery = ({ outcome, kind, seen, words }: Asked): boolean => outcome === null && kind === EVERY.kind && !seen && words === '';
 
-/** How many games are in the table and which. `seen` is how many of all of them were looked at, when that is known. */
-export function countWords(asked: Asked, total: number, seen: number | null): string {
+/** What the games that count for nothing are. `games` are those that were read so far. */
+export function whichOthers(games: readonly Pick<GameSummary, 'opponent' | 'players'>[], total: number): string {
+  if (total === 0) return ' against Stockfish or of others';
+  const against = games.filter(isStockfish).length;
+  if (games.length < total || (against > 0 && against < games.length)) return ' against Stockfish and of others';
+  return against > 0 ? ' against Stockfish' : ' of others';
+}
+
+/**
+ * How many games are in the table and which. `seen` is how many of all of them were looked at, when that is known, and
+ * `others` says what those are that count for nothing.
+ */
+export function countWords(asked: Asked, total: number, seen: number | null, others: string): string {
   const { outcome, kind, words } = asked;
   if (isEvery(asked)) {
     const all = plural(total, 'game');
@@ -101,7 +114,9 @@ export function countWords(asked: Asked, total: number, seen: number | null): st
     return `${all}, and I have looked at ${seen >= total ? 'all' : seen.toLocaleString('en')} of them.`;
   }
   const games = plural(total, kind === 'all' || kind === 'others' ? 'game' : `${kind} game`);
-  const which = `${kind === 'others' ? ' of others' : ''}${outcome ? ENDED[outcome] : ''}${asked.seen ? `${outcome ? ' and' : ''} that I have looked at` : ''}`;
+  // Nobody has won a game between two others.
+  const against = kind !== 'others' ? '' : outcome ? ' against Stockfish' : others;
+  const which = `${outcome ? ENDED[outcome] : ''}${against}${asked.seen ? `${outcome ? ' and' : ''} that I have looked at` : ''}`;
   if (words === '') return total === 0 ? `No ${kind === 'all' || kind === 'others' ? '' : `${kind} `}games${which}.` : `${games}${which}.`;
   return total === 0 ? `Nothing fits “${words}”.` : `${games}${which}, with “${words}”.`;
 }

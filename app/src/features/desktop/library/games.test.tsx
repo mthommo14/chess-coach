@@ -1,10 +1,12 @@
 /** The table of games, in a document: three thousand of them, and one goes down it with the keys. */
 import { doing, draw, press, type Drawn } from '../../../../dev/fake-page';
 
+import { api } from '@/api/client';
 import type { GameRow } from '@/api/types';
 
-import { AT_ONCE, EVERY, pageKey } from '../games';
+import { AT_ONCE, EVERY, NOT_COUNTED, pageKey } from '../games';
 import { provide } from '../resource';
+import { Games } from './Games';
 import { GameTable } from './games/GameTable';
 import { ROW } from './games/table';
 
@@ -102,6 +104,17 @@ test('the wheel does not take the focus from the row one is at', () => {
   expect(on()).toBe(0);
   press('ArrowDown');
   expect(on()).toBe(1);
+});
+
+test('somebody without games of their own is told so only once it is known that there are none against Stockfish either', () => {
+  jest.spyOn(api, 'games').mockReturnValue(new Promise(() => undefined));
+  provide(pageKey(EVERY, 0), { games: [], total: 0 });
+  drawn = draw(<div className="scroll"><Games /></div>);
+  expect(drawn.box.textContent).not.toContain('No games yet');
+  doing(() => provide(pageKey(NOT_COUNTED, 0), { games: [], total: 0 }));
+  expect(drawn.box.textContent).toContain('No games yet');
+  doing(() => provide(pageKey(NOT_COUNTED, 0), { games: [{ ...game(1), opponent: 'Stockfish, step 1' }], total: 1 }));
+  expect(drawn.box.textContent).toContain('1 game against Stockfish.');
 });
 
 test('a head sorts, and a row opens its game', () => {

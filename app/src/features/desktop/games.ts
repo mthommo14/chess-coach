@@ -25,9 +25,9 @@ export const EVERY: Asked = { outcome: null, kind: 'all', seen: false, words: ''
 /** How many are asked for at once. */
 export const AT_ONCE = 50;
 
-const ask = ({ outcome, kind, seen, words, sort, rising }: Asked, page: number, limit = AT_ONCE) =>
+const ask = ({ outcome, kind, seen, words, sort, rising }: Asked, page: number) =>
   api.games({
-    limit,
+    limit: AT_ONCE,
     offset: page * AT_ONCE,
     speed: kind === 'others' ? 'all' : kind,
     ...(kind === 'others' ? { yours: false } : {}),
@@ -52,8 +52,8 @@ export const peekGamePage = (asked: Asked, page: number) => peek<GamesPage>(page
 /** The newest games of every speed. */
 export const useGames = () => useGamePage(EVERY, 0);
 
-/** The newest game of others that was kept, for a page that has none of the player's own to show. */
-export const useOthers = (wanted: boolean) => useResource<GamesPage>(wanted ? 'games:others' : null, () => ask({ ...EVERY, kind: 'others' }, 0, 1));
+/** Those that count for nothing, the newest first. A page that has none of the player's own begins with them. */
+export const NOT_COUNTED: Asked = { ...EVERY, kind: 'others' };
 
 const readNewest = () => api.games({ limit: 100 });
 /** The newest rapid games, as many as the server gives at once: enough to see how far back the analysis has got. */
