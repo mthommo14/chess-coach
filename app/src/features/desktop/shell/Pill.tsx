@@ -31,6 +31,14 @@ const HOME = 'Back to the board';
 
 type Names = { readonly white: string; readonly black: string };
 
+/**
+ * A press with the mouse leaves the keyboard where it was. On the button it would take the next typed move, and the Enter
+ * after it would press "Take back" once more.
+ */
+const leaveFocus = (event: MouseEvent) => {
+  if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+};
+
 /** A finger has no right button to draw with, so there is a pencil where there is room for it. */
 const isFinger = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
@@ -116,7 +124,7 @@ export function Pill({ phone, room, boarded, away, heard, onAsk }: {
     <footer ref={thing('pill')} className="pill-place" inert={away}>
       {/* Why a piece went back is said at the board, and how the board stands in the talk. */}
       <span className="sr-only" role={toast?.tone === 'error' ? 'alert' : 'status'}>{aloud}</span>
-      <div ref={root} className="pill" data-ground="ebony" data-open={open ? '' : undefined} data-gives={[...gives].join(' ')} role="group" aria-label="The board" style={{ width }} {...pulled} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
+      <div ref={root} className="pill" data-ground="ebony" data-open={open ? '' : undefined} data-gives={[...gives].join(' ')} role="group" aria-label="The board" style={{ width }} {...pulled} onMouseDown={leaveFocus} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
         <i className="ground" aria-hidden />
         <div className="bar">
           <Burger open={open} />
