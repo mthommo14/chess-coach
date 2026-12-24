@@ -5,16 +5,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { api } from '@/api/client';
 import type { AiGame, AiGameRow } from '@/api/types';
 
-import { evaluationFor, useAppearance, wornColor } from '../appearance';
+import { evaluationFor, useAppearance } from '../appearance';
 import { lookAt, openAiGame, tellAiGame } from '../drive/actions';
 import { useAiGames, useAiPlayers, usePlayer } from '../drive/data';
 import { analysisOf, useEngine } from '../engine/engine';
 import { invalidate, peek, provide, reload, useResource } from '../resource';
-import type { Board, Workspace } from '../store/model';
+import type { Board } from '../store/model';
 import { aiBoard, aiLoaded, aiSide, aiTitle } from '../store/subjects';
-import { findSubject } from '../store/threads';
 import { newId, useWorkspace, workspace } from '../store/workspace';
-import type { ThreadColor } from '../threads';
 import { Btn, Failed, Skeleton } from '../ui';
 import { Live, type Judged } from './ai/Live';
 import { Standings } from './ai/Standings';
@@ -34,15 +32,6 @@ function boardFor({ id, white, black }: Pick<AiGameRow, 'id' | 'white' | 'black'
   const board = aiBoard(newId(), { id, title: aiTitle({ white, black }) });
   const game = peek<AiGame>(keyOf(id));
   return game ? aiLoaded(board, game) : board;
-}
-
-/** The colour of the thread that has this game, for its row. */
-function useColorOf(space: Workspace): (id: string) => ThreadColor | null {
-  const look = useAppearance();
-  return (id) => {
-    const found = findSubject(space, { kind: 'ai', id, title: '', status: null, mine: null });
-    return found && wornColor(look, found.thread.color);
-  };
 }
 
 const AT_ONCE = 20;
@@ -65,7 +54,6 @@ function All() {
   const { data, error } = useAiGames();
   const players = useAiPlayers();
   const space = useWorkspace();
-  const colorOf = useColorOf(space);
   const [most, setMost] = useState(AT_ONCE);
   const [now] = useState(() => new Date());
   const pointed = useRef<string | null>(null);
@@ -120,7 +108,6 @@ function All() {
     id: game.id,
     fen: game.board?.fen,
     flip: game.board?.orientation === 'black',
-    color: colorOf(game.id),
     current: shown?.id === game.id,
     onClick: () => openAiGame(game.id, aiTitle(game)),
   });

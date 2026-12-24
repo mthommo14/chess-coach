@@ -10,7 +10,7 @@ import { Btn, Failed, Notice, Skeleton } from '../../ui';
 import { Back } from '../Back';
 import { sectionsOf, rowOf } from '../games/words';
 import { Page, Rows, Section, UnderBoard } from '../Page';
-import { useSight, useThreadColors } from '../sight';
+import { useSight } from '../sight';
 import { gameSight, newestSight, openThere } from './sights';
 import type { Practice } from './usePractice';
 import { ACCURACY, COUNTED, factsOf, oftenWords } from './words';
@@ -18,7 +18,6 @@ import { ACCURACY, COUNTED, factsOf, oftenWords } from './words';
 export function OneMistake({ mistake, report, site, practice }: { readonly mistake: ProgressMistake; readonly report: ProgressReport; readonly site: PlayerSite | null; readonly practice: Practice }) {
   const { analysed_games: seen, time_class: kind, mistakes } = report;
   const { data, error } = useNewestGames();
-  const colorOf = useThreadColors();
   const { shown, point } = useSight('progress', newestSight(mistake));
   const games = data?.games.filter(({ patterns }) => patterns.includes(mistake.pattern)) ?? [];
   const others = mistakes.filter((one) => one !== mistake);
@@ -43,7 +42,7 @@ export function OneMistake({ mistake, report, site, practice }: { readonly mista
           {report.over_time.blocks.length > 0 ? <p>{ACCURACY}</p> : null}
         </Section>
         <Section title="Where it happened" about={data && games.length === 0 ? `In none of your newest ${data.games.length} games.` : null}>
-          {data ? <Games games={games} colorOf={(id) => colorOf('game', id)} shown={shown ?? null} onPoint={(game) => void point(gameSight(game, mistake))} onOpen={(game) => openThere(game, mistake)} /> : error ? <Failed onRetry={() => reload('games:newest')}>{error}</Failed> : <Skeleton label="Loading the games" rows={3} />}
+          {data ? <Games games={games} shown={shown ?? null} onPoint={(game) => void point(gameSight(game, mistake))} onOpen={(game) => openThere(game, mistake)} /> : error ? <Failed onRetry={() => reload('games:newest')}>{error}</Failed> : <Skeleton label="Loading the games" rows={3} />}
         </Section>
         {others.length > 0 ? (
           <Section title="The other mistakes">
@@ -55,9 +54,8 @@ export function OneMistake({ mistake, report, site, practice }: { readonly mista
   );
 }
 
-function Games({ games, colorOf, shown, onPoint, onOpen }: {
+function Games({ games, shown, onPoint, onOpen }: {
   readonly games: readonly GameSummary[];
-  readonly colorOf: (id: string) => ReturnType<ReturnType<typeof useThreadColors>>;
   readonly shown: string | null;
   readonly onPoint: (game: GameSummary) => void;
   readonly onOpen: (game: GameSummary) => void;
@@ -67,7 +65,7 @@ function Games({ games, colorOf, shown, onPoint, onOpen }: {
   return (
     <Rows
       label="Where it happened"
-      rows={dated.map(({ game, end }) => ({ id: game.id, fen: game.board?.fen, flip: game.board?.orientation === 'black', color: colorOf(game.id), ...rowOf(game), end, current: shown === game.id, onClick: () => onOpen(game) }))}
+      rows={dated.map(({ game, end }) => ({ id: game.id, fen: game.board?.fen, flip: game.board?.orientation === 'black', ...rowOf(game), end, current: shown === game.id, onClick: () => onOpen(game) }))}
       onPoint={(id) => {
         const game = games.find((one) => one.id === id);
         if (game) onPoint(game);

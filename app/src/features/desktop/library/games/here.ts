@@ -6,13 +6,11 @@ import { canLookThrough, lookedAt } from '../../board/play/kept';
 import { outcomeText, plural } from '../../format';
 import type { Board, Thread } from '../../store/model';
 import { isAgainst } from '../../store/play';
-import type { ThreadColor } from '../../threads';
 
 export interface GameHere {
   /** The board it was played on. */
   readonly board: Board;
   readonly thread: string;
-  readonly color: ThreadColor;
   readonly outcome: GameOutcome;
   readonly opponent: string;
 }
@@ -24,11 +22,11 @@ export const isStockfish = ({ opponent, players }: Pick<GameSummary, 'opponent' 
 export const gamesHere = (threads: readonly Thread[]): readonly GameHere[] =>
   [...threads]
     .sort((one, two) => two.used - one.used)
-    .flatMap(({ id, color, boards }) =>
+    .flatMap(({ id, boards }) =>
       boards
         .filter((board, index) => isAgainst(board) && canLookThrough(board) && boards[index + 1]?.subject.kind !== 'game')
         .reverse()
-        .map((board) => ({ board, thread: id, color, ...lookedAt(board) })),
+        .map((board) => ({ board, thread: id, ...lookedAt(board) })),
     );
 
 const SAID: Readonly<Record<GameOutcome, string>> = { won: 'You beat', lost: 'You lost to', drew: 'You drew with' };

@@ -43,11 +43,14 @@ export function findSubject(space: Pick<Workspace, 'threads'>, subject: Subject)
   return null;
 }
 
-/** The colour of the board: the thread's, or the one that what is looked at has or would get. */
-export function tintOf(space: Workspace): ThreadColor {
-  if (!isLooking(space)) return activeThread(space).color;
-  return findSubject(space, boardOf(space.look).subject)?.thread.color ?? nextColor(space.threads);
-}
+/** The colour that whatever begins next will have: it takes the place of a thread that nothing has happened in. */
+export const colorToCome = (space: Pick<Workspace, 'threads'>): ThreadColor => space.threads.find(isUntouched)?.color ?? nextColor(space.threads);
+
+/**
+ * The colour of the board: the thread's, or on a page of the library the one that everything on it has, large and small.
+ * What has a thread already gets that thread's colour when it is opened, and not while one goes through a list.
+ */
+export const tintOf = (space: Workspace): ThreadColor => (isLooking(space) ? colorToCome(space) : activeThread(space).color);
 
 /**
  * The two boards that lie beside each other, or null. They do while one of them is on show: another board of the thread

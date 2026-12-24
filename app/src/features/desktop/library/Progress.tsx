@@ -25,7 +25,7 @@ import { OneMistake } from './progress/OneMistake';
 import { newestSight, openById, turnSight } from './progress/sights';
 import { ideaSight, usePractice, type Practice } from './progress/usePractice';
 import { accuracyWords, costWords, countedOnly, daysWords, ideasOf, leadOf, lookWords, lostWords, PHASES, scoreWords, wonShare } from './progress/words';
-import { pictureSight, useThreadColors } from './sight';
+import { pictureSight } from './sight';
 import { useThings, type Thing } from './things';
 
 export function Progress() {
@@ -57,7 +57,6 @@ const ALL = new Set(['won', 'drew', 'lost'] as const);
 function Report({ report, player, newest, practice }: { readonly report: ProgressReport; readonly player: PlayerDetails | null; readonly newest: GamesPage | null; readonly practice: Practice }) {
   const { analysed_games: seen, over_time: over, games, lost_in: lost, puzzles } = report;
   const [all, setAll] = useState(false);
-  const colorOf = useThreadColors();
   const starts = useStarts(player?.level.name ?? null).data;
   const lead = leadOf(report, newest?.total ?? 0, player?.games ?? 0, player?.analysed_games ?? 0, player?.site ?? null);
 
@@ -72,7 +71,6 @@ function Report({ report, player, newest, practice }: { readonly report: Progres
     sight: newestSight(one),
     fen: one.board?.fen,
     flip: one.board?.orientation === 'black',
-    color: one.newest && colorOf('game', one.newest.game_id),
     title: one.title,
     detail: costWords(one, seen),
     end: practice.making === one.pattern ? <Dots /> : 'Work on it',

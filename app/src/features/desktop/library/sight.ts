@@ -4,16 +4,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import type { Lesson, LessonLine, LessonSummary, Picture, WalkSummary } from '@/api/types';
 
-import { useAppearance, wornColor } from '../appearance';
 import { lookAt } from '../drive/actions';
 import { openingLine } from '../lessonModel';
 import { readOnce } from '../resource';
-import type { Board, LibraryView, Subject } from '../store/model';
+import type { Board, LibraryView } from '../store/model';
 import { positionBoard } from '../store/play';
 import { chooseBranch, lessonBoard, lessonLoaded, noteBoards } from '../store/subjects';
 import { walkBoard, walkStep } from '../store/walk';
-import { newId, useWorkspace, workspace } from '../store/workspace';
-import type { ThreadColor } from '../threads';
+import { newId, workspace } from '../store/workspace';
 
 export interface Sight {
   /** The id of the row it belongs to. */
@@ -83,11 +81,3 @@ export const lessonSight = ({ id }: Pick<LessonSummary, 'id'>): Sight => ({
 /** A line of a lesson, from where it leaves the others. */
 export const lineSight = (lesson: Lesson, line: LessonLine): Sight => ({ id: line.id, boards: () => [chooseBranch(lessonLoaded(lessonBoard(newId(), lesson), lesson, line), lesson, line)] });
 export const pictureSight = (id: string, name: string, { fen, orientation }: Picture): Sight => ({ id, boards: () => [positionBoard(newId(), fen, { orientation, side: orientation, name })] });
-
-/** The colour of the thread that is about something already, for its row. */
-export function useThreadColors(): (kind: Subject['kind'], id: string) => ThreadColor | null {
-  const { threads } = useWorkspace();
-  const look = useAppearance();
-  const colors = new Map<string, ThreadColor>(threads.flatMap(({ boards, color }) => boards.flatMap(({ subject }) => ('id' in subject ? [[`${subject.kind} ${subject.id}`, wornColor(look, color)] as const] : []))));
-  return (kind, id) => colors.get(`${kind} ${id}`) ?? null;
-}

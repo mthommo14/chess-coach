@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../Icon';
 import { SmallBoard } from '../Mini';
 import { signUp } from '../signs';
 import { usePick } from '../store/pick';
-import { nextColor, type ThreadColor } from '../threads';
+import { colorToCome } from '../store/threads';
 import { MenuBtn, pressed, Row, useStops, type MenuItem, type Press, type RowProps } from '../ui';
 
 // ---------- the page ----------
@@ -32,8 +32,8 @@ export function Page({ name, lead, about, acts, begin, tools, children }: {
 }) {
   const title = <h1 className="lead">{name ?? lead}</h1>;
   const band = use(BandPlace);
-  // What nobody has talked about yet lies in the wood that its thread will have, as the board beside the page does.
-  const wood = wornColor(useAppearance(), usePick((space) => nextColor(space.threads)));
+  // All its small boards lie in one wood, that of the thread which begins here, as the board beside the page does.
+  const wood = wornColor(useAppearance(), usePick(colorToCome));
   return (
     <div className="page" data-thread={wood}>
       {tools ? <div className="top">{title}<div className="tools">{tools}</div></div> : band ? createPortal(title, band) : title}
@@ -215,7 +215,7 @@ export function Entries({ label, entries, onPoint }: {
   return (
     <div className="entries" role="group" aria-label={label} {...list}>
       {entries.map((one, index) => (
-        <button key={one.id} type="button" className={`item${one.current ? ' on' : ''}`} data-thread={one.color ?? undefined} data-ahead={one.ahead} aria-label={one.label} aria-current={one.current || undefined} {...pressed({ opens: one.opens, run: one.onClick })} {...stop(index)}>
+        <button key={one.id} type="button" className={`item${one.current ? ' on' : ''}`} data-ahead={one.ahead} aria-label={one.label} aria-current={one.current || undefined} {...pressed({ opens: one.opens, run: one.onClick })} {...stop(index)}>
           {one.fen ? <SmallBoard size={56} fen={one.fen} flip={one.flip} /> : pictured ? <span className="no-picture"><Icon name={one.icon ?? 'book-open'} /></span> : null}
           <span className="grow">
             <b>{one.title}</b>
@@ -234,8 +234,6 @@ export interface BoardChoice {
   readonly fen?: string | null;
   readonly icon?: IconName;
   readonly flip?: boolean;
-  /** The wood of the thread that is about it, when there is one. */
-  readonly color?: ThreadColor | null;
   readonly title: string;
   readonly detail?: ReactNode;
   /** What came of it, as a mark on its corner. */
@@ -252,7 +250,7 @@ export function Boards({ label, boards, inOrder = false, onPoint }: { readonly l
   return (
     <div className={`thumbs${inOrder ? ' in-order' : ''}`} role="group" aria-label={label} {...list}>
       {boards.map((board, index) => (
-        <button key={board.id} type="button" className={`thumb${board.current ? ' on' : ''}`} data-thread={board.color ?? undefined} aria-current={board.current || undefined} {...pressed({ opens: board.opens, run: board.onClick })} {...stop(index)}>
+        <button key={board.id} type="button" className={`thumb${board.current ? ' on' : ''}`} aria-current={board.current || undefined} {...pressed({ opens: board.opens, run: board.onClick })} {...stop(index)}>
           {board.fen ? <SmallBoard fen={board.fen} flip={board.flip} /> : <span className="small-board no-picture"><Icon name={board.icon ?? 'book-open'} size={20} /></span>}
           {board.came ? <Came how={board.came} /> : null}
           <b className={inOrder ? undefined : 'clip'}>{board.title}</b>

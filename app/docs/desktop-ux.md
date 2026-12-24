@@ -341,7 +341,8 @@ Every page of the library is made of the parts in `library/Page.tsx`, with its s
   Any other way to a page begins at its top, and only Games keeps its row and its list then too.
 - From one place of the pages to another the board stays where it lies and only shows something else.
   It comes out of its tab only when that tab was pressed (`shell/boards/forward.ts`).
-- Small boards nobody has talked about yet lie in the wood that the next thread will get, as the board beside them does.
+- All boards of a page, the small ones and the one beside them, lie in one wood: that of the thread which begins there (`colorToCome` in `store/threads.ts`).
+  What has a thread already has that thread's wood once it is opened, and a list that is gone through does not change its colour on the way.
 - What is loading has the shape of what comes, so that nothing moves when it is here.
 - How many things stand beside one another is decided by the width of the page and not by that of the window.
 

@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../Icon';
 import { SmallBoard } from '../Mini';
 import { useScheme } from '../scheme';
 import { usePick } from '../store/pick';
-import { nextColor } from '../threads';
+import { colorToCome } from '../store/threads';
 import { glanceAt } from './glances';
 import { PLACE_KEYS, type Goes } from './places';
 
@@ -25,7 +25,7 @@ export function Picture({ goes }: { readonly goes: Goes }) {
     ai: useAiGames().data ?? undefined,
   };
   // The wood that a thread about it would have, as on the pages.
-  const wood = wornColor(useAppearance(), usePick((space) => nextColor(space.threads)));
+  const wood = wornColor(useAppearance(), usePick(colorToCome));
   const { fen, flip, says } = glanceAt(goes, known);
   return (
     <div className="picture" data-thread={wood}>

@@ -301,9 +301,16 @@ describe('a page of the library', () => {
     expect(openLibrary(looking(), 'puzzles').look).toBeNull();
   });
 
-  test('wears the colour of the thread that has the game already, or the one it would get', () => {
-    expect(tintOf(lookAt(looking(), [{ ...game('1'), id: 'again' }]))).toBe(threadOf(three(), 'c')!.color);
-    expect(three().threads.map((thread) => thread.color)).not.toContain(tintOf(looking()));
+  test('wears one colour whatever is pointed at, and it is that of the thread which begins there', () => {
+    const color = tintOf(looking());
+    expect(tintOf(lookAt(looking(), [{ ...game('1'), id: 'again' }]))).toBe(color);
+    expect(three().threads.map((thread) => thread.color)).not.toContain(color);
+    expect(activeThread(takeLook(looking(), 'd', NOW + 9)).color).toBe(color);
+    // A thread that nothing has happened in gives its place, and its colour with it.
+    const waits = newThread(three(), { thread: 'd', board: 'b-d' }, NOW + 9);
+    const there = lookAt(openLibrary(openThread(waits, 'c'), 'games'), [game('2')]);
+    expect(tintOf(there)).toBe(threadOf(waits, 'd')!.color);
+    expect(activeThread(takeLook(there, 'e', NOW + 10)).color).toBe(tintOf(there));
   });
 
   test('gives way to a thread with its board as soon as something is done there', () => {

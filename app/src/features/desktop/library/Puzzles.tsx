@@ -22,7 +22,7 @@ import { Found } from './puzzles/Found';
 import { NewSet } from './puzzles/NewSet';
 import { againReady, foundSight, ideaReady, kindReady, missedReady, openPuzzleOf, puzzleSight, readySight, setSight, todayReady, USUAL } from './puzzles/sights';
 import { againWords, cameOf, howOften, ideasOf, kindsOf, leadOf, levelBelow, LEVELS, levelTitle, missedWords, puzzleName, puzzleWords, setAct, setAtHand, setLead, setsToShow, setWords, tenAround } from './puzzles/words';
-import { pictureSight, useThreadColors } from './sight';
+import { pictureSight } from './sight';
 import { useThings, type Thing } from './things';
 
 /** `at` is nothing, "new" for making a set, or "found" for the brilliant moves the player has played. */
@@ -72,7 +72,6 @@ function Choices({ page, starts, again, sets, open }: {
   /** What their games are good for can take the server some seconds, and its place is kept meanwhile. */
   const counting = !report && !uncounted && played;
   const notes = useEncyclopedia().data?.topics.flatMap((topic) => topic.notes) ?? null;
-  const colorOf = useThreadColors();
   const [level, setLevel] = useState(lastLevel ?? own);
   const levelStarts = useStarts(level === own ? null : level);
 
@@ -87,7 +86,6 @@ function Choices({ page, starts, again, sets, open }: {
       act: { label: cameOf(result) ? 'Look at it again' : 'Solve it', run: () => openPuzzleOf(open!.set, open!.progress, index) },
       fen: puzzle.fen,
       flip: puzzle.orientation === 'black',
-      color: colorOf('puzzles', open!.set.id),
       title: puzzleName(puzzle, index),
       came: cameOf(result),
     };
@@ -162,7 +160,7 @@ function Choices({ page, starts, again, sets, open }: {
   // ---------- the sets ----------
   const rows = setsToShow(sets).filter(({ id }) => id !== open?.set.id).map((set) => {
     const act = { label: setAct(set), run: () => openSet(set) };
-    return { id: set.id, sight: setSight(set), fen: set.first_fen, flip: set.orientation === 'black', color: colorOf('puzzles', set.id), title: set.title, detail: setWords(set), ahead: `set:${set.id}`, under: { title: set.title, about: set.rationale || setWords(set) }, act };
+    return { id: set.id, sight: setSight(set), fen: set.first_fen, flip: set.orientation === 'black', title: set.title, detail: setWords(set), ahead: `set:${set.id}`, under: { title: set.title, about: set.rationale || setWords(set) }, act };
   });
 
   const things: readonly Thing[] = [...puzzles, ...ofToday, ...back, ...fromGames, ...motifs, ...kinds, ...rows];

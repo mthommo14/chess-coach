@@ -20,7 +20,7 @@ import { OneStep, placeOf, stepThing } from './lessons/Steps';
 import { beginsWithPieces, firstLessons, howFar, inPairs, leadOf, leftHalfWay, lessonWords, offersFrom, stepsAfter, walksOn, walkWords, whereStopped, type FirstLesson, type Shelf } from './lessons/shelf';
 import { Boards, Coming, Entries, Page, Section } from './Page';
 import { useSetMaker } from './practise';
-import { lessonSight, useThreadColors, walkSight } from './sight';
+import { lessonSight, walkSight } from './sight';
 import { noteThing, useThings, type Thing } from './things';
 
 /** Where somebody chooses what to learn. */
@@ -82,7 +82,6 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
   /** What could not be read. The rest is there all the same. */
   readonly problem: ReactNode;
 }) {
-  const colorOf = useThreadColors();
   const { making, error, make } = useSetMaker();
   const notes = topics.flatMap((topic) => topic.notes);
   const notesOf = (topic: string) => topics.find((one) => one.id === topic)?.notes ?? [];
@@ -108,7 +107,6 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
     sight: walkSight(walk),
     fen: walk.board?.fen,
     flip: walk.board?.orientation === 'black',
-    color: colorOf('walk', walk.id),
     title: walk.title,
     ...walkWords(walk),
     ahead: `walk:${walk.id}`,
@@ -121,7 +119,6 @@ function Ready({ walks, lessons, topics, path, due, level, games, problem }: {
     sight: lessonSight(lesson),
     fen: lesson.board?.fen,
     flip: lesson.board?.orientation === 'black',
-    color: colorOf('lesson', lesson.id),
     title: lesson.title.replace(/ for (White|Black)$/, ''),
     ...lessonWords(lesson, due),
     ahead: `lesson:${lesson.id}`,

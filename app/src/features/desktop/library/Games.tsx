@@ -186,7 +186,6 @@ function Here({ games, few, shown, onPoint }: { readonly games: readonly GameHer
           id: game.board.id,
           fen: game.board.line.moves.at(-1)!.fen,
           flip: game.board.side === 'black',
-          color: game.color,
           ...rowHere(game),
           current: game.board.id === shown,
           onClick: () => openHere(game),
