@@ -234,7 +234,7 @@ export interface ThreadRow {
 const ABOUT_AWAY = { game: 'Game', ai_game: 'AI game', puzzles: 'Puzzles', lesson: 'Lesson', walk: 'Lesson' } as const;
 
 export function titleAway({ name, about, message }: ChatSummary): string {
-  const title = about?.kind === 'ai_game' ? aiName(about.title) : about?.title;
+  const title = about?.kind === 'ai_game' && about.title ? aiName(about.title) : about?.title;
   return plainName(name ?? title ?? (message.trim() ? titleOfWords(message) : '')) || 'Question';
 }
 
