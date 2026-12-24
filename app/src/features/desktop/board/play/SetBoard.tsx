@@ -33,10 +33,17 @@ export function SetBoard({ size, orientation }: { readonly size: number; readonl
   // Nothing stays in the hand when the page is left.
   useLayoutEffect(() => letGo, []);
 
+  const goTo = (square: string) => {
+    setFocus(square);
+    root.current!.querySelector<HTMLElement>(`[data-square="${square}"]`)!.focus({ preventScroll: true });
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const square = squareAt(event.clientX, event.clientY);
     if (!square || drag) return;
-    setFocus(square);
+    // The square is under the hand and under the keyboard, so a letter goes where the last press was.
+    event.preventDefault();
+    goTo(square);
     if (event.button === 2) return setSetting((now) => putOn(now, square, null));
     if (event.button !== 0) return;
     const code = setup.pieces[square];
@@ -59,10 +66,7 @@ export function SetBoard({ size, orientation }: { readonly size: number; readonl
       if (step) {
         const { col, row } = squareToCell(square, orientation);
         const next = cellToSquare(col + step[0], row + step[1], orientation);
-        if (next) {
-          setFocus(next);
-          root.current!.querySelector<HTMLElement>(`[data-square="${next}"]`)!.focus({ preventScroll: true });
-        }
+        if (next) goTo(next);
       } else if (key === 'Enter' || key === ' ') setSetting((now) => pressed(now, square));
       else if (key === 'Delete' || key === 'Backspace') setSetting((now) => putOn(now, square, null));
       // The same letter again is the same piece of the other colour.
@@ -88,7 +92,7 @@ export function SetBoard({ size, orientation }: { readonly size: number; readonl
         >
           <div className="under" aria-hidden>
             {picked ? <i className="sq held" style={place(picked)} /> : null}
-            {over ? <i className={`sq over ${isLightSquare(over) ? 'on-l' : 'on-d'}`} style={place(over)} /> : null}
+            {over ? <i className={`sq aim ${isLightSquare(over) ? 'on-l' : 'on-d'}`} style={place(over)} /> : null}
           </div>
           <div aria-hidden>
             {[...at].map(([square, code]) => (
