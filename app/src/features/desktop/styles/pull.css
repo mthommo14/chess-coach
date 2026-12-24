@@ -113,6 +113,32 @@
   margin-top: 14px;
 }
 
+/* Paper over the ends of the talk in place of the mask of everything that scrolls (base.css), because that took the last
+   line while the sheet is low, and one that comes as it is pulled up costs a third of a second (talk.css). */
+:where(.app[data-hold='phone']:not(.first) > .sheet) {
+  & > .middle > .scroll {
+    mask-image: none;
+  }
+  & > .middle::before,
+  & > .middle::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    left: 0;
+    pointer-events: none;
+  }
+  & > .middle::before {
+    top: 0;
+    height: 10px;
+    background: linear-gradient(var(--sheet), transparent);
+  }
+  & > .middle::after {
+    bottom: 0;
+    height: 20px;
+    background: linear-gradient(transparent, var(--sheet));
+  }
+}
+
 /* ---------- while it is low ---------- */
 
 .app[data-hold='phone']:not(.first) > .sheet:not([data-up]) {
@@ -125,22 +151,9 @@
     box-shadow: none;
   }
   /* There are few lines to be seen, and the last of them is one to be read. */
-  & > .middle::before,
   & > .middle::after {
     content: '';
-    position: absolute;
     right: 0;
-    left: 0;
-    height: 10px;
-    pointer-events: none;
-  }
-  & > .middle::before {
-    top: 0;
-    background: linear-gradient(var(--sheet), transparent);
-  }
-  & > .middle::after {
-    top: auto;
-    bottom: 0;
     height: 6px;
     background: linear-gradient(transparent, var(--sheet));
   }
