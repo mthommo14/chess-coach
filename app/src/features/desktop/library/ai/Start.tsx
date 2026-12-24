@@ -9,7 +9,8 @@ import { colorName } from '../../store/model';
 import { Btn, MenuBtn, Segment, SideSquare, type MenuItem } from '../../ui';
 import { choose, planOf, type Player, type Sides } from './words';
 
-const HEADS = { claude: 'Claude', stockfish: 'Stockfish', you: 'Yourself' } as const;
+/** "You" stands first and needs no head. */
+const HEADS = { claude: 'Claude', stockfish: 'Stockfish', you: undefined } as const;
 /** The ten steps of Stockfish come last, so that everybody else is in sight. */
 const GROUPS = ['you', 'claude', 'stockfish'] as const;
 const EFFORTS: Readonly<Record<string, string>> = { low: 'Not long', medium: 'As usual', high: 'Longer' };
