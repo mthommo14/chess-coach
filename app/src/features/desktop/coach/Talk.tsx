@@ -393,7 +393,7 @@ function Line({ row, now, starts = false, writing = false, under, about, hands }
   const print = spot && !plate && !speaker ? <Print of={printedOf(spot, known.lines)} onShow={() => hands.show(spot)} /> : null;
   const said = plate && parts.length === 1 && parts[0] === captionOf(event!) ? [] : parts;
   return (
-    <li className={`say${now ? ' now' : ''}${print ? ' beside' : ''}`} aria-current={now || undefined} data-row={row.id} data-starts={starts || undefined}>
+    <li className={`say${now ? ' now' : ''}${print ? ' beside' : ''}`} aria-current={now || undefined} data-row={row.id} data-starts={starts || undefined} data-step={event?.walk ? '' : undefined}>
       {print}
       {speaker ? (
         <div className="speaker">

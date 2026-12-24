@@ -205,6 +205,10 @@
     & > li[data-starts]:not(.aside):last-child {
       min-height: calc(100cqh - 20px);
     }
+    /* The next step of a lesson comes a second after the word on the move before it, which is still to be read. */
+    & > .me + .say + li[data-step]:last-child {
+      min-height: 0;
+    }
   }
   /* On a low phone the small diagram would take their place. The board right over them has that position with a press. */
   @media (max-height: 700px) {
