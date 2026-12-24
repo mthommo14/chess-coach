@@ -31,6 +31,18 @@ test('a menu that is opened with a key begins at its first line', () => {
   expect(on()).toBe('Rename');
 });
 
+test('a finger that scrolls the page beside it closes it, and one that scrolls the menu does not', () => {
+  const hide = jest.fn();
+  Object.assign(HTMLElement.prototype, { hidePopover: hide });
+  opens(false);
+  // This is what the browser says when it takes a touch for scrolling.
+  const scrolls = (on: Element) => doing(() => on.dispatchEvent(new Event('pointercancel', { bubbles: true })));
+  scrolls(page.box.querySelector('[role="menuitem"]')!);
+  expect(hide).not.toHaveBeenCalled();
+  scrolls(document.body);
+  expect(hide).toHaveBeenCalledTimes(1);
+});
+
 test('one that is opened with a finger has no line chosen, and the arrow keys still go into it from either end', () => {
   opens(false);
   expect(on()).toBe('the menu');

@@ -290,7 +290,16 @@ export function MenuList({ title, items, bare = false, start = false, id, spot, 
       onKeyDown={onKeyDown}
       onBeforeToggle={(event) => {
         if (event.newState !== 'open') return lift.current?.();
-        lift.current = layOver(() => listRef.current?.hidePopover());
+        const lower = layOver(() => listRef.current?.hidePopover());
+        // A finger that begins to scroll the page is no press outside to the browser, and the menu stayed over what went by.
+        const onScroll = ({ target }: PointerEvent) => {
+          if (!listRef.current?.contains(target as Node)) listRef.current?.hidePopover();
+        };
+        document.addEventListener('pointercancel', onScroll);
+        lift.current = () => {
+          lower();
+          document.removeEventListener('pointercancel', onScroll);
+        };
         const box = spot();
         const { innerWidth: width, innerHeight: height } = window;
         const fromRight = !start && (box.left + box.right) / 2 > width / 2;
