@@ -233,7 +233,7 @@
 .all-keys {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 0 32px;
   align-content: start;
   min-height: 0;
@@ -301,7 +301,7 @@
   min-width: 44px;
   height: 44px;
 }
-.panel:not([data-hold='table']) kbd {
+.panel:not([data-hold='table']) :is(.place, .finds) kbd {
   display: none;
 }
 /* Small phones, up to 360 wide, have room for the words or for the signs. */

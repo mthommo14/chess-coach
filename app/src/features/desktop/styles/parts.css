@@ -963,8 +963,8 @@ kbd {
 }
 
 @media (max-width: 900px) {
-  /* There is no keyboard to press them on. */
-  kbd {
+  /* There is no keyboard to press them on. The sheet of all keys is only open where there is one, in a window that is zoomed. */
+  kbd:not(.all-keys *) {
     display: none;
   }
   .toaster {
