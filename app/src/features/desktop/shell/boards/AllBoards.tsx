@@ -99,9 +99,9 @@ export function AllBoards({ now, leaving, typed, frame, hold, threads: live, act
     for (const spot of spots) {
       const node = cards.node(spot.id);
       if (!node || !box.contains(node)) continue;
-      // The board itself is on its way here from the table. This one is there before that begins to go (`all.css`), or the
-      // table would be seen through both.
-      if (spot.id === active || spot.id === beside) for (const part of node.querySelectorAll('.small-board, .lip')) soft(part, 0.45, 0.55);
+      // The board itself is on its way here from the table, and until it comes there is no ring of the keyboard round its
+      // place either. This one is there before that begins to go (`all.css`), or the table would be seen through both.
+      if (spot.id === active || spot.id === beside) soft(node, 0.45, 0.55);
       else if (!cards.spread(spot.id, spot, now.down)) soft(node, 0.3);
     }
     for (const head of box.querySelectorAll('.thread-head')) soft(head, 0.3);
