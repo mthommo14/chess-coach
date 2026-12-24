@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from chess_coach import state
+from chess_coach import harness, state
 from chess_coach.coach import board as practice
 from chess_coach.coach import first as rules
 from chess_coach.coach import known, paid, proof, ready, reread, streams, tools, trace
@@ -42,7 +42,8 @@ from chess_coach.coach.paid import OverBudgetError
 log = logging.getLogger("chess_coach.openrouter")
 
 URL = f"{paid.API}/chat/completions"
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+ANSWER = harness.step("answer")
+DEFAULT_MODEL = ANSWER.setting("paid model")
 
 
 @dataclass(frozen=True)
@@ -65,12 +66,12 @@ MODELS = {
     DEFAULT_MODEL: Terms("relace/prime,fireworks/spot/flex,cloudflare", 0.08, 0.35),
     "qwen/qwen4-35b-a3b": Terms("primeintellect/flex,primeintellect/fp8"),
 }
-MAX_ROUNDS = 12  # replies that ask for tools; the last call has its tools off, so a turn always ends in words
-MAX_TOKENS = 6000
+MAX_ROUNDS = ANSWER.count("rounds with tools")  # the last call has its tools off, so a turn always ends in words
+MAX_TOKENS = ANSWER.count("tokens of a reply")
 FEW_WORDS = 9
-MOST_PROOFS = 1  # times an answer goes back to be put right
-WHOLE_TURNS = 3  # the last turns, which the model gets with everything the tools returned in them
-SHORT_TURNS = 20  # the turns before those, of which it gets the question and the answer
+MOST_PROOFS = harness.step("check").count("times sent back")
+WHOLE_TURNS = ANSWER.count("whole turns")
+SHORT_TURNS = ANSWER.count("short turns")
 NO_ANSWER = "I have no good answer to that. Ask it another way."
 # The player asks for more than the short answer: it may then be longer.
 MORE = re.compile(

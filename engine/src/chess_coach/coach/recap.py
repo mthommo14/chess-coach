@@ -5,11 +5,13 @@ had it, when it was held on another computer. The app keeps every question and a
 had been there.
 """
 
-from chess_coach import state
+from chess_coach import harness, state
 from chess_coach.coach import direct
 
-SHORT, WHOLE = 2_000, 12_000  # characters: of what the app answered, and of a conversation that has to be told again
-LONGEST = 600  # of one question or one answer
+ANSWER = harness.step("answer")
+SHORT = ANSWER.count("told of the last answers")
+WHOLE = ANSWER.count("told of a conversation")
+LONGEST = ANSWER.count("told of a message")
 
 
 def missed(session_id: str, remembers: bool) -> str:

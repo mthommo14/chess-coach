@@ -93,6 +93,19 @@ MOST_WORDS = CHECK.count("most words")
 EMPTY = CHECK.words("empty")
 SENT_BACK = CHECK.words("sent back", "faults")
 TOO_LONG = CHECK.words("too long", "words", "fewer")
+# What is wrong with an answer, a sentence for each fault. `said` is what the answer says.
+NO_SUCH_MOVE = CHECK.words("a move from nowhere", "move")
+NO_SUCH_NUMBER = CHECK.words("a percentage from nowhere", "number")
+NOT_THERE = CHECK.words("a piece that is not there", "said")
+TAKES_ITS_OWN = CHECK.words("a side takes its own piece", "said")
+TAKES_ANOTHER = CHECK.words("a move takes something else", "said", "move", "piece")
+ANOTHER_MOVE = CHECK.words("another move did it", "said", "move")
+NOT_BETTER = CHECK.words("who is better", "said")
+NOT_THE_POINTS = CHECK.words("points", "said")
+NOT_THE_TRADE = CHECK.words("a trade", "said")
+NOT_THE_LEAD = CHECK.words("who has more", "said")
+NOT_EVEN = CHECK.words("not even", "said")
+NOT_A_WORD = CHECK.words("a word from inside the app", "said")
 
 
 @dataclass
@@ -215,22 +228,22 @@ def _wrong_claims(text: str, seen: Seen) -> list[tuple[str, str]]:
     if better := _claims(seen.text):
         for m in BETTER.finditer(text):
             if not _claims(m[0]) <= better:
-                out.append((m[0], f'"{m[0]}" is not what a tool said about who is better. Use its words for that.'))
+                out.append((m[0], harness.fill(NOT_BETTER, said=m[0])))
     if points := _points(seen.text):
         for m in POINTS.finditer(text):
             if _n(m["n"]) not in points and not _is_a_value(text, m):
-                out.append((m[0], f'"{m[0]}" is not the count in any tool result.'))
+                out.append((m[0], harness.fill(NOT_THE_POINTS, said=m[0])))
     if trades := _trades(seen.text):
         for m in TRADE.finditer(text):
             if not _trades(m[0]) <= trades:
-                out.append((m[0], f'"{m[0]}" is not the trade in any tool result. Say it as `count` does.'))
+                out.append((m[0], harness.fill(NOT_THE_TRADE, said=m[0])))
     if leads := seen.leads():
         for m in AHEAD_BY.finditer(text):
             if _worth(m["before"] or m["after"]) not in leads:
-                out.append((m[0], f'"{m[0]}" is not the count at the end of any line. Say it as `count` does.'))
+                out.append((m[0], harness.fill(NOT_THE_LEAD, said=m[0])))
         if 0 not in leads:
             for m in EVEN.finditer(text):
-                out.append((m[0], f'"{m[0]}" is wrong: one side has more. Say it as `count` does.'))
+                out.append((m[0], harness.fill(NOT_EVEN, said=m[0])))
     return out
 
 
@@ -266,7 +279,7 @@ def _misplaced(text: str, seen: Seen) -> list[tuple[str, str]]:
     for m in TAKES_WITH.finditer(text):
         kinds = {b.piece_type_at(move.to_square) for b in seen.boards if (move := _legal(b, m[2]))}
         if kinds and chess.PIECE_NAMES.index(m["piece"].lower()) not in kinds:
-            out.append((m[0], f'"{m[0]}" is wrong: {m[2]} does not take a {m["piece"].lower()}.'))
+            out.append((m[0], harness.fill(TAKES_ANOTHER, said=m[0], move=m[2], piece=m["piece"].lower())))
     at = 0
     for sentence in sentences(text):
         for m in FALL.finditer(sentence):
@@ -275,7 +288,7 @@ def _misplaced(text: str, seen: Seen) -> list[tuple[str, str]]:
             here = set(MOVE.findall(sentence) + NUMBERED_PAWN.findall(sentence))
             if by and not by & {*named[-1:], *here}:
                 move = " or ".join(sorted(by))
-                out.append((m[0], f'"{m[0]}" is what {move} did. Name {move} in the same sentence.'))
+                out.append((m[0], harness.fill(ANOTHER_MOVE, said=m[0], move=move)))
         at += len(sentence)
     return out
 
@@ -294,27 +307,27 @@ def wrong(text: str, seen: Seen) -> list[tuple[str, str]]:
     known = set(MOVE.findall(known_text)) | set(SQUARE.findall(known_text))
     for move in dict.fromkeys(MOVE.findall(text) + NUMBERED_PAWN.findall(text)):
         if move not in known:
-            out.append((move, f"{move} is not in anything a tool returned. Have a tool look at it, or leave it out."))
+            out.append((move, harness.fill(NO_SUCH_MOVE, move=move)))
     numbers = {abs(float(n)) for n in NUMBER.findall(known_text)}
     allowed = {round(n) for n in numbers} | {round(100 - n) for n in numbers if n <= 100}
     allowed |= {round(100 * n) for n in numbers if n <= 1}
     for p in dict.fromkeys(PERCENT.findall(text)):
         if round(float(p)) not in allowed:
-            out.append((p, f"{p}% is not a number any tool returned."))
+            out.append((p, harness.fill(NO_SUCH_NUMBER, number=p)))
     if seen.boards:
         for m in PIECE_ON.finditer(_AIMED.sub("", text)):
             owner, kind = _owner(m[1], seen.side), chess.PIECE_NAMES.index(m[2].lower())
             at = chess.parse_square(m[3].lower())
             there = {(p.color, p.piece_type) for b in seen.boards if (p := b.piece_at(at))}
             if owner is not None and (owner, kind) not in there:
-                out.append((m[0], f'"{m[0]}" is wrong: no such piece stands there in any of these positions.'))
+                out.append((m[0], harness.fill(NOT_THERE, said=m[0])))
     if seen.boards and seen.side is not None:
         for m in TAKES.finditer(text):
             if m[1].lower() == m[3].lower():
-                out.append((m[0], f'"{m[0]}" is wrong: a side does not take its own pieces.'))
+                out.append((m[0], harness.fill(TAKES_ITS_OWN, said=m[0])))
     out += _wrong_claims(text, seen) + _misplaced(text, seen)
     for m in INSIDE.finditer(text):
-        out.append((m[0], f'Do not use the word "{m[0]}": the player does not know it.'))
+        out.append((m[0], harness.fill(NOT_A_WORD, said=m[0])))
     return out
 
 

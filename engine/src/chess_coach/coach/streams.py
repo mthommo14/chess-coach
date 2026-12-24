@@ -23,29 +23,27 @@ from dataclasses import dataclass
 
 import httpx
 
-from chess_coach import knowledge, level, shelf
+from chess_coach import harness, knowledge, level, shelf
 from chess_coach.coach import jev, trace
 from chess_coach.shelf.passages import Passage
 
 log = logging.getLogger("chess_coach.streams")
 
-# ---------- the wording and the numbers ----------
+CHOOSE = harness.step("choose")
+ANSWERS = CHOOSE.words("does the passage answer")
+SURE = CHOOSE.share("sure of a passage")
+CANDIDATES = CHOOSE.count("passages looked at")
+WIDELY = CHOOSE.count("passages searched for")
+WORDS = CHOOSE.count("words of a passage")
+MOST = CHOOSE.count("passages let in")
 
-# Measured on 46 questions with 28 candidates each, 1,269 pairs that were marked before Jev saw them. The two best of
-# those over SURE were right for 38 of the 41 questions that have an answer, with 6 useless passages among 76. The two
-# best of the search alone: 33 of 41, with 31 useless among 92. Other wordings and a second question gained nothing.
-ANSWERS = "Does this passage answer the player's question?"
-SURE = 0.5  # how likely a yes has to be
-CANDIDATES = 28  # of what the search finds, for Jev
-WIDELY = 300  # that the search finds: where only some notes may be looked in, theirs can be far down
-WORDS = 120  # of a passage that Jev reads
-MOST = 2  # passages that go in; a third was useless as often as not
+STREAMS = harness.step("streams")
+BESIDE = STREAMS.words("before what was looked up")
+CHOSEN = STREAMS.words("they answer it")
+UNCHOSEN = STREAMS.words("nobody chose them")
+NOTHING = STREAMS.words("nothing answers")
 
 KINDS = ("note", "answer")  # the passages of the coach's own notes
-CHOSEN = "These answer it. `read_knowledge` with a note's id has the rest of the note and its boards."
-UNCHOSEN = "These came closest, and nobody has checked that they answer it. Use only what fits the question."
-NOTHING = "No note answers this."
-BESIDE = "Looked up for this question in your checked notes, as `search_knowledge` would."
 
 
 # ---------- what goes in ----------

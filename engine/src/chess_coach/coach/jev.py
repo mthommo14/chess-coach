@@ -20,14 +20,14 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from chess_coach import state
+from chess_coach import harness, state
 from chess_coach.coach import paid, trace
 
 log = logging.getLogger("chess_coach.jev")
 
-# Its thresholds were measured with this version (`streams.py`), so it is named, and no newer one takes its place.
-MODEL = "typesafe/jev-1.16"
-PATIENCE = 1.0  # seconds, twice what it usually takes; the slowest of 230 trials took 1.23
+CHOOSE = harness.step("choose")
+MODEL = CHOOSE.setting("model")
+PATIENCE = CHOOSE.number("patience")  # seconds
 USD_A_TOKEN = 0.042e-6  # its price from January 2027; until then it is half of that
 TOKENS_A_QUESTION = 40  # what a question counts beyond its own text, near enough
 

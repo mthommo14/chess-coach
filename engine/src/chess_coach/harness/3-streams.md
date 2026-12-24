@@ -20,9 +20,36 @@ The notes are the first stream.
 The others follow one at a time, each only when the marks say that it helps.
 Until then the coach looks things up itself with its tools, and `coach/board.py` describes the board.
 
-## Still in the code
+## Words: before what was looked up
 
-- `coach.streams.BESIDE`: the words before what was looked up
-- `coach.streams.CHOSEN`: the words to passages that Jev chose
-- `coach.streams.UNCHOSEN`: the words to passages that nobody chose, when Jev was late
-- `coach.streams.NOTHING`: the words when no passage answers
+For Claude, who gets the passages before the question.
+One of the next three follows it.
+The paid model gets them as the result of its own search, with only one of the next three.
+
+```
+Looked up for this question in your checked notes, as `search_knowledge` would.
+```
+
+## Words: they answer it
+
+With passages that Jev chose.
+
+```
+These answer it. `read_knowledge` with a note's id has the rest of the note and its boards.
+```
+
+## Words: nobody chose them
+
+With the best passages of the search, when Jev was late.
+
+```
+These came closest, and nobody has checked that they answer it. Use only what fits the question.
+```
+
+## Words: nothing answers
+
+When Jev let no passage in.
+
+```
+No note answers this.
+```

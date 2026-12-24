@@ -21,7 +21,7 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from chess_coach import level, state, turns
+from chess_coach import harness, level, state, turns
 from chess_coach.coach import (
     board,
     direct,
@@ -47,14 +47,13 @@ from chess_coach.lazy import sdk
 
 log = logging.getLogger("chess_coach.chat")
 
-DEFAULT_MODEL = "claude-opus-5-5"
+ANSWER = harness.step("answer")
+DEFAULT_MODEL = ANSWER.setting("claude")
 PING_SECONDS = 10.0  # the contract requires a ping at least every 15 seconds
 MAX_TURNS = 30
 TAKE_OVER_SECONDS = 15.0  # how long a new turn waits for one whose app went away to stop
 UNREAD_SECONDS = 600.0  # how long an answer may go on after its request is gone
-# The rules say so too, but Claude wrote 56 words at the median until it stood beside the question: then 36, with more
-# of it right. A model from OpenRouter has its answers counted instead (`proof.py`).
-SHORT = "[Answer in one or two sentences, under 35 words, unless they ask for more.]"
+SHORT = ANSWER.words("be short")
 EARLIER = 10  # turns: the lines told in these may be gone on with
 SILENT_SECONDS = 300.0  # how long a coach may send nothing at all, not even a thought, before it is given up
 

@@ -1,6 +1,7 @@
 ---
 broken promise: 0.8   # how likely it must be that the coach promises what the app cannot do, for that sentence to go
 most words: 60   # of an answer; a longer one goes back, and three times as many are fine when they ask for detail
+times sent back: 1   # after that, what is wrong is cut out
 ---
 # 5. Check
 
@@ -31,7 +32,8 @@ When nothing of it can stand, the player gets what the tool itself says in words
 
 ## Words: sent back
 
-After an answer with something wrong in it. The faults come one a line.
+After an answer with something wrong in it.
+The faults come one a line, each in the words of a part below, where `{{said}}` is what the answer says.
 
 ```
 [From the app, not the player. Your answer was not shown yet. Write it again with these put right, and add nothing about the change:
@@ -44,14 +46,6 @@ One of the faults. `{{fewer}}` is half of what an answer may have.
 
 ```
 It is {{words}} words long. Say it in {{fewer}} words or fewer: one or two sentences.
-```
-
-## Words: empty
-
-When the model sent nothing at all.
-
-```
-[From the app, not the player. Your answer came back empty. Answer what they asked in one or two sentences.]
 ```
 
 ## Words: what the coach can do
@@ -71,10 +65,98 @@ Asked of every sentence of the answer. `sentence` goes with it.
 Does the coach say in `sentence` that it has done or will do something that `the_coach_can` leaves out?
 ```
 
+## Words: a move from nowhere
+
+```
+{{move}} is not in anything a tool returned. Have a tool look at it, or leave it out.
+```
+
+## Words: a percentage from nowhere
+
+```
+{{number}}% is not a number any tool returned.
+```
+
+## Words: a piece that is not there
+
+```
+"{{said}}" is wrong: no such piece stands there in any of these positions.
+```
+
+## Words: a side takes its own piece
+
+```
+"{{said}}" is wrong: a side does not take its own pieces.
+```
+
+## Words: a move takes something else
+
+```
+"{{said}}" is wrong: {{move}} does not take a {{piece}}.
+```
+
+## Words: another move did it
+
+A fall of the win chance that is put down to the wrong move.
+
+```
+"{{said}}" is what {{move}} did. Name {{move}} in the same sentence.
+```
+
+## Words: who is better
+
+```
+"{{said}}" is not what a tool said about who is better. Use its words for that.
+```
+
+## Words: points
+
+A number of points that no tool gave.
+
+```
+"{{said}}" is not the count in any tool result.
+```
+
+## Words: a trade
+
+`count` is where `explain_move` says who has more.
+
+```
+"{{said}}" is not the trade in any tool result. Say it as `count` does.
+```
+
+## Words: who has more
+
+```
+"{{said}}" is not the count at the end of any line. Say it as `count` does.
+```
+
+## Words: not even
+
+The answer says that both sides have the same.
+
+```
+"{{said}}" is wrong: one side has more. Say it as `count` does.
+```
+
+## Words: a word from inside the app
+
+Such as FEN, ply or centipawn. Which words these are stands under `INSIDE` in `coach/proof.py`.
+
+```
+Do not use the word "{{said}}": the player does not know it.
+```
+
+## Words: empty
+
+When the model sent nothing at all.
+
+```
+[From the app, not the player. Your answer came back empty. Answer what they asked in one or two sentences.]
+```
+
 ## Still in the code
 
-- `coach.proof.wrong`: the sentence for each fault that code can find
-- `coach.openrouter.MOST_PROOFS`: how many times an answer goes back
 - `coach.reread.SYSTEM`: the words for the second reading
 - `coach.reread.PATIENCE`: how many seconds the second reading may take
 - `coach.reread.MAX_TOKENS`: how much it may write, thinking included

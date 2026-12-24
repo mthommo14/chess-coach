@@ -1,4 +1,14 @@
 ---
+paid model: deepseek/deepseek-v4.1-flash-1214   # who may answer for it, and at what price, stands in `coach/openrouter.py`
+claude: claude-opus-5-5          # the model on the Claude login of this computer
+rounds with tools: 12            # how many times in one answer the paid model may ask for tools
+tokens of a reply: 6000          # its thinking included
+whole turns: 3                   # the last turns, which the paid model gets with everything the tools returned
+short turns: 20                  # those before them, of which it gets the question and the answer
+# Claude keeps a conversation itself. It is told what the app answered without it, and all of one it has no record of:
+told of the last answers: 2000   # characters
+told of a conversation: 12000    # characters
+told of a message: 600           # characters of one question or one answer
 ---
 # 4. Answer
 
@@ -20,14 +30,16 @@ Then the player is told so in one sentence, and nothing is made up.
 What the coach is told stays in `coach/playbook/`, in small files with a map of their own.
 A rule for how the coach speaks or behaves belongs there and not here.
 
+## Words: be short
+
+After every question to Claude.
+The rules say it too, but Claude wrote 56 words at the median until it stood here: then 36, with more of it right.
+The answers of the paid model are counted instead (step 5).
+
+```
+[Answer in one or two sentences, under 35 words, unless they ask for more.]
+```
+
 ## Still in the code
 
-- `coach.openrouter.DEFAULT_MODEL`: the paid model
-- `coach.openrouter.MODELS`: who may answer for it, and at what price
-- `coach.openrouter.MAX_ROUNDS`: how many times it may ask for tools
-- `coach.openrouter.MAX_TOKENS`: how much it may write, thinking included
-- `coach.openrouter.WHOLE_TURNS`: how many of the last turns it gets with everything the tools returned
-- `coach.openrouter.SHORT_TURNS`: how many before those it gets as question and answer only
-- `coach.chat.DEFAULT_MODEL`: the model on the Claude login
-- `coach.chat.SHORT`: the reminder to be short, for Claude alone
-- `coach.recap.LONGEST`: how much Claude is told of one message when it has no record of the conversation
+- `coach.openrouter.MODELS`: who may answer for the paid model, and at what price

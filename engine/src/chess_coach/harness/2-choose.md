@@ -1,4 +1,11 @@
 ---
+model: typesafe/jev-1.16     # named with its version: for another one, how sure it must be has to be measured again
+patience: 1                  # seconds, twice what Jev usually takes; the slowest of 230 trials took 1.23
+passages searched for: 300   # so many, because a search in one topic only finds its notes far down
+passages looked at: 28       # by Jev, of those that the search found
+words of a passage: 120      # that Jev reads
+sure of a passage: 0.5       # how likely it must be that a passage answers, for it to go in
+passages let in: 2           # at the most; a third was useless as often as not
 sure of the checked answer: 0.9   # how likely it must be that a checked answer is the one, for the player to get it as it stands
 no checked answer: 0.3   # when even the likeliest is below this, there is none
 a plain yes: 0.5   # to what is asked about the message itself: whether it is English, and whether it is clear by itself
@@ -29,6 +36,19 @@ A right passage that Jev was not sure of, or a wrong one that it was, is the fau
 **When it cannot work:** nobody waits long for Jev.
 Without its answer the best passages of step 1 go in, and the coach is told that nobody chose them.
 Which checked answer it is, the slower model then says.
+
+**Where the numbers for passages come from:** 46 questions with 28 passages each, marked before Jev saw them.
+Of the 41 questions that have an answer, the two best passages were right for 38, and 6 of the 76 that went in were useless.
+The two best of the search alone were right for 33, and 31 of 92 were useless.
+Other wordings and a second question gained nothing.
+
+## Words: does the passage answer
+
+Asked of every passage. The passage goes with it, with its title.
+
+```
+Does this passage answer the player's question?
+```
 
 ## Words: does the checked answer fit
 
@@ -64,13 +84,6 @@ Can `player_wrote` be understood by itself, by somebody who has not read `player
 
 ## Still in the code
 
-- `coach.streams.ANSWERS`: the question for Jev
-- `coach.streams.SURE`: how sure it must be before a passage goes in
-- `coach.streams.CANDIDATES`: how many passages it looks at
-- `coach.streams.WORDS`: how many words of each it reads
-- `coach.streams.MOST`: how many passages go in
-- `coach.jev.MODEL`: which Jev; for another one, how sure it must be has to be measured again
-- `coach.jev.PATIENCE`: how many seconds it may take
 - `coach.known._RULES`: the words that ask a slower model which checked answer it is
 - `coach.known.COVERS`: the words that ask it whether that answer says what was asked
 - `coach.known.PATIENCE`: how many seconds each of those two may take
