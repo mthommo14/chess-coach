@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { draw } from '../../../../dev/fake-page';
+
 import { Choices } from './Choices';
 
 test('the question names the answers, and each says its number', () => {
@@ -22,4 +24,35 @@ test('a question that stands in the words names the answers too, and is repeated
   const html = renderToStaticMarkup(<Choices choices={choices} question="How would you like it?" waits onChoose={() => undefined} />);
   expect(html).toContain('data-waits="true"');
   expect(html).toContain('aria-label="How would you like it?"><h3 class="again" aria-hidden="true">How would you like it?</h3>');
+});
+
+test('the end of the row fades while there is more behind it, also when that comes only after the row', () => {
+  const before = globalThis.ResizeObserver;
+  let found = () => {};
+  globalThis.ResizeObserver = class {
+    constructor(callback: () => void) {
+      found = callback;
+    }
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  const choices = { prompt: null, options: ['Why is it bad?', 'Next moment'].map((label) => ({ label, message: label, detail: null, start: null })) };
+  const page = draw(<Choices own choices={choices} onChoose={() => undefined} />);
+  try {
+    const row = page.box.querySelector<HTMLElement>('.opts')!;
+    const more = () => row.style.getPropertyValue('--more');
+    expect(more()).toBe('0px');
+    Object.defineProperties(row, { clientWidth: { value: 380 }, scrollWidth: { value: 440 } });
+    found();
+    expect(more()).toBe('48px');
+    row.scrollLeft = 50;
+    row.dispatchEvent(new Event('scroll'));
+    expect(more()).toBe('10px');
+    row.scrollLeft = 60;
+    row.dispatchEvent(new Event('scroll'));
+    expect(more()).toBe('0px');
+  } finally {
+    page.end();
+    globalThis.ResizeObserver = before;
+  }
 });

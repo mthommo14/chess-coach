@@ -27,9 +27,22 @@ export function Choices<One extends Offer>({ choices, own = false, question = nu
     setTaken(null);
   }
   const row = useRef<HTMLDivElement>(null);
-  // Where they are one row that is pushed sideways, new ones begin at the first.
+  // Where they are one row that is pushed sideways, new ones begin at the first, and the end fades while there is more behind
+  // it. A scroll timeline did that until the app was loaded anew: the row was empty at first, and for Chrome it was at its end
+  // from then on.
   useLayoutEffect(() => {
-    if (row.current) row.current.scrollLeft = 0;
+    const line = row.current;
+    if (!line) return undefined;
+    line.scrollLeft = 0;
+    const fade = () => line.style.setProperty('--more', `${Math.min(48, Math.max(0, line.scrollWidth - line.clientWidth - line.scrollLeft))}px`);
+    fade();
+    line.addEventListener('scroll', fade, { passive: true });
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fade);
+    for (const one of [line, ...line.children]) sizes?.observe(one);
+    return () => {
+      line.removeEventListener('scroll', fade);
+      sizes?.disconnect();
+    };
   }, [kept]);
   const inBox = useRef(false);
   const press = (index: number, at: Element) => {

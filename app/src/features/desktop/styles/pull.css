@@ -228,10 +228,9 @@
     overflow: auto hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    /* The end fades while there is more behind it. Two answers can fill the row to the pixel, and nothing told of a third. */
+    /* The end fades while there is more behind it, which Choices.tsx measures. Two answers can fill the row to the pixel, and
+       nothing told of a third. */
     mask-image: linear-gradient(to left, transparent, #000 var(--more, 0px));
-    animation: more-behind linear both;
-    animation-timeline: scroll(self inline);
     @media (min-width: 700px) {
       padding-left: 16px;
     }
@@ -286,15 +285,6 @@
 @container hand (max-height: 48px) {
   .talk > .me:last-child {
     visibility: hidden;
-  }
-}
-@keyframes more-behind {
-  0%,
-  95% {
-    --more: 48px;
-  }
-  100% {
-    --more: 0px;
   }
 }
 
