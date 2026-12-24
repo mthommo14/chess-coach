@@ -90,6 +90,18 @@ def test_the_app_is_served_and_its_own_addresses_get_the_page(site):
     assert site.get("/_expo/b.js").status_code == 404
 
 
+def test_a_page_that_the_browser_has_already_is_not_sent_again(site, built_app):
+    first = site.get("/games/1")
+    tag = first.headers["etag"]
+    for known in (tag, f'"another", W/{tag}'):
+        again = site.get("/", headers={"If-None-Match": known})
+        assert again.status_code == 304 and again.content == b""
+        assert again.headers["etag"] == tag and again.headers["cache-control"] == "no-cache"
+        assert again.headers["x-chess-build"] == first.headers["x-chess-build"]
+    (built_app / "index.html").write_text("the page, built again")
+    assert site.get("/", headers={"If-None-Match": tag}).text == "the page, built again"
+
+
 def test_nothing_in_an_address_reaches_the_disk(site, built_app, monkeypatch):
     """On Windows two backslashes at the start are another computer, which would be asked with the player's account."""
     site.get("/")
