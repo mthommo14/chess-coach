@@ -7,7 +7,7 @@ import type { Color } from '@/api/types';
 
 import { ends } from '../store/line';
 import { Code } from './Code';
-import { endOfLine, readMoves, type KnownLine, type Piece } from './moves';
+import { endOfLine, readMoves, tied, type KnownLine, type Tied } from './moves';
 import { SaidMove } from './SaidMove';
 import { gradeIn, scoresIn } from './scores';
 
@@ -54,7 +54,7 @@ function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNo
     texts.push(decode(text));
     return null;
   });
-  const pieces: readonly (readonly Piece[])[] = moves ? readMoves(texts, moves.lines, moves.at).pieces : texts.map((text) => [{ kind: 'words', text }]);
+  const pieces: readonly (readonly Tied[])[] = moves ? tied(readMoves(texts, moves.lines, moves.at).pieces) : texts.map((text) => [{ kind: 'words', text }]);
   const side = moves?.side ?? 'white';
   let next = 0;
   return drawn(tokens, () =>
@@ -62,7 +62,11 @@ function draw(source: string, moves: Moves | undefined, apart: boolean): ReactNo
       piece.kind === 'words' ? (
         <Fragment key={index}>{apart ? wordsOf(piece.text, side) : plainWords(piece.text, side)}</Fragment>
       ) : (
-        <SaidMove key={index} number={piece.number} san={piece.san.replaceAll('0', 'O')} fen={endOfLine(piece.line)} last={ends(piece.line.moves.at(-1)!.uci)} onPress={() => moves!.onMove(piece.line)} />
+        <span key={index} className="tied">
+          {piece.before}
+          <SaidMove number={piece.number} san={piece.san.replaceAll('0', 'O')} fen={endOfLine(piece.line)} last={ends(piece.line.moves.at(-1)!.uci)} onPress={() => moves!.onMove(piece.line)} />
+          {piece.after}
+        </span>
       ),
     ),
   );

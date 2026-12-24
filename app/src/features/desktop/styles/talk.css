@@ -188,6 +188,9 @@
 .talk button.move[aria-current]:not(:focus-visible) {
   clip-path: inset(0 1px 0 0 round 5px);
 }
+.tied {
+  white-space: nowrap;
+}
 .score-of {
   font-weight: 580;
   font-variant-numeric: tabular-nums;

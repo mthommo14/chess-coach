@@ -1,4 +1,4 @@
-import { lineIn, readMoves, sayMoves, type KnownLine, type Piece } from './moves';
+import { lineIn, readMoves, sayMoves, tied, type KnownLine, type Piece } from './moves';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Ng5 h6 6.Nxf7 */
@@ -66,6 +66,18 @@ test('other ways to write it', () => {
   expect(whole(moveReader([ALIEN])('Was 6.Nxf7!? sound?'))).toBe('Was 6.Nxf7!? sound?');
   const castles: KnownLine = { start: 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 20', moves: [] };
   expect(lengths(moveReader([castles])('20.0-0-0 0-0'))).toEqual([['20.0-0-0', 1], ['0-0', 2]]);
+});
+
+test('a move holds on to the signs that touch it, so that no line begins with a comma', () => {
+  /** The texts as they stand, with a bar between what may stand on two lines. */
+  const lines = (...texts: string[]) => tied(readMoves(texts, [ALIEN], null).pieces).map((pieces) => pieces.map((piece) => (piece.kind === 'words' ? piece.text : piece.before + piece.number + piece.san + piece.after)).join('|'));
+  expect(lines('First 5.Ng5, then h6 (or 5...h6). Is 6.Nxf7!? good?')).toEqual(['First |5.Ng5,| then |h6| (or |5...h6).| Is |6.Nxf7!?| good?']);
+  // The sign after a bold move is in the text behind it.
+  expect(lines('It is ', '5.Ng5', ', and not (', '3.Nc3', ') at all.')).toEqual(['It is ', '5.Ng5,', ' and not ', '(3.Nc3)', ' at all.']);
+  // The three dots are those of the next move, and a quote begins the next paragraph.
+  expect(lines('White plays 5.Ng5', '...h6 is the answer.')).toEqual(['White plays |5.Ng5', '...h6| is the answer.']);
+  expect(lines('White plays 5.Ng5', '"Look" at h6')).toEqual(['White plays |5.Ng5', '"Look" at h6']);
+  expect(lines('It is White\u2019s 5.Ng5\u2019s idea')).toEqual(['It is White\u2019s |5.Ng5\u2019s| idea']);
 });
 
 test('web addresses, words and squares in words are left alone', () => {
