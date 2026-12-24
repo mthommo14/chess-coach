@@ -19,8 +19,9 @@
   max-width: 640px;
   margin-top: 12px;
 }
+/* "Slipped in the middlegame" is in one line. */
 .wish .set > .select {
-  flex: 0 1 220px;
+  flex: 0 1 236px;
   min-width: 0;
 }
 .found-moves {
