@@ -1,7 +1,7 @@
 ---
 title: Brilliant, great, inaccuracy, blunder
 level: everyone
-keywords: what is a brilliant move, two exclamation marks, !!, ??, ?!, move labels, great move, how to get a brilliant, inaccuracy mistake blunder difference
+keywords: what is a brilliant move, two exclamation marks, !!, ??, ?!, move labels, great move, how to get a brilliant, inaccuracy mistake blunder difference, great move compared to a brilliant, difference between great and brilliant
 related: computers/evaluation, computers/accuracy, tactics/forcing-moves
 ---
 
@@ -19,3 +19,7 @@ In books the signs are !! for brilliant, ! for good, ?! for doubtful, ? for a mi
 - Why did my sacrifice not get a brilliant?
   It has to be the best move or very close to it, give something up, and be needed: when other moves win just as easily, it does not count.
   A sacrifice can be good and win quickly without the label.
+- What is the difference between a great move and a brilliant one?
+  On Chess.com a great move is one that decides the course of the game, such as the only good move in the position.
+  A brilliant one is a good move that also gives up a piece.
+  Either way, look at what the other moves would have lost.

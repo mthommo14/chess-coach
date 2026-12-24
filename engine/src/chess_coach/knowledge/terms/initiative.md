@@ -1,7 +1,7 @@
 ---
 title: The initiative
 level: improver
-keywords: what does having the initiative mean, making threats, on the attack, keep the pressure
+keywords: what does having the initiative mean, making threats, on the attack, keep the pressure, counterplay, what is counterplay
 themes: middlegame
 related: terms/tempo, terms/compensation, openings/gambits
 ---
@@ -17,3 +17,7 @@ When you are on the other end, give something back to break the chain of threats
 - What is the initiative?
   You have it when you make the threats and they have to answer.
   It fades, so turn it into something that lasts, such as a pawn or an attack on the king.
+- What is counterplay?
+  Threats of your own while the other side is pressing, so that they cannot do as they like.
+  When you stand worse, look for the side of the board where you are stronger, and open a line there.
+  Only waiting usually loses slowly.

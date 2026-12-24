@@ -1,7 +1,7 @@
 ---
 title: How ChessBrain works
 level: everyone
-keywords: how does this app work, how does chessbrain work, what engine do you use, which depth, how many games do you need, how many games before you know my weaknesses, my games are missing, no games here, only rapid games, new game is not here, can i play against you, play the computer, what elo is level 4, elo of the levels, do you remember me, what do you remember, delete my data, delete everything, are you ever wrong, how often are you wrong, do you make things up
+keywords: how does this app work, how does chessbrain work, what engine do you use, which depth, how many games do you need, how many games before you know my weaknesses, my games are missing, no games here, only rapid games, new game is not here, can i play against you, play the computer, what elo is level 4, elo of the levels, do you remember me, what do you remember, delete my data, delete everything, are you ever wrong, how often are you wrong, do you make things up, on my phone, use this on my phone, phone browser, tablet, make the computer easier, stockfish is too strong, easier level
 related: computers/find-your-way, computers/engines, computers/move-labels, computers/accuracy
 ---
 
@@ -45,3 +45,9 @@ Players are added and removed on your own page: it says what goes before it remo
 - What are the AI games for?
   Two AIs play each other, and Stockfish judges every move.
   It is fun to watch, and you see how a game goes wrong when somebody plays from memory and does not look.
+- Can I use this on my phone?
+  It fits a phone's browser as well as a big screen.
+  When it runs on your own computer, only that computer can open it.
+- How do I make the computer easier?
+  Choose a lower step when you begin a new game with the plus beside the text box: 1 is the easiest and 10 the hardest.
+  Go up one step when you have won three in a row.

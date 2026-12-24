@@ -1,7 +1,7 @@
 ---
 title: Theory, book moves and novelties
 level: improver
-keywords: what is theory, book move, out of book, novelty, prepared line, opening book, book moves
+keywords: what is theory, book move, out of book, novelty, prepared line, opening book, book moves, main line, sideline, side line, variation, difference between main line and sideline
 related: openings/learning, terms/transposition
 ---
 
@@ -19,3 +19,7 @@ Most games between club players leave the book within ten moves.
 - When does a move count as a novelty?
   A novelty is a move that nobody is known to have played before in that position, so it depends on the database you check against.
   If weaker players have tried it before, people say it is new at top level and not a novelty.
+- What is the difference between a main line and a sideline?
+  The main line is the way an opening is played most often by strong players, and a sideline is one that is played less.
+  Sidelines need less study and can surprise people.
+  At club level choose the one whose plans you understand.

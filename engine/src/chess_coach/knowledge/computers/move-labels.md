@@ -1,7 +1,7 @@
 ---
 title: Blunder, mistake, inaccuracy: the labels in a review
 level: everyone
-keywords: what is a blunder, mistake vs blunder, difference between a mistake and a blunder, inaccuracy, excellent move, why is it called a blunder, question marks, what do ?? and ?! mean, average loss, average centipawn loss, still winning but a mistake, i won but it says blunder
+keywords: what is a blunder, mistake vs blunder, difference between a mistake and a blunder, inaccuracy, excellent move, why is it called a blunder, question marks, what do ?? and ?! mean, average loss, average centipawn loss, still winning but a mistake, i won but it says blunder, what is a miss, missed win label, book move in the review, what does book mean
 related: computers/accuracy, computers/evaluation, computers/brilliant-moves
 ---
 
@@ -32,3 +32,11 @@ It goes up in wild games and down in quiet ones, so compare it over many games.
   Not by that alone.
   Several moves are often about equally good, and the engine has to put one first.
   Only when the number drops clearly, by half a pawn or more, is there something to look at.
+- What is a miss in the game review?
+  On Chess.com it means that your opponent made a mistake and you did not use it.
+  Your move need not be bad in itself, but a chance was there and went by.
+  After every move of theirs, ask what it no longer protects.
+- What does "book" mean in the game review?
+  The move is a known opening move that many people have played before, so it gets no other label.
+  It is not praise and not a warning.
+  Look at the first move after the book ends: that is where your own thinking began.

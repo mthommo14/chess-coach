@@ -1,7 +1,7 @@
 ---
 title: What the evaluation number means
 level: everyone
-keywords: what does +1.5 mean, centipawn, eval bar, plus minus, minus 0.8, M5, mate in number, who is winning number, centipawns, what do plus and minus mean, evaluation bar, number beside the board
+keywords: what does +1.5 mean, centipawn, eval bar, plus minus, minus 0.8, M5, mate in number, who is winning number, centipawns, what do plus and minus mean, evaluation bar, number beside the board, evaluation jumps around, why does the evaluation change, engine says +1 but why, no idea why it is better
 related: computers/engines, computers/accuracy, training/using-an-engine
 ---
 
@@ -31,3 +31,11 @@ The number assumes perfect play from both sides, so a small plus means little in
   The engine sees an equal position with best play from both sides.
   It need not be quiet: often one side has a single way to hold.
   So look whose moves are easier to find, not only at the number.
+- Why does the evaluation jump around so much?
+  A big jump after a move means that the move changed the game, mostly by a mistake.
+  A small wobble while you wait is the engine looking deeper.
+  Look at the jumps first: ask what the best reply is, and there is your lesson.
+- The engine says +1 and I see no reason. How do I find it?
+  Count the pieces first, then compare the kings, the most active pieces and the weak pawns of both sides.
+  If you still see nothing, play the engine's line for a few moves and see what changes.
+  Often it is one piece that never gets into the game.
