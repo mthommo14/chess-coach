@@ -12,7 +12,7 @@ _nowhere = tempfile.TemporaryDirectory(prefix="chess-coach-tests-", ignore_clean
 os.environ["CHESS_COACH_DATA_DIR"] = _nowhere.name
 
 from chess_coach import cache, config, openings  # noqa: E402
-from chess_coach.coach import tools  # noqa: E402
+from chess_coach.coach import explain, tools  # noqa: E402
 from tests import world  # noqa: E402
 from tests.chat_fakes import FakeClient  # noqa: E402
 
@@ -33,6 +33,12 @@ def player(monkeypatch):
 def every_search_is_a_search(monkeypatch):
     """Nothing Stockfish found in one test answers the next. Turning the cache on in a test ends with it."""
     monkeypatch.setattr(cache, "_on", False)
+
+
+@pytest.fixture(autouse=True)
+def every_search_ends_at_its_depth(monkeypatch):
+    """And not when its time is up, or Stockfish would find something else whenever the computer is busy."""
+    monkeypatch.setattr(explain, "SECONDS", 120.0)
 
 
 @pytest.fixture(autouse=True)

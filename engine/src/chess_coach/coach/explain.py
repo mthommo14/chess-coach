@@ -7,9 +7,10 @@ the line is Stockfish's own, and what is won or lost is counted along that line.
 
 import contextlib
 import re
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
-from functools import lru_cache
 
 import chess
 import chess.engine
@@ -23,22 +24,57 @@ from chess_coach.stockfish import MATE_CP, win_pct
 
 DEPTH = 18  # deeper in an ending (`deep_enough`)
 EXTEND_DEPTH = 14  # to carry on a line that Stockfish cut short
-SECONDS = 8.0  # per search, so the player is not kept waiting
+# A search ends here when it has not reached its depth, because the player waits to see the line. On 90 moves of games,
+# 30 of them in endings, the reply was the same every time as after a search to the end, and the label but twice.
+SECONDS = 2.5
 STANDING_SECONDS = 1.0  # for who is better, which needs no exact number
 AHEAD = 5  # moves by each side after the move
 SHORTEST = 3  # moves told, the one asked about included: it, the reply and the answer to that
 MAX_AHEAD = 7  # with the move itself this still fits on the board (practice.MAX_LINE)
 MATE_FROM = MATE_CP - 1000
 INACCURACY = 5  # points of win chance, about half a pawn in a level position
+BEST = "best"  # in the place of a move: the one that Stockfish would play
 
 
-@lru_cache(maxsize=512)
-def _searched(fen: str, depth: int) -> dict:
-    return engine.analyse(chess.Board(fen), chess.engine.Limit(depth=depth, time=SECONDS))
+class _Searches:
+    """What Stockfish found, by position and depth. Kept, because a second search can differ by a few points and the
+    player sees both. For the same reason whoever asks for a search that is still going on waits for that one: the board
+    is described while its line is worked out, and both look at the same positions."""
+
+    def __init__(self, most: int) -> None:
+        self._most = most
+        self._found: OrderedDict[tuple[str, int], Future] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def __call__(self, fen: str, depth: int) -> dict:
+        with self._lock:
+            known = self._found.get((fen, depth))
+            found = self._found.setdefault((fen, depth), Future())
+            self._found.move_to_end((fen, depth))
+            while len(self._found) > self._most:
+                self._found.popitem(last=False)
+        if known is None:
+            try:
+                found.set_result(engine.analyse(chess.Board(fen), chess.engine.Limit(depth=depth, time=SECONDS)))
+            except BaseException as err:  # the next one to ask may have more luck
+                with self._lock:
+                    self._found.pop((fen, depth), None)
+                found.set_exception(err)
+        return found.result()
+
+    def has(self, fen: str, depth: int) -> bool:
+        with self._lock:
+            return (fen, depth) in self._found
+
+    def cache_clear(self) -> None:
+        with self._lock:
+            self._found.clear()
+
+
+_searched = _Searches(512)
 
 
 def _search(b: chess.Board, depth: int) -> dict:
-    """Stockfish on a position. Kept, because a second search can differ by a few points and the player sees both."""
     return _searched(b.fen(), depth)
 
 
@@ -185,11 +221,13 @@ def standing(b: chess.Board, voice: facts.Voice) -> str | None:
     """Who is better in a position, in words. A short search has no exact number to give, and says so."""
     if b.is_game_over():
         return None
-    stored = reviewed(b)
-    if stored:
+    if stored := reviewed(b):
         cp = stored["eval_before_cp"]
     else:
-        found = engine.analyse(b, chess.engine.Limit(depth=DEPTH, time=STANDING_SECONDS))
+        if _searched.has(b.fen(), depth := deep_enough(b)):  # the same position for the same question
+            found = _search(b, depth)
+        else:
+            found = engine.analyse(b, chess.engine.Limit(depth=DEPTH, time=STANDING_SECONDS))
         cp = found["score"].white().score(mate_score=MATE_CP)
     return _stands(cp, voice).replace("it is ", "it is about ", 1) if voice.by_number else _stands(cp, voice)
 
@@ -197,8 +235,9 @@ def standing(b: chess.Board, voice: facts.Voice) -> str | None:
 def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> dict:
     """One move, told from the player's side: what it does, what follows, what that costs, and what was better.
 
-    With `show` the line goes on the player's board. While they are still solving the position as a puzzle, what was
-    better stays out of the result, so the coach cannot give it away."""
+    With `show` the line of that move goes on the player's board. While they are still solving the position as a puzzle,
+    what was better stays out of the result, so the coach cannot give it away. `move` can be BEST, for a question about
+    the position itself (`first.py`)."""
     source = {k: args[k] for k in ("fen", "game_id", "ply", "puzzle_id", "moves") if args.get(k)}
     if args.get("fen") and not show:
         # With no shared board the player types their position, and only this call ever sees it.
@@ -207,8 +246,9 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     start, default, _ = practice._source(source, session_id)
     if start.is_game_over():
         raise practice.Refused("The game is over in that position.")
+    stored, wanted = reviewed(start), str(args["move"])
     try:
-        move = practice.parse_move(start, str(args["move"]))
+        move = _best(start, stored, session_id) if wanted == BEST else practice.parse_move(start, wanted)
     except ValueError as err:
         raise practice.Refused(
             f"{args['move']} is not legal in {start.fen()}, where {practice.side(start)} is to move. Check which "
@@ -221,8 +261,7 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     after.push(move)
 
     sign = 1 if mover == chess.WHITE else -1
-    stored = reviewed(start)
-    depth = max(deep_enough(start), deep_enough(after))
+    depth = deep_enough(start) if wanted == BEST else max(deep_enough(start), deep_enough(after))
     if depth > DEPTH and stored and move.uci() not in (stored["uci"], stored["best_uci"]):
         stored = None  # the review may not have looked as far as this does, and then the two could not be compared
     if stored:
@@ -230,6 +269,9 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
         pv = pv or [chess.Move.from_uci(stored["best_uci"])]
         cp_before = sign * stored["eval_before_cp"]
     else:
+        if wanted != BEST and not after.is_game_over():  # both are needed: at the same time takes half as long
+            with ThreadPoolExecutor(2) as pool:
+                list(pool.map(lambda b: _search(b, depth), (start, after)))
         before = _search(start, depth)
         pv, cp_before = list(before["pv"]), before["score"].pov(mover).score(mate_score=MATE_CP)
     best = move if after.is_checkmate() else pv[0]  # no move is better than mate
@@ -351,18 +393,18 @@ def explain_move(args: dict, session_id: str | None, *, show: bool = False) -> d
     out |= {"position": start.fen(), "label": label, "win_chance_before": round(win_before),
             "win_chance_after": round(win_after), "summary": f"Checked {san}"}  # fmt: skip
     if show:
-        shown, tone = san, "bad" if label in commentary.BAD else "good"
-        caption, point = _caption(san, label, out["why"]), result.ply
-        if not solving and move != best and not asked and (because or "").startswith("Misses"):
-            # What was wrong is not in the line of the move they made, but in the one it missed.
-            shown, tone, played, line_boards = about.better, "good", line, _boards(start, line)
-            caption = f"{san} {because[0].lower()}{re.match(r'.*?[.](?= |$)', because[1:])[0]} This is {shown}."
-            point = exchange.swing(start, line, mover).ply
+        caption, tone = _caption(san, label, out["why"]), "bad" if label in commentary.BAD else "good"
+        point = result.ply if result.last else None  # a line in which nothing is won has no such place
         out["board"] = _show(start, default, args, session_id, caption, tone, played, line_boards, point, voice)
-        which = "this line" if shown == san else f"{shown} and what follows"
-        out["on_the_board"] = f"They watch {which} on their board, with these words beside each move. Do not say so."
-        out["summary"] = f"Played out {shown} on the board"
+        out["on_the_board"] = "They watch this line on their board, with these words beside each move. Do not say so."
+        out["summary"] = f"Played out {san} on the board"
     return out
+
+
+def _best(start: chess.Board, stored: dict | None, session_id: str | None) -> chess.Move:
+    if practice.is_solving(session_id, start):
+        raise practice.Refused("They are still looking for the move in that position. Do not say what it is.")
+    return chess.Move.from_uci(stored["best_uci"]) if stored else _search(start, deep_enough(start))["pv"][0]
 
 
 def _mated(end: chess.Board, voice: facts.Voice) -> str:
@@ -493,7 +535,7 @@ def _show(start, default, args, session_id, caption, tone, played, boards, point
     first = moves[0]["uci"]
     event = practice._event(
         "line", start, practice._orientation(args, _facing(voice, default)), caption,
-        [{"from": first[:2], "to": first[2:4], "tone": tone}], [], moves=moves, point=point or None,
+        [{"from": first[:2], "to": first[2:4], "tone": tone}], [], moves=moves, point=point,
     )  # fmt: skip
     practice._store(event, session_id, boards)
     return event

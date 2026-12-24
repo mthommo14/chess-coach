@@ -1,6 +1,8 @@
 """Why a move is good or bad, with the real Stockfish, as the coach asks for it."""
 
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import chess
 import pytest
@@ -222,18 +224,49 @@ def test_a_strong_player_reads_the_score_before_the_word_for_it(built):
     assert all(re.search(r"\(White's view\): (it is about level|\w+ is [a-z ]+)$", line["eval"]) for line in lines)
 
 
-def test_the_board_plays_the_move_that_was_missed_when_that_is_what_was_wrong(built):
-    # 6.Nb3 loses nothing by itself: 6.a4 would have won the knight on b5.
+def test_the_board_plays_the_move_they_asked_about_also_when_it_only_misses_another(built):
+    # 6.Nb3 loses nothing by itself: 6.a4 would have won the knight on b5. That is told, and a press away (`offers.py`).
     seat(chess.WHITE)
     moves = ["d4", "Nc6", "Bd2", "Nxd4", "Nh3", "e6", "Be3", "Nb5", "Nd2", "Bd6"]
     out = explain.explain_move({"moves": moves, "move": "Nb3"}, "s1", show=True)
     event = out["board"]
     assert out["why"].startswith("Misses a way to win a knight") and out["better"]["move"] == "6.a4"
-    assert event["moves"][0]["san"] == "a4" and len(event["moves"]) == len(out["better"]["what_follows"])
-    assert event["arrows"] == [{"from": "a2", "to": "a4", "tone": "good"}]
-    assert event["caption"].startswith("6.Nb3 misses a way to win a knight")
-    assert event["caption"].endswith("This is 6.a4.")
-    assert "6.a4" in out["on_the_board"]
-    # Whoever asks what comes after their move sees that.
-    asked = explain.explain_move({"moves": moves, "move": "Nb3", "ahead": 4}, "s1", show=True)["board"]
-    assert asked["moves"][0]["san"] == "Nb3"
+    assert event["moves"][0]["san"] == "Nb3" and len(event["moves"]) == len(out["what_follows"]) > 1
+    assert event["arrows"] == [{"from": "d2", "to": "b3", "tone": "bad"}]
+    assert "Misses a way to win a knight" in event["caption"] and "a4" not in event["caption"]
+    assert event["point"] is None  # nothing is won or lost in it, so it plays to its end
+
+
+def test_a_question_about_the_position_gets_the_best_move_there(built):
+    out = explain.explain_move({"fen": known(HANGS), "move": explain.BEST, "ahead": 2}, "s1", show=True)
+    assert out["label"] == "Best" and "better" not in out
+    same = explain.explain_move({"fen": HANGS, "move": out["board"]["moves"][0]["san"], "ahead": 2}, "s1")
+    assert same["what_follows"] == out["what_follows"] and same["who_is_better"] == out["who_is_better"]
+    board.sit("s1", chess.WHITE, solving=chess.Board(HANGS))
+    with pytest.raises(board.Refused, match="still looking for the move"):
+        explain.explain_move({"fen": HANGS, "move": explain.BEST}, "s1")
+
+
+def test_a_search_that_is_going_on_is_waited_for_and_not_begun_again(monkeypatch):
+    began, go, asked = threading.Event(), threading.Event(), []
+
+    def slow(b, limit):
+        asked.append(b.fen())
+        began.set()
+        assert go.wait(10)
+        if len(asked) == 1:
+            raise RuntimeError("no luck")
+        return {"depth": limit.depth}
+
+    monkeypatch.setattr(engine, "analyse", slow)
+    explain._searched.cache_clear()
+    b = chess.Board(HANGS)
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(explain._search, b, 18)
+        assert began.wait(10)
+        second = pool.submit(explain._search, b, 18)
+        go.set()
+        assert isinstance(first.exception(), RuntimeError) and isinstance(second.exception(), RuntimeError)
+    assert explain._search(b, 18) == explain._search(b, 18) == {"depth": 18}  # what went wrong is not kept
+    assert asked == [HANGS, HANGS]
+    explain._searched.cache_clear()
