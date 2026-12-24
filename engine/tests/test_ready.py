@@ -200,6 +200,13 @@ def test_two_moves_are_compared():
     assert ready.answer("9.Bg5 or 9.Bh6?", [TAKEN | {"position": "another"}, TOLD]) is None
 
 
+def test_the_better_move_that_is_only_shown_on_the_board_is_not_compared():
+    best = TOLD | {"move": "9.c3", "label": "Best", "answer": "9.c3 is the best move."}
+    said = ready.answer("what should i have played", [TOLD, best])
+    assert said == ready.answer("what should i have played", [TOLD]) and said.startswith(TOLD["answer"])
+    assert ready.answer("9.c3 or 9.Bg5?", [TOLD, best]).startswith("There is little between them.")
+
+
 def test_the_better_move_with_a_reason_is_named_when_two_are_compared():
     level = TAKEN | {"better": TOLD["better"] | {"why": None, "in_short": "9.c3 was better: you stay level."}}
     said = "9.c3 was better than both: it protects your pawn on d4."

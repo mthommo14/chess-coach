@@ -10,7 +10,7 @@ follows it. A question that no rule knows is left to the model, which has all th
 import contextlib
 import re
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import chess
 
@@ -110,6 +110,16 @@ _IS_GOOD = re.compile(
 )  # fmt: skip
 
 
+# Asks for the better move or the win, about a move that was played: "Rb5+ only drew. Was it winning and how?"
+_BETTER = re.compile(
+    r"\bwhat (?:should|could|must) (?:i|we|he|she|they|white|black) have (?:done|played|moved|tried)\b"
+    r"|\bwhat (?:was|is|would (?:be|have been)) (?:the )?(?:better|best|right|correct|winning)\b"
+    r"|\bwhat(?:'?s| was| is) (?:better|the win)\b|\bhow (?:was|is) (?:it|this|that) (?:winning|won)\b"
+    r"|\bhow (?:do|does|did|could|should|can|would) (?:i|we|he|she|they|white|black) (?:have )?(?:win|won)\b"
+    r"|\b(?:winning|won|a win),? (?:and|but) how\b|\binstead\W*$", re.I
+)  # fmt: skip
+
+
 # Someone who may hurt themselves, said in the first person: "Nxf7 is suicidal" is about chess.
 _TROUBLE = re.compile(
     r"\b(?:do ?n[o']?t|do not|no longer) (?:really |even )?(?:want|wanna) (?:to )?"
@@ -172,6 +182,7 @@ _EXAMPLE = re.compile(r"\b(?:an|another|one|some) (?:more )?(?:real )?examples?\
 class First:
     tool: str
     args: dict
+    shown: bool = True  # on the board, and not only told to the coach
 
 
 @dataclass(frozen=True)
@@ -271,6 +282,13 @@ def _taking(message: str, parsed: practice.BoardState) -> First | None:
     return None
 
 
+def _instead(message: str, told: First, parsed: practice.BoardState) -> list[First]:
+    """What was wrong with a move, and on the board what was better when that is what they ask."""
+    if not _BETTER.search(message.replace("\u2019", "'")) or practice.asks_for_a_move(parsed):
+        return [told]
+    return [replace(told, shown=False), First(told.tool, told.args | {"move": explain.BEST})]
+
+
 def _last_own(parsed: practice.BoardState) -> First | None:
     """The player's last move on a free board, which may have had its reply."""
     boards = parsed.path()
@@ -278,6 +296,12 @@ def _last_own(parsed: practice.BoardState) -> First | None:
         if boards[i].turn == (parsed.orientation == "white"):
             return _explain(_Place(boards[i], {"fen": boards[i].fen()}), parsed.moves[i][0])
     return None
+
+
+def _here(parsed: practice.BoardState) -> chess.Board:
+    """The position they mean by "here". A game that was pasted stands at its beginning, and nobody asks about that."""
+    at_the_start = parsed.screen.board_fen() == chess.STARTING_BOARD_FEN
+    return parsed.path()[-1] if at_the_start else parsed.screen
 
 
 def _about_the_position(message: str, parsed: practice.BoardState, seen: Collection[str]) -> list[First]:
@@ -288,8 +312,7 @@ def _about_the_position(message: str, parsed: practice.BoardState, seen: Collect
     comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
     if not (comes_next or stands or good or _TO_PLAY.search(message)) or len(message.split()) > BRIEF:
         return []
-    at_the_start = parsed.screen.board_fen() == chess.STARTING_BOARD_FEN
-    here = parsed.path()[-1] if at_the_start else parsed.screen  # a pasted game stands at its beginning, unasked
+    here = _here(parsed)
     if practice.asks_for_a_move(parsed) or practice.on_a_step(parsed) or here.is_game_over():
         return []
     if here.board_fen() == chess.STARTING_BOARD_FEN:
@@ -366,14 +389,17 @@ def calls(message: str, parsed: practice.BoardState | None, seen: Collection[str
         if _SACRIFICE.search(message) and brilliant.look(place.board, move):
             told = _explain(place, move)
             return [First("explain_brilliant_move", told.args), told]
+        if len(named) == 1:
+            return _instead(message, _explain(place, move), parsed)
         # Asked about two, the board ends with the one the question is about, which is the first one named.
         return [_explain(place, move) for place, move in reversed(named[:MOST])]
     if taken := _taking(message, parsed):
         return [taken]
     if drawn.meant(message, parsed):
         return [_explain(_Place(parsed.screen, {"fen": parsed.screen.fen()}), m) for m in drawn.to_check(parsed)[:1]]
-    if parsed.mode == "free" and _JUST_PLAYED.search(message) and (last := _last_own(parsed)):
-        return [last]
+    asked = _JUST_PLAYED.search(message) or _BETTER.search(message)
+    if parsed.mode == "free" and asked and (last := _last_own(parsed)):
+        return _instead(message, last, parsed)
     if parsed.puzzle and parsed.puzzle.get("status") == "solving":
         wrong = parsed.wrong[-1:] if _WHY.search(message) else []
         return [_explain(_Place(b, {"fen": b.fen()}), move) for b, move in wrong]
@@ -446,12 +472,14 @@ def ready_for(message: str, parsed: practice.BoardState | None, seen: Collection
     """All that `openrouter.Client.query` takes besides the prompt. Runs Stockfish for a game that was played on."""
     found, told = calls(message, parsed, seen), opening(message, parsed)
     general = _may_be_known(message, parsed, found, told)
-    on_the_board = parsed is not None and parsed.screen.board_fen() != chess.STARTING_BOARD_FEN
+    here = _here(parsed) if parsed is not None else chess.Board()
+    on_the_board = here.board_fen() != chess.STARTING_BOARD_FEN
     # A note may know the opening on the board, whose next moves are looked up as well.
-    look_up = general or any(f.tool == "search_knowledge" or f.args.get("move") == explain.BEST for f in found)
+    goes_on = bool(found) and found[0].args.get("move") == explain.BEST
+    look_up = general or goes_on or any(f.tool == "search_knowledge" for f in found)
     return {
         "question": message, "first": found, "opening": told, "general": general, "on_the_board": on_the_board,
-        "look_up": _to_look_up(message, openings.key(parsed.screen) if on_the_board else None) if look_up else None,
+        "look_up": _to_look_up(message, openings.key(here) if on_the_board else None) if look_up else None,
         "secret": _secret(message, parsed),
     }  # fmt: skip
 

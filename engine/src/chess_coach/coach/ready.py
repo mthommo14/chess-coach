@@ -101,7 +101,10 @@ def answer(question: str, fresh: list[dict], earlier: Sequence[dict] = (), openi
     if opening:
         return _played_on(question, fresh, opening)
     if len(fresh) == 2:
-        return _versus(question, *reversed(fresh))
+        wrong, other = fresh
+        if _VERSUS.search(question) or not _is_better(other, wrong):
+            return _versus(question, other, wrong)
+        fresh = [wrong]  # the better move is on the board, and the answer about the wrong one names it
     told = fresh[-1] if fresh else earlier[-1] if earlier else None
     if told is None:
         return None
@@ -357,6 +360,11 @@ def _taken_later(told: dict) -> str | None:
     square = move.rstrip("+#")[-2:]
     back = next((s.partition(":")[0] for s in follows[i + 1 : i + 2] if f"x{square}" in s.partition(":")[0]), None)
     return f"{move} comes later: {does}. {f'{back} takes back. ' if back else ''}{told['count']}"
+
+
+def _is_better(other: dict, wrong: dict) -> bool:
+    better = wrong.get("better")
+    return wrong["position"] == other["position"] and isinstance(better, dict) and better["move"] == other["move"]
 
 
 def _versus(question: str, asked: dict, other: dict) -> str | None:

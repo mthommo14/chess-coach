@@ -137,7 +137,7 @@ def _ready(message: str, parsed: board.BoardState | None, session_id: str) -> di
 
 def _run(one: first.First, session_id: str) -> tuple[dict, bool]:
     spec = next(s for s in tools.specs("app") if s.name == one.tool)
-    return tools.call(spec, one.args, session_id, board=True)
+    return tools.call(spec, one.args, session_id, board=one.shown)
 
 
 def _told(ran: first.Ran) -> str:

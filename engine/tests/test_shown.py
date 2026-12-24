@@ -123,6 +123,17 @@ def test_a_question_about_the_position_is_looked_up_there(built, message, asks):
     assert [f for f in first.calls(message, parsed) if f.tool != "search_knowledge"] == wanted
 
 
+@pytest.mark.parametrize("message", [
+    "What should I have played?", "what was better", "Nxf7 only lost. was it winning and how", "what was the best move",
+    "how do i win this instead of Nxf7?",
+])  # fmt: skip
+def test_who_asks_what_was_better_sees_that_and_not_the_mistake(built, message):
+    parsed = board.parse_state(after(f"{TRAP} Nxf7"))
+    wrong, better = first.calls(message, parsed)
+    assert (wrong.args["move"], wrong.shown) == ("Nxf7", False)
+    assert (better.args, better.shown) == (wrong.args | {"move": explain.BEST}, True)
+
+
 def test_a_pasted_opening_stands_at_its_beginning_and_is_asked_about_at_its_end():
     end = after(CARO)
     parsed = board.parse_state(end | {"fen": chess.STARTING_FEN})
