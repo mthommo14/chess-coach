@@ -14,6 +14,8 @@ Then read the README of the part you are changing: [engine/README.md](engine/REA
 - Prefer quality, simplicity, robustness and long-term maintainability over development speed.
 - Be picky about the UI and hold a pixel-perfection standard.
   If something looks off, fix it, even when it is not what you were working on.
+  [docs/DESIGN.md](docs/DESIGN.md) says what good looks like here.
+- Before you say that a change to `app/` or `engine/` is done, check it in the running app with the `verify` skill ([.claude/skills/verify/SKILL.md](.claude/skills/verify/SKILL.md)).
 - Fix lint and test failures and flakiness on sight.
 - A bug fix starts with reproducing the bug the way the player would meet it.
 - Statistical honesty beats optimism: report noise, sample sizes and anything that did not work.
