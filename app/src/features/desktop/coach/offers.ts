@@ -7,6 +7,7 @@ import type { GameReview, Lesson, LessonLine, Path, PathDo, WrongMoveAnswer } fr
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { isFinished } from '@/features/puzzle/puzzleMachine';
 
+import { plyName } from '../format';
 import { inSentence, lineToDrill, nextOf, stepNow } from '../library/lessons/shelf';
 import { gradeOf, hasBetter, isBad, isBest, momentsOf } from '../reviewModel';
 import { fenAt } from '../store/line';
@@ -148,7 +149,8 @@ function afterMoment(subject: GameSubject, review: GameReview, ideas: Known['ide
   const why =
     move.mark === 'brilliant'
       ? does(WHY_BRILLIANT, { kind: 'brilliant', move: { fen: move.fen_before, uci: move.uci, before: before(lead?.uci, lead?.fen_before) } })
-      : say(bad ? 'Why is it bad?' : 'Why is it good?');
+      : // The coach is told the move by name: "it" was taken for what is best now, and the answer to a blunder was "It isn't bad".
+        say(bad ? 'Why is it bad?' : 'Why is it good?', `Why is ${plyName(ply, move.san)} ${bad ? 'bad' : 'good'}?`);
   // More of them can come while Stockfish looks at the game, so none is the last yet.
   const last = on.length === 0 && review.analysed;
   const mistake = review.moments.find((one) => one.ply === ply)?.pattern;

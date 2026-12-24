@@ -74,8 +74,15 @@ test('a pasted game has one thing to do with it, where there is a computer that 
   expect(labels(pasted, [], { ...KNOWN, analyses: false })).toBeNull();
 });
 
+test('the coach is asked about the move by its name', () => {
+  const why = (cursor: number, known = KNOWN) => offersOf(at(cursor), known, inThread(at(cursor)))!.options.find(({ label }) => label.startsWith('Why'))!;
+  expect(why(2)).toMatchObject({ label: 'Why is it bad?', message: 'Why is 1...e4 bad?' });
+  const good = { ...KNOWN, review: { ...review, moves: review.moves.map((one) => ({ ...one, label: 'Best' })) } as GameReview };
+  expect(why(3, good)).toMatchObject({ label: 'Why is it good?', message: 'Why is 2.e4 good?' });
+});
+
 test('a question that was asked is not offered again', () => {
-  const asked = { kind: 'user', id: 'u', text: 'Why is it bad?', createdAt: '', board: { fen: LINE.moves[1]!.fen } } as unknown as TranscriptItem;
+  const asked = { kind: 'user', id: 'u', text: 'Why is 1...e4 bad?', createdAt: '', board: { fen: LINE.moves[1]!.fen } } as unknown as TranscriptItem;
   expect(labels(at(2), [asked])).toEqual(['Moment 1 of 2', 'Next moment']);
   expect(labels(at(3), [asked])).toContain('Why is it bad?');
 });
