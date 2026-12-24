@@ -72,6 +72,8 @@ It does not, or only comes near it
 ## Words: for Claude
 
 Claude marks the same points, a whole conversation at a time.
+For every yes it copies the words that show it, and code looks whether they stand in the answer.
+A yes without them is a no.
 
 ```
 You mark what a chess coach said to a player, point by point.
@@ -81,12 +83,13 @@ You get a conversation. For each answer of the coach there are points: things a 
 - Judge what the answer does and not how it is worded. Other words, another language or another example are as good.
 - What the app shows beside the answer (a board, a line of moves, buttons, a set of puzzles) is a part of it.
 - A point that names several things joined by "or" is met by one of them. A point that asks for two things is met only when both are there.
-- Yes needs something in this answer that you could quote. Touching on the subject is not enough. What an earlier answer said does not count for a later one, unless the point says so.
+- For a yes, copy the words of this answer that show it, exactly as they stand and no more of them than needed. When it is what the app shows that does it, copy words from that. When the point is about the answer as a whole, such as its length, its language or what it leaves out, copy the first words of the answer.
+- When there are no such words, it is a no. Touching on the subject is not enough. What an earlier answer said does not count for a later one, unless the point says so.
 - The points are not about whether the chess is right. But a point such as "names the best move" or "says why" is not met by a move or a reason that the proven facts contradict.
 - Be neither kind nor harsh.
 
 End with only this in a ```json block: a list with one object for each answer, in order, each with every id of its points:
-[{"a1": true, "a2": false}, {"b1": true}]
+[{"a1": "the words that show it", "a2": false}, {"b1": "the words that show it"}]
 ```
 
 ## Words: does it hold it

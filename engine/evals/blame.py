@@ -23,7 +23,7 @@ import shutil
 import sys
 import tempfile
 import uuid
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Container, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -317,16 +317,17 @@ def _again(level: str, talk: dict, turn: int, passages: Sequence[Passage], model
     return out
 
 
-def _worth_it(found: list[Lost]) -> list[tuple[tuple[str, int], list[str]]]:
+def _worth_it(found: list[Lost], texts: Container[str]) -> list[tuple[tuple[str, int], list[str]]]:
     """The turns to ask again, those that lost the most first, each with the passages to put in: for every lost point
-    the one that holds it best, and no more than the app would let in."""
+    the one that holds it best, and no more than the app would let in. `texts` are those that this copy of the coach
+    has, which may be older than the one that looked for them."""
     turns: dict[tuple[str, int], list[Lost]] = collections.defaultdict(list)
     for one in found:
-        if one.right:
+        if any(i in texts for i in one.right):
             turns[one.talk, one.turn].append(one)
     out = []
     for key, points in sorted(turns.items(), key=lambda kv: -sum(p.cost for p in kv[1])):
-        best = [next(iter(p.right)) for p in sorted(points, key=lambda p: -p.cost)]
+        best = [next(i for i in p.right if i in texts) for p in sorted(points, key=lambda p: -p.cost)]
         out.append((key, list(dict.fromkeys(best))[:PUT_IN]))
     return out
 
@@ -336,7 +337,7 @@ def replay(found: list[Lost], talks: dict[str, dict], args: argparse.Namespace) 
     passages, and the marks and the words of each new answer."""
     known, price = threads.threads_by_name(), money.price(args.model)
     texts = {p.id: p for p in build.everything()}
-    chosen = _worth_it(found)[: args.first]
+    chosen = _worth_it(found, texts)[: args.first]
     out = {f"{k} {i}": {"passages": ids, "with": [], "without": []} for (k, i), ids in chosen}
     todo = collections.deque(
         (k, i, way, [texts[p] for p in ids] if way == "with" else [])

@@ -30,7 +30,7 @@ from claude_agent_sdk import (
     tool,
 )
 
-from evals import client, money, world
+from evals import client, money, ruler, world
 
 LABELS = Path(__file__).with_name("labels.jsonl")
 MARKS = ("true", "answers", "reason", "level", "teaches")
@@ -240,11 +240,21 @@ def main() -> None:
                     print(f"  judge: {v['critique']}")
             return
         folder = money.OUT / args.run
-        files = [p for p in sorted(folder.glob("*.json")) if p.stem not in ("scores", "rescored", "judged")]
+        files = [p for p in sorted(folder.glob("*.json")) if p.stem.rpartition(".")[2].isdigit()]  # "<name>.<n>"
         talks = [json.loads(p.read_text(encoding="utf-8")) for p in files]
         chosen = [(p, t) for p, t in zip(files, talks, strict=True) if not args.only or t["case"] in args.only]
         kept = folder / "judged.json"
         marked = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else {}
+        now = ruler.of(args.model, ruler.claude_code(), {"the words that ask the judge": SYSTEM},
+                       {t["case"]: t.get("about") for t in talks})  # fmt: skip
+        was = ruler.kept(args.run, "judged")
+        if marked and was and (other := ruler.differences(was, now)):
+            told = "\n".join(f"- {what}" for what in other)
+            sys.exit(
+                f"{args.run} was judged with another ruler. Not the same:\n{told}\nTake {kept} away to do it anew."
+            )
+        if was or not marked:  # marks from before there were rulers stay without one
+            ruler.keep(args.run, "judged", now)
         todo = [(p, t) for p, t in chosen if args.only or p.stem not in marked]
         found = asyncio.run(_all([t for _, t in todo], args.model, args.workers))
         marked |= {p.stem: v for (p, _), v in zip(todo, found, strict=True) if v}

@@ -25,7 +25,7 @@ import traceback
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from pathlib import Path
 
-from evals import bank_cases, client, money, threads, world
+from evals import bank_cases, client, money, ruler, threads, world
 from evals.cases import CASES, Case
 from evals.checks import EVERY, MCP_ONLY
 from evals.held_out import HELD_OUT
@@ -202,6 +202,7 @@ def main() -> None:
     folder = OUT / args.name
     folder.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
+    made = ruler.made()  # before the first answer, because others may change files while this runs
     running: set[Future] = set()
     # A new process every few conversations, so that nothing a coach leaves open piles up.
     broken = 0
@@ -237,6 +238,7 @@ def main() -> None:
                     "effort": args.effort,
                     "route": args.route,
                     "part": args.part,
+                    "made": made,
                 }
                 kept = meta | {"summary": summary(rows), "rows": rows}
                 (folder / "scores.json").write_text(json.dumps(kept, indent=1), encoding="utf-8")

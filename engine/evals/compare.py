@@ -4,6 +4,7 @@
 
 Only the questions both runs asked are counted. A model does not answer the same way twice, so the share comes with
 the range it could be by luck, and a change with how likely luck alone would give one as large.
+When the judge marked them in two ways, with other words or as another model, it says so and stops (`ruler.py`).
 """
 
 import json
@@ -11,7 +12,7 @@ import math
 import statistics
 import sys
 
-from evals import money
+from evals import money, ruler
 from evals.judge import MARKS
 
 
@@ -57,9 +58,11 @@ def report(before: str, after: str) -> str:
            _line("Every check by code held", [(not a[k]["failed"], not b[k]["failed"]) for k in both])]  # fmt: skip
     judged = [k for k in both if a[k]["marks"] and b[k]["marks"]]
     if judged:
+        warning = ruler.hold(before, after, "judged")
         out.append(_line("All five marks of the judge", [
             tuple(all(x[k]["marks"][m] for m in MARKS) for x in (a, b)) for k in judged]))  # fmt: skip
         out += [_line(f"Judge: {m}", [(a[k]["marks"][m], b[k]["marks"][m]) for k in judged]) for m in MARKS]
+        out += [f"| {warning} | | | | | |"] * bool(warning)
     for title, of in (("Seconds", "seconds"), ("Words", "words"), ("Tool calls", "calls")):
         middle = [statistics.median(x[k][of] for k in both) for x in (a, b)]
         out.append(f"| {title}, median | {middle[0]:.0f} | {middle[1]:.0f} | | | |")

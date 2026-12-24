@@ -15,11 +15,11 @@ import asyncio
 import json
 import re
 import statistics
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from chess_coach import harness
-from evals import client, judge, money, threads
+from evals import client, judge, money, ruler, threads
 from evals.threads import Point, Thread, points
 
 MARK = harness.step("mark")  # how Jev and Claude are asked, and what their answers count
@@ -55,6 +55,11 @@ class Mark:
 
 
 # ---------- what the marker gets ----------
+
+
+def sure(mark: float | str | bool) -> float:
+    """How sure a marker is of a yes. Claude gives the words that show it, and nothing for a no."""
+    return float(mark) if isinstance(mark, (int, float)) else float(bool(mark))
 
 
 def _line(moves: list[dict]) -> str:
@@ -152,15 +157,31 @@ def paper(states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]
     return "\n".join(out)
 
 
+def _plain(text: str) -> str:
+    """Only the letters and figures, so that a quote is not refused for a comma, a curly mark or a line end."""
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def stands_in(quote: str, state: dict) -> bool:
+    """Whether the words a marker gives for its yes are in the answer or in what the app showed beside it."""
+    there = _plain(" ".join([state["answer"], *state["shown_beside_it"]]))
+    parts = [_plain(part) for part in re.split(r"\.\.\.(?=\s|$)|\u2026", quote)]  # but "...Nf6" is a move of Black's
+    return any(parts) and all(f" {part} " in f" {there} " for part in parts if part)
+
+
 async def by_claude(
     states: list[dict], asked: list[tuple[Sequence[Point], Sequence[Point]]], model: str
-) -> list[dict[str, float]]:
-    """The same for every answer of a conversation in one go."""
+) -> list[dict[str, str | bool]]:
+    """For every answer of a conversation in one go: the words of the answer behind each yes, and False for a no. A yes
+    whose words are not in the answer is a no."""
     text = await judge.reply(FOR_CLAUDE, paper(states, asked), model)
     said = json.loads(re.split(r"```(?:json)?", text)[-2] if "```" in text else text)
     out = []
-    for i, (found, (want, never)) in enumerate(zip(said, asked, strict=True)):
-        yes = [float(found[n]) for n, _ in _ids(want, never, chr(ord("a") + i))]
+    for i, (state, found, (want, never)) in enumerate(zip(states, said, asked, strict=True)):
+        quotes = [found[n] for n, _ in _ids(want, never, chr(ord("a") + i))]
+        yes = [q if isinstance(q, str) and stands_in(q, state) else False for q in quotes]
+        if made_up := [q for q, y in zip(quotes, yes, strict=True) if q and not y]:
+            print(f"Not in the answer, so it does not count: {made_up}"[:300], flush=True)
         keys = [f"want{k}" for k in range(len(want))] + [f"never{k}" for k in range(len(never))]
         out.append(dict(zip(keys, yes, strict=True)))
     return out
@@ -169,11 +190,11 @@ async def by_claude(
 # ---------- the score ----------
 
 
-def marks(thread: Thread, turn: int, yes: dict[str, float]) -> list[Mark]:
+def marks(thread: Thread, turn: int, yes: dict[str, float | str]) -> list[Mark]:
     want, never = points(thread, turn)
     own = thread.turns[turn]
-    out = [Mark(p, False, i < len(own.want), yes[f"want{i}"]) for i, p in enumerate(want)]
-    return out + [Mark(p, True, i < len(own.never), yes[f"never{i}"]) for i, p in enumerate(never)]
+    out = [Mark(p, False, i < len(own.want), sure(yes[f"want{i}"])) for i, p in enumerate(want)]
+    return out + [Mark(p, True, i < len(own.never), sure(yes[f"never{i}"])) for i, p in enumerate(never)]
 
 
 def of_turn(found: Sequence[Mark]) -> float:
@@ -186,7 +207,22 @@ def of_thread(turns: Sequence[Sequence[Mark]]) -> float:
     return sum(map(of_turn, turns)) / len(turns)
 
 
-async def of_talk(thread: Thread, talk: dict, marker: str, model: str) -> list[dict[str, float]]:
+def ruler_of(marker: str, model: str, names: Iterable[str]) -> dict:
+    """What decides the marks of these conversations (`ruler.py`)."""
+    from chess_coach.coach import jev
+
+    known = threads.threads_by_name()
+    asked = {n: [[t.says, points(known[n], i), [f["fact"] for f in t.facts]] for i, t in enumerate(known[n].turns)]
+             for n in names}  # fmt: skip
+    plain = json.loads(json.dumps(asked, default=lambda point: [point.text, point.weight]))
+    words = {"the words that ask the marker": [FOR_CLAUDE] if marker == "claude" else [TO_DO, NOT_TO_DO],
+             "the numbers that make a mark": [MET, NEVER_COSTS]}  # fmt: skip
+    if marker == "claude":
+        return ruler.of(model, ruler.claude_code(), words, plain)
+    return ruler.of(jev.MODEL, "Jev", words, plain)
+
+
+async def of_talk(thread: Thread, talk: dict, marker: str, model: str) -> list[dict[str, float | str]]:
     """The marks of `marker`, `jev` or `claude`, for every answer of a conversation that was kept."""
     states = [given(thread, talk, i) for i in range(len(talk["turns"]))]
     asked = [points(thread, i) for i in range(len(talk["turns"]))]
@@ -217,6 +253,13 @@ def of_run(run: str, marker: str) -> dict[str, float]:
 def spread(values: Sequence[float]) -> float:
     """How far a mean of so many conversations may be off by the choice of conversations, 95 times of 100."""
     return 1.96 * statistics.stdev(values) / len(values) ** 0.5 if len(values) > 1 else 0.0
+
+
+def difference(before: dict[str, float], after: dict[str, float]) -> tuple[float, float, int]:
+    """How much better the second run is on the conversations that both have, how far that may be off by luck, and how
+    many those are. Conversation by conversation, because one is far harder than another."""
+    both = [after[name] - before[name] for name in after if name in before]
+    return (statistics.mean(both), spread(both), len(both)) if both else (0.0, 0.0, 0)
 
 
 def in_a_line(run: str, marker: str) -> str:
@@ -258,7 +301,7 @@ async def agree(marker: str, model: str, times: int) -> str:
         async with gate:
             if marker == "jev":
                 return await by_jev(row["state"], want, never)
-            return (await by_claude([row["state"]], [(want, never)], model))[0]
+            return {at: sure(yes) for at, yes in (await by_claude([row["state"]], [(want, never)], model))[0].items()}
 
     rounds = [await asyncio.gather(*(one(row) for row in rows)) for _ in range(times)]
     out = ["| Points | Seen as done | Seen as not done | Together | Kappa |", "|---|---|---|---|---|"]

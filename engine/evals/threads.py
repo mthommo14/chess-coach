@@ -3,6 +3,7 @@
     uv run python -m evals.threads check                   every conversation can be read, and its facts hold
     uv run python -m evals.run --door app --part threads   asks the coach all of them
     uv run python -m evals.threads mark <run>              Jev marks the answers; `--by claude` does it on the login
+    uv run python -m evals.blame <run>                     which step lost each point that was missed
     uv run python -m evals.threads report <run> [<before>] one page to read, alone or beside an earlier run
     uv run python -m evals.threads agree                   how well a marker agrees with the marks made by hand
     uv run python -m evals.threads from-traces             the last kept conversation as the draft of a file
@@ -231,7 +232,8 @@ def marks_file(run: str, marker: str) -> Path:
     return money.OUT / run / f"marks-{marker}.json"
 
 
-def kept_marks(run: str, marker: str) -> dict[str, list[dict[str, float]]]:
+def kept_marks(run: str, marker: str) -> dict[str, list[dict[str, float | str]]]:
+    """By conversation and by turn: how sure Jev was of each point, or the words that Claude gave for its yes."""
     path = marks_file(run, marker)
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
@@ -247,9 +249,15 @@ def _own_data() -> None:
 
 
 async def _mark_all(run: str, marker: str, model: str, workers: int, again: bool) -> None:
-    from evals import marking
+    from evals import marking, ruler
 
-    done, found = {} if again else kept_marks(run, marker), threads_by_name()
+    done, found, asked = {} if again else kept_marks(run, marker), threads_by_name(), talks(run)
+    now, was = marking.ruler_of(marker, model, {name for name, _ in asked}), ruler.kept(run, f"marks-{marker}")
+    if done and was and (other := ruler.differences(was, now)):
+        told = "\n".join(f"- {what}" for what in other)
+        sys.exit(f"{run} was marked with another ruler. Not the same:\n{told}\nMark all of it again with --again.")
+    if was or not done:  # marks from before there were rulers stay without one
+        ruler.keep(run, f"marks-{marker}", now)
     gate = asyncio.Semaphore(workers)
 
     async def one(name: str, n: int, talk: dict) -> None:
@@ -267,7 +275,7 @@ async def _mark_all(run: str, marker: str, model: str, workers: int, again: bool
             turns = [marking.marks(found[name], i, yes) for i, yes in enumerate(done[key])]
             print(f"{marking.of_thread(turns):.2f}  {key}", flush=True)
 
-    await asyncio.gather(*(one(name, n, talk) for (name, n), talk in talks(run).items()))
+    await asyncio.gather(*(one(name, n, talk) for (name, n), talk in asked.items()))
 
 
 def _mark(args: argparse.Namespace) -> None:
@@ -289,6 +297,12 @@ def _report(args: argparse.Namespace) -> None:
     from evals import page
 
     print(page.write(args.name, args.before))
+
+
+def _from_traces(args: argparse.Namespace) -> None:
+    from evals import draft
+
+    print(f"{draft.last(args.back)}\nIt holds a player's own words. What to do with it stands at its top.")
 
 
 def main() -> None:
@@ -319,6 +333,10 @@ def main() -> None:
     one.add_argument("name")
     one.add_argument("before", nargs="?", help="an earlier run to put beside it")
     one.set_defaults(run=_report)
+
+    one = do.add_parser("from-traces", help="a conversation that was really had, as the draft of a file")
+    one.add_argument("--back", type=int, default=1, help="1 is the last one, 2 the one before it")
+    one.set_defaults(run=_from_traces)
 
     args = ap.parse_args()
     args.run(args)

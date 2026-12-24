@@ -33,6 +33,8 @@ uv run python -m evals.finding                                  # does the searc
 | `tuning` | 264 | The bank's questions to improve the coach on |
 | `held_out` | 178 | The bank's questions that nothing may be tuned on. Run them once, at the end |
 | `held-out` | 14 | The older set that was kept apart, before there was a bank |
+| `threads` | 51 | Conversations of two to five turns, [marked in shades](#conversations-marked-in-shades) |
+| `threads_held_out` | 24 | The same, kept apart. Nothing may be tuned on them |
 
 The bank has its own [README](bank/README.md), with a proof for every fact.
 
@@ -86,6 +88,54 @@ To add one:
 9. Do not change a point because the coach failed it. If the point itself was unfair, change it and say so in the file, with the date.
 
 `threads/held_out/` has the same kind of files, by somebody else. Nobody reads them while changing the coach.
+
+### Ask, mark and read them
+
+```
+uv run python -m evals.run --door app --part threads --name <run> --model deepseek/deepseek-v4.1-flash-1214 --budget 1
+uv run python -m evals.threads mark <run>                # Jev, for about half a cent; --by claude on the login
+uv run python -m evals.blame <run>                       # which step lost each point
+uv run python -m evals.blame <run> --replay 3 --budget 1 # and the proof: asked again with the right passage put in
+uv run python -m evals.threads report <run> [<before>]   # one page, alone or beside an earlier run
+uv run python -m evals.threads from-traces               # the last conversation you really had, as a draft
+```
+
+- Each point is a yes or a no. The shade comes from the weights: an answer has the share of its weights that it met, less a tenth for each weight of a thing that must not happen.
+- The words and numbers of the marks are in `../src/chess_coach/harness/7-mark.md`.
+- `from-traces` writes to `.scratch_evals/drafts/`, which git ignores, because a draft holds a player's own words. Take out what tells who it was before you move it here.
+- Each run keeps the commit and the harness it was made with, and each file of marks what it was measured with. `evals.compare` and the report stop when two runs were measured differently, and say what differs.
+
+### How far to trust the markers
+
+`uv run python -m evals.threads agree` asks a marker about the 252 points of 53 answers in `threads/labels.jsonl`, which were marked by hand first.
+Nineteen of the answers are made up, so that things that must not happen do happen.
+
+| Marker | Done, seen as done | Not done, seen as not done | Must not happen and did, seen | Did not, seen | Together | Kappa |
+|---|---|---|---|---|---|---|
+| Jev | 97 of 104 | 56 of 65 | 21 of 21 | 59 of 62 | 92% | 0.85 |
+| Claude, quoting the words behind each yes | 96 of 104 | 63 of 65 | 19 of 21 | 62 of 62 | 95% | 0.90 |
+
+- **The hand was that of the agent that wrote the points, and not of a person.** Mark 30 answers yourself before this decides something that matters.
+- Jev marks the same answer nearly the same way each time: a mark moves by 0.02, and 5 of 252 points change between yes and no.
+- Jev is the milder one. On the first run it called 69 of the 194 points done that Claude called missing. So let Claude mark as well what Jev itself had a part in, such as a change in what it lets in.
+
+### Which step lost it
+
+- `evals.blame` counts a point as lost when every marker of the run says so, and looks for the first step that should have brought it, in what the turn kept of itself.
+- That is a guess. About four of five were right when 81 of them were read by hand, before the order of the steps was mended once. What it says of the search and of the checks is the weakest.
+- `--replay` asks the turn again with the right passage and as often without. Only what comes with the passage and not without it was lost by the search or the choice.
+- Compare the two ways of asking again with each other, and never with the first answer: the turns were chosen because they went badly, so they get better by themselves.
+
+### The first line, 24 December 2026
+
+The coach at `7afa572` with DeepSeek V4.1 Flash, before anything was chosen for it by Jev: 51 conversations, asked once each.
+
+| | Marked by Jev | Marked by Claude, without quotes |
+|---|---|---|
+| The mean mark, and how far the choice of conversations may move it | 0.73, 0.04 | 0.68, 0.05 |
+
+Forty of the turns that lost the most were asked again, three times each way: 0.61 without the right passage and 0.64 with it.
+The difference is 0.02 before rounding, give or take 0.04, so it may be luck.
 
 ## What code checks
 
