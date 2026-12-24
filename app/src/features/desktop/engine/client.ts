@@ -33,6 +33,8 @@ export interface EnginePort {
 const START_MS = 30_000;
 /** A search that is this long over its time has died with its worker. */
 const OVERDUE_MS = 15_000;
+/** A timer that goes off this long after its moment was held up: the computer slept, or a phone had put the page aside. */
+const SLEPT_MS = 2_000;
 
 export class EngineClient {
   private port: EnginePort | null = null;
@@ -151,7 +153,11 @@ export class EngineClient {
 
   private watch(ms: number | null) {
     if (this.watchdog) clearTimeout(this.watchdog);
-    this.watchdog = ms === null ? null : setTimeout(() => this.fail(), ms);
+    this.watchdog = null;
+    if (ms === null) return;
+    const due = Date.now() + ms;
+    // The engine slept as well, and has its time once more.
+    this.watchdog = setTimeout(() => (Date.now() - due > SLEPT_MS ? this.watch(ms) : this.fail()), ms);
   }
 
   private fail() {

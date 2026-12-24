@@ -192,6 +192,26 @@ test('an engine that runs is left alone when the page reads everything again', (
   expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 9 });
 });
 
+test('an engine that slept with the computer has time to answer when both are awake again', () => {
+  const { engine, port } = open();
+  engine.look([look(A)]);
+  port().say(info(25, 9));
+  jest.setSystemTime(Date.now() + 60 * 60_000);
+  jest.advanceTimersByTime(20_000);
+  expect(engine.get().status).toBe('ready');
+  port().say(info(31, 18));
+  port().say('bestmove e2e4');
+  expect(analysisOf(engine.get(), A)).toMatchObject({ depth: 18, finished: 18 });
+});
+
+test('an engine that does not wake up with the computer counts as failed', () => {
+  const { engine } = open();
+  engine.look([look(A)]);
+  jest.setSystemTime(Date.now() + 60 * 60_000);
+  jest.advanceTimersByTime(60_000);
+  expect(engine.get().status).toBe('failed');
+});
+
 test('an engine that stops answering counts as failed', () => {
   const { engine } = open();
   engine.look([look(A)]);
