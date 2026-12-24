@@ -1,7 +1,7 @@
 ---
 title: Counting captures on a square
 level: beginner
-keywords: attackers and defenders, how many attackers, who wins the trade, protected piece, count the exchanges, how many attackers and defenders, can I win this pawn, who wins if we all trade
+keywords: attackers and defenders, how many attackers, who wins the trade, protected piece, count the exchanges, how many attackers and defenders, can I win this pawn, who wins if we all trade, take back with the pawn or the piece, recapture with the pawn, which piece do I take back with, how to recapture
 patterns: hung_moved_piece, left_piece_hanging, lost_material, missed_free_material
 themes: hangingPiece
 related: tactics/hanging-pieces, pieces/piece-values, tactics/x-ray
@@ -22,6 +22,10 @@ Either side may stop when going on would lose, so work out the best place to sto
 - I counted the captures right and still lost a piece in the middle. What went wrong?
   Most often one side did not have to take back.
   At every step ask whether either of you has a check, a bigger capture or a threat in between, and only then count on.
+- Do I take back with a pawn or with a piece?
+  First look whether they can take again: then the cheapest piece is the safest, and that is a pawn.
+  If nobody can take again, ask what each choice opens and spoils.
+  Pawns that take towards the centre are usually good, and a pawn in front of your king should stay.
 
 ## Practise
 

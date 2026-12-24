@@ -1,7 +1,7 @@
 ---
 title: Decoy
 level: improver
-keywords: attraction, lure a piece onto a square, drag the king out, magnet, lure a piece to a bad square
+keywords: attraction, lure a piece onto a square, drag the king out, magnet, lure a piece to a bad square, what does attraction mean, attraction puzzle, magnet sacrifice
 patterns: missed_tactic, missed_mate
 themes: attraction
 related: tactics/deflection, tactics/fork, mates/smothered-mate
@@ -12,6 +12,14 @@ The bait is a sacrifice, and the piece that is pulled is usually the king or the
 After it arrives there is a fork, a pin or a mate that was not there before.
 To find one, imagine where you would like the enemy king to stand, and ask whether you can force it there.
 A deflection is about what the piece leaves behind; a decoy is about where it lands.
+
+## Asked
+
+- What is a decoy, or attraction in puzzles?
+  You force a piece, mostly the king or the queen, onto a square where something bad happens to it.
+  It usually costs a sacrifice they have to take.
+  Puzzles call this attraction.
+  Ask where you would like the enemy king to stand, and whether a check can put him there.
 
 ## Boards
 

@@ -1,7 +1,7 @@
 ---
 title: Back-rank mates
 level: beginner
-keywords: back rank, luft, escape square, rook mates on the back rank, own pawns block the king, mate on the first row, make luft, king has no escape square, king stuck behind his pawns
+keywords: back rank, luft, escape square, rook mates on the back rank, own pawns block the king, mate on the first row, make luft, king has no escape square, king stuck behind his pawns, what is luft, give the king air, air for the king, make a hole for the king
 patterns: walked_into_mate, missed_mate
 themes: backRankMate
 related: mates/ladder-mate, strategy/king-safety
@@ -17,6 +17,9 @@ Make it when nothing urgent is happening, and check that it does not weaken the 
 - What is a back-rank mate, and how do I stop it?
   A rook or queen reaches the last row while the king is shut in by his own pawns.
   Move one of those pawns a step when nothing is urgent, and check who guards the row before your last rook leaves it.
+- What does luft mean?
+  Luft is German for air: a square your castled king can step to, made by pushing a pawn in front of him one step.
+  With it, a rook or queen on the back row is only a check and not mate.
 
 ## Boards
 

@@ -1,7 +1,7 @@
 ---
 title: The knight: how to use it
 level: beginner
-keywords: how does the knight move, L shape, jumps over pieces, where do knights belong, knight on the rim is dim, outpost, where should knights go, best squares for a knight, can the knight jump over pieces
+keywords: how does the knight move, L shape, jumps over pieces, where do knights belong, knight on the rim is dim, outpost, where should knights go, best squares for a knight, can the knight jump over pieces, get the knight across the board, knight route, how many moves for a knight, knight moves counting, move the horse quickly, knight next square
 themes: fork
 related: tactics/fork, strategy/outposts, pieces/bishop-or-knight
 ---
@@ -25,6 +25,10 @@ It is slow over long distances, and strong in blocked positions where bishops an
   On the edge it reaches four squares or fewer, and in the middle it reaches eight.
   So it does half the work there.
   Bring it towards the centre, unless on the edge it has a clear job.
+- How do I find the quickest way for a knight?
+  Look at the colour first: a square of the other colour takes an odd number of moves, and one of the same colour an even number.
+  The square right beside it takes three moves, and two squares straight ahead takes two.
+  No square is ever more than six moves away.
 
 ## Boards
 

@@ -1,7 +1,7 @@
 ---
 title: Pins
 level: beginner
-keywords: absolute pin, relative pin, pinned piece, piece stuck in front of the king, piece cannot move, cannot move because the king is behind, how to get out of a pin
+keywords: absolute pin, relative pin, pinned piece, piece stuck in front of the king, piece cannot move, cannot move because the king is behind, how to get out of a pin, pin on my knight, my knight is pinned, get out of a pin on my knight, unpin, break the pin
 patterns: missed_tactic, allowed_tactic
 themes: pin
 related: tactics/skewer, mates/legal

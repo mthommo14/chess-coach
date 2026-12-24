@@ -1,7 +1,7 @@
 ---
 title: Perpetual check
 level: improver
-keywords: endless checks, keep checking, draw by checks, save a lost game, forever check, keep checking forever, never ending checks
+keywords: endless checks, keep checking, draw by checks, save a lost game, forever check, keep checking forever, never ending checks, he keeps checking me, stop the checks, escape the checks
 patterns: endgame_slip
 themes: equality
 related: rules/threefold, strategy/defending, tactics/mating-attack
@@ -17,6 +17,11 @@ If you are the one who is ahead, bring your king to shelter before you go huntin
 - How do I save a lost game with perpetual check?
   Keep giving check so that the king never gets away, and the position comes back three times: a draw.
   The queen does it best, against a king that has lost its pawns.
+- They keep giving me check. How do I get out of it?
+  Walk your king towards your own pieces or pawns, and look for a square where a check can be blocked.
+  Blocking with a check of your own is best.
+  You can also give something back to trade queens.
+  If none of that works, the position comes back three times and it is a draw.
 
 ## Boards
 

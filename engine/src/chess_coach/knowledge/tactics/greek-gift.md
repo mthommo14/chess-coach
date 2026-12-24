@@ -1,7 +1,7 @@
 ---
 title: The Greek gift
 level: club
-keywords: Bxh7 sacrifice, greek gift sacrifice, sacrifice my bishop on h7, bishop sac on h7 check, Ng5 Qh5, classical bishop sacrifice, Bxh2, bishop takes h7, bishop sacrifice on h7
+keywords: Bxh7 sacrifice, greek gift sacrifice, sacrifice my bishop on h7, bishop sac on h7 check, Ng5 Qh5, classical bishop sacrifice, Bxh2, bishop takes h7, bishop sacrifice on h7, double bishop sacrifice, two bishop sacrifice, bishop takes h7 and g7
 patterns: missed_tactic, missed_mate, walked_into_mate
 themes: kingsideAttack, sacrifice
 related: tactics/mating-attack, games/lasker-bauer, strategy/king-safety
@@ -27,6 +27,10 @@ If it goes to g6, look for Qg4, h4 or Qd3 with check, and calculate before you s
   It is a bishop sacrifice on h7 against a castled king, followed by a knight check on g5 and the queen coming to h5.
   It works when the king finds no shelter and no black piece can come to guard h7.
   Look for those defenders first.
+- What is the double bishop sacrifice?
+  First one bishop takes on h7 with check, and then the other takes on g7, so that the king has no pawns left.
+  The queen gives the checks and a rook comes over to finish.
+  It needs a rook that can reach the g-file or h-file quickly, so look for that before you start.
 
 ## Boards
 

@@ -1,7 +1,7 @@
 ---
 title: Forks
 level: beginner
-keywords: double attack, knight fork, royal fork, attack two pieces at once, two threats in one move, knight attacks two pieces
+keywords: double attack, knight fork, royal fork, attack two pieces at once, two threats in one move, knight attacks two pieces, is a double attack a fork, pawn fork, pawn attacks two pieces, stop pawn forks, family fork
 patterns: missed_tactic, allowed_tactic
 themes: fork
 related: pieces/knight, tactics/skewer
@@ -25,6 +25,14 @@ To find knight forks, look for two targets on squares of the same colour, one kn
 - Which pieces can fork?
   Every piece can fork, even a pawn or the king.
   Knights are the most famous for it, because nothing can block them, and a queen, rook or bishop they attack does not attack them back.
+- Is a double attack the same as a fork?
+  Nearly.
+  A fork is one piece that attacks two things.
+  A double attack is any move that makes two threats at once, and they can come from two different pieces, as in a discovered attack.
+- How do I stop walking into pawn forks?
+  Before you put two pieces on the same row with one file between them, ask whether a pawn can step up in front of them.
+  It attacks both at once, and it is worth less than either.
+  Look at this most when their middle pawns are free to move.
 
 ## Boards
 

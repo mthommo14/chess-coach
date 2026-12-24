@@ -1,7 +1,7 @@
 ---
 title: The rook: how to use it
 level: beginner
-keywords: how does the rook move, castle piece, tower, how do I use my rooks, connect rooks, get rooks into the game, how to use rooks, where to put rooks, how many points is a rook, connecting rooks
+keywords: how does the rook move, castle piece, tower, how do I use my rooks, connect rooks, get rooks into the game, how to use rooks, where to put rooks, how many points is a rook, connecting rooks, connect the rooks, what are connected rooks
 patterns: quiet_mistake
 related: strategy/open-files, strategy/seventh-rank, endgames/rook-activity
 ---
@@ -24,3 +24,7 @@ Its great moments are the enemy's second row, and the endgame.
   You move a rook up a few rows and then sideways, so that it joins the attack in front of its own pawns.
   A common one is rook to e3 and then to g3 or h3.
   Do it when the centre is quiet, so that it cannot be chased.
+- What does it mean to connect the rooks?
+  Nothing stands between your two rooks on the back row, so they protect each other.
+  You get there by bringing out the knights, bishops and queen, and castling.
+  It is a good sign that your opening is finished.

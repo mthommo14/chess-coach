@@ -1,7 +1,7 @@
 ---
 title: Checks, captures and threats
 level: beginner
-keywords: calculation, candidate moves, blunder check, checks captures threats, what to look for each move, how do I find tactics
+keywords: calculation, candidate moves, blunder check, checks captures threats, what to look for each move, how do I find tactics, find tactics in my games, tactics only in puzzles, never see tactics in games, which tactics first, tactics to learn first, what is a candidate move, candidate moves meaning
 patterns: missed_check, missed_free_material, missed_mate, quiet_mistake
 related: training/calculation, training/blunder-check
 ---
@@ -36,6 +36,18 @@ A forcing move is not automatically a good one, but you cannot reject a move you
   It is a move without a check or a capture that still carries a strong threat.
   It is easy to miss, because we look for noise.
   When your checks run out, ask which quiet move would threaten something they cannot stop.
+- Which tactics should I learn first?
+  Start with pieces that stand unprotected, then forks, pins and skewers, and mate on the back row.
+  They decide most games between beginners.
+  Take one idea at a time, until you see it without looking for it.
+- Why do I find tactics in puzzles but not in my games?
+  In a game nobody tells you that there is something to find.
+  Use signs instead: an unprotected piece, a king with few squares, or two pieces on one line.
+  When you see one, stop and look at every check and capture.
+- What are candidate moves?
+  They are the two or three moves that look worth thinking about, chosen before you go deep into any of them.
+  Checks, captures and threats come first.
+  It stops you from following the first idea for five minutes and missing a better one.
 
 ## Practise
 

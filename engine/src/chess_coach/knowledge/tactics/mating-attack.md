@@ -1,7 +1,7 @@
 ---
 title: Attacking the king
 level: improver
-keywords: mate, king hunt, sacrifice, castled king, how to attack the king, attacking the castled king, bring more pieces to the king
+keywords: mate, king hunt, sacrifice, castled king, how to attack the king, attacking the castled king, bring more pieces to the king, defend against an attack, stop a mating attack, my king is under attack, he is attacking my king
 patterns: missed_mate, walked_into_mate
 themes: mateIn2, exposedKing
 related: tactics/greek-gift, strategy/pawn-storm, mates/smothered-mate
@@ -29,6 +29,10 @@ If you cannot see the win or a safe way back, bring another piece instead.
   Bring more attackers than there are defenders near the king, as a rule at least three pieces.
   One or two alone are usually traded or chased.
   If a piece is still at home, bring it first.
+- How do I defend against an attack on my king?
+  Find the exact threat first, because one precise move often stops it.
+  Then trade the pieces that attack, most of all the queens, and bring one more defender near the king.
+  Do not push the pawns in front of him unless you have to.
 
 ## Practise
 
