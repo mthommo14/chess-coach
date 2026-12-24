@@ -177,7 +177,7 @@
 }
 /* On a low phone nothing stands under the board, and everything keeps to one line, so that there is room for the answers.
    geometry.ts has the same height. */
-@media (max-height: 720px) {
+@media (max-height: 800px) {
   .app.first[data-hold='phone'] .under-it {
     display: none;
   }

@@ -344,6 +344,7 @@ test.each([
   [1100, 800, 'table', 664],
   [390, 844, 'phone', 384],
   // All four answers are seen.
+  [360, 740, 'phone', 296],
   [390, 664, 'phone', 224],
   [320, 568, 'phone', 224],
   [844, 390, 'side', 352],
