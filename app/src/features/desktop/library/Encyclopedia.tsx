@@ -1,8 +1,5 @@
 // The encyclopedia: looking something up in one's own words, its topics, one topic, and one note. The board beside it
 // shows what a note is about.
-import '../styles/lessons.css';
-import '../styles/encyclopedia.css';
-
 import { useEffect, useRef, useState } from 'react';
 
 import type { Encyclopedia as Book, NoteSummary } from '@/api/types';

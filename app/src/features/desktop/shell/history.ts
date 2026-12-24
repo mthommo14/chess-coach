@@ -45,7 +45,7 @@ function write(entry: Entry) {
 }
 
 function add(entry: Entry) {
-  // The router of the phone app writes over the first entry when the page starts.
+  // The entry that the browser made for the page says nothing yet.
   if (!read()) write(here);
   here = entry;
   window.history.pushState({ place: entry }, '', address(entry));
@@ -111,9 +111,7 @@ function show(spot: Spot | null, way: number) {
   else if (way !== 0 && here.at + way >= 0) go(way, 'on');
 }
 
-function onPopState(event: PopStateEvent) {
-  // The router of the phone app has no part in the workspace, and would write over the entry.
-  event.stopImmediatePropagation();
+function onPopState() {
   const from = here;
   const quietly = moving === 'quietly';
   moving = null;
@@ -138,7 +136,7 @@ function onPopState(event: PopStateEvent) {
 if (typeof window !== 'undefined' && window.history) {
   here = read() ?? FIRST;
   over.onChange(settleSoon);
-  window.addEventListener('popstate', onPopState, true);
+  window.addEventListener('popstate', onPopState);
 }
 
 /** The app is on show: goes where the address leads, and from then on the history follows. Gives back what ends it. */

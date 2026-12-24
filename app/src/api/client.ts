@@ -1,14 +1,13 @@
 // A small typed client for docs/api.md. Every call goes to `/api/...` on the dev server
 // the app was loaded from, which proxies to the backend.
 
-import { fetch as streamingFetch } from 'expo/fetch';
-
 import { apiOrigin } from './origin';
 import { playerHeaders } from './player';
 import { coachIs, heard, missed } from './server';
 import { isChatEvent } from './shapes';
 import { isHosted, sessionEnded } from './site';
 import { readChatStream, type ReadChatStreamResult } from './sse';
+import { streamingFetch } from './stream';
 import type {
   Account,
   AiGame,

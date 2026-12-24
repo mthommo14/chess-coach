@@ -1,6 +1,4 @@
 // The box to look something up in, and what was found under it. The first thing found is one press of Enter away.
-import '../../styles/encyclopedia.css';
-
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 import type { EncyclopediaFound, NoteSummary } from '@/api/types';

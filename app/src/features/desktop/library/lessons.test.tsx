@@ -9,8 +9,6 @@ import { START_FEN } from '../store/model';
 import { Encyclopedia } from './Encyclopedia';
 import { Lessons } from './Lessons';
 
-jest.mock('../styles/lessons.css', () => ({}));
-jest.mock('../styles/encyclopedia.css', () => ({}));
 // Drawn once and to a text, so what is known already has to be there at once.
 jest.mock('../resource', () => {
   const real = jest.requireActual<typeof import('../resource')>('../resource');

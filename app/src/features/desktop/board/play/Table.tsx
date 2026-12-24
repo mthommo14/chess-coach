@@ -9,7 +9,6 @@ import { closeWindow, focusBoard, useOpen } from './open';
 import { beginningOf } from './said';
 import { SetUpWindow } from './SetUpWindow';
 
-import '../../styles/play.css';
 
 /** What opened it can be gone by now, such as the button of a message. */
 function close() {

@@ -1,7 +1,5 @@
 // The page of progress: what comes up again and again, how sure that is, and what to do about it. The board beside it
 // stands where it last happened, before the move, and waits for a better one.
-import '../styles/progress.css';
-
 import { useRef, useState } from 'react';
 
 import { useSite } from '@/api/site';

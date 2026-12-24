@@ -1,8 +1,5 @@
 // The page of puzzles: the brilliant move of the day, brilliant moves of every kind, the player's own, what comes back,
 // and everything else by its idea. Whatever is pointed at is a puzzle on the board, ready to be solved there.
-import '../styles/lessons.css';
-import '../styles/puzzles.css';
-
 import { useRef, useState } from 'react';
 
 import type { BrilliantPage, LevelName, PuzzleSetSummary, PuzzleStarts, TrainingOptions } from '@/api/types';

@@ -5,6 +5,16 @@ declare module 'react-dom' {
   export function flushSync<T>(change: () => T): T;
 }
 
+declare module 'react-dom/client' {
+  import type { ReactNode } from 'react';
+
+  export interface Root {
+    readonly render: (node: ReactNode) => void;
+    readonly unmount: () => void;
+  }
+  export function createRoot(box: Element): Root;
+}
+
 /** Used by tests alone. */
 declare module 'react-dom/server' {
   import type { ReactNode } from 'react';

@@ -1,7 +1,5 @@
 // The page of AI games: the one that is going on, a new one to start, and those that are over. The board beside it shows
 // the game that goes on, or the one that is pointed at, at the move it turned on.
-import '../styles/ai.css';
-
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@/api/client';

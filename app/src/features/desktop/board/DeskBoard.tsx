@@ -20,7 +20,6 @@ import { Promotion } from './Promotion';
 import { piecesOf } from './said';
 import { playSound, soundOf } from './sound';
 
-import '../styles/stage.css';
 
 /** How far a press may wander and still be a press. A finger is less steady than a mouse. */
 const SLACK = { mouse: 3, touch: 8 } as const;

@@ -1,7 +1,5 @@
 // The page about the player: who they are and how well they play, how the app looks and how the coach behaves. The board
 // beside it shows every choice at once.
-import '../styles/you.css';
-
 import { useRef, useState } from 'react';
 
 import { NEWCOMER_URL } from '@/api/player';

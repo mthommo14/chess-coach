@@ -14,7 +14,8 @@ The phone app needs no custom native build, and a browser no longer shows it.
 ## The web workspace
 
 `src/features/desktop/` is plain DOM with its own stylesheets, scoped under `.cc`.
-Only the `.web.tsx` routes load it, so the phone app never does.
+A browser begins in `index.web.tsx`, which loads this and nothing of the phone app, and Expo Go in `index.ts`, which loads the phone app and nothing of this.
+`src/web.test.ts` holds it to that.
 [docs/desktop-ux.md](docs/desktop-ux.md) is its design.
 
 - The threads are on the left, the board in the middle, and the talk with the coach or a page of the library on the right.
@@ -130,7 +131,8 @@ Text streams in small chunks, with `: ping` comments every 2 seconds; Stop (inte
 
 | Path | What it holds |
 |---|---|
-| `src/app/` | Routes: the phone app's Chat and Practice (`index.tsx`) and set list (`sets.tsx`), and the web workspace (`_layout.web.tsx`). |
+| `index.web.tsx`, `index.ts` | Where the browser begins, and where the phone app does. |
+| `src/app/` | The phone app's routes: Chat and Practice (`index.tsx`) and the set list (`sets.tsx`). |
 | `src/api/` | Types for `docs/api.md`, the client, the server-sent events reader and the dev-server origin. |
 | `src/features/chat/` | The chat: state reducer, provider (persistence, streaming, stop, retry, board events), the chat pane, feed, Markdown, tool rows, composer. |
 | `src/features/practice/` | The Practice board: its model (`practiceModel.ts`: what the board is used for, its moves, what the coach has seen, the board sent to the coach), provider (persistence, sets, answers and attempts), the pane, and the snapshot shown in the chat. |

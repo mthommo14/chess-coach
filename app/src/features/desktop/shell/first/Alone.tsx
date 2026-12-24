@@ -1,10 +1,4 @@
 // The page before there is an app: the name, a board and the sheet, each where it will be in the app.
-import '../../styles/page.css';
-import '../../styles/side.css';
-import '../../styles/stage.css';
-import '../../styles/sheet.css';
-import '../../styles/first.css';
-
 import type { CSSProperties, ReactNode } from 'react';
 
 import { Name } from '../../Brand';

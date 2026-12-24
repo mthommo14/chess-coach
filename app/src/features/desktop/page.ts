@@ -1,10 +1,5 @@
-// What every page of the web app stands on: the colours, the sizes and the shared parts, and the theme and the thread
-// on the page itself, so that everything in it takes them from there.
-import './styles/tokens.css';
-import './styles/base.css';
-import './styles/parts.css';
-import './styles/contrast.css';
-
+// What every page of the web app stands on: the theme and the thread on the page itself, so that everything in it takes
+// its colours from there.
 import { useLayoutEffect } from 'react';
 
 import { useScheme } from './scheme';

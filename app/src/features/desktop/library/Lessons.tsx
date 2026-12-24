@@ -1,8 +1,6 @@
 // The page of lessons. It begins with the one thing to do next, and has everything that was begun or can be. A step of
 // the path, a lesson with its lines and the choice of something new are places of their own in it. The board beside it
 // shows what is pointed at.
-import '../styles/lessons.css';
-
 import { useRef, useState, type ReactNode } from 'react';
 
 import type { Encyclopedia, GameSummary, LessonSummary, LevelName, Path, ProgressReport, WalkSummary } from '@/api/types';

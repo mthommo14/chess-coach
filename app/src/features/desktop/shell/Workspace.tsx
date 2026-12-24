@@ -1,12 +1,5 @@
 // The web app: the threads, the board, and the sheet with the talk or a page of the library. It is one workspace at every
 // width; on a phone the threads are in a drawer and the sheet is under the board.
-import '../styles/old.css';
-import '../styles/page.css';
-import '../styles/side.css';
-import '../styles/stage.css';
-import '../styles/sheet.css';
-import '../styles/pull.css';
-
 import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 
 import { linesOver, useAppearance, wornColor } from '../appearance';

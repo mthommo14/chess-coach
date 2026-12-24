@@ -166,7 +166,7 @@ What the coach says is read out once it is whole.
 | `coach/` | The talk, the text box, the answers to press and the scoresheet. |
 | `library/` | Games, Puzzles, Lessons, AI games, Encyclopedia, Progress and You. |
 | `shell/` | The three places, the search, the keys and the first visit. |
-| `styles/` | The stylesheets. `tokens.css` comes first. |
+| `styles/` | The stylesheets. `index.ts` imports them all, in the order that counts, and no other file imports one. |
 
 ## How to check it
 

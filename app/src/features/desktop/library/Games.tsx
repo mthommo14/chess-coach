@@ -1,7 +1,5 @@
 // The page of games: what the last one turned on, and all of them by time. The board beside it shows the game that is
 // pointed at, where it turned.
-import '../styles/games.css';
-
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useSite } from '@/api/site';

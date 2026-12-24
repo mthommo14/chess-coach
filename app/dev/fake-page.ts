@@ -8,7 +8,7 @@ const { window: page } = new JSDOM('<!doctype html><html><body></body></html>', 
 
 // What jsdom leaves out. Nothing moves here, as for somebody who asked for less motion.
 page.Element.prototype.scrollIntoView ??= () => undefined;
-page.matchMedia ??= ((query: string) => ({ matches: query.includes('reduce'), media: query })) as typeof page.matchMedia;
+page.matchMedia ??= ((query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof page.matchMedia;
 page.CSS ??= { escape: (text: string) => text.replace(/["\\]/g, '\\$&') };
 page.HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
   this.open = true;
@@ -25,12 +25,7 @@ for (const name of [...names, 'window', 'document', 'navigator', 'Event', 'Event
   Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: page[name] });
 }
 
-interface Root {
-  readonly render: (node: ReactNode) => void;
-  readonly unmount: () => void;
-}
-// The app has no types for it: nothing but a test draws a part of the page by itself.
-const { createRoot } = jest.requireActual<{ readonly createRoot: (box: Element) => Root }>('react-dom/client');
+const { createRoot } = jest.requireActual<typeof import('react-dom/client')>('react-dom/client');
 
 export interface Drawn {
   readonly box: HTMLElement;
