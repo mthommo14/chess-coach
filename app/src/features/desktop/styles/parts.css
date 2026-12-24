@@ -562,6 +562,11 @@ kbd {
 .menu button:focus > :is(small, kbd, .icon) {
   color: var(--ink);
 }
+/* On the line that is lit a lighter key would come too near to its letter. */
+.menu button:focus > kbd,
+.finds .row.on > kbd {
+  background: var(--sheet);
+}
 .menu button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--focus);
 }
