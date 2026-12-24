@@ -4,6 +4,7 @@
 
 /* What the player goes on with, with its board, and under it what else there is. */
 .start {
+  container: start / inline-size;
   max-width: 680px;
 }
 .first-way {
@@ -33,7 +34,17 @@
 }
 .its-board {
   flex: none;
+  width: 128px;
   transition: scale var(--tap) var(--out);
+}
+/* Beside a wide board the sheet is narrow, and the words come first. */
+@container start (max-width: 330px) {
+  .first-way {
+    gap: var(--s-4);
+  }
+  .its-board {
+    width: 96px;
+  }
 }
 .its-board:active {
   scale: 0.97;

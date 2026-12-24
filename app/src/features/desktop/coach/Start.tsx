@@ -23,8 +23,6 @@ import { openingOf, seenIn, waysOf, type Maybe, type Way } from './ways';
 
 /** What is not known by then is left out: nobody waits for a list of things to do. */
 const LATE_MS = 6000;
-/** The board of the first, on which the player's own set of pieces is drawn. */
-const FIRST_BOARD = 128;
 
 /** What the last visit left counts as known, so the ways stand at once. What changed since comes with the next new thread. */
 const known = <T, Part>({ data, loading, kept }: Resource<T>, part: (data: T) => Part): Maybe<Part> => (loading && !kept ? undefined : data === null ? null : part(data));
@@ -87,7 +85,7 @@ export function Start({ color }: { readonly color: ThreadColor }) {
   const row = (way: Way | undefined, index: number): ReactNode =>
     way ? (
       <button key={index} type="button" className={`row${aimed === index ? ' on' : ''}`} data-thread={wood(way)} data-ahead={way.begin.kind === 'thread' ? `thread:${way.begin.id}` : undefined} aria-busy={making === way.title || undefined} onClick={() => go(way)} {...stop(index)}>
-        {way.fen ? <SmallBoard size={56}fen={way.fen} flip={way.flip} /> : <span className="no-board"><Icon name="puzzle" size={20} /></span>}
+        {way.fen ? <SmallBoard size={56} fen={way.fen} flip={way.flip} /> : <span className="no-board"><Icon name="puzzle" size={20} /></span>}
         <span className="grow">
           <b className="clip">{way.title}</b>
           <small className="clip">{way.detail}</small>
@@ -123,7 +121,7 @@ function First({ way, wood, busy, onGo }: { readonly way: Way; readonly wood: Th
     <div className="first-way" data-thread={wood}>
       {way.fen ? (
         <button type="button" className="its-board" tabIndex={-1} aria-hidden onClick={onGo}>
-          <SmallBoard size={FIRST_BOARD} fen={way.fen} flip={way.flip} />
+          <SmallBoard fen={way.fen} flip={way.flip} />
         </button>
       ) : null}
       <div>

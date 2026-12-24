@@ -30,19 +30,19 @@ const upper = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 const KINDS: Readonly<Record<string, string>> = { K: PIECE_NAMES.k, Q: PIECE_NAMES.q, R: PIECE_NAMES.r, B: PIECE_NAMES.b, N: PIECE_NAMES.n };
 
-/** "Stockfish has just taken your knight on d5, and you are in check." Null before there is a move. */
+/** "Stockfish took your knight on d5, and you are in check." It can be days ago. Null before there is a move. */
 export function lastMoveWords({ line }: Pick<Board, 'line'>): string | null {
   const last = line.moves.at(-1);
   if (!last) return null;
   const { uci, san } = last;
   const to = uci.slice(2, 4);
   const check = san.endsWith('+') ? ', and you are in check' : '';
-  if (san.startsWith('O-O')) return `Stockfish has just castled${check}.`;
-  if (!san.includes('x')) return `Stockfish has just moved a ${KINDS[san[0]!] ?? PIECE_NAMES.p} to ${to}${check}.`.replace(/ a (king|queen) /, ' its $1 ');
+  if (san.startsWith('O-O')) return `Stockfish castled${check}.`;
+  if (!san.includes('x')) return `Stockfish moved a ${KINDS[san[0]!] ?? PIECE_NAMES.p} to ${to}${check}.`.replace(/ a (king|queen) /, ' its $1 ');
   const before = line.moves.at(-2)?.fen ?? line.start;
   // A pawn that was taken in passing did not stand where the other one went.
   const taken = placementFromFen(before).find(({ square }) => square === to)?.code[1];
-  return `Stockfish has just taken your ${(taken && KINDS[taken]) || PIECE_NAMES.p} on ${to}${check}.`;
+  return `Stockfish took your ${(taken && KINDS[taken]) || PIECE_NAMES.p} on ${to}${check}.`;
 }
 
 function ofGame(board: Board): Words | null {

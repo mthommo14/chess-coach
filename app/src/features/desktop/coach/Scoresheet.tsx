@@ -33,7 +33,7 @@ export function Scoresheet() {
   const [seen, setSeen] = useState({ id: board.id, over, ended: false });
   if (seen.id !== board.id || seen.over !== over) setSeen({ id: board.id, over, ended: over && seen.id === board.id });
   return (
-    <div className={`score-in${seen.ended ? ' ended' : ''}`}>
+    <div className={`score-in${over ? ' finished' : ''}${seen.ended ? ' ended' : ''}`}>
       {slot === 'tally' || slot === 'chapters' ? <About board={board} /> : null}
       {sides ? <SideLine side={other(board.orientation)} /> : null}
       <Moves board={board} review={review} ai={ai} />

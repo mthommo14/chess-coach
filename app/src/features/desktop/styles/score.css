@@ -438,13 +438,15 @@
     gap: 8px;
   }
 }
-/* A low one keeps the moves before everything else. */
+/* A low one keeps the moves before everything else. Once a game is over how it went comes before what could be played next. */
 @container score (max-height: 330px) {
-  .score-in > .course {
+  .score-in:not(.finished) > .course,
+  .score-in.finished > .stockfish {
     display: none;
   }
 }
 @container score (max-height: 230px) {
+  .score-in > .course,
   .score-in > .stockfish,
   .score-in > .side-line > .taken {
     display: none;

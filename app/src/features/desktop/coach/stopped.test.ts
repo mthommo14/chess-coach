@@ -13,16 +13,16 @@ const stopped = (board: Board, set = {}) => stoppedOf({ threads: [makeThread('t'
 
 test('says what Stockfish did last', () => {
   expect(lastMoveWords(against())).toBeNull();
-  expect(lastMoveWords(against('e2e4', 'g8f6'))).toBe('Stockfish has just moved a knight to f6.');
-  expect(lastMoveWords(against('e2e4', 'd7d5', 'b1c3', 'd5e4'))).toBe('Stockfish has just taken your pawn on e4.');
-  expect(lastMoveWords(against('e2e4', 'e7e5', 'd2d4', 'f8b4'))).toBe('Stockfish has just moved a bishop to b4, and you are in check.');
-  expect(lastMoveWords(against('d2d4', 'e7e5', 'c1g5', 'd8g5'))).toBe('Stockfish has just taken your bishop on g5.');
-  expect(lastMoveWords(against('a2a3', 'e7e5', 'b2b3', 'd8h4'))).toBe('Stockfish has just moved its queen to h4.');
-  expect(lastMoveWords(against('a2a3', 'g8f6', 'a3a4', 'g7g6', 'a4a5', 'f8g7', 'b2b3', 'e8g8'))).toBe('Stockfish has just castled.');
+  expect(lastMoveWords(against('e2e4', 'g8f6'))).toBe('Stockfish moved a knight to f6.');
+  expect(lastMoveWords(against('e2e4', 'd7d5', 'b1c3', 'd5e4'))).toBe('Stockfish took your pawn on e4.');
+  expect(lastMoveWords(against('e2e4', 'e7e5', 'd2d4', 'f8b4'))).toBe('Stockfish moved a bishop to b4, and you are in check.');
+  expect(lastMoveWords(against('d2d4', 'e7e5', 'c1g5', 'd8g5'))).toBe('Stockfish took your bishop on g5.');
+  expect(lastMoveWords(against('a2a3', 'e7e5', 'b2b3', 'd8h4'))).toBe('Stockfish moved its queen to h4.');
+  expect(lastMoveWords(against('a2a3', 'g8f6', 'a3a4', 'g7g6', 'a4a5', 'f8g7', 'b2b3', 'e8g8'))).toBe('Stockfish castled.');
 });
 
 test('a pawn taken in passing did not stand where the other one went', () => {
-  expect(lastMoveWords(against('a2a3', 'd7d5', 'a3a4', 'd5d4', 'e2e4', 'd4e3'))).toBe('Stockfish has just taken your pawn on e3.');
+  expect(lastMoveWords(against('a2a3', 'd7d5', 'a3a4', 'd5d4', 'e2e4', 'd4e3'))).toBe('Stockfish took your pawn on e3.');
 });
 
 test('a game waits for a move until it is over', () => {
