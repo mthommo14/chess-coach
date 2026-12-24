@@ -302,7 +302,7 @@
 .print-arrow.bad {
   color: var(--threat);
 }
-.print-arrow > .tip {
+.print-arrow > .arrow-tip {
   fill: currentColor;
 }
 .print-press {

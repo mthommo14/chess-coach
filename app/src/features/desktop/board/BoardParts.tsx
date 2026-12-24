@@ -40,7 +40,7 @@ export function Arrows({ arrows, orientation }: { readonly arrows: readonly Poin
           <g key={`${from}${to}${tone}`} className={`arrow ${tone}${quiet ? ' at-once' : ''}`} style={{ transformOrigin: `${shape.tail.x}px ${shape.tail.y}px` }}>
             {/* A light edge keeps it apart from dark squares, from pieces and from an arrow it crosses. */}
             <path className="case" d={shape.shaft} />
-            <path className="case tip" d={shape.head} />
+            <path className="case arrow-tip" d={shape.head} />
             <path className="shaft" d={shape.shaft} />
             <path className="head" d={shape.head} />
           </g>

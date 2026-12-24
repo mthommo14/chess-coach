@@ -41,7 +41,7 @@ export const Diagram = memo(function Diagram({ of: { fen, flip, last, arrows, sq
           return shape ? (
             <g key={`${from}${to}`} className={`print-arrow ${tone}`}>
               <path d={shape.shaft} />
-              <path className="tip" d={shape.head} />
+              <path className="arrow-tip" d={shape.head} />
             </g>
           ) : null;
         })}
