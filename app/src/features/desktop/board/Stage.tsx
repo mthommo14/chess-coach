@@ -29,13 +29,14 @@ import { refuse } from './refusal';
 import { saidOn } from './said';
 import { SideLine } from './SideLine';
 import { listenForTouch } from './sound';
+import { Turned } from './Turned';
 
 /** `names` is where both sides stand at the board, because the scoresheet does not have them. */
 export function Stage({ size, names }: { readonly size: number; readonly names: Plan['names'] }) {
   const orientation = useBoard().orientation;
   const settingUp = usePick(isSettingUp);
   useEffect(listenForTouch, []);
-  if (settingUp) return <div className="on-stage"><Ranks orientation={orientation} /><SetBoard size={size} orientation={orientation} /></div>;
+  if (settingUp) return <div className="on-stage"><Ranks orientation={orientation} /><SetBoard size={size} orientation={orientation} /><Turned /></div>;
   return (
     <div className="on-stage" data-names={names ?? undefined}>
       {names ? <SideLine side={other(orientation)} /> : null}
@@ -44,6 +45,7 @@ export function Stage({ size, names }: { readonly size: number; readonly names: 
       <Weighed orientation={orientation} />
       {names ? <SideLine side={orientation} /> : null}
       <Heard />
+      <Turned />
     </div>
   );
 }

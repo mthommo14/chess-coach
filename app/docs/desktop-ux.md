@@ -662,6 +662,7 @@ The list of threads, the boards on the rail, the moves on the scoresheet and the
 A small menu that was opened with a key has its first line lit, and one that was opened with a press has none until something points at it.
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 What the coach says is read out once it is whole.
+A board that is turned says which side is at the bottom now (`board/Turned.tsx`).
 
 ## Where things are
 
