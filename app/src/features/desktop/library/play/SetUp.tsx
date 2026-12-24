@@ -44,8 +44,10 @@ export function SetUp() {
     // Only once: an empty board can be what is wanted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // It lies as whoever is to move sees it, until it is turned.
-  useSight('play', { id: 'setup', boards: () => [positionBoard(newId(), there, { orientation: turnOf(there) })] });
+  // It lies as whoever is to move sees it, until it is turned. "Your own position" can begin with the start of a game, where
+  // White is to move, while Black is in the thread.
+  const [orientation] = useState(() => (Object.keys(setup.pieces).length === 0 ? turnOf(there) : setup.turn));
+  useSight('play', { id: 'setup', boards: () => [positionBoard(newId(), there, { orientation })] });
 
   const fen = fenOf(setup);
   const blank = Object.keys(setup.pieces).length === 0;
