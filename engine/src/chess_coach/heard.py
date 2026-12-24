@@ -31,7 +31,7 @@ SUBJECTS = {
     "Their games": ("list_games", "review_game", "find_thrown_games", "refresh_games", "analyse_game", "job_status",
                     "query_data"),
     "Their mistakes and how they are doing": ("get_mistakes", "get_profile", "get_training_history"),
-    "A move or a position": ("analyse_position", "explain_move"),
+    "A move or a position": ("analyse_position", "explain_move", "show_better"),
     "What to do next": ("whats_next", "training_plan"),
     "Puzzles": ("build_training_set", "create_puzzle_set", "open_puzzle_set", "search_my_puzzles",
                 "search_library_puzzles", "watch_solving", "opening_puzzles", "mistake_puzzles", "theme_puzzles",
@@ -46,7 +46,7 @@ SUBJECTS = {
     "Themselves, and how to be spoken to": ("set_level", "remember", "update_memory", "get_memory"),
 }  # fmt: skip
 ANY = ("search_knowledge", "read_knowledge", "offer_choices", "show_position", "show_line", "set_find_move",
-       "write_pgn")  # fmt: skip
+       "show_again", "write_pgn")  # fmt: skip
 _BY_TOOL = {tool: subject for subject, names in SUBJECTS.items() for tool in names}
 _BY_BOARD = {"puzzle": "Puzzles", "lesson": "Lessons on the board", "walk": "Lessons on the board",
              "game": "Their games"}  # fmt: skip
