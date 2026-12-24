@@ -30,7 +30,7 @@ A board is a base line and at most one layer over it.
 
 ### What is kept, and where
 
-- The server keeps the words of a conversation, the place in a lesson, results and games.
+- The server keeps the words of a conversation and what the player says about an answer, the place in a lesson, results and games.
 - The browser keeps the threads with their boards, drafts and what the app said by itself, for each player apart.
   What is read back is checked first (`store/persist.ts`), and anything that does not fit is left out.
 - All windows share the threads: the newest change of each thread wins, and a board that another window changed never plays by itself.
@@ -88,6 +88,8 @@ At most one thing at a time, and only on the board on show: a demonstration, the
 - A question belongs to the position it was asked about, whatever the player does next.
 - What is sent while the coach still answers stays in the text box, says that it waits, and goes out by itself after the answer.
 - What can be pressed to answer the coach sits on top of the text box, one to five answers with number keys.
+- Under an answer stands "Did this help?", and a no can have one line of the player's own words (`coach/Judge.tsx`).
+  Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
 
