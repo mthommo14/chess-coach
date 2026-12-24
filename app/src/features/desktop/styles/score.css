@@ -181,6 +181,9 @@
   width: 100%;
   height: 100%;
   border-radius: var(--r-mark);
+  /* In a hand it lies on a white sheet, on which White's side would have no end. */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 .graph-w {
   fill: var(--white-side);
@@ -446,7 +449,9 @@
   }
 }
 @container score (max-height: 230px) {
-  .score-in > .course,
+  .app[data-hold='table'] .score-in > .course,
+  /* In a hand the names give way to the graph, so that three rows of moves are left over it. */
+  .app:not([data-hold='table']) .score-in.finished > .side-line,
   .score-in > .stockfish,
   .score-in > .side-line > .taken {
     display: none;
@@ -465,6 +470,7 @@
   }
 }
 @container score (max-height: 170px) {
+  .score-in > .course,
   .score-in > .side-line {
     display: none;
   }

@@ -302,6 +302,7 @@ The talk follows what is new, or the reader has released it (`coach/follow.ts` h
   After a checkmate of the player's own the next one says why it is one.
 - The graph of how it went comes under the moves and is drawn once from the first move to the last, while this browser's Stockfish looks at the positions from the start on (`drive/evaluation.ts`).
   They are looked at quickly, so the graph has one mark, where the game turned, and no grades.
+  Where the scoresheet is low, what could be played next makes way for it, and on a phone it stands under the last moves.
 - The pill has "Again" as its light button, "Go through it", and against Stockfish "Other colour".
 
 ## The pages of learning

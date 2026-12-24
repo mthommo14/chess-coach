@@ -12,6 +12,7 @@ import { CLOCKS } from '../board/play/clock';
 import { fenOnTable, SET_UP, setUpForGame } from '../board/play/open';
 import { keepWanted, want, wish, useWanted } from '../board/play/wanted';
 import { againstWhom, boardFor, wishWords, type From } from '../board/play/wishes';
+import { backToText } from '../coach/TextBox';
 import { startGame } from '../drive/actions';
 import { useStrength } from '../drive/data';
 import { holdOf } from '../geometry';
@@ -71,6 +72,8 @@ function NextGame() {
   const begin = (side: Color | 'either') => {
     keepWanted();
     startGame(boardFor(newId(), wishes, side === 'either' ? either() : side, fen));
+    // The next thing typed is a move. On the board its letters would be those of the pages.
+    requestAnimationFrame(backToText);
   };
   const begins = (side: Color) => (two ? 'At the near side' : side === turn ? 'You begin' : 'Stockfish begins');
   return (
