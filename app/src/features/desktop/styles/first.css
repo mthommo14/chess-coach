@@ -161,7 +161,8 @@
 .app.first[data-typing] .under-it,
 .app.first[data-typing] > .brand,
 .app.first[data-typing] > .sheet:has(.hello :focus) > .foot,
-.app.first[data-hold='side'] :is(.under-it, .ranks) {
+.app.first:is([data-typing], [data-hold='side']) .ranks,
+.app.first[data-hold='side'] .under-it {
   display: none;
 }
 /* Four answers one under the other do not fit below the board of an upright tablet, and two beside two do. */
