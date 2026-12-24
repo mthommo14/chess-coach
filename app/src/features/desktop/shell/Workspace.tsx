@@ -56,8 +56,7 @@ export function Workspace() {
   // Before anything is drawn, because the address can lead somewhere else than to what was open last.
   useLayoutEffect(follow, []);
 
-  const { width, height, above } = useViewport();
-  const frame = { width, height };
+  const { above, ...frame } = useViewport();
   const hold = holdOf(frame);
   const phone = hold !== 'table';
   const menuNow = useMenu();
@@ -163,7 +162,7 @@ export function Workspace() {
         <Skips onText={type} />
         {/* Where one is now, for who does not see that another thread or page has come. */}
         <span className="sr-only" role="status">{here.moved ? title : ''}</span>
-        {hold === 'side' ? null : <ThreadRail width={width} phone={phone} worn={worn} onNew={begin} onAll={toggleList} />}
+        {hold === 'side' ? null : <ThreadRail width={frame.width} phone={phone} worn={worn} onNew={begin} onAll={toggleList} />}
         {/* A piece goes with the hand. The browser would carry off the text that is chosen on the page instead. */}
         <main ref={thing('board')} className="stage" id="board" aria-label="Board" data-thread={worn} inert={listOver || things.board?.away} onDragStart={(event) => event.preventDefault()} {...kept}>
           <div className="still" inert={up}>

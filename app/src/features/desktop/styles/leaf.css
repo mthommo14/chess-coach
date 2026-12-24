@@ -57,7 +57,7 @@
 }
 /* The pill lies over its foot. */
 .app[data-hold='phone']:not([data-typing]) .on-leaf {
-  padding-bottom: 66px;
+  padding-bottom: calc(66px + var(--safe-foot));
 }
 /* The board lies in the corner of the page, and the page begins under it. */
 .app[data-hold='phone'] > .leaf[data-boarded] .on-leaf {
@@ -65,4 +65,7 @@
 }
 .app[data-hold='side'] > .leaf {
   border-radius: 0;
+}
+.app[data-hold='side']:not([data-typing]) > .leaf {
+  padding-bottom: var(--safe-foot);
 }

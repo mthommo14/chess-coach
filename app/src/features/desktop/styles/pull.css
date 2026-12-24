@@ -3,14 +3,17 @@
 
 .app[data-hold='phone'] > .sheet {
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  /* A finger can pull it further up than it goes, and there is no gap under it then. */
+  /* A finger can pull it further up than it goes, and a keyboard goes before the sheet has come down: there is no gap under
+     it then. Over a keyboard it is never lower than this. */
   box-shadow:
-    0 400px 0 var(--sheet),
+    0 160px 0 var(--sheet),
+    0 320px 0 var(--sheet),
+    0 480px 0 var(--sheet),
     var(--shadow-sheet);
 }
 /* The pill lies over its foot. */
 .app[data-hold='phone']:not([data-typing], .first) > .sheet > .foot {
-  padding-bottom: 72px;
+  padding-bottom: calc(72px + var(--safe-foot));
 }
 
 /* ---------- its head ---------- */
@@ -42,11 +45,14 @@
   outline-offset: -4px;
   border-radius: var(--r-sheet);
 }
+/* On a tablet it is as wide as the column of the words under it. */
 .tabs {
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 592px;
   height: 52px;
+  margin-inline: auto;
   padding: 14px 6px 0 16px;
 }
 .app[data-hold='side'] .tabs {
@@ -120,8 +126,29 @@
     box-shadow: none;
   }
   /* There are few lines to be seen, and the last of them is one to be read. */
-  & > .middle > .scroll {
-    mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 10px), transparent);
+  & > .middle::before,
+  & > .middle::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 10px;
+    pointer-events: none;
+  }
+  & > .middle::before {
+    top: 0;
+    background: linear-gradient(var(--sheet), transparent);
+  }
+  & > .middle::after {
+    top: auto;
+    bottom: 0;
+    background: linear-gradient(transparent, var(--sheet));
+  }
+  /* On a low phone the small diagram would take their place. The board right over them has that position with a press. */
+  @media (max-height: 700px) {
+    & .beside > .spot {
+      display: none;
+    }
   }
   /* The answers are one row that is pushed sideways, so that the coach's words have the most of the room. */
   & > .foot .opts {
@@ -185,6 +212,11 @@
 }
 
 /* ---------- back to the newest words ---------- */
+
+/* Over a keyboard there can be so little room for them that it would lie on the head of the sheet. */
+.app[data-typing] > .sheet > .middle > .newest {
+  display: none;
+}
 
 /* While the sheet is low there are too few lines for them to fade out behind it (talk.css). Half on what is under it, at
    the side, it covers next to nothing of them. */

@@ -233,6 +233,51 @@ test('the keyboard of a phone leaves the words and the text box, and the board a
   expect(low.talk).toMatchObject({ y: 8, h: 224 });
 });
 
+describe('a phone with a notch and a bar at its foot', () => {
+  const upright = { width: 390, height: 844, safe: { top: 0, right: 0, bottom: 34, left: 0 } };
+  const onSide = { width: 844, height: 390, safe: { top: 0, right: 47, bottom: 21, left: 47 } };
+
+  test('nothing to press lies on what the glass keeps, and a sheet goes on under it', () => {
+    const { talk, pill } = planOf(upright, { names: true }).things;
+    expect(pill!.y + pill!.h).toBe(844 - 34);
+    expect(talk!.y + talk!.h).toBe(844);
+    const side = planOf(onSide);
+    expect(side.hold).toBe('side');
+    expect(side.things.board!.x).toBeGreaterThanOrEqual(47);
+    expect(side.things.talk!.x + side.things.talk!.w).toBeLessThanOrEqual(844 - 45);
+    expect(side.things.pill!.y + side.things.pill!.h).toBeLessThanOrEqual(390 - 19);
+  });
+
+  test('what is put away is off the glass, and not only off its free part', () => {
+    for (const [frame, lying] of [[upright, { names: true }], [upright, { page: 'none' }], [onSide, {}], [onSide, { typing: 200 }], [upright, { typing: 500 }]] as const) {
+      for (const [name, at] of Object.entries(planOf(frame, lying).things)) {
+        if (at?.away) expect([name, at.x + at.w <= 0 || at.x >= frame.width || at.y >= frame.height]).toEqual([name, true]);
+      }
+    }
+  });
+
+  test('a keyboard covers the foot, so that nothing is left free over it', () => {
+    const { talk } = planOf(upright, { typing: 508 }).things;
+    expect(talk!.y + talk!.h).toBe(508);
+    const menu = planOf(upright, { finding: 508 }).things;
+    expect(menu.pill!.y).toBe(508 - 62);
+  });
+
+  test('what it keeps at the top moves everything down by as much', () => {
+    const [plain, kept] = [planOf({ width: 390, height: 797 }).things, planOf({ width: 390, height: 844, safe: { top: 47, right: 0, bottom: 0, left: 0 } }).things];
+    expect(kept.board).toEqual({ ...plain.board, y: plain.board!.y + 47 });
+    expect(kept.talk).toEqual({ ...plain.talk, y: plain.talk!.y + 47 });
+  });
+
+  test('a glass that keeps nothing changes nothing', () => {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+    for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1440, 900]] as const) {
+      expect(planOf({ width, height, safe: none }, { names: true }).things).toEqual(at(width, height, { names: true }).things);
+    }
+    expect(planAlone({ width: 390, height: 844, safe: none }).things).toEqual(planAlone({ width: 390, height: 844 }).things);
+  });
+});
+
 test('a keyboard that came up for the menu of the pill lifts the pill, and leaves the rest where it lies', () => {
   for (const [width, height, finding] of [[390, 844, 508], [844, 390, 200], [820, 1180, 800]] as const) {
     const [low, lifted] = [at(width, height).things, at(width, height, { finding }).things];

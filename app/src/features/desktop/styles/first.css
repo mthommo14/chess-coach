@@ -2,12 +2,16 @@
 
 .app.first > .brand {
   position: absolute;
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
   left: 20px;
   display: flex;
   align-items: center;
   height: 44px;
   color: var(--on-table);
+}
+/* No pill lies over the foot of this one. */
+.app.first[data-hold='phone']:not([data-typing]) > .sheet {
+  padding-bottom: var(--safe-foot);
 }
 .under-it {
   position: absolute;

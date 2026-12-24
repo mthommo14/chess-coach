@@ -1,4 +1,4 @@
-import { onViewport } from './viewport';
+import { onViewport, viewportNow } from './viewport';
 
 const handlers = new Map<string, Set<() => void>>();
 const keep = {
@@ -8,11 +8,27 @@ const keep = {
 const seen = { ...keep, height: 844, offsetTop: 0, scale: 1 };
 const page = { ...keep, innerWidth: 390, innerHeight: 844, visualViewport: seen };
 const setProperty = jest.fn();
-const before = { window: globalThis.window, document: globalThis.document };
+const glass = { safe: '' };
+const before = { window: globalThis.window, document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
 const tell = () => handlers.get('resize')?.forEach((handler) => handler());
 
-beforeAll(() => void Object.assign(globalThis, { window: page, document: { documentElement: { style: { setProperty } } } }));
+beforeAll(() => void Object.assign(globalThis, { window: page, document: { documentElement: { style: { setProperty } } }, getComputedStyle: () => ({ getPropertyValue: () => glass.safe }) }));
 afterAll(() => void Object.assign(globalThis, before));
+
+it('tells what the glass keeps for itself, and hears when the bar at its foot comes back', () => {
+  const [heard, seenNow] = [jest.fn(), jest.fn()];
+  glass.safe = '0px 47px 21px 47px';
+  const stop = onViewport(() => heard(viewportNow().safe));
+  seenNow(viewportNow().safe);
+  expect(seenNow).toHaveBeenCalledWith({ top: 0, right: 47, bottom: 21, left: 47 });
+  tell();
+  expect(heard).not.toHaveBeenCalled();
+  // A browser that knows nothing of it says nothing.
+  glass.safe = '';
+  tell();
+  expect(heard).toHaveBeenCalledWith({ top: 0, right: 0, bottom: 0, left: 0 });
+  stop();
+});
 
 it('tells the page and a window over it when a phone is turned', () => {
   const [one, two] = [jest.fn(), jest.fn()];

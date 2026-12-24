@@ -39,6 +39,15 @@ export const UNMOVED: Moved = {
 export interface Frame {
   readonly width: number;
   readonly height: number;
+  readonly safe?: Safe;
+}
+
+/** What the glass of a phone keeps for itself: a notch, its round corners, the bar at its foot. */
+export interface Safe {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
 }
 
 /** What there is to lie on the table. */
@@ -138,8 +147,8 @@ const PHONE = {
   smallOnTablet: 320,
   /** The least that the scoresheet has beside that. */
   beside: 132,
-  /** The least that the talk has while the keyboard is up. */
-  typed: 150,
+  /** The least that the talk has while the keyboard is up: its head, and the text box with four lines in it. */
+  typed: 168,
   /** The board on a page, and what is left of the page under one that is worked on. */
   onPage: 104,
   underLarge: 200,
@@ -157,10 +166,38 @@ const NOTHING: Plan['things'] = {
 /** The same thing pushed over the edge of the window on its side. */
 const off = ({ y, w, h }: Rect, side: SideOf, width: number): Place => ({ x: side === 'l' ? -w - 40 : width + 40, y, w, h, away: true });
 
-export function holdOf({ width, height }: Frame): Hold {
-  if (height <= SIDEWAYS_HEIGHT && width > height && width <= SIDEWAYS_WIDTH) return 'side';
-  return width < PHONE_WIDTH || (width <= UPRIGHT_WIDTH && height > width) ? 'phone' : 'table';
+export function holdOf(frame: Frame): Hold {
+  const { w, h } = freeOf(frame);
+  if (h <= SIDEWAYS_HEIGHT && w > h && w <= SIDEWAYS_WIDTH) return 'side';
+  return w < PHONE_WIDTH || (w <= UPRIGHT_WIDTH && h > w) ? 'phone' : 'table';
 }
+
+/** The part of the glass that is free. The margins that everything has at the sides and at the foot count for it. */
+function freeOf({ width, height, safe }: Frame): Rect {
+  if (!safe) return { x: 0, y: 0, w: width, h: height };
+  const kept = (by: number) => Math.max(0, by - PHONE.margin);
+  return { x: kept(safe.left), y: safe.top, w: width - kept(safe.left) - kept(safe.right), h: height - safe.top - kept(safe.bottom) };
+}
+
+/** Lays everything out on the free part, and puts that where it is on the glass. */
+function onGlass(frame: Frame, typing: number | null, lay: (free: Frame, typing: number | null) => Plan): Plan {
+  if (!frame.safe) return lay(frame, typing);
+  const { width: W, height: H } = frame;
+  const { x, y, w, h } = freeOf(frame);
+  const plan = lay({ width: w, height: h }, typing === null ? null : typing - y);
+  const put = (at: Place): Place => ({
+    ...at,
+    // What was pushed over an edge is pushed over that of the glass.
+    x: at.x < 0 ? at.x : at.x >= w ? at.x + W - w : at.x + x,
+    y: at.y >= h ? at.y + H - h : at.y + y,
+    // A sheet that goes down to the foot goes under what the glass keeps there.
+    h: at.y + at.h === h ? H - y - at.y : at.h,
+  });
+  return { ...plan, frame, things: mapped(plan.things, put) };
+}
+
+const mapped = (things: Plan['things'], put: (at: Place) => Place) =>
+  Object.fromEntries(Object.entries(things).map(([name, at]) => [name, at && put(at)])) as unknown as Plan['things'];
 
 export function planOf(frame: Frame, lying: Lying = {}, moved: Moved = UNMOVED): Plan {
   const plan = seatedAt(frame, lying, moved);
@@ -172,16 +209,17 @@ function overKeyboard({ things, ...plan }: Plan, height: number): Plan {
   return { ...plan, things: { ...things, pill: things.pill && { ...things.pill, y: height - PHONE.margin - PILL } } };
 }
 
-function seatedAt(frame: Frame, lying: Lying, moved: Moved): Plan {
-  switch (holdOf(frame)) {
-    case 'phone':
-      return onPhone(frame, lying, moved);
-    case 'side':
-      return onItsSide(frame, lying);
-    case 'table':
-      return onTable(frame, lying, moved);
-  }
-}
+const seatedAt = (frame: Frame, lying: Lying, moved: Moved): Plan =>
+  onGlass(frame, lying.typing ?? null, (free, typing) => {
+    switch (holdOf(free)) {
+      case 'phone':
+        return onPhone(free, { ...lying, typing }, moved);
+      case 'side':
+        return onItsSide(free, { ...lying, typing });
+      case 'table':
+        return onTable(free, lying, moved);
+    }
+  });
 
 // ---------- the table ----------
 
@@ -464,7 +502,9 @@ const FIRST_UNDER = 34;
 const FIRST_TYPED = 368;
 
 /** The page of a first visit and of signing in: a board, a line under it, and one sheet with a question. */
-export function planAlone(frame: Frame, typing: number | null = null): Plan {
+export const planAlone = (frame: Frame, typing: number | null = null): Plan => onGlass(frame, typing, alonePlan);
+
+function alonePlan(frame: Frame, typing: number | null): Plan {
   const { width: W, height: full } = frame;
   const hold = holdOf(frame);
   const alone = (size: number, x: number, y: number, talk: Rect): Plan => ({ frame, hold, size, names: null, stacked: false, things: { ...NOTHING, board: { x, y, w: size, h: size + EDGE }, talk } });

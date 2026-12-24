@@ -21,8 +21,7 @@ export function Alone({ board, under, foot, children }: {
   readonly foot?: ReactNode;
   readonly children: ReactNode;
 }) {
-  const { width, height, above } = useViewport();
-  const frame = { width, height };
+  const { above, ...frame } = useViewport();
   const hold = holdOf(frame);
   const typing = hold === 'table' ? null : above;
   const plan = planAlone(frame, typing?.height ?? null);

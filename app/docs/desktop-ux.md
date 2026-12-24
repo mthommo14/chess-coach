@@ -454,7 +454,9 @@ On a table it is as high as the window less 44 for the rail, 78 for the pill and
 - The sheet under a phone's board follows the finger that pulls it up, and the board becomes smaller by the same measure, with the scoresheet beside it at the top.
   It comes down by the handle, by a press on the small board, by Escape, by the browser's Back, and by itself when something is put on the board.
 - While it is low, the answers to press are one row that is pushed sideways, so that the coach's words always have three lines.
+  Under 700 high the small diagram beside them waits until the sheet is up.
 - While a phone's keyboard is up, only the board, the last words and the text box are there.
+- What the glass keeps for itself, a notch or the bar at the foot, counts for the margins: nothing to press lies there, and the sheets go on under it (`Frame.safe` in `geometry.ts`).
 - Everything to press is 44 high on a phone.
 
 ## The look
