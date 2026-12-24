@@ -620,6 +620,28 @@ describe('an answer that is read back goes on where it was left', () => {
     expect(page.run(({ shownFen }) => shownFen(onShow()))).toBe('7R/3k4/8/8/8/8/8/4K3 w - - 2 2');
   });
 
+  test('and a second board with a position of the first is seen from the same side, whichever side the coach names', async () => {
+    plays('e2e4');
+    page.run(({ workspace }) => workspace.change((board) => ({ ...board, side: 'black', orientation: 'black' })));
+    const fen = page.run(({ shownFen }) => shownFen(onShow()));
+    const from = (id: string, set: Partial<BoardEvent>) => {
+      const event = rook(id, id) as Extract<ChatEvent, { event: 'board' }>;
+      return { ...event, data: { ...event.data, ...set } };
+    };
+    mockStream.mockImplementation(answers([from('one', { fen }), text('Look.')]));
+    asks();
+    await wait();
+    expect(onShow()).toMatchObject({ name: 'one', side: 'black', orientation: 'black' });
+    // Another position is seen as the coach has it.
+    starts();
+    plays('e2e4');
+    page.run(({ workspace }) => workspace.change((board) => ({ ...board, side: 'black', orientation: 'black' })));
+    mockStream.mockImplementation(answers([from('two', {}), text('Look.')]));
+    asks();
+    await wait();
+    expect(onShow()).toMatchObject({ name: 'two', side: 'white', orientation: 'white' });
+  });
+
   test('also after a reload, with every board once', async () => {
     plays('d2d4');
     const again = await reload([text('A game.'), rook('one', 'A rook')]);

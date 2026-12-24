@@ -17,7 +17,7 @@ import { isThreadColor } from '../threads';
 import { showToast, toastNow } from '../toast';
 import { boardForCoach } from '../store/forCoach';
 import { showEvent, triedFirst } from '../store/layers';
-import { lineFrom, moveName } from '../store/line';
+import { lineFrom, moveName, shownLine } from '../store/line';
 import type { Board, Thread, Workspace } from '../store/model';
 import { laidName } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
@@ -401,8 +401,11 @@ function onDone({ thread: id, board: about }: Turn) {
 function onBoard(turn: Turn, event: BoardEvent) {
   if (event.place === 'second') {
     const id = turn.second ?? newId();
-    const { orientation } = event;
-    const at = positionBoard(id, event.lead?.fen ?? event.fen, { name: laidName(event.caption), side: orientation, orientation });
+    const fen = event.lead?.fen ?? event.fen;
+    // Two boards that are to be compared are seen from the same side. The coach's own word for it is often only whose move it is.
+    const like = workspace.thread(turn.thread)?.boards.find((one) => one.id !== id && [one.line, shownLine(one)].some(({ start, moves }) => start === fen || moves.some((move) => move.fen === fen)));
+    const { side, orientation } = like ?? { side: event.orientation, orientation: event.orientation };
+    const at = positionBoard(id, fen, { name: laidName(event.caption), side, orientation });
     // Its line is its own, where the demonstration leaves it: under that lies nothing else to go back to.
     const line = lineFrom(event.fen, event.moves, 'coach');
     const base = event.kind === 'line' ? { ...at, line: { ...line, cursor: Math.min(event.point ?? Infinity, line.moves.length) } } : at;
