@@ -9,6 +9,7 @@ import functools
 from pathlib import Path
 from typing import Literal
 
+import chess
 import duckdb
 from fastapi import APIRouter, Query
 
@@ -27,12 +28,12 @@ def summary(note: Note) -> dict:
 
 
 def _picture(note: Note) -> dict | None:
-    """The position that stands for a note in a list. Openings and whole games all begin alike, so for those it is where
-    their moves lead. Of anything else it is the first position, which gives no answer away."""
+    """The position that stands for a note in a list. What begins as every game does is shown where its moves lead, and so
+    is every opening. Of anything else it is the first position, which gives no answer away."""
     if not note.boards:
         return None
     board = note.boards[0]
-    if note.topic in ("openings", "games") and board.line:
+    if (note.topic in ("openings", "games") or board.start == chess.STARTING_FEN) and board.line:
         return pictures.picture(board.positions[-1].fen(), note.orientation, board.line[-1])
     return pictures.picture(board.start, note.orientation)
 

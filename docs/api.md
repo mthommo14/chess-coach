@@ -2385,7 +2385,7 @@ A `NoteSummary` is one note without its text:
 - `level` says who the note is mostly for: `beginner` (first games), `improver` (about 800 to 1200), `club` (about 1200 to 1800), `expert` (above that) or `everyone`.
 - `has_board` says whether the note has something to show on a board, and so whether `POST /api/walks` can teach it.
 - `board` is the position that stands for the note in a list, or `null` without one.
-  For an opening and a famous game it is where the moves of the first board lead, because they all begin alike.
+  For an opening, and for a board that begins as every game does, it is where the moves of the first board lead, because those all begin alike.
   For any other note it is where the first board starts, which gives no answer away.
 - The notes are the same for every player.
 

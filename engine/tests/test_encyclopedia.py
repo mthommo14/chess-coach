@@ -49,15 +49,16 @@ def test_every_note_can_be_browsed_and_opened(client):
 
 
 def test_a_list_shows_each_note_by_one_position(client):
-    """An opening and a whole game all begin alike, so they are told apart by where their moves lead."""
+    """What begins as every game does is told apart by where its moves lead."""
     listed = {n["id"]: n for t in client.get("/api/encyclopedia").json()["topics"] for n in t["notes"]}
     assert all(n["has_board"] == (n["board"] is not None) for n in listed.values())
     fork = client.get("/api/encyclopedia/tactics/fork").json()["boards"][0]
     assert listed["tactics/fork"]["board"] == {"fen": fork["start_fen"], "orientation": "white", "last_move": None}
     caro = listed["openings/caro-kann"]["board"]
     assert caro["orientation"] == "black" and caro["last_move"] is not None
-    last = [n["board"]["fen"] for n in listed.values() if n["topic"] in ("openings", "games") and n["board"]]
-    assert not [f for f in last if f.startswith("rnbqkbnr/pppppppp/8/8/8/8/")]
+    assert "Qxf7" in listed["mates/scholars-mate"]["board"]["last_move"]["san"]
+    alike = [i for i, n in listed.items() if n["board"] and n["board"]["fen"].startswith("rnbqkbnr/pppppppp/8/8/8/8/")]
+    assert alike == ["rules/taking-turns"]  # its board is about that very position
 
 
 def test_a_note_comes_with_boards_puzzles_and_related_notes(client):
