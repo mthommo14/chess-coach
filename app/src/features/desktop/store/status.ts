@@ -87,11 +87,11 @@ const MATE_IN_ONE = /\b(?:check)?mate in (?:one|1)\b/i;
 
 const MISSED = 'Not that one. Your move';
 
-/** What there is to find in a puzzle. */
+/** What there is to find in a puzzle, in words that fit at the head of the sheet of a phone 360 wide. */
 function asksFor({ kind, acceptable, themes, orientation }: PuzzleState['puzzle'], set: string): string {
   const side = colorName(orientation);
-  if (kind === 'safe_move' && acceptable.length > 1) return `${side} to play. ${acceptable.length} moves are good here.`;
-  if (MATE_IN_ONE.test(set) && themes.includes('mateIn1')) return `${side} to play. Checkmate in one move`;
+  if (kind === 'safe_move' && acceptable.length > 1) return `${side} has ${acceptable.length} good moves`;
+  if (MATE_IN_ONE.test(set) && themes.includes('mateIn1')) return `${side} mates in one move`;
   return themes.some((theme) => WINS.test(theme)) ? `${side} to play and win` : `${side} to play`;
 }
 
