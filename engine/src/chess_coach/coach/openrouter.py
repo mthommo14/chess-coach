@@ -182,8 +182,7 @@ class OpenRouterClient:
             else:
                 text = answers or ready.about_a_sacrifice(self._question, proof.results(self._new), fresh)
                 text = text or ready.answer(self._question, fresh, earlier, self._opening)
-            said = [m["content"] for m in self._messages if m["role"] == "assistant" and m.get("content")]
-            text = text or ready.about_the_player(self._question, proof.results(self._new), said)
+            text = text or ready.about_the_player(self._question, proof.results(self._new), self._said())
             if text and not self._stop.is_set():
                 self._new.append({"role": "assistant", "content": text})
                 yield AssistantMessage(content=[TextBlock(text=text)], model=model())
@@ -239,8 +238,10 @@ class OpenRouterClient:
     async def _known(self) -> str:
         """The checked answer to a question the notes know, once Jev or the model has said which one it is. The note is
         read first, for what they ask after it. When it has to be put in other words, for somebody who writes in another
-        language or has said how they want to be spoken to, the model gets the note and says it."""
-        found = await known.sure_of(self._question, self._before(), on_the_board=self._on_the_board, http=self._http)
+        language or has said how they want to be spoken to, or because it was said before, the model gets the note and
+        says it. In the middle of a conversation only what Jev is sure of is said as it stands (`known.sure_of`)."""
+        said, before, on_the_board = self._said(), self._before(), self._on_the_board
+        found = await known.sure_of(self._question, before, said=said, on_the_board=on_the_board, http=self._http)
         sure, in_english = found is not None, True  # Jev leaves every other language to the model
         if found is None:
             found, in_english = await self._sorted()
@@ -250,7 +251,9 @@ class OpenRouterClient:
         if not in_english or await asyncio.to_thread(state.list_memory, "preference", limit=1):
             return ""
         answer = "\n\n".join(k.answer for k in found)
-        fits = sure or known.is_the_same(self._question, found) or await self._covers(answer)
+        if not known.is_new(answer, said):
+            return ""
+        fits = sure or known.is_the_same(self._question, found) or (not said and await self._covers(answer))
         return answer if fits else ""
 
     async def _sorted(self) -> tuple[list[known.Known], bool]:
@@ -332,6 +335,10 @@ class OpenRouterClient:
     def _last_turn(self) -> int:
         """Where the turn before this one begins."""
         return next((i for i in reversed(range(len(self._messages))) if self._messages[i]["role"] == "user"), 0)
+
+    def _said(self) -> list[str]:
+        """Every answer of the coach in this conversation."""
+        return [m["content"] for m in self._messages if m["role"] == "assistant" and m.get("content")]
 
     def _before(self) -> tuple[str, str] | None:
         """What they asked before this, and what they were told."""

@@ -47,6 +47,18 @@ def test_what_jev_is_not_sure_of_is_asked_as_before(server, likely):  # noqa: F8
     assert not replies and not sent
 
 
+def test_a_checked_answer_is_said_once_in_a_talk_and_then_the_coach_words_it(server, likely):  # noqa: F811
+    client, replies, sent = server
+    likely[FORK.question] = 0.95
+    session = ask(client, "whats a fork then")[0][1]["session_id"]
+    replies += [stream({"content": "Breathe out first."}), stream({"content": "One piece, two targets."})]
+    likely[FORK.question] = 0.01
+    ask(client, "how can i get a bit calmer before a round tomorrow", session)
+    likely[FORK.question] = 0.95
+    assert text(ask(client, "sorry, what was a fork again", session)) == "One piece, two targets."
+    assert not replies and len(sent) == 2
+
+
 def test_a_promise_the_app_cannot_keep_does_not_reach_the_player(server, likely):  # noqa: F811
     client, replies, _ = server
     likely["I've emailed you a list."] = 0.95

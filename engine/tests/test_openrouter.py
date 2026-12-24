@@ -181,6 +181,16 @@ def test_a_question_in_its_very_words_needs_no_second_look(server):
     assert dict(events)["text_delta"]["text"] == asked["What is a fork?"] and replies == ["NO"] and not sent
 
 
+def test_in_the_middle_of_a_talk_the_checked_answer_is_for_the_coach_to_word(server):
+    client, replies, sent = server
+    replies += [_number("What is a fork?"), _number("Can a pinned piece still give check?")]
+    replies.append(stream({"content": "Yes, it still can."}))
+    session = dict(ask(client, "What is a fork?"))["session"]["session_id"]
+    events = ask(client, "and if its pinned, is that still check", session)
+    assert "".join(d["text"] for n, d in events if n == "text_delta") == "Yes, it still can."
+    assert not replies and len(sent) == 1 and sent[0]["messages"][-1]["role"] == "tool"  # the note is there to read
+
+
 def test_two_questions_at_once_get_both_answers(server):
     client, replies, sent = server
     first, second = "What is Elo, and how do ratings work?", "Is my rating good? Is 400, 1000 or 1500 good?"

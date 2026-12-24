@@ -105,6 +105,15 @@ def test_questions_about_all_the_games_need_no_board(message, tool):
     assert [c.tool for c in first.calls(message, None)] == [tool]
 
 
+@pytest.mark.parametrize(
+    "message",
+    ["I threw a winning game and I can't sleep", "my hands shake when im winning and then i throw it",
+     "why do I keep losing, I'm devastated"],
+)  # fmt: skip
+def test_somebody_who_tells_how_they_feel_is_not_sent_the_numbers_of_a_game(message):
+    assert [c.tool for c in first.calls(message, None)] == ["search_knowledge"]
+
+
 def test_who_is_stuck_asks_about_all_the_games_even_after_a_puzzle():
     b = chess.Board(HANGS)
     b.push_uci("h5e5")
