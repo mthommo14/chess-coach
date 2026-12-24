@@ -304,6 +304,13 @@ def _here(parsed: practice.BoardState) -> chess.Board:
     return parsed.path()[-1] if at_the_start else parsed.screen
 
 
+def _not_to_move(to_play: re.Match | None, parsed: practice.BoardState) -> bool:
+    """Whether "what do I play" is asked at the end of a line, where it is not their move as it was at the start of it."""
+    me = parsed.orientation == "white"
+    mine = to_play is not None and re.search(r"\b(?:i|we|me|us)\b", to_play[0], re.I)
+    return bool(mine) and parsed.mode == "line" and parsed.path()[0].turn == me != parsed.screen.turn
+
+
 def _about_the_position(message: str, parsed: practice.BoardState, seen: Collection[str]) -> list[First]:
     """What a question about the position on the board needs: the best move there and what follows it, or for "is this
     good?" the player's own move that led to it. `seen` are the positions of the line the last answer put on the board:
@@ -312,7 +319,9 @@ def _about_the_position(message: str, parsed: practice.BoardState, seen: Collect
     message = message.replace("\u2019", "'")
     comes_next, stands, good = (rule.search(message) for rule in (_COMES_NEXT, _STANDS, _IS_GOOD))
     to_play, better = _TO_PLAY.search(message), _BETTER.search(message)
-    instead = (to_play or better) and not comes_next and practice.shows_a_mistake(parsed)
+    instead = (
+        (to_play or better) and not comes_next and (practice.shows_a_mistake(parsed) or _not_to_move(to_play, parsed))
+    )
     if not (comes_next or stands or good or to_play or instead) or len(message.split()) > BRIEF:
         return []
     here = parsed.path()[0] if instead else _here(parsed)

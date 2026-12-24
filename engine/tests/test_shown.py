@@ -195,6 +195,17 @@ def test_what_to_play_then_is_asked_about_the_position_before_the_mistake(chat_c
         assert [line(data)[0] for name, data in then if name == "board"] == ["Bxf7+"]
 
 
+def test_what_do_i_play_is_asked_where_it_is_their_move(built):
+    line_of_mine = after(f"{TRAP} Nxf7 Qxg2 d3") | {
+        "mode": "line",
+        "event_id": "board_1",
+        "start_fen": after(TRAP)["fen"],
+    }
+    line_of_mine["moves"] = line_of_mine["moves"][-3:]
+    asked = [first.calls(m, board.parse_state(line_of_mine))[0].args["fen"] for m in ("what do i play", "what now")]
+    assert asked == [after(TRAP)["fen"], after(f"{TRAP} Nxf7 Qxg2 d3")["fen"]]
+
+
 def test_over_an_unsolved_puzzle_the_best_move_is_not_looked_up(chat_client):
     FakeClient.script = [*text_block_events("Their knight takes the queen."), result()]
     events = chat(chat_client, "why is that not good?", solving("h5e5"))
