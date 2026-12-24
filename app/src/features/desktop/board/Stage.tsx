@@ -1,6 +1,6 @@
 // The board on show, with its front edge and what is drawn on it. What is said of it is on the pill, on the scoresheet and
 // in the talk. A step draws this again and little else, so each part takes only what it needs.
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import type { Color } from '@/api/types';
 
@@ -128,23 +128,27 @@ function Position({ size, name }: { readonly size: number; readonly name: string
 /** Words that are read out again although they are the same. */
 const again = (words: string, count: number) => (words && count % 2 === 1 ? `${words}\u00a0` : words);
 
+/**
+ * The scoresheet and the graph say where they are when the keyboard goes along them, so it is not said twice. On a page the
+ * board follows what somebody goes along there, and that has said itself what it is.
+ */
+const isReading = () => document.activeElement?.closest('[data-moves], .leaf') != null;
+const onFocus = (tell: () => void) => {
+  document.addEventListener('focusin', tell);
+  document.addEventListener('focusout', tell);
+  return () => {
+    document.removeEventListener('focusin', tell);
+    document.removeEventListener('focusout', tell);
+  };
+};
+
 /** The board for who does not see it: what has happened on it and what it asks. */
-function Heard() {
+export function Heard() {
   const board = useBoard();
   const review = useReview(board).data;
   const ai = useAiGame(board).data;
   const said = saidOn(board, stripOf(board, { review, ai, gone: useGone(board), failed: useFailed(board) }));
-  // The scoresheet and the graph say where they are when the keyboard goes along them, so it is not said twice.
-  const [reading, setReading] = useState(false);
-  useEffect(() => {
-    const listen = () => setReading(document.activeElement?.closest('[data-moves]') != null);
-    document.addEventListener('focusin', listen);
-    document.addEventListener('focusout', listen);
-    return () => {
-      document.removeEventListener('focusin', listen);
-      document.removeEventListener('focusout', listen);
-    };
-  }, []);
+  const reading = useSyncExternalStore(onFocus, isReading, () => false);
   return (
     <span className="sr-only" aria-live={reading ? 'off' : 'polite'}>
       {/* Each of the two is of its own, so that only what is new is read out. The same words about another move, or about

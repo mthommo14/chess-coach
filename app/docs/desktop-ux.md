@@ -664,6 +664,7 @@ A small menu that was opened with a key has its first line lit, and one that was
 The edge of a sheet is a stop too: the arrow keys move it by 16, and Enter gives the best size.
 What the coach says is read out once it is whole.
 A board that is turned says which side is at the bottom now (`board/Turned.tsx`).
+The board says its moves by itself, but not while somebody goes along the scoresheet or a page: what has the focus there has said what it is.
 
 ## Where things are
 
