@@ -341,6 +341,9 @@ export interface Acted {
   readonly second: string | null;
 }
 
+/** The boards that lie beside each other, by their ids: the left one and the right one. */
+export type Pair = readonly [string, string];
+
 export interface Thread {
   readonly id: string;
   readonly color: ThreadColor;
@@ -348,8 +351,10 @@ export interface Thread {
   readonly name: string | null;
   /** At least one. */
   readonly boards: readonly Board[];
-  /** The board on show. */
+  /** The board on show: the one that was touched last, where two lie beside each other. */
   readonly active: string;
+  /** Two of its boards lie beside each other whenever one of them is on show. See `pairOf` in threads.ts. */
+  readonly pair: Pair | null;
   /** The conversation. The server keeps the words; here they are only while the page is open. */
   readonly chat: ChatState;
   /** Whether the words are here: `kept` until they have been read from the server. */
@@ -371,6 +376,8 @@ export interface Thread {
   readonly unread: boolean;
   /** Grows with every visit: the largest is the thread used last. In milliseconds, like the server's times. */
   readonly used: number;
+  /** Where a hand has hung it among the other threads, in the same numbers as `used`, until it is used again. */
+  readonly hangs: number | null;
   /** When a hand last changed it, in milliseconds. What changes by itself after that counts on by one, so that it is never newer than a hand. */
   readonly changed: number;
   /** What the server has of it, for the player's other devices. Null until it is there. */

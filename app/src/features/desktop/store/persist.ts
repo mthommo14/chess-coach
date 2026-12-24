@@ -238,9 +238,11 @@ export function readThread(value: unknown): { readonly thread: Thread; readonly 
   const cut = text(stored.cut);
   const items = known(list(stored.items).map(readItem)).filter((item) => typeof item.local === 'number');
   const session = text(stored.session);
+  const [left, right] = list(stored.pair).map(text);
   const thread = makeThread(id, isThreadColor(stored.color) ? stored.color : nextColor([]), boards, {
     name: text(stored.name),
     active: boards.some((board) => board.id === active) ? active! : boards[0]!.id,
+    pair: left && right ? [left, right] : null,
     chat: { ...INITIAL_CHAT_STATE, sessionId: session, items, error: readError(stored.error, cut) },
     words: session === null && cut === null ? 'here' : 'kept',
     cut,
@@ -252,6 +254,7 @@ export function readThread(value: unknown): { readonly thread: Thread; readonly 
     watch: readWatch(stored.watch),
     unread: flag(stored.unread),
     used: count(stored.used),
+    hangs: count(stored.hangs) || null,
     changed: count(stored.changed),
     carried: readCarried(stored.carried),
   });
@@ -303,7 +306,7 @@ export function adopt(mine: Thread, { thread, turns }: { readonly thread: Thread
 }
 
 /** What a window changes of a thread by itself, besides its boards. The conversation goes by the rules of `adopt`. */
-const OWN: readonly Thing[] = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'draft', 'watch', 'used'];
+const OWN: readonly Thing[] = ['name', 'color', 'active', 'pair', 'acted', 'unshared', 'asked', 'draft', 'watch', 'used', 'hangs'];
 
 /**
  * `theirs` is what another window saved, as `adopt` gives it, and `mine` has changed since `base`, which is the thread as

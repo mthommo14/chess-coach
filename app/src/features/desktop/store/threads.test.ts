@@ -15,14 +15,19 @@ import {
   closeLibrary,
   closeThread,
   findSubject,
+  hangThread,
   isUntouched,
+  layBeside,
   lookAt,
   makeThread,
+  moveBoard,
   newThread,
   newWorkspace,
   openLibrary,
   openSubject,
   openThread,
+  pairOf,
+  putBack,
   putBoard,
   putBoardAfter,
   renameBoard,
@@ -48,6 +53,10 @@ function three(): Workspace {
   space = begun(newThread(space, { thread: 'b', board: 'b-b' }, NOW + 1), 'd2d4');
   return openSubject(space, 'c', [game('1')], NOW + 2);
 }
+
+const ENDING = '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1';
+/** The same with the boards b-1, c2 and c3 in the last of them, and c3 on show. */
+const threeBoards = () => addBoard(addBoard(three(), 'c', positionBoard('c2', ENDING)), 'c', positionBoard('c3', ENDING));
 
 test('a new visit is one thread, with every piece at home and nothing in it', () => {
   const space = newWorkspace('a', 'b', NOW);
@@ -184,6 +193,75 @@ describe('several boards in one thread', () => {
 
   test('can have names', () => {
     expect(boardOnShow(renameBoard(two(), 'c2', 'The idea')).name).toBe('The idea');
+  });
+});
+
+describe('two boards beside each other', () => {
+  const pair = (space: Workspace) => pairOf(activeThread(space));
+
+  test('the one that is laid down is the one that is meant, on the side it was laid', () => {
+    const boards = threeBoards();
+    expect(pair(boards)).toBeNull();
+    const right = layBeside(boards, 'b-1', 'r');
+    expect(pair(right)).toEqual(['c3', 'b-1']);
+    expect(boardOnShow(right).id).toBe('b-1');
+    expect(pair(layBeside(boards, 'b-1', 'l'))).toEqual(['b-1', 'c3']);
+    // The board on show is not laid beside itself.
+    expect(layBeside(boards, 'c3', 'r')).toBe(boards);
+  });
+
+  test('touching the other one moves nothing, and a third takes the place of the one on its side', () => {
+    const touched = showBoard(layBeside(threeBoards(), 'b-1', 'r'), 'c3');
+    expect(pair(touched)).toEqual(['c3', 'b-1']);
+    expect(pair(layBeside(touched, 'c2', 'r'))).toEqual(['c3', 'c2']);
+    expect(pair(layBeside(touched, 'c2', 'l'))).toEqual(['c2', 'b-1']);
+  });
+
+  test('another board lies there alone, and coming back to either brings both', () => {
+    const away = showBoard(layBeside(threeBoards(), 'b-1', 'r'), 'c2');
+    expect(pair(away)).toBeNull();
+    expect(pair(showBoard(away, 'c3'))).toEqual(['c3', 'b-1']);
+  });
+
+  test('putting one back or closing it leaves the other on show, whichever was touched last', () => {
+    const boards = threeBoards();
+    const two = layBeside(boards, 'b-1', 'r');
+    for (const space of [putBack(two, 'b-1'), putBack(showBoard(two, 'c3'), 'b-1'), closeBoard(two, 'b-1')]) {
+      expect(pair(space)).toBeNull();
+      expect(boardOnShow(space).id).toBe('c3');
+    }
+    expect(putBack(boards, 'c3')).toBe(boards);
+  });
+
+  test('something new comes in the place of a board that was never used', () => {
+    const two = layBeside(addBoard(threeBoards(), 'c', freeBoard('c4')), 'b-1', 'r');
+    expect(pair(addBoard(showBoard(two, 'c4'), 'c', game('2')))).toEqual(['b-2', 'b-1']);
+  });
+});
+
+describe('the order along the edge', () => {
+  test('a board hangs where a hand has put it, and stays on show', () => {
+    const space = threeBoards();
+    const order = (now: Workspace) => activeThread(now).boards.map((board) => board.id);
+    expect(order(moveBoard(space, 'c3', 0))).toEqual(['c3', 'b-1', 'c2']);
+    expect(order(moveBoard(space, 'b-1', 2))).toEqual(['c2', 'c3', 'b-1']);
+    expect(boardOnShow(moveBoard(space, 'c3', 0)).id).toBe('c3');
+    expect(moveBoard(space, 'c2', 1)).toBe(space);
+  });
+
+  test('a thread hangs where a hand has put it until something happens in it', () => {
+    const order = (space: Workspace) => [...space.threads].sort((a, b) => (b.hangs ?? b.used) - (a.hangs ?? a.used)).map((thread) => thread.id);
+    const space = three();
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => threadOf(space, id)!.used) as [number, number, number];
+    expect(order(space)).toEqual(['c', 'b', 'a']);
+    const moved = hangThread(space, 'a', c, b);
+    expect(order(moved)).toEqual(['c', 'a', 'b']);
+    expect(order(hangThread(space, 'a', null, c))).toEqual(['a', 'c', 'b']);
+    expect(order(hangThread(space, 'c', a, null))).toEqual(['b', 'a', 'c']);
+    // Where it was used last is not forgotten: that is where the player goes when a thread is deleted.
+    expect(threadOf(moved, 'a')!.used).toBe(a);
+    expect(order(touch(moved, 'b', NOW + 9))).toEqual(['b', 'c', 'a']);
+    expect(threadOf(touch(moved, 'a', NOW + 9), 'a')!.hangs).toBeNull();
   });
 });
 

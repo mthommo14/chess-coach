@@ -14,7 +14,7 @@ import { isLeft, isTorn, joined, partsOf, sum, whoseOf, type Place, type Thing }
 import { keptThread, readThread } from './persist';
 import { closeThread, findSubject, isBlank, isUntouched, threadOf } from './threads';
 
-const THINGS: readonly Thing[] = ['name', 'color', 'active', 'acted', 'unshared', 'asked', 'choices', 'watch', 'unread', 'used'];
+const THINGS: readonly Thing[] = ['name', 'color', 'active', 'pair', 'acted', 'unshared', 'asked', 'choices', 'watch', 'unread', 'used', 'hangs'];
 const SENT: readonly string[] = [...THINGS, 'session', 'items'];
 /** Before the server has a thread there is nothing that both have gone on from. */
 const NOTHING: Parts = {};

@@ -5,7 +5,7 @@ import { IDLE_TURN, INITIAL_CHAT_STATE } from '@/features/chat/chatReducer';
 import { plainName } from '../format';
 import { nextColor, type ThreadColor } from '../threads';
 import { hold } from './line';
-import { freeBoard, type Board, type LibraryView, type Look, type Subject, type Thread, type Workspace } from './model';
+import { freeBoard, type Board, type LibraryView, type Look, type Pair, type Subject, type Thread, type Workspace } from './model';
 import { hasBegun } from './play';
 import { keptItems, pendingOf } from './words';
 
@@ -48,6 +48,13 @@ export function tintOf(space: Workspace): ThreadColor {
   if (!isLooking(space)) return activeThread(space).color;
   return findSubject(space, boardOf(space.look).subject)?.thread.color ?? nextColor(space.threads);
 }
+
+/**
+ * The two boards that lie beside each other, or null. They do while one of them is on show: another board of the thread
+ * lies there alone, and the two are there again when the player comes back to either.
+ */
+export const pairOf = ({ boards, active, pair }: Pick<Thread, 'boards' | 'active' | 'pair'>): Pair | null =>
+  pair?.includes(active) && pair.every((id) => boards.some((board) => board.id === id)) ? pair : null;
 
 /** Nothing has happened in it, so it is no loss, and the next thing to be opened can have its place. */
 export const isUntouched = (thread: Thread): boolean =>
@@ -93,10 +100,13 @@ function paused(thread: Thread): Thread {
   return boards.every((board, index) => board === thread.boards[index]) ? thread : { ...thread, boards };
 }
 
-/** Something has happened in it, so it goes to the top of the list. Only looking at one does not move it. */
+/**
+ * Something has happened in it, so it goes to the top of the list, and from where a hand had hung it to the front. Only
+ * looking at one does not move it.
+ */
 export function touch(space: Workspace, id: string, now: number): Workspace {
   const visits = Math.max(space.visits + 1, now);
-  return { ...changeThread(space, id, (thread) => ({ ...thread, used: visits })), visits };
+  return { ...changeThread(space, id, (thread) => ({ ...thread, used: visits, hangs: null })), visits };
 }
 
 // ---------- threads ----------
@@ -107,6 +117,7 @@ export const makeThread = (id: string, color: ThreadColor, boards: readonly Boar
   name: null,
   boards,
   active: boards[0]!.id,
+  pair: null,
   chat: { ...INITIAL_CHAT_STATE, turn: IDLE_TURN },
   words: 'here',
   cut: null,
@@ -118,6 +129,7 @@ export const makeThread = (id: string, color: ThreadColor, boards: readonly Boar
   watch: { asked: false, said: [] },
   unread: false,
   used: 0,
+  hangs: null,
   changed: 0,
   carried: null,
   ...set,
@@ -228,8 +240,9 @@ export function showBoard(space: Workspace, id: string): Workspace {
 export function addBoard(space: Workspace, thread: string, board: Board): Workspace {
   return changeThread(space, thread, (home) => {
     const free = home.boards.find((one) => one.id === home.active && isBlank(one) && one.name === null);
-    const boards = free ? home.boards.map((one) => (one === free ? board : one)) : [...home.boards.map(pause), board];
-    return { ...home, boards, active: board.id };
+    if (!free) return { ...home, boards: [...home.boards.map(pause), board], active: board.id };
+    const pair = home.pair && (home.pair.map((one) => (one === free.id ? board.id : one)) as unknown as Pair);
+    return { ...home, boards: home.boards.map((one) => (one === free ? board : one)), active: board.id, pair };
   });
 }
 
@@ -246,13 +259,50 @@ export function putBoardAfter(space: Workspace, thread: string, after: string, b
   return showBoard(putBoard(showBoard(space, after), thread, board), active);
 }
 
+/**
+ * Lays a board of a thread beside the one that is on show, at its left or its right. It is the one touched last then, so it
+ * is the one that is meant. Where two lie there already, it takes the place of the one on that side.
+ */
+export function layBeside(space: Workspace, id: string, side: 'l' | 'r'): Workspace {
+  const home = homeOf(space, id);
+  if (!home) return space;
+  const [left, right] = pairOf(home) ?? [home.active, home.active];
+  const stays = side === 'l' ? right : left;
+  if (stays === id) return space;
+  const pair: Pair = side === 'l' ? [id, stays] : [stays, id];
+  return changeThread(showBoard(space, id), home.id, (thread) => ({ ...thread, pair }));
+}
+
+/** Puts one of the two back to the others, and the other one lies there alone. */
+export function putBack(space: Workspace, id: string): Workspace {
+  const home = homeOf(space, id);
+  const stays = home && pairOf(home)?.find((one) => one !== id);
+  return home && stays ? changeThread(showBoard(space, stays), home.id, (thread) => ({ ...thread, pair: null })) : space;
+}
+
+/** Hangs a board at another place among those of its thread, counted without itself. */
+export function moveBoard(space: Workspace, id: string, to: number): Workspace {
+  const home = homeOf(space, id);
+  if (!home) return space;
+  const others = home.boards.filter((board) => board.id !== id);
+  const boards = [...others.slice(0, to), ...home.boards.filter((board) => board.id === id), ...others.slice(to)];
+  return boards.every((board, index) => board === home.boards[index]) ? space : changeThread(space, home.id, (thread) => ({ ...thread, boards }));
+}
+
+/** Hangs a thread between two others, by the numbers these hang by. Null is the end of the row. */
+export function hangThread(space: Workspace, id: string, before: number | null, after: number | null): Workspace {
+  if (before === null && after === null) return space;
+  const hangs = before === null ? after! + 1 : after === null ? before - 1 : (before + after) / 2;
+  return changeThread(space, id, (thread) => ({ ...thread, hangs }));
+}
+
 /** Closing goes to the board beside it. The only board of a thread stays. */
 export function closeBoard(space: Workspace, id: string): Workspace {
   const home = homeOf(space, id);
   if (!home || home.boards.length < 2) return space;
   const at = home.boards.findIndex((board) => board.id === id);
   const boards = home.boards.filter((board) => board.id !== id);
-  const active = home.active === id ? boards[Math.max(0, at - 1)]!.id : home.active;
+  const active = home.active === id ? (pairOf(home)?.find((one) => one !== id) ?? boards[Math.max(0, at - 1)]!.id) : home.active;
   return changeThread(space, home.id, (thread) => ({ ...thread, boards, active }));
 }
 

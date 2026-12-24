@@ -196,6 +196,8 @@ export interface ThreadRow {
   /** The position on its board, for the small picture. */
   readonly mini: { readonly fen: string; readonly orientation: Color };
   readonly used: number;
+  /** Its place along the edge: `used`, or where a hand has hung it. */
+  readonly hangs: number;
   /** It is the one on show. */
   readonly open: boolean;
   /** A conversation that this browser has not opened yet: its id is the one of the server. */
@@ -221,6 +223,7 @@ export function rowsOf(space: Workspace, now: Date = new Date()): readonly Threa
       color: thread.color,
       mini: { fen: shownFen(board), orientation: board.orientation },
       used: thread.used,
+      hangs: thread.hangs ?? thread.used,
       open: thread.id === space.active && space.library === null,
       away: false,
     };
@@ -236,6 +239,7 @@ export function rowsOf(space: Workspace, now: Date = new Date()): readonly Threa
       color: colorAway(chat, space.threads),
       mini: { fen: chat.board?.fen ?? START_FEN, orientation: chat.board?.orientation ?? 'white' },
       used: Date.parse(chat.used_at),
+      hangs: Date.parse(chat.used_at),
       open: false,
       away: true,
     }));

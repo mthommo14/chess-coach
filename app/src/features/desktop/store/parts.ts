@@ -10,7 +10,7 @@ interface Written {
 }
 
 /** What a thread has besides its boards and its conversation. */
-export type Thing = 'name' | 'color' | 'active' | 'acted' | 'unshared' | 'asked' | 'draft' | 'choices' | 'watch' | 'unread' | 'used';
+export type Thing = 'name' | 'color' | 'active' | 'pair' | 'acted' | 'unshared' | 'asked' | 'draft' | 'choices' | 'watch' | 'unread' | 'used' | 'hangs';
 export type Place = 'mine' | 'theirs';
 
 /** Two texts that differ have the same sum about once in nine thousand million million times (cyrb53). */

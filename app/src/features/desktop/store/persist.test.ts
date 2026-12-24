@@ -41,6 +41,13 @@ describe('after a reload', () => {
     expect(again(thread)).toEqual(thread);
   });
 
+  test('two boards lie beside each other again, and a thread hangs where it was hung', () => {
+    const thread = makeThread('t', 'teal', [game(), freeBoard('b')], { pair: ['b', 'g'], hangs: 7.5 });
+    expect(again(thread)).toEqual(thread);
+    // One that was kept before there were two, and one that somebody has broken.
+    for (const pair of [undefined, 'b', ['b']]) expect(readThread(written({ ...keptThread(thread), pair }))!.thread.pair).toBeNull();
+  });
+
   test('a game against Stockfish keeps its step', () => {
     const board = gameFrom('p', { level: 7, color: 'black' });
     expect(boardAgain(board)).toEqual(board);
