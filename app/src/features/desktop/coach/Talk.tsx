@@ -77,7 +77,9 @@ export function Talk({ chat, read, entries, choices, answers, step, ...around }:
   // While ChessBrain is not running the question waits, and the line about that is read out.
   const { away: waits } = useServer();
   const newest = useOnce(!thinks ? said : waits ? '' : 'The coach is thinking.');
-  const offered = useOnce(said && choices && !thinks ? ` ${spokenChoices(choices)}` : '');
+  // The app asks by itself how a lesson should go, in a new thread with no words of the coach before that.
+  const stands = useStands();
+  const offered = useOnce((said || (stands && last?.kind === 'user')) && choices && !thinks ? ` ${spokenChoices(choices)}` : '');
   const told = useOnce(useTold(entries.flatMap((entry) => (entry.kind === 'told' ? [entry.row] : []))));
   const now = nowOf(entries, around.onBoard);
   const abouts = aboutByRow(chat.items, around.lines);
@@ -126,6 +128,16 @@ function useOnce(text: string): string {
     return () => clearTimeout(timer);
   }, [text]);
   return last.taken ? '' : text;
+}
+
+/** False for a moment at first, because what a place for words to be read out has in it when it comes is not read out. */
+function useStands(): boolean {
+  const [stands, setStands] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setStands(true), 200);
+    return () => clearTimeout(timer);
+  }, []);
+  return stands;
 }
 
 /** What is read out: the newest answer, once, when all of it is there. Not what was there when the thread was opened. */
