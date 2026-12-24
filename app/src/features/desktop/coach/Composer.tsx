@@ -1,6 +1,7 @@
 // Joins the one text box to the thread on show, or to the page of the library over it.
 import { useState } from 'react';
 
+import { lossOffers } from '../board/play/loss';
 import { newGame, setUp } from '../board/play/open';
 import { warningOffers } from '../board/play/warning';
 import { setPen } from '../board/pen';
@@ -50,7 +51,7 @@ export function Composer({ talk, phone }: { readonly talk: boolean; readonly pho
   const known = useKnown(board);
   const { status } = thread.chat.turn;
   const { width } = useViewport();
-  const own = offersOf(board, known, thread);
+  const own = lossOffers(known.lost, thread.chat.items) ?? offersOf(board, known, thread);
   const byItself = phone ? notTwice(own, board) : own;
   // What was offered last comes first, and what the app offers by itself waits until everything is said.
   const choices = library === null && talk ? choicesNow(thread) : null;

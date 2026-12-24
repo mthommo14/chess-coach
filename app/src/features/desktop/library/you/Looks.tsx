@@ -90,7 +90,7 @@ export function Looks() {
       </Section>
       <Section title="The coach">
         {/* Somebody who still loses pieces is told before that happens, and it is the same choice. */}
-        <Setting title="Speaks up" about={level === 'new' || level === 'beginner' ? 'With puzzles, and before you lose a piece' : 'While you solve puzzles'}>
+        <Setting title="Speaks up" about={level === 'new' || level === 'beginner' ? 'With puzzles, and before you lose a piece' : 'With puzzles, and when you have lost a piece'}>
           <Segment
             label="Speaks up"
             value={look.speaksUp ? 'stuck' : 'never'}

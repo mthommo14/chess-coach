@@ -8,7 +8,7 @@ const WORTH: Readonly<Record<PieceSymbol, number>> = { p: 1, n: 3, b: 3, r: 5, q
 const PIECE = 3;
 /** The least that counts as losing one: a piece for a pawn, or a rook for a bishop. */
 const LEAST = 2;
-const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
+export const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
 
 interface Stands {
   readonly piece: PieceSymbol;
@@ -81,5 +81,5 @@ export function confirmed(risk: Risk, fen: string, best: string): Risk | null {
 }
 
 /** "Your rook on a3 can be taken" */
-export const riskTitle = ({ piece, square }: Risk): string => `Your ${NAMES[piece]} on ${square} can be taken`;
-export const riskWords = (risk: Risk): string => `${riskTitle(risk)} by the ${NAMES[risk.by.piece]} on ${risk.by.square}.`;
+export const riskTitle = ({ piece, square }: Risk): string => `Your ${PIECE_NAMES[piece]} on ${square} can be taken`;
+export const riskWords = (risk: Risk): string => `${riskTitle(risk)} by the ${PIECE_NAMES[risk.by.piece]} on ${risk.by.square}.`;

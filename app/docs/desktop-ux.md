@@ -124,6 +124,11 @@ At most one thing at a time, and only on the board on show: a demonstration, the
   Its line is there from the first word on, so nothing moves, and under older answers it shows only under the pointer or the focus.
 - A message that could not be sent stays, and is sent by itself when the server is back.
 - What the app can say without a model it says itself, worked out from the board (`coach/told.ts`, `coach/offers.ts`).
+- Against Stockfish without a clock, a piece that was just lost has one quiet line, with "Take it back", "Why?" and "Stop telling me" (`board/play/loss.ts`).
+  The rules say what was taken, and Stockfish has to agree that it cost something, so a sacrifice is never called a loss.
+  It goes with the next move, "Speaks up" under You turns it off, and who was warned before the piece was taken is not told again.
+- A message at the foot that is about one thread, such as "You gave up" with its Undo, is only seen in that thread, and Ctrl Z does nothing for it elsewhere (`toast.ts`).
+- How strong Stockfish plays is said by how often it blunders, as measured in `engine/README.md`, and never by the number of a step alone.
 
 ## The search
 

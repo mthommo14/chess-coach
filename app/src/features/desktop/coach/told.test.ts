@@ -9,7 +9,7 @@ import { gameForTwo, gameFrom, positionBoard, resign } from '../store/play';
 import { actOnPuzzle } from '../store/subjects';
 import { aboutMove, kindOf, standsOf, toldBoard, toldOf, type Known } from './told';
 
-const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false };
+const NOTHING: Known = { review: null, lesson: null, ai: null, note: null, miss: null, strength: null, level: null, job: null, analyses: true, ideas: [], backAfter: null, path: null, gone: false, lost: null };
 const LINE = { ...lineFrom(START_FEN, [{ uci: 'e2e4' }, { uci: 'c7c6' }, { uci: 'd2d4' }, { uci: 'd7d5' }], 'me'), cursor: 4 };
 const board = (subject: Subject, set = {}) => newBoard('b', subject, { line: LINE, ...set });
 const words = (rows: readonly { readonly parts: readonly unknown[] }[]) => rows.map(({ parts }) => parts.join('|'));
@@ -206,6 +206,10 @@ describe('a board of the player\'s own', () => {
     expect(standsOf(gameFrom('b', {}), NOTHING)).toBeNull();
     const played = { ...gameFrom('b', {}), line: LINE };
     expect(standsOf(resign(played), NOTHING)!.parts).toEqual(['You gave up at move 3.']);
+    // A piece that was just lost is spoken of while the game goes on, and how it ended comes before that.
+    const lost = { piece: 'q', square: 'f7', got: null, before: '', now: '' } as const;
+    expect(standsOf(played, { ...NOTHING, lost })!.parts).toEqual(['Your queen on f7 was taken.']);
+    expect(standsOf(resign(played), { ...NOTHING, lost })!.parts).toEqual(['You gave up at move 3.']);
     // White is to move, and gives up: nobody here is "you".
     expect(standsOf(resign(gameForTwo('b', { turns: false })), NOTHING)!.parts).toEqual(['Black won this one.']);
     expect(said(gameForTwo('b', { turns: false }))).toEqual(['White and Black take turns on this board. I say nothing unless you ask me.']);

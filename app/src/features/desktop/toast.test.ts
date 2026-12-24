@@ -1,4 +1,4 @@
-import { hideToast, holdToast, letToastGo, showToast, toastNow } from './toast';
+import { canUndo, hideToast, holdToast, letToastGo, pressToast, showToast, toastAt, toastNow } from './toast';
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
@@ -18,6 +18,39 @@ test('a message goes after 5 seconds, and one with something to do after 10', ()
   expect(toastNow()?.text).toBe('Deleted.');
   jest.advanceTimersByTime(1);
   expect(toastNow()).toBeNull();
+});
+
+test('a message about one thread is not seen in another, and cannot be answered from there', () => {
+  const undone = jest.fn();
+  toastAt('t1');
+  showToast('You gave up.', { of: 't1', action: { label: 'Undo', run: undone } });
+  expect(canUndo(toastNow())).toBe(true);
+  toastAt('t2');
+  expect(toastNow()).toBeNull();
+  expect(canUndo(toastNow())).toBe(false);
+  // Somebody who only looked elsewhere finds it again.
+  jest.advanceTimersByTime(3000);
+  toastAt('t1');
+  expect(toastNow()?.text).toBe('You gave up.');
+  pressToast();
+  expect(undone).toHaveBeenCalledTimes(1);
+});
+
+test('its time goes on elsewhere, also when the pointer was on it', () => {
+  toastAt('t1');
+  showToast('You gave up.', { of: 't1', action: { label: 'Undo', run: () => undefined } });
+  holdToast();
+  toastAt('t2');
+  jest.advanceTimersByTime(10_000);
+  toastAt('t1');
+  expect(toastNow()).toBeNull();
+});
+
+test('a message that is about no thread goes along', () => {
+  toastAt('t1');
+  showToast('Deleted.');
+  toastAt('t2');
+  expect(toastNow()?.text).toBe('Deleted.');
 });
 
 test('it waits while somebody is at it, and a newer one takes its place', () => {

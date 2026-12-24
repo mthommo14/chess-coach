@@ -5,6 +5,7 @@ import type { AiGame, GameReview, Job, Lesson, LevelName, Note, Path, ReviewMove
 import type { TranscriptItem } from '@/features/chat/chatReducer';
 import { formatLine } from '@/features/puzzle/moveText';
 
+import { lossWords, type Loss } from '../board/play/loss';
 import { firstSentences, plural } from '../format';
 import { startHere } from '../lessonModel';
 import { endedOf, jobWords } from '../library/games/words';
@@ -42,6 +43,8 @@ export interface Known {
   readonly backAfter: number | null;
   /** What the player could learn next. */
   readonly path: Path | null;
+  /** The piece that they lost a moment ago against Stockfish, where they want to hear of it. */
+  readonly lost: Loss | null;
 }
 
 /** Names that keep their capital inside a sentence. */
@@ -251,7 +254,7 @@ export function standsOf(board: Board, known: Known): Told | null {
     case 'ai': return row(known.ai && endOf(known.ai, board.line));
     case 'play': {
       const end = row(endOfPlay(board, known.level));
-      return end && { ...end, ended: playFen(board) };
+      return end ? { ...end, ended: playFen(board) } : row(known.lost && lossWords(known.lost));
     }
     case 'lesson': case 'note': return null;
   }
