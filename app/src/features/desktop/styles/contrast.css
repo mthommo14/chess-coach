@@ -7,10 +7,26 @@
   .cc :is(.desk, .eval, .mini, .small-board, .graph, .pips, .chapters i, .swatches, .pieces, .toggle, .dots, .square-of) {
     forced-color-adjust: none;
   }
+  /* The table has no light on it: a picture as a background would stay, and every word have a patch behind it. */
+  .cc {
+    background: Canvas;
+  }
   /* Where the thing ends. */
-  .cc :is(.board-wrap, .sheet, .box, .menu, .toast, .tip, .seg, dialog, [role='dialog']) {
+  .cc :is(.board-wrap, .sheet, .box, .menu, .toast, .tip, .seg, .notice, .select select, dialog, [role='dialog'], [data-ground]:not([data-ground='table'])):not(:focus-visible) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
+  }
+  /* What can be pressed in a sentence. */
+  .cc button.move {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* The shape of what is coming. */
+  .cc .skeleton :is(i, u) {
+    forced-color-adjust: none;
+  }
+  .cc .btn > .dots {
+    color: ButtonText;
   }
   .cc :is(.btn, .send, .opt):not(:focus-visible) {
     outline: 1px solid ButtonBorder;
@@ -31,6 +47,7 @@
       .boards-of button.on,
       .ply.on,
       .row.on,
+      button.move[aria-current],
       .ib.on,
       .thumb.on,
       .seg [aria-checked='true'],
@@ -62,7 +79,7 @@
     forced-color-adjust: none;
     background: CanvasText;
   }
-  .cc :is(.slot-of-thread.on, .ply.on, .row.on, .menu button:focus) .fig {
+  .cc :is(.slot-of-thread.on, .ply.on, .row.on, button.move[aria-current], .menu button:focus) .fig {
     background: HighlightText;
   }
   .cc .chapters button.on {

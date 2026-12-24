@@ -938,7 +938,10 @@ kbd {
   min-height: 0;
   max-width: 420px;
   margin: auto;
-  padding: 24px 20px;
+  padding: 24px;
+  /* It can come up on the bare table. */
+  border-radius: var(--r-sheet);
+  background: var(--sheet);
 }
 .broken p {
   color: var(--ink-2);
@@ -1002,6 +1005,12 @@ kbd {
 }
 
 /* ---------- on a phone ---------- */
+
+@media (max-width: 900px), (pointer: coarse) {
+  .seg button {
+    height: var(--low);
+  }
+}
 
 @media (max-width: 900px) {
   /* There is no keyboard to press them on. */
