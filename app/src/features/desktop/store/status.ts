@@ -251,7 +251,8 @@ export function wayBack(board: Board): string | null {
   if (!board.show && !board.trial && board.retry === null) return null;
   // On a page of the library it stands where it is meant to stand.
   if (board.caption && !board.show && !board.trial) return null;
-  return board.subject.kind === 'play' && !isGame(board) ? 'Back to the position' : WAY_BACK[board.subject.kind];
+  const { subject } = board;
+  return subject.kind === 'play' && !isGame(board) && subject.pasted === null ? 'Back to the position' : WAY_BACK[subject.kind];
 }
 
 /** The position a message is about, in a few words. */
