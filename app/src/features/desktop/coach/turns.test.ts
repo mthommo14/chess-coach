@@ -5,6 +5,8 @@ import type * as ClientModule from '@/api/client';
 import type { BoardEvent, ChatEvent, ChatTurn, Heard, PlayStart, PuzzleSetSummary } from '@/api/types';
 
 import type * as ToastModule from '../toast';
+import type * as LayersModule from '../store/layers';
+import type * as LineModule from '../store/line';
 import type * as MovesModule from '../store/moves';
 import type * as ThreadsModule from '../store/threads';
 import type * as WorkspaceModule from '../store/workspace';
@@ -28,6 +30,8 @@ const load = () => ({
   ...jest.requireActual<typeof TurnsModule>('./turns'),
   threads: jest.requireActual<typeof ThreadsModule>('../store/threads'),
   move: jest.requireActual<typeof MovesModule>('../store/moves').move,
+  endShow: jest.requireActual<typeof LayersModule>('../store/layers').endShow,
+  shownFen: jest.requireActual<typeof LineModule>('../store/line').shownFen,
   ApiError: jest.requireMock<typeof ClientModule>('@/api/client').ApiError,
   toast: jest.requireActual<typeof ToastModule>('../toast').toastNow,
 });
@@ -600,6 +604,20 @@ describe('an answer that is read back goes on where it was left', () => {
     await comesBack([rook('one', 'A rook'), text('Look here.'), rook('two', 'And again')]);
     expect(names()).toEqual([null, 'And again']);
     expect(onShow().show).toMatchObject({ event: 'two' });
+  });
+
+  test('and a second board that a line was laid on keeps the line when it has been shown', async () => {
+    const line = rook('one', '1.Rh8+ wins a tempo') as Extract<ChatEvent, { event: 'board' }>;
+    const step = (uci: string, san: string) => ({ uci, san, note: null }) as BoardEvent['moves'][number];
+    const moves = [step('h1h8', 'Rh8+'), step('e8d7', 'Kd7')];
+    mockStream.mockImplementation(answers([{ ...line, data: { ...line.data, kind: 'line', moves } }, text('Look.')]));
+    asks();
+    await wait();
+    page.run(({ workspace, endShow }) => workspace.change(endShow));
+    // Where the demonstration ended, and not the position before it under a name that speaks of the move.
+    expect(onShow()).toMatchObject({ name: '1.Rh8+ wins a tempo', show: null });
+    expect(sans()).toEqual(['Rh8+', 'Kd7']);
+    expect(page.run(({ shownFen }) => shownFen(onShow()))).toBe('7R/3k4/8/8/8/8/8/4K3 w - - 2 2');
   });
 
   test('also after a reload, with every board once', async () => {

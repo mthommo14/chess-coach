@@ -17,7 +17,7 @@ import { isThreadColor } from '../threads';
 import { showToast, toastNow } from '../toast';
 import { boardForCoach } from '../store/forCoach';
 import { showEvent, triedFirst } from '../store/layers';
-import { moveName } from '../store/line';
+import { lineFrom, moveName } from '../store/line';
 import type { Board, Thread, Workspace } from '../store/model';
 import { cut } from '../store/names';
 import { gameFrom, isPlaying, onOwnBoard, positionBoard } from '../store/play';
@@ -402,7 +402,10 @@ function onBoard(turn: Turn, event: BoardEvent) {
   if (event.place === 'second') {
     const id = turn.second ?? newId();
     const { orientation } = event;
-    const base = positionBoard(id, event.lead?.fen ?? event.fen, { name: cut(event.caption), side: orientation, orientation });
+    const at = positionBoard(id, event.lead?.fen ?? event.fen, { name: cut(event.caption), side: orientation, orientation });
+    // Its line is its own, where the demonstration leaves it: under that lies nothing else to go back to.
+    const line = lineFrom(event.fen, event.moves, 'coach');
+    const base = event.kind === 'line' ? { ...at, line: { ...line, cursor: Math.min(event.point ?? Infinity, line.moves.length) } } : at;
     if (turn.second && workspace.board(id)) change(() => base, id);
     else {
       const first = turn.board;
