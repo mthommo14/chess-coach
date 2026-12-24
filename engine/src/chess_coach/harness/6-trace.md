@@ -9,6 +9,8 @@ Write down how the answer came to be, so that a bad one can be put down to the s
 **Does:** keeps them with the question and the answer, among the player's own data.
 They are deleted with the conversation.
 No model reads or writes anything here.
+The first line is a mark of eight letters and digits that changes with every word and number in these files and in the playbook.
+Two answers with the same mark were made by the same rules, but for what is still in the code.
 
 **Hands on:** one row for each turn.
 

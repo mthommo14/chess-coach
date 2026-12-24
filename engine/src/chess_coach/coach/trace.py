@@ -8,6 +8,7 @@ the turn has in `chat_history`, where the question and the answer are. It is del
 The steps, in the order they happened. Each has `step`, `at` (seconds since the question came) and, where it took any,
 `seconds` and `usd`:
 
+- `rules`     `version`: the mark of the words and numbers it was made by (`harness.version`). Always the first.
 - `coach`     `model`: who answers. `level`: how well the player played then (`level.py`). `prompt`: the question as the
               coach got it, with the board described before it.
 - `search`    `stream`, `query`, `found`: how many candidates came of it.
@@ -30,7 +31,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
-from chess_coach import state
+from chess_coach import harness, state
 from chess_coach.coach import messages
 from chess_coach.coach.messages import kind
 
@@ -104,10 +105,11 @@ def _read(content: Any) -> str:
 def keep(turn: Trace, turn_id: int, session_id: str) -> None:
     """Store it, once the turn has ended."""
     took = round(time.monotonic() - turn.began, 2)
+    steps = [{"step": "rules", "at": 0.0, "version": harness.version()}, *turn.steps]
     with state.connect() as con:
         con.execute(
             "INSERT INTO turn_traces (id, session_id, seconds, usd, steps_json) VALUES (?, ?, ?, ?, ?)",
-            (turn_id, session_id, took, usd(turn.steps), json.dumps(turn.steps, ensure_ascii=False)),
+            (turn_id, session_id, took, usd(steps), json.dumps(steps, ensure_ascii=False)),
         )
 
 
@@ -185,6 +187,8 @@ def _step(s: dict) -> Iterator[str]:
     paid = f", {100 * s['usd']:.4f} cents" if s.get("usd") else ""
     head = f"\n[{s['at']:.2f} s] "
     match s["step"]:
+        case "rules":
+            yield f"{head}Made by the rules with the mark {s['version']}"
         case "coach":
             yield f"{head}{s['model']} answers. It was sent:\n{_in(s['prompt'])}"
         case "search":
