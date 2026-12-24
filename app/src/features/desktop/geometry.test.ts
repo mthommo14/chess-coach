@@ -127,6 +127,28 @@ test('a sheet that is put away gives its room to the board, and leaves a tongue 
   expect(left.things.talk!.x).toBeLessThan(-300);
 });
 
+test('a tongue at the left never lies over the numbers of the ranks, which stand in the gap beside the board', () => {
+  const wrong: string[] = [];
+  const both: Moved = { ...without('score'), talk: { ...UNMOVED.talk, open: false } };
+  const talkLeft: Moved = { ...UNMOVED, talk: { open: false, side: 'l', w: null }, score: { ...UNMOVED.score, side: 'r' } };
+  for (let width = 760; width <= 2600; width += 7) {
+    for (const height of [600, 720, 800, 900, 1080, 1440]) {
+      if (holdOf({ width, height }) !== 'table') continue;
+      for (const lying of [{}, { names: true }, { two: 'l' }, { two: 'r' }] as const) {
+        for (const moved of [without('score'), both, talkLeft]) {
+          const { board, beside, talk, score, tongueTalk, tongueScore } = at(width, height, lying, moved).things;
+          const tongue = [tongueTalk, tongueScore].find((one) => one?.x === 0)!;
+          const right = Math.max(...[board, beside, talk, score].map((one) => (one && !one.away ? one.x + one.w : 0)));
+          if (board!.x - GAP < tongue.w || right > width - GAP) wrong.push(`${width} by ${height}, ${JSON.stringify(lying)}`);
+        }
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+  // The board alone gives its room for that: the talk is as wide with the scoresheet as without it.
+  for (const width of [1280, 1440, 1920]) expect(at(width, 900, {}, without('score')).things.talk!.w).toBe(at(width, 900).things.talk!.w);
+});
+
 test('what a hand has made wider stays within what the sheet and the board can bear', () => {
   const talk = (w: number, width = 1440) => at(width, 900, {}, { ...UNMOVED, talk: { ...UNMOVED.talk, w } }).things.talk!.w;
   expect([talk(500), talk(100), talk(2000), talk(760, 1000)]).toEqual([500, 300, 760, 540]);

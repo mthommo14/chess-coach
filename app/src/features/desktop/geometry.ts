@@ -113,6 +113,8 @@ export const NAMES = 34;
 const NAMES_BESIDE = 160;
 /** Between two sheets on one side. */
 const BETWEEN = 14;
+/** How far a sheet that was put away looks out from under the edge. */
+const TONGUE = 14;
 /** Between two boards, and the line under each that says which it is. `beside.css` has the same. */
 const APART = 28;
 export const LABEL = 34;
@@ -253,6 +255,9 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const lw = clamp(moved.list.w ?? LIST.w, LIST.least, LIST.most);
   const listed = list ? lw + GAP : 0;
   const room = W - 2 * GAP - listed;
+  // The numbers of the ranks stand in the gap at the left of the board, and it keeps them off a tongue at that edge.
+  const atLeft = (open: boolean) => (talk === open && moved.talk.side === 'l') || (score === open && moved.score.side === 'l');
+  const lip = atLeft(false) && !atLeft(true) && !list ? TONGUE : 0;
 
   /** What is left beside the largest board and a talk of this width. */
   const leftBy = (width: number) => room - squares(highest) * count - between - (talk ? width + GAP : 0) - GAP;
@@ -262,7 +267,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   // The window says whether they fit beside each other, and no edge that is pulled: then the board gives way, and nothing
   // leaps to another place under the hand.
   const stacked = talk && score && (moved.score.side === moved.talk.side || leftBy(best) < SCORE.from);
-  const most = room - GAP - LEAST_BOARD - (score && !stacked ? SCORE.from + GAP : 0);
+  const most = room - GAP - lip - LEAST_BOARD - (score && !stacked ? SCORE.from + GAP : 0);
   const tw = clamp(moved.talk.w ?? best, TALK.least, Math.max(TALK.least, Math.min(TALK.most, most)));
   const beside = moved.score.w === null ? clamp(leftBy(tw), SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, clamp(room - LEAST_BOARD - GAP - (talk ? tw + GAP : 0), SCORE.least, SCORE.most));
 
@@ -279,7 +284,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   if (score && !stacked) col[sideOfScore] = beside;
   if (names === 'l' || names === 'r') col[names] = NAMES_BESIDE;
   const cols = (col.l ? col.l + GAP : 0) + (col.r ? col.r + GAP : 0);
-  const b = Math.max(160, Math.min(tallest, squares((room - cols - between) / count)));
+  const b = Math.max(160, Math.min(tallest, squares((room - cols - between - (col.l ? 0 : lip)) / count)));
 
   const boards = b * count + between;
   // All of it stands in the middle. What is less than a row of squares goes to both sides of the board, so that the outer
@@ -288,7 +293,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const outer = Math.max(0, Math.round((spare - 7) / 2));
   const x0 = GAP + outer;
   const xl = x0 + listed;
-  const bx = xl + (col.l ? col.l + GAP : 0) + Math.floor((spare - 2 * outer) / 2);
+  const bx = Math.max(GAP + lip, xl + (col.l ? col.l + GAP : 0) + Math.floor((spare - 2 * outer) / 2));
   const by = TOP + head + Math.max(0, Math.round((tallest - b) / 2));
   const x = { l: xl, r: Math.max(bx + boards + GAP, W - x0 - col.r) };
   const h = H - UNDER - TOP;
@@ -306,7 +311,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const middle = Math.round((two === 'r' ? bx + b + between : bx) + b / 2 - span / 2);
   const px = two ? clamp(middle, Math.min(bx, bx + boards - span), Math.max(bx, bx + boards - span)) : middle;
   const along = (at: Rect, side: SideOf): Rect => ({ x: side === 'l' ? at.x + at.w : at.x - GAP, y: by, w: GAP, h: b });
-  const tongue = (side: SideOf, y: number): Rect => ({ x: side === 'l' ? 0 : W - 14, y, w: 14, h: 132 });
+  const tongue = (side: SideOf, y: number): Rect => ({ x: side === 'l' ? 0 : W - TONGUE, y, w: TONGUE, h: 132 });
   return {
     frame,
     hold: 'table',

@@ -16,8 +16,10 @@
       body {
         height: 100%;
       }
-      /* These styles disable body scrolling if you are using <ScrollView> */
+      /* These styles disable body scrolling if you are using <ScrollView>. A browser's own margin would make the page higher
+        than its window, and it would slip by that much. */
       body {
+        margin: 0;
         overflow: hidden;
       }
       /* These styles make the root element full-height */

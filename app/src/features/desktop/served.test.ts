@@ -67,6 +67,12 @@ test.each(TABLES)('the page has its table of %s before the app has loaded', (tab
   }
 });
 
+test('the page is as large as its window, and does not slip when something in it gets the focus', () => {
+  const page = opened('light', 'green', 'light');
+  const { margin, height, overflow } = page.getComputedStyle(page.document.body);
+  expect({ margin, height, overflow }).toEqual({ margin: '0px', height: '100%', overflow: 'hidden' });
+});
+
 test('every file that a page or a style asks for is there', () => {
   const texts = [read('public/index.html'), read('public/about.html'), read('src/features/desktop/styles/tokens.css')];
   const files = texts.flatMap((text) => [...text.matchAll(/["'(](\/[\w/-]+\.(?:woff2|svg|png))["')]/g)].map(([, file]) => file!));
