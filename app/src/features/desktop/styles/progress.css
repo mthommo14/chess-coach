@@ -241,6 +241,11 @@
 
 /* ---------- the rest ---------- */
 
+/* What the share of a mistake is one of comes last, and a phone cut it off. */
+.progress .row small.clip {
+  text-wrap: pretty;
+  white-space: normal;
+}
 .progress .section > p:not(.about) {
   max-width: 640px;
 }
