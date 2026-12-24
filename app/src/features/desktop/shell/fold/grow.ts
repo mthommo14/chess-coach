@@ -71,6 +71,8 @@ export function useGrowing() {
     let parts: readonly Animation[] = [];
     let wide = 0;
     const observer = new ResizeObserver(() => {
+      // It is not on the page, as when that is printed, and has no length to go to.
+      if (bar.offsetWidth === 0) return;
       const from = shape.seen();
       const to = barOf(bar.offsetWidth);
       // A window that is made smaller takes it along, and a hand that pulls the edge of the board.
