@@ -27,6 +27,7 @@ import { Tip } from '../Tip';
 import { back, useBack } from './boards/back';
 import { useForward } from './boards/forward';
 import { OnTable } from './boards/OnTable';
+import { usePinch } from './boards/usePinch';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useFold } from './fold/fold';
 import { menu, useMenu } from './fold/menu';
@@ -130,6 +131,7 @@ export function Workspace() {
     setListed(false);
     back.open();
   };
+  usePinch(stepBack);
   const goTo = (view: LibraryView) => byKey(() => visit(view));
   const acts: KeyActs = {
     search: byKey(() => menu.open('places')),

@@ -65,6 +65,8 @@ The boards of the open thread hang first, and then the other threads, the one us
 ### All the boards, one step back
 
 B, "All boards" at the end of the edge, the menu, or two fingers that come together on the board: the board becomes smaller and goes to its place among all the boards of all threads.
+Two fingers have it between them on the way, and let go before it is clearly smaller it goes back to the table (`shell/boards/usePinch.ts`).
+Over all the boards, two that go apart bring forward the one between them.
 Those that hang at the edge come down from there, and all of them go back the same way.
 `shell/boards/all.ts` works out where each lies, and `shell/boards/AllBoards.tsx` draws them.
 

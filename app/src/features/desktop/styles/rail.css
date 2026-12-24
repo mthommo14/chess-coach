@@ -232,7 +232,16 @@
   height: 36px;
   padding: 0;
   border-radius: 0;
-  background: var(--table);
+}
+/* The same table once more, over the end of the row, so that the boards go away under it. */
+.app[data-hold='phone'] > .rail > .all-boards::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--felt);
+  mask: linear-gradient(to left, #000 44px, transparent 68px) 0 0 / 100% calc(env(safe-area-inset-top, 0px) + 36px) no-repeat;
+  pointer-events: none;
 }
 .app[data-hold='phone'] .something-new {
   width: 44px;

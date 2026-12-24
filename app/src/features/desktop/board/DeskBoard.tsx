@@ -392,6 +392,13 @@ export function DeskBoard(props: DeskBoardProps) {
     if (square && square !== hand.square) refuse(hand.square, square);
   };
 
+  // The finger was the first of two that take the whole board (shell/boards/usePinch.ts), and never meant a piece.
+  const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (held.current?.pointer !== event.pointerId) return;
+    letGo();
+    setPicked(null);
+  };
+
   // ---------- keyboard ----------
 
   const focusSquare = (square: string) => {
@@ -466,7 +473,7 @@ export function DeskBoard(props: DeskBoardProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={letGo}
+        onPointerCancel={onPointerCancel}
         onContextMenu={(event) => event.preventDefault()}
         onKeyDown={onKeyDown}
         data-testid="desk-board"
