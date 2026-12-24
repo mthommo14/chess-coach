@@ -4,7 +4,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as KeyPress, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { Frame, Hold, Rect, SideOf } from '../../geometry';
+import type { Frame, Hold, Rect } from '../../geometry';
 import { Icon } from '../../Icon';
 import { SmallBoard } from '../../Mini';
 import type { HungBoard, HungThread } from '../../store/hanging';
@@ -26,7 +26,7 @@ import { cards, rectOf } from './forward';
 export interface AllEdit {
   readonly onOpen: (thread: string, board: string) => void;
   /** Lays a board of the open thread beside the one on the table. Left out where there is no room for two. */
-  readonly onBeside?: (board: string, side: SideOf) => void;
+  readonly onBeside?: (board: string) => void;
   readonly onRenameBoard: (board: string, name: string) => void;
   readonly onClose: (board: string) => void;
   readonly onRenameThread: (thread: string, name: string) => void;
@@ -142,7 +142,7 @@ export function AllBoards({ now, leaving, typed, frame, hold, threads: live, act
   const layBeside = (board: string) => {
     flushSync(() => {
       cards.leave();
-      of.onBeside?.(board, 'r');
+      of.onBeside?.(board);
       back.close();
     });
     toBoard()?.focus({ preventScroll: true });

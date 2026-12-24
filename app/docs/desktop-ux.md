@@ -96,6 +96,8 @@ Those that hang at the edge come down from there, and all of them go back the sa
 - A board of the open thread that is pulled down off the edge lies beside the one on the table, at the side where it is let go.
   The table makes room while it is still in the hand, and Escape or the way back up puts everything where it was.
   "Put it beside" in its menu does the same, and so does the coach with a second board that belongs to the first.
+- The two lie in the order in which they hang at the edge, the first at the left.
+  One that a hand lays at the other side hangs on that side from then on, and hanging one of them before the other lays them the other way round.
 - Both can be played on and gone through, and a move is answered on either.
   The one that was touched last is meant: the pill stands under it, its name is the brighter one, and the scoresheet and the coach speak of it.
   At the edge both have turned over what is left of them there, and the one that is meant is the lightest.

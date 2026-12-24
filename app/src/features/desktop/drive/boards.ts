@@ -13,8 +13,8 @@ const { update } = workspace;
 /** The small board on a page in a hand comes to the table, where it is large enough to play on, and the page gives way. */
 export const bringToTable = () => update((space) => threads.takeLook(space, localId('t'), Date.now()));
 
-/** A board of the thread lies beside the one on show, and is the one that is meant from then on. */
-export const layBeside = (id: string, side: SideOf = 'r') => update((space) => threads.layBeside(space, id, side));
+/** A board of the thread lies beside the one on show, where it hangs or where a hand lays it, and is meant from then on. */
+export const layBeside = (id: string, side?: SideOf) => update((space) => threads.layBeside(space, id, side));
 export const putBack = (id: string) => update((space) => threads.putBack(space, id));
 
 /** Hangs a board among those of its thread. `to` is counted without itself. */

@@ -217,6 +217,21 @@ describe('two boards beside each other', () => {
     expect(layBeside(boards, 'c3', 'r')).toBe(boards);
   });
 
+  test('they lie as they hang at the edge, whoever says so', () => {
+    const boards = threeBoards();
+    const order = (space: Workspace) => activeThread(space).boards.map((board) => board.id);
+    // Laid down without a side it goes where it hangs.
+    const laid = layBeside(boards, 'b-1');
+    expect([order(laid), pair(laid)]).toEqual([['b-1', 'c2', 'c3'], ['b-1', 'c3']]);
+    // A hand that lays it on the other side hangs it there.
+    const right = layBeside(boards, 'b-1', 'r');
+    expect([order(right), pair(right)]).toEqual([['c2', 'c3', 'b-1'], ['c3', 'b-1']]);
+    const left = layBeside(showBoard(boards, 'b-1'), 'c3', 'l');
+    expect([order(left), pair(left)]).toEqual([['c3', 'b-1', 'c2'], ['c3', 'b-1']]);
+    // And hanging one before the other lays them the other way round.
+    expect(pair(moveBoard(right, 'b-1', 0))).toEqual(['b-1', 'c3']);
+  });
+
   test('touching the other one moves nothing, and a third takes the place of the one on its side', () => {
     const touched = showBoard(layBeside(threeBoards(), 'b-1', 'r'), 'c3');
     expect(pair(touched)).toEqual(['c3', 'b-1']);

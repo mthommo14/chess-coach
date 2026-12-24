@@ -25,8 +25,8 @@ export interface BoardEdit {
   readonly onClose: (id: string) => void;
   /** Hangs it at another place among them, counted without itself. */
   readonly onHang: (id: string, to: number) => void;
-  /** Lays it beside the one on the table, and puts it back. Left out where there is no room for two. */
-  readonly onBeside?: (id: string, side: SideOf) => void;
+  /** Lays it beside the one on the table, at the side where a hand let it go, and puts it back. Left out where there is no room for two. */
+  readonly onBeside?: (id: string, side?: SideOf) => void;
   readonly onBack: (id: string) => void;
   readonly onAdd: (which: 'same' | 'start') => void;
   /** Not from a puzzle that is to be solved: on a board of its own Stockfish would say the answer. */
@@ -214,7 +214,7 @@ function BoardTabs({ edge, color, boards, active, beside, edit, hover, onHeld, o
   const lies = of === active || of === beside;
   const items: readonly MenuItem[] = of === null ? [] : [
     ...(beside !== null && lies ? [{ id: 'back', label: 'Put it back', run: () => edit?.onBack(of) }] : []),
-    ...(edit?.onBeside && !lies ? [{ id: 'beside', label: 'Put it beside', run: () => edit.onBeside?.(of, 'r') }] : []),
+    ...(edit?.onBeside && !lies ? [{ id: 'beside', label: 'Put it beside', run: () => edit.onBeside?.(of) }] : []),
     { id: 'rename', label: 'Rename', hotkey: 'F2', run: () => setRenaming(of) },
     ...(many ? [{ id: 'close', label: 'Close', hotkey: 'Del', run: () => close(of) }] : []),
   ];

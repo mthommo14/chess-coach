@@ -396,7 +396,7 @@ function onBoard(turn: Turn, event: BoardEvent) {
       const first = turn.board;
       turn.second = putBeside(turn, base);
       // It lies beside the one it is to be seen with, unless the player has gone to another board in the meantime.
-      if (turn.board === id) update((space) => layBeside(showBoard(space, first), id, 'r'));
+      if (turn.board === id) update((space) => layBeside(showBoard(space, first), id));
     }
     change((board) => showEvent(board, event, plays(id)), id);
     return;

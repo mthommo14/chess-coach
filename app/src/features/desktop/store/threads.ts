@@ -51,10 +51,14 @@ export function tintOf(space: Workspace): ThreadColor {
 
 /**
  * The two boards that lie beside each other, or null. They do while one of them is on show: another board of the thread
- * lies there alone, and the two are there again when the player comes back to either.
+ * lies there alone, and the two are there again when the player comes back to either. They lie in the order in which they
+ * hang at the edge, the first at the left.
  */
-export const pairOf = ({ boards, active, pair }: Pick<Thread, 'boards' | 'active' | 'pair'>): Pair | null =>
-  pair?.includes(active) && pair.every((id) => boards.some((board) => board.id === id)) ? pair : null;
+export function pairOf({ boards, active, pair }: Pick<Thread, 'boards' | 'active' | 'pair'>): Pair | null {
+  if (!pair?.includes(active)) return null;
+  const [left, right] = boards.filter(({ id }) => pair.includes(id));
+  return left && right ? [left.id, right.id] : null;
+}
 
 /** Nothing has happened in it, so it is no loss, and the next thing to be opened can have its place. */
 export const isUntouched = (thread: Thread): boolean =>
@@ -261,17 +265,20 @@ export function putBoardAfter(space: Workspace, thread: string, after: string, b
 }
 
 /**
- * Lays a board of a thread beside the one that is on show, at its left or its right. It is the one touched last then, so it
- * is the one that is meant. Where two lie there already, it takes the place of the one on that side.
+ * Lays a board of a thread beside the one that is on show. It is the one touched last then, so it is the one that is meant.
+ * A hand lays it at the left or the right: where two lie there already it takes the place of the one on that side, and it
+ * hangs on that side of the other from then on.
  */
-export function layBeside(space: Workspace, id: string, side: 'l' | 'r'): Workspace {
+export function layBeside(space: Workspace, id: string, side?: 'l' | 'r'): Workspace {
   const home = homeOf(space, id);
   if (!home) return space;
-  const [left, right] = pairOf(home) ?? [home.active, home.active];
+  const [left, right] = (side && pairOf(home)) ?? [home.active, home.active];
   const stays = side === 'l' ? right : left;
   if (stays === id) return space;
-  const pair: Pair = side === 'l' ? [id, stays] : [stays, id];
-  return changeThread(showBoard(space, id), home.id, (thread) => ({ ...thread, pair }));
+  const laid = changeThread(showBoard(space, id), home.id, (thread) => ({ ...thread, pair: [stays, id] }));
+  const at = home.boards.filter((board) => board.id !== id).findIndex((board) => board.id === stays);
+  const isLeft = home.boards.findIndex((board) => board.id === id) <= at;
+  return !side || isLeft === (side === 'l') ? laid : moveBoard(laid, id, side === 'l' ? at : at + 1);
 }
 
 /** Puts one of the two back to the others, and the other one lies there alone. */
