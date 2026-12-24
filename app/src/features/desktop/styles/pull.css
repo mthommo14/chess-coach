@@ -106,6 +106,18 @@
   width: 44px;
   height: 36px;
 }
+/* They are drawn lower than a finger needs, and take it in all of the height of the head. */
+.tabs :is(.tab, .ib) {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0 0;
+  }
+}
+.app[data-hold='side'] .tabs :is(.tab, .ib)::after {
+  inset: -6px 0 -2px;
+}
 
 /* The button of a page comes before the words about it, because under the board there is room for one of the two. */
 .app[data-hold='phone'] > .sheet .page {
