@@ -7,7 +7,7 @@ import { furthestIndex, restartedProgress, resumeIndex, type SetProgress } from 
 import { drillMove, drillReply, drillShow, startDrill, type Drill } from '../drill';
 import { momentsOf } from '../reviewModel';
 import { extend, fenAt, lineFrom } from './line';
-import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type NoteSubject, type PuzzlesSubject } from './model';
+import { newBoard, START_FEN, turnOf, type AiSubject, type Board, type GameSubject, type LessonSubject, type Line, type NoteSubject, type PuzzlesSubject } from './model';
 
 // ---------- a finished game ----------
 
@@ -18,7 +18,15 @@ export const gameBoard = (id: string, game: Pick<GameSummary, 'id' | 'outcome' |
     { side: game.color, orientation: game.color },
   );
 
-const gameLine = (start: string, moves: readonly Move[], color: Color) => lineFrom(start, moves, (index) => ((index % 2 === 0) === (color === turnOf(start)) ? 'me' : 'engine'));
+/** To play a whole game through takes some milliseconds, and the page of games lays the same one each time it opens. Moves never change, so it is done once. */
+const lines = new WeakMap<readonly Move[], { readonly color: Color; readonly line: Line }>();
+function gameLine(start: string, moves: readonly Move[], color: Color): Line {
+  const known = lines.get(moves);
+  if (known?.color === color && known.line.start === start) return known.line;
+  const line = lineFrom(start, moves, (index) => ((index % 2 === 0) === (color === turnOf(start)) ? 'me' : 'engine'));
+  lines.set(moves, { color, line });
+  return line;
+}
 
 /** A game whose moves are known before the server has it: one that was pasted. */
 export const playedBoard = (id: string, game: Parameters<typeof gameBoard>[1], start: string, moves: readonly Move[]): Board => {

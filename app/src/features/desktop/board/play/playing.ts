@@ -122,7 +122,7 @@ function keep(board: Board | null) {
 function useKeeping(board: Board, seen: boolean) {
   const { id } = board;
   const game = board.subject.kind === 'play' ? gameId(board) : null;
-  const ended = playEnding(board);
+  const ended = game && playEnding(board);
   useEffect(() => {
     if (ended) keep(workspace.board(id));
   }, [ended, game, id]);
