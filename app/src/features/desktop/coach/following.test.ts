@@ -209,6 +209,83 @@ test('a talk that went on after a question opens at its newest part, and not at 
   expect(next.offsetTop - box.scrollTop).toBe(24);
 });
 
+describe('a page that is loaded again', () => {
+  const KEY = 'chess-coach.places.v1';
+  /** Nobody ends the talk of the page before: it goes with its page, and leaves what it had kept by then. */
+  function loadedAgain(thread: string, change = (kept: string) => kept) {
+    window.dispatchEvent(new Event('pagehide'));
+    const kept = change(window.sessionStorage.getItem(KEY) ?? '');
+    talk.end();
+    window.sessionStorage.setItem(KEY, kept);
+    list.style.minHeight = '';
+    box.scrollTop = 0;
+    jest.resetModules();
+    talk = jest.requireActual<{ followTalk: typeof followTalk }>('./following').followTalk(box, list, { thread, news: false, onAway });
+  }
+
+  test('has the talk where it was: at the start of a long answer, or where the reader had gone back to', () => {
+    open('long');
+    const question = row('q', 60, 'me');
+    row('answer', 900, 'say');
+    talk.sent('q');
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    loadedAgain('long');
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    scrolls(130);
+    loadedAgain('long');
+    expect(box.scrollTop).toBe(130);
+  });
+
+  test('keeps the room under a question that the app has said something to since', () => {
+    open('lesson');
+    const question = row('q', 60, 'me');
+    row('answer', 40, 'say');
+    talk.sent('q');
+    row('said', 40, 'say').dataset['starts'] = '';
+    talk.said();
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    loadedAgain('lesson');
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    // It follows still.
+    row('long', 700, 'say').dataset['starts'] = '';
+    talk.said();
+    expect(list.lastElementChild).toHaveProperty('offsetTop', box.scrollTop + 24);
+  });
+
+  test('stays there while what stands over it finds its height and the rest is put over it', () => {
+    open('comes');
+    const question = row('q', 60, 'me');
+    const answer = row('answer', 900, 'say');
+    talk.sent('q');
+    loadedAgain('comes');
+    // The browser keeps the talk no further down than it goes, and says that it was moved.
+    tall.set(list.children[0]!, 160);
+    scrolls(box.scrollTop);
+    resized();
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    // It takes the words in sight along with what is put over them.
+    list.prepend(row('before', 300, 'say'));
+    scrolls(box.scrollTop + 300);
+    resized();
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    grows(answer, 1200);
+    expect(question.offsetTop - box.scrollTop).toBe(24);
+    // Who has gone on to the end stays at the end.
+    scrolls(9999);
+    grows(answer, 1500);
+    expect(box.scrollTop).toBe(bottom() - seen);
+  });
+
+  test('opens at its end when what was kept cannot be read', () => {
+    open('odd');
+    scrolls(130);
+    for (const odd of ['[["odd",{"row":7}]]', '[["odd"', '{"odd":1}', '7']) {
+      loadedAgain('odd', () => odd);
+      expect(box.scrollTop).toBe(600);
+    }
+  });
+});
+
 test('a thread opens at the move on the board, also when what stands over it turns out to be lower than it was taken for', () => {
   open('opens');
   const now = row('now', 100, 'say');

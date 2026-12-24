@@ -15,11 +15,12 @@ import { Btn, Dots, IconBtn, Notation, Row as MadeRow, San, SideSquare } from '.
 import { aboutByRow, type About } from './context';
 import { daysOf } from './days';
 import { useDrawn } from './drawn';
-import { followTalk, rowsLeft, type Following } from './following';
+import { followTalk, type Following } from './following';
 import { canBeJudged, Judge } from './Judge';
 import { Markdown } from './Markdown';
 import { answerOf, captionOf, soFar, whereOf, type Entry, type Made, type Row, type Spot, type Told } from './messages';
 import { endOfLine, type KnownLine } from './moves';
+import { rowsLeft } from './places';
 import { Plate, Print } from './Plate';
 import { placeIn, printedOf } from './printed';
 import { useSeconds } from './seconds';

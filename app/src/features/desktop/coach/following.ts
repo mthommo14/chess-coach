@@ -5,38 +5,12 @@ import { msOf } from '../board/glide';
 import { DRAWER, isStill, LAY_MS } from '../shell/table/pace';
 import { showInArea } from '../showInArea';
 import { afterScroll, AT_END, fromTop, goesTo, turnsBack, wentTo, type Follow } from './follow';
+import { leaveAt, placeLeft } from './places';
 
 /** So long the talk has to be away from its end before the way back shows. It goes at once. */
 const AWAY_MS = 150;
 /** For so many frames the place in a thread that was opened again is held. */
 const HOLDS = 6;
-/** In so many threads the place is remembered. */
-const MOST_PLACES = 100;
-
-/** Where a reader was in a thread. */
-export interface Place {
-  /** The first row in sight, and how far under the top it began. */
-  readonly row: string;
-  readonly under: number;
-  /** Where it followed: at the start of the newest part, or at the end. Null when the reader had released it. */
-  readonly at: 'start' | 'end' | null;
-  /** The question that has room under it, so that it can stand at the top. */
-  readonly sent: string | null;
-}
-
-const places = new Map<string, Place>();
-
-function remember(thread: string, place: Place | null) {
-  places.delete(thread);
-  if (place) places.set(thread, place);
-  if (places.size > MOST_PLACES) places.delete(places.keys().next().value!);
-}
-
-/** The row that stood first when the reader left a thread, and the question that had room under it. */
-export const rowsLeft = (thread: string): readonly string[] => {
-  const place = places.get(thread);
-  return place ? [place.row, ...(place.sent === null ? [] : [place.sent])] : [];
-};
 
 export interface Following {
   /** Something was sent: it goes to the top, and its answer has the room under it. */
@@ -105,13 +79,14 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   }
 
   const left = () => end() - top();
+  const isAtStart = () => Math.abs(top() - start()) <= 1;
 
   // ---------- moving it ----------
 
   function go(to: number) {
     if (Math.abs(box.scrollTop - to) >= 1) box.scrollTop = to;
     follow = wentTo(top());
-    at = Math.abs(follow.went - start()) <= 1 ? 'start' : 'end';
+    at = isAtStart() ? 'start' : 'end';
   }
 
   function stay() {
@@ -197,11 +172,13 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
   // ---------- what the reader does ----------
 
   function onScroll() {
-    // When the answers under the talk fold away, the place where it stood is past its new end, and the browser moves it.
-    if (follow.on && follow.went > most()) follow = wentTo(top());
+    // When the answers under the talk fold away, the place where it stood is past its new end, and the browser moves it. It
+    // also takes the words in sight along when something is put over them.
+    if (follow.on && (follow.went > most() || (at === 'start' && isAtStart()))) follow = wentTo(top());
     const before = follow;
     follow = afterScroll(follow, top(), left());
     if (follow !== before) {
+      at = isAtStart() ? 'start' : 'end';
       stay();
       note();
     }
@@ -294,7 +271,9 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       if (!follow.on) keepLine();
       else if (frame === 0) go(at === 'start' ? start() : end());
     } else if (follow.on && frame === 0 && finger === null && !pressed) {
-      go(goesTo({ top: top(), start: start(), end: end() }));
+      // What stands over the newest part finds its height only when it is near, and in a long talk some of it is put there later.
+      if (sent?.last === startsLast()) room();
+      go(goesTo({ top: at === 'start' ? Math.min(top(), start()) : top(), start: start(), end: end() }));
     }
     follow = { ...follow, went: top() };
     if (moved) along();
@@ -309,18 +288,31 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
 
   /** Goes where the reader was in this thread. */
   function restore(): boolean {
-    const place = places.get(thread);
+    const place = placeLeft(thread);
     const row = place && rowOf(place.row);
     if (!place || !row) return false;
     const asked = place.sent === null ? null : rowOf(place.sent);
     if (asked) sent = { row: asked, last: startsLast() };
     room();
-    if (place.at !== null) go(place.at === 'start' ? start() : end());
-    else {
-      hold(row, place.under);
-    }
+    if (!asked) list.style.minHeight = place.room;
+    if (place.at === null) hold(row, place.under);
+    else if (place.at === 'start') go(start());
+    // With room under it, it stood further down than its end.
+    else go(place.room && !asked ? goesTo({ top: row.offsetTop - place.under, start: start(), end: end() }) : end());
     return true;
   }
+
+  function leave() {
+    // When something newer stands under its answer, the question is no longer where to read.
+    const asked = sent?.row.isConnected && sent.last === startsLast() ? (sent.row.dataset['row'] ?? null) : null;
+    const seen = [...list.children].find((row): row is HTMLElement => row instanceof HTMLElement && row.dataset['row'] !== undefined && row.offsetTop + row.offsetHeight > box.scrollTop);
+    leaveAt(thread, seen ? { row: seen.dataset['row']!, under: seen.offsetTop - box.scrollTop, at: follow.on ? at : null, sent: asked, room: list.style.minHeight } : null);
+  }
+  // A page that is loaded again does not end what is on it, and a phone can close one that is out of sight.
+  window.addEventListener('pagehide', leave, listen);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') leave();
+  }, listen);
 
   /** Puts a row there again until it stays: in a long talk the messages get their true height only once they are near. */
   function hold(row: HTMLElement, under: number, times = HOLDS) {
@@ -378,10 +370,7 @@ export function followTalk(box: HTMLElement, list: HTMLElement, { thread, news, 
       note();
     },
     end: () => {
-      // When something newer stands under its answer, the question is no longer where to read.
-      const asked = sent?.row.isConnected && sent.last === startsLast() ? (sent.row.dataset['row'] ?? null) : null;
-      const seen =[...list.children].find((row): row is HTMLElement => row instanceof HTMLElement && row.dataset['row'] !== undefined && row.offsetTop + row.offsetHeight > box.scrollTop);
-      remember(thread, seen ? { row: seen.dataset['row']!, under: seen.offsetTop - box.scrollTop, at: follow.on ? at : null, sent: asked } : null);
+      leave();
       stay();
       if (timer) clearTimeout(timer);
       observer.disconnect();
