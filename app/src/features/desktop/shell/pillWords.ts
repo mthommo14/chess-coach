@@ -8,7 +8,7 @@ import { gradeOf, isColoured, worthMarking, type Grade } from '../reviewModel';
 import { nameAt } from '../store/line';
 import type { Board } from '../store/model';
 import { isAgainst, isGame, owesMove, warningOf } from '../store/play';
-import { NO_STOCKFISH, saidInPuzzle, type Strip } from '../store/status';
+import { NO_STOCKFISH, saidInPuzzle, SHOWING, type Strip } from '../store/status';
 
 export type PillWords =
   /** "20.Ne2??", all of it in the colour of its grade where it is `bad`, and else only the sign. */
@@ -16,11 +16,13 @@ export type PillWords =
   /** Before the first move of a game. It takes the place of a move, so that the steps beside it are where they will be. */
   | { readonly kind: 'start' }
   /** `among` is all that is said there from move to move. There is room for the longest of it, so that no button goes to and fro. */
-  | { readonly kind: 'words'; readonly text: string; readonly among?: readonly string[] };
+  | { readonly kind: 'words'; readonly text: string; readonly among?: readonly string[]; /** The same where there is no room for it. */ readonly short?: string };
 
 const YOUR_MOVE = 'Your move';
 const thinks = (name: string) => `${name} is thinking`;
-const says = (text: string, among: readonly string[] = []): PillWords => ({ kind: 'words', text, ...(among.length > 0 ? { among } : {}) });
+/** The frame round the board and the button that pauses say it too, so under a small board it need not be a sentence. */
+const SHORT: Readonly<Record<string, string>> = { [SHOWING]: 'Showing you' };
+const says = (text: string, among: readonly string[] = []): PillWords => ({ kind: 'words', text, ...(among.length > 0 ? { among } : {}), ...(SHORT[text] ? { short: SHORT[text] } : {}) });
 const isThinking = ({ right }: Strip) => right !== null && right !== 'engine' && right.says === 'thinking';
 
 /** What stays whole where there is little room for it: each sentence, and the "White" of "White to move", which says the same alone. */

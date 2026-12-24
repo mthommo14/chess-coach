@@ -171,10 +171,12 @@ function aboutPlay(board: Board, down: boolean): Pick<Strip, 'side' | 'left' | '
   return { side: turnOf(shownFen(board)), left: toMove(shownFen(board)), right: 'engine' };
 }
 
+export const SHOWING = 'The coach is showing you';
+
 /** A line of the coach. It says that it stands still, or somebody waits for the next move of it. */
 function showing(show: Show): string {
   const { at, steps, playing } = show;
-  if (playing || steps.length === 0) return 'The coach is showing you';
+  if (playing || steps.length === 0) return SHOWING;
   if (at === steps.length) return 'That is the whole line';
   return at === pointOf(show) ? 'Here is the point. Play on?' : 'Go on when you like.';
 }
@@ -188,7 +190,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
 
   if (board.show) return strip(showing(board.show));
   if (trial) {
-    if (isLeading(trial)) return strip('The coach is showing you', null);
+    if (isLeading(trial)) return strip(SHOWING, null);
     return trial.find && isAsked(trial) ? strip(`Your move. ${trial.find.prompt ?? ''}`.trim(), null) : strip('Just trying. Nothing here counts.');
   }
   if (gone) return { who: 'you', side: null, left: GONE[subject.kind as keyof typeof GONE], right: null };
@@ -220,7 +222,7 @@ export function stripOf(board: Board, { review = null, ai = null, gone = false, 
       if (left && ['paused', 'waiting', 'answered'].includes(phaseOf(board)!)) return strip('Where you stopped');
       switch (phaseOf(board)) {
         case 'showing':
-          return strip('The coach is showing you');
+          return strip(SHOWING);
         case 'asking':
           return strip(`Your move. ${walkQuestion(board)}`.trim(), null);
         case 'looking':

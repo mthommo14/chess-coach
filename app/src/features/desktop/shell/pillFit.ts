@@ -10,8 +10,10 @@ export type Give =
   | 'pencil' | 'far' | 'turn'
   /** The words of the buttons that have a sign, and the sign and the key on the light one. */
   | 'words' | 'key'
-  /** The way to the text box, the long name of the way back, and the long words of the menu's field. */
+  /** The way to the text box, the long name of the way back, from a page or from what lies on the board, and the long words of the menu's field. */
   | 'ask' | 'home' | 'finds'
+  /** A sentence that can be said in fewer words. */
+  | 'short'
   /** The buttons of the board, for something that goes away again. The round one stays, because Space presses it. */
   | 'middle' | 'others'
   /** The words stand in two small lines. */
@@ -39,6 +41,9 @@ export interface Bar {
 
 /** What `home` is called where it is short, and what `finds` says there. */
 export const SHORT_HOME = 'Board';
+/** "Back to the game" on the light button. On a page it would say as little as "Board" beside it, and a phone has its own order. */
+const SHORT_BACK = 'Back';
+export const labelOf = ({ act, label }: Control, { home, keys }: Pick<Bar, 'home' | 'keys'>, given: Given): string => (act === 'leave' && home === null && keys && given.has('home') ? SHORT_BACK : label);
 export const SHORT_FINDS = fieldWords(true);
 
 /** `pill.css` has the same: the button of an icon, the room between two things, and at both ends. */
@@ -89,7 +94,7 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
     const long = wide(words.text);
     return [
       // Lines are not broken in the middle, so there is a word's length to spare. They have only the room for what they say.
-      (given) => (given.has('lines') ? Math.min(long, long * 0.45 + 30) : Math.max(long, ...(words.among ?? []).map(wide))) + SAID,
+      (given) => (words.short && given.has('short') ? wide(words.short) : given.has('lines') ? Math.min(long, long * 0.45 + 30) : Math.max(long, ...(words.among ?? []).map(wide))) + SAID,
       ...(button ? [light(button.label, false, button.hotkey)] : []),
     ];
   };
@@ -102,7 +107,7 @@ export function partsOf({ left, right, next, saying, finds, pencil, turn, home, 
     ...(pencil ? [pencil === 'on' ? () => icon : unless('pencil', () => icon)] : []),
     ...(turn ? [unless('turn', () => icon)] : []),
     ...(home === null ? [] : [(given: Given) => back(given.has('home') ? SHORT_HOME : home)(given)]),
-    ...(next ? [light(next.label, next.icon !== undefined, next.hotkey === 'Enter' ? next.hotkey : undefined)] : []),
+    ...(next ? [(given: Given) => light(labelOf(next, { home, keys }, given), next.icon !== undefined, next.hotkey === 'Enter' ? next.hotkey : undefined)(given)] : []),
     ...(ask ? [unless('ask', (next ? quiet : light)('Ask', true))] : []),
   ];
   const gap = tight ? 0 : GAP;
@@ -118,7 +123,7 @@ export const lengthOf = (parts: readonly Part[], given: Given): number => parts.
  * What goes first is missed least. How the board stands never takes the place of the buttons that belong to it, and those go
  * only where they alone are too many, as on a page beside the board of a small phone on its side.
  */
-const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'finds', 'words', 'key', 'ask', 'lines', 'middle', 'others'];
+const STANDS: readonly Give[] = ['pencil', 'far', 'turn', 'home', 'finds', 'words', 'key', 'ask', 'short', 'lines', 'middle', 'others'];
 const PASSES: readonly Give[] = ['pencil', 'far', 'middle', 'turn', 'others', 'home', 'words', 'key', 'ask', 'lines'];
 
 /** What is left out so that the rest has room: no more than it takes. */

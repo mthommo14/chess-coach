@@ -19,7 +19,7 @@ import { FindBoard } from './boards/FindBoard';
 import { useGrowing, useMakesRoom } from './fold/grow';
 import { menu, useDrawnMenu, useMenu } from './fold/menu';
 import { usePulledMenu } from './fold/pull';
-import { givesFor, SHORT_FINDS, SHORT_HOME, type Bar } from './pillFit';
+import { givesFor, labelOf, SHORT_FINDS, SHORT_HOME, type Bar } from './pillFit';
 import { fieldWords } from './places';
 import { sayingOf, type Saying } from './sayings';
 import { toBoard } from './Skips';
@@ -134,7 +134,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
           <Burger open={open} />
           <div className="mid" inert={open} {...held}>
             {before.map((control) => <One key={keyOf(control)} control={control} />)}
-            {saying ? <Told key={saying.what === 'toast' ? id : saying.what} saying={saying} /> : null}
+            {saying ? <Told key={saying.what === 'toast' ? id : saying.what} saying={saying} short={gives.has('short')} /> : null}
             {after.map((control) => <One key={keyOf(control)} control={control} />)}
             {finds === null ? null : stepped ? <FindBoard phone={phone} /> : <Finds words={gives.has('finds') ? SHORT_FINDS : finds} />}
           </div>
@@ -143,7 +143,7 @@ export function Pill({ phone, room, boarded, away, heard, raised, onAsk }: {
             {pencil ? <IconBtn className="pencil" icon="pencil" label="Draw with your finger" on={pen} onClick={() => setPen(!pen)} /> : null}
             {row ? <IconBtn className="flips" icon="arrow-down-up" label="Turn the board" hotkey="F" onClick={flip} /> : null}
             {onTable ? null : <Btn className="to-board" look={next ? 'bare' : 'ink'} icon="undo-2" aria-label={HOME} onClick={stepped ? back.leave : leaveLibrary}>{gives.has('home') ? SHORT_HOME : HOME}</Btn>}
-            {next ? <One key="next" control={next} /> : null}
+            {next ? <One key="next" control={next} label={labelOf(next, bar, gives)} /> : null}
             {onAsk && onTable && !raised ? <Btn className="to-ask" look={next ? 'bare' : 'ink'} icon="message-square" data-key="A" onClick={onAsk}>Ask</Btn> : null}
           </div>
         </div>
@@ -204,13 +204,13 @@ function Finds({ words }: { readonly words: string }) {
 const pressSaid = ({ what }: Saying) => (what === 'toast' ? pressToast() : act('takeBack'));
 
 /** What stands between the steps. Moves have one width, so that no button goes anywhere while one steps. */
-function Told({ saying }: { readonly saying: Saying }) {
+function Told({ saying, short }: { readonly saying: Saying; /** It has room for the short words only. */ readonly short: boolean }) {
   const { what, words, button } = saying;
   if (words.kind === 'words') {
     return (
       <>
         <span className={`told${what === 'state' ? '' : ' passes'}`} data-tip={what === 'state' ? undefined : words.text}>
-          <span>{words.text}</span>
+          <span>{(short && words.short) || words.text}</span>
           {words.among?.map((text) => <span key={text} className="unsaid" aria-hidden>{text}</span>)}
         </span>
         {button ? <Btn className="of-said" look="quiet" hotkey={button.hotkey} onClick={() => pressSaid(saying)}>{button.label}</Btn> : null}
@@ -231,7 +231,7 @@ function Told({ saying }: { readonly saying: Saying }) {
 /** Pause, go on and play are one button that changes, so the focus stays on it. */
 const keyOf = ({ act: what, look }: Control) => (look === 'main' ? 'main' : what);
 
-function One({ control, names = null }: { readonly control: Control; /** Who has each side now, for the one who takes the other. */ readonly names?: Names | null }) {
+function One({ control, label: written = control.label, names = null }: { readonly control: Control; /** What is written on it, where there is no room for its name. */ readonly label?: string; /** Who has each side now, for the one who takes the other. */ readonly names?: Names | null }) {
   const { act: what, look, label, icon, hotkey, off } = control;
   if (what === 'sides' && !off) {
     return (
@@ -270,7 +270,7 @@ function One({ control, names = null }: { readonly control: Control; /** Who has
         if (isMeant(what, event.detail)) press();
       }}
     >
-      {label}
+      {written}
     </Btn>
   );
 }

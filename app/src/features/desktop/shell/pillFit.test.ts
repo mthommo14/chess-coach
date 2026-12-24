@@ -1,5 +1,5 @@
 import type { Control } from '../board/controlTable';
-import { givesFor, lengthOf, partsOf, type Bar } from './pillFit';
+import { givesFor, labelOf, lengthOf, partsOf, type Bar } from './pillFit';
 
 /** A letter is 8 wide, so that the sums can be checked by hand. */
 const eight = (text: string) => text.length * 8;
@@ -42,6 +42,22 @@ test('beside the small board of a page the steps go when they alone are too many
   expect(gives(page, 240)).not.toContain('middle');
   expect(gives(page, 200)).toContain('middle');
   for (const room of [200, 240]) expect(long(room)).toBeLessThanOrEqual(room);
+});
+
+test('under one of two boards a sentence becomes shorter before it is broken into two lines', () => {
+  const leave: Control = { act: 'leave', look: 'ink', label: 'Back to the game' };
+  const shows = { left: [step(true), step(), pause, step(), step(true)], next: leave, saying: { what: 'state', words: { kind: 'words', text: 'The coach is showing you', short: 'Showing you' }, button: null } } satisfies Partial<Bar>;
+  expect(labelOf(leave, BAR, givesFor({ ...BAR, ...shows }, 640, eight))).toBe('Back to the game');
+  // The way back is said in one word first.
+  const less = givesFor({ ...BAR, ...shows }, 452, eight);
+  expect(labelOf(leave, BAR, less)).toBe('Back');
+  for (const room of [400, 420, 440, 452]) {
+    const given = givesFor({ ...BAR, ...shows }, room, eight);
+    expect(given.has('lines')).toBe(false);
+    expect(lengthOf(partsOf({ ...BAR, ...shows }, room, eight), given)).toBeLessThanOrEqual(room);
+  }
+  // Beside "Board", which leads from a page to the table, it says where it goes.
+  expect(labelOf(leave, { ...BAR, home: 'Back to the board' }, new Set(['home']))).toBe('Back to the game');
 });
 
 test('the bar has one length for all that is said from move to move, and for a move and the start of a game', () => {

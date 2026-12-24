@@ -491,6 +491,7 @@ One thing at a time, and what matters most first (`shell/sayings.ts`): why a pie
   How the board stands never takes the place of a button, and a message that goes away again does.
   The light button and the round one always stay, because Enter and Space press them.
   The steps beside the round one go only where the buttons alone are too many.
+  Under one of two boards "Back to the game" becomes "Back" and "The coach is showing you" becomes "Showing you", before a sentence would stand in two lines.
 - "Ask" is there while no text box is in sight.
   It goes when the sheet of a phone is raised, and the other buttons glide into its room in 180 ms (`useMakesRoom` in `shell/fold/grow.ts`).
 - After a lesson the light button is what the coach offers first (`followsOf` in `store/walk.ts`), and there is no "Go on".
