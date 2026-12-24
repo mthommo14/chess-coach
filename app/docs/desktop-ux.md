@@ -108,6 +108,12 @@ Those that hang at the edge come down from there, and all of them go back the sa
   Where two would have the same name, the later one says the first move that is only on it: "Stockfish's 12.Qe2, 13.d4".
 - The coach lays no second board with what one of the thread has on it already.
   That one is used again, and goes through the line once more (`laidAlready` in `store/laid.ts`).
+- The scoresheet lies under the two, as wide as they are together, and the coach's sheet has the full height at the side.
+  Its moves have as many columns as there is room for, and at the right of them stand the two sides, Stockfish and the graph.
+  At its head is the name of the board that is meant.
+  Where fewer than three rows of moves have room over the pill, as in a window of 1366 by 650, it lies where it lies with one board (`seat` in `geometry.ts`).
+  It takes nothing from the boards there, so it has no edge to pull.
+- From one board to two and back is one movement: the ground of the scoresheet is drawn from the one shape to the other, and what is written on it comes when that is nearly there (`isTurned` in `shell/table/way.ts`).
 - A third one takes the place of the one on its side, and another board of the thread lies there alone.
   The two are there again when the player comes back to either (`pairOf` in `store/threads.ts`), also after the page was closed.
 - "Put it back" under each hangs it up again, and the other one has the table for itself.
@@ -618,6 +624,7 @@ In a low window the pill is wider than the board, and goes aside for the talk an
 | 1700 wide and over | A table, with the list lying there from the beginning | The talk 27.8% of the width, from 340 to 520, the scoresheet from 176 to 280, the list 272 |
 | Under that | A table | The same without the list, which comes when it is asked for |
 | The same, where the board and both sheets do not fit beside each other | A table | The scoresheet over the talk, with 42% of the height |
+| A table, with two boards and at least 140 between their names and the pill | A table | The scoresheet under the two boards, the talk beside them |
 | Higher than wide, from 700 to 1100 | As a phone | The scoresheet beside the board, the talk under both |
 | Under 700 | As a phone | Nothing; the talk under the board, with the moves in it |
 | 480 high and less, and up to 960 wide | A phone on its side | The board at the left, the talk and the pill at the right |

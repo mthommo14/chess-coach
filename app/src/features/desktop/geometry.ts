@@ -96,6 +96,8 @@ export interface Plan {
   readonly names: 'over' | SideOf | null;
   /** The scoresheet and the talk lie on one side, one over the other. */
   readonly stacked: boolean;
+  /** The scoresheet lies under two boards, or would where it was put away. */
+  readonly under?: boolean;
   /** Null is not there at all. */
   readonly things: Readonly<Record<Thing, Place | null>>;
 }
@@ -122,6 +124,8 @@ const TONGUE = 14;
 /** Between two boards, and the line under each that says which it is. `beside.css` has the same. */
 const APART = 28;
 export const LABEL = 34;
+/** Under two boards the scoresheet has its head and at least three rows of moves, or it does not lie there. `score.css` has the same. */
+const LEAST_UNDER = 44 + 12 + 3 * 28;
 
 /** The least a board has on a window that is wide enough for a sheet beside it. */
 const LEAST_BOARD = 400;
@@ -259,20 +263,32 @@ function onTable(frame: Frame, lying: Lying, moved: Moved): Plan {
   // The newest has its place first, and each of the others as long as the board keeps its own.
   const wanted = [...names].sort((a, b) => Number(b === moved.newest) - Number(a === moved.newest));
   let lie: readonly SheetName[] = [];
-  let plan = sit(frame, lying, moved, lie);
+  let plan = seat(frame, lying, moved, lie);
   const least = Math.min(LEAST_BOARD, plan.size);
   for (const name of wanted) {
-    const next = sit(frame, lying, moved, [...lie, name]);
-    if (next.size < least && lie.length > 0) continue;
+    const next = seat(frame, lying, moved, [...lie, name]);
+    // Under two boards the scoresheet takes nothing from them.
+    if (next.size < least && lie.length > 0 && !(name === 'score' && next.under)) continue;
     lie = [...lie, name];
     plan = next;
   }
   return lying.page ? withLeaf(frame, plan, moved) : plan;
 }
 
-function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]): Plan {
+/** Two boards are wider than they are high, so the scoresheet lies under them, wherever there is room enough for it. */
+function seat(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]): Plan {
+  if (lying.two) {
+    const plan = sit(frame, lying, moved, lie, true);
+    if (plan.things.score!.h >= LEAST_UNDER) return plan;
+  }
+  return sit(frame, lying, moved, lie, false);
+}
+
+function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[], low: boolean): Plan {
   const { width: W, height: H } = frame;
   const [talk, score, list] = (['talk', 'score', 'list'] as const).map((name) => lie.includes(name)) as [boolean, boolean, boolean];
+  /** It takes from the width that the boards have. */
+  const scored = score && !low;
   const two = lying.two ?? null;
   const between = two ? APART : 0;
   const count = two ? 2 : 1;
@@ -282,8 +298,8 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const listed = list ? lw + GAP : 0;
   const room = W - 2 * GAP - listed;
   // The numbers of the ranks stand in the gap at the left of the board, and it keeps them off a tongue at that edge.
-  const atLeft = (open: boolean) => (talk === open && moved.talk.side === 'l') || (score === open && moved.score.side === 'l');
-  const lip = atLeft(false) && !atLeft(true) && !list ? TONGUE : 0;
+  const atLeft = (theTalk: boolean, theScore: boolean) => (theTalk && moved.talk.side === 'l') || (theScore && moved.score.side === 'l');
+  const lip = atLeft(!talk, !score) && !atLeft(talk, scored) && !list ? TONGUE : 0;
 
   /** What is left beside the largest board and a talk of this width. */
   const leftBy = (width: number) => room - squares(highest) * count - between - (talk ? width + GAP : 0) - GAP;
@@ -292,8 +308,8 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const best = leftBy(wish) < SCORE.from && leftBy(TALK.easy) >= SCORE.from ? wish - (SCORE.from - leftBy(wish)) : wish;
   // The window says whether they fit beside each other, and no edge that is pulled: then the board gives way, and nothing
   // leaps to another place under the hand.
-  const stacked = talk && score && (moved.score.side === moved.talk.side || leftBy(best) < SCORE.from);
-  const most = room - GAP - lip - LEAST_BOARD - (score && !stacked ? SCORE.from + GAP : 0);
+  const stacked = talk && scored && (moved.score.side === moved.talk.side || leftBy(best) < SCORE.from);
+  const most = room - GAP - lip - LEAST_BOARD - (scored && !stacked ? SCORE.from + GAP : 0);
   const tw = clamp(moved.talk.w ?? best, TALK.least, Math.max(TALK.least, Math.min(TALK.most, most)));
   const beside = moved.score.w === null ? clamp(leftBy(tw), SCORE.from, SCORE.to) : clamp(moved.score.w, SCORE.least, clamp(room - LEAST_BOARD - GAP - (talk ? tw + GAP : 0), SCORE.least, SCORE.most));
 
@@ -307,7 +323,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const col = { l: 0, r: 0 };
   if (talk) col[moved.talk.side] = tw;
   const sideOfScore = stacked ? moved.talk.side : moved.score.side;
-  if (score && !stacked) col[sideOfScore] = beside;
+  if (scored && !stacked) col[sideOfScore] = beside;
   if (names === 'l' || names === 'r') col[names] = NAMES_BESIDE;
   const cols = (col.l ? col.l + GAP : 0) + (col.r ? col.r + GAP : 0);
   const b = Math.max(160, Math.min(tallest, squares((room - cols - between - (col.l ? 0 : lip)) / count)));
@@ -328,7 +344,9 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
   const over = moved.first === 'score';
 
   const talkAt: Rect = { x: x[moved.talk.side], y: stacked && over ? TOP + sh + BETWEEN : TOP, w: tw, h: stacked ? h - sh - BETWEEN : h };
-  const scoreAt: Rect = stacked ? { x: x[sideOfScore], y: over ? TOP : TOP + h - sh, w: tw, h: sh } : { x: x[sideOfScore], y: by, w: beside, h: b + EDGE };
+  const pillAt = H - 12 - PILL;
+  const lowest = by + b + EDGE + LABEL + 2;
+  const scoreAt: Rect = low ? { x: bx, y: lowest, w: boards, h: pillAt - BETWEEN - lowest } : stacked ? { x: x[sideOfScore], y: over ? TOP : TOP + h - sh, w: tw, h: sh } : { x: x[sideOfScore], y: by, w: beside, h: b + EDGE };
   const listAt: Rect = { x: x0, y: TOP, w: lw, h };
   const talkPlace = talk ? talkAt : off(talkAt, moved.talk.side, W);
   const scorePlace = score ? scoreAt : off(scoreAt, moved.score.side, W);
@@ -349,6 +367,7 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
     size: b,
     names,
     stacked,
+    under: low,
     things: {
       ...NOTHING,
       board: { x: bx, y: by, w: b, h: b + EDGE },
@@ -356,9 +375,9 @@ function sit(frame: Frame, lying: Lying, moved: Moved, lie: readonly SheetName[]
       talk: talkPlace,
       score: scorePlace,
       list: list ? listAt : off(listAt, 'l', W),
-      pill: { x: px, y: H - 12 - PILL, w: span, h: PILL },
+      pill: { x: px, y: pillAt, w: span, h: PILL },
       gripTalk: talk ? along(talkAt, moved.talk.side) : null,
-      gripScore: !score ? null : stacked ? { x: scoreAt.x, y: over ? scoreAt.y + sh : scoreAt.y - BETWEEN, w: tw, h: BETWEEN } : along(scoreAt, sideOfScore),
+      gripScore: !scored ? null : stacked ? { x: scoreAt.x, y: over ? scoreAt.y + sh : scoreAt.y - BETWEEN, w: tw, h: BETWEEN } : along(scoreAt, sideOfScore),
       gripList: list ? { ...along(listAt, 'l'), y: TOP, h } : null,
       tongueTalk: talk ? null : tongue(moved.talk.side, TOP + 60),
       tongueScore: score ? null : tongue(moved.score.side, TOP + 220),

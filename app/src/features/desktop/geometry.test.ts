@@ -1,4 +1,4 @@
-import { between, EDGE, GAP, holdOf, LABEL, listOpen, planAlone, planOf, tallOf, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
+import { between, EDGE, GAP, holdOf, LABEL, listOpen, planAlone, planOf, tallOf, TOP, UNMOVED, type Lying, type Moved, type Place, type Plan, type Thing } from './geometry';
 
 const at = (width: number, height: number, lying: Lying = {}, moved: Moved = UNMOVED) => planOf({ width, height }, lying, moved);
 const inSight = (plan: Plan) => (Object.entries(plan.things) as [Thing, Place | null][]).filter((entry): entry is [Thing, Place] => entry[1] !== null && !entry[1].away);
@@ -253,9 +253,9 @@ test('what lies beside each other on a table begins on one line, in every window
       const frame = { width, height };
       if (holdOf(frame) !== 'table') continue;
       const plans = [planAlone(frame), at(width, height), at(width, height, {}, WITH_LIST), at(width, height, {}, both), at(width, height, { two: 'l' })];
-      for (const { things, stacked } of plans) {
-        // Of two sheets that lie over each other the upper one is beside the board.
-        const row = [things.board, things.beside, things.score, stacked ? null : things.talk, things.list].filter((one) => one && !one.away);
+      for (const { things, stacked, under } of plans) {
+        // Of two sheets that lie over each other the upper one is beside the board, and under two boards lies none beside them.
+        const row = [things.board, things.beside, under ? null : things.score, stacked ? null : things.talk, things.list].filter((one) => one && !one.away);
         if (new Set(row.map((one) => one!.y)).size > 1) wrong.push(`${width} by ${height}`);
       }
     }
@@ -278,6 +278,37 @@ test('two boards lie beside each other and are the same size, whichever is meant
   }
   // A phone shows the one that is meant.
   expect(at(390, 844, { two: 'l' }).things).toEqual(at(390, 844).things);
+});
+
+test('the scoresheet lies under two boards, as wide as they are together, and the talk has the full height beside them', () => {
+  for (const [width, height, moved] of [[1440, 900, UNMOVED], [1920, 1080, UNMOVED], [1920, 1080, WITH_LIST], [1920, 945, UNMOVED], [1100, 800, UNMOVED]] as const) {
+    const plan = at(width, height, { two: 'r' }, moved);
+    const { board, beside, score, talk, pill, gripScore } = plan.things;
+    expect(plan).toMatchObject({ under: true, stacked: false });
+    expect(score).toMatchObject({ x: board!.x, w: beside!.x + beside!.w - board!.x });
+    // Under the names of the boards, and over the pill.
+    expect(score!.y).toBeGreaterThanOrEqual(board!.y + board!.h + LABEL);
+    expect(score!.y + score!.h).toBeLessThan(pill!.y);
+    expect(talk).toMatchObject({ y: TOP, h: at(width, height, { two: 'r' }, { ...moved, score: { ...moved.score, open: false } }).things.talk!.h });
+    // It takes no width from anything, so there is nothing to pull.
+    expect(gripScore).toBeNull();
+    // The boards are as large as if it were not there.
+    expect(plan.size).toBeGreaterThanOrEqual(at(width, height, { two: 'r' }, { ...moved, score: { ...moved.score, open: false } }).size);
+  }
+});
+
+test('where three rows of moves have no room under two boards, and with one board, the scoresheet lies at the side', () => {
+  expect(at(1366, 650, { two: 'l' }).under).toBeFalsy();
+  expect(at(1440, 900).under).toBeFalsy();
+  let last: Plan | null = null;
+  for (let height = 600; height <= 1200; height += 7) {
+    const plan = at(1440, height, { two: 'l' });
+    if (plan.under) expect(plan.things.score!.h).toBeGreaterThanOrEqual(44 + 12 + 3 * 28);
+    // Once there is room there is room in every higher window.
+    if (last?.under) expect(plan.under).toBe(true);
+    last = plan;
+  }
+  expect(last!.under).toBe(true);
 });
 
 test('one step back the sheets go to their own sides, and the board only looks smaller', () => {

@@ -86,6 +86,25 @@ test('where nothing has changed nothing is done, and what is asked for at once i
   expect(style.transform).toBe('translate(420px, 40px) scale(1)');
 });
 
+test('a sheet that lies another way afterwards is there at once, and only its ground goes from the one shape to the other', () => {
+  const { node, went, away: marks, style } = fake();
+  const mover = makeMover(node, false);
+  const [side, under] = [{ x: 24, y: 44, w: 200, h: 780 }, { x: 24, y: 564, w: 1000, h: 260 }];
+  lay(mover, side);
+  lay(mover, under);
+  expect(style).toMatchObject({ width: '1000px', height: '260px', transform: 'translate(24px, 564px) scale(1)' });
+  expect([...marks]).toEqual(['data-turned']);
+  expect(went[0]).toMatchObject({ from: 'translate(0px, -520px) scale(0.2, 3)', to: 'translate(0px, 0px) scale(1, 1)' });
+  // Sent back on the way it goes on from what is seen of it then.
+  went[0]!.progress = 0.5;
+  expect(mover.seen()).toEqual({ x: 24, y: 304, w: 600, h: 520 });
+  lay(mover, side);
+  expect(went[0]!.stopped).toBe(true);
+  expect(went[1]!.from).toBe('translate(0px, 260px) scale(3, 0.6666666666666666)');
+  mover.end();
+  expect(marks.size).toBe(0);
+});
+
 test('while a hand moves its place it goes along, and what is left of an earlier way goes on', () => {
   const { node, went, style } = fake();
   const mover = makeMover(node, false);

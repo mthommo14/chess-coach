@@ -20,6 +20,22 @@ test('a sheet has its new size at once, and an edge that stays where it is does 
   expect(seenAt(at(160, 44, 180, 700), { x: -40, y: 0, s: 1 }, false)).toEqual(at(120, 44, 180, 700));
 });
 
+test('a sheet that goes from the side to under two boards is seen at first exactly where it was, and as large', () => {
+  const [one, two] = [planOf({ width: 1440, height: 900 }), planOf({ width: 1440, height: 900 }, { two: 'r' })];
+  const [side, under] = [one.things.score!, two.things.score!];
+  for (const [was, now] of [[side, under], [under, side]] as const) {
+    const way = wayFrom(was, now, false);
+    const seen = seenAt(now, way, false);
+    for (const edge of ['x', 'y', 'w', 'h'] as const) expect(seen[edge]).toBeCloseTo(was[edge]);
+    expect(seenAt(now, left(way, 1), false)).toEqual(at(now.x, now.y, now.w, now.h));
+    expect(isHome(left(way, 0.9))).toBe(false);
+    expect(isHome(left(way, 1))).toBe(true);
+  }
+  // The talk is as high beside two boards as beside one, and has nowhere to go but to make up for a pixel.
+  const talk = wayFrom(one.things.talk!, two.things.talk!, false);
+  expect([Math.abs(talk.x) <= 1, talk.y, talk.ground]).toEqual([true, 0, undefined]);
+});
+
 test('the sheet of a phone goes up and down by its upper edge, because the lower one is always at the foot of the window', () => {
   const [low, high] = [planOf({ width: 390, height: 844 }).things.talk!, planOf({ width: 390, height: 844 }, { page: null, up: true }).things.talk!];
   expect(low.y + low.h).toBe(high.y + high.h);

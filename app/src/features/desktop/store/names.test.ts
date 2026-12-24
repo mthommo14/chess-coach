@@ -5,7 +5,7 @@ import { makeShow } from './layers';
 import { lineFrom } from './line';
 import { freeBoard, START_FEN, type Board, type Thread } from './model';
 import { move } from './moves';
-import { aboutOf, boardNames, cut, laidName, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabNames, titleAway, titleOf } from './names';
+import { aboutOf, boardNames, cut, laidName, NEW_THREAD, rowsOf, sheetName, shortOpening, stateOf, tabName, tabNames, titleAway, titleOf } from './names';
 import { engineMove, gameFrom, playFen, positionBoard, resign } from './play';
 import { aiBoard, gameBoard, lessonBoard, setBoard } from './subjects';
 import { makeThread, newWorkspace } from './threads';
@@ -54,7 +54,9 @@ describe('names', () => {
 
   test('of the board a thread is named after are not the title once more', () => {
     const played = move(freeBoard('a'), 'e2e4', 0);
-    expect(tabNames(makeThread('t', 'blue', [game(), freeBoard('b')]))).toEqual(['The game', 'Board']);
+    const both = makeThread('t', 'blue', [game(), freeBoard('b')]);
+    expect(tabNames(both)).toEqual(['The game', 'Board']);
+    expect(['b', 'elsewhere'].map((id) => tabName(both, id))).toEqual(['Board', null]);
     expect(tabNames(thread(played))).toEqual(['The game']);
     expect(tabNames(thread(setBoard('s', 'set', 'Forks')))).toEqual(['The puzzle']);
     expect(tabNames(thread(freeBoard('a')))).toEqual(['Board']);

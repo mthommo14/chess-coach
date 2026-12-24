@@ -6,7 +6,7 @@ import { Stage } from '../../board/Stage';
 import { showBoard } from '../../drive/actions';
 import { putBack } from '../../drive/boards';
 import type { Plan } from '../../geometry';
-import { tabNames } from '../../store/names';
+import { tabName } from '../../store/names';
 import { usePick } from '../../store/pick';
 import { activeThread } from '../../store/threads';
 import { OnBoard } from '../../store/workspace';
@@ -30,10 +30,7 @@ export function OnTable({ at, id, meant, two, plan, worn, away, under = false, k
   readonly kept: ReturnType<typeof useFocusKept>;
   readonly children?: ReactNode;
 }) {
-  const name = usePick((space) => {
-    const thread = activeThread(space);
-    return two ? (tabNames(thread)[thread.boards.findIndex((board) => board.id === id)] ?? null) : null;
-  });
+  const name = usePick((space) => (two ? tabName(activeThread(space), id) : null));
   const Tag = at === 'board' ? 'main' : 'section';
   const touched = meant ? undefined : () => showBoard(id);
   return (

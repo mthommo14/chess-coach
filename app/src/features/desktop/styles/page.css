@@ -111,6 +111,31 @@ html[data-scrolls] {
   box-shadow: var(--shadow-held);
   visibility: visible;
 }
+/* The scoresheet goes from the side to under two boards, or back. Its ground is drawn from the one shape to the other
+   (shell/table/mover.ts), and what is written on it comes when that is nearly there. */
+.app > [data-turned] {
+  background: none;
+  box-shadow: none;
+}
+.app > [data-turned]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+  transform-origin: 0 0;
+}
+.app > [data-turned] > * {
+  animation: written var(--slide) backwards;
+}
+@keyframes written {
+  from,
+  40% {
+    opacity: 0;
+  }
+}
 /* Let go here it would be put away. */
 :is(.sheet, .score)[data-away]:has(> .head[data-held]) {
   opacity: 0.7;

@@ -534,6 +534,63 @@
   }
 }
 
+/* ---------- under two boards ---------- */
+
+/* It is as wide as the two and low. The moves have as many columns as there is room for, and everything else stands in one
+   column at the right of them, where the graph has the height that is left. */
+.score[data-under] .score-in {
+  display: grid;
+  /* The first line of both parts stands on one height. */
+  grid-template: 4px minmax(0, auto) auto auto auto minmax(0, 1fr) / minmax(0, 1fr) clamp(240px, 30%, 320px);
+}
+.score[data-under] .score-in > * {
+  grid-area: 2 / 2;
+}
+.score[data-under] .score-in > .side-line {
+  grid-row: 3;
+}
+.score[data-under] .score-in > .moves ~ .side-line {
+  grid-row: 4;
+}
+.score[data-under] .score-in > .stockfish {
+  grid-row: 5;
+}
+.score[data-under] .score-in > .course {
+  grid-row: 6;
+}
+.score[data-under] .score-in > .moves {
+  grid-area: 1 / 1 / -1 / 2;
+}
+.score[data-under] .score-in > ol.moves {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}
+.score[data-under] .score-in > .side-line {
+  height: 32px;
+}
+.score[data-under] .score-in > :is(.course, .stockfish) {
+  display: block;
+}
+.score[data-under] .course {
+  height: auto;
+  max-height: 160px;
+}
+.score[data-under] .graph {
+  height: 100%;
+}
+/* What is said last where there is no room for all of it: how a game goes that is not over, and what could be played next in
+   one that is. */
+@container score (max-height: 199px) {
+  .score[data-under] .score-in:not(.finished) > .course,
+  .score[data-under] .score-in.finished > .stockfish {
+    display: none;
+  }
+}
+@container score (max-height: 121px) {
+  .score[data-under] .score-in > :is(.course, .stockfish) {
+    display: none;
+  }
+}
+
 /* ---------- in a hand ---------- */
 
 .app:not([data-hold='table']) .moves {

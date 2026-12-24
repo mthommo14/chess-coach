@@ -22,7 +22,7 @@ import { HowMenu } from '../library/teach';
 import { useOver } from '../over';
 import { usePage } from '../page';
 import type { LibraryView } from '../store/model';
-import { sheetName, titleOf } from '../store/names';
+import { sheetName, tabName, titleOf } from '../store/names';
 import { usePick, usePickSame } from '../store/pick';
 import { wayBack } from '../store/status';
 import { activeThread, boardOnShow, isLooking, pairOf, tintOf } from '../store/threads';
@@ -82,11 +82,11 @@ export function Workspace() {
   const settingUp = usePick(isSettingUp);
   const names = usePick((space) => hasSides(boardOnShow(space)));
   const board = usePick((space) => boardOnShow(space).id);
-  const sheet = usePick((space) => sheetName(boardOnShow(space)));
   // Two boards of the thread can lie beside each other, and one of them is on show. A phone has room for that one only.
   const pair = usePickSame((space) => (space.library === null ? pairOf(activeThread(space)) : null));
   const [left, right] = (phone ? null : pair) ?? [board, null];
   const beside = left === board ? right : left;
+  const sheet = usePick((space) => (right === null ? null : tabName(activeThread(space), board)) ?? sheetName(boardOnShow(space)));
   const place = usePick((space) => space.library ?? space.active);
   const thread = usePick((space) => titleOf(activeThread(space)));
   const places = usePlaces();
@@ -208,7 +208,7 @@ export function Workspace() {
         {right === null ? null : <OnTable at="beside" id={right} meant={right === board} away={stepped !== null} {...lies} />}
         <Pill phone={phone} room={things.pill?.w ?? 0} boarded={things.board?.away !== true} away={things.pill?.away === true} heard={inSight.talk && !inPlace && !listOver} raised={up} onAsk={hold === 'phone' || (hold === 'table' && !inSight.talk) ? type : null} />
         {things.score ? (
-          <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" data-over={plan.stacked || undefined} aria-label="Scoresheet" inert={!inSight.score || listOver}>
+          <aside ref={thing('score')} className="score" data-sheet="score" data-ground="copy" data-over={plan.stacked || undefined} data-under={plan.under || undefined} aria-label="Scoresheet" inert={!inSight.score || listOver}>
             {phone ? null : <SheetHead of="score" side={sides.score} title={<h2>{sheet}</h2>} />}
             <ErrorBoundary key={board}>
               <Scoresheet />

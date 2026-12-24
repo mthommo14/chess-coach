@@ -3,7 +3,7 @@
 // thing is seen follows from its last place and from how far a movement has come.
 import type { Place, Rect } from '../../geometry';
 import { AWAY_MS, DRAWER, LAY_MS } from './pace';
-import { drawn, HOME, isHome, isSame, left, seenAt, wayFrom, type Way } from './way';
+import { drawn, groundOf, HOME, isHome, isSame, left, seenAt, wayFrom, type Way } from './way';
 
 /** What of an element is written to. */
 export type Node = Pick<HTMLElement, 'toggleAttribute'> & {
@@ -54,18 +54,27 @@ export function makeMover(node: Node, scales: boolean, middle = false): Mover {
   /** How far it is from its place now. */
   const now = (): Way => (going ? left(going.way, going.animation.effect?.getComputedTiming().progress ?? 1) : HOME);
   const seen = () => place && seenAt(place, now(), scales);
+  const over = () => {
+    if (going?.way.ground) node.toggleAttribute('data-turned', false);
+    going = null;
+  };
   const stop = () => {
     going?.animation.cancel();
-    going = null;
+    over();
   };
   const go = (to: Place, way: Way, ms: number, ease: string, passed: CSSNumberish = 0) => {
     if (isHome(way) || !node.animate) return;
-    const animation = node.animate([{ transform: at(to, way) }, { transform: at(to, HOME) }], { duration: ms, easing: ease });
+    const timing = { duration: ms, easing: ease };
+    // The style sheet gives the ground of its own to a sheet that lies another way afterwards (page.css).
+    if (way.ground) node.toggleAttribute('data-turned', true);
+    const animation = way.ground
+      ? node.animate([{ transform: groundOf(way) }, { transform: groundOf(HOME) }], { ...timing, pseudoElement: '::before' })
+      : node.animate([{ transform: at(to, way) }, { transform: at(to, HOME) }], timing);
     if (passed) animation.currentTime = passed;
     const mine = { animation, way, ms, ease };
     going = mine;
     animation.onfinish = () => {
-      if (going === mine) going = null;
+      if (going === mine) over();
     };
   };
   const settle = (to: Place) => {

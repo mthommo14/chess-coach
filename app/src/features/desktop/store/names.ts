@@ -152,6 +152,9 @@ export function tabNames(thread: Thread): readonly string[] {
   return boardNames(thread.boards).map((name, index) => (plain !== null && thread.boards[index]!.id === id && name === title ? plain : name));
 }
 
+/** The one of a board, where it stands by itself: under each of two boards, and at the head of the scoresheet. */
+export const tabName = (thread: Thread, board: string): string | null => tabNames(thread)[thread.boards.findIndex(({ id }) => id === board)] ?? null;
+
 export const NEW_THREAD = 'New thread';
 
 /** A question as a title. A position written out in it is on the board, and says nothing here. */
