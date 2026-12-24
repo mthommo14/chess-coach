@@ -175,14 +175,18 @@
 /* A move is written with the ballpoint, as on the scoresheet. Its ground comes with the pointer, and is full while it is
    on the board. A comma right after it is still to be read then. */
 .talk button.move {
-  margin: 0 0 0 -2px;
+  margin: 0 -1.5px 0 -2px;
   padding: 1px 2px;
   background: none;
   line-height: 20px;
   font-weight: 580;
 }
+/* Its ground ends before the comma after it. */
 .talk button.move[aria-current] {
   background: var(--pen);
+}
+.talk button.move[aria-current]:not(:focus-visible) {
+  clip-path: inset(0 1px 0 0 round 5px);
 }
 .score-of {
   font-weight: 580;
@@ -642,17 +646,23 @@
 .type {
   display: flex;
   align-items: flex-end;
-  gap: 4px;
+  gap: 2px;
   padding: 8px;
 }
 .type textarea {
   flex: 1;
+  min-width: 0;
   height: 36px;
   max-height: 144px;
-  padding: 7px 6px;
+  padding: 7px 0 7px 4px;
   overflow-y: auto;
   line-height: 22px;
   resize: none;
+}
+.type textarea:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The box around it shows the focus. */
 .type textarea:focus-visible {
@@ -688,7 +698,7 @@
 /* The position that the words go with. It stands where a sent question has its own. */
 .goes {
   flex: none;
-  margin: -4px 6px -3px 4px;
+  margin: -4px 6px -3px 0;
 }
 .send i {
   width: 12px;

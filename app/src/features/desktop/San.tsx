@@ -12,6 +12,12 @@ const MASKS = Object.fromEntries(
   Object.entries(FIGURINES).map(([piece, inside]) => [piece, { maskImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FIGURINE_BOX}">${inside}</svg>`)}")` }]),
 ) as Record<Piece, { maskImage: string }>;
 
+/** The narrow ones stand as close to the letters beside them as the wide ones do. */
+const CLOSER: { readonly [piece in Piece]?: { readonly marginInline: string } } = {
+  B: { marginInline: '-0.06em -0.08em' },
+  R: { marginInline: '-0.03em -0.05em' },
+};
+
 /** A piece in the colour and at the size of the text around it. */
 export const Figurine = ({ piece }: { readonly piece: Piece }) => <span className="fig" style={MASKS[piece]} aria-hidden />;
 
@@ -19,10 +25,10 @@ export const Figurine = ({ piece }: { readonly piece: Piece }) => <span classNam
 export function Notation({ san }: { readonly san: string }) {
   const { notation } = useAppearance();
   if (notation === 'letters') return san;
-  // The piece that moves, and the one a pawn becomes.
-  return san.split(/(^[KQRBN]|(?<==)[QRBN])/).map((part, index) =>
+  // The piece that moves, with or without a number before it, and the one a pawn becomes.
+  return san.split(/((?<=^(?:\d+\.+)?)[KQRBN]|(?<==)[QRBN])/).map((part, index) =>
     index % 2 === 1 ? (
-      <span key={index} className="fig" style={MASKS[part as Piece]}>
+      <span key={index} className="fig" style={{ ...MASKS[part as Piece], ...CLOSER[part as Piece] }}>
         {part}
       </span>
     ) : (

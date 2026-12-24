@@ -11,7 +11,7 @@ import { Icon } from '../Icon';
 import type { Choices } from '../store/model';
 import { activeThread, boardOf } from '../store/threads';
 import { workspace } from '../store/workspace';
-import { Btn, Dots, IconBtn, Row as MadeRow, San, SideSquare } from '../ui';
+import { Btn, Dots, IconBtn, Notation, Row as MadeRow, San, SideSquare } from '../ui';
 import { aboutByRow, type About } from './context';
 import { daysOf } from './days';
 import { useDrawn } from './drawn';
@@ -278,6 +278,11 @@ function nowOf(entries: readonly Entry[], onBoard: Around['onBoard']): Spot | Bo
 
 const isNow = ({ spot }: Row, now: ReturnType<typeof nowOf>) => spot !== null && now !== null && (spot === now || (spot.kind === 'event' && spot.event === now));
 
+/** What the coach is doing, with a move in it as it is printed everywhere else. */
+const Step = ({ children }: { readonly children: string }) => (
+  <span>{children.split(/(\d+\.+\S+)/).map((words, index) => (index % 2 === 1 ? <Notation key={index} san={words} /> : words))}</span>
+);
+
 /** An answer: a row for each board in it. */
 function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Around, 'hands'> & {
   readonly item: AssistantItem;
@@ -293,7 +298,7 @@ function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Arou
   const { rows, looked, doing } = answerOf(item, { stopping, about: question?.about ?? null });
   if (rows.length === 0 && !doing && item.status !== 'stopped') return null;
   const drawn: readonly Row[] = rows.length > 0 ? rows : [{ id: item.id, spot: null, parts: [] }];
-  const end = doing ? <p className="doing">{doing}<Dots />{since ? <Lasts since={since} /> : null}</p> : <Foot item={item} looked={looked} hands={hands} />;
+  const end = doing ? <p className="doing"><Step>{doing}</Step><Dots />{since ? <Lasts since={since} /> : null}</p> : <Foot item={item} looked={looked} hands={hands} />;
   return drawn.map((row, index) => (
     <Line
       key={row.id}
