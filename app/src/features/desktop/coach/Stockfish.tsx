@@ -1,6 +1,6 @@
 // What Stockfish thinks of the position, on the scoresheet: a number with its best lines for who reads numbers, and words for
 // everybody else. Where it is kept from the player, or there is a fact to say instead, that stands here.
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import type { Move } from '@/api/types';
 
@@ -15,6 +15,7 @@ import { usePick } from '../store/pick';
 import { conceals, isPicture, NO_STOCKFISH, stripOf, type Fact } from '../store/status';
 import { useBoard } from '../store/workspace';
 import { Btn, Notation } from '../ui';
+import { useSeconds } from './seconds';
 
 const startAgain = () => engine.retry();
 
@@ -79,16 +80,7 @@ function Best({ fen, moves, number }: { readonly fen: string; readonly moves: re
   );
 }
 
-function often(tick: () => void) {
-  const timer = setInterval(tick, 250);
-  return () => clearInterval(timer);
-}
-const never = () => () => undefined;
-
 /** A fact in words, with how long it has been going on. */
 function Says({ fact }: { readonly fact: Fact }) {
-  const since = fact.since ? Date.parse(fact.since) : null;
-  const seconds = () => (since === null ? 0 : Math.max(0, Math.floor((Date.now() - since) / 1000)));
-  const lasts = useSyncExternalStore(since === null ? never : often, seconds, seconds);
-  return <p>{upperFirst(lasting(fact.says, lasts))}</p>;
+  return <p>{upperFirst(lasting(fact.says, useSeconds(fact.since)))}</p>;
 }

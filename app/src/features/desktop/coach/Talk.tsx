@@ -1,6 +1,6 @@
 // The talk: what the coach and the player have said, each part beside the position it is about. How it scrolls is in
 // follow.ts and following.ts.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { useServer } from '@/api/server';
 import type { BoardEvent, Color, Heard, LessonSummary, PuzzleSetSummary } from '@/api/types';
@@ -22,6 +22,7 @@ import { answerOf, captionOf, soFar, whereOf, type Entry, type Made, type Row, t
 import { endOfLine, type KnownLine } from './moves';
 import { Plate, Print } from './Plate';
 import { placeIn, printedOf } from './printed';
+import { useSeconds } from './seconds';
 import { spokenAnswer, spokenChoices, toldSince } from './spoken';
 import { troubleText } from './trouble';
 
@@ -332,14 +333,9 @@ function Said({ item, question, since, stopping, abouts, now, hands }: Pick<Arou
   ));
 }
 
-function eachSecond(tick: () => void) {
-  const timer = setInterval(tick, 250);
-  return () => clearInterval(timer);
-}
-
 /** How long it has been, once that is long enough for somebody to wonder. */
 function Lasts({ since }: { readonly since: string }) {
-  const seconds = useSyncExternalStore(eachSecond, () => Math.floor((Date.now() - Date.parse(since)) / 1000));
+  const seconds = useSeconds(since);
   return seconds < WONDERS_S ? null : <span className="lasts" aria-hidden>{seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`}</span>;
 }
 const WONDERS_S = 5;
