@@ -85,7 +85,7 @@ function drawn(source: readonly Token[], plain: (text: string) => ReactNode): Re
         return null;
       case 'heading': {
         const { tokens, text } = token as Tokens.Heading;
-        return <h3>{inline(tokens, text)}</h3>;
+        return <h3 className="heading">{inline(tokens, text)}</h3>;
       }
       case 'list': {
         const { ordered, start, items } = token as Tokens.List;

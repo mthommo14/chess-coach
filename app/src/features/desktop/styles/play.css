@@ -179,7 +179,7 @@
   filter: none;
   clip-path: inset(0 50% 0 0);
 }
-.king.either img + img {
+.king.either img:last-child {
   clip-path: inset(0 0 0 50%);
 }
 .king b {

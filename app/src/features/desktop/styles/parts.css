@@ -535,7 +535,7 @@ kbd {
   padding: var(--s-2) 11px var(--s-1);
   color: var(--ink-3);
 }
-.menu > button ~ small {
+.menu > [role] ~ small {
   padding-top: var(--s-3);
 }
 .menu button {

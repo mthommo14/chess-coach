@@ -34,13 +34,15 @@
   contain-intrinsic-size: auto 160px;
 }
 /* The parts of one answer lie as close as its paragraphs, and between two answers there is a pause. */
-.talk > li + li {
+.talk > li:where(:not(:first-child)) {
   margin-top: 14px;
 }
 .talk > li + li[data-starts] {
   margin-top: 26px;
 }
-.talk > li > * + * {
+/* Not as `* + *`, here and everywhere: a rule for what stands after something that has no class of its own is tried on all
+   that stands behind any element that comes or goes, down to the last piece on the board. */
+.talk > li > :where(:not(:first-child)) {
   margin-top: 12px;
 }
 
@@ -89,7 +91,7 @@
 .aside {
   color: var(--ink-3);
 }
-.words > * + * {
+.words > :where(:not(:first-child)) {
   margin-top: 12px;
 }
 .words > h3 {
@@ -98,7 +100,7 @@
 .words > h3:first-child {
   margin-top: 0;
 }
-.words > h3 + * {
+.words > .heading + * {
   margin-top: 6px;
 }
 .words strong {
@@ -437,8 +439,8 @@
   color: var(--ink-3);
   font: var(--t-small);
 }
-.speaker > span + span {
-  margin-left: auto;
+.speaker > .square-of + span {
+  margin-right: auto;
 }
 .talk > li > .speaker + * {
   margin-top: 2px;

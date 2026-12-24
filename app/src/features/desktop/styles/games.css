@@ -78,11 +78,11 @@
 .heads button.on {
   color: var(--ink);
 }
-.heads > :nth-last-child(-n + 2) {
+.heads > [role='columnheader']:nth-last-child(-n + 2) {
   text-align: right;
 }
 /* The arrow stands before the word, so that the word stays over its numbers. */
-.heads > :nth-last-child(-n + 2) button {
+.heads > [role='columnheader']:nth-last-child(-n + 2) button {
   flex-direction: row-reverse;
 }
 .games > .all {

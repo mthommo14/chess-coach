@@ -1,5 +1,26 @@
 /* The boards that hang from the far edge of the table (shell/Rail.tsx). Only their lips are seen, each in its wood, and the
-   rest of a board is over the edge of the window until it comes down. `--x`, `--y` and `--w` are written there. */
+   rest of a board is over the edge of the window until it comes down. `--x`, `--y`, `--w` and `--end` are written there. */
+
+/* Where things hang changes with every page and every thread. Only who asks for it is styled again then, and not each piece
+   on each of the small boards. */
+@property --x {
+  syntax: '*';
+  inherits: false;
+}
+@property --y {
+  syntax: '*';
+  inherits: false;
+}
+@property --end {
+  syntax: '*';
+  inherits: false;
+}
+.behind > .lip {
+  --y: inherit;
+}
+:is(.along, .something-new, .all-boards) {
+  --end: inherit;
+}
 
 /* It covers the window, so that a board can go from here to anywhere, and nothing of it but the boards is there to press. */
 .rail,
