@@ -302,7 +302,7 @@ function Card({ spot, thread, board, single, on, lies, meant, tabIndex, onOpen, 
       }}
     >
       <button type="button" className="face" data-spot={spot.id} data-meant={meant || undefined} tabIndex={tabIndex} aria-label={label} aria-current={on || undefined} aria-haspopup="menu" onClick={onOpen} onFocus={onFocus} onKeyDown={onKeyDown}>
-        <SmallBoard fen={board.fen} flip={board.flip} last={board.last} size={spot.w} />
+        <SmallBoard fen={board.fen} flip={board.flip} last={board.last} size={spot.w} stamped />
         {children ? null : (
           <span className="lip">
             <Calls state={state} />

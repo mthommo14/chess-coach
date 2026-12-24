@@ -160,10 +160,10 @@
 .card[data-held] > .small-board {
   box-shadow: var(--shadow-held);
 }
-/* Here it would lie. */
+/* Here it would lie. It is a place on the table, so a sheet that still leaves it goes over it. */
 .room {
   position: absolute;
-  z-index: 19;
+  z-index: 9;
   border-radius: var(--r-board);
   background: var(--table-2);
 }

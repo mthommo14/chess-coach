@@ -98,12 +98,17 @@ const lipOf = (side: number) => (side < 64 ? 3 : side < DRAWN_FROM ? 4 : Math.ro
  * A small board in the wood of the thread around it, with its front edge. `size` is its width, from 40 on, and is taken
  * down to whole pixels for each square. Without one it is as wide as its place, for choosing by eye.
  */
-export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = null, size, grey = false, className = '' }: {
+export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = null, size, stamped = false, grey = false, className = '' }: {
   readonly fen: string;
   readonly flip?: boolean;
   /** The two squares of the last move, "e2e4", which are marked where the pieces are the player's own. */
   readonly last?: string | null;
   readonly size?: number;
+  /**
+   * It is one of many, so from 96 on its pieces are one picture and not an element each. That is only sharp in its own size:
+   * not for a board that begins its way larger than it ends.
+   */
+  readonly stamped?: boolean;
   /** Nobody has talked about it yet. */
   readonly grey?: boolean;
   readonly className?: string;
@@ -130,6 +135,7 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
       </svg>
     );
   }
+  const viewBox = `0 0 8 ${side ? (8 * (side + lipOf(side))) / side : 8 + 1 / 3}`;
   const squares = (
     <>
       <path className="small-light" d="M0 0h8v8H0z" />
@@ -140,16 +146,16 @@ export const SmallBoard = memo(function SmallBoard({ fen, flip = false, last = n
       })}
     </>
   );
-  if (side) {
+  if (side && stamped) {
     return (
       <span className={`small-board wide ${className}`} data-thread={wood} style={{ width: side }} aria-hidden>
-        <svg viewBox={`0 0 8 ${(8 * (side + lipOf(side))) / side}`}>{squares}</svg>
+        <svg viewBox={viewBox}>{squares}</svg>
         <Stamped fen={fen} flip={flip} side={side} set={pieces} />
       </span>
     );
   }
   return (
-    <svg className={`small-board wide ${className}`} data-thread={wood} viewBox={`0 0 8 ${8 + 1 / 3}`} aria-hidden>
+    <svg className={`small-board wide ${className}`} data-thread={wood} style={side ? { width: side } : undefined} viewBox={viewBox} aria-hidden>
       {squares}
       {placed.map((one) => (
         <image key={`${one.file}${one.row}`} href={pieceUrl(pieces, one.code)} x={turn(one.file)} y={turn(one.row)} width="1" height="1" />
