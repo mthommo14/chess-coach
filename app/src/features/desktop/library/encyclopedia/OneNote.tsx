@@ -1,12 +1,13 @@
 // One note, as a page of a good book: its first sentence large, its words in one column, its positions as printed diagrams
 // with moves that can be pressed. Then where the player met it, what belongs to it, and the ways to practise it.
-import type { ReactNode } from 'react';
+import { use, type ReactNode } from 'react';
 
 import type { Encyclopedia, GameRow, Note, NoteSummary } from '@/api/types';
 
 import { Markdown } from '../../coach/Markdown';
 import type { KnownLine } from '../../coach/moves';
 import { ask, goTo, openGame, playStockfish, showBoard, showMoves, teach, visit } from '../../drive/actions';
+import { bringToTable } from '../../drive/boards';
 import { useEncyclopedia, useNote, usePath, usePlayer } from '../../drive/data';
 import { gameTitle } from '../../format';
 import { useNewestGames } from '../../games';
@@ -17,7 +18,7 @@ import { useBoard, useWorkspace } from '../../store/workspace';
 import { Btn, Failed, Skeleton } from '../../ui';
 import { Back } from '../Back';
 import { lessonWords } from '../lessons/shelf';
-import { Entries, Page, Section, UnderBoard } from '../Page';
+import { BandPlace, Entries, Page, Section, UnderBoard } from '../Page';
 import { useSetMaker } from '../practise';
 import { noteSight, useSight } from '../sight';
 import { Figure } from './Figure';
@@ -62,6 +63,7 @@ function Article({ note, topic }: { readonly note: Note; readonly topic: Encyclo
   const shown = useBoard();
   const rank = rankOf(usePlayer().data?.level.name ?? null);
   const boards = boardsOf(note, look);
+  const corner = use(BandPlace) !== null;
   /** Until its move is found a board asks for it. */
   const asks = (at: number) => {
     const here = boards.find(({ subject }) => subject.at === at);
@@ -99,7 +101,18 @@ function Article({ note, topic }: { readonly note: Note; readonly topic: Encyclo
         <div className="opens"><Markdown text={first!} moves={moves} /></div>
         {rest.length > 0 ? <Markdown text={paragraphs(rest.join('\n'))} moves={moves} /> : null}
         {note.boards.map((board, at) => (
-          <Figure key={at} note={note} board={board} asks={asks(at)} current={now === at} onShow={(moves) => show(at, moves)} />
+          <Figure
+            key={at}
+            note={note}
+            board={board}
+            asks={asks(at)}
+            current={now === at}
+            onShow={(moves) => {
+              show(at, moves);
+              // The board in the corner is too small for a move to be made on it.
+              if (corner && asks(at)) bringToTable();
+            }}
+          />
         ))}
       </article>
       <div className={note.has_board ? 'acts on-phone' : 'acts'}>{talks}</div>
@@ -127,6 +140,8 @@ const entryOf = (note: NoteSummary) => ({ id: note.id, title: note.title, detail
 /** Under the board: what the figure on it is about. */
 function OnTheBoard({ note, at, asks, children }: { readonly note: Note; readonly at: number; readonly asks: boolean; readonly children: ReactNode }) {
   const { head, says } = captionOf(note.boards[at]!, note, asks);
+  const { subject } = useBoard();
+  const tried = subject.kind === 'note' && subject.tries > 0;
   return (
     <UnderBoard title={head ?? note.title} acts={children}>
       {asks && tried ? 'Not that one. Try another move.' : (says ?? (asks ? 'Play it on the board.' : null))}
@@ -140,8 +155,6 @@ function Seen({ note }: { readonly note: Note }) {
   const path = usePath().data;
   const seen = seenIn<GameRow>(note, games, path);
   if (!seen) return null;
-  const { subject } = useBoard();
-  const tried = subject.kind === 'note' && subject.tries > 0;
   const { step } = seen;
   return (
     <Section title="Seen in your games">
