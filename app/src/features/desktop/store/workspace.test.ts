@@ -244,6 +244,22 @@ describe('two windows on the same threads', () => {
     expect(active(first)).toMatchObject({ draft: 'And then?', later: true, chat: { turn: { status: 'running' } } });
   });
 
+  test('what is said in one stays there when the other saves a move a moment later, and both have it', () => {
+    const [first, second] = two();
+    goes(second, active(first).id);
+    const remark = (id: string, at: number) => ({ kind: 'notice', id, text: id, createdAt: new Date(Date.now() + at).toISOString(), local: 0 }) as const;
+    says(first, (thread) => ({ ...thread, asked: 'Why?', chat: { ...thread.chat, items: [remark('before', 0)] } }));
+    settle();
+    plays(second, 'e7e5');
+    jest.advanceTimersByTime(100);
+    says(first, (thread) => ({ ...thread, chat: { ...thread.chat, items: [...thread.chat.items, remark('a moment later', 1)] } }));
+    settle();
+    for (const page of [first, second, browser.open(load)]) {
+      expect(sans(active(page))).toEqual(['e4', 'e5']);
+      expect(active(page).chat.items.map((item) => item.id)).toEqual(['before', 'a moment later']);
+    }
+  });
+
   test('what each has changed since it last saved is kept, board by board, and what both changed is as in the one that saves last', () => {
     const [first, second] = two();
     goes(second, active(first).id);

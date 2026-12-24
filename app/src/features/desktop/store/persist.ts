@@ -14,7 +14,7 @@ import { isLeft, joined, partsOf, whoseOf, type Thing } from './parts';
 import { COLORS, OUTCOMES, readDrawn, readDrill, readEvent, readItem, readMarks, readMoves, readResume, readShow, readTrial } from './stored';
 import { makeThread, newWorkspace } from './threads';
 import { untried } from './walk';
-import { askedOf, keptItems, pendingOf } from './words';
+import { askedOf, keptItems, pendingOf, withItems } from './words';
 
 const VERSION = 2;
 
@@ -312,17 +312,20 @@ const OWN: readonly Thing[] = ['name', 'color', 'active', 'pair', 'acted', 'unsh
 /**
  * `theirs` is what another window saved, as `adopt` gives it, and `mine` has changed since `base`, which is the thread as
  * this window last read or saved it. Each board, and each other thing of the thread, is taken from the window that
- * changed it. What both changed stays as it is here: this window saves next, and the later one counts. Gives `theirs`
- * itself when nothing of this window is left to save.
+ * changed it. What both changed stays as it is here: this window saves next, and the later one counts. What was said here
+ * since stands with their words. Gives `theirs` itself when nothing of this window is left to save.
  */
 export function withOwn(base: Thread, mine: Thread, theirs: Thread): Thread {
   const [was, here, there] = [base, mine, theirs].map((thread) => partsOf(keptThread(thread), OWN)) as [Parts, Parts, Parts];
   const whose = whoseOf(was, here, there, 'mine');
-  if (!isLeft(here, there, whose)) return theirs;
+  const known = new Set([...keptItems(base.chat), ...theirs.chat.items].map((item) => item.id));
+  const said = keptItems(mine.chat).filter((item) => !known.has(item.id));
+  if (!isLeft(here, there, whose) && said.length === 0) return theirs;
   // What either has from the server is in it, so the next change goes on from the later of the two.
   const [one, other] = [mine.carried, theirs.carried];
   const carried = one && other ? (one.rev > other.rev ? one : other) : (one ?? other);
-  return { ...joined(mine, theirs, OWN, whose), changed: Math.max(mine.changed, theirs.changed) + 1, carried };
+  const next = { ...joined(mine, theirs, OWN, whose), changed: Math.max(mine.changed, theirs.changed) + 1, carried };
+  return said.length > 0 ? { ...next, chat: { ...next.chat, items: withItems(next.chat.items, said) } } : next;
 }
 
 /** The order to save: this window's, with the threads others opened since it last looked. */

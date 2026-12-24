@@ -73,6 +73,21 @@ export function keptItems(chat: ChatState): readonly TranscriptItem[] {
   return items.length > MOST_SAID ? items.slice(-MOST_SAID) : items;
 }
 
+/** What was said in two places, each at the question it came after and in the order in which it was said. */
+export function withItems(items: readonly TranscriptItem[], more: readonly TranscriptItem[]): readonly TranscriptItem[] {
+  const all = [...items];
+  let at = 0;
+  for (const item of more) {
+    const known = all.findIndex((one) => one.id === item.id);
+    if (known === -1) {
+      while (at < all.length && all[at]!.createdAt <= item.createdAt && !more.some((one) => one.id === all[at]!.id)) at += 1;
+      all.splice(at, 0, item);
+    } else at = known;
+    at += 1;
+  }
+  return all.sort((a, b) => (a.local ?? 0) - (b.local ?? 0));
+}
+
 // ---------- from the server ----------
 
 const sameAnswer = (a: UserItem['board'], b: ChatTurn['board']) => (a?.answer?.event_id ?? null) === (b?.answer?.event_id ?? null);
