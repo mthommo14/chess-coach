@@ -691,7 +691,7 @@ export const stop = () => stopIn(workspace.active().id);
 export const askAgain = () => retryIn(workspace.active().id);
 export const hear = (turn: number, heard: Heard | null) => hearIn(workspace.active().id, turn, heard);
 
-export const show = (made: Show | null) => {
+const show = (made: Show | null) => {
   if (made) change((board) => startShow(board, made));
 };
 

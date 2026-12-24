@@ -26,7 +26,7 @@ export function nameAt(line: Pick<Line, 'start' | 'moves'>, cursor: number): str
   return move ? moveName(cursor === 1 ? line.start : line.moves[cursor - 2]!.fen, move.san) : null;
 }
 
-export const showFen = (show: Show): string => (show.at === 0 ? show.start : show.steps[show.at - 1]!.fen);
+const showFen = (show: Show): string => (show.at === 0 ? show.start : show.steps[show.at - 1]!.fen);
 
 export const showStep = (show: Show) => (show.at === 0 ? null : show.steps[show.at - 1]!);
 

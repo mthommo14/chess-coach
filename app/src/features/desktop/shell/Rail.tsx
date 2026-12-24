@@ -220,7 +220,7 @@ function BoardTabs({ edge, color, boards, active, beside, edit, hover, onHeld, o
   ];
   return (
     <>
-      <div ref={row} className="boards" role="tablist" aria-label="Boards of this thread" data-thread={color}>
+      <div ref={row} role="tablist" aria-label="Boards of this thread" data-thread={color}>
         {edge.own.map((place) => {
           const board = boards.find(({ id }) => id === place.id)!;
           const on = board.id === active;
@@ -368,7 +368,7 @@ function Threads({ edge, threads, of, hover, onHeld }: { readonly edge: Edge; re
   ];
   return (
     <>
-      <nav ref={row} className="boards" aria-label="Threads used last" {...list}>
+      <nav ref={row} aria-label="Threads used last" {...list}>
         {shown.map((thread, index) => {
           const { id, title, about, state, color } = thread;
           const [first, ...behind] = edge.others[index]!;

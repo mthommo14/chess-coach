@@ -15,7 +15,7 @@ const isInside = (target: EventTarget | null) => target instanceof Element && ta
 const field = () => document.querySelector<HTMLInputElement>('.unfold input');
 
 /** `children` draws what is in the menu, and is asked for as long as anything of it is seen. */
-export function Unfold({ plan, children }: { readonly plan: Plan; readonly children: (now: MenuNow, width: number) => ReactNode }) {
+export function Unfold({ plan, children }: { readonly plan: Plan; readonly children: (now: MenuNow) => ReactNode }) {
   const now = useMenu();
   const drawn = useDrawnMenu();
   const open = now && menuBox(plan, now);
@@ -31,7 +31,7 @@ export function Unfold({ plan, children }: { readonly plan: Plan; readonly child
       <div ref={wordsRef} className="unfold" data-ground="ebony" inert={!now}>
         {box ? (
           <div className="panel" role="dialog" aria-label={drawn.what === 'keys' ? 'All keys' : 'Menu and search'} data-hold={plan.hold} data-low={isLow(plan, drawn.what, box) ? '' : undefined} style={{ left: box.x, top: box.y, width: box.w, height: box.h }} {...pulled}>
-            {children(drawn, box.w)}
+            {children(drawn)}
           </div>
         ) : null}
       </div>

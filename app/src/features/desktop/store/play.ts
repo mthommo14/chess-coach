@@ -19,7 +19,7 @@ export const playFen = (board: Board): string => endFen(board.line);
 /** What a game against Stockfish is called when nothing else says where it came from. */
 export const AGAINST = 'Against Stockfish';
 /** What a game of two people is called. */
-export const TWO = 'A game for two';
+const TWO = 'A game for two';
 
 /** ", step 4", once it is known at which step Stockfish plays. */
 export const opponentStep = ({ opponent }: Board): string => (typeof opponent === 'number' ? `, step ${opponent}` : '');

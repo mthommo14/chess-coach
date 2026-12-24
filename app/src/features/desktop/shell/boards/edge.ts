@@ -4,7 +4,7 @@ import { clamp, GAP } from '../../geometry';
 
 /** The small boards, with whole pixels to a square. `rail.css` has the height of the lip. */
 export const CARD = 136;
-export const CARD_ON_PHONE = 144;
+const CARD_ON_PHONE = 144;
 export const LIP = 27;
 /** Between two boards, and after those of the open thread. */
 const BESIDE = 6;

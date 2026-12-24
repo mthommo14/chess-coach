@@ -161,7 +161,7 @@ export function troubleOf({ site, username, step }: Pick<Visit, 'site' | 'userna
   return trouble(message, code === 'bad_request' ? [] : ['again']);
 }
 
-export const REMEDY: Readonly<Record<Exclude<Remedy, 'other_site'>, string>> = { without: 'Start without it', again: 'Try again', open: 'Open their games' };
+const REMEDY: Readonly<Record<Exclude<Remedy, 'other_site'>, string>> = { without: 'Start without it', again: 'Try again', open: 'Open their games' };
 export const remedyLabel = (remedy: Remedy, site: PlayerSite): string => (remedy === 'other_site' ? `Look on ${SITE_NAME[otherSite(site)]}` : REMEDY[remedy]);
 
 // ---------- the account ----------

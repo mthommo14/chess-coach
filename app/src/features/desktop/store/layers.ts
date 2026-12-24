@@ -69,7 +69,7 @@ export const endTrial = (board: Board): Board => (board.trial ? { ...board, tria
 // ---------- a line played by the coach ----------
 
 /** A demonstration ends by itself after this many moves; the rest is there to step through. */
-export const MOST_STEPS = 6;
+const MOST_STEPS = 6;
 const FIRST_MS = 700;
 const HOLD_MS = 2000;
 /** A move that attacks two things at once is what the player is meant to see. */

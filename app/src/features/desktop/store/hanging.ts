@@ -40,7 +40,7 @@ function hungBoard(board: Board, name: string, about: string): HungBoard {
 }
 
 /** The boards of a thread, or of a page, by these names. Each says what it is about by itself. */
-export const hungBoards = (thread: Thread, names: readonly string[], now: Date = new Date()): readonly HungBoard[] =>
+const hungBoards = (thread: Thread, names: readonly string[], now: Date = new Date()): readonly HungBoard[] =>
   thread.boards.map((board, index) => hungBoard(board, names[index]!, aboutOf({ ...thread, boards: [board], active: board.id, asked: null }, now)));
 
 /** Every thread with its boards, in the order they hang in. One that nothing has happened in is only there while it is open. */

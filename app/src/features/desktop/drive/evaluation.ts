@@ -46,7 +46,7 @@ function named(fen: string, ucis: readonly string[]): Move[] {
 }
 
 /** The numbers kept with an analysed game for the position on the board. */
-export function storedFor(board: Board, review: GameReview | null): { readonly cp: number; readonly line: readonly Move[] } | null {
+function storedFor(board: Board, review: GameReview | null): { readonly cp: number; readonly line: readonly Move[] } | null {
   const { subject, line, trial, show } = board;
   if (subject.kind !== 'game' || trial || show || review?.id !== subject.id) return null;
   // Before it is analysed, not every move was searched deeply enough for that.

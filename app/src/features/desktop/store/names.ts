@@ -193,7 +193,7 @@ function isPaused(board: Board): boolean {
 }
 
 /** The coach is at it, also when that is only known from before the page was loaded. */
-export const isThinking = ({ chat, cut, words }: Pick<Thread, 'chat' | 'cut' | 'words'>): boolean =>
+const isThinking = ({ chat, cut, words }: Pick<Thread, 'chat' | 'cut' | 'words'>): boolean =>
   chat.turn.status !== 'idle' || (cut !== null && (words === 'kept' || words === 'reading') && chat.error === null);
 
 /** What waits on one board. */
