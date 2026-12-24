@@ -6,6 +6,7 @@ import { SignIn } from '@/features/signin/SignIn';
 import { openingOf } from '@/features/signin/today';
 
 import { DeskBoard } from '../board/DeskBoard';
+import { sheetInHand } from '../coach/pulled';
 import type { Hold, Thing } from '../geometry';
 import { First } from '../shell/First';
 import { leafRef } from '../shell/fold/fold';
@@ -25,6 +26,7 @@ const THINGS: readonly Thing[] = ['board', 'beside', 'pill', 'leaf', 'talk', 'sc
 /** Which thing of the table an element is, by what it is given as its `ref`. */
 export function thingOf(ref: unknown): Thing | null {
   if (ref === leafRef) return 'leaf';
+  if (ref === sheetInHand) return 'talk';
   return THINGS.find((name) => thing(name) === (ref as Ref<HTMLElement>)) ?? null;
 }
 
