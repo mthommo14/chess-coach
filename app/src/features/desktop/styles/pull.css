@@ -257,6 +257,8 @@
     width: auto;
     max-width: 280px;
     padding: 4px 14px;
+    /* The same whether the app offers it or the coach: one puzzle has it from the one, and the next from the other. */
+    border-radius: 22px;
     background: var(--press);
     white-space: nowrap;
   }
